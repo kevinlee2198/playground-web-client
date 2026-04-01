@@ -1,14 +1,15 @@
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
+import { Link } from "@/i18n/navigation";
 
 export default function UserNotFound() {
   return (
-    <main className="flex min-h-[50vh] flex-col items-center justify-center px-4">
-      <h1 className="mb-4 text-4xl font-bold">404</h1>
-      <p className="mb-6 text-lg text-muted-foreground">User not found</p>
-      <Button>
-        <Link href="/">Return Home</Link>
-      </Button>
-    </main>
+    <div className="flex min-h-[50vh] flex-col items-center justify-center px-4">
+      <TypographyH1 className="mb-4">404</TypographyH1>
+      <TypographyMuted className="mb-6">User not found</TypographyMuted>
+      <Link href="/" className={buttonVariants()}>
+        Return Home
+      </Link>
+    </div>
   );
 }
