@@ -1,22 +1,8 @@
-/**
- * Reusable GraphQL query fragment objects for json-to-graphql-query.
- * Import and spread these into query objects to avoid duplication.
- */
-
-/**
- * Profile picture thumbnail selection for the Resource interface.
- * Use as: profilePicture: profilePictureThumbnailFragment
- */
 export const profilePictureThumbnailFragment = {
   __typename: true,
   __on: [{ __typeName: "ImageResource", thumbnailUrl: true }],
 };
 
-/**
- * User reference fragment matching the UserRef type.
- * Use as: user: userRefFragment or roster: userRefFragment.
- * Selects against a GraphQL User object (fields are flat, no nested "user").
- */
 export const userRefFragment = {
   __typename: true,
   id: true,
@@ -25,21 +11,12 @@ export const userRefFragment = {
   profilePicture: profilePictureThumbnailFragment,
 };
 
-/**
- * Guest-participant fragment for non-registered game participants.
- * Use as: guests: guestParticipantFragment, or inside an IndividualParticipant
- * participant union with __on.
- */
 export const guestParticipantFragment = {
   __typename: true,
   id: true,
   displayName: true,
 };
 
-/**
- * Inline fragments for the Resource interface.
- * Use as: resource: resourceFragment
- */
 export const resourceFragment = {
   __typename: true,
   id: true,
@@ -113,9 +90,6 @@ export const gameMediaFragment = {
 /**
  * Maps aliased embedUrl fields back to the canonical embedUrl key.
  * Call on every raw GameMedia node returned from a query using gameMediaFragment.
- *
- * Uses `any` because GraphQL responses are untyped at runtime. Type safety
- * is provided by the callers' return type annotations.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeGameMedia(raw: any): any {
@@ -130,10 +104,6 @@ export function normalizeGameMedia(raw: any): any {
   return raw;
 }
 
-/**
- * Normalizes aliased embedUrl fields across an array of connection edges.
- * Use on paginated GameMedia responses that return edges with gameMediaFragment nodes.
- */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeGameMediaEdges(edges: any[]): any[] {
   return edges.map((edge) => ({
@@ -142,10 +112,6 @@ export function normalizeGameMediaEdges(edges: any[]): any[] {
   }));
 }
 
-/**
- * Chat user fields fragment.
- * Use as: user: chatUserFragment
- */
 export const chatUserFragment = {
   id: true,
   firstName: true,
@@ -153,10 +119,6 @@ export const chatUserFragment = {
   displayName: true,
 };
 
-/**
- * Shared fields for UserChatMessage types (user, updatedDate, deletedDate, replyTo).
- * These fields are NOT on the base ChatMessage interface anymore.
- */
 const userChatMessageFields = {
   user: chatUserFragment,
   updatedDate: true,
@@ -177,11 +139,6 @@ const userChatMessageFields = {
   },
 };
 
-/**
- * Inline fragments for all ChatMessage concrete types.
- * Includes both user message types and system message types.
- * Use as: __on: chatMessageInlineFragments
- */
 export const chatMessageInlineFragments = [
   {
     __typeName: "TextChatMessage",
@@ -204,12 +161,6 @@ export const chatMessageInlineFragments = [
   },
 ];
 
-/**
- * Reusable chat message node selection.
- * Base fields only (id, createdDate, __typename); user-specific fields
- * are fetched via inline fragments.
- * Use as: node: chatMessageNodeSelection
- */
 export const chatMessageNodeSelection = {
   __typename: true,
   id: true,
@@ -217,10 +168,6 @@ export const chatMessageNodeSelection = {
   __on: chatMessageInlineFragments,
 };
 
-/**
- * Inline fragments for ChatRoom types (DirectMessageChatRoom / GroupChatRoom).
- * Use as: __on: chatRoomInlineFragments
- */
 export const chatRoomInlineFragments = [
   {
     __typeName: "GroupChatRoom",
@@ -228,10 +175,6 @@ export const chatRoomInlineFragments = [
   },
 ];
 
-/**
- * Inline fragments for the GameMetadata union type.
- * Use as: metadata: gameMetadataFragment
- */
 export const gameMetadataFragment = {
   __typename: true,
   __on: [
@@ -290,10 +233,6 @@ export const gameMetadataFragment = {
   ],
 };
 
-/**
- * Inline fragments for the ParticipantMetadata union type.
- * Use as: metadata: participantMetadataFragment
- */
 export const participantMetadataFragment = {
   __typename: true,
   __on: [
@@ -327,12 +266,6 @@ export const participantMetadataFragment = {
   ],
 };
 
-/**
- * Participant node fragment for game card queries (basic info + metadata).
- * Fetches TeamInstance and IndividualParticipant inline fragments.
- * IndividualParticipant.participant is a union — both User and GuestParticipant
- * are selected so callers can discriminate via __typename.
- */
 export const participantNodeFragment = {
   __typename: true,
   __on: [
@@ -372,10 +305,6 @@ export const viewerFollowingUsersFragment = {
   },
 };
 
-/**
- * Participant node fragment for game detail queries (full info + metadata).
- * Includes description on TeamInstance.
- */
 export const participantDetailNodeFragment = {
   __typename: true,
   __on: [
@@ -403,10 +332,6 @@ export const participantDetailNodeFragment = {
   ],
 };
 
-/**
- * Location fields fragment for Game queries.
- * Use as: location: locationFragment
- */
 export const locationFragment = {
   id: true,
   name: true,
@@ -423,20 +348,12 @@ export const locationFragment = {
   },
 };
 
-/**
- * Minimal user-reference fragment used by notifications and invitations
- * where we only need id + username + displayName (no profile picture).
- */
 const notificationUserRefFragment = {
   id: true,
   username: true,
   displayName: true,
 };
 
-/**
- * Inline fragments for Notification types.
- * Use as: __on: notificationInlineFragments
- */
 export const notificationInlineFragments = [
   {
     __typeName: "NewFollowerNotification",
@@ -471,10 +388,6 @@ export const notificationInlineFragments = [
   },
 ];
 
-/**
- * Full game invitation node for the organizer's invitation list.
- * Use as: node: gameInvitationFragment
- */
 export const gameInvitationFragment = {
   id: true,
   inviter: notificationUserRefFragment,
@@ -484,20 +397,12 @@ export const gameInvitationFragment = {
   createdDate: true,
 };
 
-/**
- * Minimal invitation shape for Game.viewerInvitation.
- * Use as: viewerInvitation: viewerInvitationFragment
- */
 export const viewerInvitationFragment = {
   id: true,
   status: true,
   inviter: { id: true, displayName: true },
 };
 
-/**
- * Follow state fields returned by followUser / unfollowUser mutations.
- * Use as: user: followUserStateFragment
- */
 export const followUserStateFragment = {
   id: true,
   viewerFollowsUser: true,
@@ -507,11 +412,6 @@ export const followUserStateFragment = {
   followingCount: true,
 };
 
-/**
- * User reference fields inside a Follow edge node (follower / following).
- * Includes follow relationship fields visible to the viewer.
- * Use as: follower: followUserRefFragment  or  following: followUserRefFragment
- */
 export const followUserRefFragment = {
   id: true,
   username: true,
@@ -522,10 +422,6 @@ export const followUserRefFragment = {
   viewerSentFollowRequest: { id: true },
 };
 
-/**
- * Follow request fields for follow request lists and notifications.
- * Use as: followRequest: followRequestFragment
- */
 export const followRequestFragment = {
   id: true,
   requester: {
@@ -537,10 +433,6 @@ export const followRequestFragment = {
   createdDate: true,
 };
 
-/**
- * Forward pagination page info fields.
- * Use as: pageInfo: forwardPageInfoFragment
- */
 export const forwardPageInfoFragment = {
   hasNextPage: true,
   endCursor: true,
@@ -573,10 +465,6 @@ export const invalidInputErrorFragment = {
   code: true,
 };
 
-/**
- * The viewer's capabilities on a game (core + league flags).
- * Use as: viewerCan: gameViewerCanFragment
- */
 export const gameViewerCanFragment = {
   update: true,
   delete: true,
