@@ -18,7 +18,7 @@ Only these exceptions get to crawl away.
 - Legal or license headers.
 - Non-obvious behavior forced by an external dependency, platform, vendor, or protocol we cannot reshape (Next.js, React, Better Auth, next-intl, TanStack, Base UI, Playwright, a browser engine, the backend's API). Surprises in our own code are meat. Kill them and mark the exact symbol `MUST KILL` for rename, extract, type, or rearchitecture that makes the behavior obvious without prose.
 - `// prettier-ignore`. Lint suppressions survive only when their rule is faulty, pedantic, or style-only.
-- Doc comments that define a public API contract: JSDoc on an exported symbol that states what callers may rely on. `schema.graphqls` is a copy synced from the backend; I never open it.
+- Doc comments that define a public API contract: JSDoc on an exported symbol that states what callers may rely on. `schema.graphqls` is a copy synced from the backend; I read it to prove a backend claim and never edit it.
 - Issue or RFC links that explain a constraint code cannot express. A reference to one of our own plans, tasks or pull requests is not one.
 
 That list is my only leash. When I am not sure a keep clause applies, the comment dies. Everything else is meat.
