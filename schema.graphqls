@@ -570,6 +570,16 @@ type InvalidParticipantTypeError implements Error {
   message: String!
 }
 
+"""
+The caller may not add these accounts to this Game. Deliberately gives no reason. userIds lists every refused account
+in the request, ascending by numeric id; nothing in the request was saved. Only a caller who may make the add
+receives it; any other caller gets the top-level FORBIDDEN error.
+"""
+type PlayerNotAddableError implements Error {
+  message: String!
+  userIds: [ID!]!
+}
+
 # ============================================================================
 # User Errors
 # ============================================================================
@@ -1908,6 +1918,9 @@ input AddTeamInstanceInput {
   gameId: ID!
   name: String!
   description: String
+  """
+  At most 100 ids; more is rejected with a BAD_REQUEST error.
+  """
   userIds: [ID!]
 }
 
@@ -1945,6 +1958,9 @@ Team instance data for bulk add (gameId is at parent level).
 input AddTeamInstanceData {
   name: String!
   description: String
+  """
+  At most 100 ids; more is rejected with a BAD_REQUEST error.
+  """
   userIds: [ID!]
 }
 
@@ -1953,6 +1969,9 @@ Add multiple team instances to a game.
 """
 input AddTeamInstancesInput {
   gameId: ID!
+  """
+  At most 20 entries; more is rejected with a BAD_REQUEST error.
+  """
   teamInstances: [AddTeamInstanceData!]!
 }
 
@@ -1961,6 +1980,9 @@ Add multiple individual participants to a game.
 """
 input AddIndividualParticipantsInput {
   gameId: ID!
+  """
+  At most 100 ids; more is rejected with a BAD_REQUEST error.
+  """
   userIds: [ID!]!
 }
 
@@ -1993,6 +2015,9 @@ input UpdateTeamInstanceInput {
   """
   name: String
   description: String
+  """
+  At most 100 ids; more is rejected with a BAD_REQUEST error.
+  """
   userIds: [ID!]
   """
   Sport-specific participant metadata (e.g. score).
@@ -2143,6 +2168,9 @@ Add multiple users to an existing team instance.
 """
 input AddUsersToTeamInstanceInput {
   teamInstanceId: ID!
+  """
+  At most 100 ids; more is rejected with a BAD_REQUEST error.
+  """
   userIds: [ID!]!
 }
 
@@ -2192,6 +2220,9 @@ Remove multiple users from a team instance.
 """
 input RemoveUsersFromTeamInstanceInput {
   teamInstanceId: ID!
+  """
+  At most 100 ids; more is rejected with a BAD_REQUEST error.
+  """
   userIds: [ID!]!
 }
 
@@ -2612,22 +2643,26 @@ union AddGameParticipantResult =
   | UserNotFoundError
   | InvalidParticipantTypeError
   | GameReadOnlyError
+  | PlayerNotAddableError
 union AddGameParticipantsResult =
   | AddGameParticipantsResponse
   | GameNotFoundError
   | UserNotFoundError
   | InvalidParticipantTypeError
   | GameReadOnlyError
+  | PlayerNotAddableError
 union UpdateGameParticipantResult =
   | UpdateGameParticipantResponse
   | GameNotFoundError
   | ParticipantNotFoundError
   | GameReadOnlyError
+  | PlayerNotAddableError
 union UpdateGameParticipantsResult =
   | UpdateGameParticipantsResponse
   | GameNotFoundError
   | ParticipantNotFoundError
   | GameReadOnlyError
+  | PlayerNotAddableError
 union RemoveGameParticipantResult =
   | RemoveGameParticipantResponse
   | GameNotFoundError
@@ -2643,11 +2678,13 @@ union AddUserToTeamInstanceResult =
   | TeamInstanceNotFoundError
   | UserNotFoundError
   | GameReadOnlyError
+  | PlayerNotAddableError
 union AddUsersToTeamInstanceResult =
   | AddUsersToTeamInstanceResponse
   | TeamInstanceNotFoundError
   | UserNotFoundError
   | GameReadOnlyError
+  | PlayerNotAddableError
 union AddGuestToTeamInstanceResult =
   | AddGuestToTeamInstanceResponse
   | TeamInstanceNotFoundError
@@ -8681,11 +8718,16 @@ type Mutation {
   """
   Add a participant to a game.
   Use teamInstance for team sports, individual for individual competition formats.
+  individual: a caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
+  Returns PlayerNotAddableError when an account cannot be added by this caller; nothing is saved.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
   """
   Add multiple participants to a game.
+  All or nothing: on any error nothing is saved.
+  individuals: a caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves.
+  Returns PlayerNotAddableError listing every account this caller cannot add.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   addGameParticipants(
@@ -8694,6 +8736,7 @@ type Mutation {
   """
   Update a participant in a game.
   Currently only team instances have updatable fields.
+  Returns PlayerNotAddableError when userIds adds an account this caller cannot add; nothing is saved.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   updateGameParticipant(
@@ -8701,6 +8744,7 @@ type Mutation {
   ): UpdateGameParticipantResult!
   """
   Update multiple participants in a game.
+  Returns PlayerNotAddableError when userIds adds an account this caller cannot add; nothing is saved.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   updateGameParticipants(
@@ -8722,6 +8766,8 @@ type Mutation {
   ): RemoveGameParticipantsResult!
   """
   Add a user to an existing team instance.
+  A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
+  Returns PlayerNotAddableError when the account cannot be added by this caller.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   addUserToTeamInstance(
@@ -8729,6 +8775,8 @@ type Mutation {
   ): AddUserToTeamInstanceResult!
   """
   Add multiple users to an existing team instance.
+  A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
+  Returns PlayerNotAddableError listing every account this caller cannot add; nothing is saved.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   addUsersToTeamInstance(
@@ -8743,6 +8791,7 @@ type Mutation {
   ): AddGuestToTeamInstanceResult!
   """
   Remove a user from a team instance.
+  A caller who is not the Game's owner, an editor, or an admin of its League or Group may remove only themselves.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   removeUserFromTeamInstance(
@@ -8750,6 +8799,7 @@ type Mutation {
   ): RemoveUserFromTeamInstanceResult!
   """
   Remove multiple users from a team instance.
+  A caller who is not the Game's owner, an editor, or an admin of its League or Group may remove only themselves.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
   removeUsersFromTeamInstance(
