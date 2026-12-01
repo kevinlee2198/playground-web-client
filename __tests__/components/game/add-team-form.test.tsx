@@ -28,7 +28,7 @@ function renderForm() {
 
 describe("AddTeamForm", () => {
   beforeEach(() => {
-    vi.mocked(addTeamParticipant).mockReset();
+    vi.clearAllMocks();
     vi.mocked(addTeamParticipant).mockResolvedValue({ success: true });
   });
 
