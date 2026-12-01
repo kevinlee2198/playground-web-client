@@ -90,6 +90,8 @@ This project uses specialized subagents for structured feature development. Agen
 
 For code review, use the plugin agents: `pr-review-toolkit:code-reviewer`, `pr-review-toolkit:code-simplifier`, etc.
 
+For comments, see the `no-comments` skill (`/no-comments`); what may stay is listed in `.claude/agents/comment-sicko.md`.
+
 **Required skills for implementation and review:**
 
 - **/vercel-react-best-practices** — Must be invoked before writing or reviewing React/Next.js code. Covers server/client boundaries, parallel data fetching, serialization, stable callbacks, input validation in server actions, and performance patterns.
