@@ -497,7 +497,7 @@ Stated as behaviour. Design decides how to close each gap.
 4. Joining stays open on a finished game until results are finalized. Once finalized, players can no longer remove themselves or edit their own stats. A logged game needs joining closed **and** self-removal and own-stats editing kept open.
 5. Guests can only be added to teams, not to singles, although the app can already display a guest as a singles player. Guests are tied to one team in one game: they are not reusable across games and can't be linked to an account.
 6. The "Show game history" setting is saved but doesn't appear to be applied when others view a profile.
-7. Blocking is checked when sending game invitations. It is not checked when someone is added to a game directly. This release adds the check for every game (P12).
+7. Blocking is checked when sending game invitations. Until the first step of this work it was not checked when someone was added to a game directly; that check now exists for every game (P12). The app has no screen that adds other people yet, so the "You can't add {name} to this game." message arrives with the logging flow.
 8. The Activity Feed orders games only by their date.
 9. Nothing records that a game's result was entered after the fact, or by whom.
 10. Planned games past their time are still listed as Upcoming. There is no "Awaiting result" notion. Cancelling a planned game exists on the server but not in the web app.
