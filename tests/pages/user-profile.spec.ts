@@ -15,11 +15,6 @@ import {
 
 const HISTORY_GAME_ID = "profile-history-game";
 
-/**
- * Answers the profile's `games` query with one game only when the request
- * carries an Authorization header, so a test can tell whether the list was
- * fetched as the signed-in viewer. Only the header's presence is checked.
- */
 function gamesOnlyWithAuthHandler() {
   return http.post("*/graphql", async ({ request }) => {
     const body = (await request.json()) as { query: string };
