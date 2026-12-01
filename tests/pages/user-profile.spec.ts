@@ -1,10 +1,41 @@
 import { http, HttpResponse } from "msw";
 import { test, expect } from "../fixtures/test-fixtures";
+import { extractOperationField } from "../fixtures/graphql-handlers";
+import {
+  mockEmptyGamesResponse,
+  mockGame,
+  mockGamesListResponse,
+} from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
   mockOwnUserResponse,
   mockUserNotFoundResponse,
+  mockUserResponse,
 } from "../fixtures/mock-data/user";
+
+const HISTORY_GAME_ID = "profile-history-game";
+
+/**
+ * Answers the profile's `games` query with one game only when the request
+ * carries an Authorization header, so a test can tell whether the list was
+ * fetched as the signed-in viewer. Only the header's presence is checked.
+ */
+function gamesOnlyWithAuthHandler() {
+  return http.post("*/graphql", async ({ request }) => {
+    const body = (await request.json()) as { query: string };
+    const field = extractOperationField(body.query);
+    if (field === "me") return HttpResponse.json(mockMeResponse());
+    if (field === "user") return HttpResponse.json(mockUserResponse());
+    if (field === "games") {
+      return HttpResponse.json(
+        request.headers.has("authorization")
+          ? mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })])
+          : mockEmptyGamesResponse(),
+      );
+    }
+    return HttpResponse.json({ data: {} });
+  });
+}
 
 test.describe("User Profile Page", () => {
   test("[CRITICAL] unauthenticated: public profile renders", async ({
@@ -57,5 +88,25 @@ test.describe("User Profile Page", () => {
     await expect(
       unauthenticatedPage.getByText(/game.*history|recent.*games/i).first(),
     ).toBeVisible();
+  });
+
+  test("game history is fetched as the signed-in viewer", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    msw.use(gamesOnlyWithAuthHandler());
+    await authenticatedPage.goto("/en/user/otheruser");
+    await expect(
+      authenticatedPage.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
+    ).toBeVisible();
+  });
+
+  test("game history is fetched anonymously when signed out", async ({
+    unauthenticatedPage,
+    msw,
+  }) => {
+    msw.use(gamesOnlyWithAuthHandler());
+    await unauthenticatedPage.goto("/en/user/otheruser");
+    await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
   });
 });
