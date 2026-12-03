@@ -13,6 +13,7 @@ import { z } from "zod";
 const addTeamSchema = z.object({
   name: z
     .string()
+    .trim()
     .min(1, "Required")
     .max(255, "Team name must be 255 characters or less"),
   description: z
@@ -44,7 +45,7 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
       startTransition(async () => {
         const input: AddTeamInput = {
           gameId,
-          name: value.name,
+          name: value.name.trim(),
           description: value.description || undefined,
         };
 
