@@ -120,8 +120,16 @@ function buildGamesQuery(userId: number) {
   };
 }
 
-async function GameHistorySection({ userId }: { userId: number }) {
-  const gamesResponse = await query(buildGamesQuery(userId));
+async function GameHistorySection({
+  userId,
+  isAuthenticated,
+}: {
+  userId: number;
+  isAuthenticated: boolean;
+}) {
+  const gamesResponse = isAuthenticated
+    ? await authQuery(buildGamesQuery(userId))
+    : await query(buildGamesQuery(userId));
   return (
     <GameHistory
       userId={String(userId)}
@@ -207,7 +215,10 @@ export default async function UserProfilePage({ params }: PageProps) {
         <PrivateProfileNotice />
       ) : (
         <Suspense fallback={<GameHistorySkeleton />}>
-          <GameHistorySection userId={user.id} />
+          <GameHistorySection
+            userId={user.id}
+            isAuthenticated={isAuthenticated}
+          />
         </Suspense>
       )}
     </main>
