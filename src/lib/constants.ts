@@ -175,18 +175,11 @@ export function getParticipationType(sportFormat: SportFormat) {
   return SportFormatConfig[sportFormat].participation;
 }
 
-/**
- * Get the maximum team size for a given sport format.
- * Returns undefined for individual sports.
- */
 export function getMaxTeamSize(sportFormat: SportFormat): number | undefined {
   const config = SportFormatConfig[sportFormat];
   return "maxTeamSize" in config ? config.maxTeamSize : undefined;
 }
 
-/**
- * Get the maximum number of participants (teams or individuals) for a given sport format.
- */
 export function getMaxParticipants(sportFormat: SportFormat): number {
   return SportFormatConfig[sportFormat].maxParticipants;
 }
@@ -231,18 +224,12 @@ export enum ChatRoomRole {
  */
 export const CHAT_MESSAGE_MAX_LENGTH = 5000;
 
-/**
- * Badge variant mapping for chat room role display
- */
 export const ChatRoomRoleBadgeVariant = {
   OWNER: "default",
   ADMIN: "secondary",
   MEMBER: "outline",
 } as const;
 
-/**
- * Badge variant mapping for game status display
- */
 export const GameStatusBadgeVariant = {
   SCHEDULED: "secondary",
   IN_PROGRESS: "default",
@@ -255,9 +242,6 @@ export const GameStatusBadgeVariant = {
   "default" | "secondary" | "outline" | "destructive"
 >;
 
-/**
- * i18n key mapping for game status display labels
- */
 export const GameStatusLabelKey: Record<GameStatus, string> = {
   [GameStatus.IN_PROGRESS]: "game.status.live",
   [GameStatus.SCHEDULED]: "game.status.upcoming",
@@ -267,9 +251,6 @@ export const GameStatusLabelKey: Record<GameStatus, string> = {
   [GameStatus.FORFEITED]: "game.status.forfeited",
 };
 
-/**
- * i18n key mapping for game status aria-labels (accessible descriptions)
- */
 export const GameStatusAriaLabelKey: Record<GameStatus, string> = {
   [GameStatus.IN_PROGRESS]: "game.status.ariaLabel.live",
   [GameStatus.SCHEDULED]: "game.status.ariaLabel.upcoming",
