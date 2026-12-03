@@ -7,12 +7,10 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 interface UseUserLocationOptions {
-  /** If true, skip detection (e.g., URL already has coords). */
   skip?: boolean;
 }
 
 interface UseUserLocationResult {
-  /** True when detection has finished (regardless of outcome). */
   completed: boolean;
 }
 
@@ -44,7 +42,6 @@ export function useUserLocation({
     let cancelled = false;
 
     async function detect() {
-      // Tier 1: Browser geolocation
       const browserLoc = await detectBrowserLocation();
       if (!cancelled && browserLoc) {
         updateUrlWithLocation(browserLoc.latitude, browserLoc.longitude, null);
@@ -52,7 +49,6 @@ export function useUserLocation({
         return;
       }
 
-      // Tier 2: IP-based fallback
       const ipLoc = await detectIpLocation();
       if (!cancelled && ipLoc) {
         updateUrlWithLocation(ipLoc.latitude, ipLoc.longitude, ipLoc.locationName);
@@ -60,7 +56,6 @@ export function useUserLocation({
         return;
       }
 
-      // Tier 3: No location — mark as completed, page stays in "Games everywhere" mode
       if (!cancelled) {
         setCompleted(true);
       }
@@ -81,7 +76,6 @@ export function useUserLocation({
     return () => {
       cancelled = true;
     };
-  // Only run once on mount — deps are stable refs or skip flag
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skip]);
 
@@ -91,14 +85,10 @@ export function useUserLocation({
 async function detectBrowserLocation(): Promise<{ latitude: number; longitude: number } | null> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return null;
 
-  // Check permission state to avoid re-prompting after denial (EC#11)
-  // Safari doesn't support permissions.query for geolocation — try-catch handles this
   try {
     const permission = await navigator.permissions.query({ name: "geolocation" });
     if (permission.state === "denied") return null;
-  } catch {
-    // permissions.query not supported (Safari) — proceed to getCurrentPosition
-  }
+  } catch {}
 
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
@@ -110,8 +100,8 @@ async function detectBrowserLocation(): Promise<{ latitude: number; longitude: n
           resolve(null);
         }
       },
-      () => resolve(null), // Error or denial — fall through silently
-      { timeout: 8000, maximumAge: 300000 }, // 8s timeout, 5min cache
+      () => resolve(null),
+      { timeout: 8000, maximumAge: 300000 },
     );
   });
 }
@@ -124,6 +114,6 @@ async function detectIpLocation(): Promise<IpGeocodeResponse | null> {
     if (!isValidCoordinates(data.latitude, data.longitude)) return null;
     return data;
   } catch {
-    return null; // EC#12 — fail silently
+    return null;
   }
 }

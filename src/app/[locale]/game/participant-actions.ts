@@ -16,9 +16,6 @@ import type {
 } from "@/lib/types/game";
 import { revalidatePath } from "next/cache";
 
-/**
- * Add a team to a game
- */
 export async function addTeamParticipant(
   input: AddTeamInput,
 ): Promise<ParticipantActionResult> {
@@ -76,9 +73,6 @@ export async function addTeamParticipant(
   }
 }
 
-/**
- * Add an individual participant to a game
- */
 export async function addIndividualParticipant(
   input: AddIndividualParticipantInput,
 ): Promise<ParticipantActionResult> {
@@ -132,9 +126,6 @@ export async function addIndividualParticipant(
   }
 }
 
-/**
- * Update a team participant (name, description, roster, attributes)
- */
 export async function updateTeamParticipant(
   input: UpdateTeamParticipantInput,
 ): Promise<ParticipantActionResult> {
@@ -185,8 +176,6 @@ export async function updateTeamParticipant(
     const result = extractMutationResult(response.data.updateGameParticipant, "UpdateGameParticipantResponse");
     if (!result.success) return result;
 
-    // Note: We need to know the gameId to revalidate the path. This might need to be passed in.
-    // For now, we'll use a wildcard revalidation
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, participantId: result.data.participant.id };
   } catch (error) {
@@ -195,11 +184,6 @@ export async function updateTeamParticipant(
   }
 }
 
-/**
- * Join a team (add a user to an existing team instance).
- * Uses the addUserToTeamInstance mutation to atomically add a user
- * without race conditions from concurrent roster modifications.
- */
 export async function joinTeam(
   input: JoinTeamInput,
 ): Promise<ParticipantActionResult> {
@@ -242,11 +226,6 @@ export async function joinTeam(
   }
 }
 
-/**
- * Leave a team (remove a user from an existing team instance).
- * Uses the removeUserFromTeamInstance mutation to atomically remove a user
- * without race conditions from concurrent roster modifications.
- */
 export async function leaveTeam(
   input: LeaveTeamInput,
 ): Promise<ParticipantActionResult> {
@@ -289,9 +268,6 @@ export async function leaveTeam(
   }
 }
 
-/**
- * Remove a team instance from a game
- */
 export async function removeTeamParticipant(
   input: RemoveTeamInstanceInput,
 ): Promise<ParticipantActionResult> {
@@ -328,9 +304,6 @@ export async function removeTeamParticipant(
   }
 }
 
-/**
- * Remove an individual participant from a game
- */
 export async function removeIndividualParticipant(
   input: RemoveIndividualParticipantInput,
 ): Promise<ParticipantActionResult> {
@@ -367,15 +340,10 @@ export async function removeIndividualParticipant(
   }
 }
 
-/**
- * Bulk update participant scores via the updateGameParticipants mutation.
- * Used by the GameScoreboard save button.
- */
 export async function updateParticipantScores(
   entries: UpdateParticipantScoreEntry[],
 ): Promise<ParticipantActionResult> {
   try {
-    // Determine if team or individual based on first entry
     const isTeam = entries[0]?.isTeam ?? true;
 
     let mutationInput: object;
