@@ -33,14 +33,19 @@ function gamesOnlyWithAuthHandler() {
   });
 }
 
-function hiddenHistoryHandler(requestedFields: string[]) {
+function hiddenHistoryHandler(
+  requestedFields: string[],
+  userOverrides: Record<string, unknown> = {},
+) {
   return http.post("*/graphql", async ({ request }) => {
     const body = (await request.json()) as { query: string };
     const field = extractOperationField(body.query);
     if (field) requestedFields.push(field);
     if (field === "me") return HttpResponse.json(mockMeResponse());
     if (field === "user") {
-      return HttpResponse.json(mockUserResponse({ gameHistoryVisible: false }));
+      return HttpResponse.json(
+        mockUserResponse({ gameHistoryVisible: false, ...userOverrides }),
+      );
     }
     if (field === "games") {
       return HttpResponse.json(
@@ -57,7 +62,9 @@ async function expectHiddenGameHistory(page: Page, requestedFields: string[]) {
   await expect(
     page.getByText("Other User doesn't show their games on their profile."),
   ).toBeVisible();
-  await expect(page.getByText("No games yet.")).toHaveCount(0);
+  await expect(
+    page.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
+  ).toHaveCount(0);
   expect(requestedFields).toContain("user");
   expect(requestedFields).not.toContain("games");
 }
@@ -174,6 +181,24 @@ test.describe("User Profile Page", () => {
     ).toBeVisible();
     await expect(
       authenticatedPage.getByText("Game history is hidden"),
+    ).toHaveCount(0);
+  });
+
+  test("followed private profile with hidden history shows the hidden state, not the private notice", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const requestedFields: string[] = [];
+    msw.use(
+      hiddenHistoryHandler(requestedFields, {
+        profileVisibility: "PRIVATE",
+        viewerFollowsUser: true,
+      }),
+    );
+    await authenticatedPage.goto("/en/user/otheruser");
+    await expectHiddenGameHistory(authenticatedPage, requestedFields);
+    await expect(
+      authenticatedPage.getByText("This account is private"),
     ).toHaveCount(0);
   });
 });
