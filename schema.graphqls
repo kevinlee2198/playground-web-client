@@ -534,10 +534,6 @@ type RateLimitedError implements Error {
   retryAfterSeconds: Int!
 }
 
-# ============================================================================
-# Game Errors
-# ============================================================================
-
 type GameNotFoundError implements Error {
   message: String!
   gameId: ID!
@@ -580,10 +576,6 @@ type PlayerNotAddableError implements Error {
   userIds: [ID!]!
 }
 
-# ============================================================================
-# User Errors
-# ============================================================================
-
 type UserNotFoundError implements Error {
   message: String!
   userId: ID!
@@ -600,10 +592,6 @@ type BlockNotFoundError implements Error {
 type MutualFollowRequiredError implements Error {
   message: String!
 }
-
-# ============================================================================
-# Chat Errors
-# ============================================================================
 
 type ChatRoomNotFoundError implements Error {
   message: String!
@@ -671,27 +659,15 @@ type MessageNotEditableError implements Error {
   message: String!
 }
 
-# ============================================================================
-# Notification Errors
-# ============================================================================
-
 type NotificationNotFoundError implements Error {
   message: String!
 }
-
-# ============================================================================
-# Statistic Errors
-# ============================================================================
 
 type InvalidSportTypeError implements Error {
   message: String!
   expectedSportType: SportType!
   actualSportType: SportType!
 }
-
-# ============================================================================
-# Resource Errors
-# ============================================================================
 
 type ResourceNotFoundError implements Error {
   message: String!
@@ -1686,9 +1662,9 @@ type Game implements Node & HasLocation {
     before: String
   ): GameMediaConnection!
   """
-  The current user's followed users who are participants in this game.
-  Returns an empty wrapper if the viewer is unauthenticated or has no followed users in the game.
-  Nodes are server-capped at 10 users.
+  The current user's followed users who are participants in this game and whose Show game history is on.
+  Returns an empty wrapper if the viewer is unauthenticated or has no such users in the game.
+  Nodes are server-capped at 10 users, ascending by id.
   """
   viewerFollowingUsers: ViewerFollowingUsers!
   """
@@ -1725,7 +1701,7 @@ type Game implements Node & HasLocation {
 
 type ViewerFollowingUsers {
   """
-  First up to 10 followed users who are participants in this game.
+  Up to 10 of the viewer's followed users who play in this game and whose Show game history is on, ascending by id.
   """
   nodes: [User!]!
 }
@@ -1856,7 +1832,8 @@ input GameFilterInput {
   """
   sportType: SportType
   """
-  Equals - user is a participant in the game
+  Equals - user is a participant in the game.
+  Returns no games unless that user's game list is visible to the viewer (User.gameHistoryVisible); your own id always lists.
   """
   userId: ID
   """
@@ -8501,7 +8478,8 @@ type Query {
     before: String
   ): UserConnection!
   """
-  Activity feed showing games from people the current user follows.
+  Activity feed: games the current user plays in, and games played by people they follow whose Show game history is on.
+  Leaves out every game whose owner has blocked, or been blocked by, the current user, including games they play in.
   Ordered by start date DESC (most recent first).
   User must be authenticated.
   """
@@ -8519,6 +8497,7 @@ type Query {
   Query and filter games
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
+  Leaves out games whose owner has blocked you or whom you have blocked, except games you play in.
   """
   games(
     input: GameFilterInput!
@@ -10522,6 +10501,10 @@ type UserPreferences implements Node {
   emailDigestFrequency: EmailDigestFrequency!
   profileVisibility: ProfileVisibility!
   showOnlineStatus: Boolean!
+  """
+  When false, other people see no game list on your profile, your games stop reaching your followers' Activity
+  Feeds through you, and you are not listed among the people they follow on a game. You always see your own.
+  """
   showGameHistory: Boolean!
   showStatistics: Boolean!
   preferredSports: [SportType!]!
@@ -10577,6 +10560,13 @@ type User implements Node {
   The user's profile visibility setting.
   """
   profileVisibility: ProfileVisibility!
+  """
+  Whether you may see this user's game list: their profile is visible to you (public, or private and you follow them)
+  and their Show game history setting is on. Always true for yourself. When false, games filtered by this user's id
+  return no games. Blocks are not considered: games filtered by this user's id still leave out games whose owner is
+  in a block with you, except games you play in.
+  """
+  gameHistoryVisible: Boolean!
   biography: String
   """
   Birth date. Null when the user's athleticProfileVisibility gates this from the viewer.
