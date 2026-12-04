@@ -24,9 +24,7 @@ function readFromStorage(): string[] {
 function writeToStorage(searches: string[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(searches));
-  } catch {
-    // localStorage may be unavailable (e.g. private browsing quota exceeded)
-  }
+  } catch {}
 }
 
 export interface UseRecentSearches {
@@ -64,9 +62,7 @@ export function useRecentSearches(): UseRecentSearches {
     setRecentSearches([]);
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // localStorage may be unavailable
-    }
+    } catch {}
   }, []);
 
   return { recentSearches, addSearch, removeSearch, clearSearches };

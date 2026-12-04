@@ -49,7 +49,6 @@ const createGroupChatSchema = z.object({
   userIds: z.array(z.number().int().positive()).min(1),
 });
 
-/** Reusable chat room list node selection */
 const chatRoomListNodeSelection = {
   __typename: true,
   id: true,
@@ -71,9 +70,6 @@ const chatRoomListNodeSelection = {
   },
 };
 
-/**
- * Load chat rooms with last message preview
- */
 export async function loadChatRooms(
   first: number,
   after?: string,
@@ -107,9 +103,6 @@ export async function loadChatRooms(
   }
 }
 
-/**
- * Load a single chat room with member details
- */
 export async function loadChatRoom(
   id: string,
 ): Promise<ChatRoomDetailNode | null> {
@@ -159,9 +152,6 @@ export async function loadChatRoom(
   }
 }
 
-/**
- * Load messages for a chat room (backward pagination)
- */
 export async function loadMessages(
   chatRoomId: string,
   last: number,
@@ -234,9 +224,6 @@ export async function loadMutualFollows(first: number, after?: string) {
   }
 }
 
-/**
- * Find existing direct message room with a user
- */
 export async function findDirectMessageRoom(
   userId: number,
 ): Promise<ChatRoomListNode | null> {
@@ -302,9 +289,6 @@ export async function createDirectMessage(userId: number): Promise<{
   }
 }
 
-/**
- * Create a group chat with multiple users.
- */
 export async function createGroupChat(
   name: string,
   userIds: number[],
@@ -350,9 +334,6 @@ export async function createGroupChat(
   }
 }
 
-/**
- * Send a chat message
- */
 export async function sendMessage(
   chatRoomId: string,
   content: string,
@@ -471,9 +452,6 @@ export async function sendMediaMessage(
   }
 }
 
-/**
- * Update a chat message
- */
 export async function updateMessage(id: string, content: string): Promise<{
   success: boolean;
   errorType?: string;
@@ -520,9 +498,6 @@ export async function updateMessage(id: string, content: string): Promise<{
   }
 }
 
-/**
- * Delete a chat message
- */
 export async function deleteMessage(id: string): Promise<{
   success: boolean;
   errorType?: string;
@@ -556,9 +531,6 @@ export async function deleteMessage(id: string): Promise<{
   }
 }
 
-/**
- * Add a member to a chat room
- */
 export async function addMember(chatRoomId: string, userId: number): Promise<{
   success: boolean;
   member?: ChatRoomMemberNode;
@@ -601,9 +573,6 @@ export async function addMember(chatRoomId: string, userId: number): Promise<{
   }
 }
 
-/**
- * Update a chat room member's role
- */
 export async function updateMemberRole(
   chatRoomId: string,
   userId: number,
@@ -640,9 +609,6 @@ export async function updateMemberRole(
   }
 }
 
-/**
- * Leave a chat room
- */
 export async function leaveChat(
   chatRoomId: string,
 ): Promise<{ success: boolean; errorType?: string; message?: string }> {
@@ -672,9 +638,6 @@ export async function leaveChat(
   }
 }
 
-/**
- * Remove a member from a chat room
- */
 export async function removeMember(chatRoomId: string, userId: number): Promise<{
   success: boolean;
   errorType?: string;

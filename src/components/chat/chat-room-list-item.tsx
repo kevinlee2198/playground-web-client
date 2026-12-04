@@ -37,13 +37,10 @@ export function ChatRoomListItem({
     hoursAgo: (count: number) => tTime("hoursAgo", { count }),
   };
 
-  // Get display name based on whether it's a DM or group chat
   const displayName = getChatRoomDisplayName(room, currentUserId);
 
-  // Get the first letter for the avatar fallback
   const avatarFallback = displayName.charAt(0).toUpperCase();
 
-  // Get last message preview
   const lastMessage = room.chatMessages?.edges[0]?.node;
 
   let lastMessagePreview = "";

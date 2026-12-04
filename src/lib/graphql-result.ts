@@ -1,12 +1,3 @@
-/**
- * Typed result types for GraphQL mutations that return union result types.
- *
- * Usage:
- * 1. Request `__typename: true` and `__on: [{ __typeName: "XxxResponse", ...fields }, errorFragment]`
- * 2. Call `extractMutationResult(response.data.mutationName, "XxxResponse")`
- * 3. Check `.success` to discriminate
- */
-
 import { ErrorClassification } from "./graphql-error-classification";
 import type { GraphQLError } from "./graphql-request";
 
@@ -57,7 +48,6 @@ export function extractMutationResult<
   };
 }
 
-/** Builds a MutationError from top-level GraphQL errors (FORBIDDEN means authorization). */
 export function mutationErrorFromGraphQLErrors(
   errors: GraphQLError[],
 ): MutationError {

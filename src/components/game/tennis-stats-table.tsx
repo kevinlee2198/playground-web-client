@@ -266,7 +266,6 @@ export function TennisStatsTable({
         },
         enableSorting: false,
       },
-      // Serving
       highlightableStatColumn("aces"),
       plainStatColumn("doubleFaults"),
       madeAttemptedColumn("firstServeIn", "firstServesIn", "firstServeAttempts"),
@@ -275,16 +274,13 @@ export function TennisStatsTable({
       percentageColumn("firstServePointsWonPercentage", "firstServePointsWonPercentage", "firstServePointsWon", "firstServePointsPlayed"),
       madeAttemptedColumn("secondServePointsWon", "secondServePointsWon", "secondServePointsPlayed"),
       percentageColumn("secondServePointsWonPercentage", "secondServePointsWonPercentage", "secondServePointsWon", "secondServePointsPlayed"),
-      // Returning
       madeAttemptedColumn("breakPointsConverted", "breakPointsConverted", "breakPointsFaced"),
       percentageColumn("breakPointsPercentage", "breakPointsPercentage", "breakPointsConverted", "breakPointsFaced"),
       madeAttemptedColumn("returnPointsWon", "returnPointsWon", "returnPointsPlayed"),
       percentageColumn("returnPointsWonPercentage", "returnPointsWonPercentage", "returnPointsWon", "returnPointsPlayed"),
-      // General
       highlightableStatColumn("winners"),
       plainStatColumn("unforcedErrors"),
       highlightableStatColumn("totalPointsWon"),
-      // Edit action
       ...(canEdit
         ? [
             {

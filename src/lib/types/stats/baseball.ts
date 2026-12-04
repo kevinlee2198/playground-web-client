@@ -1,12 +1,5 @@
 import type { StatsNode, SaveStatsInput } from "./base";
 
-// ---------------------------------------------------------------------------
-// Batting
-// ---------------------------------------------------------------------------
-
-/**
- * Baseball batting statistics entry returned from the server.
- */
 export interface BaseballBattingStatsNode extends StatsNode {
   atBats: number | null;
   runs: number | null;
@@ -24,13 +17,6 @@ export interface BaseballBattingStatsNode extends StatsNode {
   battingAverage: number | null;
 }
 
-/**
- * Input for saving baseball batting statistics.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SaveBaseballBattingStatsInput extends SaveStatsInput {
   atBats?: number | null;
   runs?: number | null;
@@ -47,10 +33,6 @@ export interface SaveBaseballBattingStatsInput extends SaveStatsInput {
   sacrifices?: number | null;
 }
 
-/**
- * Per-user batting statistics data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveBaseballBattingStatsInput.
- */
 export interface SaveBaseballBattingStatsData {
   userId: number;
   atBats?: number | null;
@@ -68,13 +50,6 @@ export interface SaveBaseballBattingStatsData {
   sacrifices?: number | null;
 }
 
-// ---------------------------------------------------------------------------
-// Pitching
-// ---------------------------------------------------------------------------
-
-/**
- * Baseball pitching statistics entry returned from the server.
- */
 export interface BaseballPitchingStatsNode extends StatsNode {
   inningsPitched: number | null;
   hitsAllowed: number | null;
@@ -92,13 +67,6 @@ export interface BaseballPitchingStatsNode extends StatsNode {
   era: number | null;
 }
 
-/**
- * Input for saving baseball pitching statistics.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number/boolean to update
- */
 export interface SaveBaseballPitchingStatsInput extends SaveStatsInput {
   inningsPitched?: number | null;
   hitsAllowed?: number | null;
@@ -115,10 +83,6 @@ export interface SaveBaseballPitchingStatsInput extends SaveStatsInput {
   creditedSave?: boolean | null;
 }
 
-/**
- * Per-user pitching statistics data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveBaseballPitchingStatsInput.
- */
 export interface SaveBaseballPitchingStatsData {
   userId: number;
   inningsPitched?: number | null;
@@ -136,13 +100,6 @@ export interface SaveBaseballPitchingStatsData {
   creditedSave?: boolean | null;
 }
 
-// ---------------------------------------------------------------------------
-// Fielding
-// ---------------------------------------------------------------------------
-
-/**
- * Baseball fielding statistics entry returned from the server.
- */
 export interface BaseballFieldingStatsNode extends StatsNode {
   putouts: number | null;
   assists: number | null;
@@ -150,23 +107,12 @@ export interface BaseballFieldingStatsNode extends StatsNode {
   fieldingPercentage: number | null;
 }
 
-/**
- * Input for saving baseball fielding statistics.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SaveBaseballFieldingStatsInput extends SaveStatsInput {
   putouts?: number | null;
   assists?: number | null;
   errors?: number | null;
 }
 
-/**
- * Per-user fielding statistics data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveBaseballFieldingStatsInput.
- */
 export interface SaveBaseballFieldingStatsData {
   userId: number;
   putouts?: number | null;

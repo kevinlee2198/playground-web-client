@@ -34,10 +34,8 @@ export async function getKeycloakLogoutUrl(): Promise<string> {
     });
     idToken = tokens?.idToken;
   } catch {
-    // If token retrieval fails, proceed without id_token_hint
   }
 
-  // Revoke the Better Auth session server-side
   await auth.api.signOut({ headers: reqHeaders });
 
   const logoutUrl = new URL(`${keycloakIssuer}/protocol/openid-connect/logout`);
@@ -55,10 +53,6 @@ export interface TokenInfo {
   expiresAt: number | null;
 }
 
-/**
- * Fetch the Keycloak access token for the current session.
- * Used by the WebSocket client to authenticate subscription connections.
- */
 export async function getAccessToken(): Promise<TokenInfo | null> {
   const reqHeaders = await headers();
   const session = await auth.api.getSession({ headers: reqHeaders });
@@ -74,7 +68,6 @@ export async function getAccessToken(): Promise<TokenInfo | null> {
     });
 
     if (!tokenResponse?.accessToken) {
-      // Stale session — clear cookies (works in Server Action context)
       await auth.api.signOut({ headers: reqHeaders });
       return null;
     }
@@ -88,8 +81,6 @@ export async function getAccessToken(): Promise<TokenInfo | null> {
       "[getAccessToken] Token fetch failed:",
       error instanceof Error ? error.message : String(error),
     );
-    // Could be stale session or Keycloak outage — don't call signOut().
-    // The auth-button handles that determination.
     return null;
   }
 }
@@ -111,14 +102,10 @@ export async function fetchCurrentUser(): Promise<FetchUserResult> {
       return { status: "authenticated", user: response.data.me };
     }
 
-    // No data means the token was missing (stale session) or rejected
-    // (UNAUTHORIZED). Either way, clear stale cookies. signOut() works
-    // here because fetchCurrentUser is a Server Action.
     const reqHeaders = await headers();
     await auth.api.signOut({ headers: reqHeaders });
     return { status: "unauthenticated" };
   } catch {
-    // Network error, backend 5xx, etc. — don't sign out, could be transient
     return { status: "error" };
   }
 }

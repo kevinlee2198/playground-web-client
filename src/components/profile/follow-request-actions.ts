@@ -8,11 +8,6 @@ type FollowRequestActionResult =
   | { success: true }
   | { success: false; errorType: string; message: string };
 
-/**
- * Shared logic for follow request mutations (approve, cancel, decline).
- * Each mutation follows the same pattern: send input, check for errors,
- * extract the typed result, and return success/failure.
- */
 async function executeFollowRequestAction(
   mutationName: string,
   successTypeName: string,

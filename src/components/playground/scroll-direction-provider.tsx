@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useState } from "react";
 
 interface ScrollDirectionContextValue extends ScrollDirectionState {
-  /** When true, tab bar/FAB should ignore scroll direction changes (e.g., during a pull-to-refresh gesture) */
   isPullGestureActive: boolean;
   setPullGestureActive: (active: boolean) => void;
 }

@@ -91,7 +91,6 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
     <>
       {hasControls && (
         <div className="mt-4 flex items-center gap-2">
-          {/* Primary CTA: Start/End Game */}
           {viewerCan.start && (
             <Button
               onClick={handleStart}
@@ -113,7 +112,6 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             </Button>
           )}
 
-          {/* Overflow menu */}
           {hasMenuItem && (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -178,7 +176,6 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
         </div>
       )}
 
-      {/* Dialogs */}
       <DeleteGameDialog
         gameId={game.id}
         open={showDeleteDialog}

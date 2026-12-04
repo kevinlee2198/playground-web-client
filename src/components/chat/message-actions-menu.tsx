@@ -39,8 +39,6 @@ export function MessageActionsMenu({
             size="icon"
             aria-label={t("moreActions")}
             className={cn(
-              // ≥44px touch target on mobile; reverts to the original,
-              // subtle 24px control on desktop (icon itself stays h-4 w-4).
               "size-11 opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-safe:transition-opacity md:size-6",
               className,
             )}

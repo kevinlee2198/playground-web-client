@@ -1,19 +1,13 @@
-/**
- * Parsed location from URL search params.
- */
 export interface ParsedLocation {
   latitude: number;
   longitude: number;
   locationName: string | null;
 }
 
-/** Distance preset options in miles (converted to meters before sending to API). */
 export const DISTANCE_PRESETS_MILES = [5, 10, 25, 50] as const;
 
-/** Default distance preset in miles. */
 export const DEFAULT_DISTANCE_MILES = 25;
 
-/** Meters per mile — exact conversion factor. */
 const METERS_PER_MILE = 1609.344;
 
 export function isValidCoordinates(lat: number, lng: number): boolean {
@@ -45,9 +39,6 @@ export function parseLocationParams(
   return { latitude: lat, longitude: lng, locationName: loc };
 }
 
-/**
- * Parse the radius URL param. Returns a valid preset value or the default.
- */
 export function parseRadiusParam(
   value: string | string[] | undefined,
 ): number {

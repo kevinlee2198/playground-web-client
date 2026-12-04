@@ -5,7 +5,6 @@ interface WinnerMarkProps {
   className?: string;
 }
 
-/** Amber crown shown beside the winning participant of a completed game. */
 export function WinnerMark({ className }: WinnerMarkProps) {
   const t = useTranslations();
 

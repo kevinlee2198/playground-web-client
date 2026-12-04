@@ -1,12 +1,3 @@
-/**
- * In-process token-bucket rate limiter.
- *
- * Allows `capacity` requests, refilling 1 token per `refillIntervalMs`.
- * State is held in memory within the current Node.js process — in serverless
- * environments with multiple concurrent instances, the effective rate limit
- * is multiplied by the number of instances. For shared rate limiting across
- * instances, use an external store (e.g., Redis).
- */
 export class InProcessTokenBucketRateLimiter {
   private tokens: number;
   private lastRefill: number;

@@ -28,7 +28,6 @@ export function PullToRefresh({
   const [pullState, setPullState] = useState<PullState>("idle");
   const [pullDistance, setPullDistance] = useState(0);
 
-  // Mutable tracking refs — avoid re-renders during gesture and stale closures in handlers
   const touchStartY = useRef<number | null>(null);
   const pullDistanceRef = useRef(0);
   const isRefreshing = useRef(false);
@@ -52,7 +51,6 @@ export function PullToRefresh({
     (e: TouchEvent) => {
       if (touchStartY.current === null || isRefreshing.current) return;
 
-      // If user scrolled away from top after gesture started, cancel
       if (window.scrollY > 0) {
         resetPull();
         return;
@@ -61,14 +59,12 @@ export function PullToRefresh({
       const delta = e.touches[0].clientY - touchStartY.current;
 
       if (delta <= 0) {
-        // Upward movement — reset if we were pulling
         if (pullDistanceRef.current > 0) {
           resetPull();
         }
         return;
       }
 
-      // Prevent native scroll/overscroll during active pull gesture
       e.preventDefault();
       setPullGestureActive(true);
 
@@ -110,7 +106,6 @@ export function PullToRefresh({
   }, [onRefresh, setPullGestureActive]);
 
   useEffect(() => {
-    // Only register on touch-capable (mobile) devices
     if (!window.matchMedia("(pointer: coarse)").matches) return;
 
     const passive: AddEventListenerOptions = { passive: true };
@@ -120,7 +115,6 @@ export function PullToRefresh({
     window.addEventListener("touchend", handleTouchEnd, passive);
     window.addEventListener("touchcancel", handleTouchEnd, passive);
 
-    // Prevent native pull-to-refresh on the scroll root
     const prevOverscroll = document.documentElement.style.overscrollBehaviorY;
     document.documentElement.style.overscrollBehaviorY = "none";
 
@@ -135,7 +129,6 @@ export function PullToRefresh({
 
   const isVisible = pullState !== "idle";
   const translateY = isVisible ? pullDistance : 0;
-  // Animate only when snapping back or holding at refresh position (not during active pull)
   const shouldAnimate = pullState === "idle" || pullState === "refreshing";
   const opacity =
     pullState === "refreshing" || pullState === "threshold-reached"
@@ -144,7 +137,6 @@ export function PullToRefresh({
 
   return (
     <div className="relative">
-      {/* Pull indicator — sits above content, slides into view */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-50 flex items-end justify-center pb-2"
@@ -167,7 +159,6 @@ export function PullToRefresh({
         </div>
       </div>
 
-      {/* Content shifts down during pull so it doesn't overlap the indicator */}
       <div
         style={{
           transform: isVisible ? `translateY(${translateY}px)` : undefined,

@@ -17,7 +17,7 @@ export default async function GamesSettingsPage({ params }: PageProps) {
 
   if (!preferences) {
     redirect({ href: "/", locale });
-    return; // redirect() throws, but TypeScript cannot infer that
+    return;
   }
 
   return (

@@ -70,7 +70,6 @@ export function CreateChatRoomDialog({
         }
       });
     } else {
-      // Group chat
       if (!groupName.trim()) {
         toast.add({ title: t("groupNameRequired"), type: "error" });
         return;

@@ -40,7 +40,6 @@ interface GameCardProps {
   game: GameNode & {
     viewerFollowingUsers?: ViewerFollowingUsers;
   };
-  /** Distance in meters from the search center. Null when not in a location search. */
   distance?: number | null;
 }
 
@@ -63,8 +62,6 @@ export function GameCard({ game, distance }: GameCardProps) {
     hour: "2-digit",
     minute: "2-digit",
   });
-  // Recently finished games read as relative time ("yesterday"), older ones
-  // fall back to the absolute date.
   const isRecent = now.getTime() - startDate.getTime() < RECENT_FINAL_MS;
   const metaDate =
     isFinal && isRecent ? format.relativeTime(startDate, now) : formattedDate;
@@ -86,14 +83,9 @@ export function GameCard({ game, distance }: GameCardProps) {
   const participantsDisplay = participants.length >= 2
     ? `${getParticipantName(participants[0], unnamedTeam)} ${t("profile.games.vs")} ${getParticipantName(participants[1], unnamedTeam)}`
     : null;
-  // Headline: game title once the schema has one, else matchup, else sport + format.
   const headline = participantsDisplay ?? sportFormatLabel;
-  // Icon-only chip when the headline is the sport+format fallback — the text
-  // would repeat the headline verbatim (design.md §4 chip de-dup rule).
   const chipText = headline === sportFormatLabel ? null : sportFormatLabel;
 
-  // Status sits at the top-right of the head row and reads differently per state:
-  // live pill, the scheduled start time, or a FINAL label.
   const statusAriaLabel = t(GameStatusAriaLabelKey[game.gameStatus]);
   let statusIndicator: ReactNode;
   if (isLive) {
@@ -108,8 +100,6 @@ export function GameCard({ game, distance }: GameCardProps) {
     );
   } else if (isUpcoming) {
     statusIndicator = (
-      // The date stays in the accessible name — an aria-label of just the
-      // status would hide the start time from screen readers entirely.
       <span
         aria-label={`${statusAriaLabel}, ${shortDate}`}
         className="text-xs font-semibold text-muted-foreground tabular-nums"
@@ -138,7 +128,6 @@ export function GameCard({ game, distance }: GameCardProps) {
           isLive ? "border-2 border-live shadow-card-hover" : "border border-border",
         )}
       >
-        {/* Live: the wash slowly breathes (opacity-only overlay) */}
         {isLive ? (
           <div
             aria-hidden="true"
@@ -149,7 +138,6 @@ export function GameCard({ game, distance }: GameCardProps) {
           />
         ) : null}
 
-        {/* Oversized sport watermark */}
         <SportIcon
           sportType={game.sportType}
           className={cn(
@@ -159,14 +147,12 @@ export function GameCard({ game, distance }: GameCardProps) {
         />
 
         <div className="relative space-y-3 p-4 sm:p-5">
-          {/* Following context — only shown in feed when data is present */}
           {game.viewerFollowingUsers ? (
             <FollowingAvatars
               followingUsers={game.viewerFollowingUsers}
             />
           ) : null}
 
-          {/* Head row: sport chip + secondary badges, status on the right */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span
@@ -193,7 +179,6 @@ export function GameCard({ game, distance }: GameCardProps) {
             <div className="shrink-0">{statusIndicator}</div>
           </div>
 
-          {/* Headline (upcoming) or score block (live/final) */}
           {isUpcoming || participants.length < 2 ? (
             <p className="font-heading text-lg font-bold text-pretty">
               {headline}
@@ -211,7 +196,6 @@ export function GameCard({ game, distance }: GameCardProps) {
             </div>
           )}
 
-          {/* Meta row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {!isUpcoming ? (
               <TypographyMuted className="flex items-center gap-1">

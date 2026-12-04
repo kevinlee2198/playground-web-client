@@ -58,12 +58,10 @@ export function MutualFollowSelector({
     }
   }, []);
 
-  // Load mutual follows on mount
   useEffect(() => {
     fetchMutualFollows();
   }, [fetchMutualFollows]);
 
-  // Client-side filtered mutual follows
   const filteredMutualFollows = useMemo(() => {
     return mutualFollows.filter((user) => {
       if (user.id === currentUserId) return false;
@@ -84,7 +82,6 @@ export function MutualFollowSelector({
     [mutualFollows],
   );
 
-  // Fall back to server-side search when client-side filtering yields no matches
   const shouldSearchServer =
     debouncedQuery.trim().length > 0 && filteredMutualFollows.length === 0;
 
@@ -180,7 +177,6 @@ export function MutualFollowSelector({
 
       <ScrollArea className="h-[300px]">
         <div className="space-y-2">
-          {/* Mutual follow matches (selectable) */}
           {filteredMutualFollows.map((user) => (
             <MutualFollowItem
               key={user.id}
@@ -190,7 +186,6 @@ export function MutualFollowSelector({
             />
           ))}
 
-          {/* Server-side search results that are NOT mutual follows (disabled) */}
           {isSearching && (
             <div className="flex items-center justify-center py-4">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -214,10 +209,6 @@ export function MutualFollowSelector({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
 
 interface MutualFollowItemProps {
   user: MutualFollowUser;

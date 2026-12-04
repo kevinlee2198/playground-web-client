@@ -72,7 +72,6 @@ export function getGraphQLWsClient(
               }
             }, timeUntilClose);
           }
-          // else: token is nearly expired, let server close it
         }
       },
       closed: (event) => {

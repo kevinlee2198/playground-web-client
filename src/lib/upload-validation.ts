@@ -1,7 +1,5 @@
-/** Supported upload context types */
 export type UploadContext = "profilePicture" | "gameMedia" | "chatMedia";
 
-/** MIME types allowed for image uploads */
 export const IMAGE_MIME_TYPES = [
   "image/jpeg",
   "image/png",
@@ -16,7 +14,6 @@ export const PROFILE_PICTURE_MIME_TYPES = [
   "image/webp",
 ] as const;
 
-/** MIME types allowed for video uploads */
 export const VIDEO_MIME_TYPES = [
   "video/mp4",
   "video/quicktime",
@@ -24,16 +21,14 @@ export const VIDEO_MIME_TYPES = [
   "video/x-m4v",
 ] as const;
 
-/** All media MIME types (images + videos) */
 export const MEDIA_MIME_TYPES = [
   ...IMAGE_MIME_TYPES,
   ...VIDEO_MIME_TYPES,
 ] as const;
 
-/** File size limits in bytes */
-export const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
-export const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100 MB
-export const MAX_PROFILE_PICTURE_SIZE = 5 * 1024 * 1024; // 5 MB
+export const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+export const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+export const MAX_PROFILE_PICTURE_SIZE = 5 * 1024 * 1024;
 
 export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number];
 export type VideoMimeType = (typeof VIDEO_MIME_TYPES)[number];
@@ -44,7 +39,6 @@ export interface FileValidationResult {
   error?: "invalidType" | "fileTooLarge";
 }
 
-/** Returns the `accept` attribute value for file inputs */
 export function getAcceptAttribute(context: UploadContext): string {
   if (context === "profilePicture") {
     return PROFILE_PICTURE_MIME_TYPES.join(",");
@@ -60,7 +54,6 @@ export function isVideoMimeType(mimeType: string): mimeType is VideoMimeType {
   return (VIDEO_MIME_TYPES as readonly string[]).includes(mimeType);
 }
 
-/** Validate a file against the rules for a given upload context */
 export function validateFile(
   file: File,
   context: UploadContext,
@@ -87,7 +80,6 @@ export function validateFile(
   return { valid: true };
 }
 
-/** Format bytes to a human-readable string (e.g., "10 MB") */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -96,7 +88,6 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-/** Return the human-readable max file size string for error messages */
 export function getMaxSizeLabel(mimeType: string): string {
   return isVideoMimeType(mimeType) ? "100 MB" : "10 MB";
 }
