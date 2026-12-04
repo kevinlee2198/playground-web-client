@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { test, expect } from "../fixtures/test-fixtures";
+import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { extractOperationField } from "../fixtures/graphql-handlers";
 import {
   mockEmptyGamesResponse,
@@ -26,6 +26,24 @@ function gamesOnlyWithAuthHandler() {
         request.headers.has("authorization")
           ? mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })])
           : mockEmptyGamesResponse(),
+      );
+    }
+    return HttpResponse.json({ data: {} });
+  });
+}
+
+function hiddenHistoryHandler(requestedFields: string[]) {
+  return http.post("*/graphql", async ({ request }) => {
+    const body = (await request.json()) as { query: string };
+    const field = extractOperationField(body.query);
+    if (field) requestedFields.push(field);
+    if (field === "me") return HttpResponse.json(mockMeResponse());
+    if (field === "user") {
+      return HttpResponse.json(mockUserResponse({ gameHistoryVisible: false }));
+    }
+    if (field === "games") {
+      return HttpResponse.json(
+        mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })]),
       );
     }
     return HttpResponse.json({ data: {} });
@@ -103,5 +121,73 @@ test.describe("User Profile Page", () => {
     msw.use(gamesOnlyWithAuthHandler());
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
+  });
+
+  test("hidden game history: signed out sees the hidden state and games is never requested", async ({
+    unauthenticatedPage,
+    msw,
+  }) => {
+    const requestedFields: string[] = [];
+    msw.use(hiddenHistoryHandler(requestedFields));
+    await unauthenticatedPage.goto("/en/user/otheruser");
+    await expect(
+      unauthenticatedPage.getByRole("heading", { name: "Game History" }),
+    ).toBeVisible();
+    await expect(
+      unauthenticatedPage.getByText("Game history is hidden"),
+    ).toBeVisible();
+    await expect(
+      unauthenticatedPage.getByText(
+        "Other User doesn't show their games on their profile.",
+      ),
+    ).toBeVisible();
+    await expect(unauthenticatedPage.getByText("No games yet.")).toHaveCount(0);
+    expect(requestedFields).toContain("user");
+    expect(requestedFields).not.toContain("games");
+  });
+
+  test("hidden game history: signed in as someone else sees the hidden state and games is never requested", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const requestedFields: string[] = [];
+    msw.use(hiddenHistoryHandler(requestedFields));
+    await authenticatedPage.goto("/en/user/otheruser");
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Game History" }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText("Game history is hidden"),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText(
+        "Other User doesn't show their games on their profile.",
+      ),
+    ).toBeVisible();
+    await expect(authenticatedPage.getByText("No games yet.")).toHaveCount(0);
+    expect(requestedFields).toContain("user");
+    expect(requestedFields).not.toContain("games");
+  });
+
+  test("private-gated profile shows the private notice, not the hidden game history", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    msw.use(
+      withMeGuardMap({
+        user: mockUserResponse({
+          profileVisibility: "PRIVATE",
+          viewerFollowsUser: false,
+          gameHistoryVisible: false,
+        }),
+      }),
+    );
+    await authenticatedPage.goto("/en/user/otheruser");
+    await expect(
+      authenticatedPage.getByText("This account is private"),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText("Game history is hidden"),
+    ).toHaveCount(0);
   });
 });
