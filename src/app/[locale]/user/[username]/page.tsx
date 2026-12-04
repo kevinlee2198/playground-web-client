@@ -2,6 +2,13 @@ import { fetchCurrentUser } from "@/components/auth/actions";
 import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
 import { GameHistory } from "@/components/profile/game-history";
 import { ProfileHeader } from "@/components/profile/profile-header";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import {
@@ -16,7 +23,7 @@ import {
 } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
 import { EnumType } from "json-to-graphql-query";
-import { Lock } from "lucide-react";
+import { EyeOff, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -68,6 +75,7 @@ function buildUserQuery(username: string) {
       viewerFollowsUser: true,
       userFollowsViewer: true,
       viewerSentFollowRequest: { id: true },
+      gameHistoryVisible: true,
     },
   };
 }
@@ -172,6 +180,30 @@ async function PrivateProfileNotice() {
   );
 }
 
+async function HiddenGameHistory({ displayName }: { displayName: string }) {
+  const t = await getTranslations("profile.games");
+  return (
+    <section>
+      <TypographyH2 className="mb-4 text-xl font-semibold">
+        {t("title")}
+      </TypographyH2>
+      <Empty className="border-none py-12">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <EyeOff />
+          </EmptyMedia>
+          <EmptyTitle className="font-display font-semibold">
+            {t("hiddenTitle")}
+          </EmptyTitle>
+          <EmptyDescription>
+            {t("hiddenDescription", { name: displayName })}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </section>
+  );
+}
+
 export default async function UserProfilePage({ params }: PageProps) {
   const { username } = await params;
 
@@ -213,6 +245,8 @@ export default async function UserProfilePage({ params }: PageProps) {
 
       {isPrivateProfile ? (
         <PrivateProfileNotice />
+      ) : !user.gameHistoryVisible ? (
+        <HiddenGameHistory displayName={user.displayName} />
       ) : (
         <Suspense fallback={<GameHistorySkeleton />}>
           <GameHistorySection

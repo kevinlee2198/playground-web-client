@@ -17,6 +17,7 @@ export function mockUserResponse(overrides?: Record<string, unknown>) {
         viewerFollowsUser: null,
         userFollowsViewer: null,
         viewerSentFollowRequest: null,
+        gameHistoryVisible: true,
         ...overrides,
       },
     },

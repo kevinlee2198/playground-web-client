@@ -83,6 +83,8 @@
       "createGame": "Create a game",
       "loadMore": "Load More",
       "viewAll": "View all games",
+      "hiddenTitle": "Game history is hidden",
+      "hiddenDescription": "{name} doesn't show their games on their profile.",
       "vs": "vs",
       "status": {
         "scheduled": "Scheduled",
@@ -1098,7 +1100,7 @@
       "showOnlineStatus": "Show online status",
       "showOnlineStatusDescription": "Let others see when you're active",
       "showGameHistory": "Show game history",
-      "showGameHistoryDescription": "Display your past games on your profile",
+      "showGameHistoryDescription": "Show your games on your profile and in your followers' Activity Feeds",
       "showStatistics": "Show statistics",
       "showStatisticsDescription": "Display your performance stats on your profile",
       "blockedUsers": "Blocked users"
