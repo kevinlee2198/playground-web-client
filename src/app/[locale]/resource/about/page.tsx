@@ -33,7 +33,6 @@ export default async function AboutPage() {
 
   return (
     <main>
-      {/* Hero */}
       <section className="relative bg-accent py-16 sm:py-24">
         <Image
           src="/playground-logo.svg"
@@ -49,7 +48,6 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* Features */}
       <section className="mx-auto max-w-5xl px-6 py-16 sm:py-24">
         <TypographyH2 className="mb-16 border-b-0 text-center">
           {t("features.title")}
@@ -74,7 +72,6 @@ export default async function AboutPage() {
                 </TypographyP>
               </div>
 
-              {/* Decorative accent block */}
               <div
                 className="hidden aspect-[4/3] flex-1 rounded-2xl bg-muted md:block"
                 aria-hidden="true"
@@ -84,7 +81,6 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* Team */}
       <section className="bg-accent/50 py-16 sm:py-24">
         <div className="mx-auto max-w-4xl px-6">
           <TypographyH2 className="mb-12 border-b-0 text-center">

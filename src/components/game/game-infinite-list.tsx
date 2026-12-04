@@ -48,7 +48,6 @@ export function GameInfiniteList({
     });
   }, [pageInfo, isPending, hasError, filters, sort]);
 
-  // IntersectionObserver for infinite scroll
   useEffect(() => {
     observerRef.current = new IntersectionObserver(
       (entries) => {
@@ -66,7 +65,6 @@ export function GameInfiniteList({
     return () => observerRef.current?.disconnect();
   }, [loadMore]);
 
-  // Reset when filters/sort change (new initialEdges means server re-fetched)
   const [prevInitialEdges, setPrevInitialEdges] = useState(initialEdges);
   if (prevInitialEdges !== initialEdges) {
     setPrevInitialEdges(initialEdges);
@@ -82,7 +80,6 @@ export function GameInfiniteList({
         ))}
       </div>
 
-      {/* Infinite scroll trigger */}
       <div
         ref={loadMoreRef}
         className="mt-8 flex h-10 items-center justify-center"

@@ -1,8 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-// ---- Mocks ----
-
 vi.mock("next-intl/server", () => ({
   getTranslations: () => {
     const t = (key: string) => {
@@ -66,8 +64,6 @@ import {
 } from "@/lib/constants";
 import type { GameDetail } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
-
-// ---- Test fixtures ----
 
 function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
   return {
@@ -139,8 +135,6 @@ function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
   };
 }
 
-// ---- Helper ----
-
 async function renderHero(
   gameOverrides: Partial<GameDetail> = {},
   locationText: string | null = null,
@@ -152,8 +146,6 @@ async function renderHero(
     }),
   );
 }
-
-// ---- Tests ----
 
 describe("GameDetailHero", () => {
   it("renders sport badge and format badge centered", async () => {

@@ -81,9 +81,6 @@ function groupByTeam<T extends StatsNode>(
     }
   }
 
-  // Handle individual participants (singles-style games).
-  // Only registered-user participants contribute to stats; guests are
-  // filtered out because stats are attributed to a User id.
   if (teams.length === 0) {
     const individualUsers: UserRef[] = [];
     for (const edge of game.participants.edges) {
@@ -147,7 +144,6 @@ export function GameStats({
     return null;
   }
 
-  // Expand by default when the viewer can enter stats for anyone and the game is complete
   const defaultOpen =
     game.viewerCan.enterStats && game.gameStatus === GameStatus.COMPLETE;
 

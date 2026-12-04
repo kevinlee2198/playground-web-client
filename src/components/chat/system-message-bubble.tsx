@@ -8,12 +8,6 @@ interface SystemMessageBubbleProps {
   message: SystemChatMessageNode;
 }
 
-/**
- * Centered notice (no flanking lines) — deliberately distinct from a day
- * separator so "joined/left" is never mistaken for a date. Unlike the day
- * separator, this IS announced as content (no aria-hidden): it's real
- * information, not decoration.
- */
 export function SystemMessageBubble({ message }: SystemMessageBubbleProps) {
   const t = useTranslations("chat.systemMessage");
 
@@ -26,7 +20,6 @@ export function SystemMessageBubble({ message }: SystemMessageBubbleProps) {
       text = t("memberLeft", { name: message.member.displayName });
       break;
     default: {
-      // Exhaustiveness check
       const _exhaustive: never = message;
       text = "";
       void _exhaustive;

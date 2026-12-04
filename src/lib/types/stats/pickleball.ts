@@ -1,8 +1,5 @@
 import type { StatsNode, SaveStatsInput } from "./base";
 
-/**
- * Pickleball stats entry returned from the server.
- */
 export interface PickleballStatsNode extends StatsNode {
   aces: number | null;
   faults: number | null;
@@ -19,13 +16,6 @@ export interface PickleballStatsNode extends StatsNode {
   overheads: number | null;
 }
 
-/**
- * Input for saving pickleball stats.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SavePickleballStatsInput extends SaveStatsInput {
   aces?: number | null;
   faults?: number | null;
@@ -42,10 +32,6 @@ export interface SavePickleballStatsInput extends SaveStatsInput {
   overheads?: number | null;
 }
 
-/**
- * Per-user stats data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SavePickleballStatsInput.
- */
 export interface SavePickleballStatsData {
   userId: number;
   aces?: number | null;

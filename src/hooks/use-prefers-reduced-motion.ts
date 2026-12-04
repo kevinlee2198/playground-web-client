@@ -15,14 +15,9 @@ function getSnapshot(): boolean {
 }
 
 function getServerSnapshot(): boolean {
-  return false; // unknown on the server; the client re-syncs on mount
+  return false;
 }
 
-/**
- * Reactive `prefers-reduced-motion` check for JS-driven behavior (e.g.
- * `scrollIntoView`/`scrollTo` `behavior`) where Tailwind's `motion-safe:`/
- * `motion-reduce:` variants don't apply — those only gate CSS.
- */
 export function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

@@ -58,7 +58,6 @@ export function BasketballStatsForm({
     onSubmit: async ({ value }) => {
       setError(null);
 
-      // Validate made <= attempted
       if (
         value.threePointersMade != null &&
         value.threePointersAttempted != null &&
@@ -220,7 +219,6 @@ export function BasketballStatsForm({
             </form.Field>
           </FieldGroup>
 
-          {/* Three Pointers */}
           <div className="space-y-2">
             <h4 className="text-sm font-medium">
               {t("game.stats.basketball.threePointers")}
@@ -251,7 +249,6 @@ export function BasketballStatsForm({
             </FieldGroup>
           </div>
 
-          {/* Two Pointers */}
           <div className="space-y-2">
             <h4 className="text-sm font-medium">
               {t("game.stats.basketball.twoPointers")}
@@ -282,7 +279,6 @@ export function BasketballStatsForm({
             </FieldGroup>
           </div>
 
-          {/* Free Throws */}
           <div className="space-y-2">
             <h4 className="text-sm font-medium">
               {t("game.stats.basketball.freeThrows")}

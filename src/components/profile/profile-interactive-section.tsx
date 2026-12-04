@@ -39,7 +39,6 @@ export function ProfileInteractiveSection({
       setFollowerCount((prev) => prev - 1);
       setViewerFollowsUser(false);
     }
-    // "requested" and "cancelled" don't change follower counts
   }
 
   return (

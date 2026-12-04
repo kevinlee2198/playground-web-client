@@ -25,10 +25,6 @@ import {
 import { mutationErrorShape } from "../../helpers/mutation-error";
 import { validateOperation } from "../../helpers/schema-contract";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -59,10 +55,6 @@ function mockMutateUnionError(
 function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-// ---------------------------------------------------------------------------
-// requestProfilePictureUpload
-// ---------------------------------------------------------------------------
 
 describe("requestProfilePictureUpload", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -102,7 +94,6 @@ describe("requestProfilePictureUpload", () => {
   });
 
   it("selects uploadHeaders on requestUpload", async () => {
-    // Any response works: only the captured selection is asserted.
     mockMutateGraphqlError("ignored");
 
     await requestProfilePictureUpload("avatar.png", "image/png", 2048);
@@ -145,7 +136,6 @@ describe("requestProfilePictureUpload", () => {
   });
 
   it("selects field, code and retryAfterSeconds on requestUpload", async () => {
-    // Any response works: only the captured selection is asserted.
     mockMutateGraphqlError("ignored");
 
     await requestProfilePictureUpload("avatar.png", "image/png", 2048);
@@ -228,10 +218,6 @@ describe("requestProfilePictureUpload", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// requestGameMediaUpload
-// ---------------------------------------------------------------------------
 
 describe("requestGameMediaUpload", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -320,10 +306,6 @@ describe("requestGameMediaUpload", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// requestChatMediaUpload
-// ---------------------------------------------------------------------------
-
 describe("requestChatMediaUpload", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -411,10 +393,6 @@ describe("requestChatMediaUpload", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// confirmUpload
-// ---------------------------------------------------------------------------
-
 describe("confirmUpload", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -485,10 +463,6 @@ describe("confirmUpload", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// confirmGameMediaUpload
-// ---------------------------------------------------------------------------
 
 describe("confirmGameMediaUpload", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -579,10 +553,6 @@ describe("confirmGameMediaUpload", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// deleteResource
-// ---------------------------------------------------------------------------
-
 describe("deleteResource", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -596,7 +566,6 @@ describe("deleteResource", () => {
   });
 
   it("selects a deleteResource document valid against the committed schema", async () => {
-    // Any response works: only the captured selection is asserted.
     mockMutateGraphqlError("ignored");
 
     await deleteResource("res-del-1");
@@ -649,7 +618,6 @@ describe("UploadRejectedError on confirm", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("selects reason on UploadRejectedError for confirmUpload and confirmGameMediaUpload", async () => {
-    // Any response works: only the captured selection is asserted.
     mockMutateGraphqlError("ignored");
     mockMutateGraphqlError("ignored");
 

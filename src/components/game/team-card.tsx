@@ -135,7 +135,6 @@ export function TeamCard({
           borderColor,
         )}
       >
-        {/* Header */}
         <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
           <div className="flex items-center gap-2 min-w-0">
             <TypographySmall className="font-bold truncate">{teamName}</TypographySmall>
@@ -199,7 +198,6 @@ export function TeamCard({
           </div>
         </div>
 
-        {/* Roster rows */}
         <div className="px-4 pb-4">
           {team.roster.length > 0 ? (
             <div className="divide-y divide-border">
@@ -234,7 +232,6 @@ export function TeamCard({
         </div>
       </div>
 
-      {/* Leave Team Confirmation Dialog (shown when game has started) */}
       <AlertDialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -264,7 +261,6 @@ export function TeamCard({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Remove Team Confirmation Dialog */}
       <AlertDialog
         open={showRemoveTeamDialog}
         onOpenChange={setShowRemoveTeamDialog}
@@ -297,7 +293,6 @@ export function TeamCard({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Remove Member Confirmation Dialog */}
       <AlertDialog
         open={userToRemove !== null}
         onOpenChange={(open) => {
@@ -385,13 +380,11 @@ function RosterRow({
       )}
 
       <div className="ml-auto flex items-center gap-1 shrink-0">
-        {/* Mobile chevron: visible by default, hidden on hover-capable devices */}
         <ChevronRight
           className="size-3.5 text-muted-foreground [@media(hover:hover)]:hidden"
           aria-hidden="true"
         />
 
-        {/* Remove button: hidden by default on hover-capable, shown on hover/focus-within. Always visible on touch */}
         {isEditor && (
           <Button
             variant="ghost"

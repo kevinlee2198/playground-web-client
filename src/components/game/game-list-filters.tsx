@@ -49,7 +49,6 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
   const clearFilters = () => {
     const params = new URLSearchParams(searchParams.toString());
 
-    // Keep sort and myGames params, clear filter params
     const sortField = params.get("sortField");
     const sortDir = params.get("sortDir");
     const myGames = params.get("myGames");
@@ -97,7 +96,6 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
         )}
       </div>
 
-      {/* Sport Type Filter */}
       <div className="space-y-2">
         <Label>{t("game.filters.sportType")}</Label>
         <Select
@@ -123,7 +121,6 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
         </Select>
       </div>
 
-      {/* Game Status Filter */}
       <div className="space-y-2">
         <Label>{t("game.filters.gameStatus")}</Label>
         <Select
@@ -149,11 +146,9 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
         </Select>
       </div>
 
-      {/* Start Date Range Filter */}
       <div className="space-y-2">
         <Label>{t("game.filters.startDateRange")}</Label>
 
-        {/* Start After */}
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">
             {t("game.filters.from")}
@@ -188,7 +183,6 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
           </Popover>
         </div>
 
-        {/* Start Before */}
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">
             {t("game.filters.to")}

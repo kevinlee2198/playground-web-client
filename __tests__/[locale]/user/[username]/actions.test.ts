@@ -28,10 +28,6 @@ import {
 } from "@/app/[locale]/user/[username]/actions";
 import { mutationErrorShape } from "../../../helpers/mutation-error";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -68,10 +64,6 @@ function getMutationInput(key: string): Record<string, unknown> {
   return (callArg[key] as { __args: { input: Record<string, unknown> } }).__args.input;
 }
 
-// ---------------------------------------------------------------------------
-// Shared test data
-// ---------------------------------------------------------------------------
-
 const mockUserFollowData = {
   id: 2,
   viewerFollowsUser: true,
@@ -79,10 +71,6 @@ const mockUserFollowData = {
   followerCount: 42,
   followingCount: 10,
 };
-
-// ---------------------------------------------------------------------------
-// followUser
-// ---------------------------------------------------------------------------
 
 describe("followUser", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -145,10 +133,6 @@ describe("followUser", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// unfollowUser
-// ---------------------------------------------------------------------------
 
 describe("unfollowUser", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -215,10 +199,6 @@ describe("unfollowUser", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// removeFollower
-// ---------------------------------------------------------------------------
-
 describe("removeFollower", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -275,10 +255,6 @@ describe("removeFollower", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// blockUser
-// ---------------------------------------------------------------------------
 
 describe("blockUser", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -341,10 +317,6 @@ describe("blockUser", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// unblockUser
-// ---------------------------------------------------------------------------
-
 describe("unblockUser", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -405,10 +377,6 @@ describe("unblockUser", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// loadFollowers
-// ---------------------------------------------------------------------------
 
 describe("loadFollowers", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -490,10 +458,6 @@ describe("loadFollowers", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// loadFollowing
-// ---------------------------------------------------------------------------
-
 describe("loadFollowing", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -573,10 +537,6 @@ describe("loadFollowing", () => {
     expect(result).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
-// updateUser
-// ---------------------------------------------------------------------------
 
 describe("updateUser", () => {
   beforeEach(() => vi.clearAllMocks());

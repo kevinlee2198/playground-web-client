@@ -74,7 +74,6 @@ export function FollowButton({
         announce(t("nowFollowing", { name: displayName }));
         onFollowChange?.({ type: "followed" });
       } else {
-        // result.type === "requested"
         setState({ type: "requested", requestId: result.requestId });
         announce(t("requestSent", { name: displayName }));
         onFollowChange?.({ type: "requested", requestId: result.requestId });

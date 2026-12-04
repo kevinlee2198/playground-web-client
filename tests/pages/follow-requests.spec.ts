@@ -11,8 +11,6 @@ import {
 
 test.describe("Follow Requests", () => {
 
-  // --- Follow Button: Requested State ---
-
   test("[CRITICAL] follow button shows Requested for private profile", async ({
     authenticatedPage,
     msw,
@@ -104,8 +102,6 @@ test.describe("Follow Requests", () => {
     await expect(authenticatedPage.getByRole("button", { name: /follow other user/i })).toBeVisible({ timeout: 10000 });
   });
 
-  // --- Private Profile Gate ---
-
   test("[CRITICAL] private profile with pending request shows lock", async ({
     authenticatedPage,
     msw,
@@ -122,8 +118,6 @@ test.describe("Follow Requests", () => {
     await expect(authenticatedPage.getByText(/this account is private/i)).toBeVisible();
     await expect(authenticatedPage.getByRole("button", { name: /cancel follow request/i })).toBeVisible();
   });
-
-  // --- Follow Requests Settings Page ---
 
   test("[CRITICAL] settings privacy page shows follow requests section", async ({
     authenticatedPage,

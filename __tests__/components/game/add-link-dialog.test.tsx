@@ -3,8 +3,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../../../messages/en.json";
 
-// ---- Mocks ----
-
 vi.mock("@/app/[locale]/game/media-actions", () => ({
   resolveUrl: vi.fn(),
   addGameMediaLink: vi.fn(),
@@ -16,8 +14,6 @@ vi.mock("@/components/ui/toast", () => ({
 
 import { AddLinkDialog } from "@/components/game/add-link-dialog";
 import type { GameMediaNode, ResolveUrlPreview } from "@/lib/types/game-media";
-
-// ---- Fixtures ----
 
 function makePreview(
   overrides: Partial<ResolveUrlPreview> = {},
@@ -59,8 +55,6 @@ function makeGameMedia(overrides: Partial<GameMediaNode> = {}): GameMediaNode {
   } as GameMediaNode;
 }
 
-// ---- Helpers ----
-
 interface RenderProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -83,8 +77,6 @@ function renderDialog(props: RenderProps = {}) {
     </NextIntlClientProvider>,
   );
 }
-
-// ---- Tests ----
 
 describe("AddLinkDialog", () => {
   beforeEach(() => {
@@ -286,13 +278,11 @@ describe("AddLinkDialog", () => {
       expect(screen.getByText("Sample Video Title")).toBeInTheDocument(),
     );
 
-    // Wait for transition to settle before clicking Cancel
     const cancelButton = screen.getByRole("button", { name: /cancel/i });
     await waitFor(() => expect(cancelButton).toBeEnabled());
     fireEvent.click(cancelButton);
     expect(onOpenChange).toHaveBeenCalledWith(false);
 
-    // Rerender as closed then open again to check state reset
     rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
         <AddLinkDialog
@@ -315,9 +305,7 @@ describe("AddLinkDialog", () => {
       </NextIntlClientProvider>,
     );
 
-    // Preview should not be present after re-open
     expect(screen.queryByText("Sample Video Title")).not.toBeInTheDocument();
-    // URL input should be empty
     expect(screen.getByLabelText(/URL/i)).toHaveValue("");
   });
 });

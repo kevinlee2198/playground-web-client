@@ -38,7 +38,6 @@ export async function GameHistory({ userId, initialGames }: GameHistoryProps) {
       {!userId || games.length === 0 ? (
         <Empty className="border-none py-12">
           <EmptyHeader>
-            {/* TODO: Replace with custom illustration */}
             <EmptyMedia variant="icon">
               <Gamepad2 />
             </EmptyMedia>

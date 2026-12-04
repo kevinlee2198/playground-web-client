@@ -21,7 +21,6 @@ vi.mock("@/components/game/basketball-stats-form", () => ({
 
 vi.mock("@/components/ui/toast", () => ({ toast: { error: vi.fn() } }));
 
-// Render select options inline so the picker contents are observable.
 vi.mock("@/components/ui/select", () => ({
   Select: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SelectTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -106,7 +105,6 @@ describe("BasketballStatsTable", () => {
     });
 
     expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
-    // The viewer already has stats, and other users are not offered.
     expect(screen.queryByTestId("picker-option")).not.toBeInTheDocument();
   });
 

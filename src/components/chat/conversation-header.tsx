@@ -26,7 +26,6 @@ export function ConversationHeader({
 
   return (
     <div className="flex items-center gap-3 border-b bg-background px-4 py-3">
-      {/* Back button - visible on mobile only; ≥44px touch target */}
       <Button
         variant="ghost"
         size="icon"
@@ -37,14 +36,12 @@ export function ConversationHeader({
         <ArrowLeft className="h-5 w-5" />
       </Button>
 
-      {/* Room name */}
       <div className="flex-1 truncate">
         <TypographyH5 as="h2" className="truncate">
           {displayName}
         </TypographyH5>
       </div>
 
-      {/* Members button — ≥44px touch target on mobile */}
       <Button
         variant="ghost"
         size="icon"

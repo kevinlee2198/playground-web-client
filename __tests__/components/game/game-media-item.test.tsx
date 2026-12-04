@@ -10,8 +10,6 @@ import type {
 import { GameVisibility } from "@/lib/constants";
 import messages from "../../../messages/en.json";
 
-// ---- Factories ----
-
 function createImageMedia(overrides: Partial<ImageMediaNode> = {}): ImageMediaNode {
   return {
     __typename: "ImageMedia",
@@ -100,8 +98,6 @@ function createLinkMedia(overrides: Partial<LinkMediaNode> = {}): LinkMediaNode 
   };
 }
 
-// ---- Helpers ----
-
 interface RenderProps {
   media: Parameters<typeof GameMediaItem>[0]["media"];
   canDelete?: boolean;
@@ -126,8 +122,6 @@ function renderItem({
     </NextIntlClientProvider>,
   );
 }
-
-// ---- Tests ----
 
 describe("GameMediaItem", () => {
   describe("ImageMedia branch", () => {
@@ -167,9 +161,7 @@ describe("GameMediaItem", () => {
     it("renders Film icon placeholder when thumbnailUrl is null", () => {
       const { container } = renderItem({ media: createUploadVideoMedia({ thumbnailUrl: null }) });
 
-      // Film and Play SVG icons should be present in the DOM
       const svgs = container.querySelectorAll("svg");
-      // Play icon inside the button + Film icon + Trash2 is hidden — 2 svgs minimum
       expect(svgs.length).toBeGreaterThanOrEqual(2);
     });
 
@@ -212,19 +204,14 @@ describe("GameMediaItem", () => {
     });
 
     it("renders EmbedPlayer iframe after clicking play twice", () => {
-      // First click swaps in EmbedPlayer (autoLoad=false), which shows its own play button.
-      // Second click on EmbedPlayer's play button loads the iframe.
       renderItem({ media: createEmbeddableVideoMedia() });
 
-      // Click the outer VideoMediaItem play button → EmbedPlayer mounts
       const outerPlay = screen.getByRole("button", { name: /play/i });
       fireEvent.click(outerPlay);
 
-      // EmbedPlayer is now rendered (autoLoad=false) — click its play button
       const embedPlay = screen.getByRole("button", { name: /play/i });
       fireEvent.click(embedPlay);
 
-      // Now EmbedPlayer renders the iframe
       const iframe = document.querySelector("iframe");
       expect(iframe).toBeInTheDocument();
       expect(iframe).toHaveAttribute(

@@ -20,13 +20,11 @@ export default async function ChatPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   const { room } = await searchParams;
 
-  // Auth check
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     redirect({ href: "/", locale });
   }
 
-  // Fetch current user info
   const userResponse = await authQuery({
     me: {
       id: true,
@@ -53,7 +51,6 @@ export default async function ChatPage({ params, searchParams }: PageProps) {
     );
   }
 
-  // Fetch initial chat rooms (first 20)
   const chatRoomsData = await loadChatRooms(20);
 
   if (!chatRoomsData) {
@@ -71,7 +68,6 @@ export default async function ChatPage({ params, searchParams }: PageProps) {
     );
   }
 
-  // Parse initialRoomId from search params
   const initialRoomId = room || null;
 
   return (

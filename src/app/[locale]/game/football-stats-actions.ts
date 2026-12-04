@@ -21,10 +21,6 @@ interface FootballStatsActionResult {
   message?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Offensive stats
-// ---------------------------------------------------------------------------
-
 const OFFENSIVE_STAT_FIELDS = [
   "completions",
   "passAttempts",
@@ -77,9 +73,6 @@ const OFFENSIVE_RESPONSE_FIELDS = {
   receivingTouchdowns: true,
 } as const;
 
-/**
- * Save a single set of football offensive statistics
- */
 export async function saveFootballOffensiveStats(
   input: SaveFootballOffensiveStatsInput,
 ): Promise<FootballStatsActionResult> {
@@ -122,9 +115,6 @@ export async function saveFootballOffensiveStats(
   }
 }
 
-/**
- * Save multiple sets of football offensive statistics
- */
 export async function saveFootballOffensiveStatsBulk(
   gameId: number,
   offensiveStats: SaveFootballOffensiveStatsData[],
@@ -175,10 +165,6 @@ export async function saveFootballOffensiveStatsBulk(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Defensive stats
-// ---------------------------------------------------------------------------
-
 const DEFENSIVE_STAT_FIELDS = [
   "soloTackles",
   "assistedTackles",
@@ -225,9 +211,6 @@ const DEFENSIVE_RESPONSE_FIELDS = {
   safeties: true,
 } as const;
 
-/**
- * Save a single set of football defensive statistics
- */
 export async function saveFootballDefensiveStats(
   input: SaveFootballDefensiveStatsInput,
 ): Promise<FootballStatsActionResult> {
@@ -270,9 +253,6 @@ export async function saveFootballDefensiveStats(
   }
 }
 
-/**
- * Save multiple sets of football defensive statistics
- */
 export async function saveFootballDefensiveStatsBulk(
   gameId: number,
   defensiveStats: SaveFootballDefensiveStatsData[],
@@ -323,10 +303,6 @@ export async function saveFootballDefensiveStatsBulk(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Special teams stats
-// ---------------------------------------------------------------------------
-
 const SPECIAL_TEAMS_STAT_FIELDS = [
   "fieldGoalsMade",
   "fieldGoalsAttempted",
@@ -375,9 +351,6 @@ const SPECIAL_TEAMS_RESPONSE_FIELDS = {
   kickReturnTouchdowns: true,
 } as const;
 
-/**
- * Save a single set of football special teams statistics
- */
 export async function saveFootballSpecialTeamsStats(
   input: SaveFootballSpecialTeamsStatsInput,
 ): Promise<FootballStatsActionResult> {
@@ -420,9 +393,6 @@ export async function saveFootballSpecialTeamsStats(
   }
 }
 
-/**
- * Save multiple sets of football special teams statistics
- */
 export async function saveFootballSpecialTeamsStatsBulk(
   gameId: number,
   specialTeamsStats: SaveFootballSpecialTeamsStatsData[],

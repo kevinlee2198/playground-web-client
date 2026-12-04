@@ -18,7 +18,6 @@ export function ProfilePictureMenu({
 
   return (
     <>
-      {/* Camera overlay — directly opens file picker */}
       <button
         type="button"
         className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
@@ -28,7 +27,6 @@ export function ProfilePictureMenu({
         <Camera className="h-8 w-8 text-white" />
       </button>
 
-      {/* Remove button — small X in top-right corner */}
       {hasProfilePicture && (
         <button
           type="button"

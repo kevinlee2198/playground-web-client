@@ -25,7 +25,6 @@ const GAME_VIEWER_CAN_FLAGS = [
   "forfeit",
 ] as const;
 
-/** All 22 GameViewerCan flags false, plus overrides. */
 export function mockGameViewerCan(overrides?: Record<string, boolean>) {
   return {
     ...Object.fromEntries(GAME_VIEWER_CAN_FLAGS.map((flag) => [flag, false])),
@@ -50,8 +49,6 @@ export function mockGame(overrides?: Record<string, unknown>) {
     visibility: "PUBLIC",
     statEntryMode: "OPEN",
     viewerInvitation: null,
-    // Owner on a SCHEDULED game. addMedia is false because the backend only
-    // grants it while IN_PROGRESS or COMPLETE.
     viewerCan: mockGameViewerCan({
       update: true,
       delete: true,

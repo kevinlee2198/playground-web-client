@@ -1,8 +1,5 @@
 import type { StatsNode, SaveStatsInput } from "./base";
 
-/**
- * Football offensive statistics entry returned from the server.
- */
 export interface FootballOffensiveStatsNode extends StatsNode {
   completions: number | null;
   passAttempts: number | null;
@@ -22,13 +19,6 @@ export interface FootballOffensiveStatsNode extends StatsNode {
   receivingTouchdowns: number | null;
 }
 
-/**
- * Input for saving football offensive statistics.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SaveFootballOffensiveStatsInput extends SaveStatsInput {
   completions?: number | null;
   passAttempts?: number | null;
@@ -48,10 +38,6 @@ export interface SaveFootballOffensiveStatsInput extends SaveStatsInput {
   receivingTouchdowns?: number | null;
 }
 
-/**
- * Per-user offensive statistics data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveFootballOffensiveStatsInput.
- */
 export interface SaveFootballOffensiveStatsData {
   userId: number;
   completions?: number | null;
@@ -72,9 +58,6 @@ export interface SaveFootballOffensiveStatsData {
   receivingTouchdowns?: number | null;
 }
 
-/**
- * Football defensive statistics entry returned from the server.
- */
 export interface FootballDefensiveStatsNode extends StatsNode {
   soloTackles: number | null;
   assistedTackles: number | null;
@@ -91,13 +74,6 @@ export interface FootballDefensiveStatsNode extends StatsNode {
   safeties: number | null;
 }
 
-/**
- * Input for saving football defensive statistics.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SaveFootballDefensiveStatsInput extends SaveStatsInput {
   soloTackles?: number | null;
   assistedTackles?: number | null;
@@ -114,10 +90,6 @@ export interface SaveFootballDefensiveStatsInput extends SaveStatsInput {
   safeties?: number | null;
 }
 
-/**
- * Per-user defensive statistics data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveFootballDefensiveStatsInput.
- */
 export interface SaveFootballDefensiveStatsData {
   userId: number;
   soloTackles?: number | null;
@@ -135,9 +107,6 @@ export interface SaveFootballDefensiveStatsData {
   safeties?: number | null;
 }
 
-/**
- * Football special teams statistics entry returned from the server.
- */
 export interface FootballSpecialTeamsStatsNode extends StatsNode {
   fieldGoalsMade: number | null;
   fieldGoalsAttempted: number | null;
@@ -155,13 +124,6 @@ export interface FootballSpecialTeamsStatsNode extends StatsNode {
   kickReturnTouchdowns: number | null;
 }
 
-/**
- * Input for saving football special teams statistics.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SaveFootballSpecialTeamsStatsInput extends SaveStatsInput {
   fieldGoalsMade?: number | null;
   fieldGoalsAttempted?: number | null;
@@ -179,10 +141,6 @@ export interface SaveFootballSpecialTeamsStatsInput extends SaveStatsInput {
   kickReturnTouchdowns?: number | null;
 }
 
-/**
- * Per-user special teams statistics data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveFootballSpecialTeamsStatsInput.
- */
 export interface SaveFootballSpecialTeamsStatsData {
   userId: number;
   fieldGoalsMade?: number | null;

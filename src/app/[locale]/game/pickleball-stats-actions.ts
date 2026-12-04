@@ -60,9 +60,6 @@ const RESPONSE_FIELDS = {
   overheads: true,
 } as const;
 
-/**
- * Save a single set of pickleball stats
- */
 export async function savePickleballStats(
   input: SavePickleballStatsInput,
 ): Promise<PickleballStatsActionResult> {
@@ -102,9 +99,6 @@ export async function savePickleballStats(
   }
 }
 
-/**
- * Save multiple sets of pickleball stats
- */
 export async function savePickleballStatsBulk(
   gameId: number,
   stats: SavePickleballStatsData[],

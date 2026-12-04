@@ -43,7 +43,6 @@ export function useNotificationSubscription({
     onReconnectRef.current = onReconnect;
   });
 
-  // Dispose the WebSocket connection when the user logs out
   useEffect(() => {
     if (!enabled) {
       disposeGraphQLWsClient();

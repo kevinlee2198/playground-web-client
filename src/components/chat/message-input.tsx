@@ -40,9 +40,6 @@ export function MessageInput({
   const t = useTranslations("chat.message");
   const tMedia = useTranslations("chat.media");
 
-  // `content` doubles as text AND caption (single field) — the composer is a
-  // coexistence state machine: reply preview, attachment preview, and this
-  // field may all be present at once.
   const [content, setContent] = useState("");
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState<
@@ -60,46 +57,35 @@ export function MessageInput({
     !isOverLimit &&
     (hasFile ? !attachmentError : trimmed.length > 0);
 
-  // Cleanup preview URL on unmount or file change
   useEffect(() => {
     return () => {
       if (attachmentPreviewUrl) URL.revokeObjectURL(attachmentPreviewUrl);
     };
   }, [attachmentPreviewUrl]);
 
-  // Current reply prop, readable after awaits — the closure's `replyTo` is
-  // frozen at send time, but a reply staged mid-send must not be cleared.
   const replyToRef = useRef(replyTo);
   replyToRef.current = replyTo;
 
   const handleSend = async () => {
     if (!canSend) return;
-    const urlAtSend = attachmentPreviewUrl; // capture for safe revoke
-    const sentReplyId = replyTo?.id; // capture: clear only the reply we sent
+    const urlAtSend = attachmentPreviewUrl;
+    const sentReplyId = replyTo?.id;
     setIsSending(true);
     try {
       if (hasFile) {
-        // media + caption + replyToId, one message
         await onSendMedia(attachedFile!, trimmed || undefined, sentReplyId);
       } else {
         await onSendText(trimmed, sentReplyId);
       }
-      // Success only: clear staged state and revoke the URL captured at
-      // send start (never a newly-staged URL, never leaked).
       if (urlAtSend) URL.revokeObjectURL(urlAtSend);
       setContent("");
       setAttachedFile(null);
       setAttachmentPreviewUrl(null);
       setAttachmentError(null);
-      // Clear only the reply this send carried — a reply staged from the
-      // message list DURING the in-flight send must survive.
       if (replyToRef.current?.id === sentReplyId) {
         onClearReply();
       }
     } catch {
-      // Failure: KEEP content + attachment + reply for retry (toast
-      // surfaced by conversation-view). DM send-disabled: composer will be
-      // replaced by the banner; nothing to clear here.
     } finally {
       setIsSending(false);
     }
@@ -110,12 +96,11 @@ export function MessageInput({
       e.preventDefault();
       void handleSend();
     }
-    // Shift+Enter: default newline behavior.
   };
 
   const handleFileSelected = useCallback(
     (file: File) => {
-      if (isSending) return; // defense in depth against a queued event mid-send
+      if (isSending) return;
 
       const validation = validateFile(file, "chatMedia");
       if (!validation.valid) {
@@ -139,23 +124,17 @@ export function MessageInput({
       setAttachmentPreviewUrl(
         isImageMimeType(file.type) ? URL.createObjectURL(file) : null,
       );
-
-      // Reply and typed content are intentionally left untouched: attaching
-      // media no longer clears an active reply, and a caption can be typed
-      // alongside staged media. No programmatic focus (no forced mobile
-      // keyboard).
     },
     [isSending, attachmentPreviewUrl, tMedia],
   );
 
   const handleRemoveAttachment = useCallback(() => {
-    if (isSending) return; // defense in depth against a queued event mid-send
+    if (isSending) return;
 
     if (attachmentPreviewUrl) URL.revokeObjectURL(attachmentPreviewUrl);
     setAttachedFile(null);
     setAttachmentPreviewUrl(null);
     setAttachmentError(null);
-    // `content` is retained — the caption becomes ordinary text.
   }, [isSending, attachmentPreviewUrl]);
 
   return (

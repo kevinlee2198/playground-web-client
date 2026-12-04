@@ -2,8 +2,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// ---- Hoisted mocks ----
-
 const {
   mockApproveFollowRequest,
   mockDeclineFollowRequest,
@@ -21,8 +19,6 @@ const {
     mockOnMarkAsRead,
   };
 });
-
-// ---- Module mocks ----
 
 vi.mock("next-intl", () => ({
   useTranslations: (namespace: string) => {
@@ -123,15 +119,11 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-// ---- Import component under test ----
-
 import { NotificationItem } from "@/components/notification/notification-item";
 import type {
   FollowRequestApprovedNotification,
   FollowRequestReceivedNotification,
 } from "@/lib/types/notification";
-
-// ---- Factories ----
 
 function makeReceivedNotification(
   overrides: Partial<FollowRequestReceivedNotification> = {},
@@ -170,8 +162,6 @@ function renderReceived(
     />,
   );
 }
-
-// ---- Tests ----
 
 describe("FollowRequestReceivedNotification", () => {
   beforeEach(() => vi.clearAllMocks());

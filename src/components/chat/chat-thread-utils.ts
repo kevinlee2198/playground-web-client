@@ -2,7 +2,6 @@ import type { Edge } from "@/lib/graphql-connection";
 import type { ChatMessageNode } from "@/lib/types/chat";
 import { shouldShowSender } from "./chat-utils";
 
-/** Local-timezone calendar-day bucket, formatted "YYYY-MM-DD". */
 export type DayKey = string;
 
 /**
@@ -11,12 +10,9 @@ export type DayKey = string;
  */
 export interface MessageThreadItem {
   message: ChatMessageNode;
-  /** Avatar + name + time shown (forced true after a day boundary). */
   isGroupStart: boolean;
-  /** Render the day Marker above this item. */
   isDayStart: boolean;
   dayKey: DayKey;
-  /** === message.createdDate; used only to derive the day label. */
   dayTimestamp: string;
 }
 
@@ -24,11 +20,6 @@ function dayKeyFromDate(d: Date): DayKey {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/**
- * Local-timezone calendar-day bucket (uses local getFullYear/getMonth/getDate
- * → viewer tz). Different-timezone viewers may bucket the same message
- * differently, by design — "Today" means the viewer's today.
- */
 export function localDayKey(iso: string): DayKey {
   return dayKeyFromDate(new Date(iso));
 }
@@ -67,11 +58,6 @@ export type DayLabelKind =
   | { kind: "yesterday" }
   | { kind: "date"; withYear: boolean };
 
-/**
- * Pure. Classifies `timestamp`'s local day relative to `now`'s local day.
- * Never reads the wall clock directly — callers supply `now` (e.g. via
- * `useNow()`), which keeps this testable and avoids SSR/client drift.
- */
 export function classifyDayLabel(timestamp: string, now: Date): DayLabelKind {
   const date = new Date(timestamp);
   const dayKey = dayKeyFromDate(date);

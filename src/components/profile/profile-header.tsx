@@ -44,7 +44,6 @@ export async function ProfileHeader({
   return (
     <section className="mb-8">
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-        {/* Large Avatar */}
         {isOwnProfile ? (
           <ProfileAvatar
             user={{
@@ -67,7 +66,6 @@ export async function ProfileHeader({
           </Avatar>
         )}
 
-        {/* User Info */}
         <div className="flex flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
           {isOwnProfile ? (
             <>
@@ -93,7 +91,6 @@ export async function ProfileHeader({
             </>
           )}
 
-          {/* Follow counts and action buttons */}
           {!isOwnProfile && isAuthenticated ? (
             <ProfileInteractiveSection
               userId={user.id}
@@ -116,7 +113,6 @@ export async function ProfileHeader({
         </div>
       </div>
 
-      {/* Accessible label for editable sections */}
       {isOwnProfile && (
         <span className="sr-only">{t("editProfile")}</span>
       )}

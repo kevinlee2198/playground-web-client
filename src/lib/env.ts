@@ -12,7 +12,6 @@ const envSchema = z.object({
   NEXT_PUBLIC_API_SERVER_URL: z.url(),
 });
 
-// Set SKIP_ENV_VALIDATION=1 during Docker builds where server-only vars aren't present.
 export const env =
   process.env.SKIP_ENV_VALIDATION === "1"
     ? (process.env as unknown as z.infer<typeof envSchema>)

@@ -66,7 +66,6 @@ describe("uploadRejectionCopyKey", () => {
 });
 
 describe("copy for every reason", () => {
-  // Record keys force this list to match UploadFailureReason at compile time.
   const reasons: Record<UploadFailureReason, true> = {
     invalidType: true,
     fileTooLarge: true,
@@ -93,7 +92,6 @@ describe("copy for every reason", () => {
   });
 
   it("every namespace has a string for each rejection copy key", () => {
-    // Record keys force this list to match UploadRejectionReason at compile time.
     const rejections: Record<UploadRejectionReason, true> = {
       NOT_UPLOADED: true,
       CONTENT_MISMATCH: true,

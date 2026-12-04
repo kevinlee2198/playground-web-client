@@ -10,15 +10,6 @@ import {
 import { authQuery } from "@/lib/graphql-request";
 import type { FeedGameNode } from "@/lib/types/feed";
 
-/**
- * Load games for the activity feed.
- * Used by both the initial server-side render (page.tsx) and
- * client-side infinite scroll (ActivityFeed).
- *
- * @param first - Number of items to fetch (default 10)
- * @param after - Cursor for pagination (omit for first page)
- * @returns edges + pageInfo, or null on error
- */
 export async function loadFeedGames(
   first: number = 10,
   after?: string,

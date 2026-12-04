@@ -6,7 +6,6 @@ export type UploadFailureReason =
   | "targetUnavailable"
   | "targetNotFound";
 
-/** Maps a `requestUpload` failure to the copy key that explains it, or null to fall back to the server message. */
 export function uploadFailureReason(failure: {
   errorType: string;
   code: string | null;
@@ -31,10 +30,6 @@ export type ProfilePictureFailureReason = Extract<
   "invalidType" | "fileTooLarge" | "uploadRateLimited"
 >;
 
-/**
- * `profile.picture.errors` only has copy for these reasons and `t` is not key-typed,
- * so any other reason must fall back to the server message rather than a missing key.
- */
 export function profilePictureFailureReason(
   failure: Parameters<typeof uploadFailureReason>[0],
 ): ProfilePictureFailureReason | null {
@@ -48,7 +43,6 @@ export function profilePictureFailureReason(
 
 export type UploadRejectionReason = "NOT_UPLOADED" | "CONTENT_MISMATCH";
 
-/** Copy key for a confirm-time rejection, or null to fall back to the path's existing message. */
 export function uploadRejectionCopyKey(
   reason: UploadRejectionReason | null | undefined,
 ): "notUploaded" | "contentMismatch" | null {

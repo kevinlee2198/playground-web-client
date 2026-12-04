@@ -30,11 +30,6 @@ const STAT_FIELDS = [
   "freeThrowsAttempted",
 ] as const;
 
-/**
- * Build a mutation input record from a stats data object.
- * Only includes stat fields that are explicitly provided (not undefined),
- * preserving PATCH semantics where undefined means "leave unchanged".
- */
 function buildStatFields(
   data: SaveBasketballStatsData,
 ): Record<string, unknown> {
@@ -73,9 +68,6 @@ const RESPONSE_FIELDS = {
   freeThrowPercentage: true,
 } as const;
 
-/**
- * Save basketball stats for a single user
- */
 export async function saveBasketballStats(
   input: SaveBasketballStatsInput,
 ): Promise<BasketballStatsActionResult> {
@@ -115,9 +107,6 @@ export async function saveBasketballStats(
   }
 }
 
-/**
- * Save basketball stats for multiple users
- */
 export async function saveBasketballStatsBulk(
   gameId: number,
   scores: SaveBasketballStatsData[],

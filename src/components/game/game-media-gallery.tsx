@@ -131,7 +131,6 @@ export function GameMediaGallery({
               : requestResult.message ||
                 t("errors.uploadFailed", { filename: file.name }),
             type: "error",
-            // A multi-file drop refuses every file; one stable id keeps a single toast.
             ...(reason === "uploadRateLimited" && { id: "upload-rate-limited" }),
           });
           markUploadError(fileId, file);
@@ -181,7 +180,6 @@ export function GameMediaGallery({
       const files = e.target.files;
       if (!files || files.length === 0) return;
 
-      // Reset file input
       e.target.value = "";
 
       const validFiles: { file: File; fileId: string }[] = [];
@@ -208,7 +206,6 @@ export function GameMediaGallery({
 
       if (validFiles.length === 0) return;
 
-      // Add placeholders for all valid files
       setUploadingFiles((prev) => {
         const next = new Map(prev);
         for (const { file, fileId } of validFiles) {
@@ -217,7 +214,6 @@ export function GameMediaGallery({
         return next;
       });
 
-      // Upload all files concurrently
       Promise.allSettled(
         validFiles.map(({ file, fileId }) => uploadSingleFile(file, fileId)),
       );

@@ -12,9 +12,7 @@ const MIN_CHARS = 4;
 interface UseLocationSearchResult {
   suggestions: GeocodeSuggestion[];
   isLoading: boolean;
-  /** Error key string ("error") or null. The caller maps this to a translated message. */
   error: string | null;
-  /** True after a search request has completed (success or error). Reset on clear. */
   hasSearched: boolean;
   search: (query: string) => void;
   clearSuggestions: () => void;
@@ -35,9 +33,7 @@ export function useLocationSearch(): UseLocationSearchResult {
   }, []);
 
   const search = useCallback((query: string) => {
-    // Cancel any pending debounce
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    // Abort any in-flight request
     if (abortRef.current) abortRef.current.abort();
 
     if (query.length < MIN_CHARS) {
@@ -75,10 +71,6 @@ export function useLocationSearch(): UseLocationSearchResult {
         setError("error");
         setSuggestions([]);
       } finally {
-        // Only clear loading if this request was not aborted.
-        // An aborted request means a newer search call is pending
-        // and has already set isLoading=true. Clearing it here would
-        // cause the spinner to flicker off during the debounce wait.
         if (!controller.signal.aborted) {
           setIsLoading(false);
           setHasSearched(true);
@@ -87,7 +79,6 @@ export function useLocationSearch(): UseLocationSearchResult {
     }, DEBOUNCE_MS);
   }, []);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);

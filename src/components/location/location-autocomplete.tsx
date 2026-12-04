@@ -16,13 +16,9 @@ import { cn } from "@/lib/utils";
 import { useLocationSearch } from "./use-location-search";
 
 interface LocationAutocompleteProps {
-  /** Currently selected location, or null if none */
   value: LocationValue | null;
-  /** Called when a location is selected from the dropdown */
   onSelect: (location: LocationValue) => void;
-  /** Called when the clear button is clicked */
   onClear: () => void;
-  /** Disabled state */
   disabled?: boolean;
 }
 
@@ -47,12 +43,6 @@ export function LocationAutocomplete({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  /**
-   * `searchText` tracks what the user has typed since the last clear/selection.
-   * When `value` is non-null the input shows `value.displayName`; when the user
-   * starts typing again we switch to `searchText`.
-   * This avoids a useEffect->setState cycle (cascading render lint rule).
-   */
   const [searchText, setSearchText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -67,11 +57,8 @@ export function LocationAutocomplete({
     clearSuggestions,
   } = useLocationSearch();
 
-  // The visible input value: show the search text while the user is typing;
-  // otherwise show the selected value's display name (or empty for no selection).
   const inputValue = isTyping ? searchText : (value?.displayName ?? "");
 
-  // Close dropdown on outside click (essential for mobile without Escape key)
   useEffect(() => {
     if (!isOpen) return;
 
@@ -285,7 +272,6 @@ export function LocationAutocomplete({
                     : "hover:bg-accent hover:text-accent-foreground",
                 )}
                 onMouseDown={(e) => {
-                  // Prevent input blur before click registers
                   e.preventDefault();
                   handleSelect(suggestion);
                 }}

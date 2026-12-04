@@ -26,7 +26,6 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.goto("/en/game/game-1");
-    // SportBadge renders an SVG icon with aria-label="Basketball", not visible text
     await expect(
       authenticatedPage.getByLabel(/basketball/i).first(),
     ).toBeVisible();
@@ -47,7 +46,6 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.goto("/en/game/game-1");
-    // Game detail hero uses formatAddress(address) which joins city, state, country
     await expect(
       authenticatedPage.getByText("Test City, TS, US").first(),
     ).toBeVisible();
@@ -66,12 +64,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     msw,
   }) => {
-    // COMPLETE games show "Final" badge and the score block message
     msw.use(
       withMeGuard(() => mockGameDetailResponse({ gameStatus: "COMPLETE" })),
     );
     await authenticatedPage.goto("/en/game/game-1");
-    // Without mock participants, the score block shows "Add participants to track scores"
     await expect(
       authenticatedPage.getByText(/add participants/i).first(),
     ).toBeVisible();

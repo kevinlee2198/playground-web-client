@@ -59,20 +59,16 @@ const tennisSetSchema = z
   })
   .refine(
     (data) => {
-      // Tiebreak validation: only on 7-6 or 6-7 sets
       const is76 = data.gamesWonA === 7 && data.gamesWonB === 6;
       const is67 = data.gamesWonA === 6 && data.gamesWonB === 7;
 
       if (!is76 && !is67) {
-        // No tiebreak allowed
         return data.tiebreakPointsA === null && data.tiebreakPointsB === null;
       }
 
-      // On a tiebreak set, the losing side (with 6 games) has tiebreak points
       if (is76) {
         return data.tiebreakPointsB !== null && data.tiebreakPointsA === null;
       }
-      // is67
       return data.tiebreakPointsA !== null && data.tiebreakPointsB === null;
     },
     {
@@ -156,7 +152,6 @@ export function TennisScoreForm({
     onSubmit: async ({ value }) => {
       setError(null);
 
-      // Calculate setsWon for each participant
       const setsWonA = value.sets.filter(
         (s) => s.gamesWonA > s.gamesWonB,
       ).length;

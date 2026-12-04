@@ -219,9 +219,6 @@ export enum ChatRoomRole {
   MEMBER = "MEMBER",
 }
 
-/**
- * Shared character limit for chat text messages and media captions.
- */
 export const CHAT_MESSAGE_MAX_LENGTH = 5000;
 
 export const ChatRoomRoleBadgeVariant = {

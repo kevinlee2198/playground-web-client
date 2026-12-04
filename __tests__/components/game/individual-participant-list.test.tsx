@@ -100,7 +100,6 @@ describe("IndividualParticipantList", () => {
   });
 
   it("a PUBLIC game no longer implies Join", () => {
-    // visibility is not a prop anymore; only canJoin decides
     renderList({ canJoin: false });
     expect(screen.queryByText("Join Game")).toBeNull();
   });

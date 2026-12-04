@@ -138,7 +138,6 @@ export function FollowActions({
                 variant="outline"
                 aria-disabled="true"
                 onClick={() => {
-                  /* aria-disabled: no-op */
                 }}
               >
                 <MessageCircle className="mr-2 h-4 w-4" />

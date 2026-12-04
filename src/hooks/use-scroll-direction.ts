@@ -11,7 +11,6 @@ export interface ScrollDirectionState {
 }
 
 interface UseScrollDirectionOptions {
-  /** Minimum scroll distance before direction changes (prevents jitter). Default: 10 */
   threshold?: number;
 }
 

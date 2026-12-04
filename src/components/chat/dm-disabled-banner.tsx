@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 
 interface DmDisabledBannerProps {
   className?: string;
-  /** Overrides the default direct-message copy */
   message?: string;
 }
 

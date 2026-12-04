@@ -15,7 +15,6 @@ export default async function ContactPage() {
 
   return (
     <main>
-      {/* Hero */}
       <section className="bg-accent py-16 sm:py-24">
         <div className="mx-auto max-w-4xl px-6 text-center">
           <TypographyH1>{t("hero.title")}</TypographyH1>
@@ -25,7 +24,6 @@ export default async function ContactPage() {
         </div>
       </section>
 
-      {/* Contact Card */}
       <div className="relative z-10 -mt-8 mx-auto max-w-lg px-6 pb-16 sm:pb-24">
         <Card>
           <CardContent className="flex flex-col gap-4">

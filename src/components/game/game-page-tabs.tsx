@@ -21,7 +21,6 @@ export function GamePageTabs({ activeTab }: GamePageTabsProps) {
       onValueChange={(value) => {
         const params = new URLSearchParams(searchParams.toString());
         params.set("tab", value as string);
-        // Preserve lat/lng/loc across tabs so location is restored on switch back
         if (value === "discover") {
           params.delete("myGames");
           params.delete("myGamesFilter");

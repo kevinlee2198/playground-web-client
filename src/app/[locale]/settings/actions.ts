@@ -82,7 +82,6 @@ export interface UpdatePreferencesInput {
   preferredSports?: string[];
 }
 
-/** Fields that need EnumType wrapping for json-to-graphql-query. */
 const enumFields = new Set([
   "measurementUnit",
   "emailDigestFrequency",
@@ -102,7 +101,6 @@ interface UpdatePreferencesResult {
 export async function updatePreferences(
   input: UpdatePreferencesInput,
 ): Promise<UpdatePreferencesResult> {
-  // Verify authentication inside the server action
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     return {

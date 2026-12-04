@@ -82,10 +82,6 @@ export function useChatSubscription({
     onReconnectRef.current = onReconnect;
   });
 
-  // Note: unlike the notification hook, we do NOT dispose the WebSocket client
-  // when disabled. The notification hook already handles disposal on logout.
-  // This hook simply subscribes/unsubscribes.
-
   useEffect(() => {
     if (!enabled) return;
 

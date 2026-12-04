@@ -45,14 +45,10 @@ const gameMemberSelection = {
   role: true,
 } as const;
 
-/**
- * Create a new game with sport-specific input using @oneOf pattern
- */
 export async function createGame(
   input: CreateGameInput,
 ): Promise<GameActionResult> {
   try {
-    // Build @oneOf input based on sport type — the key must be the lowercase sport name
     const sportKey = input.sportType.toLowerCase() as
       | "baseball"
       | "basketball"
@@ -174,9 +170,6 @@ export async function createGame(
   }
 }
 
-/**
- * Update game start date
- */
 export async function updateGame(
   input: UpdateGameInput,
 ): Promise<GameActionResult> {
@@ -186,7 +179,6 @@ export async function updateGame(
     if (input.description !== undefined) mutationInput.description = input.description;
 
     if (input.metadata) {
-      // Build @oneOf GameMetadataInput with EnumType for format values
       const metadataInput: Record<string, unknown> = {};
       if (input.metadata.basketball) {
         const b: Record<string, unknown> = {};
@@ -291,9 +283,6 @@ export async function updateGame(
   }
 }
 
-/**
- * Delete a game
- */
 export async function deleteGame(gameId: number): Promise<GameActionResult> {
   try {
     const response = await authMutate({
@@ -322,9 +311,6 @@ export async function deleteGame(gameId: number): Promise<GameActionResult> {
   }
 }
 
-/**
- * Start a game (SCHEDULED -> IN_PROGRESS)
- */
 export async function startGame(
   gameId: number,
   startDate?: string,
@@ -366,9 +352,6 @@ export async function startGame(
   }
 }
 
-/**
- * End a game (IN_PROGRESS -> COMPLETE)
- */
 export async function endGame(
   gameId: number,
   endDate?: string,
@@ -410,9 +393,6 @@ export async function endGame(
   }
 }
 
-/**
- * Finalize game results (locks scores from further editing)
- */
 export async function finalizeGameResults(
   gameId: number,
 ): Promise<GameActionResult> {
@@ -446,9 +426,6 @@ export async function finalizeGameResults(
   }
 }
 
-/**
- * Unfinalize game results (unlocks scores for editing)
- */
 export async function unfinalizeGameResults(
   gameId: number,
 ): Promise<GameActionResult> {
@@ -482,9 +459,6 @@ export async function unfinalizeGameResults(
   }
 }
 
-/**
- * Load more games for infinite scroll pagination
- */
 export async function loadMoreGames(
   filters: GameFilterParams,
   sort: GameSortParams,
@@ -576,9 +550,6 @@ export async function loadMoreGames(
   }
 }
 
-/**
- * Load game members (owners and editors) for a game
- */
 export async function loadGameMembers(gameId: number): Promise<{
   members: Edge<GameMember>[];
 } | null> {
@@ -613,9 +584,6 @@ export async function loadGameMembers(gameId: number): Promise<{
   }
 }
 
-/**
- * Add a user as an editor of a game
- */
 export async function addGameEditor(
   gameId: number,
   userId: number,
@@ -650,9 +618,6 @@ export async function addGameEditor(
   }
 }
 
-/**
- * Remove a user as an editor of a game
- */
 export async function removeGameEditor(
   gameId: number,
   userId: number,
@@ -684,9 +649,6 @@ export async function removeGameEditor(
   }
 }
 
-/**
- * Transfer game ownership to another user
- */
 export async function transferGameOwnership(
   gameId: number,
   userId: number,
@@ -721,9 +683,6 @@ export async function transferGameOwnership(
   }
 }
 
-/**
- * Load media for a game (paginated)
- */
 export async function loadGameMedia(
   gameId: number,
   first: number,

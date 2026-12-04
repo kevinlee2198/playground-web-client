@@ -24,7 +24,6 @@ export default async function FaqPage() {
 
   return (
     <main>
-      {/* Hero */}
       <section className="bg-accent py-16 sm:py-24">
         <div className="mx-auto max-w-4xl px-6 text-center">
           <TypographyH1>{t("hero.title")}</TypographyH1>
@@ -32,7 +31,6 @@ export default async function FaqPage() {
         </div>
       </section>
 
-      {/* Questions */}
       <section className="mx-auto max-w-3xl px-6 py-16 sm:py-24">
         <TypographyH2 className="mb-12 border-b-0 text-center">
           {t("questions.title")}

@@ -59,11 +59,6 @@ export const defaultGraphQLHandlers = [
     const body = (await request.json()) as { query: string };
     const field = extractOperationField(body.query);
 
-    // sendChatMessage needs to branch on input.mediaMessage vs
-    // input.textMessage (and echo the caption/content) — the actual
-    // argument values live in the raw query text, not a separate
-    // "variables" payload, so this must inspect the query rather than a
-    // static canned response.
     if (field === "sendChatMessage") {
       return HttpResponse.json(mockSendChatMessageResponse(body.query));
     }

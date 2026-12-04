@@ -18,7 +18,6 @@ type TestFixtures = {
 };
 
 export const test = base.extend<TestFixtures>({
-  // Override the mswHandlers option fixture with our default GraphQL handlers.
   // Must use the [value, {option: true}] tuple format for Playwright option fixtures.
   // @ts-expect-error — TS type is RequestHandler[] but runtime accepts the tuple
   mswHandlers: [defaultGraphQLHandlers, { option: true }],

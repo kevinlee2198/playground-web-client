@@ -4,13 +4,9 @@ import type { UserSearchEdge } from "@/lib/types/user";
 import { useCallback, useEffect, useState, useTransition } from "react";
 
 interface UseSearchResultsOptions {
-  /** Raw (untrimmed) input value from the search field */
   inputValue: string;
-  /** Debounce delay in milliseconds */
   delay?: number;
-  /** Maximum number of results to fetch */
   limit?: number;
-  /** Fallback error message when the server returns no error string */
   fallbackError: string;
 }
 
@@ -19,7 +15,6 @@ interface UseSearchResultsReturn {
   results: UserSearchEdge[];
   error: string | null;
   isPending: boolean;
-  /** Re-fetch the current debounced query (useful for retry-on-error) */
   retry: () => void;
 }
 
@@ -51,7 +46,6 @@ export function useSearchResults({
     [limit, fallbackError],
   );
 
-  // Clear results synchronously during render when the debounced query is cleared
   const [prevDebouncedValue, setPrevDebouncedValue] = useState(debouncedValue);
   if (prevDebouncedValue !== debouncedValue) {
     setPrevDebouncedValue(debouncedValue);
@@ -61,7 +55,6 @@ export function useSearchResults({
     }
   }
 
-  // Fetch results when debounced value changes
   useEffect(() => {
     if (!debouncedValue) return;
     fetchResults(debouncedValue);

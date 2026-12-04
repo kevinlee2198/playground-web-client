@@ -143,7 +143,6 @@ describe("GameMediaGallery request-time upload errors", () => {
     await waitFor(() =>
       expect(toast.add).toHaveBeenCalledWith({ title: "errors.fileTooLarge", type: "error" }),
     );
-    // photo.jpg is an image, so the image limit applies
     expect(mockT).toHaveBeenCalledWith(
       "errors.fileTooLarge",
       expect.objectContaining({ limit: "10 MB" }),

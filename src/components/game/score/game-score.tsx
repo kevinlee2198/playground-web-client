@@ -11,7 +11,6 @@ interface GameScoreProps {
   participants: GameParticipant[];
   statusPill?: ReactNode;
   size?: "sm" | "lg";
-  /** Highlight the winner with the amber crown (completed games). */
   showWinner?: boolean;
 }
 

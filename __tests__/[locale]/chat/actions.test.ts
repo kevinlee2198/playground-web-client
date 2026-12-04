@@ -32,10 +32,6 @@ import { mutationErrorShape } from "../../helpers/mutation-error";
 import { validateOperation } from "../../helpers/schema-contract";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 
-// ---------------------------------------------------------------------------
-// Helpers – mutations
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -67,10 +63,6 @@ function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
 
-// ---------------------------------------------------------------------------
-// Helpers – queries
-// ---------------------------------------------------------------------------
-
 function mockQuerySuccess(data: Record<string, unknown>) {
   mockAuthQuery.mockResolvedValueOnce({ data });
 }
@@ -85,10 +77,6 @@ function mockQueryGraphqlError(message: string) {
 function mockQueryNetworkError() {
   mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-// ---------------------------------------------------------------------------
-// loadChatRooms
-// ---------------------------------------------------------------------------
 
 describe("loadChatRooms", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -164,10 +152,6 @@ describe("loadChatRooms", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// loadChatRoom
-// ---------------------------------------------------------------------------
-
 describe("loadChatRoom", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -221,10 +205,6 @@ describe("loadChatRoom", () => {
     expect(result).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
-// loadMessages
-// ---------------------------------------------------------------------------
 
 describe("loadMessages", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -284,10 +264,6 @@ describe("loadMessages", () => {
     expect(result).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
-// loadMutualFollows
-// ---------------------------------------------------------------------------
 
 describe("loadMutualFollows", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -355,10 +331,6 @@ describe("loadMutualFollows", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// findDirectMessageRoom
-// ---------------------------------------------------------------------------
-
 describe("findDirectMessageRoom", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -399,10 +371,6 @@ describe("findDirectMessageRoom", () => {
     expect(result).toBeNull();
   });
 });
-
-// ---------------------------------------------------------------------------
-// createDirectMessage
-// ---------------------------------------------------------------------------
 
 describe("createDirectMessage", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -467,10 +435,6 @@ describe("createDirectMessage", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// createGroupChat
-// ---------------------------------------------------------------------------
 
 describe("createGroupChat", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -558,10 +522,6 @@ describe("createGroupChat", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// sendMessage
-// ---------------------------------------------------------------------------
 
 describe("sendMessage", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -677,10 +637,6 @@ describe("sendMessage", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// sendMediaMessage
-// ---------------------------------------------------------------------------
 
 describe("sendMediaMessage", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -822,10 +778,6 @@ describe("sendMediaMessage", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// updateMessage
-// ---------------------------------------------------------------------------
-
 describe("updateMessage", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -907,10 +859,6 @@ describe("updateMessage", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// deleteMessage
-// ---------------------------------------------------------------------------
-
 describe("deleteMessage", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -955,10 +903,6 @@ describe("deleteMessage", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// addMember
-// ---------------------------------------------------------------------------
 
 describe("addMember", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -1014,10 +958,6 @@ describe("addMember", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// updateMemberRole
-// ---------------------------------------------------------------------------
-
 describe("updateMemberRole", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -1043,7 +983,6 @@ describe("updateMemberRole", () => {
     const roleInput = (
       callArg.updateChatRoomMemberRole as { __args: { input: Record<string, unknown> } }
     ).__args.input.role;
-    // Role should be an EnumType object, not a plain string
     expect(typeof roleInput).toBe("object");
   });
 
@@ -1079,10 +1018,6 @@ describe("updateMemberRole", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// leaveChat
-// ---------------------------------------------------------------------------
 
 describe("leaveChat", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -1128,10 +1063,6 @@ describe("leaveChat", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// removeMember
-// ---------------------------------------------------------------------------
 
 describe("removeMember", () => {
   beforeEach(() => vi.clearAllMocks());

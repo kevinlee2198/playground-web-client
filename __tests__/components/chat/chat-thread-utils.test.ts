@@ -1,10 +1,3 @@
-/**
- * Timezone is pinned to America/New_York for this whole suite via
- * `vitest.config.mts` (`test.env.TZ`) so `localDayKey`/`classifyDayLabel`
- * (which use local `Date` methods) are deterministic in CI. Fixtures below
- * are authored against that zone; dates are chosen to avoid DST transitions
- * (America/New_York DST started 2025-03-09, so March 2–3 2025 is EST/UTC-5).
- */
 import { describe, it, expect } from "vitest";
 import {
   buildThreadItems,
@@ -68,22 +61,19 @@ describe("localDayKey", () => {
   });
 
   it("buckets timestamps across local midnight into different keys", () => {
-    // 2025-06-10T23:59 local (EDT, UTC-4) and 2025-06-11T00:01 local — 2
-    // minutes apart in real time, but different local calendar days.
     const before = localDayKey("2025-06-11T03:59:00Z");
     const after = localDayKey("2025-06-11T04:01:00Z");
     expect(before).not.toBe(after);
   });
 
   it("buckets by local day even when the UTC day differs (cross-tz fixture)", () => {
-    // 2025-03-03T04:30:00Z is 2025-03-02T23:30 in America/New_York (EST).
     expect(localDayKey("2025-03-03T04:30:00Z")).toBe(localDayKey("2025-03-02T12:00:00Z"));
     expect(localDayKey("2025-03-03T04:30:00Z")).not.toBe(localDayKey("2025-03-03T12:00:00Z"));
   });
 });
 
 describe("classifyDayLabel", () => {
-  const now = new Date("2025-06-15T16:00:00Z"); // 2025-06-15 12:00 local (EDT)
+  const now = new Date("2025-06-15T16:00:00Z");
 
   it("classifies a timestamp on the same local day as today", () => {
     expect(classifyDayLabel("2025-06-15T20:00:00Z", now)).toEqual({
@@ -98,7 +88,6 @@ describe("classifyDayLabel", () => {
   });
 
   it("classifies an older date in the current year without the year", () => {
-    // Cross-tz fixture: local day is 2025-03-02, same year as `now`.
     expect(classifyDayLabel("2025-03-03T04:30:00Z", now)).toEqual({
       kind: "date",
       withYear: false,
@@ -113,16 +102,12 @@ describe("classifyDayLabel", () => {
   });
 
   it("resolves local-midnight boundaries using local days, not UTC days", () => {
-    // `now` is 2025-06-14 23:00 local (crosses into 2025-06-15 in UTC).
     const nowNearLocalMidnight = new Date("2025-06-15T03:00:00Z");
 
-    // Same local day as `now` (2025-06-14), despite being on the previous
-    // UTC calendar day.
     expect(
       classifyDayLabel("2025-06-14T05:00:00Z", nowNearLocalMidnight),
     ).toEqual({ kind: "today" });
 
-    // Previous local day (2025-06-13).
     expect(
       classifyDayLabel("2025-06-13T22:00:00Z", nowNearLocalMidnight),
     ).toEqual({ kind: "yesterday" });
@@ -133,8 +118,8 @@ describe("buildThreadItems", () => {
   it("flags only the first message of a single day as isDayStart", () => {
     const messages = [
       textMessage("m1", "2025-06-15T14:00:00Z", 1),
-      textMessage("m2", "2025-06-15T14:01:00Z", 1), // same sender, <5min → grouped
-      textMessage("m3", "2025-06-15T14:02:00Z", 2), // different sender → group start
+      textMessage("m2", "2025-06-15T14:01:00Z", 1),
+      textMessage("m3", "2025-06-15T14:02:00Z", 2),
     ];
 
     const items = buildThreadItems(messages);
@@ -158,8 +143,6 @@ describe("buildThreadItems", () => {
   });
 
   it("breaks a same-sender run at midnight even within the 5-minute grouping window", () => {
-    // 2025-06-10 23:59 local and 2025-06-11 00:01 local — 2 minutes apart,
-    // same sender, but a day boundary sits between them.
     const messages = [
       textMessage("m1", "2025-06-11T03:59:00Z", 1),
       textMessage("m2", "2025-06-11T04:01:00Z", 1),
@@ -175,7 +158,6 @@ describe("buildThreadItems", () => {
   it("buckets a message by local day even when its UTC day differs", () => {
     const messages = [
       textMessage("m1", "2025-03-02T12:00:00Z", 1),
-      // Local day 2025-03-02 (EST) despite the 03-03 UTC date.
       textMessage("m2", "2025-03-03T04:30:00Z", 1),
     ];
 
@@ -195,7 +177,6 @@ describe("buildThreadItems", () => {
     const items = buildThreadItems(messages);
 
     expect(items.map((i) => i.isDayStart)).toEqual([true, false, false]);
-    // The system notice breaks grouping for itself and the message after it.
     expect(items.map((i) => i.isGroupStart)).toEqual([true, true, true]);
   });
 
@@ -207,8 +188,6 @@ describe("buildThreadItems", () => {
     const itemsBefore = buildThreadItems(day2Only);
     expect(itemsBefore[0].isDayStart).toBe(true);
 
-    // Simulate an older-history prepend: day 1 messages are added ahead of
-    // the already-loaded day 2 messages.
     const withOlderDayPrepended = [
       textMessage("m1", "2025-06-15T14:00:00Z", 1),
       textMessage("m2", "2025-06-15T14:01:00Z", 1),
@@ -216,8 +195,8 @@ describe("buildThreadItems", () => {
     ];
     const itemsAfter = buildThreadItems(withOlderDayPrepended);
 
-    expect(itemsAfter[0].isDayStart).toBe(true); // revealed day 1 start
-    expect(itemsAfter[2].isDayStart).toBe(true); // day 2 start still correct
+    expect(itemsAfter[0].isDayStart).toBe(true);
+    expect(itemsAfter[2].isDayStart).toBe(true);
   });
 });
 
@@ -254,7 +233,7 @@ describe("reconcileMessages", () => {
 
   it("retains older loaded history not present in the incoming window", () => {
     const prev = [
-      edge(textMessage("m0", "2025-06-14T14:00:00Z", 1)), // older, not in incoming
+      edge(textMessage("m0", "2025-06-14T14:00:00Z", 1)),
       edge(textMessage("m1", "2025-06-15T14:00:00Z", 1)),
     ];
     const incoming = [edge(textMessage("m1", "2025-06-15T14:00:00Z", 1))];

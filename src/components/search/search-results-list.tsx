@@ -77,7 +77,6 @@ export function SearchResultsList({
 
   return (
     <div>
-      {/* Search form */}
       <form onSubmit={handleSubmit} className="mb-8 flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -97,14 +96,12 @@ export function SearchResultsList({
         </Button>
       </form>
 
-      {/* Error */}
       {error && (
         <div className="mb-4 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       )}
 
-      {/* Loading skeleton for initial search */}
       {isSearching && (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
@@ -119,7 +116,6 @@ export function SearchResultsList({
         </div>
       )}
 
-      {/* No results */}
       {!isSearching && hasSearched && edges.length === 0 && !error && (
         <Empty className="border-none py-12">
           <EmptyHeader>
@@ -128,7 +124,6 @@ export function SearchResultsList({
         </Empty>
       )}
 
-      {/* Results */}
       {!isSearching && edges.length > 0 && (
         <div className="divide-y rounded-lg border">
           {edges.map((edge) => (
@@ -141,7 +136,6 @@ export function SearchResultsList({
         </div>
       )}
 
-      {/* Load More */}
       {!isSearching && pageInfo?.hasNextPage && (
         <div className="mt-6 flex justify-center">
           <Button

@@ -5,19 +5,16 @@ const TEAM_BORDER_COLORS = ["border-l-primary", "border-l-accent"] as const;
 export default function GameDetailLoading() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      {/* Back button */}
       <div className="mb-6">
         <Skeleton className="h-10 w-36" />
       </div>
 
-      {/* Hero skeleton */}
       <div className="rounded-3xl bg-secondary/50 p-6 sm:p-8">
         <div className="flex items-center justify-center gap-2 mb-6">
           <Skeleton className="size-7 rounded-full" />
           <Skeleton className="h-5 w-20 rounded-full" />
         </div>
 
-        {/* Score block */}
         <div className="flex items-center justify-between gap-4 px-4 sm:px-8">
           <div className="flex-1 text-center space-y-2">
             <Skeleton className="mx-auto h-5 w-24" />
@@ -36,13 +33,11 @@ export default function GameDetailLoading() {
         </div>
       </div>
 
-      {/* Action bar skeleton */}
       <div className="mt-4 flex items-center gap-2">
         <Skeleton className="h-11 w-full md:w-32" />
         <Skeleton className="h-11 w-11 ml-auto shrink-0" />
       </div>
 
-      {/* Participants skeleton */}
       <section className="mt-8">
         <Skeleton className="h-6 w-32 mb-4" />
 
@@ -69,7 +64,6 @@ export default function GameDetailLoading() {
         </div>
       </section>
 
-      {/* Media skeleton */}
       <section className="mt-8">
         <Skeleton className="h-6 w-24 mb-4" />
 
@@ -80,8 +74,6 @@ export default function GameDetailLoading() {
         </div>
       </section>
 
-      {/* Stats skeleton -- rendered inline since the Suspense boundary
-          with GameStatsSkeleton only fires after page data loads */}
       <section className="mt-8">
         <div className="space-y-4">
           {[0, 1].map((i) => (

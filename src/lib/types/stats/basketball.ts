@@ -1,8 +1,5 @@
 import type { StatsNode, SaveStatsInput } from "./base";
 
-/**
- * Basketball stats entry returned from the server.
- */
 export interface BasketballStatsNode extends StatsNode {
   points: number | null;
   assists: number | null;
@@ -27,13 +24,6 @@ export interface BasketballStatsNode extends StatsNode {
   freeThrowPercentage: number | null;
 }
 
-/**
- * Input for saving basketball stats.
- * Patch semantics:
- * - Omit a field (undefined) to leave it unchanged
- * - Set to null to clear the value
- * - Set to a number to update
- */
 export interface SaveBasketballStatsInput extends SaveStatsInput {
   assists?: number | null;
   steals?: number | null;
@@ -50,10 +40,6 @@ export interface SaveBasketballStatsInput extends SaveStatsInput {
   freeThrowsAttempted?: number | null;
 }
 
-/**
- * Per-user stats data for bulk save (gameId is at parent level).
- * Independent interface mirroring schema — not derived from SaveBasketballStatsInput.
- */
 export interface SaveBasketballStatsData {
   userId: number;
   assists?: number | null;

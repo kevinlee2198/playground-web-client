@@ -103,7 +103,6 @@ export function MemberListPanel({
 
     startTransition(async () => {
       try {
-        // Add members one by one
         const results = await Promise.all(
           selectedMemberIds.map((userId) => addMember(roomId, userId)),
         );
@@ -126,7 +125,6 @@ export function MemberListPanel({
             type: "error",
           });
         } else {
-          // Update members list with new members
           const newMembers = results
             .filter((r) => r.success && r.member)
             .map((r) => ({
@@ -159,7 +157,6 @@ export function MemberListPanel({
       const result = await removeMember(roomId, memberToRemove.userId);
 
       if (result.success) {
-        // Update members list by removing the member
         onMembersChange(
           members.filter((edge) => edge.node.user.id !== memberToRemove.userId),
         );
@@ -212,7 +209,6 @@ export function MemberListPanel({
     startTransition(async () => {
       const result = await updateMemberRole(roomId, transferTarget.userId, ChatRoomRole.OWNER);
       if (result.success) {
-        // Update both users' roles locally
         onMembersChange(
           members.map((edge) => {
             if (edge.node.user.id === transferTarget.userId) {
@@ -376,7 +372,6 @@ export function MemberListPanel({
         </SheetContent>
       </Sheet>
 
-      {/* Add Member Dialog */}
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -411,7 +406,6 @@ export function MemberListPanel({
         </DialogContent>
       </Dialog>
 
-      {/* Remove Member Confirmation Dialog */}
       {memberToRemove && (
         <RemoveMemberDialog
           open={removeDialogOpen}
@@ -422,7 +416,6 @@ export function MemberListPanel({
         />
       )}
 
-      {/* Transfer Ownership Confirmation */}
       <AlertDialog open={!!transferTarget} onOpenChange={(open) => !open && setTransferTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -440,7 +433,6 @@ export function MemberListPanel({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Leave Chat Confirmation */}
       <AlertDialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

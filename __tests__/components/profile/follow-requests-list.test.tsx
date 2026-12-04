@@ -74,10 +74,6 @@ vi.mock("@/components/ui/user-avatar", () => ({
 
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function makeFollowRequestsResponse(count: number) {
   return {
     edges: Array.from({ length: count }, (_, i) => ({
@@ -104,10 +100,6 @@ async function renderAndWaitForLoad(count: number) {
     expect(screen.getByText(`User 0`)).toBeInTheDocument();
   });
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe("FollowRequestsList", () => {
   beforeEach(() => vi.clearAllMocks());

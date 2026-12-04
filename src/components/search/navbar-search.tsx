@@ -35,7 +35,6 @@ export function NavbarSearch() {
     fallbackError: t("error"),
   });
 
-  // Re-open popover when results arrive
   const [prevDebouncedValue, setPrevDebouncedValue] = useState(debouncedValue);
   if (prevDebouncedValue !== debouncedValue) {
     setPrevDebouncedValue(debouncedValue);
@@ -117,15 +116,12 @@ export function NavbarSearch() {
         }
       />
       <PopoverContent align="start" className="w-80 p-0">
-        {/* Loading state */}
         {isPending && <SearchSkeletons />}
 
-        {/* Error */}
         {!isPending && error && (
           <div className="px-4 py-3 text-sm text-destructive">{error}</div>
         )}
 
-        {/* No results */}
         {!isPending && !error && showResults && results.length === 0 && (
           <div className="px-4 py-4 text-center">
             <TypographyMuted>
@@ -137,7 +133,6 @@ export function NavbarSearch() {
           </div>
         )}
 
-        {/* Recent searches */}
         {!isPending && showRecentSearches && (
           <RecentSearchesList
             searches={recentSearches}
@@ -147,7 +142,6 @@ export function NavbarSearch() {
           />
         )}
 
-        {/* Results */}
         {!isPending && !error && showResults && results.length > 0 && (
           <div className="divide-y">
             {results.map((edge, index) => (
@@ -159,7 +153,6 @@ export function NavbarSearch() {
               />
             ))}
 
-            {/* "View all results" link */}
             <Link
               href={`/search?q=${encodeURIComponent(debouncedValue)}`}
               onClick={addSearchAndClose}

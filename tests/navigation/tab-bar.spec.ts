@@ -41,7 +41,6 @@ test.describe("Tab Bar", () => {
     await expect(
       authenticatedPage.getByRole("link", { name: "Messages" }),
     ).toHaveAttribute("href", /\/chat/);
-    // Profile tab href loads async — wait for it to update from "/" to "/user/testuser"
     await expect(
       authenticatedPage.getByRole("link", { name: "Profile" }),
     ).toHaveAttribute("href", /\/user\/testuser/, { timeout: 5000 });

@@ -14,8 +14,6 @@ export default defineConfig({
     execArgv: ["--no-experimental-webstorage"],
     env: {
       SKIP_ENV_VALIDATION: "1",
-      // Pinned so date/timezone-sensitive derivations (e.g. chat-thread-utils)
-      // are deterministic in CI regardless of the host's local timezone.
       TZ: "America/New_York",
     },
   },

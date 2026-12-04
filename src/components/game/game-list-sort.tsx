@@ -68,7 +68,6 @@ export function GameListSort({
 
   return (
     <div className="mb-6 space-y-4">
-      {/* My Games / All Games Toggle */}
       <Tabs value={myGames ? "my" : "all"} onValueChange={toggleMyGames}>
         <TabsList className="grid w-full max-w-md grid-cols-2">
           <TabsTrigger value="all">{t("game.allGames")}</TabsTrigger>
@@ -76,7 +75,6 @@ export function GameListSort({
         </TabsList>
       </Tabs>
 
-      {/* My Games Sub-Filters */}
       {myGames && (
         <div className="flex flex-wrap gap-2">
           {(["all", "managing", "invited"] as const).map((filter) => (
@@ -92,7 +90,6 @@ export function GameListSort({
         </div>
       )}
 
-      {/* Sort Controls */}
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[200px] space-y-2">
           <Label>{t("game.sort.title")}</Label>
@@ -124,7 +121,6 @@ export function GameListSort({
           </Select>
         </div>
 
-        {/* Sort Direction Toggle */}
         <Button
           variant="outline"
           size="icon"

@@ -19,13 +19,9 @@ type FollowRequestAction = "approved" | "declined";
 const HOVER_READ_DELAY_MS = 600;
 
 interface NotificationContent {
-  /** i18n key prefix under notificationTemplates, e.g. "newFollower" */
   templateKey: string | null;
-  /** The href for the Link wrapper */
   href: string | null;
-  /** Parameters to pass to t.rich() for the body */
   richParams: Record<string, string>;
-  /** Follow request ID for inline approve/decline actions (null = already handled) */
   followRequestId?: string | null;
 }
 
@@ -134,7 +130,6 @@ export function NotificationItem({
     now,
   );
 
-  // Clean up hover timer on unmount (e.g., popover closes during debounce)
   useEffect(() => {
     return () => {
       if (hoverTimerRef.current) {
@@ -160,10 +155,8 @@ export function NotificationItem({
     }
   }, []);
 
-  // On touch devices, mark as read immediately on click (FR-2.5)
   const handleClick = useCallback(() => {
     if (!notification.isRead) {
-      // Clear any pending hover timer
       if (hoverTimerRef.current) {
         clearTimeout(hoverTimerRef.current);
         hoverTimerRef.current = null;

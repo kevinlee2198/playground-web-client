@@ -38,11 +38,6 @@ export const resourceFragment = {
   ],
 };
 
-/**
- * Shared fields for embed-capable media types (VideoMedia, LivestreamMedia).
- * Does NOT include embedUrl — each type aliases that to a unique key to avoid
- * a GraphQL FieldsConflict error (nullable String vs non-null String!).
- */
 const embedMediaFields = {
   description: true,
   embedWidth: true,

@@ -46,15 +46,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   return <AuthenticatedHomePage />;
 }
 
-// ---------------------------------------------------------------------------
-// Authenticated home page -- following activity feed (unchanged behavior)
-// ---------------------------------------------------------------------------
-
 async function AuthenticatedHomePage() {
   const t = await getTranslations();
   const feedData = await loadFeedGames(10);
 
-  // Error state
   if (!feedData) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-8">
@@ -75,16 +70,13 @@ async function AuthenticatedHomePage() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
-      {/* Header */}
       <div className="mb-6">
         <TypographyH1 className="text-3xl">{t("feed.title")}</TypographyH1>
       </div>
 
-      {/* Feed content */}
       {feedData.edges.length === 0 ? (
         <Empty>
           <EmptyHeader>
-            {/* TODO: Replace with custom illustration */}
             <EmptyMedia variant="icon">
               <Users />
             </EmptyMedia>
@@ -118,10 +110,6 @@ async function AuthenticatedHomePage() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Public home page -- game discovery feed for unauthenticated visitors
-// ---------------------------------------------------------------------------
-
 async function PublicHomePage({
   searchParams,
 }: {
@@ -130,12 +118,10 @@ async function PublicHomePage({
   const queryParams = await searchParams;
   const t = await getTranslations();
 
-  // Parse location from URL
   const parsedLocation = parseLocationParams(queryParams);
   const distanceMiles = parseRadiusParam(queryParams.radius);
   const hasNearLocation = !!parsedLocation;
 
-  // Parse sportType from URL
   const sportTypeParam =
     typeof queryParams.sportType === "string"
       ? queryParams.sportType
@@ -146,12 +132,10 @@ async function PublicHomePage({
     ? sportTypeParam
     : undefined;
 
-  // Parse gameStatus from URL
   const validGameStatus = isGameStatus(queryParams.gameStatus)
     ? queryParams.gameStatus
     : undefined;
 
-  // Date lookback: 30 days for completed games, 7 days otherwise
   const lookbackDays = validGameStatus === GameStatus.COMPLETE ? 30 : 7;
   const startAfterDate = new Date();
   startAfterDate.setDate(startAfterDate.getDate() - lookbackDays);
@@ -159,7 +143,6 @@ async function PublicHomePage({
   const thirtyDaysOut = new Date();
   thirtyDaysOut.setDate(thirtyDaysOut.getDate() + 30);
 
-  // Build filters
   const filters: GameFilterParams = {
     startAfter: startAfterDate.toISOString(),
     sportType: validSportType,
@@ -173,12 +156,10 @@ async function PublicHomePage({
       : undefined,
   };
 
-  // Without location, cap results to 30 days out
   if (!parsedLocation) {
     filters.startBefore = thirtyDaysOut.toISOString();
   }
 
-  // Sort: DISTANCE ASC with location, START_DATE DESC without
   const sortField = hasNearLocation
     ? GameSortField.DISTANCE
     : GameSortField.START_DATE;
@@ -186,7 +167,6 @@ async function PublicHomePage({
     ? SortDirection.ASC
     : SortDirection.DESC;
 
-  // Build GraphQL filter input
   const filterInput: Record<string, unknown> = {};
   if (filters.startAfter) filterInput.startAfter = filters.startAfter;
   if (filters.startBefore) filterInput.startBefore = filters.startBefore;
@@ -202,7 +182,6 @@ async function PublicHomePage({
     };
   }
 
-  // Unauthenticated query -- omits viewerGameRole, viewerInvitation, viewerFollowingUsers
   const gamesResponse = await query({
     games: {
       __args: {
@@ -246,7 +225,6 @@ async function PublicHomePage({
     console.error("Public feed query errors:", gamesResponse.errors);
   }
 
-  // Error state
   if (!games) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

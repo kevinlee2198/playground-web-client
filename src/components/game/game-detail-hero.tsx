@@ -31,9 +31,6 @@ export async function GameDetailHero({
 
   const sportFormat = getFormatFromMetadata(game.metadata);
 
-  // Headline: game title once the schema has one, else matchup (mirrors
-  // game-card.tsx). Live/final games already lead with names in the score
-  // block, so the headline only renders for scheduled games.
   const participants = game.participants.edges.map((e) => e.node);
   const unnamedTeam = t("leagues.team.unnamed");
   const matchup =
@@ -56,7 +53,6 @@ export async function GameDetailHero({
         getSportWashClass(game.sportType),
       )}
     >
-      {/* Oversized sport watermark */}
       <SportIcon
         sportType={game.sportType}
         className={cn(
@@ -65,7 +61,6 @@ export async function GameDetailHero({
         )}
       />
       <div className="relative flex flex-col items-center gap-4">
-        {/* Sport info row: badge + format badge */}
         <div className="flex items-center justify-center gap-2">
           <SportBadge sportType={game.sportType} />
           {sportFormat != null && (
@@ -87,15 +82,12 @@ export async function GameDetailHero({
           </TypographyLarge>
         ) : null}
 
-        {/* Game description */}
         {game.description ? (
           <GameDescription description={game.description} />
         ) : null}
 
-        {/* Reactive score block or scheduled date */}
         <GameHeroContent game={game} formattedDate={formattedDate} />
 
-        {/* Venue and date metadata — date omitted when GameHeroContent already shows it */}
         <div className="flex flex-wrap items-center justify-center gap-4">
           {game.gameStatus !== GameStatus.SCHEDULED ? (
             <TypographyMuted className="flex items-center gap-1">

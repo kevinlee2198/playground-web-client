@@ -43,7 +43,6 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Revoke old preview URL when it changes
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -75,7 +74,6 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         return;
       }
 
-      // Revoke old preview URL before creating new one
       if (previewUrl) URL.revokeObjectURL(previewUrl);
 
       const url = URL.createObjectURL(file);
@@ -91,7 +89,6 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
 
     setIsUploading(true);
     try {
-      // 1. Request upload
       const requestResult = await requestProfilePictureUpload(
         selectedFile.name,
         selectedFile.type,
@@ -108,7 +105,6 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         return;
       }
 
-      // 2. Upload to S3
       const s3Result = await uploadToS3(
         selectedFile,
         requestResult.uploadUrl,
@@ -119,7 +115,6 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         return;
       }
 
-      // 3. Confirm upload
       const confirmResult = await confirmUpload(requestResult.resourceId);
       if (!confirmResult.success) {
         const rejection = uploadRejectionCopyKey(confirmResult.rejectionReason);
@@ -130,7 +125,6 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         return;
       }
 
-      // 4. Update local state
       setProfilePicture(confirmResult.resource);
       toast.add({ title: t("success"), type: "success" });
       setShowPreview(false);

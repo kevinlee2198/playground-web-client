@@ -21,10 +21,6 @@ interface BaseballStatsActionResult {
   message?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Batting stats
-// ---------------------------------------------------------------------------
-
 const BATTING_STAT_FIELDS = [
   "atBats",
   "runs",
@@ -72,9 +68,6 @@ const BATTING_RESPONSE_FIELDS = {
   battingAverage: true,
 } as const;
 
-/**
- * Save a single set of baseball batting statistics
- */
 export async function saveBaseballBattingStats(
   input: SaveBaseballBattingStatsInput,
 ): Promise<BaseballStatsActionResult> {
@@ -117,9 +110,6 @@ export async function saveBaseballBattingStats(
   }
 }
 
-/**
- * Save multiple sets of baseball batting statistics
- */
 export async function saveBaseballBattingStatsBulk(
   gameId: number,
   battingStats: SaveBaseballBattingStatsData[],
@@ -170,10 +160,6 @@ export async function saveBaseballBattingStatsBulk(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Pitching stats
-// ---------------------------------------------------------------------------
-
 const PITCHING_STAT_FIELDS = [
   "inningsPitched",
   "hitsAllowed",
@@ -221,9 +207,6 @@ const PITCHING_RESPONSE_FIELDS = {
   era: true,
 } as const;
 
-/**
- * Save a single set of baseball pitching statistics
- */
 export async function saveBaseballPitchingStats(
   input: SaveBaseballPitchingStatsInput,
 ): Promise<BaseballStatsActionResult> {
@@ -266,9 +249,6 @@ export async function saveBaseballPitchingStats(
   }
 }
 
-/**
- * Save multiple sets of baseball pitching statistics
- */
 export async function saveBaseballPitchingStatsBulk(
   gameId: number,
   pitchingStats: SaveBaseballPitchingStatsData[],
@@ -319,10 +299,6 @@ export async function saveBaseballPitchingStatsBulk(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Fielding stats
-// ---------------------------------------------------------------------------
-
 const FIELDING_STAT_FIELDS = [
   "putouts",
   "assists",
@@ -350,9 +326,6 @@ const FIELDING_RESPONSE_FIELDS = {
   fieldingPercentage: true,
 } as const;
 
-/**
- * Save a single set of baseball fielding statistics
- */
 export async function saveBaseballFieldingStats(
   input: SaveBaseballFieldingStatsInput,
 ): Promise<BaseballStatsActionResult> {
@@ -395,9 +368,6 @@ export async function saveBaseballFieldingStats(
   }
 }
 
-/**
- * Save multiple sets of baseball fielding statistics
- */
 export async function saveBaseballFieldingStatsBulk(
   gameId: number,
   fieldingStats: SaveBaseballFieldingStatsData[],

@@ -23,7 +23,6 @@ export function Navbar() {
   return (
     <nav className="w-full border-b bg-background/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center px-6">
-        {/* Logo + wordmark */}
         <Link href="/" className="mr-4 flex items-center gap-2">
           <Image
             src="/playground-logo.svg"
@@ -34,25 +33,19 @@ export function Navbar() {
           <TypographyH1 className="text-lg">{t("common.title")}</TypographyH1>
         </Link>
 
-        {/* Search — desktop only */}
         <div className="mx-auto hidden lg:block">
           <NavbarSearch />
         </div>
 
-        {/* Right zone */}
         <div className="ml-auto flex items-center gap-2">
-          {/* New Game button — desktop only, auth only */}
           {session?.user && (
             <Link
               href="/game"
-              // cva concatenates without tailwind-merge — cn() resolves the
-              // base inline-flex vs hidden display conflict
               className={cn(buttonVariants({ variant: "default" }), "hidden lg:inline-flex")}
             >
               {t("game.actions.create")}
             </Link>
           )}
-          {/* Search icon button — mobile/tablet only */}
           <Button
             variant="ghost"
             size="icon"

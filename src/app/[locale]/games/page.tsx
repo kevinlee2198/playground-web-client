@@ -52,26 +52,22 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-// I want to default the filters to be for all sport types, all statuses, and
 export default async function GamesPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   const queryParams = await searchParams;
   const t = await getTranslations();
 
-  // Auth check
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     redirect({ href: "/", locale });
   }
 
-  // Parse active tab from URL
   const activeTab =
     typeof queryParams.tab === "string" &&
     (queryParams.tab === "discover" || queryParams.tab === "my")
       ? queryParams.tab
       : "my";
 
-  // Parse sportType (shared across both tabs)
   const sportTypeParam =
     typeof queryParams.sportType === "string"
       ? queryParams.sportType
@@ -84,21 +80,15 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
     ? sportTypeParam
     : undefined;
 
-  // Parse gameStatus (shared across both tabs)
   const validGameStatus = isGameStatus(queryParams.gameStatus)
     ? queryParams.gameStatus
     : undefined;
 
-  // -------------------------------------------------------------------------
-  // Discover tab
-  // -------------------------------------------------------------------------
   if (activeTab === "discover") {
-    // Parse location from URL
     const parsedLocation = parseLocationParams(queryParams);
     const distanceMiles = parseRadiusParam(queryParams.radius);
     const hasNearLocation = !!parsedLocation;
 
-    // Date lookback: 30 days for completed games, 7 days otherwise
     const lookbackDays = validGameStatus === GameStatus.COMPLETE ? 30 : 7;
     const discoverStartAfterDate = new Date();
     discoverStartAfterDate.setDate(
@@ -108,7 +98,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
     const thirtyDaysOut = new Date();
     thirtyDaysOut.setDate(thirtyDaysOut.getDate() + 30);
 
-    // Build discover-specific filters
     const discoverFilters: GameFilterParams = {
       startAfter: discoverStartAfterDate.toISOString(),
       sportType: validSportType,
@@ -122,12 +111,10 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
         : undefined,
     };
 
-    // Without location, cap results to 30 days out
     if (!parsedLocation) {
       discoverFilters.startBefore = thirtyDaysOut.toISOString();
     }
 
-    // Sort: DISTANCE ASC with location, START_DATE DESC without
     const discoverSortField = hasNearLocation
       ? GameSortField.DISTANCE
       : GameSortField.START_DATE;
@@ -135,7 +122,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
       ? SortDirection.ASC
       : SortDirection.DESC;
 
-    // Build GraphQL filter input
     const discoverFilterInput: Record<string, unknown> = {};
     if (discoverFilters.startAfter)
       discoverFilterInput.startAfter = discoverFilters.startAfter;
@@ -153,7 +139,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
       };
     }
 
-    // Authenticated query -- includes viewer-specific fields
     const discoverResponse = await authQuery({
       games: {
         __args: {
@@ -196,7 +181,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
 
     const discoverGames = discoverResponse.data?.games;
 
-    // Handle error state
     if (!discoverGames) {
       return (
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -256,11 +240,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
     );
   }
 
-  // -------------------------------------------------------------------------
-  // My Games tab (default) -- existing logic unchanged
-  // -------------------------------------------------------------------------
-
-  // Parse filters from URL
   const filters: GameFilterParams = {
     startAfter:
       typeof queryParams.startAfter === "string"
@@ -276,13 +255,11 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
     invitedToMe: queryParams.invitedToMe === "true" ? true : undefined,
   };
 
-  // Parse myGamesFilter from URL
   const myGamesFilter =
     typeof queryParams.myGamesFilter === "string"
       ? queryParams.myGamesFilter
       : undefined;
 
-  // Parse sort from URL with runtime validation
   const validSortFields = Object.values(GameSortField) as string[];
   const validSortDirs = Object.values(SortDirection) as string[];
   const sortField = validSortFields.includes(queryParams.sortField as string)
@@ -292,7 +269,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
     ? (queryParams.sortDir as SortDirection)
     : SortDirection.DESC;
 
-  // Build filter input for GraphQL
   const filterInput: Record<string, unknown> = {};
   if (filters.startAfter) filterInput.startAfter = filters.startAfter;
   if (filters.startBefore) filterInput.startBefore = filters.startBefore;
@@ -305,15 +281,12 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
 
   if (myGamesFilter === "invited") {
     filterInput.invitedToMe = true;
-    // Clear myGames when a specific sub-filter is active
     delete filterInput.myGames;
   } else if (myGamesFilter === "managing") {
     filterInput.organizedByMe = true;
     delete filterInput.myGames;
   }
-  // "playing" and "all" just use the myGames filter as-is
 
-  // Fetch games
   const gamesResponse = await authQuery({
     games: {
       __args: {
@@ -363,7 +336,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
 
   const games = gamesResponse.data?.games;
 
-  // Handle error state
   if (!games) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -403,12 +375,10 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
       <GamePageTabs activeTab={activeTab} />
 
       <div className="mt-6 flex flex-col lg:flex-row gap-6">
-        {/* Filters Sidebar */}
         <aside className="lg:w-64 shrink-0">
           <GameListFilters currentFilters={filters} />
         </aside>
 
-        {/* Main Content */}
         <div className="flex-1">
           <GameListSort
             currentSort={{ field: sortField, direction: sortDirection }}
@@ -419,7 +389,6 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
           {games.edges.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                {/* TODO: Replace with custom illustration */}
                 <EmptyMedia variant="icon">
                   <Gamepad2 />
                 </EmptyMedia>

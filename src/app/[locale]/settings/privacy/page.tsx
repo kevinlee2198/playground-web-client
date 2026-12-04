@@ -34,7 +34,7 @@ export default async function PrivacySettingsPage({ params }: PageProps) {
 
   if (!preferences) {
     redirect({ href: "/", locale });
-    return; // redirect() throws, but TypeScript cannot infer that
+    return;
   }
 
   const blockedEntries: BlockedUserEntry[] =

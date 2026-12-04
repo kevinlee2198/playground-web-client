@@ -252,10 +252,8 @@ describe("useGameSubscription", () => {
       }),
     );
 
-    // Simulate connection established
     act(() => capturedState.connectedHandler?.());
 
-    // Simulate close with 4403 (preemptive token expiry — expected, retriable)
     act(() => capturedState.closedHandler?.({ code: 4403 }));
 
     expect(onConnectionLost).not.toHaveBeenCalled();
@@ -272,10 +270,8 @@ describe("useGameSubscription", () => {
       }),
     );
 
-    // Simulate connection established
     act(() => capturedState.connectedHandler?.());
 
-    // Simulate close with 1006 (abnormal closure)
     act(() => capturedState.closedHandler?.({ code: 1006 }));
 
     expect(onConnectionLost).toHaveBeenCalledTimes(1);

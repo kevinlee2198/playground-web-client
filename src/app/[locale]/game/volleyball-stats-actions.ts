@@ -55,9 +55,6 @@ const RESPONSE_FIELDS = {
   points: true,
 } as const;
 
-/**
- * Save a single set of volleyball stats
- */
 export async function saveVolleyballStats(
   input: SaveVolleyballStatsInput,
 ): Promise<VolleyballStatsActionResult> {
@@ -97,9 +94,6 @@ export async function saveVolleyballStats(
   }
 }
 
-/**
- * Save multiple sets of volleyball stats
- */
 export async function saveVolleyballStatsBulk(
   gameId: number,
   stats: SaveVolleyballStatsData[],

@@ -118,7 +118,6 @@ export function FollowListDialog({
         isLoadingRef.current = false;
       });
     },
-    // startFetchTransition omitted — React guarantees dispatch functions are stable
     [type, userId],
   );
 

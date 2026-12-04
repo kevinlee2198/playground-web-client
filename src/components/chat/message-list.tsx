@@ -32,11 +32,9 @@ interface MessageListProps {
   messages: Edge<ChatMessageNode>[];
   currentUserId: number;
   currentUserRole: ChatRoomRole | null;
-  /** Originals deleted live during this session (see conversation-view). */
   deletedMessageIds: ReadonlySet<string>;
   onReply: (message: UserChatMessageNode) => void;
   onDelete: (messageId: string) => void;
-  /** Resolves to false on failure so the list can toast. Retry is the natural scroll-away/scroll-back transition — deliberately no automatic re-arm (see triggerLoadOlder). */
   onLoadOlder: () => Promise<boolean>;
   hasOlderMessages: boolean;
   isLoadingOlder: boolean;
@@ -46,13 +44,9 @@ interface MessageListProps {
   onCancelEdit: () => void;
 }
 
-/** Briefly highlights a jumped-to message; all loaded items stay in the DOM. */
 function flashHighlight(messageId: string) {
   const el = document.getElementById(`message-${messageId}`);
   if (!el) return;
-  // Permanent (idempotent) transition classes so the highlight fades for
-  // motion-safe users; under reduced motion the class toggle is instant but
-  // still shows a brief static background.
   el.classList.add("motion-safe:transition-colors", "duration-700");
   el.classList.add("bg-accent/20");
   window.setTimeout(() => el.classList.remove("bg-accent/20"), 1000);
@@ -106,11 +100,6 @@ interface MessageListInnerProps extends MessageListProps {
   viewportRef: React.RefObject<HTMLDivElement | null>;
 }
 
-/**
- * Hooks that depend on `MessageScrollerProvider` context (`useMessageScroller`,
- * `useMessageScrollerScrollable`) must be called from a component rendered
- * INSIDE the provider — they throw outside it. Hence this inner component.
- */
 function MessageListInner({
   messages,
   currentUserId,
@@ -149,11 +138,6 @@ function MessageListInner({
     const success = await onLoadOlder();
     if (!success) {
       toast.add({ title: t("errors.loadOlder"), type: "error" });
-      // No re-arm here: setting prevStart back to true would be consumed by
-      // the very next effect run (isLoadingOlder flipping is a dependency),
-      // creating an unbounded fetch/toast loop under real network latency.
-      // Retry is the natural start false→true→false transition: scroll away
-      // and back to the top.
     }
   }, [onLoadOlder, t]);
 
@@ -165,10 +149,6 @@ function MessageListInner({
     }
   }, [start, hasOlderMessages, isLoadingOlder, triggerLoadOlder]);
 
-  // Short-thread fallback: if the top edge is never reachable (thread
-  // shorter than the viewport), `start` never transitions. Measure the
-  // viewport directly, guarded against a failure busy-loop by only firing
-  // when the item count changed since the last attempt.
   const lastFallbackCount = useRef(-1);
   useEffect(() => {
     if (!hasOlderMessages || isLoadingOlder) return;
@@ -187,7 +167,6 @@ function MessageListInner({
     (messageId: string) => {
       const ok = scrollToMessage(messageId, {
         align: "center",
-        // JS scroll — CSS `motion-safe` classes don't affect `scrollTo`.
         behavior: prefersReducedMotion ? "auto" : "smooth",
       });
       if (!ok) {

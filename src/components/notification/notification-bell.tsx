@@ -36,9 +36,6 @@ export function NotificationBell() {
   const [isLoading, startLoadTransition] = useTransition();
   const [isLoadingMore, startLoadMore] = useTransition();
 
-  // Close popover when pathname changes (FR-3.4)
-  // Using the "state during render" pattern (see navbar-search.tsx) to avoid
-  // triggering the react-hooks/set-state-in-effect lint rule.
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
@@ -47,7 +44,6 @@ export function NotificationBell() {
     }
   }
 
-  // In-flight set for deduplication and race-safe rollback
   const markingInFlightRef = useRef(new Set<string>());
 
   const loadNotifications = useCallback(() => {
@@ -63,14 +59,12 @@ export function NotificationBell() {
     });
   }, []);
 
-  // Fetch on mount
   useEffect(() => {
     if (session?.user) {
       loadNotifications();
     }
   }, [session?.user, loadNotifications]);
 
-  // Fallback polling every 5 minutes
   useEffect(() => {
     if (!session?.user) return;
 
@@ -82,7 +76,6 @@ export function NotificationBell() {
     return () => clearInterval(intervalId);
   }, [session?.user, loadNotifications]);
 
-  // Real-time WebSocket subscription
   const handleIncomingNotification = useCallback(
     (notification: Notification) => {
       setNotifications((prev) => {
@@ -102,11 +95,9 @@ export function NotificationBell() {
   });
 
   const handleMarkAsRead = useCallback(async (id: string): Promise<void> => {
-    // Skip if already in-flight for this id
     if (markingInFlightRef.current.has(id)) return;
     markingInFlightRef.current.add(id);
 
-    // Optimistic update
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
     );
@@ -115,7 +106,6 @@ export function NotificationBell() {
     markingInFlightRef.current.delete(id);
 
     if (!result.success && !markingInFlightRef.current.has(id)) {
-      // Silent rollback per ERR-1.1, only if no subsequent call is in-flight
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)),
       );
@@ -132,7 +122,6 @@ export function NotificationBell() {
 
     for (const id of unreadIds) markingInFlightRef.current.add(id);
 
-    // Optimistic update
     setNotifications((prev) =>
       prev.map((n) => (unreadIds.includes(n.id) ? { ...n, isRead: true } : n)),
     );
@@ -158,7 +147,6 @@ export function NotificationBell() {
   function handleOpenChange(open: boolean) {
     setIsOpen(open);
     if (open) {
-      // Re-fetch fresh data when opening
       loadNotifications();
     }
   }

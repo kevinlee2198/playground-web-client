@@ -16,9 +16,6 @@ import type {
 import { EnumType } from "json-to-graphql-query";
 import { revalidatePath } from "next/cache";
 
-/**
- * Send a single game invitation to a user
- */
 export async function sendGameInvitation(
   gameId: number,
   userId: number,
@@ -53,9 +50,6 @@ export async function sendGameInvitation(
   }
 }
 
-/**
- * Send bulk game invitations to multiple users
- */
 export async function sendGameInvitations(
   gameId: number,
   userIds: number[],
@@ -94,9 +88,6 @@ export async function sendGameInvitations(
   }
 }
 
-/**
- * Accept a game invitation (invitee action)
- */
 export async function acceptGameInvitation(
   invitationId: string,
 ): Promise<InvitationActionResult> {
@@ -130,9 +121,6 @@ export async function acceptGameInvitation(
   }
 }
 
-/**
- * Decline a game invitation (invitee action)
- */
 export async function declineGameInvitation(
   invitationId: string,
 ): Promise<InvitationActionResult> {
@@ -166,9 +154,6 @@ export async function declineGameInvitation(
   }
 }
 
-/**
- * Cancel a game invitation (organizer action)
- */
 export async function cancelGameInvitation(
   invitationId: string,
 ): Promise<InvitationActionResult> {

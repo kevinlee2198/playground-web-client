@@ -43,7 +43,6 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     }
   }, [isEditing]);
 
-  // Force-close score form if game is finalized by another user while editing
   const prevGameStatusRef = useRef(game.gameStatus);
   useEffect(() => {
     const prevStatus = prevGameStatusRef.current;

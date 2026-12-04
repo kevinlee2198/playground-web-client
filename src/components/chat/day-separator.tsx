@@ -5,18 +5,9 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import { classifyDayLabel } from "./chat-thread-utils";
 
 interface DaySeparatorProps {
-  /** === the day's first message's createdDate; used only to derive the label. */
   timestamp: string;
 }
 
-/**
- * Renders the localized day-boundary label ("Today" / "Yesterday" / absolute
- * date). Decorative only — `aria-hidden` so it's never announced as content
- * (distinct from system notices, which ARE announced; see system-message-bubble.tsx).
- *
- * `now` is captured once via `useNow()` (no interval): relative labels need
- * not update live across midnight while the thread stays open.
- */
 export function DaySeparator({ timestamp }: DaySeparatorProps) {
   const t = useTranslations("chat.thread");
   const tTime = useTranslations("chat.time");

@@ -8,7 +8,6 @@ import type {
   MarkNotificationsAsReadResult,
 } from "@/lib/types/notification";
 
-/** Reusable notification node selection for all notification queries */
 const notificationNodeSelection = {
   __typename: true,
   id: true,
@@ -38,10 +37,6 @@ function buildNotificationsQuery(first: number, after?: string) {
   };
 }
 
-/**
- * Fetch notifications for the current user.
- * Always uses authQuery since notifications require authentication.
- */
 export async function fetchNotifications(
   first: number,
   after?: string,
@@ -77,9 +72,6 @@ export async function fetchNotifications(
   }
 }
 
-/**
- * Mark one or more notifications as read.
- */
 export async function markNotificationsAsRead(
   ids: string[],
 ): Promise<MarkNotificationsAsReadResult> {

@@ -35,10 +35,6 @@ export function LocationIndicator({
     );
   }
 
-  // Three cases:
-  // 1. No location filter active → "Games everywhere"
-  // 2. Location filter active, place name known → "Games near {name}"
-  // 3. Location filter active, no place name (browser geolocation) → "Games near you"
   let label: string;
   if (!hasLocation) {
     label = t("game.discover.gamesEverywhere");

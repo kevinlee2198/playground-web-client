@@ -35,7 +35,6 @@ interface ChatLayoutProps {
 
 type MobileView = "list" | "conversation";
 
-/** Room list event types for ChatRoomList */
 type RoomListEvent =
   | { type: "upsert"; room: ChatRoomListNode }
   | { type: "remove"; roomId: string }
@@ -60,22 +59,18 @@ export function ChatLayout({
   const [memberPanelOpen, setMemberPanelOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  // State for the member panel - populated by ConversationView via callback
   const [activeRoom, setActiveRoom] = useState<ChatRoomDetailNode | null>(null);
   const [activeRoomMembers, setActiveRoomMembers] = useState<
     Edge<ChatRoomMemberNode>[]
   >([]);
 
-  // State for new room - passed to ChatRoomList to prepend
   const [newRoom, setNewRoom] = useState<ChatRoomListNode | null>(null);
 
-  // State for last message update - passed to ChatRoomList
   const [lastMessageUpdate, setLastMessageUpdate] = useState<{
     roomId: string;
     message: ChatMessageNode;
   } | null>(null);
 
-  // WebSocket event state
   const [unreadRoomIds, setUnreadRoomIds] = useState<Set<string>>(new Set());
   const [incomingEventVersion, setIncomingEventVersion] = useState(0);
   const incomingEventRef = useRef<ChatEvent | null>(null);
@@ -84,13 +79,11 @@ export function ChatLayout({
     null,
   );
 
-  // Ref to track selectedRoomId for stable access in callbacks
   const selectedRoomIdRef = useRef(selectedRoomId);
   useEffect(() => {
     selectedRoomIdRef.current = selectedRoomId;
   }, [selectedRoomId]);
 
-  // Sync selectedRoomId to URL (one-way sync: state -> URL)
   useEffect(() => {
     if (selectedRoomId) {
       router.replace(`${pathname}?room=${selectedRoomId}`, { scroll: false });
@@ -99,16 +92,13 @@ export function ChatLayout({
     }
   }, [selectedRoomId, router, pathname]);
 
-  // Dispatch event to ConversationView via version counter
   const dispatchToConversation = useCallback((event: ChatEvent) => {
     incomingEventRef.current = event;
     setIncomingEventVersion((v) => v + 1);
   }, []);
 
-  // Stable getter for the current incoming event
   const getIncomingEvent = useCallback(() => incomingEventRef.current, []);
 
-  // Handle incoming chat events
   const handleChatEvent = useCallback(
     (event: ChatEvent) => {
       const roomId = event.chatRoom.id;
@@ -116,15 +106,12 @@ export function ChatLayout({
 
       switch (event.__typename) {
         case "ChatMessageSentEvent": {
-          // Update room list: move room to top, update last message
           setRoomListEvent({ type: "upsert", room: event.chatRoom });
           setLastMessageUpdate({ roomId, message: event.chatMessage });
 
           if (isActiveRoom) {
-            // Pass to ConversationView for message insertion
             dispatchToConversation(event);
           } else {
-            // Mark room as unread
             setUnreadRoomIds((prev) => new Set(prev).add(roomId));
           }
           break;
@@ -132,7 +119,6 @@ export function ChatLayout({
 
         case "ChatMessageUpdatedEvent":
         case "ChatMessageDeletedEvent": {
-          // Update room list last message if it matches
           setRoomListEvent({ type: "upsert", room: event.chatRoom });
           setLastMessageUpdate({ roomId, message: event.chatMessage });
 
@@ -144,13 +130,10 @@ export function ChatLayout({
 
         case "ChatRoomMemberAddedEvent": {
           if (event.member.user.id === currentUser.id) {
-            // Current user was added to a new room
             setRoomListEvent({ type: "upsert", room: event.chatRoom });
             setUnreadRoomIds((prev) => new Set(prev).add(roomId));
           } else if (isActiveRoom) {
-            // Someone else was added to the active room -- update member list
             setActiveRoomMembers((prev) => {
-              // Re-check at update time: user may have switched rooms since dispatch
               if (roomId !== selectedRoomIdRef.current) return prev;
               if (prev.some((e) => e.node.id === event.member.id)) return prev;
               return [...prev, { cursor: event.member.id, node: event.member }];
@@ -161,16 +144,13 @@ export function ChatLayout({
 
         case "ChatRoomMemberRemovedEvent": {
           if (event.userId === currentUser.id) {
-            // Current user was removed
             setRoomListEvent({ type: "remove", roomId });
             if (isActiveRoom) {
               setSelectedRoomId(null);
               setMobileView("list");
             }
           } else if (isActiveRoom) {
-            // Someone else was removed from the active room -- update member list
             setActiveRoomMembers((prev) => {
-              // Re-check at update time: user may have switched rooms since dispatch
               if (roomId !== selectedRoomIdRef.current) return prev;
               return prev.filter((e) => e.node.user.id !== event.userId);
             });
@@ -182,7 +162,6 @@ export function ChatLayout({
     [currentUser.id, dispatchToConversation],
   );
 
-  // Handle reconnection: re-fetch room list and signal ConversationView
   const handleReconnect = useCallback(async () => {
     const roomsResult = await loadChatRooms(20);
     if (roomsResult) {
@@ -193,11 +172,9 @@ export function ChatLayout({
       });
     }
 
-    // Signal ConversationView to re-fetch
     setReconnectCounter((c) => c + 1);
   }, []);
 
-  // Subscribe to chat events
   useChatSubscription({
     enabled: true,
     onEvent: handleChatEvent,
@@ -208,7 +185,6 @@ export function ChatLayout({
     setSelectedRoomId(roomId);
     setMobileView("conversation");
     setMemberPanelOpen(false);
-    // Clear unread state for this room
     setUnreadRoomIds((prev) => {
       const next = new Set(prev);
       next.delete(roomId);
@@ -248,7 +224,6 @@ export function ChatLayout({
     const id = selectedRoomIdRef.current;
     if (!id) return;
     const room = await loadChatRoom(id);
-    // Drop a late response if the user switched rooms meanwhile
     if (room && id === selectedRoomIdRef.current) handleRoomLoaded(room);
   }, [handleRoomLoaded]);
 
@@ -261,7 +236,6 @@ export function ChatLayout({
 
   return (
     <div className="flex h-full">
-      {/* Left Panel - Chat Room List */}
       <div
         className={`w-full shrink-0 border-r md:w-80 ${
           mobileView === "conversation" ? "hidden md:flex" : "flex"
@@ -281,7 +255,6 @@ export function ChatLayout({
         />
       </div>
 
-      {/* Right Panel - Conversation View or Empty State */}
       <div
         className={`flex-1 ${
           mobileView === "list" ? "hidden md:flex" : "flex"
@@ -311,7 +284,6 @@ export function ChatLayout({
         )}
       </div>
 
-      {/* Create Chat Room Dialog */}
       <CreateChatRoomDialog
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
@@ -319,7 +291,6 @@ export function ChatLayout({
         currentUserId={currentUser.id}
       />
 
-      {/* Member List Panel */}
       {activeRoom && selectedRoomId && (
         <MemberListPanel
           open={memberPanelOpen}

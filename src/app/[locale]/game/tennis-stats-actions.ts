@@ -64,9 +64,6 @@ const RESPONSE_FIELDS = {
   totalPointsWon: true,
 } as const;
 
-/**
- * Save a single set of tennis stats
- */
 export async function saveTennisStats(
   input: SaveTennisStatsInput,
 ): Promise<TennisStatsActionResult> {
@@ -106,9 +103,6 @@ export async function saveTennisStats(
   }
 }
 
-/**
- * Save multiple sets of tennis stats
- */
 export async function saveTennisStatsBulk(
   gameId: number,
   stats: SaveTennisStatsData[],

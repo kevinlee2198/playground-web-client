@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-// Mock next-intl
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, string>) => {
     const translations: Record<string, string> = {
@@ -42,8 +41,6 @@ describe("LocationIndicator", () => {
       />,
     );
     expect(screen.getByText("Games near you")).toBeInTheDocument();
-    // Button must say "Change" — the user already has a location, they just
-    // don't have a place name for it.
     expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
   });
 

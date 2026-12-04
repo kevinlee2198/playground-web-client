@@ -75,9 +75,6 @@ describe("Navbar", () => {
     const classes = link.className.split(/\s+/);
     expect(classes).toContain("hidden");
     expect(classes).toContain("lg:inline-flex");
-    // The base button "inline-flex" must be merged away — with both present,
-    // whichever display utility comes later in the stylesheet wins, and the
-    // button leaks onto mobile over the logo.
     expect(classes).not.toContain("inline-flex");
   });
 
