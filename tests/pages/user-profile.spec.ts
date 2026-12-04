@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { http, HttpResponse } from "msw";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { extractOperationField } from "../fixtures/graphql-handlers";
@@ -48,6 +49,17 @@ function hiddenHistoryHandler(requestedFields: string[]) {
     }
     return HttpResponse.json({ data: {} });
   });
+}
+
+async function expectHiddenGameHistory(page: Page, requestedFields: string[]) {
+  await expect(page.getByRole("heading", { name: "Game History" })).toBeVisible();
+  await expect(page.getByText("Game history is hidden")).toBeVisible();
+  await expect(
+    page.getByText("Other User doesn't show their games on their profile."),
+  ).toBeVisible();
+  await expect(page.getByText("No games yet.")).toHaveCount(0);
+  expect(requestedFields).toContain("user");
+  expect(requestedFields).not.toContain("games");
 }
 
 test.describe("User Profile Page", () => {
@@ -130,20 +142,7 @@ test.describe("User Profile Page", () => {
     const requestedFields: string[] = [];
     msw.use(hiddenHistoryHandler(requestedFields));
     await unauthenticatedPage.goto("/en/user/otheruser");
-    await expect(
-      unauthenticatedPage.getByRole("heading", { name: "Game History" }),
-    ).toBeVisible();
-    await expect(
-      unauthenticatedPage.getByText("Game history is hidden"),
-    ).toBeVisible();
-    await expect(
-      unauthenticatedPage.getByText(
-        "Other User doesn't show their games on their profile.",
-      ),
-    ).toBeVisible();
-    await expect(unauthenticatedPage.getByText("No games yet.")).toHaveCount(0);
-    expect(requestedFields).toContain("user");
-    expect(requestedFields).not.toContain("games");
+    await expectHiddenGameHistory(unauthenticatedPage, requestedFields);
   });
 
   test("hidden game history: signed in as someone else sees the hidden state and games is never requested", async ({
@@ -153,20 +152,7 @@ test.describe("User Profile Page", () => {
     const requestedFields: string[] = [];
     msw.use(hiddenHistoryHandler(requestedFields));
     await authenticatedPage.goto("/en/user/otheruser");
-    await expect(
-      authenticatedPage.getByRole("heading", { name: "Game History" }),
-    ).toBeVisible();
-    await expect(
-      authenticatedPage.getByText("Game history is hidden"),
-    ).toBeVisible();
-    await expect(
-      authenticatedPage.getByText(
-        "Other User doesn't show their games on their profile.",
-      ),
-    ).toBeVisible();
-    await expect(authenticatedPage.getByText("No games yet.")).toHaveCount(0);
-    expect(requestedFields).toContain("user");
-    expect(requestedFields).not.toContain("games");
+    await expectHiddenGameHistory(authenticatedPage, requestedFields);
   });
 
   test("private-gated profile shows the private notice, not the hidden game history", async ({
