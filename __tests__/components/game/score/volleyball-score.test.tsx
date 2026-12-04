@@ -92,7 +92,6 @@ describe("VolleyballScore", () => {
 
     render(<VolleyballScore participantA={a} participantB={b} />);
 
-    // setsWon defaults to 0 for both
     expect(screen.getByText("Team A")).toBeInTheDocument();
     expect(screen.getByText("Team B")).toBeInTheDocument();
   });

@@ -41,7 +41,6 @@ import { BasketballStatsForm } from "./basketball-stats-form";
 const STICKY_FIRST_COL =
   "sticky left-0 z-10 bg-card group-hover/row:bg-muted/50 min-w-[140px]";
 
-/** Stat keys that support leading-value highlighting */
 const HIGHLIGHTABLE_STATS = [
   "points",
   "assists",
@@ -63,10 +62,6 @@ interface BasketballStatsTableProps {
   currentUserId: number | null;
 }
 
-/**
- * Compute the maximum value for each highlightable stat column.
- * Returns a map from stat key to the max value (or null if all values are null).
- */
 function computeMaxStats(
   data: BasketballStatsNode[],
 ): Record<HighlightableStat, number | null> {

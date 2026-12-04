@@ -9,19 +9,10 @@ interface ReplyPreviewProps {
   userName: string;
   content: string | null;
   onDismiss?: () => void;
-  /** Disable the dismiss control (e.g. while a send is in flight). */
   dismissDisabled?: boolean;
   onClick?: () => void;
 }
 
-/**
- * One component, two contexts:
- * - In-bubble quote (message-bubble.tsx): `onClick` only — the whole preview
- *   renders as a keyboard-reachable `<button>` that jumps to (and highlights)
- *   the original message.
- * - Composer reply preview (message-input.tsx): `onDismiss` only — a `<div>`
- *   with a ≥44px dismiss control.
- */
 export function ReplyPreview({
   userName,
   content,

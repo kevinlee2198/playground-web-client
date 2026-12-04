@@ -4,7 +4,7 @@ interface IpInfoResponse {
   city?: string;
   region?: string;
   country?: string;
-  loc?: string; // "lat,lng"
+  loc?: string;
 }
 
 export interface IpGeocodeResponse {
@@ -15,11 +15,9 @@ export interface IpGeocodeResponse {
 
 export async function GET(request: Request): Promise<NextResponse> {
   try {
-    // Extract client IP from x-forwarded-for (Vercel/proxy) or fallback
     const forwarded = request.headers.get("x-forwarded-for");
     const ip = forwarded ? forwarded.split(",")[0].trim() : null;
 
-    // Validate IP format to prevent URL injection via crafted x-forwarded-for
     const IP_REGEX = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/;
     if (!ip || !IP_REGEX.test(ip)) {
       return NextResponse.json(
@@ -35,7 +33,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
     const response = await fetch(url, {
       headers: { Accept: "application/json" },
-      next: { revalidate: 3600 }, // Cache for 1 hour
+      next: { revalidate: 3600 },
     });
 
     if (!response.ok) {
@@ -65,7 +63,6 @@ export async function GET(request: Request): Promise<NextResponse> {
       );
     }
 
-    // Build location name: "City, Region" or "City, Country" or "Country"
     const parts = [data.city, data.region ?? data.country].filter(Boolean);
     const locationName = parts.join(", ") || "Unknown";
 

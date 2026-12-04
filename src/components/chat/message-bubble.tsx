@@ -32,7 +32,6 @@ import { MessageActionsMenu } from "./message-actions-menu";
 import { getReplyPreviewContent } from "./message-preview-utils";
 import { ReplyPreview } from "./reply-preview";
 
-/** Image, inline video, or downloadable-file rendering for a media message. */
 function MediaContent({ resource }: { resource: Resource }) {
   if (resource.__typename === "ImageResource") {
     return (
@@ -96,11 +95,9 @@ function MediaContent({ resource }: { resource: Resource }) {
 interface MessageBubbleProps {
   message: UserChatMessageNode;
   isOwn: boolean;
-  /** Avatar + name + time shown; forced true after a day boundary. */
   isGroupStart: boolean;
   currentUserRole: ChatRoomRole | null;
   isEditing: boolean;
-  /** Originals deleted live during this session (see conversation-view). */
   deletedMessageIds: ReadonlySet<string>;
   onReply: () => void;
   onStartEdit: () => void;
@@ -163,7 +160,6 @@ export function MessageBubble({
     }
   };
 
-  /** The bubble's body: deleted placeholder, editor, text, or media. */
   function renderBody() {
     if (isDeleted) {
       return <div>{t("deleted")}</div>;

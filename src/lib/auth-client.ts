@@ -5,6 +5,6 @@ import { createAuthClient } from "better-auth/react";
 export const { signIn, signUp, signOut, useSession } = createAuthClient({
   plugins: [
     genericOAuthClient(),
-    nextCookies(), // make sure this is the last plugin in the array
+    nextCookies(),
   ],
 });

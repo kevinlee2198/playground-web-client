@@ -21,7 +21,6 @@ import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Room list event types from ChatLayout */
 type RoomListEvent =
   | { type: "upsert"; room: ChatRoomListNode }
   | { type: "remove"; roomId: string }
@@ -58,17 +57,14 @@ export function ChatRoomList({
   const [isLoading, setIsLoading] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  // Prepend new room when created
   useEffect(() => {
     if (!newRoom) return;
     setRooms((prev) => {
-      // Avoid duplicates
       if (prev.some((e) => e.node.id === newRoom.id)) return prev;
       return [{ cursor: newRoom.id, node: newRoom }, ...prev];
     });
   }, [newRoom]);
 
-  // Update room's last message when a new message is sent
   useEffect(() => {
     if (!lastMessageUpdate) return;
 
@@ -92,7 +88,6 @@ export function ChatRoomList({
     });
   }, [lastMessageUpdate]);
 
-  // Process WebSocket room list events
   useEffect(() => {
     if (!roomListEvent) return;
 
@@ -105,13 +100,9 @@ export function ChatRoomList({
           const filtered = prev.filter(
             (e) => e.node.id !== roomListEvent.room.id,
           );
-          // Preserve existing chatMessages — the subscription event
-          // doesn't select chatMessages (it's redundant; the new message
-          // arrives via lastMessageUpdate instead).
           const room = existing
             ? { ...roomListEvent.room, chatMessages: existing.node.chatMessages }
             : roomListEvent.room;
-          // Prepend to top
           return [
             { cursor: roomListEvent.room.id, node: room },
             ...filtered,
@@ -133,7 +124,6 @@ export function ChatRoomList({
     }
   }, [roomListEvent]);
 
-  // Load more rooms when sentinel comes into view
   const loadMore = useCallback(async () => {
     if (!pageInfo.hasNextPage || isLoading) return;
 
@@ -151,7 +141,6 @@ export function ChatRoomList({
     }
   }, [pageInfo, isLoading]);
 
-  // Set up IntersectionObserver for infinite scroll
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
@@ -172,7 +161,6 @@ export function ChatRoomList({
     };
   }, [loadMore]);
 
-  // Empty state
   if (rooms.length === 0) {
     return (
       <div className="flex flex-col h-full">
@@ -184,7 +172,6 @@ export function ChatRoomList({
         </div>
         <Empty className="flex-1 border-none">
           <EmptyHeader>
-            {/* TODO: Replace with custom illustration */}
             <EmptyMedia variant="icon">
               <MessageCircle />
             </EmptyMedia>
@@ -225,7 +212,6 @@ export function ChatRoomList({
             />
           ))}
 
-          {/* Sentinel for infinite scroll */}
           <div ref={sentinelRef} className="h-px" />
 
           {isLoading && (

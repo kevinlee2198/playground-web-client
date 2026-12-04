@@ -14,11 +14,6 @@ import type { GameMediaNode } from "@/lib/types/game-media";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
 import type { Location } from "@/lib/types/location";
 
-/**
- * Input for location-based game search.
- * Coordinates define the search center; radiusMeters defines the search area.
- * The backend uses ST_DWithin with these values.
- */
 export interface NearLocationInput {
   latitude: number;
   longitude: number;
@@ -26,18 +21,13 @@ export interface NearLocationInput {
 }
 
 /**
- * Game edge with optional distance from search center.
  * Distance is present only when the nearLocation filter was used.
- * Returned in meters — frontend converts to mi/km for display.
- * Defined as an intersection type so it stays in sync if Edge<T> changes.
+ * Returned in meters.
  */
 export type GameEdgeWithDistance = Edge<GameNode> & {
   distance: number | null;
 };
 
-/**
- * User reference used in game rosters and participant records.
- */
 export interface UserRef {
   __typename: "User";
   id: number;
@@ -49,25 +39,13 @@ export interface UserRef {
   } | null;
 }
 
-/**
- * Guest participant — a named non-registered participant added by a manager.
- * Distinguishable from User via the __typename discriminator.
- * `addedBy` is declared on the schema but not selected in v1 fragments yet;
- * add the type field together with the fragment + consumer when needed.
- */
 export interface GuestParticipant {
   __typename: "GuestParticipant";
   id: string;
   displayName: string;
 }
 
-/**
- * Union of a registered user or a named guest for individual participants.
- * Discriminate via `__typename`.
- */
 export type IndividualParticipantWho = UserRef | GuestParticipant;
-
-// ---------- Game Metadata (response types -- fields are T | null for nullable) ----------
 
 export interface BaseballGameMetadata {
   __typename: "BaseballGameMetadata";
@@ -124,8 +102,6 @@ export type GameMetadata =
   | PickleballGameMetadata
   | VolleyballGameMetadata;
 
-// ---------- Participant Metadata (response types) ----------
-
 export interface BasketballParticipantMetadata {
   __typename: "BasketballParticipantMetadata";
   score: number;
@@ -175,10 +151,6 @@ export type ParticipantMetadata =
   | PickleballParticipantMetadata
   | VolleyballParticipantMetadata;
 
-/**
- * Team instance participant in a game (basic info).
- * Name is nullable — teams without a chosen name render via the i18n fallback.
- */
 export interface TeamInstanceNode {
   __typename: "TeamInstance";
   id: number;
@@ -188,9 +160,6 @@ export interface TeamInstanceNode {
   metadata: ParticipantMetadata | null;
 }
 
-/**
- * Team instance with full details (for game detail page).
- */
 export interface TeamInstanceDetail {
   __typename: "TeamInstance";
   id: number;
@@ -201,11 +170,6 @@ export interface TeamInstanceDetail {
   metadata: ParticipantMetadata | null;
 }
 
-/**
- * Individual participant in a game (e.g., tennis singles).
- * The `participant` field is a union — discriminate via `__typename`
- * to tell a registered user from a named guest.
- */
 export interface IndividualParticipantNode {
   __typename: "IndividualParticipant";
   id: number;
@@ -213,21 +177,12 @@ export interface IndividualParticipantNode {
   metadata: ParticipantMetadata | null;
 }
 
-/**
- * Union type for game participants (basic)
- */
 export type GameParticipant = TeamInstanceNode | IndividualParticipantNode;
 
-/**
- * Union type for game participants with full details
- */
 export type GameParticipantDetail =
   | TeamInstanceDetail
   | IndividualParticipantNode;
 
-/**
- * User reference within a game member
- */
 export interface GameMemberUser {
   id: number;
   firstName: string | null;
@@ -236,18 +191,12 @@ export interface GameMemberUser {
   username: string;
 }
 
-/**
- * Game member (owner or editor) returned from the members connection
- */
 export interface GameMember {
   id: string;
   user: GameMemberUser;
   role: GameRole;
 }
 
-/**
- * Game node returned from GraphQL queries
- */
 export interface GameNode {
   id: number;
   description: string | null;
@@ -273,7 +222,6 @@ export interface GameNode {
   };
 }
 
-/** Server-computed capabilities of the viewer on a game */
 export interface GameViewerCan {
   update: boolean;
   delete: boolean;
@@ -299,9 +247,6 @@ export interface GameViewerCan {
   forfeit: boolean;
 }
 
-/**
- * Full game detail with participants connection
- */
 export interface GameDetail {
   id: number;
   description: string | null;
@@ -326,9 +271,6 @@ export interface GameDetail {
   };
 }
 
-/**
- * Input for creating a baseball game
- */
 export interface CreateBaseballGameInput {
   sportType: SportType.BASEBALL;
   startDate: string;
@@ -353,9 +295,6 @@ export interface CreateBaseballGameInput {
   };
 }
 
-/**
- * Input for creating a basketball game
- */
 export interface CreateBasketballGameInput {
   sportType: SportType.BASKETBALL;
   startDate: string;
@@ -381,9 +320,6 @@ export interface CreateBasketballGameInput {
   };
 }
 
-/**
- * Input for creating a tennis game
- */
 export interface CreateTennisGameInput {
   sportType: SportType.TENNIS;
   startDate: string;
@@ -410,9 +346,6 @@ export interface CreateTennisGameInput {
   };
 }
 
-/**
- * Input for creating a football game
- */
 export interface CreateFootballGameInput {
   sportType: SportType.FOOTBALL;
   startDate: string;
@@ -438,9 +371,6 @@ export interface CreateFootballGameInput {
   };
 }
 
-/**
- * Input for creating a pickleball game
- */
 export interface CreatePickleballGameInput {
   sportType: SportType.PICKLEBALL;
   startDate: string;
@@ -469,9 +399,6 @@ export interface CreatePickleballGameInput {
   };
 }
 
-/**
- * Input for creating a volleyball game
- */
 export interface CreateVolleyballGameInput {
   sportType: SportType.VOLLEYBALL;
   startDate: string;
@@ -500,9 +427,6 @@ export interface CreateVolleyballGameInput {
   };
 }
 
-/**
- * Union type for creating a game
- */
 export type CreateGameInput =
   | CreateBaseballGameInput
   | CreateBasketballGameInput
@@ -511,19 +435,10 @@ export type CreateGameInput =
   | CreatePickleballGameInput
   | CreateVolleyballGameInput;
 
-/**
- * Input for updating a game
- */
 export interface UpdateGameInput {
   id: number;
   description?: string | null;
   startDate?: string;
-  /**
-   * PATCH semantics for location:
-   * - undefined (omit): no change
-   * - null: clear the location
-   * - object: set/update the location
-   */
   location?: {
     address: {
       street?: string;
@@ -573,9 +488,6 @@ export interface UpdateGameInput {
   statEntryMode?: StatEntryMode;
 }
 
-/**
- * Input for adding a team to a game
- */
 export interface AddTeamInput {
   gameId: number;
   name: string;
@@ -583,9 +495,6 @@ export interface AddTeamInput {
   userIds?: number[];
 }
 
-/**
- * Input for adding an individual participant to a game
- */
 export interface AddIndividualParticipantInput {
   gameId: number;
   userId: number;
@@ -611,11 +520,6 @@ export interface ParticipantMetadataInput {
   };
 }
 
-/**
- * Input for updating a team participant.
- * Patch semantics: omit a field (undefined) to leave it unchanged.
- * Null is treated the same as omission (no way to clear fields to null).
- */
 export interface UpdateTeamParticipantInput {
   teamInstanceId: number;
   name?: string;
@@ -624,52 +528,30 @@ export interface UpdateTeamParticipantInput {
   metadata?: ParticipantMetadataInput;
 }
 
-/**
- * Entry for updating participant scores (for scoreboard bulk save)
- */
 export interface UpdateParticipantScoreEntry {
   id: number;
   isTeam: boolean;
   metadata: ParticipantMetadataInput;
 }
 
-/**
- * Input for removing a team instance from a game
- */
 export interface RemoveTeamInstanceInput {
   teamInstanceId: number;
 }
 
-/**
- * Input for removing an individual participant from a game
- */
 export interface RemoveIndividualParticipantInput {
   id: number;
 }
 
-/**
- * Input for joining a team (adding a user to an existing team).
- * Requires a dedicated backend mutation to avoid race conditions
- * with concurrent joins via full userIds replacement.
- */
 export interface JoinTeamInput {
   teamInstanceId: number;
   userId: number;
 }
 
-/**
- * Input for leaving a team (removing a user from an existing team).
- * Requires a dedicated backend mutation to avoid race conditions
- * with concurrent leaves via full userIds replacement.
- */
 export interface LeaveTeamInput {
   teamInstanceId: number;
   userId: number;
 }
 
-/**
- * Result from participant mutation actions
- */
 export interface ParticipantActionResult {
   success: boolean;
   participantId?: number;
@@ -677,9 +559,6 @@ export interface ParticipantActionResult {
   message?: string;
 }
 
-/**
- * Filter input for game list
- */
 export interface GameFilterParams {
   startAfter?: string;
   startBefore?: string;
@@ -692,9 +571,6 @@ export interface GameFilterParams {
   nearLocation?: NearLocationInput;
 }
 
-/**
- * Sort input for game list
- */
 export interface GameSortParams {
   field: GameSortField;
   direction: SortDirection;

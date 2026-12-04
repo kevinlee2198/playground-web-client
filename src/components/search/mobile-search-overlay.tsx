@@ -39,7 +39,6 @@ export function MobileSearchOverlay({
       fallbackError: t("error"),
     });
 
-  // Reset state synchronously during render when the overlay closes
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
     setPrevOpen(open);
@@ -48,7 +47,6 @@ export function MobileSearchOverlay({
     }
   }
 
-  // Lock body scroll and auto-focus input when overlay opens
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -62,7 +60,6 @@ export function MobileSearchOverlay({
     };
   }, [open]);
 
-  // Close on Escape key
   useEffect(() => {
     if (!open) return;
 
@@ -76,7 +73,6 @@ export function MobileSearchOverlay({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, onOpenChange]);
 
-  // Trap focus within the overlay
   useEffect(() => {
     if (!open) return;
 
@@ -145,7 +141,6 @@ export function MobileSearchOverlay({
         "animate-in fade-in duration-[250ms]",
       )}
     >
-      {/* Top bar: search input + cancel button */}
       <div className="flex items-center gap-3 border-b px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -172,9 +167,7 @@ export function MobileSearchOverlay({
         </button>
       </div>
 
-      {/* Scrollable body */}
       <div className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
-        {/* Recent searches */}
         {showRecent && (
           <section aria-label={t("recent")}>
             <RecentSearchesList
@@ -186,17 +179,14 @@ export function MobileSearchOverlay({
           </section>
         )}
 
-        {/* Search results */}
         {showResults && (
           <section
             aria-label={t("title")}
             aria-live="polite"
             aria-busy={isPending}
           >
-            {/* Loading skeletons */}
             {isPending && <SearchSkeletons count={4} />}
 
-            {/* Error state */}
             {!isPending && error && (
               <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
                 <TypographyMuted className="text-destructive">
@@ -212,7 +202,6 @@ export function MobileSearchOverlay({
               </div>
             )}
 
-            {/* No results */}
             {!isPending && !error && results.length === 0 && (
               <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
                 <TypographySmall className="text-foreground">
@@ -222,7 +211,6 @@ export function MobileSearchOverlay({
               </div>
             )}
 
-            {/* Results list */}
             {!isPending && !error && results.length > 0 && (
               <ul className="divide-y">
                 {results.map((edge) => (

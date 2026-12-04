@@ -26,10 +26,6 @@ import {
 import { revalidatePath } from "next/cache";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -60,10 +56,6 @@ function mockMutateUnionError(
 function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-// ---------------------------------------------------------------------------
-// addTeamParticipant
-// ---------------------------------------------------------------------------
 
 describe("addTeamParticipant", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -145,10 +137,6 @@ describe("addTeamParticipant", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// addIndividualParticipant
-// ---------------------------------------------------------------------------
-
 describe("addIndividualParticipant", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -201,10 +189,6 @@ describe("addIndividualParticipant", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// updateTeamParticipant
-// ---------------------------------------------------------------------------
 
 describe("updateTeamParticipant", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -309,10 +293,6 @@ describe("updateTeamParticipant", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// joinTeam
-// ---------------------------------------------------------------------------
-
 describe("joinTeam", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -378,10 +358,6 @@ describe("joinTeam", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// leaveTeam
-// ---------------------------------------------------------------------------
-
 describe("leaveTeam", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -443,10 +419,6 @@ describe("leaveTeam", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// removeTeamParticipant
-// ---------------------------------------------------------------------------
-
 describe("removeTeamParticipant", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -503,10 +475,6 @@ describe("removeTeamParticipant", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// removeIndividualParticipant
-// ---------------------------------------------------------------------------
-
 describe("removeIndividualParticipant", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -562,10 +530,6 @@ describe("removeIndividualParticipant", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// updateParticipantScores
-// ---------------------------------------------------------------------------
 
 describe("updateParticipantScores", () => {
   beforeEach(() => vi.clearAllMocks());

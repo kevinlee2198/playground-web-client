@@ -33,8 +33,6 @@ test.describe("Navbar", () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.goto("/en");
-    // Avatar appears after fetchCurrentUser server action resolves — allow
-    // extra time under load (8 parallel workers sharing the dev server).
     await expect(
       authenticatedPage.locator('[data-slot="dropdown-menu-trigger"]'),
     ).toBeVisible({ timeout: 10_000 });

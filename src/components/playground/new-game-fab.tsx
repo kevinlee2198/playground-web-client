@@ -23,7 +23,6 @@ export function NewGameFab(): ReactNode {
   if (!session?.user) return null;
   if (!isFabPage(pathname)) return null;
 
-  // Suppressed during pull-to-refresh gesture
   const isHidden = !isPullGestureActive && direction === "down";
 
   return (

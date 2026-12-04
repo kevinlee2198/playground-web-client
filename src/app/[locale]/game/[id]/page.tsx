@@ -118,7 +118,6 @@ export default async function GameDetailPage({ params }: PageProps) {
   let game: GameDetail | null;
   let currentUserId: number | null = null;
   if (session?.user) {
-    // Authenticated flow: fetch user info and game with auth
     const meResponse = await authQuery({
       me: {
         id: true,
@@ -133,7 +132,6 @@ export default async function GameDetailPage({ params }: PageProps) {
 
     game = gameResponse.data?.game ?? null;
   } else {
-    // Unauthenticated flow: fetch game without auth to check visibility
     const gameResponse = await query({
       game: { ...gameQueryFields, __args: { id } },
     });
@@ -149,14 +147,12 @@ export default async function GameDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  // Normalize aliased embedUrl fields in media nodes
   game.media.edges = normalizeGameMediaEdges(game.media.edges);
 
   const locationText = game.location
     ? formatAddress(game.location.address)
     : null;
 
-  // Sport-specific stats (only fetched for authenticated users)
   let initialBasketballStats: { node: BasketballStatsNode }[] = [];
   let initialPickleballStats: { node: PickleballStatsNode }[] = [];
   let initialTennisStats: { node: TennisStatsNode }[] = [];

@@ -5,20 +5,14 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Playwright output (the HTML report bundles a minified trace viewer).
     "playwright-report/**",
     "test-results/**",
   ]),
-  // Accept the leading-underscore convention for intentionally unused
-  // parameters (e.g. mock implementations that match a signature but ignore
-  // their arguments).
   {
     rules: {
       "@typescript-eslint/no-unused-vars": [

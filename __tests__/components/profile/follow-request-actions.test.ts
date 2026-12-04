@@ -16,10 +16,6 @@ import {
   cancelFollowRequest,
 } from "@/components/profile/follow-request-actions";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -52,10 +48,6 @@ function getMutationInput(key: string): Record<string, unknown> {
   return (callArg[key] as { __args: { input: Record<string, unknown> } }).__args
     .input;
 }
-
-// ---------------------------------------------------------------------------
-// Shared test structure for all three mutation actions
-// ---------------------------------------------------------------------------
 
 const actions = [
   {

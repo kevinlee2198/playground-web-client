@@ -1,4 +1,3 @@
-/** A user as returned from the searchUsers query */
 export interface UserSearchNode {
   id: number;
   username: string;
@@ -10,7 +9,6 @@ export interface UserSearchNode {
   userFollowsViewer: boolean | null;
 }
 
-/** Result shape returned by the searchUsers server action */
 export interface SearchUsersResult {
   success: boolean;
   edges: UserSearchEdge[] | null;

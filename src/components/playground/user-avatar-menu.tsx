@@ -25,7 +25,6 @@ interface UserAvatarMenuProps {
 export function UserAvatarMenu({ user }: UserAvatarMenuProps) {
   const t = useTranslations();
 
-  // Generate initials from name or email
   const getInitials = (): string => {
     if (user.name) {
       const parts = user.name.split(" ");

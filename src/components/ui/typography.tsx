@@ -5,7 +5,6 @@ interface TypographyProps {
   children: ReactNode;
   className?: string;
   id?: string;
-  /** Override the rendered element, e.g. `as="span"` for inline contexts. */
   as?: ElementType;
 }
 

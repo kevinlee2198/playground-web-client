@@ -60,7 +60,6 @@ export function NotificationsSettingsForm({
 
   const handleAutoSave = useCallback(
     (newValue: boolean) => {
-      // field.handleChange already ran before onChange fires, so previous = inverse
       const previousValue = !newValue;
       startToggleTransition(async () => {
         const result = await updatePreferences({

@@ -20,10 +20,6 @@ export function FollowingAvatars({ followingUsers }: FollowingAvatarsProps) {
 
   const { nodes } = followingUsers;
 
-  // Backend caps `nodes` at 10 and no longer exposes a total count for this
-  // field. For v1 migration we use "and others played" instead of the prior
-  // "Sarah, Kevin, and 3 others played" pattern. Revisit with a dedicated
-  // copy decision if product wants the count back.
   function buildSummaryText(): string {
     if (nodes.length === 0) {
       return t("feed.youPlayed");

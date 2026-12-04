@@ -15,10 +15,6 @@ vi.mock("next/cache", () => ({
 import { revalidatePath } from "next/cache";
 import { loadFeedGames } from "@/app/[locale]/feed/actions";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockQuerySuccess(data: Record<string, unknown>) {
   mockAuthQuery.mockResolvedValueOnce({ data });
 }
@@ -26,10 +22,6 @@ function mockQuerySuccess(data: Record<string, unknown>) {
 function mockQueryNetworkError() {
   mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-// ---------------------------------------------------------------------------
-// loadFeedGames
-// ---------------------------------------------------------------------------
 
 describe("loadFeedGames", () => {
   beforeEach(() => vi.clearAllMocks());

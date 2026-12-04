@@ -36,7 +36,6 @@ export function NotificationList({
 }: NotificationListProps) {
   const t = useTranslations("notifications");
 
-  // Loading skeleton
   if (isLoading) {
     return (
       <div className="divide-y">
@@ -51,7 +50,6 @@ export function NotificationList({
     );
   }
 
-  // Error state (no data loaded)
   if (error && notifications.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-4 py-8">
@@ -63,12 +61,10 @@ export function NotificationList({
     );
   }
 
-  // Empty state
   if (notifications.length === 0) {
     return (
       <Empty className="border-0 py-8">
         <EmptyHeader>
-          {/* TODO: Replace with custom illustration */}
           <EmptyMedia variant="icon">
             <Bell />
           </EmptyMedia>
@@ -80,7 +76,6 @@ export function NotificationList({
     );
   }
 
-  // Notification list
   return (
     <div className="divide-y">
       {notifications.map((notification) => (
@@ -91,7 +86,6 @@ export function NotificationList({
         />
       ))}
 
-      {/* Load more error */}
       {error && notifications.length > 0 && (
         <div className="flex items-center justify-center gap-2 px-4 py-3">
           <p className="text-xs text-destructive">{t("error")}</p>
@@ -101,7 +95,6 @@ export function NotificationList({
         </div>
       )}
 
-      {/* Load more button */}
       {hasNextPage && !error && (
         <div className="flex justify-center px-4 py-3">
           <Button

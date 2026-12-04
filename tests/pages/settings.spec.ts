@@ -6,8 +6,6 @@ test.describe("Settings Pages", () => {
     unauthenticatedPage,
     msw,
   }) => {
-    // The settings layout uses fetchCurrentUser() which queries 'me' via GraphQL.
-    // Override MSW to return null for 'me' so the page treats user as unauthenticated.
     msw.use(
       http.post("*/graphql", () =>
         HttpResponse.json({ data: { me: null } }),

@@ -1,13 +1,11 @@
 import type { GameInvitationStatus } from "@/lib/constants";
 
-/** User reference on an invitation */
 export interface InvitationUserRef {
   id: number;
   displayName: string;
   username: string;
 }
 
-/** Full invitation record for the organizer's invitation list */
 export interface GameInvitation {
   id: string;
   inviter: InvitationUserRef;
@@ -17,7 +15,6 @@ export interface GameInvitation {
   createdDate: string;
 }
 
-/** Minimal invitation shape for Game.viewerInvitation */
 export interface ViewerGameInvitation {
   id: string;
   status: GameInvitationStatus;
@@ -27,7 +24,6 @@ export interface ViewerGameInvitation {
   };
 }
 
-/** Result of sendGameInvitation (single) */
 export interface SendInvitationResult {
   success: boolean;
   invitation?: { id: string; status: GameInvitationStatus };
@@ -35,14 +31,12 @@ export interface SendInvitationResult {
   message?: string;
 }
 
-/** One entry in bulk send response */
 export interface GameInvitationBulkItemResult {
   userId: number;
   invitation: { id: string; status: GameInvitationStatus } | null;
   error: { message: string } | null;
 }
 
-/** Result of sendGameInvitations (bulk) */
 export interface SendInvitationsResult {
   success: boolean;
   results?: GameInvitationBulkItemResult[];
@@ -50,7 +44,6 @@ export interface SendInvitationsResult {
   message?: string;
 }
 
-/** Result of accept/decline/cancel actions */
 export interface InvitationActionResult {
   success: boolean;
   errorType?: string;

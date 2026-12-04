@@ -2,8 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-// ---- Mocks ----
-
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
@@ -132,8 +130,6 @@ import {
 import type { GameDetail } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 
-// ---- Test fixtures ----
-
 function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
   return {
     id: 1,
@@ -229,8 +225,6 @@ function makeGameWithFewParticipants(): GameDetail {
     },
   });
 }
-
-// ---- Tests ----
 
 describe("GameScoreBlock", () => {
   it("renders GameScore with size='lg' when game has >=2 participants with scores", () => {

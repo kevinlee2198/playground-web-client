@@ -41,10 +41,6 @@ function buildSearchUsersQuery(
   };
 }
 
-/**
- * Search for users. Uses authQuery when authenticated, query when not.
- * This server action is called from both the navbar dropdown and the search page.
- */
 export async function searchUsers(
   searchQuery: string,
   first: number,
@@ -63,7 +59,6 @@ export async function searchUsers(
   try {
     const queryObj = buildSearchUsersQuery(trimmed, first, after);
 
-    // Check if user is authenticated
     const reqHeaders = await headers();
     const session = await auth.api.getSession({ headers: reqHeaders });
     const isAuthenticated = !!session?.user?.id;

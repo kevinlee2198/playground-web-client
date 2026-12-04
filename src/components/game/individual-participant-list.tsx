@@ -42,9 +42,6 @@ export function IndividualParticipantList({
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
 
-  // v1 scope: only render individual participants backed by a registered
-  // User. Guests have no username to link to and no user profile to deep-link
-  // into — the leagues feature will add a richer guest-display pass later.
   const userParticipants = participants.filter(
     (p): p is IndividualParticipantNode & { participant: UserRef } =>
       p.__typename === "IndividualParticipant" &&
@@ -89,7 +86,6 @@ export function IndividualParticipantList({
 
   return (
     <div className="space-y-4">
-      {/* Join/Leave Game Button */}
       <div className="flex justify-end">
         {currentUserParticipant && canLeave && (
           <Button
@@ -114,7 +110,6 @@ export function IndividualParticipantList({
         )}
       </div>
 
-      {/* Participant List */}
       {userParticipants.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>

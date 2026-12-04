@@ -10,7 +10,6 @@ export default function GamesLoading() {
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row">
-        {/* Filters sidebar */}
         <aside className="shrink-0 lg:w-64">
           <div className="space-y-4">
             <Skeleton className="h-6 w-24" />
@@ -28,7 +27,6 @@ export default function GamesLoading() {
           </div>
         </aside>
 
-        {/* Main content */}
         <div className="flex-1">
           <div className="mb-4 flex items-center gap-3">
             <Skeleton className="h-9 w-36 rounded-md" />

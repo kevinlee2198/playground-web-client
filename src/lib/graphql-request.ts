@@ -99,7 +99,6 @@ async function authMutate(m: object, options?: NextFetchOptions) {
   return mutate(m, h, options);
 }
 
-/** See https://nextjs.org/docs/app/api-reference/functions/fetch */
 interface NextFetchOptions {
   cache?: "force-cache" | "no-store";
   next?: {
@@ -114,7 +113,6 @@ interface GraphQLResponse {
   errors: GraphQLError[];
 }
 
-// Spring GraphQL error format — see extensions.classification
 interface GraphQLError {
   message: string;
   locations: { line: number; column: number }[];

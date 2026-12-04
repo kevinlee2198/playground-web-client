@@ -22,7 +22,7 @@ export default async function NotificationsSettingsPage({
 
   if (!preferences) {
     redirect({ href: "/", locale });
-    return; // redirect() throws, but TypeScript cannot infer that
+    return;
   }
 
   return (

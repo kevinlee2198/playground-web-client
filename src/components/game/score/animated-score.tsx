@@ -5,10 +5,6 @@ import { useEffect, useRef } from "react";
 
 const ANIMATION_DURATION = 600;
 
-/**
- * Triggers score-pop and score-bg-pulse CSS animations on the provided
- * element refs whenever `value` changes (skipping the initial render).
- */
 function useScoreAnimation(
   value: unknown,
   blockRef: React.RefObject<HTMLDivElement | null>,
@@ -22,14 +18,12 @@ function useScoreAnimation(
       return;
     }
 
-    // Respect prefers-reduced-motion
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const block = blockRef.current;
     const number = numberRef.current;
     if (!block || !number) return;
 
-    // Remove then re-add classes to retrigger the CSS animation
     block.classList.remove("animate-score-bg-pulse");
     number.classList.remove("animate-score-pop");
 

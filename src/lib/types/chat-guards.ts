@@ -4,7 +4,6 @@ import type {
   UserChatMessageNode,
 } from "@/lib/types/chat";
 
-/** Type guard: is this a user-authored message? */
 export function isUserChatMessage(
   msg: ChatMessageNode,
 ): msg is UserChatMessageNode {
@@ -14,7 +13,6 @@ export function isUserChatMessage(
   );
 }
 
-/** Type guard: is this a system message? */
 export function isSystemChatMessage(
   msg: ChatMessageNode,
 ): msg is SystemChatMessageNode {

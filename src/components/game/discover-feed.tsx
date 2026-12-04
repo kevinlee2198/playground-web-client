@@ -70,12 +70,8 @@ export function DiscoverFeed({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // Run location detection waterfall if no location in URL
   const { completed: detectionCompleted } = useUserLocation({ skip: hasLocation });
 
-  // Hydration-safe isDetecting: false during SSR + hydration, true only after mount.
-  // useSyncExternalStore with a no-op subscribe returns true on the client and
-  // false on the server/during hydration — the canonical React 18 hydration guard.
   const isMounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -86,7 +82,6 @@ export function DiscoverFeed({
   const [showLocationSearch, setShowLocationSearch] = useState(false);
   const locationSearchRef = useRef<HTMLDivElement>(null);
 
-  // Focus management: move focus to autocomplete input when overlay opens
   useEffect(() => {
     if (showLocationSearch) {
       const input = locationSearchRef.current?.querySelector("input");
@@ -94,14 +89,12 @@ export function DiscoverFeed({
     }
   }, [showLocationSearch]);
 
-  // --- Infinite scroll state ---
   const [edges, setEdges] = useState(initialEdges);
   const [pageInfo, setPageInfo] = useState(initialPageInfo);
   const [isPending, startTransition] = useTransition();
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
-  // Reset edges when SSR data changes (URL-driven filter/sort change)
   const [prevInitialEdges, setPrevInitialEdges] = useState(initialEdges);
   if (prevInitialEdges !== initialEdges) {
     setPrevInitialEdges(initialEdges);
@@ -125,7 +118,6 @@ export function DiscoverFeed({
     });
   }, [pageInfo, isPending, initialFilters, initialSort]);
 
-  // IntersectionObserver for infinite scroll
   useEffect(() => {
     observerRef.current = new IntersectionObserver(
       (entries) => {
@@ -142,8 +134,6 @@ export function DiscoverFeed({
 
     return () => observerRef.current?.disconnect();
   }, [loadMore]);
-
-  // --- URL param updaters ---
 
   function updateLocationInUrl(lat: number, lng: number, loc: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -188,8 +178,6 @@ export function DiscoverFeed({
     router.push(`${pathname}?${params.toString()}`);
   }
 
-  // --- Location autocomplete handlers ---
-
   function handleLocationSelect(loc: LocationValue) {
     if (loc.coordinates) {
       updateLocationInUrl(
@@ -206,7 +194,6 @@ export function DiscoverFeed({
     setShowLocationSearch(false);
   }
 
-  // --- Derive active filter values from initialFilters ---
   const activeSportType = initialFilters.sportType ?? null;
   const activeGameStatus = initialFilters.gameStatus ?? null;
 
@@ -215,10 +202,6 @@ export function DiscoverFeed({
     const statusLabel = activeGameStatus
       ? t(`game.discover.${GAME_STATUS_LABEL_KEY[activeGameStatus]}`)
       : null;
-    // Bind the place name only when a location filter is active. This both
-    // expresses the "near you" fallback (browser geolocation gives coords with
-    // no name) and lets TypeScript narrow `namedLocation` to `string` inside
-    // each branch — no non-null assertions needed.
     const namedLocation = hasLocation ? locationName : null;
 
     if (sportName && statusLabel && namedLocation) {
@@ -276,7 +259,6 @@ export function DiscoverFeed({
 
   return (
     <div className="space-y-4">
-      {/* Location indicator + distance presets */}
       <div
         className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
         aria-live="polite"
@@ -295,7 +277,6 @@ export function DiscoverFeed({
         )}
       </div>
 
-      {/* Location search overlay */}
       {showLocationSearch && (
         <div ref={locationSearchRef} className="rounded-lg border bg-card p-4 space-y-2">
           <LocationAutocomplete
@@ -315,7 +296,6 @@ export function DiscoverFeed({
         </div>
       )}
 
-      {/* Sport + Status filters */}
       <div className="flex flex-col gap-3">
         <SportFilterPills
           selected={activeSportType}
@@ -329,10 +309,8 @@ export function DiscoverFeed({
         />
       </div>
 
-      {/* Get Started row (only on public home) */}
       {showInlineCta && <GetStartedLink />}
 
-      {/* Game grid or empty state */}
       {edges.length === 0 ? (
         <div className="py-12 text-center">
           <TypographyP className="text-lg font-semibold text-muted-foreground">
@@ -344,7 +322,6 @@ export function DiscoverFeed({
         </div>
       ) : (
         <>
-          {/* First batch */}
           <div className="grid gap-6 sm:grid-cols-2">
             {edges.slice(0, showInlineCta ? 4 : edges.length).map((edge) => (
               <GameCard
@@ -367,7 +344,6 @@ export function DiscoverFeed({
             </div>
           )}
 
-          {/* Infinite scroll trigger */}
           <div
             ref={loadMoreRef}
             className="mt-8 flex h-10 items-center justify-center"

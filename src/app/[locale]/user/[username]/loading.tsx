@@ -4,7 +4,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function ProfileLoading() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Profile Header */}
       <section className="mb-8">
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
           <Skeleton className="h-24 w-24 shrink-0 rounded-full sm:h-32 sm:w-32" />
@@ -21,7 +20,6 @@ export default function ProfileLoading() {
         </div>
       </section>
 
-      {/* Game History */}
       <section>
         <Skeleton className="mb-4 h-7 w-36" />
         <div className="grid gap-4 sm:grid-cols-2">

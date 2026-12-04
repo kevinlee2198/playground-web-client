@@ -10,11 +10,6 @@ interface Edge<T> {
   node: T;
 }
 
-/**
- * Representation for graphql cursor connection
- * See {@link https://relay.dev/graphql/connections.htm}
- */
-
 interface Connection<T> {
   edges: Edge<T>[];
   pageInfo: PageInfo;

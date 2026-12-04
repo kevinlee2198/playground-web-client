@@ -26,7 +26,6 @@ export function ActivityFeed({
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const [hasError, setHasError] = useState(false);
-  // Ref-based guard to prevent duplicate loads from rapid IntersectionObserver callbacks
   const isLoadingRef = useRef(false);
 
   const loadMore = useCallback(() => {

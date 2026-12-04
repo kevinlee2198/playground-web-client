@@ -26,10 +26,6 @@ vi.mock("next/headers", () => ({
 
 import { searchUsers } from "@/components/search/actions";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockAuthenticated(userId = "user-123") {
   mockHeaders.mockResolvedValue(new Headers());
   mockGetSession.mockResolvedValue({
@@ -60,10 +56,6 @@ const mockSearchData = {
     pageInfo: { hasNextPage: false, endCursor: "c1" },
   },
 };
-
-// ---------------------------------------------------------------------------
-// searchUsers
-// ---------------------------------------------------------------------------
 
 describe("searchUsers", () => {
   beforeEach(() => vi.clearAllMocks());

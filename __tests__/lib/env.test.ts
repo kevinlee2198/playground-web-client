@@ -20,8 +20,6 @@ describe("env validation", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.unstubAllEnvs();
-    // Ensure validation runs in tests even though vitest.config sets
-    // SKIP_ENV_VALIDATION=1 globally for other tests that don't need it.
     vi.stubEnv("SKIP_ENV_VALIDATION", "");
   });
 

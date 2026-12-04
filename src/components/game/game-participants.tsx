@@ -54,7 +54,6 @@ export function GameParticipants({
 
   return (
     <div>
-      {/* Section header */}
       <div className="flex items-center justify-between mb-4">
         <TypographyH4>{t("game.participants.title")}</TypographyH4>
         {isTeamBased &&
@@ -70,7 +69,6 @@ export function GameParticipants({
           )}
       </div>
 
-      {/* Content */}
       {!hasParticipants && (
         <Empty className="border-none">
           <EmptyHeader>
@@ -122,7 +120,6 @@ export function GameParticipants({
         />
       )}
 
-      {/* Add Team Dialog */}
       <Dialog open={showAddTeamDialog} onOpenChange={setShowAddTeamDialog}>
         <DialogContent>
           <DialogHeader>

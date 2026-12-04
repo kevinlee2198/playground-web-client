@@ -1,14 +1,5 @@
 import type { Location, LocationValue } from "@/lib/types/location";
 
-/**
- * Formats a full address for display (e.g., in the autocomplete input
- * or on the game detail page).
- *
- * Example: "123 Main St, Springfield, IL 62701, United States"
- *
- * Filters out falsy values so missing optional fields (null or undefined)
- * are simply omitted from the output.
- */
 export function formatAddress(address: {
   street?: string | null;
   city?: string | null;
@@ -27,14 +18,6 @@ export function formatAddress(address: {
     .join(", ");
 }
 
-/**
- * Short location text for game cards.
- *
- * Priority:
- * 1. "city, state" (e.g., "Springfield, IL")
- * 2. "state, country" (e.g., "IL, United States") -- if city is not available
- * 3. "country" -- if neither city nor state is available
- */
 export function formatLocationShort(location: Location): string {
   const { city, state, country } = location.address;
   if (city) {
@@ -46,14 +29,6 @@ export function formatLocationShort(location: Location): string {
   return country;
 }
 
-/**
- * Converts a Location (response type from backend) to a LocationValue (form type).
- * Used when pre-populating the update form with an existing game location.
- *
- * Null coordinates are mapped to undefined (omitted) rather than a fallback
- * like (0, 0), to avoid writing bogus data back to the server if the form
- * is re-submitted without changes.
- */
 export function locationToValue(location: Location): LocationValue {
   return {
     address: {

@@ -3,11 +3,6 @@ import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
 import { mockMeResponse } from "./me";
 import { buildConnection, emptyConnection } from "./connection";
 
-/**
- * Local field-name extraction (deliberately NOT imported from
- * graphql-handlers.ts — that module imports response builders FROM this
- * file, so importing back would create a circular dependency).
- */
 function getOperationField(queryString: string): string | null {
   const match = queryString.match(
     /(?:query|mutation)?\s*(?:\w+\s*)?\{[\s]*(\w+)/,
@@ -29,10 +24,6 @@ export const CHAT_OTHER_USER = {
   displayName: "Other Person",
 };
 
-// ---------------------------------------------------------------------------
-// Message node builders (chatMessageNodeSelection shape)
-// ---------------------------------------------------------------------------
-
 export function mockTextMessage(overrides?: Record<string, unknown>) {
   return {
     __typename: "TextChatMessage",
@@ -47,10 +38,6 @@ export function mockTextMessage(overrides?: Record<string, unknown>) {
   };
 }
 
-/**
- * A real, minimal 1x1 PNG. Specs decode it to stage a file through the
- * composer's hidden file input without touching disk.
- */
 export const PNG_1X1_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
@@ -92,10 +79,6 @@ export function mockMediaMessage(overrides?: Record<string, unknown>) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Room list (chatRooms query — chatRoomListNodeSelection shape)
-// ---------------------------------------------------------------------------
-
 export function mockChatRoomListNode(overrides?: Record<string, unknown>) {
   return {
     __typename: "DirectMessageChatRoom",
@@ -122,11 +105,6 @@ export function mockChatRoomsResponse(rooms?: Record<string, unknown>[]) {
 export function mockEmptyChatRoomsResponse() {
   return { data: { chatRooms: emptyConnection() } };
 }
-
-// ---------------------------------------------------------------------------
-// Room detail (the "chatRoom" field — serves BOTH loadChatRoom and
-// loadMessages, which both select it under that same top-level field name)
-// ---------------------------------------------------------------------------
 
 export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
   return {
@@ -172,10 +150,6 @@ export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// requestUpload (media send flow)
-// ---------------------------------------------------------------------------
-
 export function mockRequestUploadResponse(overrides?: Record<string, unknown>) {
   return {
     data: {
@@ -184,9 +158,6 @@ export function mockRequestUploadResponse(overrides?: Record<string, unknown>) {
         uploadUrl: "/test-s3-put",
         resourceId: "resource-uploaded-1",
         uploadHeaders: [
-          // Deliberately differs from the staged file's type (image/png in the
-          // specs) so a PUT carrying this value proves the header comes from
-          // the server, not file.type.
           { name: "content-type", value: "image/webp" },
           { name: "if-none-match", value: "*" },
         ],
@@ -195,13 +166,6 @@ export function mockRequestUploadResponse(overrides?: Record<string, unknown>) {
     },
   };
 }
-
-// ---------------------------------------------------------------------------
-// sendChatMessage — branches on input.mediaMessage vs input.textMessage since
-// the raw query text (not a separate "variables" payload) carries the input.
-// Echoes caption/content + replyToId so the composer's send-and-render flow
-// is verifiable end-to-end.
-// ---------------------------------------------------------------------------
 
 export function mockSendChatMessageResponse(queryString: string) {
   const replyToId = queryString.match(/replyToId\s*:\s*"([^"]*)"/)?.[1];
@@ -243,22 +207,11 @@ export function mockSendChatMessageResponse(queryString: string) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Composite per-test handler: routes me/chatRooms/chatRoom/requestUpload/
-// sendChatMessage for a single open conversation. `chatRoom` serves both the
-// room-detail query AND the messages query (same top-level field); pass
-// `olderMessages` to also branch on a `before:` older-history fetch.
-// ---------------------------------------------------------------------------
-
 interface ChatConversationHandlerOptions {
-  /** Room entry for the left-pane room list (chatRooms query). */
   roomListEntry: Record<string, unknown>;
-  /** Combined room-detail + initial chatMessages window (the "chatRoom" field). */
   room: Record<string, unknown>;
-  /** Returned instead of `room.chatMessages` when the request's `before` cursor matches. */
   olderMessages?: { cursor: string; chatMessages: Record<string, unknown> };
   requestUpload?: Record<string, unknown>;
-  /** Replaces the sendChatMessage response (e.g. an UploadRejectedError). */
   sendChatMessage?: Record<string, unknown>;
 }
 

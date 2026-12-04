@@ -47,10 +47,6 @@ import {
 } from "@/app/[locale]/game/actions";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -86,10 +82,6 @@ function getMutationInput(key: string): Record<string, unknown> {
   const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
   return (callArg[key] as { __args: { input: Record<string, unknown> } }).__args.input;
 }
-
-// ---------------------------------------------------------------------------
-// createGame
-// ---------------------------------------------------------------------------
 
 describe("createGame", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -221,10 +213,6 @@ describe("createGame", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// updateGame
-// ---------------------------------------------------------------------------
-
 describe("updateGame", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -307,10 +295,6 @@ describe("updateGame", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// deleteGame
-// ---------------------------------------------------------------------------
-
 describe("deleteGame", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -358,10 +342,6 @@ describe("deleteGame", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// startGame
-// ---------------------------------------------------------------------------
 
 describe("startGame", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -437,10 +417,6 @@ describe("startGame", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// endGame
-// ---------------------------------------------------------------------------
-
 describe("endGame", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -502,10 +478,6 @@ describe("endGame", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// loadMoreGames
-// ---------------------------------------------------------------------------
 
 describe("loadMoreGames", () => {
   const defaultSort = { field: GameSortField.START_DATE, direction: SortDirection.DESC };
@@ -725,10 +697,6 @@ describe("loadMoreGames", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// loadGameMembers
-// ---------------------------------------------------------------------------
-
 describe("loadGameMembers", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -774,10 +742,6 @@ describe("loadGameMembers", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// addGameEditor
-// ---------------------------------------------------------------------------
 
 describe("addGameEditor", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -835,10 +799,6 @@ describe("addGameEditor", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// removeGameEditor
-// ---------------------------------------------------------------------------
-
 describe("removeGameEditor", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -886,10 +846,6 @@ describe("removeGameEditor", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// transferGameOwnership
-// ---------------------------------------------------------------------------
 
 describe("transferGameOwnership", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -946,10 +902,6 @@ describe("transferGameOwnership", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// loadGameMedia
-// ---------------------------------------------------------------------------
 
 describe("loadGameMedia", () => {
   beforeEach(() => vi.clearAllMocks());
