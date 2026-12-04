@@ -16,10 +16,6 @@ import {
   markNotificationsAsRead,
 } from "@/components/notification/actions";
 
-// ---------------------------------------------------------------------------
-// Helpers – mutations
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -51,10 +47,6 @@ function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
 
-// ---------------------------------------------------------------------------
-// Helpers – queries
-// ---------------------------------------------------------------------------
-
 function mockQuerySuccess(data: Record<string, unknown>) {
   mockAuthQuery.mockResolvedValueOnce({ data });
 }
@@ -69,10 +61,6 @@ function mockQueryGraphqlError(message: string) {
 function mockQueryNetworkError() {
   mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-// ---------------------------------------------------------------------------
-// fetchNotifications
-// ---------------------------------------------------------------------------
 
 describe("fetchNotifications", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -200,10 +188,6 @@ describe("fetchNotifications", () => {
     });
   });
 });
-
-// ---------------------------------------------------------------------------
-// markNotificationsAsRead
-// ---------------------------------------------------------------------------
 
 describe("markNotificationsAsRead", () => {
   beforeEach(() => vi.clearAllMocks());

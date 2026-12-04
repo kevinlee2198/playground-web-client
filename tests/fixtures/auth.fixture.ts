@@ -2,7 +2,6 @@ import { EncryptJWT, base64url, calculateJwkThumbprint } from "jose";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 
-// Test user constants used across all tests
 export const TEST_USER = {
   id: "test-user-id",
   email: "testuser@example.com",

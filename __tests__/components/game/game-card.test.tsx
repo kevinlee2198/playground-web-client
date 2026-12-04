@@ -44,7 +44,6 @@ vi.mock("next-intl", () => ({
     },
     relativeTime: () => "2 days ago",
   }),
-  // Two days after the fixture's startDate — recent finals render relative time
   useNow: () => new Date("2026-03-12T19:00:00Z"),
 }));
 
@@ -161,7 +160,6 @@ describe("GameCard", () => {
     render(<GameCard game={upcoming} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.getByText("Mar 10 · 07:00 PM")).toBeInTheDocument();
-    // Start time must stay in the accessible name, not just the visible text
     expect(
       screen.getByLabelText("Game not yet started, Mar 10 · 07:00 PM"),
     ).toBeInTheDocument();
@@ -182,7 +180,6 @@ describe("GameCard", () => {
         })}
       />,
     );
-    // Sport + format appears exactly once — the headline; the chip is icon-only
     const label = screen.getAllByText("Basketball · 5v5");
     expect(label).toHaveLength(1);
     expect(label[0].tagName).toBe("P");

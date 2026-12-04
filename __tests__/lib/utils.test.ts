@@ -1,10 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { getInitials, getFullName } from "@/lib/utils";
 
-// ---------------------------------------------------------------------------
-// getInitials
-// ---------------------------------------------------------------------------
-
 describe("getInitials", () => {
   it("returns first chars of firstName and lastName uppercased when both present", () => {
     expect(getInitials({ firstName: "John", lastName: "Doe", displayName: "jd" })).toBe("JD");
@@ -42,10 +38,6 @@ describe("getInitials", () => {
     expect(getInitials({ firstName: "jane", lastName: "smith", displayName: "js" })).toBe("JS");
   });
 });
-
-// ---------------------------------------------------------------------------
-// getFullName
-// ---------------------------------------------------------------------------
 
 describe("getFullName", () => {
   it("returns 'firstName lastName' when both are present", () => {

@@ -1,8 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-// ---- Mocks ----
-
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
@@ -65,8 +63,6 @@ import {
 import type { GameDetail } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 
-// ---- Test fixtures ----
-
 function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
   return {
     id: 1,
@@ -107,8 +103,6 @@ function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
     ...overrides,
   };
 }
-
-// ---- Tests ----
 
 function openMenu() {
   fireEvent.click(screen.getByRole("button", { name: /More options/i }));

@@ -7,8 +7,6 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     unauthenticatedPage,
     msw,
   }) => {
-    // The privacy page uses fetchCurrentUser() which queries 'me' via GraphQL.
-    // Override MSW to return null for 'me' so the page treats user as unauthenticated.
     msw.use(
       http.post("*/graphql", () =>
         HttpResponse.json({ data: { me: null } }),
@@ -48,7 +46,6 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     ).toBeVisible();
   });
 
-  // TODO: Mock data renders but assertion timing needs investigation
   test.skip("authenticated: blocked users list renders with unblock buttons", async ({
     authenticatedPage,
     msw,

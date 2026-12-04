@@ -18,10 +18,6 @@ import { saveBasketballStats, saveBasketballStatsBulk } from "@/app/[locale]/gam
 import { revalidatePath } from "next/cache";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockMutateSuccess(
   key: string,
   typeName: string,
@@ -117,10 +113,6 @@ function makeStatsBulkFields(ids: string[]) {
     })),
   };
 }
-
-// ---------------------------------------------------------------------------
-// saveBasketballStats
-// ---------------------------------------------------------------------------
 
 describe("saveBasketballStats", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -226,10 +218,6 @@ describe("saveBasketballStats", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// saveBasketballStatsBulk
-// ---------------------------------------------------------------------------
 
 describe("saveBasketballStatsBulk", () => {
   beforeEach(() => vi.clearAllMocks());

@@ -36,10 +36,6 @@ import { MutationErrorType } from "@/lib/graphql-result";
 import { validateOperation } from "../../helpers/schema-contract";
 import { EnumType, jsonToGraphQLQuery } from "json-to-graphql-query";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function mockQuerySuccess(data: Record<string, unknown>) {
   mockAuthQuery.mockResolvedValueOnce({ data });
 }
@@ -61,7 +57,6 @@ function mockUpdatePreferencesSuccess() {
   });
 }
 
-/** Extract the gqlInput passed to the updateUserPreferences mutation. */
 function getLastMutateInput(): Record<string, unknown> {
   const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
   return (
@@ -79,10 +74,6 @@ const mockPreferences = {
   showStatistics: true,
   preferredSports: ["BASKETBALL"],
 };
-
-// ---------------------------------------------------------------------------
-// loadBlockedUsers
-// ---------------------------------------------------------------------------
 
 describe("loadBlockedUsers", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -163,10 +154,6 @@ describe("loadBlockedUsers", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// loadUserPreferences
-// ---------------------------------------------------------------------------
-
 describe("loadUserPreferences", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -198,14 +185,9 @@ describe("loadUserPreferences", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// updatePreferences
-// ---------------------------------------------------------------------------
-
 describe("updatePreferences", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Default: authenticated session
     mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
   });
 

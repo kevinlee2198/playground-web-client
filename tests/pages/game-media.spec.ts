@@ -16,8 +16,6 @@ import {
   mockDuplicateMediaError,
 } from "../fixtures/mock-data/game-media";
 
-// Owner of an IN_PROGRESS game: the backend grants addMedia only in this
-// status (and COMPLETE), so every upload scenario sets it explicitly.
 const inProgressOwnerCan = () =>
   mockGameViewerCan({
     update: true,
