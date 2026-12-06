@@ -1,12 +1,10 @@
 FROM node:26-alpine AS base
 
-# --- deps: install production dependencies ---
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# --- builder: build the Next.js app ---
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -18,7 +16,6 @@ ENV SKIP_ENV_VALIDATION=1
 
 RUN npm run build
 
-# --- runner: production image ---
 FROM base AS runner
 WORKDIR /app
 
