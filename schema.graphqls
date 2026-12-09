@@ -427,10 +427,6 @@ type UpdateChatRoomMemberRoleResponse {
   previousOwner: ChatRoomMember
 }
 
-# ============================================================================
-# Chat Result Unions
-# ============================================================================
-
 union CreateDirectMessageResult =
   | CreateDirectMessageResponse
   | UserBlockedError
@@ -742,10 +738,6 @@ enum FollowRequestDirection {
   OUTGOING
 }
 
-# ============================================================================
-# Mutations
-# ============================================================================
-
 input ApproveFollowRequestInput {
   requestId: ID!
 }
@@ -770,20 +762,12 @@ type CancelFollowRequestResponse implements DeleteResponse {
   id: ID!
 }
 
-# ============================================================================
-# Response Types
-# ============================================================================
-
 type FollowRequestSentResponse {
   """
   Returned when the target has a private profile and a follow request was created.
   """
   followRequest: FollowRequest!
 }
-
-# ============================================================================
-# Error Types
-# ============================================================================
 
 type FollowRequestNotFoundError implements Error {
   message: String!
@@ -805,10 +789,6 @@ type NotFollowRequestRequesterError implements Error {
   requestId: ID!
 }
 
-# ============================================================================
-# Result Unions
-# ============================================================================
-
 union ApproveFollowRequestResult =
   | ApproveFollowRequestResponse
   | FollowRequestNotFoundError
@@ -821,41 +801,6 @@ union CancelFollowRequestResult =
   | CancelFollowRequestResponse
   | FollowRequestNotFoundError
   | NotFollowRequestRequesterError
-# ============================================================================
-# Game Media
-#
-# Unified content hub for game-related media: direct uploads, external video
-# embeds, livestreams, and rich link previews. Replaces the previous
-# Resource-based game.media connection and the separate Livestream entity.
-#
-# DESIGN: Interface + concrete types (not a single GameMedia type)
-#
-# Each content kind (image, video, livestream, link) has type-specific fields
-# that only make sense for that kind. Rather than a single type with ~5
-# nullable fields valid only for certain enum values, we use a GameMedia
-# interface with four concrete types. This follows GraphQL best practices:
-#
-#   - __typename is the type discriminator, replacing the MediaType enum on
-#     the entity. The runtime validates __typename; enums are unchecked.
-#   - Clients use inline fragments to access type-specific fields, which is
-#     self-documenting and IDE-friendly.
-#   - Adding a new media kind means adding a new concrete type without
-#     touching existing types.
-#
-# MediaStatus is also removed. A LivestreamMedia is always live by
-# definition. When it ends, the backend changes the entity's type to VIDEO,
-# and the GraphQL layer returns a VideoMedia. Status is implicit in
-# __typename, eliminating a redundant field.
-#
-# The frontend uses plain fetch() + json-to-graphql-query with no normalized
-# cache, so __typename changes during livestream-to-video transitions are
-# free -- no cache invalidation needed.
-# ============================================================================
-
-# ============================================================================
-# Enums
-# ============================================================================
-
 """
 Used ONLY on ResolveUrlResponse to tell the client what type of media was
 detected before the entity is created. NOT a field on GameMedia or any
@@ -878,10 +823,6 @@ enum MediaSource {
   INSTAGRAM
   CUSTOM_URL
 }
-
-# ============================================================================
-# GameMedia Interface + Concrete Types
-# ============================================================================
 
 """
 Common fields shared by all game media items. Clients query the interface
@@ -1029,18 +970,6 @@ type GameMediaConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-# ============================================================================
-# URL Resolution (Phase 1 of Add Link flow)
-#
-# Client submits a URL. Backend resolves redirects, detects the provider,
-# fetches oEmbed/OpenGraph data, checks for duplicates, and returns a
-# preview for the user to confirm before creating the GameMedia item.
-#
-# This is a Query, not a Mutation -- it is a read-only operation that does
-# not create or modify any state. The caller must have a role on the game
-# (participant, editor, or owner) to resolve URLs for that game.
-# ============================================================================
-
 input ResolveUrlInput {
   """
   The URL pasted by the user.
@@ -1107,14 +1036,6 @@ union ResolveUrlResult =
   | UrlResolutionError
   | RateLimitedError
 
-# ============================================================================
-# Add Game Media Link (Phase 2 of Add Link flow)
-#
-# After the user confirms the preview, client calls this to create the
-# GameMedia record. The resolvedUrl is passed back so the backend can
-# re-validate and avoid a TOCTOU race.
-# ============================================================================
-
 input AddGameMediaLinkInput {
   gameId: ID!
   """
@@ -1135,13 +1056,6 @@ union AddGameMediaLinkResult =
   | UrlResolutionError
   | RateLimitedError
 
-# ============================================================================
-# Delete Game Media
-#
-# For UPLOAD sources: deletes the GameMedia record, the underlying Resource,
-# and the S3 object. For external sources: deletes just the GameMedia record.
-# ============================================================================
-
 input DeleteGameMediaInput {
   id: ID!
 }
@@ -1151,14 +1065,6 @@ type DeleteGameMediaResponse implements DeleteResponse {
 }
 
 union DeleteGameMediaResult = DeleteGameMediaResponse | GameMediaNotFoundError
-
-# ============================================================================
-# Livestream Mutations (now operate on GameMedia)
-#
-# startLivestream creates a LivestreamMedia (type=LIVESTREAM in the DB).
-# endLivestream transitions it to a VideoMedia (type=VIDEO in the DB).
-# livestreamHeartbeat keeps it alive; missed heartbeats trigger auto-transition.
-# ============================================================================
 
 input StartLivestreamInput {
   gameId: ID!
@@ -1247,15 +1153,6 @@ union LivestreamHeartbeatResult =
   | LivestreamHeartbeatResponse
   | GameMediaNotFoundError
 
-# ============================================================================
-# Confirm Game Media Upload
-#
-# Phase 2 of the upload flow specifically for game media.
-# After the client uploads the file to S3, call confirmGameMediaUpload
-# to transition the resource from REQUESTED to PERMANENT and create
-# the GameMedia record.
-# ============================================================================
-
 input ConfirmGameMediaUploadInput {
   resourceId: ID!
 }
@@ -1270,10 +1167,6 @@ union ConfirmGameMediaUploadResult =
   | GameNotFoundError
   | GameNotInProgressError
   | UploadRejectedError
-
-# ============================================================================
-# Error Types
-# ============================================================================
 
 """
 The resolved URL already exists as a GameMedia item in this game.
@@ -1433,10 +1326,6 @@ enum PickleballScoringType {
   RALLY
 }
 
-# ============================================================================
-# Game Metadata
-# ============================================================================
-
 """
 Sport-specific game configuration and rules.
 Clients branch on Game.sportType and use inline fragments for sport-specific fields.
@@ -1511,10 +1400,6 @@ type VolleyballGameMetadata {
   pointsPerFinalSet: Int
   winByTwo: Boolean
 }
-
-# ============================================================================
-# Participant Metadata
-# ============================================================================
 
 """
 Sport-specific participant result data (scores, set wins, etc.).
@@ -1883,10 +1768,6 @@ input GameSortInput {
   direction: SortDirection = ASC
 }
 
-# ============================================================================
-# Add Game Participant (Singular)
-# ============================================================================
-
 """
 Add a team instance to a game.
 Use for team sports (5v5 basketball, doubles tennis, football).
@@ -1924,10 +1805,6 @@ input AddGameParticipantInput @oneOf {
 type AddGameParticipantResponse {
   participant: GameParticipant!
 }
-
-# ============================================================================
-# Add Game Participants (Bulk)
-# ============================================================================
 
 """
 Team instance data for bulk add (gameId is at parent level).
@@ -1977,10 +1854,6 @@ type AddGameParticipantsResponse {
   participants: [GameParticipant!]!
 }
 
-# ============================================================================
-# Update Game Participant (Singular)
-# ============================================================================
-
 """
 Update a team instance.
 Fields not specified will not be updated.
@@ -2027,10 +1900,6 @@ type UpdateGameParticipantResponse {
   participant: GameParticipant!
 }
 
-# ============================================================================
-# Update Game Participants (Bulk)
-# ============================================================================
-
 """
 Update multiple team instances. 1 to 20 entries; more is rejected with a BAD_REQUEST error.
 """
@@ -2057,10 +1926,6 @@ input UpdateGameParticipantsInput @oneOf {
 type UpdateGameParticipantsResponse {
   participants: [GameParticipant!]!
 }
-
-# ============================================================================
-# Remove Game Participant (Singular)
-# ============================================================================
 
 """
 Remove a team instance from a game.
@@ -2089,10 +1954,6 @@ type RemoveGameParticipantResponse {
   id: ID!
 }
 
-# ============================================================================
-# Remove Game Participants (Bulk)
-# ============================================================================
-
 """
 Remove multiple team instances from a game.
 """
@@ -2120,10 +1981,6 @@ type RemoveGameParticipantsResponse {
   ids: [ID!]!
 }
 
-# ============================================================================
-# Add User to Team Instance (Singular)
-# ============================================================================
-
 """
 Add a user to an existing team instance.
 """
@@ -2135,10 +1992,6 @@ input AddUserToTeamInstanceInput {
 type AddUserToTeamInstanceResponse {
   teamInstance: TeamInstance!
 }
-
-# ============================================================================
-# Add Users to Team Instance (Bulk)
-# ============================================================================
 
 """
 Add multiple users to an existing team instance.
@@ -2155,10 +2008,6 @@ type AddUsersToTeamInstanceResponse {
   teamInstance: TeamInstance!
 }
 
-# ============================================================================
-# Add Guest to Team Instance
-# ============================================================================
-
 """
 Add a named guest (someone without an account) to an existing team instance.
 Guests do not count toward the team-size cap.
@@ -2172,10 +2021,6 @@ type AddGuestToTeamInstanceResponse {
   teamInstance: TeamInstance!
 }
 
-# ============================================================================
-# Remove User from Team Instance (Singular)
-# ============================================================================
-
 """
 Remove a user from a team instance.
 """
@@ -2187,10 +2032,6 @@ input RemoveUserFromTeamInstanceInput {
 type RemoveUserFromTeamInstanceResponse {
   teamInstance: TeamInstance!
 }
-
-# ============================================================================
-# Remove Users from Team Instance (Bulk)
-# ============================================================================
 
 """
 Remove multiple users from a team instance.
@@ -2206,10 +2047,6 @@ input RemoveUsersFromTeamInstanceInput {
 type RemoveUsersFromTeamInstanceResponse {
   teamInstance: TeamInstance!
 }
-
-# ============================================================================
-# Game Metadata Inputs
-# ============================================================================
 
 input CreateBaseballGameMetadataInput {
   innings: Int
@@ -2283,10 +2120,6 @@ input VolleyballGameMetadataInput {
   winByTwo: Boolean
 }
 
-# ============================================================================
-# Participant Metadata Inputs
-# ============================================================================
-
 input BaseballParticipantMetadataInput {
   score: Int!
 }
@@ -2339,10 +2172,6 @@ input ParticipantMetadataInput @oneOf {
   pickleball: PickleballParticipantMetadataInput
   volleyball: VolleyballParticipantMetadataInput
 }
-
-# ============================================================================
-# Create Game
-# ============================================================================
 
 """
 Sport-specific game configuration. Exactly one must be provided.
@@ -2573,10 +2402,6 @@ type CancelGameResponse {
   game: Game!
 }
 
-# ============================================================================
-# Result Unions
-# ============================================================================
-
 union CreateGameResult = CreateGameResponse | InvalidSportConfigError
 union UpdateGameResult =
   | UpdateGameResponse
@@ -2677,10 +2502,6 @@ union RemoveUsersFromTeamInstanceResult =
   | UserNotFoundError
   | GameReadOnlyError
 
-# ============================================================================
-# Game Editor Management
-# ============================================================================
-
 """
 Add a user as an editor to a game.
 """
@@ -2731,10 +2552,6 @@ union TransferGameOwnershipResult =
   | GameNotFoundError
   | UserNotFoundError
 
-# ============================================================================
-# Game Subscription Events
-# ============================================================================
-
 interface GameEvent {
   """
   The game this event belongs to.
@@ -2745,8 +2562,6 @@ interface GameEvent {
   """
   occurredAt: DateTime!
 }
-
-# --- Status events ---
 
 type GameStartedEvent implements GameEvent {
   game: Game!
@@ -2784,8 +2599,6 @@ type GameCancelledEvent implements GameEvent {
   occurredAt: DateTime!
 }
 
-# --- Score events ---
-
 """
 Emitted when a participant's score/metadata is updated.
 """
@@ -2797,8 +2610,6 @@ type GameScoreUpdatedEvent implements GameEvent {
   """
   participant: GameParticipant!
 }
-
-# --- Participant events ---
 
 type GameParticipantAddedEvent implements GameEvent {
   game: Game!
@@ -2815,8 +2626,6 @@ type GameParticipantRemovedEvent implements GameEvent {
   participantId: ID!
 }
 
-# --- Roster events ---
-
 type TeamRosterUpdatedEvent implements GameEvent {
   game: Game!
   occurredAt: DateTime!
@@ -2826,17 +2635,11 @@ type TeamRosterUpdatedEvent implements GameEvent {
   teamInstance: TeamInstance!
 }
 
-# --- Basketball stats events ---
-
 type BasketballStatsSavedEvent implements GameEvent {
   game: Game!
   occurredAt: DateTime!
   basketballStats: [BasketballStats!]!
 }
-
-# ============================================================================
-# Game Invitations
-# ============================================================================
 
 enum GameInvitationStatus {
   PENDING
@@ -2872,8 +2675,6 @@ type GameInvitationConnection implements Connection {
   edges: [GameInvitationEdge!]!
   pageInfo: PageInfo!
 }
-
-# --- Invitation Mutations ---
 
 input SendGameInvitationInput {
   gameId: ID!
@@ -2941,9 +2742,6 @@ type CancelGameInvitationResponse {
   invitation: GameInvitation!
 }
 
-# --- Invitation Errors ---
-# Note: UserBlockedError already exists in errors.graphqls and is reused here.
-
 type AlreadyInvitedError implements Error {
   message: String!
 }
@@ -2963,8 +2761,6 @@ type InvalidInvitationStatusError implements Error {
 type GameCompleteError implements Error {
   message: String!
 }
-
-# --- Invitation Result Unions ---
 
 union SendGameInvitationResult =
   | SendGameInvitationResponse
@@ -2992,13 +2788,6 @@ union CancelGameInvitationResult =
   | CancelGameInvitationResponse
   | InvitationNotFoundError
   | InvalidInvitationStatusError
-# ============================================================================
-# Casual-group contributions to the core-owned `Game` type. Resolvers live in
-# `league/casual/controller/GameContextGroupContributor.java`; each field is
-# filtered per row by a live member `read` check, so all three are null for
-# non-members.
-# ============================================================================
-
 extend type Game {
   """
   The casual Group this Game was materialized for. Null for non-group Games and for non-members.
@@ -3013,14 +2802,6 @@ extend type Game {
   """
   sourceOccurrence: GameSeriesOccurrence
 }
-# ============================================================================
-# GameSeries — a Group's recurring game schedule (weekly RRULE subset). Each
-# occurrence can be materialized into a real `Game` by any group member.
-# Member-only: series are reachable only through `Group.series(id)`,
-# `Group.gameSeries`, `Game.sourceSeries` and occurrence fields, never through
-# a top-level query.
-# ============================================================================
-
 """
 Lifecycle of a GameSeries. `ENDED` is terminal: no further updates or
 materializations. Archiving a Group ends all of its series.
@@ -3166,10 +2947,6 @@ extend type Group {
   ): GameConnection!
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 """
 How a series ends. Omit the whole input for an open-ended series.
 """
@@ -3251,10 +3028,6 @@ input CreateGameFromSeriesOccurrenceInput {
   occurrenceDate: Date!
 }
 
-# ============================================================================
-# Response types
-# ============================================================================
-
 type CreateGameSeriesResponse {
   series: GameSeries!
 }
@@ -3282,10 +3055,6 @@ type CreateGameFromSeriesOccurrenceResponse {
   """
   created: Boolean!
 }
-
-# ============================================================================
-# Error types
-# ============================================================================
 
 """
 The series does not exist, or the caller is not a member of its group.
@@ -3359,10 +3128,6 @@ type OccurrenceOutsideMaterializationWindowError implements Error {
   latest: Date!
 }
 
-# ============================================================================
-# Result unions
-# ============================================================================
-
 union CreateGameSeriesResult =
   | CreateGameSeriesResponse
   | GroupNotFoundError
@@ -3409,10 +3174,6 @@ union CreateGameFromSeriesOccurrenceResult =
   | OccurrenceSkippedError
   | InvalidOccurrenceDateError
 
-# ============================================================================
-# Mutations
-# ============================================================================
-
 extend type Mutation {
   """
   Create a weekly series in a group (group admin only).
@@ -3456,14 +3217,6 @@ extend type Mutation {
     input: CreateGameFromSeriesOccurrenceInput!
   ): CreateGameFromSeriesOccurrenceResult!
 }
-# ============================================================================
-# Group — casual-track aggregate (Group → GameSeries → Game). Each Group owns
-# its own `CasualGroupChatRoom` (notification module), a roster of
-# `GroupMembership` rows, and a `GroupPlayer` pool. Unlike League there is no
-# parent Organization and no PUBLIC visibility — all Groups are UNLISTED and
-# readable by members only.
-# ============================================================================
-
 """
 Role within a Group membership row.
 
@@ -3657,10 +3410,6 @@ type GroupPlayerConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 input CreateGroupInput {
   name: String!
   sportType: SportType
@@ -3708,10 +3457,6 @@ input UpdateGroupPlaceholderPlayerInput {
 input RemoveGroupPlayerInput {
   playerId: ID!
 }
-
-# ============================================================================
-# Response types
-# ============================================================================
 
 type CreateGroupResponse {
   group: Group!
@@ -3766,10 +3511,6 @@ type RemoveGroupPlayerResponse {
   player: GroupPlayer!
 }
 
-# ============================================================================
-# Error types
-# ============================================================================
-
 type GroupNotFoundError implements Error {
   message: String!
   groupId: ID
@@ -3784,10 +3525,6 @@ type GroupPlayerNotFoundError implements Error {
   message: String!
   playerId: ID
 }
-
-# ============================================================================
-# Result unions
-# ============================================================================
 
 union CreateGroupResult =
   | CreateGroupResponse
@@ -3859,10 +3596,6 @@ union RemoveGroupPlayerResult =
   | GroupPlayerNotFoundError
   | GroupArchivedError
   | InsufficientGroupRoleError
-
-# ============================================================================
-# Query / Mutation extensions
-# ============================================================================
 
 extend type Query {
   """
@@ -3968,13 +3701,6 @@ extend type Mutation {
   """
   removeGroupPlayer(input: RemoveGroupPlayerInput!): RemoveGroupPlayerResult!
 }
-# ============================================================================
-# RSVPs for GameSeries occurrences (PR 10). Every mutation acts on the
-# caller's own row and is member-only: a non-member sees the series as not
-# found. Resolvers live in `league/casual/controller/OccurrenceRsvpController`
-# and `StandingRsvpController`.
-# ============================================================================
-
 """
 The state of an RSVP. `WAITLIST` is an outcome — a YES that did not fit under
 the series' `maxParticipants` — never something a member asks for.
@@ -4070,10 +3796,6 @@ extend type GameSeries {
   myStandingRsvp: StandingRsvp
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 input UpsertOccurrenceRsvpInput {
   seriesId: ID!
   """
@@ -4104,10 +3826,6 @@ input UpsertStandingRsvpInput {
   """
   startsFromDate: Date
 }
-
-# ============================================================================
-# Response types
-# ============================================================================
 
 type UpsertOccurrenceRsvpResponse {
   rsvp: OccurrenceRsvp!
@@ -4146,10 +3864,6 @@ type RemoveStandingRsvpResponse {
   """
   removed: Boolean!
 }
-
-# ============================================================================
-# Error types
-# ============================================================================
 
 """
 The occurrence already has a Game: RSVPs are frozen. Dropouts use
@@ -4198,10 +3912,6 @@ type GameNotScheduledError implements Error {
   status: GameStatus!
 }
 
-# ============================================================================
-# Result unions
-# ============================================================================
-
 union UpsertOccurrenceRsvpResult =
   | UpsertOccurrenceRsvpResponse
   | GameSeriesNotFoundError
@@ -4237,10 +3947,6 @@ union UpsertStandingRsvpResult =
 union RemoveStandingRsvpResult =
   | RemoveStandingRsvpResponse
   | GameSeriesNotFoundError
-
-# ============================================================================
-# Mutations
-# ============================================================================
 
 extend type Mutation {
   """
@@ -4278,22 +3984,6 @@ extend type Mutation {
   """
   removeStandingRsvp(seriesId: ID!): RemoveStandingRsvpResult!
 }
-# ============================================================================
-# Shared invitation + invite-link surface for both League and Group
-# aggregates. Owner discrimination via OwnerType (see league-common.graphqls).
-# An invitation targets a specific recipient (user id OR email). An invite
-# link is a shareable URL with optional max-uses / expiry.
-#
-# Accepting an invitation or redeeming a link for a LEAGUE aggregate
-# atomically creates LeagueMembership + LeaguePlayer. For a GROUP aggregate
-# it creates GroupMembership only (placeholders are opt-in). Chat-room
-# membership is synced via events in the notification module.
-# ============================================================================
-
-# ============================================================================
-# Enums
-# ============================================================================
-
 """
 Lifecycle status of an `Invitation`.
 
@@ -4316,10 +4006,6 @@ enum InvitationStatus {
   REVOKED
   EXPIRED
 }
-
-# ============================================================================
-# Core types
-# ============================================================================
 
 """
 An outstanding or historical invitation to join a League or Group.
@@ -4565,10 +4251,6 @@ type InviteLinkConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 """
 Identifies the recipient of an `Invitation`. Exactly one field must be set
 (enforced by `@oneOf`). User-id path is used for direct-add against known
@@ -4669,10 +4351,6 @@ input RedeemInviteLinkInput {
   token: String!
 }
 
-# ============================================================================
-# Response types
-# ============================================================================
-
 """
 Successful batch send. `invitations` contains every row that was actually
 persisted (deduped + auto-revoked priors are replaced, not duplicated).
@@ -4733,10 +4411,6 @@ type RedeemInviteLinkResponse {
   """
   alreadyMember: Boolean!
 }
-
-# ============================================================================
-# Error types
-# ============================================================================
 
 """
 A Bucket4j rate limit was hit on a mutation (send / resend / dispute /
@@ -4864,10 +4538,6 @@ type InvitationOwnerArchivedError implements Error {
   ownerType: OwnerType!
 }
 
-# ============================================================================
-# Result unions (one per mutation)
-# ============================================================================
-
 union SendInvitationsResult =
   | SendInvitationsResponse
   | InvitationOwnerNotFoundError
@@ -4922,9 +4592,6 @@ union CreateInviteLinkResult =
   | LeagueArchivedError
   | GroupArchivedError
 
-# The role-error members are currently unreachable: invite_link read and revoke share the same
-# derived roles, so a caller who can read a link can always revoke it. They exist for the
-# AuthorizationError convention.
 union RevokeInviteLinkResult =
   | RevokeInviteLinkResponse
   | InviteLinkNotFoundError
@@ -4938,10 +4605,6 @@ union RedeemInviteLinkResult =
   | InviteLinkRevokedError
   | InviteLinkExpiredError
   | InvitationOwnerArchivedError
-
-# ============================================================================
-# Query / Mutation extensions
-# ============================================================================
 
 extend type Query {
   """
@@ -5066,10 +4729,6 @@ extend type Mutation {
   redeemInviteLink(input: RedeemInviteLinkInput!): RedeemInviteLinkResult!
 }
 
-# ============================================================================
-# Owner listings (Admin-only)
-# ============================================================================
-
 extend type League {
   """
   Admin-only (viewerCan.manageInvitations) (today: `viewerIsAdmin`); empty connection for everyone else.
@@ -5127,18 +4786,6 @@ extend type Group {
     before: String
   ): InviteLinkConnection!
 }
-# ============================================================================
-# Shared types for the leagues module. Imported implicitly by every league
-# schema file (league/*, group/*, invite/*). These types are league-scoped:
-# they only apply to League and Group membership, not to game-level
-# invitations or other unrelated domains.
-#
-# Custom scalars used by this module (e.g. Date for LocalDate-typed
-# boundaries such as joinedDate or skipDates) are declared in the root
-# schema.graphqls and registered in configuration/graphql/. This file does
-# not redeclare them.
-# ============================================================================
-
 """
 Membership role within a League or Group.
 
@@ -5237,11 +4884,6 @@ extend type Group {
   """
   calendarFeed: CalendarFeed
 }
-
-# ============================================================================
-# Shared errors for the leagues module. Referenced by league/organization,
-# league/league, league/season schemas (and later by group/* in a future PR).
-# ============================================================================
 
 """
 A slug conflicts with an existing row in the same scope (global for
@@ -5377,20 +5019,6 @@ enum GameSort {
   SCHEDULED_AT_DESC
   CREATED_AT_DESC
 }
-# ============================================================================
-# League contributions to the core-owned `Game` type. `Game.league` and
-# `Game.season` are resolved by
-# `league/competition/controller/GameContextLeagueContributor.java`;
-# `Game.viewerLeagueRole` by `GameResultSchemaContributor`.
-#
-# `Game.group` / `Game.sourceSeries` / `Game.sourceOccurrence` are
-# contributed by the casual track in `group/game-context.graphqls`.
-# `Game.result` and the league flags of `Game.viewerCan` (`extend type
-# GameViewerCan`) are defined in `league/game-result.graphqls` and also
-# resolved by `GameResultSchemaContributor`. `Game.viewerGameRole` (core,
-# `game.graphqls`) is the separate per-game management role.
-# ============================================================================
-
 """
 The viewer's league-derived relationship to a Game. Precedence:
 ADMIN > CAPTAIN > PARTICIPANT.
@@ -5418,15 +5046,6 @@ extend type Game {
   """
   viewerLeagueRole: LeagueGameRole
 }
-# ============================================================================
-# League game defaults — sport-format config set at league-create time and
-# snapshotted onto every Game scheduled in the league. Reuses the existing
-# `GameMetadata` union (output) and `GameMetadataInput @oneOf` (input) from
-# game.graphqls rather than introducing parallel league-specific types.
-# Backed by `League.gameDefaults` (JSONB) and applied by
-# `LeagueScheduleService.createScheduledGame`.
-# ============================================================================
-
 extend type League {
   """
   Sport-format defaults applied to every Game scheduled in this league.
@@ -5443,13 +5062,6 @@ extend input CreateLeagueInput {
   """
   gameDefaults: GameMetadataInput!
 }
-# ============================================================================
-# Game issue reports (requirements §4.12). A report is not persisted: it is
-# delivered as notification #15 GAME_ISSUE_REPORTED to the owning league or
-# group admins plus the game's owner and editors. Backed by
-# `GameIssueReportService` + `GameIssueController`.
-# ============================================================================
-
 """
 What a game issue report is about.
 """
@@ -5486,14 +5098,6 @@ extend type Mutation {
   """
   reportGameIssue(input: ReportGameIssueInput!): ReportGameIssueResult!
 }
-# ============================================================================
-# Two-step report → confirm flow for league game results, plus dispute and
-# the Game-extension fields the league module contributes (`result`, ...).
-# Viewer capabilities live on `Game.viewerCan` (`GameViewerCan`, extended
-# below). Backed by `GameResultService` + `GameResultSchemaContributor`.
-# Forfeit lands via `forfeitGame` in `league/schedule.graphqls`.
-# ============================================================================
-
 type GameResult implements Node {
   id: ID!
   reportedBy: User
@@ -5525,7 +5129,6 @@ extend type Game {
   outcome: GameOutcome!
 }
 
-# League module's contribution to the core-owned GameViewerCan. All false when Game.league is null for the viewer or the League is archived.
 extend type GameViewerCan {
   """
   game_result:report AND no result row AND status reportable. False once the League is archived.
@@ -5878,14 +5481,6 @@ union VoidGameResultResult =
   | GameResultNotConfirmedError
   | GameNotReportableError
   | InsufficientLeagueRoleError
-# ============================================================================
-# LeaguePlayer — league-scoped roster entry. Either backed by a real user
-# (`user` non-null) or a pure placeholder (`user` null, `displayName` held
-# in the row itself). Placeholders are permanent — no merge/claim path.
-# Real-user players are auto-created when a LEAGUE Invitation or InviteLink
-# is accepted (see `Invitation.accept` in the shared invite schema).
-# ============================================================================
-
 """
 Lifecycle status of a `LeaguePlayer`.
 """
@@ -5915,10 +5510,6 @@ type LeaguePlayerConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-# ============================================================================
-# Query extensions
-# ============================================================================
-
 extend type League {
   """
   Active LeaguePlayer roster (placeholder + real-user) for this League.
@@ -5930,10 +5521,6 @@ extend type League {
     before: String
   ): LeaguePlayerConnection!
 }
-
-# ============================================================================
-# Input types
-# ============================================================================
 
 input CreateLeaguePlaceholderPlayerInput {
   leagueId: ID!
@@ -5964,10 +5551,6 @@ input SwapLeagueTeamPlayerInput {
 input RemoveLeaguePlayerInput {
   playerId: ID!
 }
-
-# ============================================================================
-# Response types
-# ============================================================================
 
 type CreateLeaguePlaceholderPlayerResponse {
   player: LeaguePlayer!
@@ -6000,10 +5583,6 @@ type SwapLeagueTeamPlayerResponse {
 type RemoveLeaguePlayerResponse {
   player: LeaguePlayer!
 }
-
-# ============================================================================
-# Result unions
-# ============================================================================
 
 union CreateLeaguePlaceholderPlayerResult =
   | CreateLeaguePlaceholderPlayerResponse
@@ -6054,10 +5633,6 @@ union RemoveLeaguePlayerResult =
   | LeaguePlayerNotFoundError
   | LeagueArchivedError
   | InsufficientLeagueRoleError
-
-# ============================================================================
-# Mutation extensions
-# ============================================================================
 
 extend type Mutation {
   """
@@ -6112,13 +5687,6 @@ extend type Mutation {
   """
   removeLeaguePlayer(input: RemoveLeaguePlayerInput!): RemoveLeaguePlayerResult!
 }
-# ============================================================================
-# LeagueTeam — season-scoped roster container. Teams do not persist across
-# seasons; `copyTeamsFromPreviousSeason` seeds new teams from a prior
-# season's rosters. `captainUserId` is a display field — no special Cerbos
-# role is granted by being a captain.
-# ============================================================================
-
 """
 A team within a single Season. Teams are archived (soft-deleted) when they
 are referenced by a Game via `TeamInstance.sourceTeamId`; otherwise they
@@ -6185,10 +5753,6 @@ type LeagueTeamRosterConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-# ============================================================================
-# Query extensions
-# ============================================================================
-
 extend type Season {
   """
   Active (non-archived) teams in this Season.
@@ -6219,10 +5783,6 @@ extend type League {
   """
   team(id: ID!): LeagueTeam
 }
-
-# ============================================================================
-# Input types
-# ============================================================================
 
 input CreateLeagueTeamInput {
   seasonId: ID!
@@ -6260,10 +5820,6 @@ input CopyTeamsFromPreviousSeasonInput {
   """
   dryRun: Boolean! = false
 }
-
-# ============================================================================
-# Response types
-# ============================================================================
 
 type CreateLeagueTeamResponse {
   team: LeagueTeam!
@@ -6319,10 +5875,6 @@ type AppliedCopyResponse {
   createdTeams: [LeagueTeam!]!
 }
 
-# ============================================================================
-# Result unions
-# ============================================================================
-
 union CreateLeagueTeamResult =
   | CreateLeagueTeamResponse
   | SeasonNotFoundError
@@ -6357,10 +5909,6 @@ union CopyTeamsFromPreviousSeasonResult =
   | LeagueArchivedError
   | InsufficientLeagueRoleError
   | CrossLeaguePlayerError
-
-# ============================================================================
-# Mutation extensions
-# ============================================================================
 
 extend type Mutation {
   """
@@ -6397,12 +5945,6 @@ extend type Mutation {
     input: CopyTeamsFromPreviousSeasonInput!
   ): CopyTeamsFromPreviousSeasonResult!
 }
-# ============================================================================
-# League — organized competition aggregate (Organization → League → Season →
-# Team → Game). Each League owns its own `LeagueChatRoom` (notification
-# module), a roster of `LeagueMembership` rows, and a `LeaguePlayer` pool.
-# ============================================================================
-
 """
 Role within a League membership row.
 
@@ -6641,10 +6183,6 @@ input LeagueFilterInput {
   organizationId: ID
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 input CreateLeagueInput {
   organizationId: ID!
   name: String!
@@ -6684,10 +6222,6 @@ input AddLeagueMemberInput {
   recipient: InvitationRecipientInput!
   role: LeagueRole = MEMBER
 }
-
-# ============================================================================
-# Response types
-# ============================================================================
 
 type CreateLeagueResponse {
   league: League!
@@ -6731,10 +6265,6 @@ type LeaveLeagueResponse {
   membership: LeagueMembership!
 }
 
-# ============================================================================
-# Error types
-# ============================================================================
-
 type LeagueNotFoundError implements Error {
   message: String!
   leagueId: ID
@@ -6763,10 +6293,6 @@ type SportTypeImmutableError implements Error {
   message: String!
   leagueId: ID!
 }
-
-# ============================================================================
-# Result unions
-# ============================================================================
 
 union CreateLeagueResult =
   | CreateLeagueResponse
@@ -6822,10 +6348,6 @@ union LeaveLeagueResult =
   | LeaveLeagueResponse
   | LeagueNotFoundError
   | LastAdminError
-
-# ============================================================================
-# Query / Mutation extensions
-# ============================================================================
 
 extend type Query {
   """
@@ -6926,22 +6448,6 @@ extend type Mutation {
   removeLeagueMember(input: LeagueMemberTargetInput!): RemoveLeagueMemberResult!
   leaveLeague(leagueId: ID!): LeaveLeagueResult!
 }
-# ============================================================================
-# League / group notification types (requirements §8). Each implements the
-# `Notification` interface from user.graphqls and is returned by the existing
-# `notifications` connection and `notificationEvents` subscription. Links are
-# resolved by `LeagueNotificationController`.
-#
-# Nullability: a link is nullable when its target can be hard-deleted or
-# filtered out by the viewer's read permission after the notification was
-# written (Game, League, Group, Season, Invitation, InviteLink, GameSeries).
-# League, Group, Season and GameSeries links are live nodes that open the whole
-# aggregate, so they follow the read policy and are null for former members;
-# `leagueName` / `groupName` always resolve so the notification still says what
-# it is about. A null in a non-null link would blank the viewer's whole
-# notifications page.
-# ============================================================================
-
 """
 #1 — You were invited to a league or group.
 """
@@ -7329,15 +6835,6 @@ type GameResultVoidedNotification implements Notification & Node {
   voidedBy: User!
   reason: String!
 }
-# ============================================================================
-# Organization — top-level container for Leagues. Org admins implicitly hold
-# League admin on every League under the Org (Cerbos derived role
-# `org_derived_admin`).
-#
-# Organization membership for non-admins does not exist — regular participation
-# flows through League membership only (requirements §3.2).
-# ============================================================================
-
 """
 A container that owns one or more `League` aggregates. Created by any
 authenticated user; the creator auto-becomes the sole `OrganizationAdmin`.
@@ -7444,10 +6941,6 @@ input OrganizationFilterInput {
   nameContains: String
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 input CreateOrganizationInput {
   name: String!
   description: String
@@ -7483,10 +6976,6 @@ input RemoveOrganizationAdminInput {
   userId: ID!
 }
 
-# ============================================================================
-# Response types
-# ============================================================================
-
 type CreateOrganizationResponse {
   organization: Organization!
 }
@@ -7510,10 +6999,6 @@ type RemoveOrganizationAdminResponse {
 type LeaveOrganizationResponse {
   admin: OrganizationAdmin!
 }
-
-# ============================================================================
-# Error types
-# ============================================================================
 
 type OrganizationNotFoundError implements Error {
   message: String!
@@ -7545,10 +7030,6 @@ type InsufficientOrganizationRoleError implements Error & AuthorizationError {
   message: String!
   organizationId: ID!
 }
-
-# ============================================================================
-# Result unions
-# ============================================================================
 
 union CreateOrganizationResult =
   | CreateOrganizationResponse
@@ -7583,10 +7064,6 @@ union LeaveOrganizationResult =
   | LeaveOrganizationResponse
   | OrganizationNotFoundError
   | LastAdminError
-
-# ============================================================================
-# Query / Mutation extensions
-# ============================================================================
 
 extend type Query {
   """
@@ -7653,14 +7130,6 @@ extend type Mutation {
   """
   leaveOrganization(organizationId: ID!): LeaveOrganizationResult!
 }
-# ============================================================================
-# League scheduling — admin-driven Game lifecycle inside a League/Season.
-# Backed by `LeagueScheduleService`. The mutations here stamp `Game.leagueId`
-# (and optionally `seasonId`) on the core `Game` row, plus copy the source
-# `LeagueTeam` name + color + active roster onto the two `TeamInstance` rows
-# they create.
-# ============================================================================
-
 extend type Mutation {
   """
   Schedules a new Game between two LeagueTeams. The teams must belong to the
@@ -7848,11 +7317,6 @@ union RefreshTeamInstanceResult =
   | LeagueArchivedError
   | InvalidScheduleInputError
   | InsufficientLeagueRoleError
-# ============================================================================
-# Season — league-scoped time period. Seasons own the Games played within
-# them. A League can have multiple Seasons; date overlap is allowed.
-# ============================================================================
-
 """
 Lifecycle status for a `Season`.
 
@@ -7949,10 +7413,6 @@ extend type League {
   season(id: ID!): Season
 }
 
-# ============================================================================
-# Input types
-# ============================================================================
-
 input CreateSeasonInput {
   leagueId: ID!
   name: String!
@@ -7973,10 +7433,6 @@ input SetSeasonStatusInput {
   status: SeasonStatus!
 }
 
-# ============================================================================
-# Response types
-# ============================================================================
-
 type CreateSeasonResponse {
   season: Season!
 }
@@ -7992,10 +7448,6 @@ type SetSeasonStatusResponse {
 type DeleteSeasonResponse implements DeleteResponse {
   id: ID!
 }
-
-# ============================================================================
-# Error types
-# ============================================================================
 
 type SeasonNotFoundError implements Error {
   message: String!
@@ -8033,10 +7485,6 @@ type SeasonHasReferencedGamesError implements Error {
   referencedGameCount: Int!
 }
 
-# ============================================================================
-# Result unions
-# ============================================================================
-
 union CreateSeasonResult =
   | CreateSeasonResponse
   | LeagueNotFoundError
@@ -8067,10 +7515,6 @@ union DeleteSeasonResult =
   | SeasonHasReferencedGamesError
   | InsufficientLeagueRoleError
 
-# ============================================================================
-# Mutation extensions
-# ============================================================================
-
 extend type Mutation {
   """
   Creates an ACTIVE Season in a League. League admins only.
@@ -8096,23 +7540,6 @@ extend type Mutation {
   """
   deleteSeason(seasonId: ID!): DeleteSeasonResult!
 }
-# ============================================================================
-# Resource / File Management (v2)
-#
-# Resources are files (images, videos) stored in S3.
-# Clients interact with resources through fields on parent types
-# (User.profilePicture, Game.media, MediaChatMessage.resource,
-# League.logo, Group.logo, Organization.logo)
-# rather than through generic polymorphic queries.
-#
-# Backend-only concerns (purpose, resourceStatus) are not
-# exposed in the public schema.
-# ============================================================================
-
-# ============================================================================
-# Resource Types
-# ============================================================================
-
 """
 A stored file. Concrete types carry format-specific metadata.
 """
@@ -8179,14 +7606,6 @@ type ResourceConnection implements Connection {
   edges: [ResourceEdge!]!
   pageInfo: PageInfo!
 }
-
-# ============================================================================
-# Upload Flow — Phase 1: Request Upload
-#
-# Client calls requestUpload with file metadata and an upload context
-# that identifies what entity the resource will be attached to.
-# Server returns a presigned PUT URL for the client to upload directly to S3.
-# ============================================================================
 
 """
 Identifies what entity the resource will be attached to. The purpose it implies sets which declared file types and sizes requestUpload accepts, checked on the declared values at requestUpload and on the stored bytes at confirm.
@@ -8292,16 +7711,6 @@ type RequestUploadResponse {
   resourceId: ID!
 }
 
-# ============================================================================
-# Upload Flow — Phase 2: Confirm Upload
-#
-# After the client uploads the file to S3, it calls confirmUpload
-# to transition the resource from REQUESTED to PERMANENT.
-#
-# Exception: chat media resources are confirmed automatically when
-# sendChatMessage is called — no separate confirmUpload needed.
-# ============================================================================
-
 input ConfirmUploadInput {
   resourceId: ID!
 }
@@ -8310,10 +7719,6 @@ type ConfirmUploadResponse {
   resource: Resource!
 }
 
-# ============================================================================
-# Delete Resource
-# ============================================================================
-
 input DeleteResourceInput {
   resourceId: ID!
 }
@@ -8321,10 +7726,6 @@ input DeleteResourceInput {
 type DeleteResourceResponse implements DeleteResponse {
   id: ID!
 }
-
-# ============================================================================
-# Resource Result Unions
-# ============================================================================
 
 union RequestUploadResult =
   | RequestUploadResponse
@@ -9328,10 +8729,6 @@ type SaveBasketballStatsResponse {
   basketballStats: BasketballStats!
 }
 
-# ============================================================================
-# Statistic Result Unions
-# ============================================================================
-
 union SaveBasketballStatsResult =
   | SaveBasketballStatsResponse
   | GameNotFoundError
@@ -9342,10 +8739,6 @@ union SaveBasketballStatsBulkResult =
   | GameNotFoundError
   | InvalidSportTypeError
   | GameReadOnlyError
-
-# ============================================================================
-# Football Offensive Stats
-# ============================================================================
 
 """
 Filter for football offensive stats by game and/or user.
@@ -9475,10 +8868,6 @@ union SaveFootballOffensiveStatsBulkResult =
   | InvalidSportTypeError
   | GameReadOnlyError
 
-# ============================================================================
-# Football Defensive Stats
-# ============================================================================
-
 """
 Filter for football defensive stats by game and/or user.
 At least one of gameIds or userIds must be provided.
@@ -9595,10 +8984,6 @@ union SaveFootballDefensiveStatsBulkResult =
   | GameNotFoundError
   | InvalidSportTypeError
   | GameReadOnlyError
-
-# ============================================================================
-# Football Special Teams Stats
-# ============================================================================
 
 """
 Filter for football special teams stats by game and/or user.
@@ -9721,10 +9106,6 @@ union SaveFootballSpecialTeamsStatsBulkResult =
   | InvalidSportTypeError
   | GameReadOnlyError
 
-# ============================================================================
-# Pickleball Stats
-# ============================================================================
-
 """
 Filter for pickleball stats by game and/or user.
 At least one of gameIds or userIds must be provided.
@@ -9840,10 +9221,6 @@ union SavePickleballStatsBulkResult =
   | GameNotFoundError
   | InvalidSportTypeError
   | GameReadOnlyError
-
-# ============================================================================
-# Tennis Stats
-# ============================================================================
 
 """
 Filter for tennis stats by game and/or user.
@@ -10013,10 +9390,6 @@ union SaveTennisStatsBulkResult =
   | InvalidSportTypeError
   | GameReadOnlyError
 
-# ============================================================================
-# Baseball Batting Stats
-# ============================================================================
-
 """
 Filter for baseball batting stats by game and/or user.
 At least one of gameIds or userIds must be provided.
@@ -10133,10 +9506,6 @@ union SaveBaseballBattingStatsBulkResult =
   | GameNotFoundError
   | InvalidSportTypeError
   | GameReadOnlyError
-
-# ============================================================================
-# Baseball Pitching Stats
-# ============================================================================
 
 """
 Filter for baseball pitching stats by game and/or user.
@@ -10255,10 +9624,6 @@ union SaveBaseballPitchingStatsBulkResult =
   | InvalidSportTypeError
   | GameReadOnlyError
 
-# ============================================================================
-# Baseball Fielding Stats
-# ============================================================================
-
 """
 Filter for baseball fielding stats by game and/or user.
 At least one of gameIds or userIds must be provided.
@@ -10344,10 +9709,6 @@ union SaveBaseballFieldingStatsBulkResult =
   | GameNotFoundError
   | InvalidSportTypeError
   | GameReadOnlyError
-
-# ============================================================================
-# Volleyball Stats
-# ============================================================================
 
 """
 Filter for volleyball stats by game and/or user.
@@ -10569,19 +9930,20 @@ type User implements Node {
   gameHistoryVisible: Boolean!
   biography: String
   """
-  Birth date. Null when the user's athleticProfileVisibility gates this from the viewer.
+  Birth date. Always visible to yourself. Others see it when the user's athleticProfileVisibility is PUBLIC and their
+  profile is visible to them, or FOLLOWERS_ONLY and they follow the user; otherwise null.
   """
   birthDate: Date
   """
-  Age derived from birthDate. Null when birthDate is not visible.
+  Age derived from birthDate. Null when birthDate is null.
   """
   age: Int
   """
-  Height in cm. Null when the user's athleticProfileVisibility gates this from the viewer.
+  Height in cm. Visible under the same rule as birthDate; otherwise null.
   """
   height: Float
   """
-  Weight in kg. Null when the user's athleticProfileVisibility gates this from the viewer.
+  Weight in kg. Visible under the same rule as birthDate; otherwise null.
   """
   weight: Float
   """
@@ -10909,10 +10271,6 @@ type UpdateUserResponse {
 
 union UpdateUserResult = UpdateUserResponse | InvalidInputError
 
-# ============================================================================
-# Follow Result Unions
-# ============================================================================
-
 union FollowUserResult =
   | FollowUserResponse
   | FollowRequestSentResponse
@@ -10928,17 +10286,9 @@ union RemoveFollowerResult = RemoveFollowerResponse | SelfActionError
 union BlockUserResult = BlockUserResponse | SelfActionError | UserNotFoundError
 union UnblockUserResult = UnblockUserResponse | BlockNotFoundError
 
-# ============================================================================
-# Notification Result Unions
-# ============================================================================
-
 union ReadNotificationsResult =
   | ReadNotificationsResponse
   | NotificationNotFoundError
-
-# ============================================================================
-# Athletic Profile
-# ============================================================================
 
 """
 Controls who can see a user's athletic profile fields (birthDate, age, height, weight).
