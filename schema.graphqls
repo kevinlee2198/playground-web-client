@@ -1285,6 +1285,31 @@ enum StatEntryMode {
 }
 
 """
+How a game began.
+"""
+enum GameOrigin {
+  """
+  Created with createGame: planned, then possibly started and ended.
+  """
+  PLANNED
+  """
+  Created with logGame after it was played. Never listed in Discover; while PUBLIC, someone not in it opens it only with its link.
+  """
+  LOGGED
+}
+
+"""
+That a game's result was entered after it was played, and by whom.
+"""
+type GameRecording {
+  """
+  Null if that account was deleted.
+  """
+  recordedBy: User
+  recordedAt: DateTime!
+}
+
+"""
 Sports supported by Playground. Every value supports league and series gameDefaults.
 """
 enum SportType {
@@ -1529,6 +1554,31 @@ type Game implements Node & HasLocation {
   """
   statEntryMode: StatEntryMode!
   """
+  How this game began.
+  """
+  origin: GameOrigin!
+  """
+  The calendar day the game was played, when it was saved without a time; null when the time is known.
+  When non-null, show this date as it is in every time zone and never the time part of startDate,
+  which then holds the start of this day in the time zone of the person who saved it, for ordering only.
+  """
+  startDay: Date
+  """
+  Null unless the result was entered after the game was played (logGame).
+  """
+  recording: GameRecording
+  """
+  False only on a game saved without a score and not scored since. Show "No score recorded" then.
+  """
+  scoreRecorded: Boolean!
+  """
+  The secret part of this LOGGED game's link: pass it to game(id, token). Returned while the game is PUBLIC to its owner,
+  editors and players, and to viewers who reached it through its link, the Activity Feed or a player's game list; null
+  otherwise, while the game is PRIVATE, and on every other game. Anyone who has it can view the game while it is PUBLIC.
+  Making the game PRIVATE replaces it: links shared before stop working, also after the game is PUBLIC again.
+  """
+  shareToken: String
+  """
   Participants in a game. Relay / Connection pagination. Will either be teams or individuals
   """
   participants(
@@ -1616,7 +1666,7 @@ type GameViewerCan {
   """
   cancel: Boolean!
   """
-  game:update AND gameStatus = COMPLETE. False when the Game's League or Group is archived.
+  game:update AND gameStatus = COMPLETE AND the result was not entered after the game was played. False when the Game's League or Group is archived.
   """
   finalizeResults: Boolean!
   """
@@ -1640,7 +1690,7 @@ type GameViewerCan {
   """
   enterOwnStats: Boolean!
   """
-  individual_participant:create / team_instance:add_user for the viewer themself; not FINALIZED, CANCELLED or FORFEITED; false when already a participant, and on team games false unless some team still has room. False when the Game's League or Group is archived.
+  individual_participant:create / team_instance:add_user for the viewer themself; not FINALIZED, CANCELLED or FORFEITED; false on a game whose result was entered after it was played (for everyone, organizers included); false when already a participant, and on team games false unless some team still has room. False when the Game's League or Group is archived.
   """
   join: Boolean!
   """
@@ -1702,6 +1752,7 @@ input NearLocationInput {
 """
 Fields to filter games by.
 At least one filter must be provided — querying all games without any filter is not allowed.
+Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames, organizedByMe or invitedToMe is applied.
 """
 input GameFilterInput {
   """
@@ -2014,6 +2065,9 @@ Guests do not count toward the team-size cap.
 """
 input AddGuestToTeamInstanceInput {
   teamInstanceId: ID!
+  """
+  1 to 100 characters, not only spaces.
+  """
   displayName: String!
 }
 
@@ -2291,11 +2345,104 @@ input CreateVolleyballGameInput {
   statEntryMode: StatEntryMode
 }
 
+"""
+When a game was played, read in timeZone.
+"""
+input GameStartInput {
+  """
+  The calendar day it was played in timeZone: today back to 2 years ago.
+  """
+  date: Date!
+  """
+  The exact start, when known. Must fall on date in timeZone and be in the past. Omit for a date-only game.
+  """
+  at: DateTime
+  """
+  IANA time zone of the person entering the date, for example "America/Chicago". At most 64 characters.
+  """
+  timeZone: String!
+}
+
+"""
+One person on a side. Exactly one field.
+"""
+input GamePlayerInput @oneOf {
+  """
+  An account. For now only your own id; any other returns InvalidInputError ACCOUNTS_NOT_SUPPORTED.
+  """
+  userId: ID
+  """
+  A new guest, by name: at most 50 characters, stored trimmed; a name of only spaces returns InvalidInputError NAME_BLANK. Anyone who can see the game sees it.
+  """
+  newGuestName: String
+}
+
+"""
+The sport and its format: the same options as createGame's metadata.
+"""
+input LogGameSportInput @oneOf {
+  baseball: CreateBaseballGameMetadataInput
+  basketball: CreateBasketballGameMetadataInput
+  football: CreateFootballGameMetadataInput
+  tennis: CreateTennisGameMetadataInput
+  pickleball: CreatePickleballGameMetadataInput
+  volleyball: CreateVolleyballGameMetadataInput
+}
+
+"""
+One side of a logged game.
+"""
+input LogGameSideInput {
+  """
+  Team formats only: at most 50 characters, stored trimmed; only spaces returns InvalidInputError NAME_BLANK. A team side needs a name or at least one player.
+  A singles side takes no name (InvalidInputError NAME_NOT_ALLOWED).
+  """
+  name: String
+  """
+  Singles: exactly 1. Doubles: 1 or 2, guests included. Other team sports: 0 to 50.
+  """
+  players: [GamePlayerInput!]!
+  """
+  This side's final score, in the sport's usual fields. Give it for both sides or for neither ("Skip, no score").
+  """
+  score: ParticipantMetadataInput
+}
+
+input LogGameInput {
+  """
+  A UUID the client generates and keeps for the life of the form. A retry with the same value returns the game the first call saved.
+  """
+  requestId: ID!
+  sport: LogGameSportInput!
+  start: GameStartInput!
+  """
+  Exactly 2.
+  """
+  sides: [LogGameSideInput!]!
+  """
+  Caption, at most 1,000 characters.
+  """
+  description: String
+  location: LocationInput
+  """
+  PUBLIC ("Anyone with the link") or PRIVATE ("Only people in this game"). PROTECTED returns InvalidInputError VISIBILITY_NOT_ALLOWED.
+  """
+  visibility: GameVisibility!
+}
+
+type LogGameResponse {
+  game: Game!
+}
+
 input UpdateGameInput {
   id: ID!
+  """
+  On a game whose result was entered after it was played, at most 1,000 characters (InvalidInputError DESCRIPTION_TOO_LONG).
+  """
   description: String
   """
   Omit to leave the start date unchanged. An explicit null is rejected with a BAD_REQUEST error.
+  Not accepted on a game whose result was entered after it was played (InvalidInputError START_NOT_EDITABLE).
   """
   startDate: DateTime
   location: LocationInput
@@ -2305,11 +2452,11 @@ input UpdateGameInput {
   """
   metadata: GameMetadataInput
   """
-  If null will not be updated.
+  If null will not be updated. A LOGGED game accepts only PUBLIC or PRIVATE (InvalidInputError VISIBILITY_NOT_ALLOWED); changing a LOGGED game from PUBLIC to PRIVATE replaces its link (Game.shareToken), so links shared before stop working.
   """
   visibility: GameVisibility
   """
-  If null will not be updated.
+  If null will not be updated. Fixed at SELF_REPORT on a game whose result was entered after it was played (InvalidInputError STAT_ENTRY_MODE_FIXED).
   """
   statEntryMode: StatEntryMode
 }
@@ -2403,12 +2550,18 @@ type CancelGameResponse {
 }
 
 union CreateGameResult = CreateGameResponse | InvalidSportConfigError
+union LogGameResult =
+  | LogGameResponse
+  | InvalidInputError
+  | InvalidSportConfigError
+  | RateLimitedError
 union UpdateGameResult =
   | UpdateGameResponse
   | GameNotFoundError
   | InvalidSportConfigError
   | InvalidDateRangeError
   | GameReadOnlyError
+  | InvalidInputError
 union DeleteGameResult =
   | DeleteGameResponse
   | GameNotFoundError
@@ -7880,7 +8033,7 @@ type Query {
   ): UserConnection!
   """
   Activity feed: games the current user plays in, and games played by people they follow whose Show game history is on.
-  Leaves out every game whose owner has blocked, or been blocked by, the current user, including games they play in.
+  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, including games they play in.
   Ordered by start date DESC (most recent first).
   User must be authenticated.
   """
@@ -7891,14 +8044,16 @@ type Query {
     before: String
   ): GameConnection!
   """
-  Get a game by ID
+  Get a game by ID. A LOGGED game that is PUBLIC opens for someone not in it only with its token (Game.shareToken);
+  without it, or with a wrong one, the answer is the same as for a PRIVATE game.
   """
-  game(id: ID!): Game
+  game(id: ID!, token: String): Game
   """
   Query and filter games
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
   Leaves out games whose owner has blocked you or whom you have blocked, except games you play in.
+  Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames, organizedByMe or invitedToMe is applied.
   """
   games(
     input: GameFilterInput!
@@ -8086,6 +8241,13 @@ type Mutation {
   """
   createGame(input: CreateGameInput!): CreateGameResult!
   """
+  Save a game that was already played, in one step. It is never listed in Discover.
+  It is final at once (COMPLETE), never upcoming or live,
+  nobody can join it, stats are self-reported, and nobody is notified. All or nothing: on any error nothing is saved.
+  At most 20 per hour (RateLimitedError).
+  """
+  logGame(input: LogGameInput!): LogGameResult!
+  """
   Update a game.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   """
@@ -8207,6 +8369,7 @@ type Mutation {
   When finalized, all scores, statistics, rosters, and participants are locked.
   Only the organizer (owner/editor) can modify data while finalized.
   Returns GameReadOnlyError once the Game's League or Group is archived.
+  Returns InvalidGameStatusTransitionError for a game whose result was entered after it was played; such a game is never finalized.
   """
   finalizeGameResults(
     input: FinalizeGameResultsInput!
@@ -8613,6 +8776,7 @@ type Subscription {
   Subscribe to real-time events for a specific game.
   Receives score updates, status changes, participant/roster changes, and basketball stats updates.
   Does not require the subscriber to be a participant — anyone viewing the game can subscribe.
+  Someone not in a LOGGED game cannot subscribe to it, even with its token.
   """
   gameEvents(gameId: ID!): GameEvent!
 }
@@ -8623,6 +8787,10 @@ At least one of gameIds or userIds must be provided.
 input BasketballStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -8747,6 +8915,10 @@ At least one of gameIds or userIds must be provided.
 input FootballOffensiveStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -8875,6 +9047,10 @@ At least one of gameIds or userIds must be provided.
 input FootballDefensiveStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -8992,6 +9168,10 @@ At least one of gameIds or userIds must be provided.
 input FootballSpecialTeamsStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9113,6 +9293,10 @@ At least one of gameIds or userIds must be provided.
 input PickleballStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9229,6 +9413,10 @@ At least one of gameIds or userIds must be provided.
 input TennisStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9397,6 +9585,10 @@ At least one of gameIds or userIds must be provided.
 input BaseballBattingStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9514,6 +9706,10 @@ At least one of gameIds or userIds must be provided.
 input BaseballPitchingStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9631,6 +9827,10 @@ At least one of gameIds or userIds must be provided.
 input BaseballFieldingStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9717,6 +9917,10 @@ At least one of gameIds or userIds must be provided.
 input VolleyballStatsFilterInput {
   gameIds: [ID!]
   userIds: [ID!]
+  """
+  Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20.
+  """
+  shareTokens: [String!]
 }
 
 """
@@ -9909,11 +10113,11 @@ type User implements Node {
   id: ID!
   username: String!
   """
-  Null when the profile is private and viewer is not a follower.
+  Null when the profile is private and viewer is not a follower. Always visible to yourself.
   """
   firstName: String
   """
-  Null when the profile is private and viewer is not a follower.
+  Null when the profile is private and viewer is not a follower. Always visible to yourself.
   """
   lastName: String
   displayName: String!
@@ -9928,6 +10132,9 @@ type User implements Node {
   in a block with you, except games you play in.
   """
   gameHistoryVisible: Boolean!
+  """
+  Null when the profile is private and viewer is not a follower. Always visible to yourself.
+  """
   biography: String
   """
   Birth date. Always visible to yourself. Others see it when the user's athleticProfileVisibility is PUBLIC and their
