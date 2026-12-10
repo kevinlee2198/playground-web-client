@@ -30,10 +30,11 @@ interface SimpleScoreProps {
 export function SimpleScore({ participantA, participantB, statusPill, size = "sm", showWinner = false }: SimpleScoreProps) {
   const t = useTranslations();
   const unnamedTeam = t("leagues.team.unnamed");
+  const formerPlayer = t("game.participants.formerPlayer");
   const scoreA = getSimpleScore(participantA.metadata);
   const scoreB = getSimpleScore(participantB.metadata);
-  const nameA = getParticipantName(participantA, unnamedTeam);
-  const nameB = getParticipantName(participantB, unnamedTeam);
+  const nameA = getParticipantName(participantA, unnamedTeam, formerPlayer);
+  const nameB = getParticipantName(participantB, unnamedTeam, formerPlayer);
 
   const aWins = scoreA !== null && scoreB !== null && scoreA > scoreB;
   const bWins = scoreA !== null && scoreB !== null && scoreB > scoreA;

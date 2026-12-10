@@ -293,4 +293,52 @@ test.describe("Game Detail Page", () => {
       authenticatedPage.getByRole("button", { name: /add team/i }),
     ).toHaveCount(0);
   });
+
+  test("authenticated: singles side with no participant shows as a former player", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    msw.use(
+      withMeGuard(() =>
+        mockGameDetailResponse({
+          sportType: "TENNIS",
+          gameStatus: "COMPLETE",
+          metadata: {
+            __typename: "TennisGameMetadata",
+            tennisFormat: "SINGLES",
+            tennisBestOf: 3,
+            tiebreakFinalSet: true,
+          },
+          participants: buildConnection([
+            mockParticipant({
+              __typename: "IndividualParticipant",
+              id: "p1",
+              participant: {
+                __typename: "User",
+                id: "user-99",
+                displayName: "Alice Example",
+                username: "alice",
+                profilePicture: null,
+              },
+            }),
+            mockParticipant({
+              __typename: "IndividualParticipant",
+              id: "p2",
+              participant: null,
+            }),
+          ]),
+        }),
+      ),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    await expect(
+      authenticatedPage.getByRole("link", { name: "Alice Example" }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText("Former player", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole("link", { name: "Former player" }),
+    ).toHaveCount(0);
+  });
 });

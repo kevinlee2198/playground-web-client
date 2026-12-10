@@ -33,10 +33,11 @@ export function VolleyballScore({
 }: VolleyballScoreProps) {
   const t = useTranslations();
   const unnamedTeam = t("leagues.team.unnamed");
+  const formerPlayer = t("game.participants.formerPlayer");
   const metaA = getVolleyballMeta(participantA);
   const metaB = getVolleyballMeta(participantB);
-  const nameA = getParticipantName(participantA, unnamedTeam);
-  const nameB = getParticipantName(participantB, unnamedTeam);
+  const nameA = getParticipantName(participantA, unnamedTeam, formerPlayer);
+  const nameB = getParticipantName(participantB, unnamedTeam, formerPlayer);
 
   const setsA = metaA?.setsWon ?? 0;
   const setsB = metaB?.setsWon ?? 0;

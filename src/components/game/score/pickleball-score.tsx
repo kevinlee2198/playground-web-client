@@ -33,10 +33,11 @@ export function PickleballScore({
 }: PickleballScoreProps) {
   const t = useTranslations();
   const unnamedTeam = t("leagues.team.unnamed");
+  const formerPlayer = t("game.participants.formerPlayer");
   const metaA = getPickleballMeta(participantA);
   const metaB = getPickleballMeta(participantB);
-  const nameA = getParticipantName(participantA, unnamedTeam);
-  const nameB = getParticipantName(participantB, unnamedTeam);
+  const nameA = getParticipantName(participantA, unnamedTeam, formerPlayer);
+  const nameB = getParticipantName(participantB, unnamedTeam, formerPlayer);
 
   const gamesA = metaA?.gamesWon ?? 0;
   const gamesB = metaB?.gamesWon ?? 0;

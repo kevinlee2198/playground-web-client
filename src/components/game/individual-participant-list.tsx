@@ -42,14 +42,14 @@ export function IndividualParticipantList({
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
 
-  const userParticipants = participants.filter(
-    (p): p is IndividualParticipantNode & { participant: UserRef } =>
+  const listedParticipants = participants.filter(
+    (p): p is IndividualParticipantNode & { participant: UserRef | null } =>
       p.__typename === "IndividualParticipant" &&
-      p.participant.__typename === "User",
+      p.participant?.__typename !== "GuestParticipant",
   );
 
-  const currentUserParticipant = userParticipants.find(
-    (p) => p.participant.id === currentUserId,
+  const currentUserParticipant = listedParticipants.find(
+    (p) => p.participant?.id === currentUserId,
   );
 
   const showJoinButton =
@@ -110,7 +110,7 @@ export function IndividualParticipantList({
         )}
       </div>
 
-      {userParticipants.length === 0 ? (
+      {listedParticipants.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -121,13 +121,16 @@ export function IndividualParticipantList({
       ) : (
         <div
           className={cn(
-            userParticipants.length === 2
+            listedParticipants.length === 2
               ? "grid md:grid-cols-2 gap-4"
               : "flex flex-col gap-4",
           )}
         >
-          {userParticipants.map((participant) => {
+          {listedParticipants.map((participant) => {
             const user = participant.participant;
+            const name = user
+              ? user.displayName
+              : t("game.participants.formerPlayer");
 
             return (
               <div
@@ -136,18 +139,30 @@ export function IndividualParticipantList({
                   "relative bg-card rounded-xl shadow-card p-4",
                   "flex items-center gap-3",
                   "focus-within:ring-2 focus-within:ring-ring",
-                  "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
+                  user &&
+                    "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
                 )}
               >
-                <UserAvatar user={user} size="lg" loading="lazy" />
+                {user ? (
+                  <UserAvatar user={user} size="lg" loading="lazy" />
+                ) : null}
 
-                <TypographySmall className="font-semibold truncate min-w-0 flex-1">
-                  <Link
-                    href={`/user/${user.username}`}
-                    className="after:absolute after:inset-0 after:z-[1] text-foreground hover:text-primary transition-colors focus-visible:outline-none"
-                  >
-                    {user.displayName}
-                  </Link>
+                <TypographySmall
+                  className={cn(
+                    "font-semibold truncate min-w-0 flex-1",
+                    !user && "text-muted-foreground",
+                  )}
+                >
+                  {user ? (
+                    <Link
+                      href={`/user/${user.username}`}
+                      className="after:absolute after:inset-0 after:z-[1] text-foreground hover:text-primary transition-colors focus-visible:outline-none"
+                    >
+                      {name}
+                    </Link>
+                  ) : (
+                    name
+                  )}
                 </TypographySmall>
 
                 {canManageParticipants && (
@@ -156,7 +171,7 @@ export function IndividualParticipantList({
                     size="icon"
                     onClick={() => handleRemoveParticipant(participant.id)}
                     disabled={isPending}
-                    aria-label={`${t("game.participants.removeMember")} ${user.displayName}`}
+                    aria-label={`${t("game.participants.removeMember")} ${name}`}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"
                   >
                     <X className="h-4 w-4" />

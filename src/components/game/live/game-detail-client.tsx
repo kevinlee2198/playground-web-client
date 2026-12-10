@@ -134,7 +134,8 @@ export function GameDetailClient({
         const name =
           node.__typename === "TeamInstance"
             ? deriveTeamName(node, t("leagues.team.unnamed"))
-            : node.participant.displayName;
+            : node.participant?.displayName ??
+              t("game.participants.formerPlayer");
         message = t("game.live.participantAdded", { name });
       } else {
         message = t("game.live.participantRemoved");
@@ -171,7 +172,7 @@ export function GameDetailClient({
       }
       if (node.__typename === "IndividualParticipant") {
         return (
-          node.participant.__typename === "User" &&
+          node.participant?.__typename === "User" &&
           node.participant.id === currentUserId
         );
       }
