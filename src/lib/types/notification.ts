@@ -27,6 +27,12 @@ export interface GameStartedNotification extends BaseNotification {
   game: NotificationGame;
 }
 
+export interface AddedToGameNotification extends BaseNotification {
+  __typename: "AddedToGameNotification";
+  addedToGame: NotificationGame | null;
+  addedBy: NotificationUser | null;
+}
+
 export interface GameInvitationReceivedNotification extends BaseNotification {
   __typename: "GameInvitationReceivedNotification";
   inviter: NotificationUser;
@@ -48,6 +54,7 @@ export interface FollowRequestApprovedNotification extends BaseNotification {
 export type KnownNotification =
   | NewFollowerNotification
   | GameStartedNotification
+  | AddedToGameNotification
   | GameInvitationReceivedNotification
   | FollowRequestReceivedNotification
   | FollowRequestApprovedNotification;
@@ -62,6 +69,7 @@ export function isKnownNotificationType(
   return (
     n.__typename === "NewFollowerNotification" ||
     n.__typename === "GameStartedNotification" ||
+    n.__typename === "AddedToGameNotification" ||
     n.__typename === "GameInvitationReceivedNotification" ||
     n.__typename === "FollowRequestReceivedNotification" ||
     n.__typename === "FollowRequestApprovedNotification"
