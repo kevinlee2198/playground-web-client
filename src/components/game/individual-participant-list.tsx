@@ -128,9 +128,8 @@ export function IndividualParticipantList({
         >
           {listedParticipants.map((participant) => {
             const user = participant.participant;
-            const name = user
-              ? user.displayName
-              : t("game.participants.formerPlayer");
+            const name =
+              user?.displayName ?? t("game.participants.formerPlayer");
 
             return (
               <div
@@ -143,9 +142,7 @@ export function IndividualParticipantList({
                     "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
                 )}
               >
-                {user ? (
-                  <UserAvatar user={user} size="lg" loading="lazy" />
-                ) : null}
+                {user && <UserAvatar user={user} size="lg" loading="lazy" />}
 
                 <TypographySmall
                   className={cn(

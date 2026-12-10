@@ -24,6 +24,10 @@ function guest(id: string, displayName: string): GuestParticipant {
   return { __typename: "GuestParticipant", id, displayName };
 }
 
+function t(key: string): string {
+  return key;
+}
+
 describe("getParticipantName", () => {
   it("returns the team name when TeamInstance.name is set", () => {
     const team: GameParticipant = {
@@ -34,7 +38,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Red Dragons");
+    expect(getParticipantName(team, t)).toBe("Red Dragons");
   });
 
   it("uses the lone roster member when the team has no name", () => {
@@ -46,7 +50,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Alice");
+    expect(getParticipantName(team, t)).toBe("Alice");
   });
 
   it("joins two roster names with &", () => {
@@ -58,7 +62,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Alice & Bob");
+    expect(getParticipantName(team, t)).toBe("Alice & Bob");
   });
 
   it("formats exactly three roster members with +1 overflow", () => {
@@ -70,7 +74,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Alice, Bob +1");
+    expect(getParticipantName(team, t)).toBe("Alice, Bob +1");
   });
 
   it("shows the first two names and a +N overflow for larger rosters", () => {
@@ -82,7 +86,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Alice, Bob +2");
+    expect(getParticipantName(team, t)).toBe("Alice, Bob +2");
   });
 
   it("treats an empty-string team name the same as null (falls through to roster)", () => {
@@ -94,7 +98,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Alice");
+    expect(getParticipantName(team, t)).toBe("Alice");
   });
 
   it("filters out blank/whitespace displayNames when deriving a roster label", () => {
@@ -106,7 +110,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Bob");
+    expect(getParticipantName(team, t)).toBe("Bob");
   });
 
   it("exposes deriveTeamName for non-union call sites (team-card, game-stats)", () => {
@@ -131,10 +135,10 @@ describe("getParticipantName", () => {
       guests: [guest("g1", "Jamie")],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed", "Former player")).toBe("Alice & Jamie");
+    expect(getParticipantName(team, t)).toBe("Alice & Jamie");
   });
 
-  it("falls back to the provided string when no name, no roster, and no guests", () => {
+  it("falls back to the unnamed-team label when no name, no roster, and no guests", () => {
     const team: GameParticipant = {
       __typename: "TeamInstance",
       id: 1,
@@ -143,7 +147,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, "Unnamed Team", "Former player")).toBe("Unnamed Team");
+    expect(getParticipantName(team, t)).toBe("leagues.team.unnamed");
   });
 
   it("returns the user displayName for an individual user participant", () => {
@@ -153,7 +157,7 @@ describe("getParticipantName", () => {
       participant: user(1, "Alice"),
       metadata: null,
     };
-    expect(getParticipantName(individual, "Unnamed", "Former player")).toBe("Alice");
+    expect(getParticipantName(individual, t)).toBe("Alice");
   });
 
   it("returns the guest displayName for an individual guest participant", () => {
@@ -163,7 +167,7 @@ describe("getParticipantName", () => {
       participant: guest("guest-1", "Jamie (guest)"),
       metadata: null,
     };
-    expect(getParticipantName(individual, "Unnamed", "Former player")).toBe("Jamie (guest)");
+    expect(getParticipantName(individual, t)).toBe("Jamie (guest)");
   });
 
   it("returns the former-player label for an individual side with no participant", () => {
@@ -173,6 +177,8 @@ describe("getParticipantName", () => {
       participant: null,
       metadata: null,
     };
-    expect(getParticipantName(individual, "Unnamed", "Former player")).toBe("Former player");
+    expect(getParticipantName(individual, t)).toBe(
+      "game.participants.formerPlayer",
+    );
   });
 });

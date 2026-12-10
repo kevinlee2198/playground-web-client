@@ -79,10 +79,8 @@ export function GameCard({ game, distance }: GameCardProps) {
   const formatLabel = sportFormat != null ? t(`sportFormats.${sportFormat}`) : null;
   const sportFormatLabel = formatLabel ? `${sportLabel} · ${formatLabel}` : sportLabel;
 
-  const unnamedTeam = t("leagues.team.unnamed");
-  const formerPlayer = t("game.participants.formerPlayer");
   const participantsDisplay = participants.length >= 2
-    ? `${getParticipantName(participants[0], unnamedTeam, formerPlayer)} ${t("profile.games.vs")} ${getParticipantName(participants[1], unnamedTeam, formerPlayer)}`
+    ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
     : null;
   const headline = participantsDisplay ?? sportFormatLabel;
   const chipText = headline === sportFormatLabel ? null : sportFormatLabel;

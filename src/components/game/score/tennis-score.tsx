@@ -44,12 +44,10 @@ interface TennisScoreProps {
 
 export function TennisScore({ participantA, participantB, statusPill, size = "sm", showWinner = false }: TennisScoreProps) {
   const t = useTranslations();
-  const unnamedTeam = t("leagues.team.unnamed");
-  const formerPlayer = t("game.participants.formerPlayer");
   const tennisA = getTennisMeta(participantA);
   const tennisB = getTennisMeta(participantB);
-  const nameA = getParticipantName(participantA, unnamedTeam, formerPlayer);
-  const nameB = getParticipantName(participantB, unnamedTeam, formerPlayer);
+  const nameA = getParticipantName(participantA, t);
+  const nameB = getParticipantName(participantB, t);
 
   const setsA = tennisA?.setsWon ?? 0;
   const setsB = tennisB?.setsWon ?? 0;

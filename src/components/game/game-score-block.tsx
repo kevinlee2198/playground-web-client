@@ -70,10 +70,8 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   }
 
   const [participantA, participantB] = participants;
-  const unnamedTeam = t("leagues.team.unnamed");
-  const formerPlayer = t("game.participants.formerPlayer");
-  const nameA = getParticipantName(participantA, unnamedTeam, formerPlayer);
-  const nameB = getParticipantName(participantB, unnamedTeam, formerPlayer);
+  const nameA = getParticipantName(participantA, t);
+  const nameB = getParticipantName(participantB, t);
 
   function renderScoreForm(): ReactNode {
     switch (game.sportType) {
