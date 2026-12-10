@@ -135,6 +135,25 @@ export function GameDetailClient({
       } else {
         message = t("game.live.participantRemoved");
       }
+    } else {
+      const namedSideIds = new Set(
+        prev.game.participants.edges
+          .filter(
+            (e) =>
+              e.node.__typename === "IndividualParticipant" &&
+              e.node.participant !== null,
+          )
+          .map((e) => e.node.id),
+      );
+      const sideVacated = state.game.participants.edges.some(
+        (e) =>
+          e.node.__typename === "IndividualParticipant" &&
+          e.node.participant === null &&
+          namedSideIds.has(e.node.id),
+      );
+      if (sideVacated) {
+        message = t("game.live.participantRemoved");
+      }
     }
 
     if (message && announcerRef.current) {

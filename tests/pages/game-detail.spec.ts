@@ -320,25 +320,55 @@ test.describe("Game Detail Page", () => {
                 username: "alice",
                 profilePicture: null,
               },
+              metadata: {
+                __typename: "TennisParticipantMetadata",
+                setsWon: 2,
+                sets: [
+                  { gamesWon: 6, tiebreakPoints: null },
+                  { gamesWon: 3, tiebreakPoints: null },
+                  { gamesWon: 6, tiebreakPoints: null },
+                ],
+              },
             }),
             mockParticipant({
               __typename: "IndividualParticipant",
               id: "p2",
               participant: null,
+              metadata: {
+                __typename: "TennisParticipantMetadata",
+                setsWon: 1,
+                sets: [
+                  { gamesWon: 4, tiebreakPoints: null },
+                  { gamesWon: 6, tiebreakPoints: null },
+                  { gamesWon: 2, tiebreakPoints: null },
+                ],
+              },
             }),
           ]),
         }),
       ),
     );
     await authenticatedPage.goto("/en/game/game-1");
+
+    const hero = authenticatedPage
+      .locator("section")
+      .filter({ has: authenticatedPage.getByRole("img", { name: "Tennis" }) });
+    await expect(hero.getByText("Alice Example")).toBeVisible();
     await expect(
-      authenticatedPage.getByRole("link", { name: "Alice Example" }),
+      hero.getByText("Former player", { exact: true }),
+    ).toBeVisible();
+
+    const participantsSection = authenticatedPage.locator("section").filter({
+      has: authenticatedPage.getByRole("heading", { name: "Participants" }),
+    });
+    await expect(
+      participantsSection.getByRole("link", { name: "Alice Example" }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByText("Former player", { exact: true }),
+      participantsSection.getByText("Former player", { exact: true }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole("link", { name: "Former player" }),
+      participantsSection.getByRole("link", { name: "Former player" }),
     ).toHaveCount(0);
   });
 });
