@@ -27,6 +27,7 @@ vi.mock("next-intl", () => ({
       "game.status.ariaLabel.upcoming": "Game not yet started",
       "game.winner": "Winner",
       "profile.games.vs": "vs",
+      "game.participants.formerPlayer": "Former player",
       "sports.BASKETBALL": "Basketball",
       "sports.TENNIS": "Tennis",
       "sports.FOOTBALL": "Football",
@@ -200,5 +201,48 @@ describe("GameCard", () => {
     const { container } = render(<GameCard game={makeGame()} />);
     const card = container.querySelector("article");
     expect(card?.className).toContain("from-sport-basketball");
+  });
+
+  it("names a singles side with no participant as a former player", () => {
+    const game = makeGame({
+      gameStatus: GameStatus.SCHEDULED,
+      sportType: SportType.TENNIS,
+      metadata: {
+        __typename: "TennisGameMetadata",
+        tennisFormat: SportFormat.SINGLES,
+        tennisBestOf: 3,
+        tiebreakFinalSet: true,
+      },
+      participants: {
+        edges: [
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 1,
+              participant: {
+                __typename: "User",
+                id: 7,
+                displayName: "Alice",
+                username: "alice",
+                profilePicture: null,
+              },
+              metadata: null,
+            },
+            cursor: "c1",
+          },
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 2,
+              participant: null,
+              metadata: null,
+            },
+            cursor: "c2",
+          },
+        ],
+      },
+    });
+    render(<GameCard game={game} />);
+    expect(screen.getByText("Alice vs Former player")).toBeInTheDocument();
   });
 });

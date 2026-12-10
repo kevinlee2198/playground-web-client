@@ -173,7 +173,7 @@ export interface TeamInstanceDetail {
 export interface IndividualParticipantNode {
   __typename: "IndividualParticipant";
   id: number;
-  participant: IndividualParticipantWho;
+  participant: IndividualParticipantWho | null;
   metadata: ParticipantMetadata | null;
 }
 

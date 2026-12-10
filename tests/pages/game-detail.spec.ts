@@ -293,4 +293,82 @@ test.describe("Game Detail Page", () => {
       authenticatedPage.getByRole("button", { name: /add team/i }),
     ).toHaveCount(0);
   });
+
+  test("authenticated: singles side with no participant shows as a former player", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    msw.use(
+      withMeGuard(() =>
+        mockGameDetailResponse({
+          sportType: "TENNIS",
+          gameStatus: "COMPLETE",
+          metadata: {
+            __typename: "TennisGameMetadata",
+            tennisFormat: "SINGLES",
+            tennisBestOf: 3,
+            tiebreakFinalSet: true,
+          },
+          participants: buildConnection([
+            mockParticipant({
+              __typename: "IndividualParticipant",
+              id: "p1",
+              participant: {
+                __typename: "User",
+                id: "user-99",
+                displayName: "Alice Example",
+                username: "alice",
+                profilePicture: null,
+              },
+              metadata: {
+                __typename: "TennisParticipantMetadata",
+                setsWon: 2,
+                sets: [
+                  { gamesWon: 6, tiebreakPoints: null },
+                  { gamesWon: 3, tiebreakPoints: null },
+                  { gamesWon: 6, tiebreakPoints: null },
+                ],
+              },
+            }),
+            mockParticipant({
+              __typename: "IndividualParticipant",
+              id: "p2",
+              participant: null,
+              metadata: {
+                __typename: "TennisParticipantMetadata",
+                setsWon: 1,
+                sets: [
+                  { gamesWon: 4, tiebreakPoints: null },
+                  { gamesWon: 6, tiebreakPoints: null },
+                  { gamesWon: 2, tiebreakPoints: null },
+                ],
+              },
+            }),
+          ]),
+        }),
+      ),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+
+    const hero = authenticatedPage
+      .locator("section")
+      .filter({ has: authenticatedPage.getByRole("img", { name: "Tennis" }) });
+    await expect(hero.getByText("Alice Example")).toBeVisible();
+    await expect(
+      hero.getByText("Former player", { exact: true }),
+    ).toBeVisible();
+
+    const participantsSection = authenticatedPage.locator("section").filter({
+      has: authenticatedPage.getByRole("heading", { name: "Participants" }),
+    });
+    await expect(
+      participantsSection.getByRole("link", { name: "Alice Example" }),
+    ).toBeVisible();
+    await expect(
+      participantsSection.getByText("Former player", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      participantsSection.getByRole("link", { name: "Former player" }),
+    ).toHaveCount(0);
+  });
 });

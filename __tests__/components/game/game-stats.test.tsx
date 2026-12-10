@@ -65,4 +65,46 @@ describe("GameStats", () => {
       expect(screen.queryByRole("button", { expanded: true })).toBeNull();
     });
   });
+
+  it("groups a singles game's player without failing on a former-player side", () => {
+    const game = {
+      id: 1,
+      sportType: SportType.TENNIS,
+      gameStatus: GameStatus.COMPLETE,
+      viewerGameRole: null,
+      viewerCan: gameViewerCan({ enterStats: true }),
+      participants: {
+        edges: [
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 10,
+              participant: {
+                __typename: "User",
+                id: 7,
+                displayName: "Alice",
+                username: "alice",
+                profilePicture: null,
+              },
+              metadata: null,
+            },
+          },
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 11,
+              participant: null,
+              metadata: null,
+            },
+          },
+        ],
+      },
+    } as unknown as GameDetail;
+
+    render(<GameStats game={game} tennisStats={[]} currentUserId={7} />);
+
+    expect(
+      screen.getByRole("button", { name: /game\.stats\.title/ }),
+    ).toBeInTheDocument();
+  });
 });

@@ -87,7 +87,7 @@ function groupByTeam<T extends StatsNode>(
       if (edge.node.__typename === "IndividualParticipant") {
         const participant = (edge.node as IndividualParticipantNode)
           .participant;
-        if (participant.__typename === "User") {
+        if (participant?.__typename === "User") {
           individualUsers.push(participant);
         }
       }

@@ -323,6 +323,7 @@
       "teamOptions": "Team options",
       "noMembersYet": "This team is waiting for members",
       "currentUser": "You",
+      "formerPlayer": "Former player",
       "removeMember": "Remove member",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",

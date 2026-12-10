@@ -23,10 +23,12 @@ export function deriveTeamName(
 
 export function getParticipantName(
   participant: GameParticipant,
-  fallback: string,
+  t: (key: string) => string,
 ): string {
   if (participant.__typename === "TeamInstance") {
-    return deriveTeamName(participant, fallback);
+    return deriveTeamName(participant, t("leagues.team.unnamed"));
   }
-  return participant.participant.displayName;
+  return (
+    participant.participant?.displayName ?? t("game.participants.formerPlayer")
+  );
 }
