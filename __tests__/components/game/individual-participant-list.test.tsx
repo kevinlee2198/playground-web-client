@@ -8,6 +8,7 @@ vi.mock("next-intl", () => ({
       "game.participants.leaveGame": "Leave Game",
       "game.participants.removeMember": "Remove member",
       "game.participants.noParticipants": "No participants",
+      "game.participants.formerPlayer": "Former player",
     };
     return map[key] ?? key;
   },
@@ -51,6 +52,13 @@ const mine = {
     id: 1,
   },
 } as unknown as GameParticipantDetail;
+
+const formerPlayerSide: GameParticipantDetail = {
+  __typename: "IndividualParticipant",
+  id: 13,
+  participant: null,
+  metadata: null,
+};
 
 type Props = Parameters<typeof IndividualParticipantList>[0];
 
@@ -131,5 +139,30 @@ describe("IndividualParticipantList", () => {
     renderList({ participants: [mine], canLeave: false });
     expect(screen.queryByText("Leave Game")).toBeNull();
     expect(screen.queryByText("Join Game")).toBeNull();
+  });
+
+  it("shows a side with no participant as a former player, without a profile link", () => {
+    renderList({ participants: [otherParticipant, formerPlayerSide] });
+    const label = screen.getByText("Former player");
+    expect(label.closest("a")).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("names the former player in the remove button label", () => {
+    renderList({
+      participants: [otherParticipant, formerPlayerSide],
+      canManageParticipants: true,
+    });
+    expect(screen.getByLabelText("Remove member Former player")).toBeTruthy();
+  });
+
+  it("never treats a former-player side as the viewer", () => {
+    renderList({
+      participants: [formerPlayerSide],
+      canJoin: true,
+      canLeave: true,
+    });
+    expect(screen.queryByText("Leave Game")).toBeNull();
+    expect(screen.getByText("Join Game")).toBeTruthy();
   });
 });

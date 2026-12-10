@@ -32,10 +32,9 @@ export async function GameDetailHero({
   const sportFormat = getFormatFromMetadata(game.metadata);
 
   const participants = game.participants.edges.map((e) => e.node);
-  const unnamedTeam = t("leagues.team.unnamed");
   const matchup =
     participants.length >= 2
-      ? `${getParticipantName(participants[0], unnamedTeam)} ${t("profile.games.vs")} ${getParticipantName(participants[1], unnamedTeam)}`
+      ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
       : null;
 
   const formattedDate = format.dateTime(new Date(game.startDate), {
