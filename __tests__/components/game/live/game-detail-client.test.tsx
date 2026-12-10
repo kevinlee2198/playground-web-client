@@ -74,22 +74,11 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
   } as unknown as GameDetail;
 }
 
-function renderClient(game: GameDetail) {
-  return render(
+function client(game: GameDetail) {
+  return (
     <GameDetailClient game={game} initialBasketballStats={[]} currentUserId={7}>
       {null}
-    </GameDetailClient>,
-  );
-}
-
-function rerenderClient(
-  rerender: ReturnType<typeof render>["rerender"],
-  game: GameDetail,
-) {
-  rerender(
-    <GameDetailClient game={game} initialBasketballStats={[]} currentUserId={7}>
-      {null}
-    </GameDetailClient>,
+    </GameDetailClient>
   );
 }
 
@@ -99,17 +88,17 @@ function announcement(container: HTMLElement): string | null {
 
 describe("GameDetailClient live announcements", () => {
   it("announces a removal when a singles side's player becomes a former player", () => {
-    const { container, rerender } = renderClient(singlesGame(alice));
+    const { container, rerender } = render(client(singlesGame(alice)));
 
-    rerenderClient(rerender, singlesGame(null));
+    rerender(client(singlesGame(null)));
 
     expect(announcement(container)).toBe("game.live.participantRemoved");
   });
 
   it("announces nothing when the sides are unchanged", () => {
-    const { container, rerender } = renderClient(singlesGame(alice));
+    const { container, rerender } = render(client(singlesGame(alice)));
 
-    rerenderClient(rerender, singlesGame(alice));
+    rerender(client(singlesGame(alice)));
 
     expect(announcement(container)).toBe("");
   });
