@@ -3,9 +3,11 @@ import { http, HttpResponse } from "msw";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { extractOperationField } from "../fixtures/graphql-handlers";
 import {
+  calendarDayDaysAgo,
   mockEmptyGamesResponse,
   mockGame,
   mockGamesListResponse,
+  mockLoggedGame,
 } from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
@@ -200,5 +202,29 @@ test.describe("User Profile Page", () => {
     await expect(
       authenticatedPage.getByText("This account is private"),
     ).toHaveCount(0);
+  });
+
+  test("a logged date-only history card shows its day without relative wording", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const day = calendarDayDaysAgo(1);
+    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
+    const expected = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${day}T00:00:00Z`));
+    msw.use(
+      withMeGuardMap({
+        user: mockUserResponse(),
+        games: mockGamesListResponse([game]),
+      }),
+    );
+    await authenticatedPage.goto("/en/user/otheruser");
+    const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
+    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(expected);
+    await expect(card).not.toContainText(/ago|just now/i);
   });
 });

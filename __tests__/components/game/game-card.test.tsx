@@ -2,6 +2,15 @@ import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+const { mockDateTime } = vi.hoisted(() => ({
+  mockDateTime: vi.fn((_date: Date, opts?: Intl.DateTimeFormatOptions) => {
+    if (opts?.year && opts.hour) return "Mar 10, 2026, 07:00 PM";
+    if (opts?.year) return "Mar 11, 2026";
+    if (opts?.month) return "Mar 10";
+    return "07:00 PM";
+  }),
+}));
+
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
     children,
@@ -38,11 +47,7 @@ vi.mock("next-intl", () => ({
     return map[key] ?? key;
   },
   useFormatter: () => ({
-    dateTime: (_date: Date, opts?: Intl.DateTimeFormatOptions) => {
-      if (opts?.year) return "Mar 10, 2026, 07:00 PM";
-      if (opts?.month) return "Mar 10";
-      return "07:00 PM";
-    },
+    dateTime: mockDateTime,
     relativeTime: () => "2 days ago",
   }),
   useNow: () => new Date("2026-03-12T19:00:00Z"),
@@ -117,6 +122,46 @@ describe("GameCard", () => {
   it("shows relative date for recently completed games", () => {
     render(<GameCard game={makeGame()} />);
     expect(screen.getByText("2 days ago")).toBeInTheDocument();
+  });
+
+  it("shows a date-only game's calendar day, not a relative time", () => {
+    const { container } = render(
+      <GameCard
+        game={makeGame({ startDay: "2026-03-11", startDate: "2026-03-11T05:00:00Z" })}
+      />,
+    );
+    expect(screen.queryByText("2 days ago")).not.toBeInTheDocument();
+    expect(screen.getByText("Mar 11, 2026")).toBeInTheDocument();
+    expect(container.querySelector('time[datetime="2026-03-11"]')).toHaveTextContent(
+      "Mar 11, 2026",
+    );
+    expect(mockDateTime).toHaveBeenCalledWith(
+      new Date("2026-03-11T00:00:00.000Z"),
+      expect.objectContaining({ timeZone: "UTC" }),
+    );
+  });
+
+  it("keeps the relative time for a recent timed game, inside a time element", () => {
+    const { container } = render(<GameCard game={makeGame()} />);
+    expect(container.querySelector('time[datetime="2026-03-10T19:00:00Z"]')).toHaveTextContent(
+      "2 days ago",
+    );
+  });
+
+  it("wraps an upcoming game's date in a time element", () => {
+    const { container } = render(
+      <GameCard game={makeGame({ gameStatus: GameStatus.SCHEDULED })} />,
+    );
+    expect(container.querySelector('time[datetime="2026-03-10T19:00:00Z"]')).toHaveTextContent(
+      "Mar 10 · 07:00 PM",
+    );
+  });
+
+  it("shows the matchup instead of a score when no score was recorded", () => {
+    render(<GameCard game={makeGame({ scoreRecorded: false })} />);
+    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+    expect(screen.queryByText("45")).not.toBeInTheDocument();
+    expect(screen.queryByText("Winner")).not.toBeInTheDocument();
   });
 
   it("renders a live game with Live pill and breathing dot", () => {

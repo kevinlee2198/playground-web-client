@@ -1,8 +1,10 @@
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import {
+  calendarDayDaysAgo,
   mockEmptyGamesResponse,
   mockGame,
   mockGamesListResponse,
+  mockLoggedGame,
 } from "../fixtures/mock-data/games";
 
 test.describe("Games List Page", () => {
@@ -60,6 +62,37 @@ test.describe("Games List Page", () => {
     );
     await authenticatedPage.goto("/en/games");
     await expect(authenticatedPage.getByLabel("Game cancelled")).toBeVisible();
+  });
+
+  test("authenticated: a logged date-only card shows its day without relative wording", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const day = calendarDayDaysAgo(1);
+    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
+    const expected = new Intl.DateTimeFormat("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(`${day}T00:00:00Z`));
+    msw.use(withMeGuard(() => mockGamesListResponse([game])));
+    await authenticatedPage.goto("/en/games");
+    const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
+    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(expected);
+    await expect(card).not.toContainText(/ago|just now/i);
+  });
+
+  test("authenticated: a logged card without a score shows the matchup, not 0–0", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const day = calendarDayDaysAgo(1);
+    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
+    msw.use(withMeGuard(() => mockGamesListResponse([game])));
+    await authenticatedPage.goto("/en/games");
+    const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
+    await expect(card).toContainText("Alice Example vs Bob Example");
   });
 
   test("authenticated: sort dropdown is visible", async ({
