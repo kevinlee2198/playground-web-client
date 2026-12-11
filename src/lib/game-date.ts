@@ -15,17 +15,9 @@ const DATE_ONLY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
 };
 
 const TIMED_OPTIONS: Record<Exclude<GameDateStyle, "short">, DateTimeFormatOptions> = {
-  card: { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" },
-  hero: {
-    weekday: "long",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  },
-  notification: { month: "short", day: "numeric" },
+  card: { ...DATE_ONLY_OPTIONS.card, hour: "2-digit", minute: "2-digit" },
+  hero: { ...DATE_ONLY_OPTIONS.hero, hour: "numeric", minute: "2-digit", timeZoneName: "short" },
+  notification: DATE_ONLY_OPTIONS.notification,
 };
 
 export function calendarDayToDate(day: string): Date {
