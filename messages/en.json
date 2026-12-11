@@ -680,6 +680,10 @@
         "RALLY": "Rally Scoring"
       }
     },
+    "recorded": {
+      "played": "Played <time>{date}</time>",
+      "recordedBy": "Recorded by <link>@{username}</link>"
+    },
     "scoreboard": {
       "title": "Score",
       "noParticipants": "Add participants to track scores",
