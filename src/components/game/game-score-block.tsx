@@ -191,39 +191,45 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     }
   }
 
-  const scoreArea = isEditing ? (
-    <div ref={formContainerRef}>{renderScoreForm()}</div>
-  ) : !game.scoreRecorded ? (
-    <div className="flex flex-col items-center gap-2 text-center">
-      {statusPill}
-      <TypographyLarge className="text-2xl font-bold font-heading text-pretty">
-        {`${nameA} ${t("profile.games.vs")} ${nameB}`}
-      </TypographyLarge>
-      <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
-    </div>
-  ) : (
-    <>
-      <GameScore
-        sportType={game.sportType}
-        participants={participants}
-        statusPill={statusPill}
-        size="lg"
-        showWinner={!isLive}
-      />
-      {canEdit && (
-        <Button
-          ref={editButtonRef}
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11"
-          aria-label={t("game.scoreboard.edit")}
-          onClick={() => setIsEditing(true)}
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
-      )}
-    </>
-  );
+  function renderScoreArea(): ReactNode {
+    if (isEditing) {
+      return <div ref={formContainerRef}>{renderScoreForm()}</div>;
+    }
+    if (!game.scoreRecorded) {
+      return (
+        <div className="flex flex-col items-center gap-2 text-center">
+          {statusPill}
+          <TypographyLarge className="text-2xl font-bold font-heading text-pretty">
+            {`${nameA} ${t("profile.games.vs")} ${nameB}`}
+          </TypographyLarge>
+          <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
+        </div>
+      );
+    }
+    return (
+      <>
+        <GameScore
+          sportType={game.sportType}
+          participants={participants}
+          statusPill={statusPill}
+          size="lg"
+          showWinner={!isLive}
+        />
+        {canEdit && (
+          <Button
+            ref={editButtonRef}
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label={t("game.scoreboard.edit")}
+            onClick={() => setIsEditing(true)}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+        )}
+      </>
+    );
+  }
 
   const finalizedBadge = game.gameStatus === GameStatus.FINALIZED && (
     <Badge variant="secondary">
@@ -235,7 +241,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   if (isLive) {
     return (
       <div aria-live="polite" aria-atomic={true}>
-        {scoreArea}
+        {renderScoreArea()}
         {finalizedBadge}
       </div>
     );
@@ -243,7 +249,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
 
   return (
     <>
-      {scoreArea}
+      {renderScoreArea()}
       {finalizedBadge}
     </>
   );
