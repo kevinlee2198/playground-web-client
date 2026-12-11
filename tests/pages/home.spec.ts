@@ -1,6 +1,6 @@
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import { mockEmptyFeedResponse, mockFeedResponse } from "../fixtures/mock-data/feed";
-import { calendarDayDaysAgo, mockLoggedGame } from "../fixtures/mock-data/games";
+import { mockRecentDateOnlyGame } from "../fixtures/mock-data/games";
 
 test.describe("Home / Feed Page", () => {
   test("[CRITICAL] unauthenticated: renders without error", async ({
@@ -57,18 +57,11 @@ test.describe("Home / Feed Page", () => {
     authenticatedPage,
     msw,
   }) => {
-    const day = calendarDayDaysAgo(1);
-    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
-    const expected = new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${day}T00:00:00Z`));
+    const { day, cardDate, game } = mockRecentDateOnlyGame();
     msw.use(withMeGuard(() => mockFeedResponse([game])));
     await authenticatedPage.goto("/en");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
-    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(expected);
+    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
     await expect(card).not.toContainText(/ago|just now/i);
   });
 });

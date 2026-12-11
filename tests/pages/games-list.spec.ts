@@ -1,10 +1,9 @@
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import {
-  calendarDayDaysAgo,
   mockEmptyGamesResponse,
   mockGame,
   mockGamesListResponse,
-  mockLoggedGame,
+  mockRecentDateOnlyGame,
 } from "../fixtures/mock-data/games";
 
 test.describe("Games List Page", () => {
@@ -68,18 +67,11 @@ test.describe("Games List Page", () => {
     authenticatedPage,
     msw,
   }) => {
-    const day = calendarDayDaysAgo(1);
-    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
-    const expected = new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${day}T00:00:00Z`));
+    const { day, cardDate, game } = mockRecentDateOnlyGame();
     msw.use(withMeGuard(() => mockGamesListResponse([game])));
     await authenticatedPage.goto("/en/games");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
-    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(expected);
+    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
     await expect(card).not.toContainText(/ago|just now/i);
   });
 
@@ -87,8 +79,7 @@ test.describe("Games List Page", () => {
     authenticatedPage,
     msw,
   }) => {
-    const day = calendarDayDaysAgo(1);
-    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
+    const { game } = mockRecentDateOnlyGame();
     msw.use(withMeGuard(() => mockGamesListResponse([game])));
     await authenticatedPage.goto("/en/games");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");

@@ -137,6 +137,18 @@ export function mockLoggedGame(overrides?: Record<string, unknown>) {
   });
 }
 
+export function mockRecentDateOnlyGame() {
+  const day = calendarDayDaysAgo(1);
+  const cardDate = new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00Z`));
+  const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
+  return { day, cardDate, game };
+}
+
 export function mockGamesListResponse(games?: Record<string, unknown>[]) {
   return {
     data: {

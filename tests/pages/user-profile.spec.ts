@@ -3,11 +3,10 @@ import { http, HttpResponse } from "msw";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { extractOperationField } from "../fixtures/graphql-handlers";
 import {
-  calendarDayDaysAgo,
   mockEmptyGamesResponse,
   mockGame,
   mockGamesListResponse,
-  mockLoggedGame,
+  mockRecentDateOnlyGame,
 } from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
@@ -208,14 +207,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     msw,
   }) => {
-    const day = calendarDayDaysAgo(1);
-    const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
-    const expected = new Intl.DateTimeFormat("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(`${day}T00:00:00Z`));
+    const { day, cardDate, game } = mockRecentDateOnlyGame();
     msw.use(
       withMeGuardMap({
         user: mockUserResponse(),
@@ -224,7 +216,7 @@ test.describe("User Profile Page", () => {
     );
     await authenticatedPage.goto("/en/user/otheruser");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
-    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(expected);
+    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
     await expect(card).not.toContainText(/ago|just now/i);
   });
 });
