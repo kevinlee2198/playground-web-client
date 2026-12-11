@@ -362,6 +362,15 @@ export const notificationInlineFragments = [
     },
   },
   {
+    __typeName: "AddedToGameNotification",
+    addedToGame: {
+      __aliasFor: "game",
+      id: true,
+      sportType: true,
+    },
+    addedBy: notificationUserRefFragment,
+  },
+  {
     __typeName: "GameInvitationReceivedNotification",
     inviter: notificationUserRefFragment,
     game: {

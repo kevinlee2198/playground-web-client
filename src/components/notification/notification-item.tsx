@@ -50,6 +50,19 @@ function getKnownNotificationContent(
         href: `/game/${notification.game.id}`,
         richParams: { sportType: tSports(notification.game.sportType) },
       };
+    case "AddedToGameNotification": {
+      const { addedToGame, addedBy } = notification;
+      return {
+        templateKey: "addedToGame",
+        href: addedToGame ? `/game/${addedToGame.id}` : null,
+        richParams: {
+          hasAddedBy: addedBy ? "yes" : "no",
+          displayName: addedBy?.displayName ?? "",
+          hasGame: addedToGame ? "yes" : "no",
+          sportType: addedToGame ? tSports(addedToGame.sportType) : "",
+        },
+      };
+    }
     case "GameInvitationReceivedNotification":
       if (!notification.game || !notification.inviter) return FALLBACK_CONTENT;
       return {
