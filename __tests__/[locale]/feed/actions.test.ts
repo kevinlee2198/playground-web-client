@@ -14,6 +14,8 @@ vi.mock("next/cache", () => ({
 
 import { revalidatePath } from "next/cache";
 import { loadFeedGames } from "@/app/[locale]/feed/actions";
+import { gameRecordingFields } from "@/lib/graphql-fragments";
+import { validateOperation } from "../../helpers/schema-contract";
 
 function mockQuerySuccess(data: Record<string, unknown>) {
   mockAuthQuery.mockResolvedValueOnce({ data });
@@ -59,6 +61,19 @@ describe("loadFeedGames", () => {
 
     expect(result).toEqual(mockFeed);
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("selects the recording fields and validates against the schema", async () => {
+    mockQuerySuccess({ followingActivityFeed: emptyConnection });
+
+    await loadFeedGames();
+
+    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
+    const node = (
+      callArg.followingActivityFeed as { edges: { node: Record<string, unknown> } }
+    ).edges.node;
+    expect(node).toMatchObject(gameRecordingFields);
+    expect(validateOperation("query", callArg)).toEqual([]);
   });
 
   it("passes pagination cursor when after is provided", async () => {

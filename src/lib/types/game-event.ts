@@ -14,6 +14,8 @@ export interface GameEventGame {
   viewerGameRole: GameRole | null;
   viewerCan: GameViewerCan;
   visibility: GameVisibility;
+  scoreRecorded: boolean;
+  shareToken: string | null;
   participants: {
     edges: Edge<GameParticipantDetail>[];
   };

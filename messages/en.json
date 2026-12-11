@@ -680,6 +680,10 @@
         "RALLY": "Rally Scoring"
       }
     },
+    "recorded": {
+      "played": "Played <time>{date}</time>",
+      "recordedBy": "Recorded by <link>@{username}</link>"
+    },
     "scoreboard": {
       "title": "Score",
       "noParticipants": "Add participants to track scores",
@@ -701,7 +705,8 @@
       "tiebreakPoints": "TB",
       "setsWon": "Sets Won",
       "points": "Points",
-      "user": "User"
+      "user": "User",
+      "noScoreRecorded": "No score recorded"
     },
     "detail": {
       "location": "Location",
@@ -867,8 +872,8 @@
       "body": "A <link>{sportType}</link> game has started"
     },
     "addedToGame": {
-      "title": "Added to Game",
-      "body": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game} other {a game}}"
+      "title": "Added to a Game",
+      "body": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}"
     },
     "gameInvitationReceived": {
       "title": "Game Invitation",

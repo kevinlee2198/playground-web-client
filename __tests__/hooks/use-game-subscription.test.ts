@@ -127,6 +127,16 @@ describe("useGameSubscription", () => {
     }
   });
 
+  it("selects scoreRecorded and shareToken on the event's game", () => {
+    renderHook(() =>
+      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+    );
+    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
+    expect(payload.query).toContain("scoreRecorded");
+    expect(payload.query).toContain("shareToken");
+    expect(validateDocument(payload.query)).toEqual([]);
+  });
+
   it("calls onEvent when a valid event is received after throttle delay", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();

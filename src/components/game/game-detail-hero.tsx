@@ -5,6 +5,7 @@ import { SportBadge } from "@/components/game/sport-badge";
 import { SportIcon } from "@/components/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
+import { Link } from "@/i18n/navigation";
 import {
   GameStatus,
   GameVisibility,
@@ -12,6 +13,7 @@ import {
   getSportFgClass,
   getSportWashClass,
 } from "@/lib/constants";
+import { formatGameDate, gameDateTimeAttr } from "@/lib/game-date";
 import type { GameDetail } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { Calendar, Lock, MapPin } from "lucide-react";
@@ -37,13 +39,9 @@ export async function GameDetailHero({
       ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
       : null;
 
-  const formattedDate = format.dateTime(new Date(game.startDate), {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const formattedDate = formatGameDate(format, game, "hero");
+  const dateTimeAttr = gameDateTimeAttr(game);
+  const recordedBy = game.recording?.recordedBy ?? null;
 
   return (
     <section
@@ -89,9 +87,40 @@ export async function GameDetailHero({
 
         <div className="flex flex-wrap items-center justify-center gap-4">
           {game.gameStatus !== GameStatus.SCHEDULED ? (
-            <TypographyMuted className="flex items-center gap-1">
-              <Calendar className="size-3.5" />
-              {formattedDate}
+            <TypographyMuted className="flex flex-col items-center justify-center gap-1 text-center sm:flex-row">
+              <span>
+                <Calendar className="mr-1 inline size-3.5" aria-hidden="true" />
+                {game.recording ? (
+                  t.rich("game.recorded.played", {
+                    date: formattedDate,
+                    time: (chunks) => (
+                      <time dateTime={dateTimeAttr}>{chunks}</time>
+                    ),
+                  })
+                ) : (
+                  <time dateTime={dateTimeAttr}>{formattedDate}</time>
+                )}
+              </span>
+              {recordedBy ? (
+                <>
+                  <span aria-hidden="true" className="hidden sm:inline">
+                    ·
+                  </span>
+                  <span className="max-w-full wrap-anywhere">
+                    {t.rich("game.recorded.recordedBy", {
+                      username: recordedBy.username,
+                      link: (chunks) => (
+                        <Link
+                          href={`/user/${recordedBy.username}`}
+                          className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {chunks}
+                        </Link>
+                      ),
+                    })}
+                  </span>
+                </>
+              ) : null}
             </TypographyMuted>
           ) : null}
           {locationText ? (

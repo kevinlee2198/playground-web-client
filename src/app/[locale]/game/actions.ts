@@ -5,6 +5,7 @@ import {
   errorFragment,
   gameMediaFragment,
   gameMetadataFragment,
+  gameRecordingFields,
   normalizeGameMediaEdges,
   participantNodeFragment,
   viewerFollowingUsersFragment,
@@ -494,6 +495,7 @@ export async function loadMoreGames(
     const nodeSelection: Record<string, unknown> = {
       id: true,
       startDate: true,
+      ...gameRecordingFields,
       endDate: true,
       sportType: true,
       metadata: gameMetadataFragment,

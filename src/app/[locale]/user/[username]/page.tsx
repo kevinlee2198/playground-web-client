@@ -18,6 +18,7 @@ import {
 import { auth } from "@/lib/auth";
 import {
   gameMetadataFragment,
+  gameRecordingFields,
   participantNodeFragment,
   resourceFragment,
 } from "@/lib/graphql-fragments";
@@ -98,6 +99,7 @@ function buildGamesQuery(userId: number) {
         node: {
           id: true,
           startDate: true,
+          ...gameRecordingFields,
           endDate: true,
           sportType: true,
           metadata: gameMetadataFragment,

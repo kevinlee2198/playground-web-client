@@ -24,6 +24,7 @@ import {
 } from "@/lib/constants";
 import {
   gameMetadataFragment,
+  gameRecordingFields,
   participantNodeFragment,
   viewerFollowingUsersFragment,
   viewerInvitationFragment,
@@ -157,6 +158,7 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
           node: {
             id: true,
             startDate: true,
+            ...gameRecordingFields,
             endDate: true,
             sportType: true,
             metadata: gameMetadataFragment,
@@ -304,6 +306,7 @@ export default async function GamesPage({ params, searchParams }: PageProps) {
         node: {
           id: true,
           startDate: true,
+          ...gameRecordingFields,
           endDate: true,
           sportType: true,
           metadata: gameMetadataFragment,

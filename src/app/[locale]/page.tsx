@@ -17,6 +17,7 @@ import { auth } from "@/lib/auth";
 import { GameSortField, GameStatus, isGameStatus, SortDirection, SportType } from "@/lib/constants";
 import {
   gameMetadataFragment,
+  gameRecordingFields,
   participantNodeFragment,
 } from "@/lib/graphql-fragments";
 import { query } from "@/lib/graphql-request";
@@ -200,6 +201,7 @@ async function PublicHomePage({
         node: {
           id: true,
           startDate: true,
+          ...gameRecordingFields,
           endDate: true,
           sportType: true,
           metadata: gameMetadataFragment,
