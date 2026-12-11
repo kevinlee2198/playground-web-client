@@ -116,7 +116,7 @@ describe("useNotificationSubscription", () => {
     const { query } = mockSubscribe.mock.calls[0][0] as { query: string };
     expect(validateDocument(query)).toEqual([]);
     expect(query).toContain(
-      "... on AddedToGameNotification { addedToGame: game { id sportType } addedBy { id username displayName } }",
+      "... on AddedToGameNotification { addedToGame: game { id sportType startDate startDay } addedBy { id username displayName } }",
     );
   });
 

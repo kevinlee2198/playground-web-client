@@ -373,6 +373,8 @@ export const notificationInlineFragments = [
       __aliasFor: "game",
       id: true,
       sportType: true,
+      startDate: true,
+      startDay: true,
     },
     addedBy: notificationUserRefFragment,
   },

@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
+import { formatGameDate, type GameDateFormatter } from "@/lib/game-date";
 import type { KnownNotification, Notification } from "@/lib/types/notification";
 import { isKnownNotificationType } from "@/lib/types/notification";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ const FALLBACK_CONTENT: NotificationContent = {
 function getKnownNotificationContent(
   notification: KnownNotification,
   tSports: (key: string) => string,
+  format: GameDateFormatter,
 ): NotificationContent {
   switch (notification.__typename) {
     case "NewFollowerNotification":
@@ -60,6 +62,9 @@ function getKnownNotificationContent(
           displayName: addedBy?.displayName ?? "",
           hasGame: addedToGame ? "yes" : "no",
           sportType: addedToGame ? tSports(addedToGame.sportType) : "",
+          date: addedToGame
+            ? formatGameDate(format, addedToGame, "notification")
+            : "",
         },
       };
     }
@@ -94,11 +99,12 @@ function getKnownNotificationContent(
 function getNotificationContent(
   notification: Notification,
   tSports: (key: string) => string,
+  format: GameDateFormatter,
 ): NotificationContent {
   if (!isKnownNotificationType(notification)) {
     return FALLBACK_CONTENT;
   }
-  return getKnownNotificationContent(notification, tSports);
+  return getKnownNotificationContent(notification, tSports, format);
 }
 
 interface NotificationItemProps {
@@ -119,7 +125,7 @@ export function NotificationItem({
   const [requestAction, setRequestAction] = useState<FollowRequestAction | null>(null);
   const [isActionPending, startActionTransition] = useTransition();
 
-  const content = getNotificationContent(notification, tSports);
+  const content = getNotificationContent(notification, tSports, formatter);
 
   function handleFollowRequestAction(
     requestId: string,

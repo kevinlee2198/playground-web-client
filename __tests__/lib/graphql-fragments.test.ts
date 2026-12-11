@@ -118,7 +118,7 @@ describe("notificationInlineFragments", () => {
         query: { x: { __on: notificationInlineFragments } },
       }),
     ).toContain(
-      "... on AddedToGameNotification { addedToGame: game { id sportType } addedBy { id username displayName } }",
+      "... on AddedToGameNotification { addedToGame: game { id sportType startDate startDay } addedBy { id username displayName } }",
     );
   });
 
