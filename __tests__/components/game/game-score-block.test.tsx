@@ -7,6 +7,8 @@ vi.mock("next-intl", () => ({
     const map: Record<string, string> = {
       "game.scoreboard.noParticipants": "Add participants to track scores",
       "game.scoreboard.edit": "Edit Score",
+      "game.scoreboard.noScoreRecorded": "No score recorded",
+      "profile.games.vs": "vs",
     };
     return map[key] ?? key;
   },
@@ -80,13 +82,15 @@ vi.mock("@/components/game/scoreboard/football-score-form", () => ({
 
 vi.mock("@/components/game/scoreboard/tennis-score-form", () => ({
   TennisScoreForm: ({
+    bestOf,
     onSuccess,
     onCancel,
   }: {
+    bestOf: number;
     onSuccess: () => void;
     onCancel: () => void;
   }) => (
-    <div data-testid="tennis-score-form">
+    <div data-testid="tennis-score-form" data-best-of={bestOf}>
       <input data-testid="form-input" />
       <button data-testid="save-btn" onClick={onSuccess}>
         Save
@@ -98,15 +102,23 @@ vi.mock("@/components/game/scoreboard/tennis-score-form", () => ({
   ),
 }));
 
+vi.mock("@/components/game/scoreboard/pickleball-score-form", () => ({
+  PickleballScoreForm: ({ bestOf }: { bestOf: number }) => (
+    <div data-testid="pickleball-score-form" data-best-of={bestOf} />
+  ),
+}));
+
 vi.mock("@/components/game/scoreboard/volleyball-score-form", () => ({
   VolleyballScoreForm: ({
+    bestOf,
     onSuccess,
     onCancel,
   }: {
+    bestOf: number;
     onSuccess: () => void;
     onCancel: () => void;
   }) => (
-    <div data-testid="volleyball-score-form">
+    <div data-testid="volleyball-score-form" data-best-of={bestOf}>
       <input data-testid="form-input" />
       <button data-testid="save-btn" onClick={onSuccess}>
         Save
@@ -127,7 +139,7 @@ import {
   SportType,
   StatEntryMode,
 } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetail, ParticipantMetadata } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
@@ -226,6 +238,112 @@ function makeGameWithFewParticipants(): GameDetail {
       },
     },
   });
+}
+
+function individualSides(
+  metadata: ParticipantMetadata,
+): GameDetail["participants"] {
+  return {
+    edges: [
+      {
+        cursor: "c1",
+        node: {
+          __typename: "IndividualParticipant",
+          id: 20,
+          participant: null,
+          metadata,
+        },
+      },
+      {
+        cursor: "c2",
+        node: {
+          __typename: "IndividualParticipant",
+          id: 21,
+          participant: null,
+          metadata,
+        },
+      },
+    ],
+    pageInfo: {
+      hasPreviousPage: false,
+      hasNextPage: false,
+      startCursor: "c1",
+      endCursor: "c2",
+    },
+  };
+}
+
+function makeTennisGame(tennisBestOf: number, savedSets: number): GameDetail {
+  return makeGame({
+    sportType: SportType.TENNIS,
+    gameStatus: GameStatus.COMPLETE,
+    metadata: {
+      __typename: "TennisGameMetadata",
+      tennisFormat: SportFormat.SINGLES,
+      tennisBestOf,
+      tiebreakFinalSet: true,
+    },
+    participants: individualSides({
+      __typename: "TennisParticipantMetadata",
+      setsWon: 0,
+      sets: Array.from({ length: savedSets }, () => ({
+        gamesWon: 6,
+        tiebreakPoints: null,
+      })),
+    }),
+  });
+}
+
+function makePickleballGame(
+  pickleballBestOf: number | null,
+  savedGames: number,
+): GameDetail {
+  return makeGame({
+    sportType: SportType.PICKLEBALL,
+    gameStatus: GameStatus.COMPLETE,
+    metadata: {
+      __typename: "PickleballGameMetadata",
+      pickleballFormat: SportFormat.SINGLES,
+      pickleballBestOf,
+      pointsPerGame: null,
+      winByTwo: null,
+      scoringType: null,
+    },
+    participants: individualSides({
+      __typename: "PickleballParticipantMetadata",
+      gamesWon: 0,
+      games: Array.from({ length: savedGames }, () => ({ pointsScored: 11 })),
+    }),
+  });
+}
+
+function makeVolleyballGame(
+  volleyballBestOf: number | null,
+  savedSets: number,
+): GameDetail {
+  return makeGame({
+    sportType: SportType.VOLLEYBALL,
+    gameStatus: GameStatus.COMPLETE,
+    metadata: {
+      __typename: "VolleyballGameMetadata",
+      volleyballFormat: SportFormat.INDOOR,
+      volleyballBestOf,
+      pointsPerSet: null,
+      pointsPerFinalSet: null,
+      winByTwo: null,
+    },
+    participants: individualSides({
+      __typename: "VolleyballParticipantMetadata",
+      setsWon: 0,
+      sets: Array.from({ length: savedSets }, () => ({ pointsScored: 25 })),
+    }),
+  });
+}
+
+function openScoreForm(game: GameDetail, formTestId: string): HTMLElement {
+  render(<GameScoreBlock game={game} statusPill={<span>Final</span>} />);
+  fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
+  return screen.getByTestId(formTestId);
 }
 
 describe("GameScoreBlock", () => {
@@ -497,5 +615,71 @@ describe("GameScoreBlock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
 
     expect(screen.getByTestId("volleyball-score-form")).toBeInTheDocument();
+  });
+
+  it("shows the matchup and No score recorded, without a score or an edit button", () => {
+    render(
+      <GameScoreBlock
+        game={makeGame({
+          gameStatus: GameStatus.COMPLETE,
+          scoreRecorded: false,
+          viewerCan: gameViewerCan({ update: true }),
+        })}
+        statusPill={<span>Final</span>}
+      />,
+    );
+
+    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+    expect(screen.getByText("No score recorded")).toBeInTheDocument();
+    expect(screen.getByText("Final")).toBeInTheDocument();
+    expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit Score" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens the tennis form with best of 3 when the stored best-of reads back as 0", () => {
+    expect(openScoreForm(makeTennisGame(0, 2), "tennis-score-form")).toHaveAttribute(
+      "data-best-of",
+      "3",
+    );
+  });
+
+  it("bounds the tennis form by the saved sets when there are more than best-of", () => {
+    expect(openScoreForm(makeTennisGame(3, 4), "tennis-score-form")).toHaveAttribute(
+      "data-best-of",
+      "4",
+    );
+  });
+
+  it("keeps a tennis best-of of 5", () => {
+    expect(openScoreForm(makeTennisGame(5, 2), "tennis-score-form")).toHaveAttribute(
+      "data-best-of",
+      "5",
+    );
+  });
+
+  it("opens the pickleball form with best of 3 when best-of is 0", () => {
+    expect(
+      openScoreForm(makePickleballGame(0, 2), "pickleball-score-form"),
+    ).toHaveAttribute("data-best-of", "3");
+  });
+
+  it("opens the pickleball form with best of 3 when best-of is null", () => {
+    expect(
+      openScoreForm(makePickleballGame(null, 2), "pickleball-score-form"),
+    ).toHaveAttribute("data-best-of", "3");
+  });
+
+  it("bounds the volleyball form by five saved sets when best-of is 3", () => {
+    expect(
+      openScoreForm(makeVolleyballGame(3, 5), "volleyball-score-form"),
+    ).toHaveAttribute("data-best-of", "5");
+  });
+
+  it("opens the volleyball form with best of 5 when best-of is null", () => {
+    expect(
+      openScoreForm(makeVolleyballGame(null, 2), "volleyball-score-form"),
+    ).toHaveAttribute("data-best-of", "5");
   });
 });

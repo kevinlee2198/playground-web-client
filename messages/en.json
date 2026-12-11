@@ -705,7 +705,8 @@
       "tiebreakPoints": "TB",
       "setsWon": "Sets Won",
       "points": "Points",
-      "user": "User"
+      "user": "User",
+      "noScoreRecorded": "No score recorded"
     },
     "detail": {
       "location": "Location",

@@ -1,5 +1,8 @@
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { mockLoggedGame } from "../fixtures/mock-data/games";
+import {
+  mockGameViewerCan,
+  mockLoggedGame,
+} from "../fixtures/mock-data/games";
 
 for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
   test.describe(`logged game page in ${zone}`, () => {
@@ -27,3 +30,38 @@ for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
     });
   });
 }
+
+test("owner sees the matchup and No score recorded, with no Edit Score", async ({
+  authenticatedPage,
+  msw,
+}) => {
+  msw.use(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
+  await authenticatedPage.goto("/en/game/game-logged-1");
+
+  await expect(
+    authenticatedPage.getByText("Alice Example vs Bob Example"),
+  ).toBeVisible();
+  await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+  await expect(
+    authenticatedPage.getByRole("button", { name: "Edit Score" }),
+  ).toHaveCount(0);
+});
+
+test("a non-member sees No score recorded", async ({
+  authenticatedPage,
+  msw,
+}) => {
+  msw.use(
+    withMeGuard(() => ({
+      data: {
+        game: mockLoggedGame({
+          viewerGameRole: null,
+          viewerCan: mockGameViewerCan(),
+        }),
+      },
+    })),
+  );
+  await authenticatedPage.goto("/en/game/game-logged-1");
+
+  await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+});
