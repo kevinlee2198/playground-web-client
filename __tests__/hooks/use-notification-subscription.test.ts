@@ -63,6 +63,7 @@ vi.mock("@/lib/graphql-ws-client", () => ({
 
 import { useNotificationSubscription } from "@/hooks/use-notification-subscription";
 import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
+import { validateDocument } from "../helpers/schema-contract";
 
 describe("useNotificationSubscription", () => {
   beforeEach(() => {
@@ -106,6 +107,17 @@ describe("useNotificationSubscription", () => {
     );
     expect(getGraphQLWsClient).toHaveBeenCalled();
     expect(mockSubscribe).toHaveBeenCalled();
+  });
+
+  it("subscribes with a query that validates against the schema and selects AddedToGameNotification", () => {
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+    );
+    const { query } = mockSubscribe.mock.calls[0][0] as { query: string };
+    expect(validateDocument(query)).toEqual([]);
+    expect(query).toContain(
+      "... on AddedToGameNotification { addedToGame: game { id sportType } addedBy { id username displayName } }",
+    );
   });
 
   it("does not dispose WS client when enabled", () => {

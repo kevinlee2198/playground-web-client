@@ -5,6 +5,7 @@ import {
   errorFragment,
   gameViewerCanFragment,
   invalidInputErrorFragment,
+  notificationInlineFragments,
 } from "@/lib/graphql-fragments";
 import { validateOperation } from "../helpers/schema-contract";
 
@@ -51,6 +52,29 @@ describe("gameViewerCanFragment", () => {
     expect(
       validateOperation("query", {
         game: { __args: { id: "1" }, viewerCan: gameViewerCanFragment },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("notificationInlineFragments", () => {
+  it("selects AddedToGameNotification with its nullable game aliased apart from the non-null ones", () => {
+    expect(
+      jsonToGraphQLQuery({
+        query: { x: { __on: notificationInlineFragments } },
+      }),
+    ).toContain(
+      "... on AddedToGameNotification { addedToGame: game { id sportType } addedBy { id username displayName } }",
+    );
+  });
+
+  it("validates against the schema", () => {
+    expect(
+      validateOperation("query", {
+        notifications: {
+          __args: { first: 1 },
+          edges: { node: { __typename: true, __on: notificationInlineFragments } },
+        },
       }),
     ).toEqual([]);
   });
