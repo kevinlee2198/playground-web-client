@@ -37,6 +37,11 @@ export function mockGame(overrides?: Record<string, unknown>) {
     id: "game-1",
     startDate: new Date().toISOString(),
     endDate: null,
+    origin: "PLANNED",
+    startDay: null,
+    recording: null,
+    scoreRecorded: true,
+    shareToken: null,
     sportType: "BASKETBALL",
     metadata: {
       __typename: "BasketballGameMetadata",

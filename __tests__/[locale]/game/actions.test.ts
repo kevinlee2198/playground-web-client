@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { validateOperation } from "../../helpers/schema-contract";
+import { gameRecordingFields } from "@/lib/graphql-fragments";
 import { MutationErrorType } from "@/lib/graphql-result";
 import { SportType, SportFormat, GameSortField, SortDirection, GameStatus } from "@/lib/constants";
 
@@ -508,6 +509,22 @@ describe("loadMoreGames", () => {
     );
 
     const arg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
+    expect(validateOperation("query", arg)).toEqual([]);
+  });
+
+  it.each([true, false])("selects the recording fields and validates when signed in is %s", async (signedIn) => {
+    if (!signedIn) {
+      const { auth: authMod } = await import("@/lib/auth");
+      vi.mocked(authMod.api.getSession).mockResolvedValueOnce(null);
+    }
+    const queryMock = signedIn ? mockAuthQuery : mockQuery;
+    queryMock.mockResolvedValueOnce({ data: { games: emptyConnection } });
+
+    await loadMoreGames({}, defaultSort, "");
+
+    const arg = queryMock.mock.calls[0][0] as Record<string, unknown>;
+    const nodeSelection = (getGamesQuerySelection(queryMock).edges as { node: Record<string, unknown> }).node;
+    expect(nodeSelection).toMatchObject(gameRecordingFields);
     expect(validateOperation("query", arg)).toEqual([]);
   });
 

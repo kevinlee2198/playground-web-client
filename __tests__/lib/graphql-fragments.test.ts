@@ -3,9 +3,14 @@ import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import {
   authorizationErrorFragment,
   errorFragment,
+  gameMetadataFragment,
+  gameRecordingFields,
   gameViewerCanFragment,
   invalidInputErrorFragment,
   notificationInlineFragments,
+  participantNodeFragment,
+  viewerFollowingUsersFragment,
+  viewerInvitationFragment,
 } from "@/lib/graphql-fragments";
 import { validateOperation } from "../helpers/schema-contract";
 
@@ -52,6 +57,55 @@ describe("gameViewerCanFragment", () => {
     expect(
       validateOperation("query", {
         game: { __args: { id: "1" }, viewerCan: gameViewerCanFragment },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("gameRecordingFields", () => {
+  it("selects startDay, scoreRecorded and shareToken", () => {
+    expect(gameRecordingFields).toEqual({
+      startDay: true,
+      scoreRecorded: true,
+      shareToken: true,
+    });
+  });
+
+  it("validates beside every field the six card selections use, under games and followingActivityFeed", () => {
+    const superset = {
+      id: true,
+      description: true,
+      startDate: true,
+      ...gameRecordingFields,
+      endDate: true,
+      sportType: true,
+      metadata: gameMetadataFragment,
+      gameStatus: true,
+      viewerGameRole: true,
+      visibility: true,
+      statEntryMode: true,
+      viewerInvitation: viewerInvitationFragment,
+      viewerFollowingUsers: viewerFollowingUsersFragment,
+      location: {
+        name: true,
+        address: { city: true, state: true, country: true },
+      },
+      participants: {
+        __args: { first: 10 },
+        edges: { cursor: true, node: participantNodeFragment },
+      },
+    };
+
+    expect(
+      validateOperation("query", {
+        games: {
+          __args: { input: {}, first: 1 },
+          edges: { cursor: true, distance: true, node: superset },
+        },
+        followingActivityFeed: {
+          __args: { first: 1 },
+          edges: { cursor: true, node: superset },
+        },
       }),
     ).toEqual([]);
   });

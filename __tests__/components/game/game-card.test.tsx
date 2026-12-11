@@ -51,6 +51,7 @@ vi.mock("next-intl", () => ({
 import { GameCard } from "@/components/game/game-card";
 import { GameStatus, GameRole, GameVisibility, SportType, SportFormat, StatEntryMode } from "@/lib/constants";
 import type { GameNode } from "@/lib/types/game";
+import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameNode> = {}): GameNode {
   return {
@@ -97,6 +98,7 @@ function makeGame(overrides: Partial<GameNode> = {}): GameNode {
         },
       ],
     },
+    ...plannedGameFields,
     ...overrides,
   };
 }

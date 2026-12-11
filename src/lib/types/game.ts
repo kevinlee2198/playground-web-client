@@ -1,4 +1,5 @@
 import {
+  type GameOrigin,
   type GameRole,
   type GameSortField,
   type GameStatus,
@@ -201,6 +202,9 @@ export interface GameNode {
   id: number;
   description: string | null;
   startDate: string;
+  startDay: string | null;
+  scoreRecorded: boolean;
+  shareToken: string | null;
   endDate: string | null;
   sportType: SportType;
   metadata: GameMetadata;
@@ -247,10 +251,20 @@ export interface GameViewerCan {
   forfeit: boolean;
 }
 
+export interface GameRecording {
+  recordedAt: string;
+  recordedBy: UserRef | null;
+}
+
 export interface GameDetail {
   id: number;
   description: string | null;
   startDate: string;
+  startDay: string | null;
+  scoreRecorded: boolean;
+  shareToken: string | null;
+  origin: GameOrigin;
+  recording: GameRecording | null;
   endDate: string | null;
   sportType: SportType;
   metadata: GameMetadata;

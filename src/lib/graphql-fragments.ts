@@ -170,6 +170,12 @@ export const chatRoomInlineFragments = [
   },
 ];
 
+export const gameRecordingFields = {
+  startDay: true,
+  scoreRecorded: true,
+  shareToken: true,
+};
+
 export const gameMetadataFragment = {
   __typename: true,
   __on: [
