@@ -199,7 +199,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       return (
         <div className="flex flex-col items-center gap-2 text-center">
           {statusPill}
-          <TypographyLarge className="text-2xl font-bold font-heading text-pretty">
+          <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
             {`${nameA} ${t("profile.games.vs")} ${nameB}`}
           </TypographyLarge>
           <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>

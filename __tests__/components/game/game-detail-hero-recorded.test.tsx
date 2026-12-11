@@ -86,7 +86,7 @@ function normalized(text: string | null | undefined): string {
 }
 
 function dateRow(container: HTMLElement): HTMLElement {
-  const row = container.querySelector("time")?.parentElement;
+  const row = container.querySelector("time")?.closest("p");
   if (!row) throw new Error("date row not found");
   return row;
 }
@@ -127,9 +127,29 @@ describe("GameDetailHero on a recorded game", () => {
     expect(link).toHaveAttribute("href", "/user/dev");
     expect(link).toHaveClass("underline");
 
-    const separator = container.querySelector('span[aria-hidden="true"]');
+    const separator = dateRow(container).querySelector('span[aria-hidden="true"]');
     expect(separator).toHaveTextContent("·");
-    expect(normalized(separator?.nextSibling?.textContent)).toBe("Recorded by");
+    expect(normalized(separator?.nextSibling?.textContent)).toBe("Recorded by @dev");
+    expect(separator?.nextSibling).toContainElement(link);
+  });
+
+  it("keeps the calendar icon, Played and its date in one phrase, stacked over Recorded by on phones", async () => {
+    const { container } = await renderHero(loggedDateOnly);
+
+    const row = dateRow(container);
+    const phrase = container.querySelector('time[datetime="2026-11-22"]')?.parentElement;
+    expect(phrase?.parentElement).toBe(row);
+    expect(normalized(phrase?.textContent)).toBe("Played Sunday, Nov 22, 2026");
+    expect(phrase?.querySelector("svg.lucide-calendar")).toHaveAttribute("aria-hidden", "true");
+    expect(row).toHaveClass("flex-col", "sm:flex-row");
+    expect(row.querySelector('span[aria-hidden="true"]')).toHaveClass("hidden", "sm:inline");
+  });
+
+  it("lets Recorded by wrap anywhere, so a long username stays inside the hero", async () => {
+    const { container } = await renderHero(loggedDateOnly);
+
+    const separator = dateRow(container).querySelector('span[aria-hidden="true"]');
+    expect(separator?.nextSibling).toHaveClass("max-w-full", "wrap-anywhere");
   });
 
   it("shows Played without Recorded by when the recorder is gone", async () => {

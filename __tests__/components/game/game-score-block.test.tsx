@@ -567,7 +567,10 @@ describe("GameScoreBlock", () => {
       />,
     );
 
-    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+    expect(screen.getByText("Team Alpha vs Team Beta")).toHaveClass(
+      "max-w-full",
+      "wrap-anywhere",
+    );
     expect(screen.getByText("No score recorded")).toBeInTheDocument();
     expect(screen.getByText("Final")).toBeInTheDocument();
     expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
