@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { MutationErrorType } from "@/lib/graphql-result";
+import { validateOperation } from "../../helpers/schema-contract";
 
 const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({
   mockAuthMutate: vi.fn(),
@@ -81,9 +83,32 @@ describe("fetchNotifications", () => {
         follower: { id: 1, username: "alice", displayName: "Alice" },
       },
     },
+    {
+      cursor: "c2",
+      node: {
+        __typename: "AddedToGameNotification",
+        id: "n2",
+        isRead: false,
+        createdDate: "2025-01-02",
+        addedToGame: { id: 3, sportType: "TENNIS" },
+        addedBy: null,
+      },
+    },
   ];
 
-  const mockPageInfo = { hasNextPage: false, endCursor: "c1" };
+  const mockPageInfo = { hasNextPage: false, endCursor: "c2" };
+
+  it("sends a query that validates against the schema and selects AddedToGameNotification", async () => {
+    mockQuerySuccess({ notifications: emptyConnection });
+
+    await fetchNotifications(10, "cursor1");
+
+    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
+    expect(validateOperation("query", callArg)).toEqual([]);
+    expect(jsonToGraphQLQuery({ query: callArg })).toContain(
+      "... on AddedToGameNotification { addedToGame: game { id sportType } addedBy { id username displayName } }",
+    );
+  });
 
   it("returns notifications on success", async () => {
     mockQuerySuccess({
@@ -207,7 +232,29 @@ describe("markNotificationsAsRead", () => {
       createdDate: "2025-01-02",
       game: { id: 1, sportType: "BASKETBALL" },
     },
+    {
+      __typename: "AddedToGameNotification",
+      id: "n3",
+      isRead: true,
+      createdDate: "2025-01-03",
+      addedToGame: null,
+      addedBy: { id: 2, username: "bob", displayName: "Bob" },
+    },
   ];
+
+  it("sends a mutation that validates against the schema and selects AddedToGameNotification", async () => {
+    mockMutateSuccess("readNotifications", "ReadNotificationsResponse", {
+      notifications: mockNotifications,
+    });
+
+    await markNotificationsAsRead(["n1", "n2", "n3"]);
+
+    const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
+    expect(validateOperation("mutation", callArg)).toEqual([]);
+    expect(jsonToGraphQLQuery({ mutation: callArg })).toContain(
+      "... on AddedToGameNotification {",
+    );
+  });
 
   it("returns success with notifications on mark as read", async () => {
     mockMutateSuccess("readNotifications", "ReadNotificationsResponse", {
