@@ -75,7 +75,7 @@ describe("AddedToGameNotification", () => {
     expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22, 2026");
   });
 
-  it("shows a timed game's day in the formatter's zone (the server's for now, the viewer's later)", () => {
+  it("shows a timed game's day in the formatter's zone", () => {
     renderItem(
       {
         addedToGame: {
