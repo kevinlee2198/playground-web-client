@@ -170,8 +170,8 @@ function makeGameWithFewParticipants(): GameDetail {
 }
 
 function individualSides(
-  metadata: ParticipantMetadata,
-  metadataB: ParticipantMetadata = metadata,
+  metadataA: ParticipantMetadata,
+  metadataB: ParticipantMetadata = metadataA,
 ): GameDetail["participants"] {
   return {
     edges: [
@@ -181,7 +181,7 @@ function individualSides(
           __typename: "IndividualParticipant",
           id: 20,
           participant: null,
-          metadata,
+          metadata: metadataA,
         },
       },
       {
