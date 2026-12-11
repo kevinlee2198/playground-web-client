@@ -54,18 +54,9 @@ vi.mock("@/components/game/sport-badge", () => ({
 }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
-import {
-  GameOrigin,
-  GameRole,
-  GameStatus,
-  GameVisibility,
-  SportFormat,
-  SportType,
-  StatEntryMode,
-} from "@/lib/constants";
+import { GameOrigin, GameStatus } from "@/lib/constants";
 import type { GameDetail, GameRecording } from "@/lib/types/game";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
-import { plannedGameFields } from "../../helpers/planned-game-fields";
+import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
 const recording: GameRecording = {
   recordedAt: "2026-11-23T02:00:00Z",
@@ -85,81 +76,9 @@ const loggedDateOnly: Partial<GameDetail> = {
   startDate: "2026-11-21T11:00:00Z",
 };
 
-function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
-  return {
-    id: 1,
-    description: null,
-    startDate: "2026-03-10T19:00:00Z",
-    endDate: "2026-03-10T21:00:00Z",
-    sportType: SportType.BASKETBALL,
-    metadata: {
-      __typename: "BasketballGameMetadata",
-      basketballFormat: SportFormat.FIVE_ON_FIVE,
-      periods: 4,
-    },
-    gameStatus: GameStatus.COMPLETE,
-    viewerGameRole: GameRole.OWNER,
-    viewerCan: gameViewerCan(),
-    visibility: GameVisibility.PUBLIC,
-    viewerInvitation: null,
-    statEntryMode: StatEntryMode.OPEN,
-    location: null,
-    participants: {
-      edges: [
-        {
-          cursor: "c1",
-          node: {
-            __typename: "TeamInstance",
-            id: 10,
-            name: "Team Alpha",
-            description: null,
-            roster: [],
-            guests: [],
-            metadata: {
-              __typename: "BasketballParticipantMetadata",
-              score: 45,
-            },
-          },
-        },
-        {
-          cursor: "c2",
-          node: {
-            __typename: "TeamInstance",
-            id: 11,
-            name: "Team Beta",
-            description: null,
-            roster: [],
-            guests: [],
-            metadata: {
-              __typename: "BasketballParticipantMetadata",
-              score: 38,
-            },
-          },
-        },
-      ],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: "c1",
-        endCursor: "c2",
-      },
-    },
-    media: {
-      edges: [],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: null,
-        endCursor: null,
-      },
-    },
-    ...plannedGameFields,
-    ...overrides,
-  };
-}
-
 async function renderHero(overrides: Partial<GameDetail>) {
-  return render(await GameDetailHero({ game: makeGame(overrides), locationText: null }));
+  const game = basketballGameDetail({ gameStatus: GameStatus.COMPLETE, ...overrides });
+  return render(await GameDetailHero({ game, locationText: null }));
 }
 
 function normalized(text: string | null | undefined): string {
