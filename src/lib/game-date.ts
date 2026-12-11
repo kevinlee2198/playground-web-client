@@ -11,7 +11,7 @@ const DATE_ONLY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
   card: { year: "numeric", month: "short", day: "numeric" },
   hero: { weekday: "long", year: "numeric", month: "short", day: "numeric" },
   short: { month: "short", day: "numeric" },
-  notification: { month: "short", day: "numeric" },
+  notification: { year: "numeric", month: "short", day: "numeric" },
 };
 
 const TIMED_OPTIONS: Record<Exclude<GameDateStyle, "short">, DateTimeFormatOptions> = {

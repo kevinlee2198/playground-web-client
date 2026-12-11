@@ -44,7 +44,7 @@ describe("game-date", () => {
         card: "Nov 22, 2026",
         hero: "Sunday, Nov 22, 2026",
         short: "Nov 22",
-        notification: "Nov 22",
+        notification: "Nov 22, 2026",
       });
       for (const text of Object.values(formatted)) {
         expect(text).not.toMatch(/\d:\d\d/);
@@ -59,7 +59,7 @@ describe("game-date", () => {
       card: "Nov 22, 2026, 11:00 PM",
       hero: "Sunday, Nov 22, 2026, 11:00 PM CST",
       short: "Nov 22 · 11:00 PM",
-      notification: "Nov 22",
+      notification: "Nov 22, 2026",
     });
   });
 });

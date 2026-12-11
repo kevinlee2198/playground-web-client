@@ -65,14 +65,14 @@ describe("AddedToGameNotification", () => {
     expect(screen.getByText("Added to a Game")).toBeInTheDocument();
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/game/42");
-    expect(link).toHaveTextContent("Alice added you to a Tennis game on Nov 22");
+    expect(link).toHaveTextContent("Alice added you to a Tennis game on Nov 22, 2026");
     expect(screen.getByText("Alice").tagName).toBe("STRONG");
   });
 
   it("shows a date-only game's calendar day in every zone", () => {
     renderItem({}, "Pacific/Pago_Pago");
 
-    expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22");
+    expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22, 2026");
   });
 
   it("shows a timed game's day in the formatter's zone (the server's for now, the viewer's later)", () => {
@@ -88,7 +88,7 @@ describe("AddedToGameNotification", () => {
       "America/Chicago",
     );
 
-    expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22");
+    expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22, 2026");
   });
 
   it("says Someone when the account that added you was deleted, still linking to the game", () => {
