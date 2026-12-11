@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockDateTime } = vi.hoisted(() => ({
   mockDateTime: vi.fn((_date: Date, opts?: Intl.DateTimeFormatOptions) => {
+    if (opts?.weekday) return "Wednesday, Mar 11, 2026";
     if (opts?.year && opts.hour) return "Mar 10, 2026, 07:00 PM";
     if (opts?.year) return "Mar 11, 2026";
     if (opts?.month) return "Mar 10";
@@ -109,6 +110,10 @@ function makeGame(overrides: Partial<GameNode> = {}): GameNode {
 }
 
 describe("GameCard", () => {
+  beforeEach(() => {
+    mockDateTime.mockClear();
+  });
+
   it("renders a completed game with Final status, scores, and winner crown", () => {
     render(<GameCard game={makeGame()} />);
     expect(screen.getByText("Final")).toBeInTheDocument();

@@ -171,6 +171,7 @@ function makeGameWithFewParticipants(): GameDetail {
 
 function individualSides(
   metadata: ParticipantMetadata,
+  metadataB: ParticipantMetadata = metadata,
 ): GameDetail["participants"] {
   return {
     edges: [
@@ -189,7 +190,7 @@ function individualSides(
           __typename: "IndividualParticipant",
           id: 21,
           participant: null,
-          metadata,
+          metadata: metadataB,
         },
       },
     ],
@@ -202,7 +203,22 @@ function individualSides(
   };
 }
 
-function makeTennisGame(tennisBestOf: number, savedSets: number): GameDetail {
+function tennisMetadata(savedSets: number): ParticipantMetadata {
+  return {
+    __typename: "TennisParticipantMetadata",
+    setsWon: 0,
+    sets: Array.from({ length: savedSets }, () => ({
+      gamesWon: 6,
+      tiebreakPoints: null,
+    })),
+  };
+}
+
+function makeTennisGame(
+  tennisBestOf: number,
+  savedSetsA: number,
+  savedSetsB: number = savedSetsA,
+): GameDetail {
   return makeGame({
     sportType: SportType.TENNIS,
     gameStatus: GameStatus.COMPLETE,
@@ -212,14 +228,7 @@ function makeTennisGame(tennisBestOf: number, savedSets: number): GameDetail {
       tennisBestOf,
       tiebreakFinalSet: true,
     },
-    participants: individualSides({
-      __typename: "TennisParticipantMetadata",
-      setsWon: 0,
-      sets: Array.from({ length: savedSets }, () => ({
-        gamesWon: 6,
-        tiebreakPoints: null,
-      })),
-    }),
+    participants: individualSides(tennisMetadata(savedSetsA), tennisMetadata(savedSetsB)),
   });
 }
 
@@ -581,6 +590,18 @@ describe("GameScoreBlock", () => {
     );
   });
 
+  it.each([
+    [2, 5],
+    [5, 2],
+  ])(
+    "bounds the tennis form by the side with more saved sets (%i and %i)",
+    (savedSetsA, savedSetsB) => {
+      expect(
+        openScoreForm(makeTennisGame(3, savedSetsA, savedSetsB), "tennis-score-form"),
+      ).toHaveAttribute("data-best-of", "5");
+    },
+  );
+
   it("keeps a tennis best-of of 5", () => {
     expect(openScoreForm(makeTennisGame(5, 2), "tennis-score-form")).toHaveAttribute(
       "data-best-of",
@@ -598,6 +619,12 @@ describe("GameScoreBlock", () => {
     expect(
       openScoreForm(makePickleballGame(null, 2), "pickleball-score-form"),
     ).toHaveAttribute("data-best-of", "3");
+  });
+
+  it("bounds the pickleball form by five saved games when best-of is 3", () => {
+    expect(
+      openScoreForm(makePickleballGame(3, 5), "pickleball-score-form"),
+    ).toHaveAttribute("data-best-of", "5");
   });
 
   it("bounds the volleyball form by five saved sets when best-of is 3", () => {

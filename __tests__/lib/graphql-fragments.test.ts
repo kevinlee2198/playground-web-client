@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import {
@@ -108,6 +109,17 @@ describe("gameRecordingFields", () => {
         },
       }),
     ).toEqual([]);
+  });
+
+  it.each([
+    ["src/app/[locale]/page.tsx", 1],
+    ["src/app/[locale]/games/page.tsx", 2],
+    ["src/app/[locale]/feed/actions.ts", 1],
+    ["src/app/[locale]/user/[username]/page.tsx", 1],
+    ["src/app/[locale]/game/actions.ts", 1],
+  ])("is spread into the card selections of %s, %i time(s)", (file, expected) => {
+    const source = readFileSync(file, "utf8");
+    expect(source.match(/\.\.\.gameRecordingFields\b/g)?.length ?? 0).toBe(expected);
   });
 });
 

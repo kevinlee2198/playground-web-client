@@ -172,6 +172,14 @@ describe("GameDetailHero on a recorded game", () => {
     expect(normalized(row.querySelector("time")?.textContent)).toBe(
       "Tuesday, Mar 10, 2026, 7:00 PM UTC",
     );
+    expect(row.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-03-10T19:00:00Z",
+    );
+    expect(row.querySelector("svg.lucide-calendar")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(row.textContent).not.toContain("Played");
     expect(normalized(screen.getByTestId("formatted-date").textContent)).toBe(
       "Tuesday, Mar 10, 2026, 7:00 PM UTC",

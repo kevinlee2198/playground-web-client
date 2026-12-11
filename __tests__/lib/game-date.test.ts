@@ -54,11 +54,11 @@ describe("game-date", () => {
 
   it("formats a timed game in the formatter's zone, with the hero naming the zone", () => {
     expect(
-      formatAll("America/Chicago", { startDate: "2026-11-23T00:30:00Z", startDay: null }),
+      formatAll("America/Chicago", { startDate: "2026-11-23T05:00:00Z", startDay: null }),
     ).toEqual({
-      card: "Nov 22, 2026, 06:30 PM",
-      hero: "Sunday, Nov 22, 2026, 6:30 PM CST",
-      short: "Nov 22 · 06:30 PM",
+      card: "Nov 22, 2026, 11:00 PM",
+      hero: "Sunday, Nov 22, 2026, 11:00 PM CST",
+      short: "Nov 22 · 11:00 PM",
       notification: "Nov 22",
     });
   });

@@ -75,13 +75,13 @@ describe("AddedToGameNotification", () => {
     expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22");
   });
 
-  it("shows a timed game's day in the viewer's zone", () => {
+  it("shows a timed game's day in the formatter's zone (the server's for now, the viewer's later)", () => {
     renderItem(
       {
         addedToGame: {
           id: 42,
           sportType: SportType.TENNIS,
-          startDate: "2026-11-23T03:00:00Z",
+          startDate: "2026-11-23T05:00:00Z",
           startDay: null,
         },
       },
