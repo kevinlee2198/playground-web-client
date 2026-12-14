@@ -18,6 +18,7 @@ import {
   getSportFgClass,
   getSportWashClass,
 } from "@/lib/constants";
+import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import type { ViewerFollowingUsers } from "@/lib/types/feed";
 import type { GameNode } from "@/lib/types/game";
 import { formatDistance } from "@/lib/location-detection";
@@ -55,17 +56,13 @@ export function GameCard({ game, distance }: GameCardProps) {
   const isFinal = !isLive && !isUpcoming;
 
   const startDate = new Date(game.startDate);
-  const formattedDate = format.dateTime(startDate, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   const isRecent = now.getTime() - startDate.getTime() < RECENT_FINAL_MS;
   const metaDate =
-    isFinal && isRecent ? format.relativeTime(startDate, now) : formattedDate;
-  const shortDate = `${format.dateTime(startDate, { month: "short", day: "numeric" })} · ${format.dateTime(startDate, { hour: "2-digit", minute: "2-digit" })}`;
+    isFinal && isRecent && !isDateOnly(game)
+      ? format.relativeTime(startDate, now)
+      : formatGameDate(format, game, "card");
+  const shortDate = formatGameDate(format, game, "short");
+  const dateTimeAttr = gameDateTimeAttr(game);
 
   const participants = game.participants.edges.map((e) => e.node);
   const locationText = game.location ? getLocationText(game.location) : null;
@@ -103,7 +100,7 @@ export function GameCard({ game, distance }: GameCardProps) {
         aria-label={`${statusAriaLabel}, ${shortDate}`}
         className="text-xs font-semibold text-muted-foreground tabular-nums"
       >
-        {shortDate}
+        <time dateTime={dateTimeAttr}>{shortDate}</time>
       </span>
     );
   } else {
@@ -178,7 +175,7 @@ export function GameCard({ game, distance }: GameCardProps) {
             <div className="shrink-0">{statusIndicator}</div>
           </div>
 
-          {isUpcoming || participants.length < 2 ? (
+          {isUpcoming || participants.length < 2 || !game.scoreRecorded ? (
             <p className="font-heading text-lg font-bold text-pretty">
               {headline}
             </p>
@@ -199,7 +196,7 @@ export function GameCard({ game, distance }: GameCardProps) {
             {!isUpcoming ? (
               <TypographyMuted className="flex items-center gap-1">
                 <Calendar className="size-3.5" aria-hidden="true" />
-                {metaDate}
+                <time dateTime={dateTimeAttr}>{metaDate}</time>
               </TypographyMuted>
             ) : null}
             {locationText || distanceText ? (

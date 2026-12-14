@@ -17,6 +17,11 @@ export interface NotificationGame {
   sportType: SportType;
 }
 
+export interface AddedToGameGame extends NotificationGame {
+  startDate: string;
+  startDay: string | null;
+}
+
 export interface NewFollowerNotification extends BaseNotification {
   __typename: "NewFollowerNotification";
   follower: NotificationUser;
@@ -29,7 +34,7 @@ export interface GameStartedNotification extends BaseNotification {
 
 export interface AddedToGameNotification extends BaseNotification {
   __typename: "AddedToGameNotification";
-  addedToGame: NotificationGame | null;
+  addedToGame: AddedToGameGame | null;
   addedBy: NotificationUser | null;
 }
 

@@ -3,6 +3,7 @@
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import {
   gameMetadataFragment,
+  gameRecordingFields,
   participantNodeFragment,
   viewerFollowingUsersFragment,
   viewerInvitationFragment,
@@ -29,6 +30,7 @@ export async function loadFeedGames(
             id: true,
             description: true,
             startDate: true,
+            ...gameRecordingFields,
             endDate: true,
             sportType: true,
             gameStatus: true,

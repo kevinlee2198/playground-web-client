@@ -53,6 +53,8 @@ export function useGameSubscription({
               viewerGameRole: true,
               viewerCan: gameViewerCanFragment,
               visibility: true,
+              scoreRecorded: true,
+              shareToken: true,
               metadata: gameMetadataFragment,
               participants: {
                 __args: { first: 50 },

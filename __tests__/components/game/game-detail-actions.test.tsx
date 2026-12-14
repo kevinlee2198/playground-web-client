@@ -62,6 +62,7 @@ import {
 } from "@/lib/constants";
 import type { GameDetail } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
+import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
   return {
@@ -100,6 +101,7 @@ function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
         endCursor: null,
       },
     },
+    ...plannedGameFields,
     ...overrides,
   };
 }

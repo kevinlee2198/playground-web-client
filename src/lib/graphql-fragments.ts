@@ -170,6 +170,12 @@ export const chatRoomInlineFragments = [
   },
 ];
 
+export const gameRecordingFields = {
+  startDay: true,
+  scoreRecorded: true,
+  shareToken: true,
+};
+
 export const gameMetadataFragment = {
   __typename: true,
   __on: [
@@ -367,6 +373,8 @@ export const notificationInlineFragments = [
       __aliasFor: "game",
       id: true,
       sportType: true,
+      startDate: true,
+      startDay: true,
     },
     addedBy: notificationUserRefFragment,
   },

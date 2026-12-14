@@ -1,12 +1,15 @@
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import { http, HttpResponse } from "msw";
 import {
+  mockGame,
   mockGameDetailResponse,
   mockGameNotFoundResponse,
   mockGameViewerCan,
   mockParticipant,
 } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { extractOperationField } from "../fixtures/graphql-handlers";
+import { mockMeResponse } from "../fixtures/mock-data/me";
 
 test.describe("Game Detail Page", () => {
   test("[CRITICAL] unauthenticated: redirects to / for non-public game", async ({
@@ -369,6 +372,92 @@ test.describe("Game Detail Page", () => {
     ).toBeVisible();
     await expect(
       participantsSection.getByRole("link", { name: "Former player" }),
+    ).toHaveCount(0);
+  });
+
+  test("authenticated: planned tennis game stored without best-of saves an edited score", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    let captured = "";
+    const game = mockGame({
+      sportType: "TENNIS",
+      gameStatus: "COMPLETE",
+      metadata: {
+        __typename: "TennisGameMetadata",
+        tennisFormat: "SINGLES",
+        tennisBestOf: 0,
+        tiebreakFinalSet: true,
+      },
+      participants: buildConnection([
+        mockParticipant({
+          __typename: "IndividualParticipant",
+          id: "p1",
+          participant: {
+            __typename: "User",
+            id: "user-1",
+            displayName: "Alice Example",
+            username: "alice",
+            profilePicture: null,
+          },
+          metadata: {
+            __typename: "TennisParticipantMetadata",
+            setsWon: 2,
+            sets: [
+              { gamesWon: 6, tiebreakPoints: null },
+              { gamesWon: 6, tiebreakPoints: null },
+            ],
+          },
+        }),
+        mockParticipant({
+          __typename: "IndividualParticipant",
+          id: "p2",
+          participant: {
+            __typename: "User",
+            id: "user-2",
+            displayName: "Bob Example",
+            username: "bob",
+            profilePicture: null,
+          },
+          metadata: {
+            __typename: "TennisParticipantMetadata",
+            setsWon: 0,
+            sets: [
+              { gamesWon: 3, tiebreakPoints: null },
+              { gamesWon: 4, tiebreakPoints: null },
+            ],
+          },
+        }),
+      ]),
+    });
+    msw.use(
+      http.post("*/graphql", async ({ request }) => {
+        const body = (await request.json()) as { query: string };
+        const field = extractOperationField(body.query);
+        if (field === "me") return HttpResponse.json(mockMeResponse());
+        if (field === "game") return HttpResponse.json({ data: { game } });
+        if (field === "updateGameParticipants") {
+          captured = body.query;
+          return HttpResponse.json({
+            data: {
+              updateGameParticipants: {
+                __typename: "UpdateGameParticipantsResponse",
+                participants: [],
+              },
+            },
+          });
+        }
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+
+    await authenticatedPage.getByRole("button", { name: "Edit Score" }).click();
+    await authenticatedPage.getByRole("button", { name: "Save Score" }).click();
+
+    await expect.poll(() => captured).toContain("updateGameParticipants");
+    await expect(
+      authenticatedPage.getByText(/Cannot exceed 0 sets/),
     ).toHaveCount(0);
   });
 });
