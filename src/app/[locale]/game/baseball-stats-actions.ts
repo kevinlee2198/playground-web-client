@@ -51,7 +51,7 @@ function buildBattingStatFields(
 
 const BATTING_RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   atBats: true,
   runs: true,
   hits: true,
@@ -190,7 +190,7 @@ function buildPitchingStatFields(
 
 const PITCHING_RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   inningsPitched: true,
   hitsAllowed: true,
   runsAllowed: true,
@@ -319,7 +319,7 @@ function buildFieldingStatFields(
 
 const FIELDING_RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   putouts: true,
   assists: true,
   errors: true,

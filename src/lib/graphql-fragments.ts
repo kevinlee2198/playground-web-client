@@ -11,6 +11,11 @@ export const userRefFragment = {
   profilePicture: profilePictureThumbnailFragment,
 };
 
+export const gameUserFragment = {
+  __typename: true,
+  __on: [{ __typeName: "User", ...userRefFragment }],
+};
+
 export const guestParticipantFragment = {
   __typename: true,
   id: true,
@@ -274,7 +279,7 @@ export const participantNodeFragment = {
       __typeName: "TeamInstance",
       id: true,
       name: true,
-      roster: userRefFragment,
+      roster: gameUserFragment,
       guests: guestParticipantFragment,
       metadata: participantMetadataFragment,
     },
@@ -314,7 +319,7 @@ export const participantDetailNodeFragment = {
       id: true,
       name: true,
       description: true,
-      roster: userRefFragment,
+      roster: gameUserFragment,
       guests: guestParticipantFragment,
       metadata: participantMetadataFragment,
     },

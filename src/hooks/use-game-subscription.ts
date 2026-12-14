@@ -3,10 +3,10 @@
 import { getAccessToken } from "@/components/auth/actions";
 import {
   gameMetadataFragment,
+  gameUserFragment,
   gameViewerCanFragment,
   participantDetailNodeFragment,
   participantMetadataFragment,
-  userRefFragment,
 } from "@/lib/graphql-fragments";
 import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
 import type { GameEvent } from "@/lib/types/game-event";
@@ -88,7 +88,7 @@ export function useGameSubscription({
                   id: true,
                   name: true,
                   description: true,
-                  roster: userRefFragment,
+                  roster: gameUserFragment,
                   guests: { __typename: true, id: true, displayName: true },
                   metadata: participantMetadataFragment,
                 },
@@ -97,7 +97,7 @@ export function useGameSubscription({
                 __typeName: "BasketballStatsSavedEvent",
                 basketballStats: {
                   id: true,
-                  user: userRefFragment,
+                  user: gameUserFragment,
                   points: true,
                   assists: true,
                   totalRebounds: true,

@@ -12,8 +12,8 @@ import {
 } from "@/lib/constants";
 import {
   gameMetadataFragment,
+  gameUserFragment,
   normalizeGameMediaEdges,
-  userRefFragment,
 } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
 import { formatAddress } from "@/lib/location-utils";
@@ -143,7 +143,7 @@ export default async function GameDetailPage({ params }: PageProps) {
           edges: {
             node: {
               id: true,
-              user: userRefFragment,
+              user: gameUserFragment,
               points: true,
               assists: true,
               totalRebounds: true,
@@ -183,7 +183,7 @@ export default async function GameDetailPage({ params }: PageProps) {
           edges: {
             node: {
               id: true,
-              user: userRefFragment,
+              user: gameUserFragment,
               aces: true,
               faults: true,
               doubleFaults: true,
@@ -215,7 +215,7 @@ export default async function GameDetailPage({ params }: PageProps) {
           edges: {
             node: {
               id: true,
-              user: userRefFragment,
+              user: gameUserFragment,
               kills: true,
               attackErrors: true,
               attackAttempts: true,
@@ -245,7 +245,7 @@ export default async function GameDetailPage({ params }: PageProps) {
           edges: {
             node: {
               id: true,
-              user: userRefFragment,
+              user: gameUserFragment,
               aces: true,
               doubleFaults: true,
               firstServesIn: true,
@@ -280,7 +280,7 @@ export default async function GameDetailPage({ params }: PageProps) {
             edges: {
               node: {
                 id: true,
-                user: userRefFragment,
+                user: gameUserFragment,
                 completions: true,
                 passAttempts: true,
                 passingYards: true,
@@ -307,7 +307,7 @@ export default async function GameDetailPage({ params }: PageProps) {
             edges: {
               node: {
                 id: true,
-                user: userRefFragment,
+                user: gameUserFragment,
                 soloTackles: true,
                 assistedTackles: true,
                 sacks: true,
@@ -331,7 +331,7 @@ export default async function GameDetailPage({ params }: PageProps) {
             edges: {
               node: {
                 id: true,
-                user: userRefFragment,
+                user: gameUserFragment,
                 fieldGoalsMade: true,
                 fieldGoalsAttempted: true,
                 longestFieldGoal: true,
@@ -371,7 +371,7 @@ export default async function GameDetailPage({ params }: PageProps) {
             edges: {
               node: {
                 id: true,
-                user: userRefFragment,
+                user: gameUserFragment,
                 atBats: true,
                 runs: true,
                 hits: true,
@@ -396,7 +396,7 @@ export default async function GameDetailPage({ params }: PageProps) {
             edges: {
               node: {
                 id: true,
-                user: userRefFragment,
+                user: gameUserFragment,
                 inningsPitched: true,
                 hitsAllowed: true,
                 runsAllowed: true,
@@ -421,7 +421,7 @@ export default async function GameDetailPage({ params }: PageProps) {
             edges: {
               node: {
                 id: true,
-                user: userRefFragment,
+                user: gameUserFragment,
                 putouts: true,
                 assists: true,
                 errors: true,
