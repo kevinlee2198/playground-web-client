@@ -1,6 +1,8 @@
+import type { GameUser, UserRef } from "@/lib/types/game";
 import type { StatsNode, SaveStatsInput } from "./base";
 
-export interface BaseballBattingStatsNode extends StatsNode {
+export interface BaseballBattingStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   atBats: number | null;
   runs: number | null;
   hits: number | null;
@@ -50,7 +52,8 @@ export interface SaveBaseballBattingStatsData {
   sacrifices?: number | null;
 }
 
-export interface BaseballPitchingStatsNode extends StatsNode {
+export interface BaseballPitchingStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   inningsPitched: number | null;
   hitsAllowed: number | null;
   runsAllowed: number | null;
@@ -100,7 +103,8 @@ export interface SaveBaseballPitchingStatsData {
   creditedSave?: boolean | null;
 }
 
-export interface BaseballFieldingStatsNode extends StatsNode {
+export interface BaseballFieldingStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   putouts: number | null;
   assists: number | null;
   errors: number | null;

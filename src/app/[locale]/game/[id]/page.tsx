@@ -17,7 +17,7 @@ import {
 } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
 import { formatAddress } from "@/lib/location-utils";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetail, GameUser } from "@/lib/types/game";
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
 import type {
   FootballDefensiveStatsNode,
@@ -117,20 +117,28 @@ export default async function GameDetailPage({ params }: PageProps) {
     ? formatAddress(game.location.address)
     : null;
 
-  let initialBasketballStats: { node: BasketballStatsNode }[] = [];
-  let initialPickleballStats: { node: PickleballStatsNode }[] = [];
-  let initialTennisStats: { node: TennisStatsNode }[] = [];
-  let initialFootballOffensiveStats: { node: FootballOffensiveStatsNode }[] =
-    [];
-  let initialFootballDefensiveStats: { node: FootballDefensiveStatsNode }[] =
-    [];
-  let initialFootballSpecialTeamsStats: {
-    node: FootballSpecialTeamsStatsNode;
+  let initialBasketballStats: { node: BasketballStatsNode<GameUser> }[] = [];
+  let initialPickleballStats: { node: PickleballStatsNode<GameUser> }[] = [];
+  let initialTennisStats: { node: TennisStatsNode<GameUser> }[] = [];
+  let initialFootballOffensiveStats: {
+    node: FootballOffensiveStatsNode<GameUser>;
   }[] = [];
-  let initialBaseballBattingStats: { node: BaseballBattingStatsNode }[] = [];
-  let initialBaseballPitchingStats: { node: BaseballPitchingStatsNode }[] = [];
-  let initialBaseballFieldingStats: { node: BaseballFieldingStatsNode }[] = [];
-  let initialVolleyballStats: { node: VolleyballStatsNode }[] = [];
+  let initialFootballDefensiveStats: {
+    node: FootballDefensiveStatsNode<GameUser>;
+  }[] = [];
+  let initialFootballSpecialTeamsStats: {
+    node: FootballSpecialTeamsStatsNode<GameUser>;
+  }[] = [];
+  let initialBaseballBattingStats: {
+    node: BaseballBattingStatsNode<GameUser>;
+  }[] = [];
+  let initialBaseballPitchingStats: {
+    node: BaseballPitchingStatsNode<GameUser>;
+  }[] = [];
+  let initialBaseballFieldingStats: {
+    node: BaseballFieldingStatsNode<GameUser>;
+  }[] = [];
+  let initialVolleyballStats: { node: VolleyballStatsNode<GameUser> }[] = [];
 
   if (session?.user) {
     if (

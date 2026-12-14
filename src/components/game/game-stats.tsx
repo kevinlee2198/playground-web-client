@@ -14,11 +14,13 @@ import { TennisStatsTable } from "@/components/game/tennis-stats-table";
 import { VolleyballStatsTable } from "@/components/game/volleyball-stats-table";
 import { TypographyH4 } from "@/components/ui/typography";
 import { GameStatus, SportType } from "@/lib/constants";
-import type {
-  GameDetail,
-  IndividualParticipantNode,
-  TeamInstanceDetail,
-  UserRef,
+import {
+  isUserRef,
+  type GameDetail,
+  type GameUser,
+  type IndividualParticipantNode,
+  type TeamInstanceDetail,
+  type UserRef,
 } from "@/lib/types/game";
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
 import type { StatsNode } from "@/lib/types/stats/base";
@@ -39,16 +41,16 @@ import { useTranslations } from "next-intl";
 
 interface GameStatsProps {
   game: GameDetail;
-  basketballStats?: { node: BasketballStatsNode }[];
-  pickleballStats?: { node: PickleballStatsNode }[];
-  tennisStats?: { node: TennisStatsNode }[];
-  footballOffensiveStats?: { node: FootballOffensiveStatsNode }[];
-  footballDefensiveStats?: { node: FootballDefensiveStatsNode }[];
-  footballSpecialTeamsStats?: { node: FootballSpecialTeamsStatsNode }[];
-  baseballBattingStats?: { node: BaseballBattingStatsNode }[];
-  baseballPitchingStats?: { node: BaseballPitchingStatsNode }[];
-  baseballFieldingStats?: { node: BaseballFieldingStatsNode }[];
-  volleyballStats?: { node: VolleyballStatsNode }[];
+  basketballStats?: { node: BasketballStatsNode<GameUser> }[];
+  pickleballStats?: { node: PickleballStatsNode<GameUser> }[];
+  tennisStats?: { node: TennisStatsNode<GameUser> }[];
+  footballOffensiveStats?: { node: FootballOffensiveStatsNode<GameUser> }[];
+  footballDefensiveStats?: { node: FootballDefensiveStatsNode<GameUser> }[];
+  footballSpecialTeamsStats?: { node: FootballSpecialTeamsStatsNode<GameUser> }[];
+  baseballBattingStats?: { node: BaseballBattingStatsNode<GameUser> }[];
+  baseballPitchingStats?: { node: BaseballPitchingStatsNode<GameUser> }[];
+  baseballFieldingStats?: { node: BaseballFieldingStatsNode<GameUser> }[];
+  volleyballStats?: { node: VolleyballStatsNode<GameUser> }[];
   currentUserId: number | null;
 }
 
@@ -58,25 +60,27 @@ interface TeamStatsGroup<T extends StatsNode> {
   stats: { node: T }[];
 }
 
-function groupByTeam<T extends StatsNode>(
+function groupByTeam<T extends StatsNode<GameUser>>(
   game: GameDetail,
   allStats: { node: T }[],
   fallbackGroupName: string,
   fallbackTeamName: string,
-): TeamStatsGroup<T>[] {
-  const teams: {
-    name: string;
-    userIds: Set<number>;
-    users: UserRef[];
-  }[] = [];
+): TeamStatsGroup<T & { user: UserRef }>[] {
+  function rowsOf(users: UserRef[]): { node: T & { user: UserRef } }[] {
+    const userIds = new Set(users.map((u) => u.id));
+    return allStats.filter(
+      (edge): edge is { node: T & { user: UserRef } } =>
+        isUserRef(edge.node.user) && userIds.has(edge.node.user.id),
+    );
+  }
 
+  const teams: { name: string; users: UserRef[] }[] = [];
   for (const edge of game.participants.edges) {
     if (edge.node.__typename === "TeamInstance") {
       const team = edge.node as TeamInstanceDetail;
       teams.push({
         name: deriveTeamName(team, fallbackTeamName),
-        userIds: new Set(team.roster.map((u) => u.id)),
-        users: team.roster,
+        users: team.roster.filter(isUserRef),
       });
     }
   }
@@ -87,7 +91,7 @@ function groupByTeam<T extends StatsNode>(
       if (edge.node.__typename === "IndividualParticipant") {
         const participant = (edge.node as IndividualParticipantNode)
           .participant;
-        if (participant?.__typename === "User") {
+        if (isUserRef(participant)) {
           individualUsers.push(participant);
         }
       }
@@ -96,7 +100,7 @@ function groupByTeam<T extends StatsNode>(
       return [{
         teamName: fallbackGroupName,
         users: individualUsers,
-        stats: allStats,
+        stats: rowsOf(individualUsers),
       }];
     }
   }
@@ -104,9 +108,7 @@ function groupByTeam<T extends StatsNode>(
   return teams.map((team) => ({
     teamName: team.name,
     users: team.users,
-    stats: allStats.filter((edge) =>
-      team.userIds.has(edge.node.user.id),
-    ),
+    stats: rowsOf(team.users),
   }));
 }
 
@@ -354,7 +356,7 @@ export function GameStats({
     );
   }
 
-  function getStatsForSport(): { node: StatsNode }[] {
+  function getStatsForSport(): { node: StatsNode<GameUser> }[] {
     if (game.sportType === SportType.PICKLEBALL && pickleballStats) return pickleballStats;
     if (game.sportType === SportType.TENNIS && tennisStats) return tennisStats;
     if (game.sportType === SportType.VOLLEYBALL && volleyballStats) return volleyballStats;
