@@ -181,4 +181,18 @@ describe("getParticipantName", () => {
       "game.participants.formerPlayer",
     );
   });
+
+  it("returns the hidden-player label for a hidden individual side", () => {
+    expect(
+      getParticipantName(
+        {
+          __typename: "IndividualParticipant",
+          id: 1,
+          participant: { __typename: "HiddenUser" },
+          metadata: null,
+        },
+        t,
+      ),
+    ).toBe("game.participants.hiddenPlayer");
+  });
 });

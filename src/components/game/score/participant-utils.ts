@@ -28,7 +28,8 @@ export function getParticipantName(
   if (participant.__typename === "TeamInstance") {
     return deriveTeamName(participant, t("leagues.team.unnamed"));
   }
-  return (
-    participant.participant?.displayName ?? t("game.participants.formerPlayer")
-  );
+  const who = participant.participant;
+  if (who === null) return t("game.participants.formerPlayer");
+  if (who.__typename === "HiddenUser") return t("game.participants.hiddenPlayer");
+  return who.displayName;
 }

@@ -46,7 +46,19 @@ export interface GuestParticipant {
   displayName: string;
 }
 
-export type IndividualParticipantWho = UserRef | GuestParticipant;
+export interface HiddenUser {
+  __typename: "HiddenUser";
+}
+
+export type GameUser = UserRef | HiddenUser;
+
+export type IndividualParticipantWho = UserRef | GuestParticipant | HiddenUser;
+
+export function isUserRef(
+  member: GameUser | IndividualParticipantWho | null,
+): member is UserRef {
+  return member?.__typename === "User";
+}
 
 export interface BaseballGameMetadata {
   __typename: "BaseballGameMetadata";
