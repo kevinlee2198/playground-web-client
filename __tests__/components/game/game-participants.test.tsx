@@ -135,4 +135,12 @@ describe("GameParticipants hidden team member", () => {
     renderParticipants({ addParticipants: true }, [teamWithHidden]);
     expect(screen.getByText("2 members")).toBeTruthy();
   });
+
+  it("lists a team whose only members are hidden instead of showing the empty state", () => {
+    renderParticipants({ join: true }, [
+      { ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }] },
+    ]);
+    expect(screen.getByText("Hidden player")).toBeTruthy();
+    expect(screen.queryByText("game.participants.noMembersYet")).toBeNull();
+  });
 });
