@@ -99,8 +99,8 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
       basketballStats: {
         data: {
           basketballStats: {
-            edges: [alice, bob, carol, hidden].map((u, i) => ({
-              node: statsNode(i + 1, u, { points: 10 + i }),
+            edges: [alice, bob, carol, hidden].map((user, i) => ({
+              node: statsNode(i + 1, user, { points: 10 + i }),
             })),
           },
         },
@@ -149,8 +149,8 @@ test("singles game: a hidden side keeps its remove control and the stats show on
       tennisStats: {
         data: {
           tennisStats: {
-            edges: [alice, carol].map((u, i) => ({
-              node: statsNode(i + 1, u, { aces: 3 }),
+            edges: [alice, carol].map((user, i) => ({
+              node: statsNode(i + 1, user, { aces: 3 }),
             })),
           },
         },
