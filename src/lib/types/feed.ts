@@ -34,6 +34,9 @@ export interface FeedGameNode {
   id: number;
   description: string | null;
   startDate: string;
+  startDay: string | null;
+  scoreRecorded: boolean;
+  shareToken: string | null;
   endDate: string | null;
   sportType: SportType;
   metadata: GameMetadata;

@@ -39,6 +39,8 @@ export function gameLiveReducer(
         viewerGameRole: event.game.viewerGameRole,
         viewerCan: event.game.viewerCan,
         visibility: event.game.visibility,
+        scoreRecorded: event.game.scoreRecorded,
+        shareToken: event.game.shareToken,
         participants: {
           ...state.game.participants,
           edges: event.game.participants.edges,

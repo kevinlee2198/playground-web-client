@@ -1,5 +1,6 @@
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { mockEmptyFeedResponse } from "../fixtures/mock-data/feed";
+import { mockEmptyFeedResponse, mockFeedResponse } from "../fixtures/mock-data/feed";
+import { mockRecentDateOnlyGame } from "../fixtures/mock-data/games";
 
 test.describe("Home / Feed Page", () => {
   test("[CRITICAL] unauthenticated: renders without error", async ({
@@ -50,5 +51,17 @@ test.describe("Home / Feed Page", () => {
       .first();
     await expect(gameLink).toBeVisible();
     await expect(gameLink).toHaveAttribute("href", /\/game\//);
+  });
+
+  test("authenticated: a logged date-only feed card shows its day without relative wording", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const { day, cardDate, game } = mockRecentDateOnlyGame();
+    msw.use(withMeGuard(() => mockFeedResponse([game])));
+    await authenticatedPage.goto("/en");
+    const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
+    await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
+    await expect(card).not.toContainText(/ago|just now/i);
   });
 });

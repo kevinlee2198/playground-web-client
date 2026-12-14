@@ -201,6 +201,11 @@ export enum GameVisibility {
   PRIVATE = "PRIVATE",
 }
 
+export enum GameOrigin {
+  PLANNED = "PLANNED",
+  LOGGED = "LOGGED",
+}
+
 export enum StatEntryMode {
   OPEN = "OPEN",
   SELF_REPORT = "SELF_REPORT",

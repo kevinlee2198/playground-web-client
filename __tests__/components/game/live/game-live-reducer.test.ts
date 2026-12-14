@@ -19,6 +19,7 @@ import {
 } from "@/lib/types/game-event";
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
 import { gameViewerCan } from "../../../helpers/game-viewer-can";
+import { plannedGameFields } from "../../../helpers/planned-game-fields";
 
 const emptyPageInfo = {
   hasPreviousPage: false,
@@ -40,6 +41,7 @@ function makeGameEventGame(overrides: Partial<GameEventGame> = {}): GameEventGam
       basketballFormat: SportFormat.FIVE_ON_FIVE,
       periods: null,
     },
+    ...plannedGameFields,
     ...overrides,
   };
 }
@@ -65,6 +67,7 @@ function makeGameDetail(overrides: Partial<GameDetail> = {}): GameDetail {
     location: null,
     participants: { edges: [], pageInfo: emptyPageInfo },
     media: { edges: [], pageInfo: emptyPageInfo },
+    ...plannedGameFields,
     ...overrides,
   };
 }
@@ -200,6 +203,32 @@ describe("gameLiveReducer", () => {
       expect(
         (team20.node.metadata as { score: number }).score
       ).toBe(12);
+    });
+
+    it("GAME_EVENT merges scoreRecorded and shareToken from the event's game", () => {
+      const initialState = createInitialState(
+        makeGameDetail({ scoreRecorded: false, shareToken: "AbCdEfGhIjKlMnOpQrStUv" }),
+        [],
+      );
+      const edges = [makeTeamParticipant(10, 15), makeTeamParticipant(20, 12)];
+      const event: GameScoreUpdatedEvent = {
+        __typename: "GameScoreUpdatedEvent",
+        occurredAt: "2026-03-16T11:05:00Z",
+        game: makeGameEventGame({
+          scoreRecorded: true,
+          shareToken: null,
+          participants: { edges },
+        }),
+        participant: edges[0].node,
+      };
+
+      const nextState = gameLiveReducer(initialState, {
+        type: "GAME_EVENT",
+        event,
+      });
+
+      expect(nextState.game.scoreRecorded).toBe(true);
+      expect(nextState.game.shareToken).toBeNull();
     });
   });
 

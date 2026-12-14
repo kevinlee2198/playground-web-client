@@ -14,8 +14,25 @@ import { TennisScoreForm } from "@/components/game/scoreboard/tennis-score-form"
 import { VolleyballScoreForm } from "@/components/game/scoreboard/volleyball-score-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus, SportType } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetail, ParticipantMetadata } from "@/lib/types/game";
+
+function editableBestOf(bestOf: number | null, fallback: number, savedSets: number): number {
+  return Math.max(bestOf != null && bestOf >= 1 ? bestOf : fallback, savedSets);
+}
+
+function savedSetCount(metadata: ParticipantMetadata | null): number {
+  switch (metadata?.__typename) {
+    case "TennisParticipantMetadata":
+    case "VolleyballParticipantMetadata":
+      return metadata.sets.length;
+    case "PickleballParticipantMetadata":
+      return metadata.games.length;
+    default:
+      return 0;
+  }
+}
 
 interface GameScoreBlockProps {
   game: GameDetail;
@@ -72,6 +89,10 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const [participantA, participantB] = participants;
   const nameA = getParticipantName(participantA, t);
   const nameB = getParticipantName(participantB, t);
+  const savedSets = Math.max(
+    savedSetCount(participantA.metadata),
+    savedSetCount(participantB.metadata),
+  );
 
   function renderScoreForm(): ReactNode {
     switch (game.sportType) {
@@ -118,11 +139,13 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
             participantB={participantB}
             nameA={nameA}
             nameB={nameB}
-            bestOf={
+            bestOf={editableBestOf(
               game.metadata.__typename === "TennisGameMetadata"
                 ? game.metadata.tennisBestOf
-                : 3
-            }
+                : null,
+              3,
+              savedSets,
+            )}
             onSuccess={handleClose}
             onCancel={handleClose}
           />
@@ -134,12 +157,13 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
             participantB={participantB}
             nameA={nameA}
             nameB={nameB}
-            bestOf={
-              game.metadata.__typename === "PickleballGameMetadata" &&
-              game.metadata.pickleballBestOf != null
+            bestOf={editableBestOf(
+              game.metadata.__typename === "PickleballGameMetadata"
                 ? game.metadata.pickleballBestOf
-                : 3
-            }
+                : null,
+              3,
+              savedSets,
+            )}
             onSuccess={handleClose}
             onCancel={handleClose}
           />
@@ -151,12 +175,13 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
             participantB={participantB}
             nameA={nameA}
             nameB={nameB}
-            bestOf={
-              game.metadata.__typename === "VolleyballGameMetadata" &&
-              game.metadata.volleyballBestOf != null
+            bestOf={editableBestOf(
+              game.metadata.__typename === "VolleyballGameMetadata"
                 ? game.metadata.volleyballBestOf
-                : 5
-            }
+                : null,
+              5,
+              savedSets,
+            )}
             onSuccess={handleClose}
             onCancel={handleClose}
           />
@@ -166,31 +191,45 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     }
   }
 
-  const scoreArea = isEditing ? (
-    <div ref={formContainerRef}>{renderScoreForm()}</div>
-  ) : (
-    <>
-      <GameScore
-        sportType={game.sportType}
-        participants={participants}
-        statusPill={statusPill}
-        size="lg"
-        showWinner={!isLive}
-      />
-      {canEdit && (
-        <Button
-          ref={editButtonRef}
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11"
-          aria-label={t("game.scoreboard.edit")}
-          onClick={() => setIsEditing(true)}
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
-      )}
-    </>
-  );
+  function renderScoreArea(): ReactNode {
+    if (isEditing) {
+      return <div ref={formContainerRef}>{renderScoreForm()}</div>;
+    }
+    if (!game.scoreRecorded) {
+      return (
+        <div className="flex flex-col items-center gap-2 text-center">
+          {statusPill}
+          <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
+            {`${nameA} ${t("profile.games.vs")} ${nameB}`}
+          </TypographyLarge>
+          <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
+        </div>
+      );
+    }
+    return (
+      <>
+        <GameScore
+          sportType={game.sportType}
+          participants={participants}
+          statusPill={statusPill}
+          size="lg"
+          showWinner={!isLive}
+        />
+        {canEdit && (
+          <Button
+            ref={editButtonRef}
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label={t("game.scoreboard.edit")}
+            onClick={() => setIsEditing(true)}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+        )}
+      </>
+    );
+  }
 
   const finalizedBadge = game.gameStatus === GameStatus.FINALIZED && (
     <Badge variant="secondary">
@@ -202,7 +241,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   if (isLive) {
     return (
       <div aria-live="polite" aria-atomic={true}>
-        {scoreArea}
+        {renderScoreArea()}
         {finalizedBadge}
       </div>
     );
@@ -210,7 +249,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
 
   return (
     <>
-      {scoreArea}
+      {renderScoreArea()}
       {finalizedBadge}
     </>
   );

@@ -1,3 +1,4 @@
+import { gameQueryFields } from "@/app/[locale]/game/[id]/load-game";
 import { BackButton } from "@/components/game/back-button";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import { GameDetailHero } from "@/components/game/game-detail-hero";
@@ -10,14 +11,9 @@ import {
   SportType,
 } from "@/lib/constants";
 import {
-  gameMediaFragment,
   gameMetadataFragment,
-  gameViewerCanFragment,
-  locationFragment,
   normalizeGameMediaEdges,
-  participantDetailNodeFragment,
   userRefFragment,
-  viewerInvitationFragment,
 } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
 import { formatAddress } from "@/lib/location-utils";
@@ -76,38 +72,6 @@ export async function generateMetadata({
     title: t("game.detailTitle"),
   };
 }
-
-const gameQueryFields = {
-  id: true,
-  description: true,
-  startDate: true,
-  endDate: true,
-  sportType: true,
-  metadata: gameMetadataFragment,
-  gameStatus: true,
-  viewerGameRole: true,
-  viewerCan: gameViewerCanFragment,
-  visibility: true,
-  statEntryMode: true,
-  viewerInvitation: viewerInvitationFragment,
-  location: locationFragment,
-  participants: {
-    __args: { first: 50 },
-    edges: {
-      cursor: true,
-      node: participantDetailNodeFragment,
-    },
-    pageInfo: { hasNextPage: true, endCursor: true },
-  },
-  media: {
-    __args: { first: 12 },
-    edges: {
-      cursor: true,
-      node: gameMediaFragment,
-    },
-    pageInfo: { hasNextPage: true, endCursor: true },
-  },
-};
 
 export default async function GameDetailPage({ params }: PageProps) {
   const { locale, id } = await params;
