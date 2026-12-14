@@ -8,7 +8,7 @@ import { InvitationActionCard } from "@/components/game/invitation-action-card";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { useGameSubscription } from "@/hooks/use-game-subscription";
 import { isKnownGameEventType } from "@/lib/types/game-event";
-import type { GameDetail, GameUser } from "@/lib/types/game";
+import { isUserRef, type GameDetail, type GameUser } from "@/lib/types/game";
 import {
   getSportParticipationType,
   getFormatFromMetadata,
@@ -182,7 +182,7 @@ export function GameDetailClient({
     state.game.participants.edges.some((edge) => {
       const node = edge.node;
       if (node.__typename === "TeamInstance") {
-        return node.roster.some((u) => u.id === currentUserId);
+        return node.roster.some((u) => isUserRef(u) && u.id === currentUserId);
       }
       if (node.__typename === "IndividualParticipant") {
         return (

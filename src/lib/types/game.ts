@@ -168,7 +168,7 @@ export interface TeamInstanceNode {
   __typename: "TeamInstance";
   id: number;
   name: string | null;
-  roster: UserRef[];
+  roster: GameUser[];
   guests: GuestParticipant[];
   metadata: ParticipantMetadata | null;
 }
@@ -178,7 +178,7 @@ export interface TeamInstanceDetail {
   id: number;
   name: string | null;
   description: string | null;
-  roster: UserRef[];
+  roster: GameUser[];
   guests: GuestParticipant[];
   metadata: ParticipantMetadata | null;
 }
