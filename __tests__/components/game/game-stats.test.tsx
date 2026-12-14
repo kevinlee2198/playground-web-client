@@ -248,10 +248,10 @@ describe("GameStats", () => {
       <GameStats
         game={game}
         basketballStats={[
-          basketballRow(1, user(1, "Alice")),
-          basketballRow(2, user(2, "Bob")),
-          basketballRow(3, user(3, "Carol")),
-          basketballRow(4, hidden),
+          basketballRow(101, user(1, "Alice")),
+          basketballRow(102, user(2, "Bob")),
+          basketballRow(103, user(3, "Carol")),
+          basketballRow(104, hidden),
         ]}
         currentUserId={7}
       />,
