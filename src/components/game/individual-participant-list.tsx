@@ -4,6 +4,7 @@ import {
   addIndividualParticipant,
   removeIndividualParticipant,
 } from "@/app/[locale]/game/participant-actions";
+import { getParticipantName } from "@/components/game/score/participant-utils";
 import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
@@ -12,9 +13,8 @@ import { Link } from "@/i18n/navigation";
 import {
   isUserRef,
   type GameParticipantDetail,
-  type HiddenUser,
+  type GameUser,
   type IndividualParticipantNode,
-  type UserRef,
 } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
@@ -45,11 +45,7 @@ export function IndividualParticipantList({
   const [isPending, startTransition] = useTransition();
 
   const listedParticipants = participants.filter(
-    (
-      p,
-    ): p is IndividualParticipantNode & {
-      participant: UserRef | HiddenUser | null;
-    } =>
+    (p): p is IndividualParticipantNode & { participant: GameUser | null } =>
       p.__typename === "IndividualParticipant" &&
       p.participant?.__typename !== "GuestParticipant",
   );
@@ -135,13 +131,7 @@ export function IndividualParticipantList({
           {listedParticipants.map((participant) => {
             const who = participant.participant;
             const user = isUserRef(who) ? who : null;
-            const name = user
-              ? user.displayName
-              : t(
-                  who
-                    ? "game.participants.hiddenPlayer"
-                    : "game.participants.formerPlayer",
-                );
+            const name = getParticipantName(participant, t);
 
             return (
               <div
@@ -154,11 +144,10 @@ export function IndividualParticipantList({
                     "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
                 )}
               >
-                {user ? (
-                  <UserAvatar user={user} size="lg" loading="lazy" />
-                ) : who ? (
+                {user && <UserAvatar user={user} size="lg" loading="lazy" />}
+                {who?.__typename === "HiddenUser" && (
                   <HiddenUserAvatar size="lg" />
-                ) : null}
+                )}
 
                 <TypographySmall
                   className={cn(
