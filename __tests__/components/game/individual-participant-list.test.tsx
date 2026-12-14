@@ -177,7 +177,7 @@ describe("IndividualParticipantList", () => {
 
   it("shows a hidden side as Hidden player, with a decorative avatar and no profile link", () => {
     const { container } = renderList({
-      participants: [otherParticipant, hiddenSide],
+      participants: [otherParticipant, formerPlayerSide, hiddenSide],
     });
     expect(screen.getByText("Hidden player").closest("a")).toBeNull();
     expect(screen.getAllByRole("link")).toHaveLength(1);

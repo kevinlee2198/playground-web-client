@@ -144,10 +144,11 @@ export function IndividualParticipantList({
                     "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
                 )}
               >
-                {user && <UserAvatar user={user} size="lg" loading="lazy" />}
-                {who?.__typename === "HiddenUser" && (
+                {user ? (
+                  <UserAvatar user={user} size="lg" loading="lazy" />
+                ) : who ? (
                   <HiddenUserAvatar size="lg" />
-                )}
+                ) : null}
 
                 <TypographySmall
                   className={cn(
