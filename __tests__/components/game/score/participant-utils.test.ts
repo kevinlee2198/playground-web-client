@@ -236,7 +236,7 @@ describe("getParticipantName", () => {
         {
           __typename: "IndividualParticipant",
           id: 1,
-          participant: { __typename: "HiddenUser" },
+          participant: hidden,
           metadata: null,
         },
         t,

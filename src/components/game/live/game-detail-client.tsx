@@ -186,7 +186,7 @@ export function GameDetailClient({
       }
       if (node.__typename === "IndividualParticipant") {
         return (
-          node.participant?.__typename === "User" &&
+          isUserRef(node.participant) &&
           node.participant.id === currentUserId
         );
       }
