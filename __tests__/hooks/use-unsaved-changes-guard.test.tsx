@@ -59,16 +59,12 @@ function LinkHarness(props: ComponentProps<"a">) {
   );
 }
 
-function withIntl(ui: ReactNode) {
+function wrapper({ children }: { children: ReactNode }) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      {ui}
+      {children}
     </NextIntlClientProvider>
   );
-}
-
-function wrapper({ children }: { children: ReactNode }) {
-  return withIntl(children);
 }
 
 function renderArmedGuardHook() {
@@ -76,9 +72,9 @@ function renderArmedGuardHook() {
 }
 
 function renderHarness(dirty: boolean) {
-  const view = render(withIntl(<Harness dirty={dirty} />));
+  const view = render(<Harness dirty={dirty} />, { wrapper });
   function setDirty(next: boolean) {
-    view.rerender(withIntl(<Harness dirty={next} />));
+    view.rerender(<Harness dirty={next} />);
   }
   return { ...view, setDirty };
 }
@@ -116,20 +112,20 @@ function nextPopstate() {
   return new Promise<void>((resolve) => window.addEventListener("popstate", () => resolve(), { once: true }));
 }
 
-async function browserBack() {
+async function untilPopstate(move: () => void) {
   const pop = nextPopstate();
   await act(async () => {
-    window.history.back();
+    move();
     await pop;
   });
 }
 
-async function browserForward() {
-  const pop = nextPopstate();
-  await act(async () => {
-    window.history.forward();
-    await pop;
-  });
+function browserBack() {
+  return untilPopstate(() => window.history.back());
+}
+
+function browserForward() {
+  return untilPopstate(() => window.history.forward());
 }
 
 async function browserBackAndOneMorePop() {
@@ -159,7 +155,7 @@ function nameInput() {
   return screen.getByRole("textbox", { name: "Name" });
 }
 
-function strip() {
+function stripMark() {
   window.history.replaceState({ __NA: true, tree: "rewritten" }, "", window.location.href);
 }
 
@@ -192,7 +188,7 @@ function fakeScrollModesPerEntry() {
   return { entryModes, entryKey };
 }
 
-function settle() {
+function waitForAnyFurtherBack() {
   return new Promise((resolve) => setTimeout(resolve, 100));
 }
 
@@ -270,14 +266,14 @@ describe("links, chrome and reload", () => {
     ["a click with the alt key", { href: "/en/games" }, { altKey: true }],
     ["a middle click", { href: "/en/games" }, { button: 1 }],
   ])("does not intercept %s", (_label, props, init) => {
-    render(withIntl(<LinkHarness {...props} />));
+    render(<LinkHarness {...props} />, { wrapper });
 
     expect(clickLink("Target", init)).toBe(false);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("does not intercept a link click that an earlier listener already prevented", () => {
-    render(withIntl(<LinkHarness href="/en/games" />));
+    render(<LinkHarness href="/en/games" />, { wrapper });
     const preventEarlier = (event: MouseEvent) => event.preventDefault();
     window.addEventListener("click", preventEarlier, true);
 
@@ -323,7 +319,7 @@ describe("links, chrome and reload", () => {
     fireEvent.click(discard);
 
     await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextMacrotask();
     expect(go).toHaveBeenCalledTimes(1);
     await expectDialogGone();
   });
@@ -689,7 +685,7 @@ describe("Next rewrites the marked entry", () => {
     renderHarness(true);
     fireEvent.input(nameInput(), { target: { value: "a" } });
     const length = window.history.length;
-    strip();
+    stripMark();
 
     fireEvent.input(nameInput(), { target: { value: "ab" } });
 
@@ -709,7 +705,7 @@ describe("Next rewrites the marked entry", () => {
   it("with the mark stripped and no input since, release still pops once", async () => {
     renderHarness(true);
     fireEvent.click(nameInput());
-    strip();
+    stripMark();
     const back = vi.spyOn(window.history, "back");
 
     const pop = nextPopstate();
@@ -725,7 +721,7 @@ describe("Next rewrites the marked entry", () => {
   it("with the mark stripped, Back while armed still asks", async () => {
     renderHarness(true);
     fireEvent.click(nameInput());
-    strip();
+    stripMark();
 
     await browserBack();
 
@@ -735,7 +731,7 @@ describe("Next rewrites the marked entry", () => {
   it("Forward onto a stripped entry closes the Back dialog and does not bounce", async () => {
     renderHarness(true);
     fireEvent.click(nameInput());
-    strip();
+    stripMark();
     await browserBack();
     await findDialog();
     const back = vi.spyOn(window.history, "back");
@@ -753,11 +749,7 @@ describe("Next rewrites the marked entry", () => {
   it("after the skip link, Discard from Back walks past same-path entries to the page before", async () => {
     renderHarness(true);
     fireEvent.click(nameInput());
-    const skipped = nextPopstate();
-    await act(async () => {
-      screen.getByRole("link", { name: "Skip" }).click();
-      await skipped;
-    });
+    await untilPopstate(() => screen.getByRole("link", { name: "Skip" }).click());
     expect(window.location.hash).toBe("#main-content");
     const length = window.history.length;
 
@@ -770,7 +762,7 @@ describe("Next rewrites the marked entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
 
     await waitFor(() => expect(window.location.pathname).toBe("/en/before"));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitForAnyFurtherBack();
     expect(window.location.pathname).toBe("/en/before");
     expect(back).toHaveBeenCalledTimes(3);
   });
@@ -790,7 +782,6 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
 
     expect(back).not.toHaveBeenCalled();
     await expectDialogGone();
-    back.mockRestore();
     await browserBack();
     await findDialog();
   });
@@ -820,7 +811,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
     const back = vi.spyOn(window.history, "back");
 
     fireEvent.click(screen.getByRole("button", { name: "Release", hidden: true }));
-    await settle();
+    await waitForAnyFurtherBack();
 
     expect(back).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/en/game");
@@ -836,7 +827,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
 
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     await waitFor(() => expect(back).toHaveBeenCalledTimes(10));
-    await settle();
+    await waitForAnyFurtherBack();
 
     expect(back).toHaveBeenCalledTimes(10);
     expect(window.location.pathname).toBe("/en/game");
@@ -854,7 +845,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
     const landed = nextPopstate();
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     await landed;
-    await settle();
+    await waitForAnyFurtherBack();
 
     expect(window.location.pathname).toBe("/en/game");
     expect(window.location.search).toBe("?step=1");
@@ -873,7 +864,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
     const back = vi.spyOn(window.history, "back");
 
     await browserForward();
-    await settle();
+    await waitForAnyFurtherBack();
 
     expect(back).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/en/game");
