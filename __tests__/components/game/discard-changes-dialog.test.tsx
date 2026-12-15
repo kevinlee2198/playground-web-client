@@ -20,12 +20,6 @@ function renderDialog() {
   return { onKeepEditing, onDiscard };
 }
 
-async function findKeepEditingWithFocus() {
-  const keepEditing = await screen.findByRole("button", { name: "Keep Editing" });
-  await waitFor(() => expect(keepEditing).toHaveFocus());
-  return keepEditing;
-}
-
 describe("DiscardChangesDialog", () => {
   it("is an alert dialog named by its title and described by its text", async () => {
     renderDialog();
@@ -60,7 +54,8 @@ describe("DiscardChangesDialog", () => {
 
   it("Escape calls onKeepEditing only", async () => {
     const { onKeepEditing, onDiscard } = renderDialog();
-    const keepEditing = await findKeepEditingWithFocus();
+    const keepEditing = await screen.findByRole("button", { name: "Keep Editing" });
+    await waitFor(() => expect(keepEditing).toHaveFocus());
 
     fireEvent.keyDown(keepEditing, { key: "Escape" });
 
