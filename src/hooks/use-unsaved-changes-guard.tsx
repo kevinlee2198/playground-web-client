@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 
 const GUARD_BROWSER_BACK = true;
 const RELEASE_TIMEOUT_MS = 1000;
+const DISCARD_WALK_LIMIT = 10;
 const DOC_TOKEN = `${Date.now()}-${Math.random()}`;
 
 type PendingLeave =
@@ -29,6 +30,11 @@ export interface UnsavedChangesGuard {
 
 function guardToken(state: unknown): unknown {
   return typeof state === "object" && state !== null ? (state as { __pgGuard?: unknown }).__pgGuard : undefined;
+}
+
+function pathOf(href: string): string {
+  const url = new URL(href);
+  return `${url.pathname}${url.search}`;
 }
 
 function linkPath(event: MouseEvent, locale: string): string | null {
@@ -53,8 +59,11 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
   const [pending, setPending] = useState<PendingLeave | null>(null);
   const pendingRef = useRef<PendingLeave | null>(null);
   const releasedRef = useRef(false);
+  const releasingRef = useRef<Promise<void> | null>(null);
   const onGuardEntryRef = useRef(false);
   const guardHrefRef = useRef<string | null>(null);
+  const discardWalkRef = useRef(0);
+  const discardPathRef = useRef("");
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const leavingRef = useRef(false);
   const armed = dirty && !released;
@@ -66,8 +75,10 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
 
   const ask = useCallback(
     (leave: PendingLeave) => {
-      const active = document.activeElement;
-      returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      if (pendingRef.current === null) {
+        const active = document.activeElement;
+        returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+      }
       leavingRef.current = false;
       showDialog(leave);
     },
@@ -80,18 +91,26 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
   }, []);
 
   const pushGuardEntry = useCallback(() => {
-    if (!GUARD_BROWSER_BACK || releasedRef.current || onGuardEntryRef.current) return;
-    const href = window.location.href;
-    window.history.pushState({ ...window.history.state, __NA: true, __pgGuard: DOC_TOKEN }, "", href);
+    if (!GUARD_BROWSER_BACK || releasedRef.current || guardToken(window.history.state) === DOC_TOKEN) return;
+    const state = { ...window.history.state, __NA: true, __pgGuard: DOC_TOKEN };
+    if (onGuardEntryRef.current) {
+      window.history.replaceState(state, "", window.location.href);
+    } else {
+      window.history.scrollRestoration = "manual";
+      window.history.pushState(state, "", window.location.href);
+      window.history.scrollRestoration = "auto";
+    }
     onGuardEntryRef.current = true;
-    guardHrefRef.current = href;
+    guardHrefRef.current = window.location.href;
   }, []);
 
   const release = useCallback((): Promise<void> => {
+    if (releasingRef.current) return releasingRef.current;
     disarm();
-    return onGuardEntryRef.current
+    const popped = onGuardEntryRef.current
       ? new Promise<void>((resolve) => {
           const done = () => {
+            window.history.scrollRestoration = "auto";
             window.removeEventListener("popstate", done);
             window.clearTimeout(timer);
             resolve();
@@ -101,6 +120,8 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
           window.history.back();
         })
       : Promise.resolve();
+    releasingRef.current = popped;
+    return popped;
   }, [disarm]);
 
   const confirmNavigation = useCallback(
@@ -112,6 +133,7 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
   );
 
   useEffect(() => {
+    window.history.scrollRestoration = "auto";
     if (guardToken(window.history.state) !== DOC_TOKEN) return;
     onGuardEntryRef.current = true;
     guardHrefRef.current = window.location.href;
@@ -119,22 +141,46 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
 
   useEffect(() => {
     if (!GUARD_BROWSER_BACK) return;
+    function returnToGuardEntry() {
+      onGuardEntryRef.current = true;
+      if (pendingRef.current?.kind === "back") showDialog(null);
+    }
     function onPopState(event: PopStateEvent) {
-      if (releasedRef.current) return;
       const here = window.location.href;
-      if (guardToken(event.state) === DOC_TOKEN) {
-        guardHrefRef.current = here;
-        onGuardEntryRef.current = true;
+      if (discardWalkRef.current > 0) {
+        if (pathOf(here) === discardPathRef.current && discardWalkRef.current < DISCARD_WALK_LIMIT) {
+          discardWalkRef.current += 1;
+          window.history.back();
+        } else {
+          discardWalkRef.current = 0;
+        }
         return;
       }
-      if (here !== guardHrefRef.current) return;
+      if (releasedRef.current) return;
+      if (guardToken(event.state) === DOC_TOKEN) {
+        guardHrefRef.current = here;
+        returnToGuardEntry();
+        return;
+      }
+      if (here !== guardHrefRef.current) {
+        onGuardEntryRef.current = false;
+        return;
+      }
+      if (!onGuardEntryRef.current) {
+        returnToGuardEntry();
+        return;
+      }
       onGuardEntryRef.current = false;
-      if (armed) ask({ kind: "back" });
-      else window.history.back();
+      if (armed) {
+        ask({ kind: "back" });
+      } else {
+        window.history.scrollRestoration = "auto";
+        window.history.back();
+      }
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [armed, ask]);
+  }, [armed, ask, showDialog]);
 
   useEffect(() => {
     if (!armed) return;
@@ -145,6 +191,7 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
       ask({ kind: "link", path });
     }
     function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (releasedRef.current) return;
       event.preventDefault();
     }
     document.addEventListener("click", onClick, true);
@@ -169,6 +216,9 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
     showDialog(null);
     if (leave.kind === "back") {
       disarm();
+      discardPathRef.current = pathOf(window.location.href);
+      discardWalkRef.current = 1;
+      window.history.scrollRestoration = "auto";
       window.history.back();
       return;
     }
