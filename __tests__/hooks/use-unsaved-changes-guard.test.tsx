@@ -163,18 +163,21 @@ function strip() {
   window.history.replaceState({ __NA: true, tree: "rewritten" }, "", window.location.href);
 }
 
-function recordScrollModes(modes: ScrollRestoration[]) {
-  Object.defineProperty(window.history, "scrollRestoration", {
-    configurable: true,
-    get: () => modes.at(-1) ?? "auto",
-    set: (mode: ScrollRestoration) => {
-      modes.push(mode);
-    },
-  });
+function fakeScrollRestoration(get: () => ScrollRestoration, set: (mode: ScrollRestoration) => void) {
+  Object.defineProperty(window.history, "scrollRestoration", { configurable: true, get, set });
 }
 
-function removeScrollModes() {
+function removeFakeScrollRestoration() {
   Reflect.deleteProperty(window.history, "scrollRestoration");
+}
+
+function recordScrollModes(modes: ScrollRestoration[]) {
+  fakeScrollRestoration(
+    () => modes.at(-1) ?? "auto",
+    (mode) => {
+      modes.push(mode);
+    },
+  );
 }
 
 beforeEach(() => {
@@ -708,7 +711,6 @@ describe("Next rewrites the marked entry", () => {
 
     expect(back).not.toHaveBeenCalled();
     await expectDialogGone();
-    back.mockRestore();
     await browserBack();
     await findDialog();
   });
@@ -773,14 +775,14 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
 
   it("release takes the reload prompt away at once, before React re-renders", () => {
     const { result } = renderArmedGuardHook();
-    let prevented = true;
+    let armed = true;
 
     act(() => {
       void result.current.release();
-      prevented = isArmed();
+      armed = isArmed();
     });
 
-    expect(prevented).toBe(false);
+    expect(armed).toBe(false);
   });
 
   it("a second release while the first is in flight returns the same promise and goes back once", async () => {
@@ -826,7 +828,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
 
       expect(modes).toEqual(["auto", "manual", "auto", "auto"]);
     } finally {
-      removeScrollModes();
+      removeFakeScrollRestoration();
     }
   });
 
@@ -839,7 +841,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
 
       expect(modes.at(-1)).toBe("auto");
     } finally {
-      removeScrollModes();
+      removeFakeScrollRestoration();
     }
   });
 
@@ -849,13 +851,12 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
   ])("the guard's own Back leaves the own entry auto ($name)", async ({ dirty }) => {
     const entryModes = new Map<string, ScrollRestoration>();
     const entryKey = () => `${window.location.href} ${JSON.stringify(window.history.state)}`;
-    Object.defineProperty(window.history, "scrollRestoration", {
-      configurable: true,
-      get: () => entryModes.get(entryKey()) ?? "auto",
-      set: (mode: ScrollRestoration) => {
+    fakeScrollRestoration(
+      () => entryModes.get(entryKey()) ?? "auto",
+      (mode) => {
         entryModes.set(entryKey(), mode);
       },
-    });
+    );
 
     try {
       const ownEntry = entryKey();
@@ -876,7 +877,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
       expect(window.location.pathname).toBe("/en/before");
       expect(entryModes.get(ownEntry)).toBe("auto");
     } finally {
-      removeScrollModes();
+      removeFakeScrollRestoration();
     }
   });
 });
