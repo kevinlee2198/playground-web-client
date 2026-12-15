@@ -41,7 +41,7 @@ function buildStatFields(
 
 const RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   kills: true,
   attackErrors: true,
   attackAttempts: true,

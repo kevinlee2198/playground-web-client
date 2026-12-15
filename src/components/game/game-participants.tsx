@@ -15,7 +15,7 @@ import {
   getFormatFromMetadata,
   ParticipationType,
 } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import { isUserRef, type GameDetail } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -47,7 +47,7 @@ export function GameParticipants({
     game.participants.edges.some(
       (edge) =>
         edge.node.__typename === "TeamInstance" &&
-        edge.node.roster.some((u) => u.id === currentUserId),
+        edge.node.roster.some((u) => isUserRef(u) && u.id === currentUserId),
     );
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;

@@ -4,15 +4,17 @@ import {
   addIndividualParticipant,
   removeIndividualParticipant,
 } from "@/app/[locale]/game/participant-actions";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { getParticipantName } from "@/components/game/score/participant-utils";
+import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type {
-  GameParticipantDetail,
-  IndividualParticipantNode,
-  UserRef,
+import {
+  isUserRef,
+  type GameParticipantDetail,
+  type GameUser,
+  type IndividualParticipantNode,
 } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
@@ -43,13 +45,13 @@ export function IndividualParticipantList({
   const [isPending, startTransition] = useTransition();
 
   const listedParticipants = participants.filter(
-    (p): p is IndividualParticipantNode & { participant: UserRef | null } =>
+    (p): p is IndividualParticipantNode & { participant: GameUser | null } =>
       p.__typename === "IndividualParticipant" &&
       p.participant?.__typename !== "GuestParticipant",
   );
 
   const currentUserParticipant = listedParticipants.find(
-    (p) => p.participant?.id === currentUserId,
+    (p) => isUserRef(p.participant) && p.participant.id === currentUserId,
   );
 
   const showJoinButton =
@@ -127,9 +129,9 @@ export function IndividualParticipantList({
           )}
         >
           {listedParticipants.map((participant) => {
-            const user = participant.participant;
-            const name =
-              user?.displayName ?? t("game.participants.formerPlayer");
+            const who = participant.participant;
+            const user = isUserRef(who) ? who : null;
+            const name = getParticipantName(participant, t);
 
             return (
               <div
@@ -142,7 +144,11 @@ export function IndividualParticipantList({
                     "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
                 )}
               >
-                {user && <UserAvatar user={user} size="lg" loading="lazy" />}
+                {user ? (
+                  <UserAvatar user={user} size="lg" loading="lazy" />
+                ) : who ? (
+                  <HiddenUserAvatar size="lg" />
+                ) : null}
 
                 <TypographySmall
                   className={cn(

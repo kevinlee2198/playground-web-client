@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -9,6 +9,7 @@ vi.mock("next-intl", () => ({
       "game.participants.removeMember": "Remove member",
       "game.participants.noParticipants": "No participants",
       "game.participants.formerPlayer": "Former player",
+      "game.participants.hiddenPlayer": "Hidden player",
     };
     return map[key] ?? key;
   },
@@ -29,6 +30,7 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
+import { removeIndividualParticipant } from "@/app/[locale]/game/participant-actions";
 import { IndividualParticipantList } from "@/components/game/individual-participant-list";
 import type { GameParticipantDetail } from "@/lib/types/game";
 
@@ -57,6 +59,13 @@ const formerPlayerSide: GameParticipantDetail = {
   __typename: "IndividualParticipant",
   id: 13,
   participant: null,
+  metadata: null,
+};
+
+const hiddenSide: GameParticipantDetail = {
+  __typename: "IndividualParticipant",
+  id: 14,
+  participant: { __typename: "HiddenUser" },
   metadata: null,
 };
 
@@ -159,6 +168,38 @@ describe("IndividualParticipantList", () => {
   it("never treats a former-player side as the viewer", () => {
     renderList({
       participants: [formerPlayerSide],
+      canJoin: true,
+      canLeave: true,
+    });
+    expect(screen.queryByText("Leave Game")).toBeNull();
+    expect(screen.getByText("Join Game")).toBeTruthy();
+  });
+
+  it("shows a hidden side as Hidden player, with a decorative avatar and no profile link", () => {
+    const { container } = renderList({
+      participants: [otherParticipant, formerPlayerSide, hiddenSide],
+    });
+    expect(screen.getByText("Hidden player").closest("a")).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(
+      container.querySelectorAll('[data-slot="avatar"][aria-hidden="true"] svg'),
+    ).toHaveLength(1);
+  });
+
+  it("names the hidden player in the remove button label and removes that side", async () => {
+    renderList({
+      participants: [otherParticipant, hiddenSide],
+      canManageParticipants: true,
+    });
+    fireEvent.click(screen.getByLabelText("Remove member Hidden player"));
+    await waitFor(() =>
+      expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: 14 }),
+    );
+  });
+
+  it("never treats a hidden side as the viewer", () => {
+    renderList({
+      participants: [hiddenSide],
       canJoin: true,
       canLeave: true,
     });

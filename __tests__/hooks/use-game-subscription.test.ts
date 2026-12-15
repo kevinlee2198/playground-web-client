@@ -137,6 +137,22 @@ describe("useGameSubscription", () => {
     expect(validateDocument(payload.query)).toEqual([]);
   });
 
+  it("selects every roster and the stats row's user through ... on User", () => {
+    renderHook(() =>
+      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+    );
+    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
+    const rosters = payload.query.split("roster { ").slice(1);
+    expect(rosters).toHaveLength(4);
+    for (const roster of rosters) {
+      expect(roster).toMatch(/^__typename \.\.\. on User \{ /);
+    }
+    expect(payload.query).toContain(
+      "basketballStats { id user { __typename ... on User { __typename id displayName username",
+    );
+    expect(validateDocument(payload.query)).toEqual([]);
+  });
+
   it("calls onEvent when a valid event is received after throttle delay", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();

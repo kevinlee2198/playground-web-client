@@ -1,7 +1,8 @@
-import type {
-  GameParticipant,
-  TeamInstanceDetail,
-  TeamInstanceNode,
+import {
+  isUserRef,
+  type GameParticipant,
+  type TeamInstanceDetail,
+  type TeamInstanceNode,
 } from "@/lib/types/game";
 
 export function deriveTeamName(
@@ -10,15 +11,18 @@ export function deriveTeamName(
 ): string {
   if (team.name) return team.name;
 
+  const visibleRoster = team.roster.filter(isUserRef);
   const memberNames = [
-    ...team.roster.map((u) => u.displayName),
+    ...visibleRoster.map((u) => u.displayName),
     ...team.guests.map((g) => g.displayName),
   ].filter((n) => n.trim().length > 0);
+  const hiddenCount = team.roster.length - visibleRoster.length;
 
   if (memberNames.length === 0) return fallback;
-  if (memberNames.length === 1) return memberNames[0];
-  if (memberNames.length === 2) return `${memberNames[0]} & ${memberNames[1]}`;
-  return `${memberNames[0]}, ${memberNames[1]} +${memberNames.length - 2}`;
+  if (hiddenCount === 0 && memberNames.length === 2) return `${memberNames[0]} & ${memberNames[1]}`;
+  const shown = memberNames.slice(0, 2);
+  const overflow = memberNames.length - shown.length + hiddenCount;
+  return overflow === 0 ? shown[0] : `${shown.join(", ")} +${overflow}`;
 }
 
 export function getParticipantName(
@@ -28,7 +32,8 @@ export function getParticipantName(
   if (participant.__typename === "TeamInstance") {
     return deriveTeamName(participant, t("leagues.team.unnamed"));
   }
-  return (
-    participant.participant?.displayName ?? t("game.participants.formerPlayer")
-  );
+  const who = participant.participant;
+  if (who === null) return t("game.participants.formerPlayer");
+  if (who.__typename === "HiddenUser") return t("game.participants.hiddenPlayer");
+  return who.displayName;
 }

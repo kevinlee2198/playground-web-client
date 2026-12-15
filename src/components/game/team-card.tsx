@@ -27,13 +27,13 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
 import { Link } from "@/i18n/navigation";
 import { GameStatus } from "@/lib/constants";
-import type { TeamInstanceDetail, UserRef } from "@/lib/types/game";
+import { isUserRef, type TeamInstanceDetail, type UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 
 const BORDER_COLORS = [
   "border-l-primary",
@@ -70,7 +70,7 @@ export function TeamCard({
   const [userToRemove, setUserToRemove] = useState<UserRef | null>(null);
 
   const isUserOnTeam =
-    team.roster.some((u) => u.id === currentUserId);
+    team.roster.some((u) => isUserRef(u) && u.id === currentUserId);
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
@@ -201,16 +201,20 @@ export function TeamCard({
         <div className="px-4 pb-4">
           {team.roster.length > 0 ? (
             <div className="divide-y divide-border">
-              {team.roster.map((user) => (
-                <RosterRow
-                  key={user.id}
-                  user={user}
-                  isCurrentUser={user.id === currentUserId}
-                  isEditor={canManageParticipants}
-                  isPending={isPending}
-                  onRemove={() => setUserToRemove(user)}
-                />
-              ))}
+              {team.roster.map((member, index) =>
+                isUserRef(member) ? (
+                  <RosterRow
+                    key={member.id}
+                    user={member}
+                    isCurrentUser={member.id === currentUserId}
+                    isEditor={canManageParticipants}
+                    isPending={isPending}
+                    onRemove={() => setUserToRemove(member)}
+                  />
+                ) : (
+                  <HiddenRosterRow key={`HiddenUser:${index}`} />
+                ),
+              )}
             </div>
           ) : (
             <div className="py-8 flex flex-col items-center gap-3">
@@ -333,6 +337,19 @@ export function TeamCard({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function HiddenRosterRow() {
+  const t = useTranslations();
+
+  return (
+    <div className="flex items-center gap-3 py-2.5 px-1">
+      <HiddenUserAvatar size="default" />
+      <TypographyMuted as="span" className="truncate">
+        {t("game.participants.hiddenPlayer")}
+      </TypographyMuted>
+    </div>
   );
 }
 

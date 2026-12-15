@@ -1,6 +1,8 @@
+import type { GameUser, UserRef } from "@/lib/types/game";
 import type { StatsNode, SaveStatsInput } from "./base";
 
-export interface FootballOffensiveStatsNode extends StatsNode {
+export interface FootballOffensiveStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   completions: number | null;
   passAttempts: number | null;
   passingYards: number | null;
@@ -58,7 +60,8 @@ export interface SaveFootballOffensiveStatsData {
   receivingTouchdowns?: number | null;
 }
 
-export interface FootballDefensiveStatsNode extends StatsNode {
+export interface FootballDefensiveStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   soloTackles: number | null;
   assistedTackles: number | null;
   sacks: number | null;
@@ -107,7 +110,8 @@ export interface SaveFootballDefensiveStatsData {
   safeties?: number | null;
 }
 
-export interface FootballSpecialTeamsStatsNode extends StatsNode {
+export interface FootballSpecialTeamsStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   fieldGoalsMade: number | null;
   fieldGoalsAttempted: number | null;
   longestFieldGoal: number | null;

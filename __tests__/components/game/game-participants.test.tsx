@@ -3,14 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => {
+  useTranslations: () => (key: string, values?: Record<string, unknown>) => {
     const map: Record<string, string> = {
       "game.participants.title": "Participants",
       "game.participants.addTeam": "Add Team",
       "game.participants.noParticipants": "No participants",
       "game.participants.leaveTeam": "Leave Team",
+      "game.participants.hiddenPlayer": "Hidden player",
+      "game.participants.currentUser": "You",
+      "game.participants.removeMember": "Remove member",
     };
-    return map[key] ?? key;
+    return key === "game.participants.memberCount"
+      ? `${values?.count} members`
+      : (map[key] ?? key);
   },
 }));
 
@@ -63,6 +68,11 @@ const myTeam: TeamInstanceDetail = {
   metadata: null,
 };
 
+const teamWithHidden: TeamInstanceDetail = {
+  ...myTeam,
+  roster: [...myTeam.roster, { __typename: "HiddenUser" }],
+};
+
 function renderParticipants(
   viewerCan: Partial<GameViewerCan>,
   teams: TeamInstanceDetail[] = [],
@@ -102,5 +112,35 @@ describe("GameParticipants Leave team", () => {
   it('shows "Leave team" when viewerCan.leave is true', () => {
     renderParticipants({ leave: true }, [myTeam]);
     expect(screen.getByRole("button", { name: "Leave Team" })).toBeTruthy();
+  });
+});
+
+describe("GameParticipants hidden team member", () => {
+  it("shows a hidden team member as Hidden player, without a link, a You badge or a remove control", () => {
+    renderParticipants({ addParticipants: true }, [teamWithHidden]);
+    const hiddenName = screen.getByText("Hidden player");
+    expect(hiddenName.closest("a")).toBeNull();
+    expect(screen.getAllByText("You")).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Remove member" }),
+    ).toHaveLength(1);
+    expect(
+      hiddenName.parentElement?.querySelector(
+        '[data-slot="avatar"][aria-hidden="true"]',
+      ),
+    ).not.toBeNull();
+  });
+
+  it("counts a hidden member in the team size", () => {
+    renderParticipants({ addParticipants: true }, [teamWithHidden]);
+    expect(screen.getByText("2 members")).toBeTruthy();
+  });
+
+  it("lists a team whose only members are hidden instead of showing the empty state", () => {
+    renderParticipants({ join: true }, [
+      { ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }] },
+    ]);
+    expect(screen.getByText("Hidden player")).toBeTruthy();
+    expect(screen.queryByText("game.participants.noMembersYet")).toBeNull();
   });
 });

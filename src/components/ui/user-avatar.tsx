@@ -4,6 +4,7 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import type { UserRef } from "@/lib/types/game";
+import { UserRound } from "lucide-react";
 
 interface UserAvatarProps {
   user: UserRef;
@@ -37,6 +38,18 @@ export function UserAvatar({
         <AvatarImage src={thumbnailUrl} alt="" loading={loading} />
       ) : null}
       <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
+export function HiddenUserAvatar({
+  size = "default",
+}: Pick<UserAvatarProps, "size">) {
+  return (
+    <Avatar size={size} aria-hidden="true">
+      <AvatarFallback>
+        <UserRound className="size-4" />
+      </AvatarFallback>
     </Avatar>
   );
 }

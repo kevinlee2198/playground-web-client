@@ -1,6 +1,8 @@
+import type { GameUser, UserRef } from "@/lib/types/game";
 import type { StatsNode, SaveStatsInput } from "./base";
 
-export interface BasketballStatsNode extends StatsNode {
+export interface BasketballStatsNode<U extends GameUser = UserRef>
+  extends StatsNode<U> {
   points: number | null;
   assists: number | null;
   totalRebounds: number | null;
