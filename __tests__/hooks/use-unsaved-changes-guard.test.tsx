@@ -17,20 +17,25 @@ function Harness({ dirty }: { dirty: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const guard = useUnsavedChangesGuard({ dirty, formRef });
   return (
-    <main>
-      <h1 tabIndex={-1}>Create Game</h1>
-      <form ref={formRef}>
-        <input aria-label="Name" />
-      </form>
-      <a href={gamesHref}>Games</a>
-      <button type="button" onClick={() => guard.confirmNavigation(go)}>
-        Navigate
-      </button>
-      <button type="button" onClick={() => void guard.release()}>
-        Release
-      </button>
-      {guard.dialog}
-    </main>
+    <>
+      <header>
+        <h1>Playground</h1>
+      </header>
+      <main>
+        <h1 tabIndex={-1}>Create Game</h1>
+        <form ref={formRef}>
+          <input aria-label="Name" />
+        </form>
+        <a href={gamesHref}>Games</a>
+        <button type="button" onClick={() => guard.confirmNavigation(go)}>
+          Navigate
+        </button>
+        <button type="button" onClick={() => void guard.release()}>
+          Release
+        </button>
+        {guard.dialog}
+      </main>
+    </>
   );
 }
 
@@ -154,17 +159,33 @@ describe("links, chrome and reload", () => {
     ["a hash-only link", { href: "#main-content" }, undefined],
     ["a link to the same page", { href: "/en/game" }, undefined],
     ["a link to the same page with a hash", { href: "/en/game#top" }, undefined],
-    ["a link to another origin", { href: "https://example.com/x" }, undefined],
+    ["a link to another origin", { href: "https://example.com/en/games" }, undefined],
     ["a link outside the locale", { href: "/api/health" }, undefined],
     ["a link opening a new tab", { href: "/en/games", target: "_blank" }, undefined],
     ["a download link", { href: "/en/games", download: "" }, undefined],
     ["a click with the meta key", { href: "/en/games" }, { metaKey: true }],
+    ["a click with the ctrl key", { href: "/en/games" }, { ctrlKey: true }],
+    ["a click with the shift key", { href: "/en/games" }, { shiftKey: true }],
+    ["a click with the alt key", { href: "/en/games" }, { altKey: true }],
     ["a middle click", { href: "/en/games" }, { button: 1 }],
   ])("does not intercept %s", (_label, props, init) => {
     render(withIntl(<LinkHarness {...props} />));
 
     expect(clickLink("Target", init)).toBe(false);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("does not intercept a link click that an earlier listener already prevented", () => {
+    render(withIntl(<LinkHarness href="/en/games" />));
+    const preventEarlier = (event: MouseEvent) => event.preventDefault();
+    window.addEventListener("click", preventEarlier, true);
+
+    try {
+      clickLink("Target");
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    } finally {
+      window.removeEventListener("click", preventEarlier, true);
+    }
   });
 
   it("asks before confirmNavigation from the shared registry, and Discard calls go once", async () => {
@@ -191,6 +212,21 @@ describe("links, chrome and reload", () => {
     await expectDialogGone();
   });
 
+  it("Discard pressed twice leaves only once", async () => {
+    renderHarness(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Navigate" }));
+    await findDialog();
+    const discard = screen.getByRole("button", { name: "Discard" });
+    fireEvent.click(discard);
+    fireEvent.click(discard);
+
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(go).toHaveBeenCalledTimes(1);
+    await expectDialogGone();
+  });
+
   it("Keep Editing returns focus to the opener; Discard leaves it alone", async () => {
     renderHarness(true);
     const heading = screen.getByRole("heading", { name: "Create Game" });
@@ -199,6 +235,7 @@ describe("links, chrome and reload", () => {
     navigate.focus();
     fireEvent.click(navigate);
     await findDialog();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Keep Editing" })).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
     await waitFor(() => expect(navigate).toHaveFocus());
 
