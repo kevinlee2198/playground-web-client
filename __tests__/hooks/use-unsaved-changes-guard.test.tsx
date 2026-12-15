@@ -180,6 +180,22 @@ function recordScrollModes(modes: ScrollRestoration[]) {
   );
 }
 
+function fakeScrollModesPerEntry() {
+  const entryModes = new Map<string, ScrollRestoration>();
+  const entryKey = () => `${window.location.href} ${JSON.stringify(window.history.state)}`;
+  fakeScrollRestoration(
+    () => entryModes.get(entryKey()) ?? "auto",
+    (mode) => {
+      entryModes.set(entryKey(), mode);
+    },
+  );
+  return { entryModes, entryKey };
+}
+
+function settle() {
+  return new Promise((resolve) => setTimeout(resolve, 100));
+}
+
 beforeEach(() => {
   push.mockReset();
   go.mockReset();
@@ -372,6 +388,20 @@ describe("browser Back", () => {
     expect(window.location.pathname).toBe("/en/game");
   });
 
+  it("after the first input, later input, change and click write nothing to history", () => {
+    renderHarness(true);
+    fireEvent.input(nameInput());
+    const pushState = vi.spyOn(window.history, "pushState");
+    const replaceState = vi.spyOn(window.history, "replaceState");
+
+    fireEvent.input(nameInput());
+    fireEvent.change(nameInput(), { target: { value: "a" } });
+    fireEvent.click(nameInput());
+
+    expect(pushState).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
   it("Back while armed asks; Keep Editing pushes the marked entry again and focuses the H1", async () => {
     renderHarness(true);
     const heading = screen.getByRole("heading", { name: "Create Game" });
@@ -387,6 +417,11 @@ describe("browser Back", () => {
     await expectDialogGone();
     expect(typeof window.history.state.__pgGuard).toBe("string");
     await waitFor(() => expect(heading).toHaveFocus());
+
+    await browserBack();
+
+    await findDialog();
+    expect(window.location.pathname).toBe("/en/game");
   });
 
   it("Discard after Back goes back once more, to the page before the form, and pushes nothing", async () => {
@@ -755,6 +790,93 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
 
     expect(back).not.toHaveBeenCalled();
     await expectDialogGone();
+    back.mockRestore();
+    await browserBack();
+    await findDialog();
+  });
+
+  it("remounted dirty on the own entry, Forward, then Back asks", async () => {
+    const first = renderHarness(false);
+    fireEvent.click(nameInput());
+    first.unmount();
+    await browserBack();
+    renderHarness(true);
+    const back = vi.spyOn(window.history, "back");
+
+    await browserForward();
+    await nextMacrotask();
+    await nextMacrotask();
+
+    expect(back).not.toHaveBeenCalled();
+    await browserBack();
+    await findDialog();
+  });
+
+  it("release with the Back dialog open does not go back", async () => {
+    renderHarness(true);
+    fireEvent.input(nameInput());
+    await browserBack();
+    await findDialog();
+    const back = vi.spyOn(window.history, "back");
+
+    fireEvent.click(screen.getByRole("button", { name: "Release", hidden: true }));
+    await settle();
+
+    expect(back).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/en/game");
+  });
+
+  it("Discard from Back stops at ten back() calls in all, its own and nine walk steps, while same-path entries go on", async () => {
+    for (let i = 0; i < 11; i += 1) window.history.pushState({ __NA: true, tree: "game" }, "", "/en/game");
+    renderHarness(true);
+    fireEvent.input(nameInput());
+    await browserBack();
+    await findDialog();
+    const back = vi.spyOn(window.history, "back");
+
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(10));
+    await settle();
+
+    expect(back).toHaveBeenCalledTimes(10);
+    expect(window.location.pathname).toBe("/en/game");
+  });
+
+  it("Discard's walk stops at the form's path with another search", async () => {
+    window.history.pushState({ __NA: true }, "", "/en/game?step=1");
+    window.history.pushState({ __NA: true, tree: "game" }, "", "/en/game");
+    renderHarness(true);
+    fireEvent.input(nameInput());
+    await browserBack();
+    await findDialog();
+    const back = vi.spyOn(window.history, "back");
+
+    const landed = nextPopstate();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await landed;
+    await settle();
+
+    expect(window.location.pathname).toBe("/en/game");
+    expect(window.location.search).toBe("?step=1");
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("after Discard's walk ends, a Forward back onto the form is not taken as a walk step", async () => {
+    renderHarness(true);
+    fireEvent.input(nameInput());
+    await browserBack();
+    await findDialog();
+    const landed = nextPopstate();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await landed;
+    expect(window.location.pathname).toBe("/en/before");
+    const back = vi.spyOn(window.history, "back");
+
+    await browserForward();
+    await settle();
+
+    expect(back).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/en/game");
   });
 
   it("Back while a link dialog is open keeps the first return-focus target", async () => {
@@ -832,6 +954,26 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
     }
   });
 
+  it("release leaves the form's own entry auto", async () => {
+    const { entryModes, entryKey } = fakeScrollModesPerEntry();
+
+    try {
+      const ownEntry = entryKey();
+      renderHarness(true);
+      fireEvent.input(nameInput());
+      expect(entryModes.get(ownEntry)).toBe("manual");
+
+      const pop = nextPopstate();
+      fireEvent.click(screen.getByRole("button", { name: "Release" }));
+      await pop;
+
+      expect(entryKey()).toBe(ownEntry);
+      expect(entryModes.get(ownEntry)).toBe("auto");
+    } finally {
+      removeFakeScrollRestoration();
+    }
+  });
+
   it("mounting on an entry left manual sets it back to auto", () => {
     const modes: ScrollRestoration[] = ["manual"];
     recordScrollModes(modes);
@@ -849,14 +991,7 @@ describe("traversals with the dialog open, reload prompt, release and scroll", (
     { name: "armed, Back then Discard", dirty: true },
     { name: "clean, Back passes through", dirty: false },
   ])("the guard's own Back leaves the own entry auto ($name)", async ({ dirty }) => {
-    const entryModes = new Map<string, ScrollRestoration>();
-    const entryKey = () => `${window.location.href} ${JSON.stringify(window.history.state)}`;
-    fakeScrollRestoration(
-      () => entryModes.get(entryKey()) ?? "auto",
-      (mode) => {
-        entryModes.set(entryKey(), mode);
-      },
-    );
+    const { entryModes, entryKey } = fakeScrollModesPerEntry();
 
     try {
       const ownEntry = entryKey();
