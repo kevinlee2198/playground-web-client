@@ -1,10 +1,15 @@
 import type { KnownGameEvent } from "@/lib/types/game-event";
-import type { GameDetail } from "@/lib/types/game";
+import {
+  isUserRef,
+  type GameDetail,
+  type GameUser,
+  type UserRef,
+} from "@/lib/types/game";
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
 
 export interface LiveGameState {
   game: GameDetail;
-  basketballStats: { node: BasketballStatsNode }[];
+  basketballStats: { node: BasketballStatsNode<GameUser> }[];
   isConnected: boolean;
 }
 
@@ -12,11 +17,11 @@ export type LiveGameAction =
   | { type: "GAME_EVENT"; event: KnownGameEvent }
   | { type: "CONNECTION_LOST" }
   | { type: "RECONNECTED" }
-  | { type: "SYNC_FROM_SERVER"; game: GameDetail; basketballStats: { node: BasketballStatsNode }[] };
+  | { type: "SYNC_FROM_SERVER"; game: GameDetail; basketballStats: { node: BasketballStatsNode<GameUser> }[] };
 
 export function createInitialState(
   game: GameDetail,
-  basketballStats: { node: BasketballStatsNode }[]
+  basketballStats: { node: BasketballStatsNode<GameUser> }[]
 ): LiveGameState {
   return {
     game,
@@ -49,19 +54,25 @@ export function gameLiveReducer(
       };
 
       if (event.__typename === "BasketballStatsSavedEvent") {
-        const incomingByUserId = new Map(
-          event.basketballStats.map((bs) => [bs.user.id, bs])
+        const incoming = event.basketballStats.filter(
+          (bs): bs is BasketballStatsNode<GameUser> & { user: UserRef } =>
+            isUserRef(bs.user)
         );
+        const incomingByUserId = new Map(incoming.map((bs) => [bs.user.id, bs]));
 
         const updated = state.basketballStats.map((entry) => {
-          const replacement = incomingByUserId.get(entry.node.user.id);
+          const replacement = isUserRef(entry.node.user)
+            ? incomingByUserId.get(entry.node.user.id)
+            : undefined;
           return replacement ? { node: replacement } : entry;
         });
 
         const existingUserIds = new Set(
-          state.basketballStats.map((entry) => entry.node.user.id)
+          state.basketballStats.flatMap((entry) =>
+            isUserRef(entry.node.user) ? [entry.node.user.id] : []
+          )
         );
-        const appended = event.basketballStats
+        const appended = incoming
           .filter((bs) => !existingUserIds.has(bs.user.id))
           .map((bs) => ({ node: bs }));
 

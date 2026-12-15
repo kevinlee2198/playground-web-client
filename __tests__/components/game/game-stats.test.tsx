@@ -1,14 +1,67 @@
 import { GameStats } from "@/components/game/game-stats";
 import { GameStatus, SportType } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type {
+  GameDetail,
+  GameUser,
+  HiddenUser,
+  UserRef,
+} from "@/lib/types/game";
+import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
+import type { TennisStatsNode } from "@/lib/types/stats/tennis";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+const { StubTable } = vi.hoisted(() => ({
+  StubTable: ({
+    teamName,
+    stats,
+    availableUsers,
+  }: {
+    teamName: string;
+    stats: { node: { user: { displayName?: string } } }[];
+    availableUsers: { displayName?: string }[];
+  }) => (
+    <div
+      data-testid={`table-${teamName}`}
+      data-rows={stats.map((s) => s.node.user.displayName ?? "?").join(",")}
+      data-users={availableUsers.map((u) => u.displayName ?? "?").join(",")}
+    />
+  ),
+}));
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
   useFormatter: () => ({ number: (n: number) => String(n) }),
 }));
+
+vi.mock("@/components/game/tennis-stats-table", () => ({
+  TennisStatsTable: StubTable,
+}));
+
+vi.mock("@/components/game/basketball-stats-table", () => ({
+  BasketballStatsTable: StubTable,
+}));
+
+function user(id: number, displayName: string): UserRef {
+  return {
+    __typename: "User",
+    id,
+    displayName,
+    username: displayName.toLowerCase(),
+    profilePicture: null,
+  };
+}
+
+const hidden: HiddenUser = { __typename: "HiddenUser" };
+
+function tennisRow(id: number, u: GameUser) {
+  return { node: { id, user: u } } as { node: TennisStatsNode<GameUser> };
+}
+
+function basketballRow(id: number, u: GameUser) {
+  return { node: { id, user: u } } as { node: BasketballStatsNode<GameUser> };
+}
 
 describe("GameStats", () => {
   it.each(["SCHEDULED", "CANCELLED"])("renders nothing for %s", (status) => {
@@ -106,5 +159,107 @@ describe("GameStats", () => {
     expect(
       screen.getByRole("button", { name: /game\.stats\.title/ }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps only the rows of a singles game's User sides", () => {
+    const game = {
+      id: 1,
+      sportType: SportType.TENNIS,
+      gameStatus: GameStatus.COMPLETE,
+      viewerGameRole: null,
+      viewerCan: gameViewerCan({ enterStats: true }),
+      participants: {
+        edges: [
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 10,
+              participant: user(7, "Alice"),
+              metadata: null,
+            },
+          },
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 11,
+              participant: hidden,
+              metadata: null,
+            },
+          },
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: 12,
+              participant: null,
+              metadata: null,
+            },
+          },
+        ],
+      },
+    } as unknown as GameDetail;
+
+    render(
+      <GameStats
+        game={game}
+        tennisStats={[
+          tennisRow(1, user(7, "Alice")),
+          tennisRow(2, user(9, "Carol")),
+          tennisRow(3, hidden),
+        ]}
+        currentUserId={7}
+      />,
+    );
+
+    const table = screen.getByTestId(/^table-/);
+    expect(table).toHaveAttribute("data-rows", "Alice");
+    expect(table).toHaveAttribute("data-users", "Alice");
+  });
+
+  it("groups a team's rows by its User members and leaves hidden members out of the table's users", () => {
+    const game = {
+      id: 1,
+      sportType: SportType.BASKETBALL,
+      gameStatus: GameStatus.COMPLETE,
+      viewerGameRole: null,
+      viewerCan: gameViewerCan({ enterStats: true }),
+      participants: {
+        edges: [
+          {
+            node: {
+              __typename: "TeamInstance",
+              id: 10,
+              name: "Home",
+              roster: [user(1, "Alice"), hidden],
+            },
+          },
+          {
+            node: {
+              __typename: "TeamInstance",
+              id: 11,
+              name: "Away",
+              roster: [user(2, "Bob")],
+            },
+          },
+        ],
+      },
+    } as unknown as GameDetail;
+
+    render(
+      <GameStats
+        game={game}
+        basketballStats={[
+          basketballRow(101, user(1, "Alice")),
+          basketballRow(102, user(2, "Bob")),
+          basketballRow(103, user(3, "Carol")),
+          basketballRow(104, hidden),
+        ]}
+        currentUserId={7}
+      />,
+    );
+
+    const home = screen.getByTestId("table-Home");
+    expect(home).toHaveAttribute("data-rows", "Alice");
+    expect(home).toHaveAttribute("data-users", "Alice");
+    expect(screen.getByTestId("table-Away")).toHaveAttribute("data-rows", "Bob");
   });
 });

@@ -6,10 +6,13 @@ import {
   errorFragment,
   gameMetadataFragment,
   gameRecordingFields,
+  gameUserFragment,
   gameViewerCanFragment,
   invalidInputErrorFragment,
   notificationInlineFragments,
+  participantDetailNodeFragment,
   participantNodeFragment,
+  userRefFragment,
   viewerFollowingUsersFragment,
   viewerInvitationFragment,
 } from "@/lib/graphql-fragments";
@@ -120,6 +123,52 @@ describe("gameRecordingFields", () => {
   ])("is spread into the card selections of %s, %i time(s)", (file, expected) => {
     const source = readFileSync(file, "utf8");
     expect(source.match(/\.\.\.gameRecordingFields\b/g)?.length ?? 0).toBe(expected);
+  });
+});
+
+describe("gameUserFragment", () => {
+  it("selects __typename and the user reference fields under ... on User", () => {
+    expect(gameUserFragment).toEqual({
+      __typename: true,
+      __on: [{ __typeName: "User", ...userRefFragment }],
+    });
+  });
+
+  it("is the roster selection of both participant fragments", () => {
+    for (const f of [participantNodeFragment, participantDetailNodeFragment]) {
+      expect(f.__on).toContainEqual(
+        expect.objectContaining({ __typeName: "TeamInstance", roster: gameUserFragment }),
+      );
+    }
+  });
+
+  it.each([
+    "basketballStats",
+    "pickleballStats",
+    "volleyballStats",
+    "tennisStats",
+    "footballOffensiveStats",
+    "footballDefensiveStats",
+    "footballSpecialTeamsStats",
+    "baseballBattingStats",
+    "baseballPitchingStats",
+    "baseballFieldingStats",
+  ])("validates as the user of a %s row", (root) => {
+    expect(
+      validateOperation("query", {
+        [root]: {
+          __args: { input: { gameIds: [1] }, first: 1 },
+          edges: { node: { id: true, user: gameUserFragment } },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("is the stats user selection of all ten game page queries", () => {
+    const source = readFileSync("src/app/[locale]/game/[id]/page.tsx", "utf8");
+    expect(source.match(/user: gameUserFragment\b/g)?.length).toBe(10);
+    expect(source).not.toContain("userRefFragment");
+    expect(source).not.toMatch(/user: \{/);
   });
 });
 

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate } = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ import {
 } from "@/app/[locale]/game/participant-actions";
 import { revalidatePath } from "next/cache";
 import { mutationErrorShape } from "../../helpers/mutation-error";
+import { validateOperation } from "../../helpers/schema-contract";
 
 function mockMutateSuccess(
   key: string,
@@ -639,5 +641,33 @@ describe("updateParticipantScores", () => {
       errorType: MutationErrorType.UNEXPECTED_ERROR,
       message: "Failed to update scores",
     });
+  });
+});
+
+describe("selections", () => {
+  beforeEach(() => {
+    mockAuthMutate.mockReset();
+    mockAuthMutate.mockResolvedValue({ data: null, errors: [{ message: "stop" }] });
+  });
+
+  afterEach(() => mockAuthMutate.mockReset());
+
+  const roster = "roster { __typename ... on User { id displayName } }";
+
+  it.each([
+    ["addTeamParticipant", () => addTeamParticipant({ gameId: 1, name: "A", userIds: [2] }), roster],
+    ["updateTeamParticipant", () => updateTeamParticipant({ teamInstanceId: 1, name: "B" }), roster],
+    ["joinTeam", () => joinTeam({ teamInstanceId: 1, userId: 2 }), roster],
+    ["leaveTeam", () => leaveTeam({ teamInstanceId: 1, userId: 2 }), roster],
+    [
+      "addIndividualParticipant",
+      () => addIndividualParticipant({ gameId: 1, userId: 2 }),
+      "participant { __typename ... on User { id displayName } ... on GuestParticipant { id displayName } }",
+    ],
+  ])("%s selects its users through inline fragments and validates", async (_name, call, expected) => {
+    await call();
+    const sent = mockAuthMutate.mock.calls[0][0];
+    expect(jsonToGraphQLQuery({ mutation: sent })).toContain(expected);
+    expect(validateOperation("mutation", sent)).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ import { InvitationActionCard } from "@/components/game/invitation-action-card";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { useGameSubscription } from "@/hooks/use-game-subscription";
 import { isKnownGameEventType } from "@/lib/types/game-event";
-import type { GameDetail } from "@/lib/types/game";
+import { isUserRef, type GameDetail, type GameUser } from "@/lib/types/game";
 import {
   getSportParticipationType,
   getFormatFromMetadata,
@@ -52,16 +52,16 @@ export function useGameLiveContext(): LiveGameState | null {
 
 interface GameDetailClientProps {
   game: GameDetail;
-  initialBasketballStats: { node: BasketballStatsNode }[];
-  initialPickleballStats?: { node: PickleballStatsNode }[];
-  initialFootballOffensiveStats?: { node: FootballOffensiveStatsNode }[];
-  initialFootballDefensiveStats?: { node: FootballDefensiveStatsNode }[];
-  initialFootballSpecialTeamsStats?: { node: FootballSpecialTeamsStatsNode }[];
-  initialTennisStats?: { node: TennisStatsNode }[];
-  initialBaseballBattingStats?: { node: BaseballBattingStatsNode }[];
-  initialBaseballPitchingStats?: { node: BaseballPitchingStatsNode }[];
-  initialBaseballFieldingStats?: { node: BaseballFieldingStatsNode }[];
-  initialVolleyballStats?: { node: VolleyballStatsNode }[];
+  initialBasketballStats: { node: BasketballStatsNode<GameUser> }[];
+  initialPickleballStats?: { node: PickleballStatsNode<GameUser> }[];
+  initialFootballOffensiveStats?: { node: FootballOffensiveStatsNode<GameUser> }[];
+  initialFootballDefensiveStats?: { node: FootballDefensiveStatsNode<GameUser> }[];
+  initialFootballSpecialTeamsStats?: { node: FootballSpecialTeamsStatsNode<GameUser> }[];
+  initialTennisStats?: { node: TennisStatsNode<GameUser> }[];
+  initialBaseballBattingStats?: { node: BaseballBattingStatsNode<GameUser> }[];
+  initialBaseballPitchingStats?: { node: BaseballPitchingStatsNode<GameUser> }[];
+  initialBaseballFieldingStats?: { node: BaseballFieldingStatsNode<GameUser> }[];
+  initialVolleyballStats?: { node: VolleyballStatsNode<GameUser> }[];
   currentUserId: number | null;
   children: ReactNode;
 }
@@ -182,11 +182,11 @@ export function GameDetailClient({
     state.game.participants.edges.some((edge) => {
       const node = edge.node;
       if (node.__typename === "TeamInstance") {
-        return node.roster.some((u) => u.id === currentUserId);
+        return node.roster.some((u) => isUserRef(u) && u.id === currentUserId);
       }
       if (node.__typename === "IndividualParticipant") {
         return (
-          node.participant?.__typename === "User" &&
+          isUserRef(node.participant) &&
           node.participant.id === currentUserId
         );
       }

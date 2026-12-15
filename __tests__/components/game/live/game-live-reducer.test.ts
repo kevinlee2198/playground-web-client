@@ -5,7 +5,12 @@ import {
   type LiveGameState,
 } from "@/components/game/live/game-live-reducer";
 import { GameStatus, GameVisibility, SportFormat, SportType, StatEntryMode } from "@/lib/constants";
-import type { GameDetail, GameParticipantDetail, TeamInstanceDetail } from "@/lib/types/game";
+import type {
+  GameDetail,
+  GameParticipantDetail,
+  GameUser,
+  TeamInstanceDetail,
+} from "@/lib/types/game";
 import {
   isKnownGameEventType,
   type BasketballStatsSavedEvent,
@@ -319,16 +324,59 @@ describe("gameLiveReducer", () => {
       });
 
       expect(nextState.basketballStats).toHaveLength(2);
+      expect(nextState.basketballStats.map((e) => e.node.points)).toEqual([20, 15]);
+    });
 
-      const user1Entry = nextState.basketballStats.find(
-        (e) => e.node.user.id === 1
-      )!;
-      const user2Entry = nextState.basketballStats.find(
-        (e) => e.node.user.id === 2
-      )!;
+    it("skips an incoming hidden stats row", () => {
+      const initialState = createInitialState(makeGameDetail(), [
+        { node: makeStats(1, 8) },
+      ]);
+      const hiddenRow: BasketballStatsNode<GameUser> = {
+        ...makeStats(3, 9),
+        user: { __typename: "HiddenUser" },
+      };
 
-      expect(user1Entry.node.points).toBe(20);
-      expect(user2Entry.node.points).toBe(15);
+      const event: BasketballStatsSavedEvent = {
+        __typename: "BasketballStatsSavedEvent",
+        occurredAt: "2026-03-16T11:20:00Z",
+        game: makeGameEventGame(),
+        basketballStats: [makeStats(1, 20), hiddenRow],
+      };
+
+      const nextState = gameLiveReducer(initialState, {
+        type: "GAME_EVENT",
+        event,
+      });
+
+      expect(nextState.basketballStats.map((e) => e.node.points)).toEqual([20]);
+    });
+
+    it("leaves an existing hidden stats row unreplaced and appends visible rows", () => {
+      const existingHidden: BasketballStatsNode<GameUser> = {
+        ...makeStats(4, 4),
+        user: { __typename: "HiddenUser" },
+      };
+      const incomingHidden: BasketballStatsNode<GameUser> = {
+        ...makeStats(5, 9),
+        user: { __typename: "HiddenUser" },
+      };
+      const initialState = createInitialState(makeGameDetail(), [
+        { node: existingHidden },
+      ]);
+
+      const event: BasketballStatsSavedEvent = {
+        __typename: "BasketballStatsSavedEvent",
+        occurredAt: "2026-03-16T11:20:00Z",
+        game: makeGameEventGame(),
+        basketballStats: [incomingHidden, makeStats(1, 20)],
+      };
+
+      const nextState = gameLiveReducer(initialState, {
+        type: "GAME_EVENT",
+        event,
+      });
+
+      expect(nextState.basketballStats.map((e) => e.node.points)).toEqual([4, 20]);
     });
   });
 

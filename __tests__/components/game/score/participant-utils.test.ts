@@ -6,9 +6,12 @@ import {
 import type {
   GameParticipant,
   GuestParticipant,
+  HiddenUser,
   TeamInstanceDetail,
   UserRef,
 } from "@/lib/types/game";
+
+const hidden: HiddenUser = { __typename: "HiddenUser" };
 
 function user(id: number, displayName: string): UserRef {
   return {
@@ -138,6 +141,51 @@ describe("getParticipantName", () => {
     expect(getParticipantName(team, t)).toBe("Alice & Jamie");
   });
 
+  it("counts hidden roster members in the overflow, never by name", () => {
+    const one: GameParticipant = {
+      __typename: "TeamInstance",
+      id: 1,
+      name: null,
+      roster: [user(1, "Ann"), hidden],
+      guests: [],
+      metadata: null,
+    };
+    const two: GameParticipant = {
+      __typename: "TeamInstance",
+      id: 2,
+      name: null,
+      roster: [user(1, "A"), user(2, "B"), hidden],
+      guests: [],
+      metadata: null,
+    };
+    expect(getParticipantName(one, t)).toBe("Ann +1");
+    expect(getParticipantName(two, t)).toBe("A, B +1");
+  });
+
+  it("falls back to the unnamed label when every roster member is hidden", () => {
+    const team: GameParticipant = {
+      __typename: "TeamInstance",
+      id: 1,
+      name: null,
+      roster: [hidden, hidden],
+      guests: [],
+      metadata: null,
+    };
+    expect(getParticipantName(team, t)).toBe("leagues.team.unnamed");
+  });
+
+  it("names guests and counts hidden members", () => {
+    const team: GameParticipant = {
+      __typename: "TeamInstance",
+      id: 1,
+      name: null,
+      roster: [hidden],
+      guests: [guest("g1", "Gus")],
+      metadata: null,
+    };
+    expect(getParticipantName(team, t)).toBe("Gus +1");
+  });
+
   it("falls back to the unnamed-team label when no name, no roster, and no guests", () => {
     const team: GameParticipant = {
       __typename: "TeamInstance",
@@ -180,5 +228,19 @@ describe("getParticipantName", () => {
     expect(getParticipantName(individual, t)).toBe(
       "game.participants.formerPlayer",
     );
+  });
+
+  it("returns the hidden-player label for a hidden individual side", () => {
+    expect(
+      getParticipantName(
+        {
+          __typename: "IndividualParticipant",
+          id: 1,
+          participant: hidden,
+          metadata: null,
+        },
+        t,
+      ),
+    ).toBe("game.participants.hiddenPlayer");
   });
 });

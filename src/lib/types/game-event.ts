@@ -3,6 +3,7 @@ import type { Edge } from "@/lib/graphql-connection";
 import type {
   GameMetadata,
   GameParticipantDetail,
+  GameUser,
   GameViewerCan,
   TeamInstanceDetail,
 } from "@/lib/types/game";
@@ -73,7 +74,7 @@ export interface TeamRosterUpdatedEvent extends GameEventBase {
 
 export interface BasketballStatsSavedEvent extends GameEventBase {
   __typename: "BasketballStatsSavedEvent";
-  basketballStats: BasketballStatsNode[];
+  basketballStats: BasketballStatsNode<GameUser>[];
 }
 
 export type KnownGameEvent =

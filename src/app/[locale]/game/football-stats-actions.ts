@@ -54,7 +54,7 @@ function buildOffensiveStatFields(
 
 const OFFENSIVE_RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   completions: true,
   passAttempts: true,
   passingYards: true,
@@ -195,7 +195,7 @@ function buildDefensiveStatFields(
 
 const DEFENSIVE_RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   soloTackles: true,
   assistedTackles: true,
   sacks: true,
@@ -334,7 +334,7 @@ function buildSpecialTeamsStatFields(
 
 const SPECIAL_TEAMS_RESPONSE_FIELDS = {
   id: true,
-  user: { id: true, displayName: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
   fieldGoalsMade: true,
   fieldGoalsAttempted: true,
   longestFieldGoal: true,
