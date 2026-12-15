@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import { useRef, type ComponentProps, type ReactNode } from "react";
@@ -23,7 +23,12 @@ function Harness({ dirty }: { dirty: boolean }) {
       </header>
       <main>
         <h1 tabIndex={-1}>Create Game</h1>
-        <form ref={formRef}>
+        <form
+          ref={formRef}
+          onInputCapture={guard.onUserInput}
+          onChangeCapture={guard.onUserInput}
+          onClickCapture={guard.onUserInput}
+        >
           <input aria-label="Name" />
         </form>
         <a href={gamesHref}>Games</a>
@@ -61,6 +66,10 @@ function withIntl(ui: ReactNode) {
   );
 }
 
+function wrapper({ children }: { children: ReactNode }) {
+  return withIntl(children);
+}
+
 function renderHarness(dirty: boolean) {
   const view = render(withIntl(<Harness dirty={dirty} />));
   function setDirty(next: boolean) {
@@ -96,6 +105,45 @@ function findDialog() {
 
 async function expectDialogGone() {
   await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+}
+
+function nextPopstate() {
+  return new Promise<void>((resolve) => window.addEventListener("popstate", () => resolve(), { once: true }));
+}
+
+async function browserBack() {
+  const pop = nextPopstate();
+  await act(async () => {
+    window.history.back();
+    await pop;
+  });
+}
+
+async function browserForward() {
+  const pop = nextPopstate();
+  await act(async () => {
+    window.history.forward();
+    await pop;
+  });
+}
+
+async function browserBackAndOneMorePop() {
+  const pop = nextPopstate();
+  let next = Promise.resolve();
+  await act(async () => {
+    window.history.back();
+    await pop;
+    next = nextPopstate();
+  });
+  await next;
+}
+
+function blurActiveElement() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+
+function nameInput() {
+  return screen.getByRole("textbox", { name: "Name" });
 }
 
 beforeEach(() => {
@@ -270,5 +318,203 @@ describe("links, chrome and reload", () => {
     act(() => confirmNavigation(go));
 
     expect(go).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("browser Back", () => {
+  it("pushes nothing on mount and one marked entry on the first input, keeping Next's state", () => {
+    const length = window.history.length;
+    renderHarness(true);
+
+    expect(window.history.length).toBe(length);
+    fireEvent.input(nameInput());
+    fireEvent.input(nameInput());
+
+    expect(window.history.length).toBe(length + 1);
+    expect(window.history.state).toEqual({ __NA: true, tree: "game", __pgGuard: expect.any(String) });
+    expect(window.location.pathname).toBe("/en/game");
+  });
+
+  it("Back while armed asks; Keep Editing pushes the marked entry again and focuses the H1", async () => {
+    renderHarness(true);
+    const heading = screen.getByRole("heading", { name: "Create Game" });
+
+    fireEvent.click(nameInput());
+    blurActiveElement();
+    await browserBack();
+    await findDialog();
+    const keepEditing = screen.getByRole("button", { name: "Keep Editing" });
+    await waitFor(() => expect(keepEditing).toHaveFocus());
+    fireEvent.click(keepEditing);
+
+    await expectDialogGone();
+    expect(typeof window.history.state.__pgGuard).toBe("string");
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("Discard after Back goes back once more, to the page before the form, and pushes nothing", async () => {
+    renderHarness(true);
+    fireEvent.input(nameInput());
+    const pushState = vi.spyOn(window.history, "pushState");
+
+    await browserBack();
+    await findDialog();
+    const pop = nextPopstate();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await pop;
+
+    expect(window.location.pathname).toBe("/en/before");
+    expect(pushState).not.toHaveBeenCalled();
+    expect(isArmed()).toBe(false);
+  });
+
+  it("Back while clean passes through in one press", async () => {
+    renderHarness(false);
+    fireEvent.click(nameInput());
+    const back = vi.spyOn(window.history, "back");
+
+    await browserBackAndOneMorePop();
+
+    expect(window.location.pathname).toBe("/en/before");
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("a clean form that reaches its marked entry by Forward passes Back through in one press", async () => {
+    const first = renderHarness(false);
+    fireEvent.click(nameInput());
+    first.unmount();
+    await browserBack();
+    renderHarness(false);
+    await browserForward();
+    const back = vi.spyOn(window.history, "back");
+
+    await browserBackAndOneMorePop();
+
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(window.location.pathname).toBe("/en/before");
+  });
+
+  it("mounted again on this document's marked entry, Back while armed asks", async () => {
+    const first = renderHarness(false);
+    fireEvent.click(nameInput());
+    first.unmount();
+    renderHarness(true);
+
+    await browserBack();
+
+    await findDialog();
+  });
+
+  it("a mark left by another document is not this form's entry: input pushes a new one", () => {
+    window.history.replaceState({ __NA: true, tree: "game", __pgGuard: "another-document" }, "", "/en/game");
+    renderHarness(true);
+    const length = window.history.length;
+
+    fireEvent.input(nameInput());
+
+    expect(window.history.length).toBe(length + 1);
+    expect(window.history.state.__pgGuard).not.toBe("another-document");
+  });
+
+  it("after a reload, Back onto the entry that carries the old document's mark still asks", async () => {
+    window.history.replaceState({ __NA: true, tree: "game", __pgGuard: "another-document" }, "", "/en/game");
+    renderHarness(true);
+    fireEvent.input(nameInput());
+
+    await browserBack();
+
+    await findDialog();
+  });
+
+  it("release pops the marked entry once and the pop neither asks nor goes back again", async () => {
+    renderHarness(true);
+    fireEvent.click(nameInput());
+    const back = vi.spyOn(window.history, "back");
+
+    const pop = nextPopstate();
+    fireEvent.click(screen.getByRole("button", { name: "Release" }));
+    await pop;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe("/en/game");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("release resolves after 1,000 ms when no popstate arrives", async () => {
+    const { result } = renderHook(() => useUnsavedChangesGuard({ dirty: true, formRef: { current: null } }), {
+      wrapper,
+    });
+    act(() => result.current.onUserInput());
+    vi.useFakeTimers();
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+
+    try {
+      const resolved = vi.fn();
+      act(() => {
+        void result.current.release().then(resolved);
+      });
+      await vi.advanceTimersByTimeAsync(999);
+      expect(resolved).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(resolved).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      back.mockRestore();
+    }
+  });
+
+  it("release resolves at once without going back when no entry was pushed", async () => {
+    const { result } = renderHook(() => useUnsavedChangesGuard({ dirty: true, formRef: { current: null } }), {
+      wrapper,
+    });
+    const back = vi.spyOn(window.history, "back");
+    const resolved = vi.fn();
+
+    await act(async () => {
+      await result.current.release().then(resolved);
+    });
+
+    expect(resolved).toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it("after release, input pushes nothing", () => {
+    renderHarness(true);
+    fireEvent.click(screen.getByRole("button", { name: "Release" }));
+    const length = window.history.length;
+
+    fireEvent.input(nameInput());
+
+    expect(window.history.length).toBe(length);
+  });
+
+  it("Discard after a link with an entry pushed goes back, waits for the pop, then pushes", async () => {
+    const order: string[] = [];
+    const nativeBack = window.history.back.bind(window.history);
+    vi.spyOn(window.history, "back").mockImplementation(() => {
+      order.push("back");
+      nativeBack();
+    });
+    function onPop() {
+      order.push("popstate");
+    }
+    window.addEventListener("popstate", onPop);
+    push.mockImplementation(() => {
+      order.push("push");
+    });
+
+    try {
+      renderHarness(true);
+      fireEvent.input(nameInput());
+      clickLink("Games");
+      await findDialog();
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+
+      await waitFor(() => expect(order).toEqual(["back", "popstate", "push"]));
+    } finally {
+      window.removeEventListener("popstate", onPop);
+    }
   });
 });

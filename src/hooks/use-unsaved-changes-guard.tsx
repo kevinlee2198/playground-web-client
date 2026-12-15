@@ -6,7 +6,14 @@ import { registerNavigationGuard } from "@/lib/navigation-guard";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-type PendingLeave = { kind: "link"; path: string } | { kind: "navigate"; go: () => void };
+const GUARD_BROWSER_BACK = true;
+const RELEASE_TIMEOUT_MS = 1000;
+const DOC_TOKEN = `${Date.now()}-${Math.random()}`;
+
+type PendingLeave =
+  | { kind: "back" }
+  | { kind: "link"; path: string }
+  | { kind: "navigate"; go: () => void };
 
 interface UnsavedChangesGuardOptions {
   dirty: boolean;
@@ -17,6 +24,11 @@ export interface UnsavedChangesGuard {
   dialog: ReactNode;
   release: () => Promise<void>;
   confirmNavigation: (go: () => void) => void;
+  onUserInput: () => void;
+}
+
+function guardToken(state: unknown): unknown {
+  return typeof state === "object" && state !== null ? (state as { __pgGuard?: unknown }).__pgGuard : undefined;
 }
 
 function linkPath(event: MouseEvent, locale: string): string | null {
@@ -41,6 +53,8 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
   const [pending, setPending] = useState<PendingLeave | null>(null);
   const pendingRef = useRef<PendingLeave | null>(null);
   const releasedRef = useRef(false);
+  const onGuardEntryRef = useRef(false);
+  const guardHrefRef = useRef<string | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const leavingRef = useRef(false);
   const armed = dirty && !released;
@@ -65,9 +79,28 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
     setReleased(true);
   }, []);
 
+  const pushGuardEntry = useCallback(() => {
+    if (!GUARD_BROWSER_BACK || releasedRef.current || onGuardEntryRef.current) return;
+    const href = window.location.href;
+    window.history.pushState({ ...window.history.state, __NA: true, __pgGuard: DOC_TOKEN }, "", href);
+    onGuardEntryRef.current = true;
+    guardHrefRef.current = href;
+  }, []);
+
   const release = useCallback((): Promise<void> => {
     disarm();
-    return Promise.resolve();
+    return onGuardEntryRef.current
+      ? new Promise<void>((resolve) => {
+          const done = () => {
+            window.removeEventListener("popstate", done);
+            window.clearTimeout(timer);
+            resolve();
+          };
+          const timer = window.setTimeout(done, RELEASE_TIMEOUT_MS);
+          window.addEventListener("popstate", done);
+          window.history.back();
+        })
+      : Promise.resolve();
   }, [disarm]);
 
   const confirmNavigation = useCallback(
@@ -77,6 +110,31 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
     },
     [armed, ask],
   );
+
+  useEffect(() => {
+    if (guardToken(window.history.state) !== DOC_TOKEN) return;
+    onGuardEntryRef.current = true;
+    guardHrefRef.current = window.location.href;
+  }, []);
+
+  useEffect(() => {
+    if (!GUARD_BROWSER_BACK) return;
+    function onPopState(event: PopStateEvent) {
+      if (releasedRef.current) return;
+      const here = window.location.href;
+      if (guardToken(event.state) === DOC_TOKEN) {
+        guardHrefRef.current = here;
+        onGuardEntryRef.current = true;
+        return;
+      }
+      if (here !== guardHrefRef.current) return;
+      onGuardEntryRef.current = false;
+      if (armed) ask({ kind: "back" });
+      else window.history.back();
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [armed, ask]);
 
   useEffect(() => {
     if (!armed) return;
@@ -100,6 +158,7 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
   }, [armed, ask, locale]);
 
   function keepEditing() {
+    pushGuardEntry();
     showDialog(null);
   }
 
@@ -108,6 +167,11 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
     if (leave === null) return;
     leavingRef.current = true;
     showDialog(null);
+    if (leave.kind === "back") {
+      disarm();
+      window.history.back();
+      return;
+    }
     await release();
     if (leave.kind === "link") router.push(leave.path);
     else leave.go();
@@ -126,5 +190,6 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
     ),
     release,
     confirmNavigation,
+    onUserInput: pushGuardEntry,
   };
 }
