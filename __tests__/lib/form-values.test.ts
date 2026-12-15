@@ -37,4 +37,19 @@ describe("sameFormValues", () => {
   it("keeps false different from undefined", () => {
     expect(sameFormValues({ winByTwo: false }, { winByTwo: undefined })).toBe(false);
   });
+
+  it("compares arrays index by index, so length and order count", () => {
+    expect(sameFormValues([1, 2], [1, 2])).toBe(true);
+    expect(sameFormValues([1], [1, 2])).toBe(false);
+    expect(sameFormValues([1, 2], [1])).toBe(false);
+    expect(sameFormValues([1, 2], [2, 1])).toBe(false);
+  });
+
+  it("compares anything that is not plain data by identity, and never equals an array to an object", () => {
+    const file = new File(["a"], "a.txt");
+    expect(sameFormValues(file, file)).toBe(true);
+    expect(sameFormValues(file, new File(["b"], "b.txt"))).toBe(false);
+    expect(sameFormValues(new Map(), new Map())).toBe(false);
+    expect(sameFormValues([], {})).toBe(false);
+  });
 });
