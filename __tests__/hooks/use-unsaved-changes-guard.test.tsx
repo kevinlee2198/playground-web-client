@@ -70,6 +70,10 @@ function wrapper({ children }: { children: ReactNode }) {
   return withIntl(children);
 }
 
+function renderArmedGuardHook() {
+  return renderHook(() => useUnsavedChangesGuard({ dirty: true, formRef: { current: null } }), { wrapper });
+}
+
 function renderHarness(dirty: boolean) {
   const view = render(withIntl(<Harness dirty={dirty} />));
   function setDirty(next: boolean) {
@@ -153,7 +157,10 @@ beforeEach(() => {
   window.history.pushState({ __NA: true, tree: "game" }, "", "/en/game");
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("links, chrome and reload", () => {
   it("does not arm while clean: beforeunload passes, links pass, confirmNavigation calls go at once", () => {
@@ -443,32 +450,23 @@ describe("browser Back", () => {
   });
 
   it("release resolves after 1,000 ms when no popstate arrives", async () => {
-    const { result } = renderHook(() => useUnsavedChangesGuard({ dirty: true, formRef: { current: null } }), {
-      wrapper,
-    });
+    const { result } = renderArmedGuardHook();
     act(() => result.current.onUserInput());
     vi.useFakeTimers();
-    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+    vi.spyOn(window.history, "back").mockImplementation(() => {});
+    const resolved = vi.fn();
 
-    try {
-      const resolved = vi.fn();
-      act(() => {
-        void result.current.release().then(resolved);
-      });
-      await vi.advanceTimersByTimeAsync(999);
-      expect(resolved).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(1);
-      expect(resolved).toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-      back.mockRestore();
-    }
+    act(() => {
+      void result.current.release().then(resolved);
+    });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(resolved).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(resolved).toHaveBeenCalled();
   });
 
   it("release resolves at once without going back when no entry was pushed", async () => {
-    const { result } = renderHook(() => useUnsavedChangesGuard({ dirty: true, formRef: { current: null } }), {
-      wrapper,
-    });
+    const { result } = renderArmedGuardHook();
     const back = vi.spyOn(window.history, "back");
     const resolved = vi.fn();
 
