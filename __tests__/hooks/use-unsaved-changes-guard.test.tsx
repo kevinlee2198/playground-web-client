@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
-import { useRef, type ComponentProps, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import messages from "../../messages/en.json";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { confirmNavigation } from "@/lib/navigation-guard";
@@ -54,6 +54,32 @@ function LinkHarness(props: ComponentProps<"a">) {
         <input aria-label="Name" />
       </form>
       <a {...props}>Target</a>
+      {guard.dialog}
+    </main>
+  );
+}
+
+function VanishingOpenerHarness() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const guard = useUnsavedChangesGuard({ dirty: true, formRef });
+  const [menuOpen, setMenuOpen] = useState(true);
+  return (
+    <main>
+      <h1 tabIndex={-1}>Create Game</h1>
+      <form ref={formRef}>
+        <input aria-label="Name" />
+      </form>
+      {menuOpen ? (
+        <button
+          type="button"
+          onClick={() => {
+            confirmNavigation(go);
+            setMenuOpen(false);
+          }}
+        >
+          Sign Out
+        </button>
+      ) : null}
       {guard.dialog}
     </main>
   );
@@ -136,7 +162,7 @@ async function browserBackAndOneMorePop() {
     await pop;
     next = nextPopstate();
   });
-  await next;
+  await Promise.race([next, new Promise((resolve) => setTimeout(resolve, 1000))]);
 }
 
 function nextMacrotask() {
@@ -297,6 +323,25 @@ describe("links, chrome and reload", () => {
     await expectDialogGone();
   });
 
+  it("the shared registry's confirmNavigation calls go at once on a clean form and after release", async () => {
+    const { setDirty } = renderHarness(false);
+
+    act(() => confirmNavigation(go));
+
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    setDirty(true);
+    fireEvent.input(nameInput());
+    const pop = nextPopstate();
+    fireEvent.click(screen.getByRole("button", { name: "Release" }));
+    await pop;
+
+    act(() => confirmNavigation(go));
+
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
   it("asks before its own confirmNavigation, and Discard calls go once", async () => {
     renderHarness(true);
 
@@ -346,6 +391,22 @@ describe("links, chrome and reload", () => {
     await expectDialogGone();
     expect(navigate).not.toHaveFocus();
     expect(heading).not.toHaveFocus();
+  });
+
+  it("Keep Editing focuses the H1 when the opener has left the document", async () => {
+    render(<VanishingOpenerHarness />, { wrapper });
+    const heading = screen.getByRole("heading", { name: "Create Game" });
+    const signOut = screen.getByRole("button", { name: "Sign Out" });
+
+    signOut.focus();
+    fireEvent.click(signOut);
+    await findDialog();
+    const keepEditing = screen.getByRole("button", { name: "Keep Editing" });
+    await waitFor(() => expect(keepEditing).toHaveFocus());
+    expect(signOut).not.toBeInTheDocument();
+    fireEvent.click(keepEditing);
+
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 
   it("release disarms: beforeunload passes, links pass and confirmNavigation calls go at once", async () => {
@@ -536,6 +597,33 @@ describe("browser Back", () => {
     expect(window.history.state).toEqual({ __NA: true, __pgGuard: expect.any(String) });
     await browserBack();
     await findDialog();
+  });
+
+  it("a freshly loaded module marks its entry with a different token", async () => {
+    const first = renderArmedGuardHook();
+    act(() => first.result.current.onUserInput());
+    const firstMark = window.history.state.__pgGuard;
+    first.unmount();
+    vi.resetModules();
+    const fresh = await import("@/hooks/use-unsaved-changes-guard");
+    const intl = await import("next-intl");
+    function freshWrapper({ children }: { children: ReactNode }) {
+      return (
+        <intl.NextIntlClientProvider locale="en" messages={messages}>
+          {children}
+        </intl.NextIntlClientProvider>
+      );
+    }
+    const { result } = renderHook(() => fresh.useUnsavedChangesGuard({ dirty: true, formRef: { current: null } }), {
+      wrapper: freshWrapper,
+    });
+    const length = window.history.length;
+
+    act(() => result.current.onUserInput());
+
+    expect(window.history.length).toBe(length + 1);
+    expect(typeof window.history.state.__pgGuard).toBe("string");
+    expect(window.history.state.__pgGuard).not.toBe(firstMark);
   });
 
   it("after a reload, Back onto the entry that carries the old document's mark still asks", async () => {
