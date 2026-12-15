@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
-import { useRef, type ComponentProps } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 import messages from "../../messages/en.json";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { confirmNavigation } from "@/lib/navigation-guard";
@@ -48,18 +48,18 @@ function LinkHarness(props: ComponentProps<"a">) {
   );
 }
 
-function renderHarness(dirty: boolean) {
-  const view = render(
+function withIntl(ui: ReactNode) {
+  return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      <Harness dirty={dirty} />
-    </NextIntlClientProvider>,
+      {ui}
+    </NextIntlClientProvider>
   );
+}
+
+function renderHarness(dirty: boolean) {
+  const view = render(withIntl(<Harness dirty={dirty} />));
   function setDirty(next: boolean) {
-    view.rerender(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <Harness dirty={next} />
-      </NextIntlClientProvider>,
-    );
+    view.rerender(withIntl(<Harness dirty={next} />));
   }
   return { ...view, setDirty };
 }
@@ -161,11 +161,7 @@ describe("links, chrome and reload", () => {
     ["a click with the meta key", { href: "/en/games" }, { metaKey: true }],
     ["a middle click", { href: "/en/games" }, { button: 1 }],
   ])("does not intercept %s", (_label, props, init) => {
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <LinkHarness {...props} />
-      </NextIntlClientProvider>,
-    );
+    render(withIntl(<LinkHarness {...props} />));
 
     expect(clickLink("Target", init)).toBe(false);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
