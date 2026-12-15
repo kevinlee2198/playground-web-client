@@ -142,6 +142,14 @@ async function browserBackAndOneMorePop() {
   await next;
 }
 
+function nextMacrotask() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function popstateListeners(spy: { mock: { calls: unknown[][] } }) {
+  return spy.mock.calls.filter(([type]) => type === "popstate").map(([, listener]) => listener);
+}
+
 function blurActiveElement() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
@@ -393,8 +401,16 @@ describe("browser Back", () => {
     first.unmount();
     await browserBack();
     renderHarness(false);
-    await browserForward();
     const back = vi.spyOn(window.history, "back");
+    await browserForward();
+    await nextMacrotask();
+    await nextMacrotask();
+
+    expect(back).not.toHaveBeenCalled();
+    expect(typeof window.history.state.__pgGuard).toBe("string");
+    const length = window.history.length;
+    fireEvent.input(nameInput());
+    expect(window.history.length).toBe(length);
 
     await browserBackAndOneMorePop();
 
@@ -407,6 +423,38 @@ describe("browser Back", () => {
     fireEvent.click(nameInput());
     first.unmount();
     renderHarness(true);
+    const length = window.history.length;
+
+    fireEvent.input(nameInput());
+    expect(window.history.length).toBe(length);
+    await browserBack();
+
+    await findDialog();
+  });
+
+  it("mounted on this document's marked entry, release pops it once", async () => {
+    const first = renderHarness(false);
+    fireEvent.click(nameInput());
+    first.unmount();
+    renderHarness(true);
+    const back = vi.spyOn(window.history, "back");
+
+    const pop = nextPopstate();
+    fireEvent.click(screen.getByRole("button", { name: "Release" }));
+    expect(back).toHaveBeenCalledTimes(1);
+    await pop;
+    await nextMacrotask();
+
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe("/en/game");
+    expect(window.history.state.__pgGuard).toBeUndefined();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("a form that mounts clean and turns dirty asks on Back", async () => {
+    const { setDirty } = renderHarness(false);
+    fireEvent.input(nameInput());
+    setDirty(true);
 
     await browserBack();
 
@@ -442,7 +490,7 @@ describe("browser Back", () => {
     const pop = nextPopstate();
     fireEvent.click(screen.getByRole("button", { name: "Release" }));
     await pop;
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await nextMacrotask();
 
     expect(back).toHaveBeenCalledTimes(1);
     expect(window.location.pathname).toBe("/en/game");
@@ -463,6 +511,55 @@ describe("browser Back", () => {
     expect(resolved).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(resolved).toHaveBeenCalled();
+  });
+
+  it("release resolves when its pop lands, not on the timer", async () => {
+    const { result } = renderArmedGuardHook();
+    act(() => result.current.onUserInput());
+    const resolved = vi.fn();
+    const pop = nextPopstate();
+
+    act(() => {
+      void result.current.release().then(resolved);
+    });
+    await pop;
+    await nextMacrotask();
+
+    expect(resolved).toHaveBeenCalled();
+  });
+
+  it("release removes its popstate listener once its pop lands", async () => {
+    const { result, unmount } = renderArmedGuardHook();
+    act(() => result.current.onUserInput());
+    const pop = nextPopstate();
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+
+    act(() => {
+      void result.current.release();
+    });
+    await pop;
+    await nextMacrotask();
+    unmount();
+
+    const removed = popstateListeners(remove);
+    expect(popstateListeners(add).filter((listener) => !removed.includes(listener))).toEqual([]);
+  });
+
+  it("release clears its timer once its pop lands", async () => {
+    const { result } = renderArmedGuardHook();
+    act(() => result.current.onUserInput());
+    vi.useFakeTimers();
+    const resolved = vi.fn();
+
+    act(() => {
+      void result.current.release().then(resolved);
+    });
+    await vi.advanceTimersByTimeAsync(5);
+
+    expect(resolved).toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/en/game");
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("release resolves at once without going back when no entry was pushed", async () => {
