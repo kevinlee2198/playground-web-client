@@ -306,6 +306,12 @@
       "confirm": "Delete",
       "cancel": "Cancel"
     },
+    "discard": {
+      "title": "Discard this game?",
+      "description": "What you’ve entered will be lost.",
+      "confirm": "Discard",
+      "cancel": "Keep Editing"
+    },
     "participants": {
       "title": "Participants",
       "noParticipants": "No participants yet",
