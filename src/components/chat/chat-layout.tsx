@@ -1,6 +1,6 @@
 "use client";
 
-import { loadChatRoom, loadChatRooms } from "@/app/[locale]/chat/actions";
+import { loadChatRooms } from "@/app/[locale]/chat/actions";
 import {
   Empty,
   EmptyDescription,
@@ -12,9 +12,7 @@ import { usePathname, useRouter } from "@/i18n/navigation";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import type {
   ChatMessageNode,
-  ChatRoomDetailNode,
   ChatRoomListNode,
-  ChatRoomMemberNode,
   ChatUser,
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
@@ -24,7 +22,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatRoomList } from "./chat-room-list";
 import { ConversationView } from "./conversation-view";
 import { CreateChatRoomDialog } from "./create-chat-room-dialog";
-import { MemberListPanel } from "./member-list-panel";
 
 interface ChatLayoutProps {
   initialRooms: Edge<ChatRoomListNode>[];
@@ -80,13 +77,7 @@ export function ChatLayout({
   const [mobileView, setMobileView] = useState<MobileView>(
     initialRoomId ? "conversation" : "list",
   );
-  const [memberPanelOpen, setMemberPanelOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-
-  const [activeRoom, setActiveRoom] = useState<ChatRoomDetailNode | null>(null);
-  const [activeRoomMembers, setActiveRoomMembers] = useState<
-    Edge<ChatRoomMemberNode>[]
-  >([]);
 
   const [rooms, setRooms] = useState<Edge<ChatRoomListNode>[]>(initialRooms);
   const [roomsPageInfo, setRoomsPageInfo] = useState<PageInfo>(initialPageInfo);
@@ -168,11 +159,7 @@ export function ChatLayout({
             setRooms((prev) => upsertRoom(prev, event.chatRoom));
             setUnreadRoomIds((prev) => new Set(prev).add(roomId));
           } else if (isActiveRoom) {
-            setActiveRoomMembers((prev) => {
-              if (roomId !== selectedRoomIdRef.current) return prev;
-              if (prev.some((e) => e.node.id === event.member.id)) return prev;
-              return [...prev, { cursor: event.member.id, node: event.member }];
-            });
+            dispatchToConversation(event);
           }
           break;
         }
@@ -185,10 +172,7 @@ export function ChatLayout({
               setMobileView("list");
             }
           } else if (isActiveRoom) {
-            setActiveRoomMembers((prev) => {
-              if (roomId !== selectedRoomIdRef.current) return prev;
-              return prev.filter((e) => e.node.user.id !== event.userId);
-            });
+            dispatchToConversation(event);
           }
           break;
         }
@@ -236,7 +220,6 @@ export function ChatLayout({
   const handleRoomSelect = (roomId: string) => {
     setSelectedRoomId(roomId);
     setMobileView("conversation");
-    setMemberPanelOpen(false);
     setUnreadRoomIds((prev) => {
       const next = new Set(prev);
       next.delete(roomId);
@@ -246,7 +229,6 @@ export function ChatLayout({
 
   const handleBack = () => {
     setMobileView("list");
-    setMemberPanelOpen(false);
   };
 
   const handleRoomLastMessageUpdate = useCallback(
@@ -266,29 +248,6 @@ export function ChatLayout({
     setMobileView("conversation");
     setCreateDialogOpen(false);
   };
-
-  const handleToggleMembers = () => {
-    setMemberPanelOpen((prev) => !prev);
-  };
-
-  const handleRoomLoaded = useCallback((room: ChatRoomDetailNode) => {
-    setActiveRoom(room);
-    setActiveRoomMembers(room.members.edges);
-  }, []);
-
-  const refreshActiveRoom = useCallback(async () => {
-    const id = selectedRoomIdRef.current;
-    if (!id) return;
-    const room = await loadChatRoom(id);
-    if (room && id === selectedRoomIdRef.current) handleRoomLoaded(room);
-  }, [handleRoomLoaded]);
-
-  const handleMembersChange = useCallback(
-    (members: Edge<ChatRoomMemberNode>[]) => {
-      setActiveRoomMembers(members);
-    },
-    [],
-  );
 
   return (
     <div className="flex h-full">
@@ -320,9 +279,7 @@ export function ChatLayout({
             roomId={selectedRoomId}
             currentUser={currentUser}
             onBack={handleBack}
-            onToggleMembers={handleToggleMembers}
             onLastMessageUpdate={handleRoomLastMessageUpdate}
-            onRoomLoaded={handleRoomLoaded}
             subscribeToEvents={subscribeToConversationEvents}
             reconnectCounter={reconnectCounter}
           />
@@ -344,25 +301,6 @@ export function ChatLayout({
         onRoomCreated={handleNewRoomCreated}
         currentUserId={currentUser.id}
       />
-
-      {activeRoom && selectedRoomId && (
-        <MemberListPanel
-          open={memberPanelOpen}
-          onOpenChange={setMemberPanelOpen}
-          roomId={selectedRoomId}
-          members={activeRoomMembers}
-          currentUserId={currentUser.id}
-          isDirectMessage={activeRoom.__typename === "DirectMessageChatRoom"}
-          onMembersChange={handleMembersChange}
-          viewerCan={activeRoom.viewerCan}
-          onRoomRefresh={refreshActiveRoom}
-          currentUserRole={
-            activeRoomMembers.find(
-              (edge) => edge.node.user.id === currentUser.id,
-            )?.node.role ?? null
-          }
-        />
-      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import type { MswFixture } from "next/experimental/testmode/playwright/msw";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
@@ -928,6 +928,92 @@ test.describe("Chat Page", () => {
     await expect(
       authenticatedPage.getByPlaceholder("Type a message..."),
     ).toHaveCount(0);
+  });
+
+  test("the members panel shows the picked room when the previous room answers last", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const slowRoomEntry = mockChatRoomListNode({
+      __typename: "GroupChatRoom",
+      id: "room-slow",
+      name: "Slow Group",
+    });
+    const fastRoomEntry = mockChatRoomListNode({
+      __typename: "GroupChatRoom",
+      id: "room-fast",
+      name: "Fast Group",
+    });
+    const fastFriend = { ...CHAT_OTHER_USER, id: 4242, displayName: "Fast Friend" };
+    const slowRoom = mockChatRoomDetail({
+      __typename: "GroupChatRoom",
+      id: "room-slow",
+      name: "Slow Group",
+      members: groupMembers("OWNER", "MEMBER"),
+    });
+    const fastRoom = mockChatRoomDetail({
+      __typename: "GroupChatRoom",
+      id: "room-fast",
+      name: "Fast Group",
+      members: {
+        edges: [
+          groupMembers("MEMBER", "MEMBER").edges[0],
+          {
+            cursor: "member-3",
+            node: { id: "member-3", user: fastFriend, role: "OWNER", joinedDate: new Date().toISOString() },
+          },
+        ],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    });
+    const firstSlowRoomLoadArrived = Promise.withResolvers<void>();
+    const firstSlowRoomLoadGate = Promise.withResolvers<void>();
+    let slowRoomLoads = 0;
+
+    msw.use(
+      http.post("*/graphql", async ({ request }) => {
+        const { query } = (await request.json()) as { query: string };
+        if (/\bme\s*\{/.test(query)) {
+          return HttpResponse.json(mockMeResponse());
+        }
+        if (/\bchatRooms\b/.test(query)) {
+          return HttpResponse.json({
+            data: { chatRooms: buildConnection([slowRoomEntry, fastRoomEntry]) },
+          });
+        }
+        if (/\bchatRoom\b/.test(query)) {
+          const isSlow = query.includes('"room-slow"');
+          if (isSlow && query.includes("viewerCan") && slowRoomLoads++ === 0) {
+            firstSlowRoomLoadArrived.resolve();
+            await firstSlowRoomLoadGate.promise;
+          }
+          return HttpResponse.json({ data: { chatRoom: isSlow ? slowRoom : fastRoom } });
+        }
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+
+    await authenticatedPage.goto("/en/chat?room=room-slow");
+    await firstSlowRoomLoadArrived.promise;
+    await authenticatedPage.getByRole("button", { name: /Fast Group/ }).click();
+    await expect(
+      authenticatedPage.getByRole("heading", { level: 2, name: "Fast Group" }),
+    ).toBeVisible();
+
+    const slowAnswerLanded = Promise.withResolvers<void>();
+    const onRequestEnd = (request: Request) => {
+      if (request.postData() === JSON.stringify(["room-slow"])) slowAnswerLanded.resolve();
+    };
+    authenticatedPage.on("requestfinished", onRequestEnd);
+    authenticatedPage.on("requestfailed", onRequestEnd);
+    firstSlowRoomLoadGate.resolve();
+    await slowAnswerLanded.promise;
+    await waitForAnimationFrames(authenticatedPage.locator("body"), 3);
+
+    await authenticatedPage.getByRole("button", { name: "Members" }).click();
+    const panel = authenticatedPage.getByRole("dialog", { name: "Members" });
+    await expect(panel.getByText("Fast Friend")).toBeVisible();
+    await expect(panel.getByText(CHAT_OTHER_USER.displayName)).toHaveCount(0);
   });
 
   test("owner sees Leave after transferring ownership", async ({
