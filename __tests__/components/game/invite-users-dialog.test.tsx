@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
+import { GameInvitationStatus } from "@/lib/constants";
 import type { GameInvitation } from "@/lib/types/game-invitation";
 import type { UserSearchNode } from "@/lib/types/user";
 
@@ -39,12 +40,26 @@ function invitation(id: string, invitee: UserSearchNode, status: string): GameIn
   return {
     id,
     inviter: { id: 1, username: "me", displayName: "Me" },
-    invitee: { id: invitee.id, username: invitee.username, displayName: invitee.displayName },
+    invitee: {
+      __typename: "User",
+      id: invitee.id,
+      username: invitee.username,
+      displayName: invitee.displayName,
+    },
     status,
     acceptedDate: null,
     createdDate: "2026-01-01T00:00:00Z",
   } as unknown as GameInvitation;
 }
+
+const hiddenInvitation: GameInvitation = {
+  id: "inv-h",
+  inviter: null,
+  invitee: { __typename: "HiddenUser" },
+  status: GameInvitationStatus.PENDING,
+  acceptedDate: null,
+  createdDate: "2026-01-01T00:00:00Z",
+};
 
 const alice = user(10, "Alice Smith");
 const bob = user(11, "Bob Jones");
@@ -187,5 +202,39 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument();
     await act(async () => reload.resolve({ edges: [] }));
     expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
+  });
+
+  describe("with a hidden invitee", () => {
+    beforeEach(() => {
+      mockLoadInvitations.mockResolvedValue({
+        edges: [
+          { node: invitation("inv-1", carol, "PENDING") },
+          { node: hiddenInvitation },
+        ],
+      });
+      mockCancelInvitation.mockResolvedValue({ success: true });
+    });
+
+    it("shows a hidden invitee as Hidden player, without a username, and keeps its Cancel control", async () => {
+      render(dialog(true));
+
+      await screen.findByText("Hidden player");
+      expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
+        "@carolking",
+      ]);
+      const cancelButtons = screen.getAllByRole("button", { name: "Cancel" });
+      expect(cancelButtons).toHaveLength(2);
+
+      fireEvent.click(cancelButtons[1]);
+
+      await waitFor(() => expect(mockCancelInvitation).toHaveBeenCalledWith("inv-h"));
+    });
+
+    it("shows a visible invitee's name and username", async () => {
+      render(dialog(true));
+
+      expect(await screen.findByText("Carol King")).toBeInTheDocument();
+      expect(screen.getByText("@carolking")).toBeInTheDocument();
+    });
   });
 });
