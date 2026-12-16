@@ -54,6 +54,10 @@ export function IndividualParticipantList({
     (p) => isUserRef(p.participant) && p.participant.id === currentUserId,
   );
 
+  const names = listedParticipants.map((participant) =>
+    getParticipantName(participant, t),
+  );
+
   const showJoinButton =
     !atParticipantLimit && !currentUserParticipant && canJoin;
 
@@ -128,10 +132,18 @@ export function IndividualParticipantList({
               : "flex flex-col gap-4",
           )}
         >
-          {listedParticipants.map((participant) => {
+          {listedParticipants.map((participant, index) => {
             const who = participant.participant;
             const user = isUserRef(who) ? who : null;
-            const name = getParticipantName(participant, t);
+            const name = names[index];
+            const removeLabel =
+              names.indexOf(name) === names.lastIndexOf(name)
+                ? `${t("game.participants.removeMember")} ${name}`
+                : t("game.participants.removeMemberAt", {
+                    name,
+                    position: index + 1,
+                    count: names.length,
+                  });
 
             return (
               <div
@@ -174,7 +186,7 @@ export function IndividualParticipantList({
                     size="icon"
                     onClick={() => handleRemoveParticipant(participant.id)}
                     disabled={isPending}
-                    aria-label={`${t("game.participants.removeMember")} ${name}`}
+                    aria-label={removeLabel}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"
                   >
                     <X className="h-4 w-4" />
