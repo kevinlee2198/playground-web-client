@@ -42,7 +42,7 @@ interface GameMemberActionResult {
 
 const gameMemberSelection = {
   id: true,
-  user: { id: true, firstName: true, lastName: true, displayName: true, username: true },
+  user: { __typename: true, __on: [{ __typeName: "User", id: true, firstName: true, lastName: true, displayName: true, username: true }] },
   role: true,
 } as const;
 
@@ -563,17 +563,7 @@ export async function loadGameMembers(gameId: number): Promise<{
           __args: { first: 50 },
           edges: {
             cursor: true,
-            node: {
-              id: true,
-              user: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                displayName: true,
-                username: true,
-              },
-              role: true,
-            },
+            node: gameMemberSelection,
           },
         },
       },
