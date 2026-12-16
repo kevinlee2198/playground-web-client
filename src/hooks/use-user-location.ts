@@ -24,7 +24,7 @@ interface UseUserLocationResult {
  *
  * Does NOT run if:
  * - `skip` is true (URL already has location)
- * - Detection has already run in this component instance
+ * - Detection has already finished in this component instance
  */
 export function useUserLocation({
   skip = false,
@@ -32,12 +32,11 @@ export function useUserLocation({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const detectionRan = useRef(false);
+  const detectionFinished = useRef(false);
   const [completed, setCompleted] = useState(skip);
 
   useEffect(() => {
-    if (skip || detectionRan.current) return;
-    detectionRan.current = true;
+    if (skip || detectionFinished.current) return;
 
     let cancelled = false;
 
@@ -45,20 +44,25 @@ export function useUserLocation({
       const browserLoc = await detectBrowserLocation();
       if (!cancelled && browserLoc) {
         updateUrlWithLocation(browserLoc.latitude, browserLoc.longitude, null);
-        setCompleted(true);
+        finish();
         return;
       }
 
       const ipLoc = await detectIpLocation();
       if (!cancelled && ipLoc) {
         updateUrlWithLocation(ipLoc.latitude, ipLoc.longitude, ipLoc.locationName);
-        setCompleted(true);
+        finish();
         return;
       }
 
       if (!cancelled) {
-        setCompleted(true);
+        finish();
       }
+    }
+
+    function finish() {
+      detectionFinished.current = true;
+      setCompleted(true);
     }
 
     function updateUrlWithLocation(lat: number, lng: number, loc: string | null) {

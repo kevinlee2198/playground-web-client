@@ -9,8 +9,10 @@ const frameSrc = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  agentRules: false,
   experimental: {
     testProxy: !!process.env.PLAYWRIGHT,
+    agentUpgrade: false,
   },
   async headers() {
     return [

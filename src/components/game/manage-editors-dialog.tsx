@@ -34,7 +34,7 @@ import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
 import { Loader2, Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface ManageEditorsDialogProps {
@@ -50,7 +50,7 @@ export function ManageEditorsDialog({
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
   const [members, setMembers] = useState<Edge<GameMember>[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -60,37 +60,51 @@ export function ManageEditorsDialog({
   const [removeTarget, setRemoveTarget] = useState<GameMember | null>(null);
   const [transferTarget, setTransferTarget] = useState<GameMember | null>(null);
 
-  const loadMembers = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const result = await loadGameMembers(gameId);
-      if (result) {
-        setMembers(result.members);
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [gameId]);
-
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
-      loadMembers();
+      setMembers([]);
+      setIsLoading(true);
       setSearchQuery("");
       setSearchResults([]);
+      setIsSearching(false);
     }
+  }
+
+  const openingRef = useRef(0);
+
+  const loadMembers = useCallback(
+    (opening: number) =>
+      loadGameMembers(gameId)
+        .then((result) => {
+          if (result && opening === openingRef.current) {
+            setMembers(result.members);
+          }
+        })
+        .finally(() => {
+          if (opening === openingRef.current) setIsLoading(false);
+        }),
+    [gameId],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    loadMembers(openingRef.current);
+    return () => {
+      openingRef.current += 1;
+    };
   }, [open, loadMembers]);
 
   useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      return;
-    }
+    if (!open || !searchQuery.trim()) return;
 
+    let current = true;
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
         const result = await searchUsers(searchQuery, 10);
-        if (result.success && result.edges) {
+        if (current && result.success && result.edges) {
           setSearchResults(result.edges.map((e) => e.node));
         }
       } finally {
@@ -98,8 +112,16 @@ export function ManageEditorsDialog({
       }
     }, 300);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [open, searchQuery]);
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    if (!value.trim()) setSearchResults([]);
+  };
 
   const handleAdd = (user: UserSearchNode) => {
     startTransition(async () => {
@@ -142,7 +164,8 @@ export function ManageEditorsDialog({
       if (result.success) {
         toast.add({ title: t("success.transferred"), type: "success" });
         setTransferTarget(null);
-        await loadMembers();
+        setIsLoading(true);
+        await loadMembers(openingRef.current);
       } else {
         toast.add({ title: result.message ?? t("errors.transferFailed"), type: "error" });
       }
@@ -235,7 +258,7 @@ export function ManageEditorsDialog({
                 <Input
                   placeholder={t("searchPlaceholder")}
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                 />
                 {isSearching && (
                   <div className="flex justify-center py-2">

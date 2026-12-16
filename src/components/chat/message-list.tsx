@@ -22,13 +22,24 @@ import type {
 import { isUserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
 import { buildThreadItems } from "./chat-thread-utils";
 import { DaySeparator } from "./day-separator";
 import { MessageBubble } from "./message-bubble";
 import { SystemMessageBubble } from "./system-message-bubble";
 
+export interface MessageListHandle {
+  scrollToNewest: () => void;
+}
+
 interface MessageListProps {
+  ref?: React.Ref<MessageListHandle>;
   messages: Edge<ChatMessageNode>[];
   currentUserId: number;
   currentUserRole: ChatRoomRole | null;
@@ -115,11 +126,16 @@ function MessageListInner({
   onSaveEdit,
   onCancelEdit,
   viewportRef,
+  ref,
 }: MessageListInnerProps) {
   const t = useTranslations("chat");
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { scrollToMessage } = useMessageScroller();
+  const { scrollToEnd, scrollToMessage } = useMessageScroller();
   const { start } = useMessageScrollerScrollable();
+
+  useImperativeHandle(ref, () => ({ scrollToNewest: scrollToEnd }), [
+    scrollToEnd,
+  ]);
 
   const messageNodes = useMemo(() => messages.map((e) => e.node), [messages]);
   const threadItems = useMemo(

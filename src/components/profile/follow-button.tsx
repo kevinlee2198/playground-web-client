@@ -152,10 +152,10 @@ export function FollowButton({
     return "outline";
   }
 
-  function getHandler() {
-    if (state.type === "not-following") return handleFollow;
-    if (state.type === "requested") return handleCancelRequest;
-    return handleUnfollow;
+  function handleClick() {
+    if (state.type === "not-following") handleFollow();
+    else if (state.type === "requested") handleCancelRequest();
+    else handleUnfollow();
   }
 
   function getAriaLabel(): string {
@@ -176,7 +176,7 @@ export function FollowButton({
 
       <Button
         variant={getButtonVariant()}
-        onClick={getHandler()}
+        onClick={handleClick}
         disabled={isPending}
         aria-label={getAriaLabel()}
         aria-pressed={state.type === "requested" ? undefined : state.type === "following"}

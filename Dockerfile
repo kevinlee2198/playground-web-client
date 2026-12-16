@@ -3,6 +3,7 @@ FROM node:26-alpine AS base
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY patches ./patches
 RUN npm ci
 
 FROM base AS builder

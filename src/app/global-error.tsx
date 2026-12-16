@@ -5,10 +5,10 @@ import { useEffect } from "react";
 
 interface Props {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }
 
-export default function GlobalError({ error, reset }: Props): ReactNode {
+export default function GlobalError({ error, retry }: Props): ReactNode {
   useEffect(() => {
     console.error("[global-error]", error);
   }, [error]);
@@ -48,7 +48,7 @@ export default function GlobalError({ error, reset }: Props): ReactNode {
         </p>
         <button
           type="button"
-          onClick={reset}
+          onClick={retry}
           style={{
             padding: "0.5rem 1.5rem",
             fontSize: "0.875rem",

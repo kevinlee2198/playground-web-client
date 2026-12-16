@@ -39,28 +39,35 @@ export function MutualFollowSelector({
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedQuery = useDebounce(searchQuery, 300);
 
-  const [searchResults, setSearchResults] = useState<UserSearchNode[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [serverResults, setServerResults] = useState<UserSearchNode[] | null>(
+    null,
+  );
 
-  const fetchMutualFollows = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const result = await loadMutualFollows(50);
-      if (result) {
-        setMutualFollows(
-          result.edges.map((edge: Edge<MutualFollowUser>) => edge.node),
-        );
-      }
-    } catch (error) {
-      console.error("Failed to load mutual follows:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const fetchMutualFollows = useCallback(
+    () =>
+      loadMutualFollows(50)
+        .then((result) => {
+          if (result) {
+            setMutualFollows(
+              result.edges.map((edge: Edge<MutualFollowUser>) => edge.node),
+            );
+          }
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to load mutual follows:", error);
+        })
+        .finally(() => setIsLoading(false)),
+    [],
+  );
 
   useEffect(() => {
     fetchMutualFollows();
   }, [fetchMutualFollows]);
+
+  const refetchMutualFollows = () => {
+    setIsLoading(true);
+    fetchMutualFollows();
+  };
 
   const filteredMutualFollows = useMemo(() => {
     return mutualFollows.filter((user) => {
@@ -82,29 +89,34 @@ export function MutualFollowSelector({
     [mutualFollows],
   );
 
+  const serverQuery = debouncedQuery.trim();
+  const [resultsQuery, setResultsQuery] = useState(serverQuery);
+  if (serverQuery !== resultsQuery) {
+    setResultsQuery(serverQuery);
+    setServerResults(null);
+  }
+
   const shouldSearchServer =
-    debouncedQuery.trim().length > 0 && filteredMutualFollows.length === 0;
+    serverQuery.length > 0 && filteredMutualFollows.length === 0;
+  const isSearching = shouldSearchServer && serverResults === null;
+  const searchResults = shouldSearchServer ? serverResults : null;
 
   useEffect(() => {
-    if (!shouldSearchServer) {
-      setSearchResults([]);
-      return;
-    }
+    if (!shouldSearchServer) return;
 
     let cancelled = false;
 
     async function runSearch() {
-      setIsSearching(true);
+      let results: UserSearchNode[] = [];
       try {
-        const result = await searchUsers(debouncedQuery.trim(), 20);
-        if (!cancelled && result.success && result.edges) {
-          setSearchResults(result.edges.map((e) => e.node));
+        const result = await searchUsers(serverQuery, 20);
+        if (result.success && result.edges) {
+          results = result.edges.map((e) => e.node);
         }
       } catch (error) {
         console.error("Search failed:", error);
-      } finally {
-        if (!cancelled) setIsSearching(false);
       }
+      if (!cancelled) setServerResults(results);
     }
 
     runSearch();
@@ -112,11 +124,11 @@ export function MutualFollowSelector({
     return () => {
       cancelled = true;
     };
-  }, [shouldSearchServer, debouncedQuery]);
+  }, [shouldSearchServer, serverQuery]);
 
   const nonMutualSearchResults = useMemo(
     () =>
-      searchResults.filter(
+      (searchResults ?? []).filter(
         (u) =>
           !mutualFollowIds.has(u.id) &&
           !excludeUserIds.includes(u.id) &&
@@ -194,7 +206,7 @@ export function MutualFollowSelector({
 
           {!isSearching &&
             nonMutualSearchResults.map((user) => (
-              <NonMutualSearchResultItem key={user.id} user={user} onFollowSuccess={fetchMutualFollows} />
+              <NonMutualSearchResultItem key={user.id} user={user} onFollowSuccess={refetchMutualFollows} />
             ))}
 
           {noResults && (

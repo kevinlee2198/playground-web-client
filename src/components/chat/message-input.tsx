@@ -64,7 +64,9 @@ export function MessageInput({
   }, [attachmentPreviewUrl]);
 
   const replyToRef = useRef(replyTo);
-  replyToRef.current = replyTo;
+  useEffect(() => {
+    replyToRef.current = replyTo;
+  }, [replyTo]);
 
   const handleSend = async () => {
     if (!canSend) return;
