@@ -524,6 +524,26 @@ describe("ChatLayout member panel", () => {
     });
   }
 
+  beforeEach(() => serveRooms());
+
+  function memberAdded(room: ChatRoomListNode, user: ChatUser): ChatEvent {
+    return {
+      __typename: "ChatRoomMemberAddedEvent",
+      createdDate: "2026-01-01T00:00:00Z",
+      chatRoom: room,
+      member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
+    };
+  }
+
+  function memberRemoved(room: ChatRoomListNode, user: ChatUser): ChatEvent {
+    return {
+      __typename: "ChatRoomMemberRemovedEvent",
+      createdDate: "2026-01-01T00:00:00Z",
+      chatRoom: room,
+      userId: user.id,
+    };
+  }
+
   function openMembers() {
     fireEvent.click(screen.getByRole("button", { name: "Members" }));
     return screen.getByRole("region", { name: "Member panel" });
@@ -554,7 +574,6 @@ describe("ChatLayout member panel", () => {
   });
 
   it("keeps the picked room's members when a member change in the previous room finishes after the switch", async () => {
-    serveRooms();
     const removal = Promise.withResolvers<{ success: boolean }>();
     mocks.removeMember.mockReturnValue(removal.promise);
     await openRoom("r-alpha");
@@ -580,7 +599,6 @@ describe("ChatLayout member panel", () => {
   });
 
   it("applies a member change to the open room's panel", async () => {
-    serveRooms();
     mocks.removeMember.mockResolvedValue({ success: true });
     await openRoom("r-bravo");
     const panel = openMembers();
@@ -592,7 +610,6 @@ describe("ChatLayout member panel", () => {
   });
 
   it("shows the refreshed members of the open room", async () => {
-    serveRooms();
     await openRoom("r-bravo");
     const panel = openMembers();
     mocks.loadChatRoom.mockResolvedValue(withGuest(bravoRoom, alice));
@@ -604,62 +621,34 @@ describe("ChatLayout member panel", () => {
   });
 
   it("adds and removes other members of the open room as their events arrive", async () => {
-    serveRooms();
     await openRoom("r-bravo");
     const panel = openMembers();
-    const aliceJoined: ChatEvent = {
-      __typename: "ChatRoomMemberAddedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: bravo,
-      member: { id: "m-alice", user: alice, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
-    };
+    const aliceJoined = memberAdded(bravo, alice);
 
     emit(aliceJoined);
     emit(aliceJoined);
     expect(within(panel).getAllByText("Alice")).toHaveLength(1);
 
-    emit({
-      __typename: "ChatRoomMemberRemovedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: bravo,
-      userId: bob.id,
-    });
+    emit(memberRemoved(bravo, bob));
     expect(within(panel).queryByText("Bob")).not.toBeInTheDocument();
     expect(within(panel).getByText("Alice")).toBeInTheDocument();
   });
 
   it("leaves the open room's members alone when another room's membership changes", async () => {
-    serveRooms();
     await openRoom("r-bravo");
     const panel = openMembers();
 
-    emit({
-      __typename: "ChatRoomMemberAddedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: charlie,
-      member: { id: "m-alice", user: alice, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
-    });
-    emit({
-      __typename: "ChatRoomMemberRemovedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: charlie,
-      userId: bob.id,
-    });
+    emit(memberAdded(charlie, alice));
+    emit(memberRemoved(charlie, bob));
 
     expect(within(panel).queryByText("Alice")).not.toBeInTheDocument();
     expect(within(panel).getByText("Bob")).toBeInTheDocument();
   });
 
   it("does not open on another room's members while a new room is still loading", async () => {
-    serveRooms();
     await openRoom("r-alpha");
-    openMembers();
-    emit({
-      __typename: "ChatRoomMemberRemovedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: alpha,
-      userId: me.id,
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Members" }));
+    emit(memberRemoved(alpha, me));
     const echoAnswer = Promise.withResolvers<ChatRoomDetailNode>();
     mocks.loadChatRoom.mockReturnValue(echoAnswer.promise);
     mocks.createdRoom.current = listRoom("r-echo", "Echo");

@@ -215,11 +215,10 @@ export function ConversationView({
       }
       case "ChatRoomMemberAddedEvent": {
         const member = event.member;
-        setRoom((r) =>
-          r && !r.members.edges.some((e) => e.node.id === member.id)
-            ? withMembers(r, [...r.members.edges, { cursor: member.id, node: member }])
-            : r,
-        );
+        setRoom((r) => {
+          if (!r || r.members.edges.some((e) => e.node.id === member.id)) return r;
+          return withMembers(r, [...r.members.edges, { cursor: member.id, node: member }]);
+        });
         break;
       }
       case "ChatRoomMemberRemovedEvent":

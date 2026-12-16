@@ -227,10 +227,6 @@ export function ChatLayout({
     });
   };
 
-  const handleBack = () => {
-    setMobileView("list");
-  };
-
   const handleRoomLastMessageUpdate = useCallback(
     (roomId: string, message: ChatMessageNode) => {
       setRooms((prev) => withLastMessage(prev, roomId, message));
@@ -278,7 +274,7 @@ export function ChatLayout({
             key={selectedRoomId}
             roomId={selectedRoomId}
             currentUser={currentUser}
-            onBack={handleBack}
+            onBack={() => setMobileView("list")}
             onLastMessageUpdate={handleRoomLastMessageUpdate}
             subscribeToEvents={subscribeToConversationEvents}
             reconnectCounter={reconnectCounter}
