@@ -48,6 +48,27 @@ export function InviteUsersDialog({
 }: InviteUsersDialogProps) {
   const t = useTranslations("game.invitations");
 
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("dialogTitle")}</DialogTitle>
+        </DialogHeader>
+        <InviteUsersPanel gameId={gameId} onDone={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InviteUsersPanel({
+  gameId,
+  onDone,
+}: {
+  gameId: number;
+  onDone: () => void;
+}) {
+  const t = useTranslations("game.invitations");
+
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchNode[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -58,40 +79,31 @@ export function InviteUsersDialog({
   const [existingInvitations, setExistingInvitations] = useState<
     GameInvitation[]
   >([]);
-  const [isLoadingInvitations, setIsLoadingInvitations] = useState(false);
+  const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
   const [isPending, startTransition] = useTransition();
 
-  const loadInvitations = useCallback(async () => {
-    setIsLoadingInvitations(true);
-    try {
-      const result = await loadGameInvitations(gameId);
-      if (result) {
-        setExistingInvitations(
-          result.edges
-            .map((e) => e.node)
-            .filter((inv) => inv.status !== GameInvitationStatus.CANCELLED),
-        );
-      }
-    } finally {
-      setIsLoadingInvitations(false);
-    }
-  }, [gameId]);
+  const loadInvitations = useCallback(
+    () =>
+      loadGameInvitations(gameId)
+        .then((result) => {
+          if (result) {
+            setExistingInvitations(
+              result.edges
+                .map((e) => e.node)
+                .filter((inv) => inv.status !== GameInvitationStatus.CANCELLED),
+            );
+          }
+        })
+        .finally(() => setIsLoadingInvitations(false)),
+    [gameId],
+  );
 
   useEffect(() => {
-    if (open) {
-      void loadInvitations();
-      setSearchQuery("");
-      setSearchResults([]);
-      setStagedUsers([]);
-      setSendResults(null);
-    }
-  }, [open, loadInvitations]);
+    void loadInvitations();
+  }, [loadInvitations]);
 
   useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      return;
-    }
+    if (!searchQuery.trim()) return;
 
     const timer = setTimeout(async () => {
       setIsSearching(true);
@@ -115,6 +127,11 @@ export function InviteUsersDialog({
   const filteredSearchResults = searchResults.filter(
     (u) => !excludedIds.has(u.id),
   );
+
+  function handleSearchChange(value: string): void {
+    setSearchQuery(value);
+    if (!value.trim()) setSearchResults([]);
+  }
 
   function handleStageUser(user: UserSearchNode): void {
     setStagedUsers((prev) => [...prev, user]);
@@ -157,23 +174,8 @@ export function InviteUsersDialog({
   function handleInviteMore(): void {
     setSendResults(null);
     setStagedUsers([]);
+    setIsLoadingInvitations(true);
     void loadInvitations();
-  }
-
-  function renderContent(): React.ReactNode {
-    if (isLoadingInvitations) {
-      return (
-        <div className="flex justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      );
-    }
-
-    if (sendResults !== null) {
-      return renderResultsPhase(sendResults);
-    }
-
-    return renderStagingPhase();
   }
 
   function renderResultsPhase(
@@ -225,7 +227,7 @@ export function InviteUsersDialog({
             <UserPlus className="h-4 w-4" />
             {t("inviteMore")}
           </Button>
-          <Button onClick={() => onOpenChange(false)} className="flex-1">
+          <Button onClick={onDone} className="flex-1">
             {t("done")}
           </Button>
         </div>
@@ -265,7 +267,7 @@ export function InviteUsersDialog({
           <Input
             placeholder={t("searchPlaceholder")}
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
           />
           {isSearching && (
             <div className="flex justify-center py-2">
@@ -382,14 +384,17 @@ export function InviteUsersDialog({
     );
   }
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("dialogTitle")}</DialogTitle>
-        </DialogHeader>
-        {renderContent()}
-      </DialogContent>
-    </Dialog>
-  );
+  if (isLoadingInvitations) {
+    return (
+      <div className="flex justify-center py-8">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (sendResults !== null) {
+    return renderResultsPhase(sendResults);
+  }
+
+  return renderStagingPhase();
 }

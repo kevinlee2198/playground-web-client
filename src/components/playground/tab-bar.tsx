@@ -27,12 +27,20 @@ const STATIC_TABS: TabItem[] = [
   { labelKey: "nav.messages", href: "/chat", icon: MessageCircle },
 ];
 
-export function TabBar(): ReactNode {
+interface TabBarProps {
+  signedInOnServer: boolean;
+}
+
+export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
   const { data: session, isPending } = useSession();
   const pathname = usePathname();
   const t = useTranslations();
   const { direction, isPullGestureActive } = useScrollDirectionContext();
   const [username, setUsername] = useState<string | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState(signedInOnServer);
+  if (!isPending && isSignedIn !== !!session?.user) {
+    setIsSignedIn(!isSignedIn);
+  }
 
   const userId = session?.user?.id;
 
@@ -44,7 +52,7 @@ export function TabBar(): ReactNode {
     }
   }, [userId]);
 
-  if (isPending || !session?.user) return null;
+  if (!isSignedIn) return null;
 
   const profileHref = username != null ? `/user/${username}` : "/";
 
@@ -69,7 +77,8 @@ export function TabBar(): ReactNode {
     >
       <div className="mx-auto flex max-w-7xl items-center lg:gap-1 lg:px-6">
         {tabs.map((tab) => {
-          const isActive = matchesRoute(pathname, tab.href);
+          const isUnknownProfile = tab.labelKey === "nav.profile" && username == null;
+          const isActive = !isUnknownProfile && matchesRoute(pathname, tab.href);
           const Icon = tab.icon;
 
           return (

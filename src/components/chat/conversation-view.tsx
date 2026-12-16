@@ -25,13 +25,20 @@ import { isUserChatMessage } from "@/lib/types/chat-guards";
 import { uploadFailureReason, uploadRejectionCopyKey } from "@/lib/upload-errors";
 import { getMaxSizeLabel } from "@/lib/upload-validation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { hasReconnectGap, reconcileMessages } from "./chat-thread-utils";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
 import { MessageInput } from "./message-input";
-import { MessageList } from "./message-list";
+import { MessageList, type MessageListHandle } from "./message-list";
 
 interface ConversationViewProps {
   roomId: string;
@@ -40,8 +47,7 @@ interface ConversationViewProps {
   onToggleMembers: () => void;
   onLastMessageUpdate: (roomId: string, message: ChatMessageNode) => void;
   onRoomLoaded: (room: ChatRoomDetailNode) => void;
-  incomingEventVersion: number;
-  getIncomingEvent: () => ChatEvent | null;
+  subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
   reconnectCounter: number;
 }
 
@@ -100,8 +106,7 @@ export function ConversationView({
   onToggleMembers,
   onLastMessageUpdate,
   onRoomLoaded,
-  incomingEventVersion,
-  getIncomingEvent,
+  subscribeToEvents,
   reconnectCounter,
 }: ConversationViewProps) {
   const t = useTranslations("chat");
@@ -119,6 +124,8 @@ export function ConversationView({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const messageListRef = useRef<MessageListHandle>(null);
 
   const messagesRef = useRef(messages);
   useEffect(() => {
@@ -144,44 +151,7 @@ export function ConversationView({
     toast.add({ title: t("notices.editingInterrupted"), type: "info" });
   }, [t]);
 
-  const handleIncomingMessage = useCallback((message: ChatMessageNode) => {
-    setMessages((prev) => appendMessage(prev, message));
-  }, []);
-
-  const handleIncomingUpdate = useCallback(
-    (message: ChatMessageNode) => {
-      setMessages((prev) => replaceMessageNode(prev, message));
-      if (message.id === editingMessageIdRef.current) abandonEdit();
-    },
-    [abandonEdit],
-  );
-
-  const handleIncomingDelete = useCallback(
-    (message: ChatMessageNode) => {
-      setMessages((prev) => replaceMessageNode(prev, message));
-      if (message.id === editingMessageIdRef.current) abandonEdit();
-      setReplyTo((r) =>
-        r && r.id === message.id
-          ? { ...r, deletedDate: new Date().toISOString() }
-          : r,
-      );
-    },
-    [abandonEdit],
-  );
-
   useEffect(() => {
-    setRoom(null);
-    setMessages([]);
-    setMessagesPageInfo(null);
-    setReplyTo(null);
-    setEditingMessageId(null);
-    setIsLoading(true);
-    setIsLoadingOlder(false);
-    setDeleteDialogOpen(false);
-    setMessageToDelete(null);
-    setIsDeleting(false);
-    setCanMessage(true);
-
     const fetchData = async () => {
       try {
         const [roomData, messagesData] = await Promise.all([
@@ -214,33 +184,37 @@ export function ConversationView({
     fetchData();
   }, [roomId, t, onRoomLoaded]);
 
-  useEffect(() => {
-    if (incomingEventVersion === 0) return;
-
-    const event = getIncomingEvent();
-    if (!event) return;
-
+  const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
     if (event.chatRoom.id !== roomId) return;
 
     switch (event.__typename) {
       case "ChatMessageSentEvent":
-        handleIncomingMessage(event.chatMessage);
+        setMessages((prev) => appendMessage(prev, event.chatMessage));
         break;
-      case "ChatMessageUpdatedEvent":
-        handleIncomingUpdate(event.chatMessage);
+      case "ChatMessageUpdatedEvent": {
+        const message = event.chatMessage;
+        setMessages((prev) => replaceMessageNode(prev, message));
+        if (message.id === editingMessageIdRef.current) abandonEdit();
         break;
-      case "ChatMessageDeletedEvent":
-        handleIncomingDelete(event.chatMessage);
+      }
+      case "ChatMessageDeletedEvent": {
+        const message = event.chatMessage;
+        setMessages((prev) => replaceMessageNode(prev, message));
+        if (message.id === editingMessageIdRef.current) abandonEdit();
+        setReplyTo((r) =>
+          r && r.id === message.id
+            ? { ...r, deletedDate: new Date().toISOString() }
+            : r,
+        );
         break;
+      }
     }
-  }, [
-    incomingEventVersion,
-    roomId,
-    getIncomingEvent,
-    handleIncomingMessage,
-    handleIncomingUpdate,
-    handleIncomingDelete,
-  ]);
+  });
+
+  useEffect(
+    () => subscribeToEvents(handleIncomingEvent),
+    [subscribeToEvents],
+  );
 
   useEffect(() => {
     if (reconnectCounter === 0) return;
@@ -323,6 +297,7 @@ export function ConversationView({
   }
 
   const handleSendText = async (content: string, replyToId?: string) => {
+    messageListRef.current?.scrollToNewest();
     const result = await sendMessage(roomId, content, replyToId);
 
     if (!result.success || !result.chatMessage) {
@@ -341,6 +316,7 @@ export function ConversationView({
     caption?: string,
     replyToId?: string,
   ) => {
+    messageListRef.current?.scrollToNewest();
     const uploadResult = await requestChatMediaUpload(
       file.name,
       file.type,
@@ -512,6 +488,7 @@ export function ConversationView({
       />
 
       <MessageList
+        ref={messageListRef}
         messages={messages}
         currentUserId={currentUser.id}
         currentUserRole={currentUserRole}

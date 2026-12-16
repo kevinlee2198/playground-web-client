@@ -1,4 +1,6 @@
 import { http, HttpResponse } from "msw";
+import type { Locator, Page } from "@playwright/test";
+import type { MswFixture } from "next/experimental/testmode/playwright/msw";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import { buildConnection } from "../fixtures/mock-data/connection";
@@ -20,6 +22,216 @@ const chatRoomsError = () => ({
   data: null,
   errors: [{ message: "Server error", extensions: { classification: "INTERNAL_ERROR" } }],
 });
+
+function minutesAfter(isoDate: string, minutes: number): string {
+  return new Date(Date.parse(isoDate) + minutes * 60 * 1000).toISOString();
+}
+
+function serveRoomWithOlderHistory(
+  msw: MswFixture,
+  {
+    sendChatMessage,
+    sendResponseGate,
+  }: {
+    sendChatMessage?: Record<string, unknown>;
+    sendResponseGate?: Promise<void>;
+  } = {},
+) {
+  const initialMessages = Array.from({ length: 40 }, (_, i) =>
+    mockTextMessage({
+      id: `msg-${i}`,
+      createdDate: minutesAfter("2025-06-10T14:00:00Z", i * 2),
+      content: `Message number ${i}`,
+      user: CHAT_OTHER_USER,
+    }),
+  );
+
+  const olderMessages = Array.from({ length: 10 }, (_, i) =>
+    mockTextMessage({
+      id: `msg-old-${i}`,
+      createdDate: minutesAfter("2025-06-10T12:00:00Z", i * 2),
+      content: `Older message number ${i}`,
+      user: CHAT_OTHER_USER,
+    }),
+  );
+
+  const room = mockChatRoomDetail({
+    id: "room-scroll-preserve",
+    chatMessages: {
+      edges: initialMessages.map((node) => ({ cursor: node.id, node })),
+      pageInfo: { hasPreviousPage: true, startCursor: "msg-0" },
+    },
+  });
+  const roomListEntry = mockChatRoomListNode({ id: "room-scroll-preserve" });
+
+  msw.use(
+    mockChatConversationHandler({
+      roomListEntry,
+      room,
+      olderMessages: {
+        cursor: "msg-0",
+        chatMessages: {
+          edges: olderMessages.map((node) => ({ cursor: node.id, node })),
+          pageInfo: { hasPreviousPage: false, startCursor: null },
+        },
+      },
+      sendChatMessage,
+    }),
+  );
+
+  // Next's msw fixture unshifts handlers, so this one runs before the
+  // factory above, then falls through to it by returning undefined.
+  const olderPageGate = Promise.withResolvers<void>();
+  msw.use(
+    http.post("*/graphql", async ({ request }) => {
+      // clone(): the factory handler reads this same Request body next.
+      const body = (await request.clone().json()) as { query: string };
+      if (body.query.includes('before: "msg-0"')) {
+        await olderPageGate.promise;
+      }
+      if (body.query.includes("sendChatMessage")) {
+        await sendResponseGate;
+      }
+      return undefined;
+    }),
+  );
+  return olderPageGate;
+}
+
+function waitForAnimationFrames(viewport: Locator, count: number) {
+  return viewport.evaluate(async (_, frames) => {
+    for (let frame = 0; frame < frames; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }, count);
+}
+
+async function openRoomWithOlderHistory(page: Page) {
+  await page.goto("/en/chat?room=room-scroll-preserve");
+  await expect(page.getByText("Message number 39")).toBeVisible();
+
+  const viewport = page.locator('[data-slot="message-scroller-viewport"]');
+  await expect(viewport).toBeVisible();
+  await expect(viewport).toHaveAttribute("data-scrollable", /start/);
+  await waitForAnimationFrames(viewport, 2);
+  return viewport;
+}
+
+async function expectPlaceKeptWhenOlderHistoryLoads(
+  page: Page,
+  viewport: Locator,
+  olderPageGate: PromiseWithResolvers<void>,
+) {
+  await expect(viewport).not.toHaveAttribute("data-scrollable", /start/);
+
+  const snapshot = await viewport.evaluate((el) => ({
+    before: el.scrollHeight - el.scrollTop,
+    olderAlreadyRendered: Array.from(
+      el.querySelectorAll('[data-slot="message-scroller-item"]'),
+    ).some((item) => item.textContent?.includes("Older message number 9")),
+  }));
+  expect(snapshot.olderAlreadyRendered).toBe(false);
+
+  olderPageGate.resolve();
+  await expect(page.getByText("Older message number 9")).toBeVisible();
+  await waitForAnimationFrames(viewport, 3);
+
+  const after = await viewport.evaluate(
+    (el) => el.scrollHeight - el.scrollTop,
+  );
+  expect(Math.abs(after - snapshot.before)).toBeLessThanOrEqual(100);
+}
+
+function distanceFromTop(viewport: Locator) {
+  return viewport.evaluate((el) => el.scrollTop);
+}
+
+function distanceFromEnd(viewport: Locator) {
+  return viewport.evaluate(
+    (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+  );
+}
+
+async function scrollUpWithTheWheel(viewport: Locator, pixels: number) {
+  await viewport.evaluate((el, distance) => {
+    el.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
+    el.scrollTop -= distance;
+    el.dispatchEvent(new Event("scroll"));
+  }, pixels);
+  await waitForAnimationFrames(viewport, 2);
+}
+
+async function typeAndSend(page: Page, text: string) {
+  await page.getByPlaceholder("Type a message...").fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+}
+
+async function serveChatEvents(page: Page) {
+  const subscribed = Promise.withResolvers<(event: object) => void>();
+  await page.routeWebSocket(/\/graphql$/, (socket) => {
+    socket.onMessage((raw) => {
+      const message = JSON.parse(String(raw)) as { id?: string; type: string };
+      if (message.type === "connection_init") {
+        socket.send(JSON.stringify({ type: "connection_ack" }));
+      } else if (message.type === "subscribe") {
+        subscribed.resolve((event) =>
+          socket.send(
+            JSON.stringify({
+              id: message.id,
+              type: "next",
+              payload: { data: { chatEvents: event } },
+            }),
+          ),
+        );
+      }
+    });
+  });
+  return {
+    async messageSent(chatMessage: object) {
+      const sendEvent = await subscribed.promise;
+      sendEvent({
+        __typename: "ChatMessageSentEvent",
+        createdDate: new Date().toISOString(),
+        chatRoom: mockChatRoomListNode({ id: "room-scroll-preserve" }),
+        chatMessage,
+      });
+    },
+  };
+}
+
+async function pressHomeRightAfterTheNextAutomaticScroll(
+  viewport: Locator,
+  firstSmoothScrollStep: number,
+) {
+  await viewport.evaluate((el, step) => {
+    el.scrollTo = ((options?: ScrollToOptions) => {
+      Reflect.deleteProperty(el, "scrollTo");
+      el.scrollTo(options);
+      queueMicrotask(() => {
+        el.setAttribute(
+          "data-autoscrolling-before-home",
+          String(el.hasAttribute("data-autoscrolling")),
+        );
+        el.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+        el.setAttribute(
+          "data-autoscrolling-after-home",
+          String(el.hasAttribute("data-autoscrolling")),
+        );
+        el.scrollTop -= step;
+      });
+    }) as typeof el.scrollTo;
+  }, firstSmoothScrollStep);
+}
+
+async function padNewestMessage(viewport: Locator, pixels: number) {
+  await viewport.evaluate((el, extra) => {
+    const messages = el.querySelectorAll<HTMLElement>(
+      '[data-slot="message-scroller-item"]',
+    );
+    messages[messages.length - 1].style.paddingBottom = `${extra}px`;
+  }, pixels);
+  await waitForAnimationFrames(viewport, 4);
+}
 
 test.describe("Chat Page", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
@@ -235,126 +447,363 @@ test.describe("Chat Page", () => {
     ).toBeVisible();
   });
 
-  test("loading older same-day history preserves scroll position (no visual jump)", async ({
+  test("pressing Home to the top keeps the place when older history loads", async ({
     authenticatedPage,
     msw,
   }) => {
-    const initialCount = 40;
-    const initialMessages = Array.from({ length: initialCount }, (_, i) => {
-      const createdDate = new Date(
-        Date.parse("2025-06-10T14:00:00Z") + i * 2 * 60 * 1000,
-      ).toISOString();
-      return mockTextMessage({
-        id: `msg-${i}`,
-        createdDate,
-        content: `Message number ${i}`,
-        user: CHAT_OTHER_USER,
-      });
-    });
+    const olderPageGate = serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
-    const olderCount = 10;
-    const olderMessages = Array.from({ length: olderCount }, (_, i) => {
-      const createdDate = new Date(
-        Date.parse("2025-06-10T12:00:00Z") + i * 2 * 60 * 1000,
-      ).toISOString();
-      return mockTextMessage({
-        id: `msg-old-${i}`,
-        createdDate,
-        content: `Older message number ${i}`,
-        user: CHAT_OTHER_USER,
-      });
-    });
-
-    const room = mockChatRoomDetail({
-      id: "room-scroll-preserve",
-      chatMessages: {
-        edges: initialMessages.map((node) => ({ cursor: node.id, node })),
-        pageInfo: { hasPreviousPage: true, startCursor: "msg-0" },
-      },
-    });
-    const roomListEntry = mockChatRoomListNode({ id: "room-scroll-preserve" });
-
-    msw.use(
-      mockChatConversationHandler({
-        roomListEntry,
-        room,
-        olderMessages: {
-          cursor: "msg-0",
-          chatMessages: {
-            edges: olderMessages.map((node) => ({ cursor: node.id, node })),
-            pageInfo: { hasPreviousPage: false, startCursor: null },
-          },
-        },
-      }),
-    );
-
-    // Hold the older-page response until the test has captured its
-    // pre-prepend baseline — a fast round-trip can otherwise prepend before
-    // the baseline is measured (observed on WebKit in CI). Registered AFTER
-    // the factory so it runs FIRST (the msw fixture unshifts handlers): it
-    // awaits the gate for the older-page request only, then returns
-    // undefined so the request falls through to the factory handler above
-    // (documented MSW fall-through; awaited resolvers delay the chain).
-    const olderPageGate = Promise.withResolvers<void>();
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        // clone(): the factory handler reads this same Request body next.
-        const body = (await request.clone().json()) as { query: string };
-        if (body.query.includes('before: "msg-0"')) {
-          await olderPageGate.promise;
-        }
-        return undefined;
-      }),
-    );
-
-    await authenticatedPage.goto("/en/chat?room=room-scroll-preserve");
-
-    await expect(authenticatedPage.getByText("Message number 39")).toBeVisible();
-
-    const viewport = authenticatedPage.locator(
-      '[data-slot="message-scroller-viewport"]',
-    );
-    await expect(viewport).toBeVisible();
-
-    await expect(viewport).toHaveAttribute("data-scrollable", /start/);
-
-    // Scroll to the top with a trusted KEYBOARD gesture, not a wheel or a
-    // raw `scrollTop` write. The viewport is a focusable region
-    // (tabIndex=0) and the primitive's own onKeyDown handler counts Home as
-    // user scroll intent — releasing follow-bottom mode before the engine's
-    // native jump to top. Wheel gestures are engine-dependent here:
-    // Firefox's synthesized wheels never reach the React onWheel handler,
-    // so follow-bottom keeps re-pinning and fights the scroll (observed in
-    // CI as the viewport stranded mid-scroll with data-autoscrolling set).
     await viewport.focus();
-    await expect(async () => {
-      await authenticatedPage.keyboard.press("Home");
-      expect(
-        await viewport.evaluate((el) => el.scrollTop),
-      ).toBeLessThanOrEqual(100);
-    }).toPass({ timeout: 10_000 });
+    await authenticatedPage.keyboard.press("Home");
+    await expect
+      .poll(() => distanceFromTop(viewport))
+      .toBeLessThanOrEqual(100);
 
-    await expect(viewport).not.toHaveAttribute("data-scrollable", /start/);
-
-    const snapshot = await viewport.evaluate((el) => ({
-      before: el.scrollHeight - el.scrollTop,
-      olderAlreadyRendered: Array.from(
-        el.querySelectorAll('[data-slot="message-scroller-item"]'),
-      ).some((item) => item.textContent?.includes("Older message number 9")),
-    }));
-    expect(snapshot.olderAlreadyRendered).toBe(false);
-    const before = snapshot.before;
-
-    olderPageGate.resolve();
-
-    await expect(
-      authenticatedPage.getByText("Older message number 9"),
-    ).toBeVisible();
-
-    const after = await viewport.evaluate(
-      (el) => el.scrollHeight - el.scrollTop,
+    await expectPlaceKeptWhenOlderHistoryLoads(
+      authenticatedPage,
+      viewport,
+      olderPageGate,
     );
-    expect(Math.abs(after - before)).toBeLessThanOrEqual(100);
+  });
+
+  test("dragging the scrollbar to the top after the room opens keeps the place when older history loads", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const olderPageGate = serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await expect(viewport).not.toHaveAttribute("data-autoscrolling");
+    await viewport.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+
+    await expectPlaceKeptWhenOlderHistoryLoads(
+      authenticatedPage,
+      viewport,
+      olderPageGate,
+    );
+  });
+
+  test("pressing Home near the newest message stops following new messages", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    const firstSmoothScrollStep = 30;
+    const newestMessageGrowth = 120;
+
+    await viewport.evaluate((el, step) => {
+      el.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
+      el.scrollTop -= step;
+      el.dispatchEvent(new Event("scroll"));
+    }, firstSmoothScrollStep);
+    await waitForAnimationFrames(viewport, 2);
+    await padNewestMessage(viewport, newestMessageGrowth);
+
+    expect(await distanceFromEnd(viewport)).toBe(
+      firstSmoothScrollStep + newestMessageGrowth,
+    );
+  });
+
+  test("turning the wheel toward the newest message keeps following new messages", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await viewport.evaluate((el) => {
+      el.dispatchEvent(new WheelEvent("wheel", { deltaY: 100, bubbles: true }));
+    });
+    await padNewestMessage(viewport, 120);
+
+    expect(await distanceFromEnd(viewport)).toBe(0);
+  });
+
+  test("turning the wheel sideways keeps following new messages", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await viewport.evaluate((el) => {
+      el.dispatchEvent(new WheelEvent("wheel", { deltaX: 100, bubbles: true }));
+    });
+    await padNewestMessage(viewport, 120);
+
+    expect(await distanceFromEnd(viewport)).toBe(0);
+  });
+
+  for (const { name, key } of [
+    { name: "End", key: "End" },
+    { name: "ArrowDown", key: "ArrowDown" },
+    { name: "PageDown", key: "PageDown" },
+    { name: "Space", key: " " },
+  ]) {
+    test(`pressing ${name} at the newest message keeps following new messages`, async ({
+      authenticatedPage,
+      msw,
+    }) => {
+      serveRoomWithOlderHistory(msw);
+      const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+      await viewport.evaluate((el, pressed) => {
+        el.dispatchEvent(new KeyboardEvent("keydown", { key: pressed, bubbles: true }));
+      }, key);
+      await padNewestMessage(viewport, 120);
+
+      expect(await distanceFromEnd(viewport)).toBe(0);
+    });
+  }
+
+  test("pressing Home right after the list follows a new message stops following", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    const firstSmoothScrollStep = 30;
+
+    await pressHomeRightAfterTheNextAutomaticScroll(
+      viewport,
+      firstSmoothScrollStep,
+    );
+    await padNewestMessage(viewport, 120);
+    await padNewestMessage(viewport, 200);
+
+    expect(await distanceFromEnd(viewport)).toBe(
+      firstSmoothScrollStep + 200 - 120,
+    );
+  });
+
+  test("pressing Home during an automatic scroll shows the scrollbar at once", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await pressHomeRightAfterTheNextAutomaticScroll(viewport, 30);
+    await padNewestMessage(viewport, 120);
+
+    await expect(viewport).toHaveAttribute(
+      "data-autoscrolling-before-home",
+      "true",
+    );
+    await expect(viewport).toHaveAttribute(
+      "data-autoscrolling-after-home",
+      "false",
+    );
+  });
+
+  test("scrolling back down to the newest message resumes following", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await scrollUpWithTheWheel(viewport, 50);
+    await viewport.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event("scroll"));
+    });
+    await waitForAnimationFrames(viewport, 2);
+    await padNewestMessage(viewport, 120);
+
+    expect(await distanceFromEnd(viewport)).toBe(0);
+  });
+
+  test("following resumes when the newest message shrinks back to a reader who scrolled away", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await padNewestMessage(viewport, 400);
+    await scrollUpWithTheWheel(viewport, 300);
+    await padNewestMessage(viewport, 0);
+    await padNewestMessage(viewport, 120);
+
+    expect(await distanceFromEnd(viewport)).toBe(0);
+  });
+
+  test("loading older history close to the newest message does not start following", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const olderPageGate = serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    const hiddenHeight = 180;
+    const wheelStep = 90;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const size = authenticatedPage.viewportSize()!;
+      const excess = await viewport.evaluate(
+        (el) => el.scrollHeight - el.clientHeight,
+      );
+      await authenticatedPage.setViewportSize({
+        width: size.width,
+        height: size.height + excess - hiddenHeight,
+      });
+      await waitForAnimationFrames(viewport, 3);
+    }
+    expect(await distanceFromTop(viewport)).toBe(hiddenHeight);
+
+    await scrollUpWithTheWheel(viewport, wheelStep);
+    olderPageGate.resolve();
+    await expect(viewport.getByText("Older message number 9")).toBeAttached();
+    await waitForAnimationFrames(viewport, 3);
+    const distanceAfterOlderHistory = await distanceFromEnd(viewport);
+
+    await padNewestMessage(viewport, 120);
+    expect(await distanceFromEnd(viewport)).toBe(
+      distanceAfterOlderHistory + 120,
+    );
+  });
+
+  test("a swipe toward the newest message after a swipe away resumes following", async ({
+    authenticatedPage,
+    msw,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "Only Chromium lets a desktop page construct TouchEvent",
+    );
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await viewport.evaluate((el) => {
+      const swipe = (fromY: number, toY: number) => {
+        const finger = (clientY: number) => [
+          new Touch({ identifier: 1, target: el, clientX: 100, clientY }),
+        ];
+        el.dispatchEvent(
+          new TouchEvent("touchstart", { touches: finger(fromY), bubbles: true }),
+        );
+        el.dispatchEvent(
+          new TouchEvent("touchmove", { touches: finger(toY), bubbles: true }),
+        );
+        el.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
+      };
+      swipe(200, 300);
+      swipe(600, 500);
+    });
+    await waitForAnimationFrames(viewport, 2);
+    await padNewestMessage(viewport, 120);
+
+    expect(await distanceFromEnd(viewport)).toBe(0);
+  });
+
+  for (const { where, scrolledUp } of [
+    { where: "after nudging up a little", scrolledUp: 50 },
+    { where: "from far up", scrolledUp: 1000 },
+  ]) {
+    test(`sending a message ${where} brings the reader to it`, async ({
+      authenticatedPage,
+      msw,
+    }) => {
+      serveRoomWithOlderHistory(msw);
+      const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+      await scrollUpWithTheWheel(viewport, scrolledUp);
+      await typeAndSend(authenticatedPage, `Sent ${where}`);
+
+      await expect(viewport.getByText(`Sent ${where}`)).toBeVisible();
+      await waitForAnimationFrames(viewport, 3);
+      expect(await distanceFromEnd(viewport)).toBe(0);
+    });
+  }
+
+  test("someone else's message does not move a reader who scrolled up", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const chatEvents = await serveChatEvents(authenticatedPage);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await scrollUpWithTheWheel(viewport, 50);
+    const readerPosition = await distanceFromTop(viewport);
+    await chatEvents.messageSent(
+      mockTextMessage({
+        id: "msg-from-someone-else",
+        content: "A message from someone else",
+        user: CHAT_OTHER_USER,
+      }),
+    );
+
+    await expect(viewport.getByText("A message from someone else")).toBeVisible();
+    await waitForAnimationFrames(viewport, 3);
+    expect(await distanceFromTop(viewport)).toBe(readerPosition);
+  });
+
+  test("a send that is slow to answer does not pull back a reader who scrolled up meanwhile", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const sendResponseGate = Promise.withResolvers<void>();
+    serveRoomWithOlderHistory(msw, { sendResponseGate: sendResponseGate.promise });
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await typeAndSend(authenticatedPage, "A slow send");
+    await expect(authenticatedPage.getByPlaceholder("Type a message...")).toBeDisabled();
+    await waitForAnimationFrames(viewport, 2);
+    await scrollUpWithTheWheel(viewport, 1000);
+    const readerPosition = await distanceFromTop(viewport);
+    sendResponseGate.resolve();
+
+    await expect(viewport.getByText("A slow send")).toBeAttached();
+    await waitForAnimationFrames(viewport, 3);
+    expect(await distanceFromTop(viewport)).toBe(readerPosition);
+  });
+
+  test("a failed send brings the reader to the newest message without adding one", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw, { sendChatMessage: chatRoomsError() });
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await scrollUpWithTheWheel(viewport, 1000);
+    await typeAndSend(authenticatedPage, "This send fails");
+
+    await expect(authenticatedPage.getByText("Server error")).toBeVisible();
+    await expect(viewport.getByText("This send fails")).toHaveCount(0);
+    await waitForAnimationFrames(viewport, 3);
+    expect(await distanceFromEnd(viewport)).toBe(0);
+  });
+
+  test("sending a photo from far up brings the reader to it", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    await authenticatedPage.route("**/test-s3-put", (route) =>
+      route.fulfill({ status: 200 }),
+    );
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await scrollUpWithTheWheel(viewport, 1000);
+    await authenticatedPage.locator('input[type="file"]').setInputFiles({
+      name: "photo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
+    });
+    await authenticatedPage.getByPlaceholder("Add a caption…").fill("A photo from far up");
+    await authenticatedPage.getByRole("button", { name: "Send" }).click();
+
+    await expect(viewport.getByText("A photo from far up")).toBeVisible();
+    await waitForAnimationFrames(viewport, 3);
+    expect(await distanceFromEnd(viewport)).toBe(0);
   });
 
   const groupMembers = (viewerRole: string, otherRole: string) => ({

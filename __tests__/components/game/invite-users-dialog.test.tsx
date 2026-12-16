@@ -1,0 +1,191 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../../../messages/en.json";
+import type { GameInvitation } from "@/lib/types/game-invitation";
+import type { UserSearchNode } from "@/lib/types/user";
+
+const { mockLoadInvitations, mockSendInvitations, mockCancelInvitation, mockSearchUsers } =
+  vi.hoisted(() => ({
+    mockLoadInvitations: vi.fn(),
+    mockSendInvitations: vi.fn(),
+    mockCancelInvitation: vi.fn(),
+    mockSearchUsers: vi.fn(),
+  }));
+
+vi.mock("@/app/[locale]/game/invitation-actions", () => ({
+  loadGameInvitations: mockLoadInvitations,
+  sendGameInvitations: mockSendInvitations,
+  cancelGameInvitation: mockCancelInvitation,
+}));
+vi.mock("@/components/search/actions", () => ({ searchUsers: mockSearchUsers }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+
+import { InviteUsersDialog } from "@/components/game/invite-users-dialog";
+
+function user(id: number, displayName: string): UserSearchNode {
+  return {
+    id,
+    username: displayName.toLowerCase().replace(" ", ""),
+    firstName: null,
+    lastName: null,
+    displayName,
+    viewerFollowsUser: false,
+    userFollowsViewer: false,
+  };
+}
+
+function invitation(id: string, invitee: UserSearchNode, status: string): GameInvitation {
+  return {
+    id,
+    inviter: { id: 1, username: "me", displayName: "Me" },
+    invitee: { id: invitee.id, username: invitee.username, displayName: invitee.displayName },
+    status,
+    acceptedDate: null,
+    createdDate: "2026-01-01T00:00:00Z",
+  } as unknown as GameInvitation;
+}
+
+const alice = user(10, "Alice Smith");
+const bob = user(11, "Bob Jones");
+const carol = user(12, "Carol King");
+
+function dialog(open: boolean) {
+  return (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <InviteUsersDialog gameId={7} open={open} onOpenChange={vi.fn()} />
+    </NextIntlClientProvider>
+  );
+}
+
+async function openDialog() {
+  const view = render(dialog(true));
+  await screen.findByText("Carol King");
+  return view;
+}
+
+function search(text: string) {
+  fireEvent.change(screen.getByPlaceholderText("Search users to invite..."), {
+    target: { value: text },
+  });
+}
+
+beforeEach(() => {
+  mockLoadInvitations.mockResolvedValue({
+    edges: [
+      { node: invitation("inv-1", carol, "PENDING") },
+      { node: invitation("inv-2", user(13, "Dan Gone"), "CANCELLED") },
+    ],
+  });
+  mockSearchUsers.mockResolvedValue({
+    success: true,
+    edges: [{ node: alice }, { node: bob }, { node: carol }],
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("InviteUsersDialog", () => {
+  it("loads the game's invitations when it opens, leaving out cancelled ones", async () => {
+    render(dialog(true));
+
+    expect(await screen.findByText("Carol King")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
+    expect(screen.queryByText("Dan Gone")).not.toBeInTheDocument();
+    expect(mockLoadInvitations).toHaveBeenCalledWith(7);
+  });
+
+  it("searches after typing, hides invited users and stages a picked user", async () => {
+    await openDialog();
+
+    search("o");
+
+    const aliceButton = await screen.findByRole("button", { name: /Alice Smith/ });
+    expect(screen.getByRole("button", { name: /Bob Jones/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Carol King/ })).not.toBeInTheDocument();
+    expect(mockSearchUsers).toHaveBeenCalledWith("o", 10);
+
+    fireEvent.click(aliceButton);
+
+    expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search users to invite...")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
+  });
+
+  it("drops the results at once when the query is cleared", async () => {
+    await openDialog();
+
+    search("o");
+    await screen.findByRole("button", { name: /Alice Smith/ });
+
+    search("");
+
+    expect(screen.queryByRole("button", { name: /Alice Smith/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
+  });
+
+  it("starts over and reloads the invitations each time it opens", async () => {
+    const { rerender } = await openDialog();
+    search("o");
+    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    search("b");
+    await screen.findByRole("button", { name: /Bob Jones/ });
+
+    rerender(dialog(false));
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument(),
+    );
+    rerender(dialog(true));
+
+    expect(await screen.findByText("Carol King")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search users to invite...")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
+    expect(mockLoadInvitations).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the send results, then reloads the invitations on Invite More", async () => {
+    mockSendInvitations.mockResolvedValue({
+      success: true,
+      results: [{ userId: alice.id, invitation: invitation("inv-3", alice, "PENDING"), error: null }],
+    });
+    await openDialog();
+    search("o");
+    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+
+    expect(await screen.findByText("Invited")).toBeInTheDocument();
+    expect(mockSendInvitations).toHaveBeenCalledWith(7, [alice.id]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
+
+    expect(await screen.findByText("Sent Invitations")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
+    expect(mockLoadInvitations).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the spinner, not the staging step, while Invite More reloads", async () => {
+    mockSendInvitations.mockResolvedValue({
+      success: true,
+      results: [{ userId: alice.id, invitation: invitation("inv-3", alice, "PENDING"), error: null }],
+    });
+    await openDialog();
+    search("o");
+    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+    await screen.findByText("Invited");
+    const reload = Promise.withResolvers<unknown>();
+    mockLoadInvitations.mockReturnValueOnce(reload.promise);
+
+    fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
+
+    expect(screen.queryByText("Sent Invitations")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument();
+    await act(async () => reload.resolve({ edges: [] }));
+    expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
+  });
+});

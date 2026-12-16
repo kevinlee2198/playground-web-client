@@ -7,10 +7,10 @@ import { useEffect } from "react";
 
 interface Props {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }
 
-export default function LocaleError({ error, reset }: Props): ReactNode {
+export default function LocaleError({ error, retry }: Props): ReactNode {
   useEffect(() => {
     console.error("[locale-error]", error);
   }, [error]);
@@ -21,7 +21,7 @@ export default function LocaleError({ error, reset }: Props): ReactNode {
       <TypographyMuted className="mb-6">
         An unexpected error occurred. Please try again.
       </TypographyMuted>
-      <Button onClick={reset}>Try again</Button>
+      <Button onClick={retry}>Try again</Button>
     </div>
   );
 }

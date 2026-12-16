@@ -26,6 +26,12 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    files: ["__tests__/**"],
+    rules: {
+      "@next/next/no-html-link-for-pages": "off",
+    },
+  },
   // TanStack Table's `useReactTable()` is hardcoded in
   // eslint-plugin-react-hooks as `knownIncompatible` — it returns functions
   // that cannot be memoized, so React Compiler skips memoizing any component

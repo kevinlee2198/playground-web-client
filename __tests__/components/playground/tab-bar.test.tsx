@@ -69,24 +69,51 @@ function setupUnauthenticated(options: { isPending?: boolean } = {}): void {
 }
 
 describe("TabBar", () => {
-  it("renders null when user is not authenticated", () => {
+  it("renders null when the session turns out to be signed out", () => {
     setupUnauthenticated();
 
-    const { container } = render(<TabBar />);
+    const { container } = render(<TabBar signedInOnServer />);
     expect(container.firstChild).toBeNull();
   });
 
-  it("renders null while session is pending", () => {
+  it("renders null while session is pending for a signed-out visitor", () => {
     setupUnauthenticated({ isPending: true });
 
-    const { container } = render(<TabBar />);
+    const { container } = render(<TabBar signedInOnServer={false} />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it("is already there while session is pending for a signed-in user", () => {
+    setupUnauthenticated({ isPending: true });
+
+    render(<TabBar signedInOnServer />);
+    expect(
+      screen.getByRole("navigation", { name: /main/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("stays hidden when a signed-out session is fetched again", () => {
+    setupUnauthenticated();
+    const { container, rerender } = render(<TabBar signedInOnServer />);
+
+    setupUnauthenticated({ isPending: true });
+    rerender(<TabBar signedInOnServer />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("appears when the user signed in after the server rendered", () => {
+    setupAuthenticated();
+
+    render(<TabBar signedInOnServer={false} />);
+    expect(
+      screen.getByRole("navigation", { name: /main/i }),
+    ).toBeInTheDocument();
   });
 
   it("renders all four tabs when authenticated", () => {
     setupAuthenticated();
 
-    render(<TabBar />);
+    render(<TabBar signedInOnServer />);
 
     expect(screen.getByText("Feed")).toBeInTheDocument();
     expect(screen.getByText("Games")).toBeInTheDocument();
@@ -97,16 +124,25 @@ describe("TabBar", () => {
   it("marks Feed tab as active on root path", () => {
     setupAuthenticated("/");
 
-    render(<TabBar />);
+    render(<TabBar signedInOnServer />);
 
     const feedLink = screen.getByText("Feed").closest("a");
     expect(feedLink).toHaveAttribute("aria-current", "page");
   });
 
+  it("does not mark Profile as current before the username is known", () => {
+    setupAuthenticated("/");
+
+    render(<TabBar signedInOnServer />);
+
+    const profileLink = screen.getByText("Profile").closest("a");
+    expect(profileLink).not.toHaveAttribute("aria-current");
+  });
+
   it("marks Games tab as active on /games path", () => {
     setupAuthenticated("/games");
 
-    render(<TabBar />);
+    render(<TabBar signedInOnServer />);
 
     const gamesLink = screen.getByText("Games").closest("a");
     expect(gamesLink).toHaveAttribute("aria-current", "page");
@@ -115,7 +151,7 @@ describe("TabBar", () => {
   it("has navigation role and aria-label", () => {
     setupAuthenticated();
 
-    render(<TabBar />);
+    render(<TabBar signedInOnServer />);
 
     expect(
       screen.getByRole("navigation", { name: /main/i }),

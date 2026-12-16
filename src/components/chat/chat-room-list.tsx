@@ -1,6 +1,5 @@
 "use client";
 
-import { loadChatRooms } from "@/app/[locale]/chat/actions";
 import { ChatRoomListItem } from "@/components/chat/chat-room-list-item";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -15,131 +14,35 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import type { ChatMessageNode, ChatRoomListNode } from "@/lib/types/chat";
+import type { Edge } from "@/lib/graphql-connection";
+import type { ChatRoomListNode } from "@/lib/types/chat";
 import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
-
-type RoomListEvent =
-  | { type: "upsert"; room: ChatRoomListNode }
-  | { type: "remove"; roomId: string }
-  | { type: "replace"; rooms: Edge<ChatRoomListNode>[]; pageInfo: PageInfo };
+import { useEffect, useRef } from "react";
 
 interface ChatRoomListProps {
-  initialRooms: Edge<ChatRoomListNode>[];
-  initialPageInfo: PageInfo;
+  rooms: Edge<ChatRoomListNode>[];
+  isLoadingMore: boolean;
+  onLoadMore: () => void;
   selectedRoomId: string | null;
   currentUserId: number;
   onSelectRoom: (roomId: string) => void;
   onNewChatClick: () => void;
-  newRoom: ChatRoomListNode | null;
-  lastMessageUpdate: { roomId: string; message: ChatMessageNode } | null;
-  roomListEvent: RoomListEvent | null;
   unreadRoomIds: Set<string>;
 }
 
 export function ChatRoomList({
-  initialRooms,
-  initialPageInfo,
+  rooms,
+  isLoadingMore,
+  onLoadMore,
   selectedRoomId,
   currentUserId,
   onSelectRoom,
   onNewChatClick,
-  newRoom,
-  lastMessageUpdate,
-  roomListEvent,
   unreadRoomIds,
 }: ChatRoomListProps) {
   const t = useTranslations("chat");
-  const [rooms, setRooms] = useState<Edge<ChatRoomListNode>[]>(initialRooms);
-  const [pageInfo, setPageInfo] = useState<PageInfo>(initialPageInfo);
-  const [isLoading, setIsLoading] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!newRoom) return;
-    setRooms((prev) => {
-      if (prev.some((e) => e.node.id === newRoom.id)) return prev;
-      return [{ cursor: newRoom.id, node: newRoom }, ...prev];
-    });
-  }, [newRoom]);
-
-  useEffect(() => {
-    if (!lastMessageUpdate) return;
-
-    const { roomId, message } = lastMessageUpdate;
-
-    setRooms((prevRooms) => {
-      return prevRooms.map((edge) => {
-        if (edge.node.id === roomId) {
-          return {
-            ...edge,
-            node: {
-              ...edge.node,
-              chatMessages: {
-                edges: [{ node: message }],
-              },
-            },
-          };
-        }
-        return edge;
-      });
-    });
-  }, [lastMessageUpdate]);
-
-  useEffect(() => {
-    if (!roomListEvent) return;
-
-    switch (roomListEvent.type) {
-      case "upsert": {
-        setRooms((prev) => {
-          const existing = prev.find(
-            (e) => e.node.id === roomListEvent.room.id,
-          );
-          const filtered = prev.filter(
-            (e) => e.node.id !== roomListEvent.room.id,
-          );
-          const room = existing
-            ? { ...roomListEvent.room, chatMessages: existing.node.chatMessages }
-            : roomListEvent.room;
-          return [
-            { cursor: roomListEvent.room.id, node: room },
-            ...filtered,
-          ];
-        });
-        break;
-      }
-      case "remove": {
-        setRooms((prev) =>
-          prev.filter((e) => e.node.id !== roomListEvent.roomId),
-        );
-        break;
-      }
-      case "replace": {
-        setRooms(roomListEvent.rooms);
-        setPageInfo(roomListEvent.pageInfo);
-        break;
-      }
-    }
-  }, [roomListEvent]);
-
-  const loadMore = useCallback(async () => {
-    if (!pageInfo.hasNextPage || isLoading) return;
-
-    setIsLoading(true);
-    try {
-      const result = await loadChatRooms(20, pageInfo.endCursor || undefined);
-      if (result) {
-        setRooms((prev) => [...prev, ...result.edges]);
-        setPageInfo(result.pageInfo);
-      }
-    } catch (error) {
-      console.error("Failed to load more chat rooms:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [pageInfo, isLoading]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -148,7 +51,7 @@ export function ChatRoomList({
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          loadMore();
+          onLoadMore();
         }
       },
       { rootMargin: "100px" },
@@ -159,7 +62,7 @@ export function ChatRoomList({
     return () => {
       observer.disconnect();
     };
-  }, [loadMore]);
+  }, [onLoadMore]);
 
   if (rooms.length === 0) {
     return (
@@ -214,7 +117,7 @@ export function ChatRoomList({
 
           <div ref={sentinelRef} className="h-px" />
 
-          {isLoading && (
+          {isLoadingMore && (
             <div className="p-4 text-center">
               <TypographyMuted>{t("loading.rooms")}</TypographyMuted>
             </div>
