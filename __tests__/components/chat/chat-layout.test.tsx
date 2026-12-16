@@ -8,6 +8,7 @@ import type {
   ChatRoomDetailNode,
   ChatRoomListNode,
   ChatRoomMemberNode,
+  ChatRoomRole,
   ChatUser,
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
@@ -89,6 +90,18 @@ vi.mock("@/components/chat/member-list-panel", () => ({
               >
                 Remove {edge.node.user.displayName}
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onMembersChange(
+                    members.map((e) =>
+                      e === edge ? { ...e, node: { ...e.node, role: "OWNER" } } : e,
+                    ),
+                  )
+                }
+              >
+                Make {edge.node.user.displayName} owner
+              </button>
             </li>
           ))}
         </ul>
@@ -112,16 +125,18 @@ vi.mock("@/components/chat/create-chat-room-dialog", () => ({
 vi.mock("@/components/chat/message-list", () => ({
   MessageList: ({
     messages,
+    currentUserRole,
     editingMessageId,
     onReply,
     onStartEdit,
   }: {
     messages: Edge<ChatMessageNode>[];
+    currentUserRole: ChatRoomRole | null;
     editingMessageId: string | null;
     onReply: (message: ChatMessageNode) => void;
     onStartEdit: (messageId: string) => void;
   }) => (
-    <ul aria-label="Thread">
+    <ul aria-label="Thread" data-role={currentUserRole}>
       {messages.map((edge) => (
         <li key={edge.node.id}>
           {edge.node.__typename === "TextChatMessage" ? edge.node.content : edge.node.id}
@@ -607,6 +622,16 @@ describe("ChatLayout member panel", () => {
 
     await waitFor(() => expect(within(panel).queryByText("Bob")).not.toBeInTheDocument());
     expect(within(panel).getByText("Me")).toBeInTheDocument();
+  });
+
+  it("gives the message list the viewer's new role after a role change in the panel", async () => {
+    await openRoom("r-bravo");
+    const thread = screen.getByRole("list", { name: "Thread" });
+    expect(thread).toHaveAttribute("data-role", "MEMBER");
+
+    fireEvent.click(within(openMembers()).getByRole("button", { name: "Make Me owner" }));
+
+    expect(thread).toHaveAttribute("data-role", "OWNER");
   });
 
   it("shows the refreshed members of the open room", async () => {

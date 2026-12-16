@@ -27,7 +27,6 @@ import { uploadFailureReason, uploadRejectionCopyKey } from "@/lib/upload-errors
 import { getMaxSizeLabel } from "@/lib/upload-validation";
 import { useTranslations } from "next-intl";
 import {
-  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -152,10 +151,10 @@ export function ConversationView({
     [messages],
   );
 
-  const abandonEdit = useCallback(() => {
+  const abandonEdit = useEffectEvent(() => {
     setEditingMessageId(null);
     toast.add({ title: t("notices.editingInterrupted"), type: "info" });
-  }, [t]);
+  });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -293,7 +292,6 @@ export function ConversationView({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t/abandonEdit intentionally omitted (stable enough in practice; re-running this effect on their identity would refire an unwanted reconnect fetch — this effect must run ONLY on reconnectCounter/roomId)
   }, [reconnectCounter, roomId]);
 
   function handleSendError(
