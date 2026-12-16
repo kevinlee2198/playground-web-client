@@ -276,6 +276,15 @@ describe("GameStats", () => {
       "memberCount:2",
     );
   });
+
+  it("shows no stats group for a singles game whose sides are all hidden", () => {
+    render(
+      <GameStats game={singlesGame([hidden, hidden])} tennisStats={[]} currentUserId={7} />,
+    );
+
+    expect(screen.queryByTestId(/^table-/)).toBeNull();
+    expect(screen.queryByText(/memberCount/)).toBeNull();
+  });
 });
 
 function singlesGame(sides: GameUser[]): GameDetail {

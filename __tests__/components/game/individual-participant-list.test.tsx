@@ -72,6 +72,13 @@ const hiddenSide: GameParticipantDetail = {
   metadata: null,
 };
 
+const guestSide: GameParticipantDetail = {
+  __typename: "IndividualParticipant",
+  id: 16,
+  participant: { __typename: "GuestParticipant", id: "guest-1", displayName: "Gus" },
+  metadata: null,
+};
+
 type Props = Parameters<typeof IndividualParticipantList>[0];
 
 function renderList(overrides: Partial<Props> = {}) {
@@ -212,7 +219,7 @@ describe("IndividualParticipantList", () => {
 
   it("tells two hidden sides' remove buttons apart by position and removes the one chosen", async () => {
     renderList({
-      participants: [hiddenSide, { ...hiddenSide, id: 15 }],
+      participants: [guestSide, hiddenSide, { ...hiddenSide, id: 15 }],
       canManageParticipants: true,
     });
 
