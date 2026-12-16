@@ -211,7 +211,6 @@ describe("IndividualParticipantList", () => {
   });
 
   it("tells two hidden sides' remove buttons apart by position and removes the one chosen", async () => {
-    vi.mocked(removeIndividualParticipant).mockClear();
     renderList({
       participants: [hiddenSide, { ...hiddenSide, id: 15 }],
       canManageParticipants: true,

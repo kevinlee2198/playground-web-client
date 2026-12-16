@@ -224,37 +224,9 @@ describe("GameStats", () => {
   });
 
   it("groups a team's rows by its User members and leaves hidden members out of the table's users", () => {
-    const game = {
-      id: 1,
-      sportType: SportType.BASKETBALL,
-      gameStatus: GameStatus.COMPLETE,
-      viewerGameRole: null,
-      viewerCan: gameViewerCan({ enterStats: true }),
-      participants: {
-        edges: [
-          {
-            node: {
-              __typename: "TeamInstance",
-              id: 10,
-              name: "Home",
-              roster: [user(1, "Alice"), hidden],
-            },
-          },
-          {
-            node: {
-              __typename: "TeamInstance",
-              id: 11,
-              name: "Away",
-              roster: [user(2, "Bob")],
-            },
-          },
-        ],
-      },
-    } as unknown as GameDetail;
-
     render(
       <GameStats
-        game={game}
+        game={homeAwayGame()}
         basketballStats={[
           basketballRow(101, user(1, "Alice")),
           basketballRow(102, user(2, "Bob")),
@@ -281,23 +253,9 @@ describe("GameStats", () => {
   });
 
   it("counts hidden members in a team's stats header, as the team card does", () => {
-    const game = {
-      id: 1,
-      sportType: SportType.BASKETBALL,
-      gameStatus: GameStatus.COMPLETE,
-      viewerGameRole: null,
-      viewerCan: gameViewerCan({ enterStats: true }),
-      participants: {
-        edges: [
-          { node: { __typename: "TeamInstance", id: 10, name: "Home", roster: [user(1, "Alice"), hidden] } },
-          { node: { __typename: "TeamInstance", id: 11, name: "Away", roster: [user(2, "Bob")] } },
-        ],
-      },
-    } as unknown as GameDetail;
-
     render(
       <GameStats
-        game={game}
+        game={homeAwayGame()}
         basketballStats={[basketballRow(101, user(1, "Alice")), basketballRow(102, user(2, "Bob"))]}
         currentUserId={7}
       />,
@@ -331,6 +289,22 @@ function singlesGame(sides: GameUser[]): GameDetail {
       edges: sides.map((participant, index) => ({
         node: { __typename: "IndividualParticipant", id: 10 + index, participant, metadata: null },
       })),
+    },
+  } as unknown as GameDetail;
+}
+
+function homeAwayGame(): GameDetail {
+  return {
+    id: 1,
+    sportType: SportType.BASKETBALL,
+    gameStatus: GameStatus.COMPLETE,
+    viewerGameRole: null,
+    viewerCan: gameViewerCan({ enterStats: true }),
+    participants: {
+      edges: [
+        { node: { __typename: "TeamInstance", id: 10, name: "Home", roster: [user(1, "Alice"), hidden] } },
+        { node: { __typename: "TeamInstance", id: 11, name: "Away", roster: [user(2, "Bob")] } },
+      ],
     },
   } as unknown as GameDetail;
 }
