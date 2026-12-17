@@ -57,6 +57,7 @@ interface GameStatsProps {
 interface TeamStatsGroup<T extends StatsNode> {
   teamName: string;
   users: UserRef[];
+  memberCount: number;
   stats: { node: T }[];
 }
 
@@ -66,50 +67,47 @@ function groupByTeam<T extends StatsNode<GameUser>>(
   fallbackGroupName: string,
   fallbackTeamName: string,
 ): TeamStatsGroup<T & { user: UserRef }>[] {
-  function rowsOf(users: UserRef[]): { node: T & { user: UserRef } }[] {
+  type UserRow = { node: T & { user: UserRef } };
+
+  function groupOf(teamName: string, members: GameUser[]): TeamStatsGroup<T & { user: UserRef }> {
+    const users = members.filter(isUserRef);
     const userIds = new Set(users.map((u) => u.id));
-    return allStats.filter(
-      (edge): edge is { node: T & { user: UserRef } } =>
-        isUserRef(edge.node.user) && userIds.has(edge.node.user.id),
+    const rows = allStats.filter(
+      (edge): edge is UserRow => isUserRef(edge.node.user) && userIds.has(edge.node.user.id),
     );
+    return {
+      teamName,
+      users,
+      memberCount: members.length,
+      stats: rows.length === allStats.length ? (allStats as UserRow[]) : rows,
+    };
   }
 
-  const teams: { name: string; users: UserRef[] }[] = [];
+  const teams: TeamStatsGroup<T & { user: UserRef }>[] = [];
   for (const edge of game.participants.edges) {
     if (edge.node.__typename === "TeamInstance") {
       const team = edge.node as TeamInstanceDetail;
-      teams.push({
-        name: deriveTeamName(team, fallbackTeamName),
-        users: team.roster.filter(isUserRef),
-      });
+      teams.push(groupOf(deriveTeamName(team, fallbackTeamName), team.roster));
     }
   }
 
   if (teams.length === 0) {
-    const individualUsers: UserRef[] = [];
+    const sides: GameUser[] = [];
     for (const edge of game.participants.edges) {
       if (edge.node.__typename === "IndividualParticipant") {
         const participant = (edge.node as IndividualParticipantNode)
           .participant;
-        if (isUserRef(participant)) {
-          individualUsers.push(participant);
+        if (participant !== null && participant.__typename !== "GuestParticipant") {
+          sides.push(participant);
         }
       }
     }
-    if (individualUsers.length > 0) {
-      return [{
-        teamName: fallbackGroupName,
-        users: individualUsers,
-        stats: rowsOf(individualUsers),
-      }];
+    if (sides.some(isUserRef)) {
+      return [groupOf(fallbackGroupName, sides)];
     }
   }
 
-  return teams.map((team) => ({
-    teamName: team.name,
-    users: team.users,
-    stats: rowsOf(team.users),
-  }));
+  return teams;
 }
 
 export function GameStats({
@@ -162,7 +160,7 @@ export function GameStats({
               <CollapsibleStats
                 key={group.teamName}
                 teamName={group.teamName}
-                memberCount={group.stats.length || group.users.length}
+                memberCount={group.memberCount}
                 defaultOpen={defaultOpen}
               >
                 <BaseballBattingStatsTable
@@ -186,7 +184,7 @@ export function GameStats({
               <CollapsibleStats
                 key={group.teamName}
                 teamName={group.teamName}
-                memberCount={group.stats.length || group.users.length}
+                memberCount={group.memberCount}
                 defaultOpen={defaultOpen}
               >
                 <BaseballPitchingStatsTable
@@ -210,7 +208,7 @@ export function GameStats({
               <CollapsibleStats
                 key={group.teamName}
                 teamName={group.teamName}
-                memberCount={group.stats.length || group.users.length}
+                memberCount={group.memberCount}
                 defaultOpen={defaultOpen}
               >
                 <BaseballFieldingStatsTable
@@ -241,7 +239,7 @@ export function GameStats({
               <CollapsibleStats
                 key={group.teamName}
                 teamName={group.teamName}
-                memberCount={group.stats.length || group.users.length}
+                memberCount={group.memberCount}
                 defaultOpen={defaultOpen}
               >
                 <FootballOffensiveStatsTable
@@ -265,7 +263,7 @@ export function GameStats({
               <CollapsibleStats
                 key={group.teamName}
                 teamName={group.teamName}
-                memberCount={group.stats.length || group.users.length}
+                memberCount={group.memberCount}
                 defaultOpen={defaultOpen}
               >
                 <FootballDefensiveStatsTable
@@ -289,7 +287,7 @@ export function GameStats({
               <CollapsibleStats
                 key={group.teamName}
                 teamName={group.teamName}
-                memberCount={group.stats.length || group.users.length}
+                memberCount={group.memberCount}
                 defaultOpen={defaultOpen}
               >
                 <FootballSpecialTeamsStatsTable
@@ -371,7 +369,7 @@ export function GameStats({
         <CollapsibleStats
           key={group.teamName}
           teamName={group.teamName}
-          memberCount={group.stats.length || group.users.length}
+          memberCount={group.memberCount}
           defaultOpen={defaultOpen}
         >
           {renderTable(group)}

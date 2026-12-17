@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
+import { GameRole } from "@/lib/constants";
+import type { Edge } from "@/lib/graphql-connection";
 import type { GameMember } from "@/lib/types/game";
 import type { UserSearchNode } from "@/lib/types/user";
 
@@ -38,13 +40,18 @@ function user(id: number, displayName: string): UserSearchNode {
 }
 
 function member(id: string, u: UserSearchNode, role: "OWNER" | "EDITOR") {
-  const node = { id, role, user: u } as unknown as GameMember;
+  const node = { id, role, user: { __typename: "User", ...u } } as unknown as GameMember;
   return { cursor: id, node };
 }
 
 const owner = user(1, "Olivia Owner");
 const erin = user(2, "Erin Editor");
 const sam = user(3, "Sam Searched");
+
+const hiddenEditor: Edge<GameMember> = {
+  cursor: "gm-9",
+  node: { id: "gm-9", role: GameRole.EDITOR, user: { __typename: "HiddenUser" } },
+};
 
 function dialog(open: boolean) {
   return (
@@ -245,5 +252,45 @@ describe("ManageEditorsDialog", () => {
     expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument();
     await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
+  });
+
+  describe("with a hidden editor", () => {
+    beforeEach(() => {
+      mockLoadMembers.mockResolvedValue({
+        members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor],
+      });
+    });
+
+    it("shows a hidden editor as Hidden player, without a username", async () => {
+      render(dialog(true));
+
+      await screen.findByText("Hidden player");
+      expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
+        "@oliviaowner",
+        "@erineditor",
+      ]);
+    });
+
+    it("offers no transfer or remove control on a hidden editor", async () => {
+      render(dialog(true));
+
+      await screen.findByText("Hidden player");
+      expect(screen.getAllByRole("button", { name: "Transfer Ownership" })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Remove Editor" })).toHaveLength(1);
+    });
+
+    it("transfers ownership to a visible editor by account id", async () => {
+      mockTransfer.mockResolvedValue({ success: true });
+      render(dialog(true));
+
+      const [erinTransfer] = await screen.findAllByRole("button", { name: "Transfer Ownership" });
+      fireEvent.click(erinTransfer);
+      await screen.findByText(
+        "Are you sure you want to transfer ownership to Erin Editor? You will become an editor.",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
+
+      await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith(7, erin.id));
+    });
   });
 });

@@ -408,7 +408,7 @@ export const notificationInlineFragments = [
 export const gameInvitationFragment = {
   id: true,
   inviter: notificationUserRefFragment,
-  invitee: notificationUserRefFragment,
+  invitee: { __typename: true, __on: [{ __typeName: "User", ...notificationUserRefFragment }] },
   status: true,
   acceptedDate: true,
   createdDate: true,

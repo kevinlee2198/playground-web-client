@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => {
+  useTranslations: () => (key: string, values?: Record<string, unknown>) => {
+    if (key === "game.participants.removeMemberAt") {
+      return `Remove member ${values?.name} (${values?.position} of ${values?.count})`;
+    }
     const map: Record<string, string> = {
       "game.participants.joinGame": "Join Game",
       "game.participants.leaveGame": "Leave Game",
@@ -66,6 +69,13 @@ const hiddenSide: GameParticipantDetail = {
   __typename: "IndividualParticipant",
   id: 14,
   participant: { __typename: "HiddenUser" },
+  metadata: null,
+};
+
+const guestSide: GameParticipantDetail = {
+  __typename: "IndividualParticipant",
+  id: 16,
+  participant: { __typename: "GuestParticipant", id: "guest-1", displayName: "Gus" },
   metadata: null,
 };
 
@@ -205,5 +215,19 @@ describe("IndividualParticipantList", () => {
     });
     expect(screen.queryByText("Leave Game")).toBeNull();
     expect(screen.getByText("Join Game")).toBeTruthy();
+  });
+
+  it("tells two hidden sides' remove buttons apart by position and removes the one chosen", async () => {
+    renderList({
+      participants: [guestSide, hiddenSide, { ...hiddenSide, id: 15 }],
+      canManageParticipants: true,
+    });
+
+    expect(
+      screen.getAllByRole("button", { name: /^Remove member/ }).map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Remove member Hidden player (1 of 2)", "Remove member Hidden player (2 of 2)"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove member Hidden player (2 of 2)" }));
+    await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: 15 }));
   });
 });

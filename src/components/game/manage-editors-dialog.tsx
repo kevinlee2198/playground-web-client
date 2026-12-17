@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { TypographyMuted } from "@/components/ui/typography";
 import { GameRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
 import type { GameMember } from "@/lib/types/game";
@@ -49,6 +50,7 @@ export function ManageEditorsDialog({
   onOpenChange,
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
+  const tParticipants = useTranslations("game.participants");
   const [members, setMembers] = useState<Edge<GameMember>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
@@ -142,9 +144,10 @@ export function ManageEditorsDialog({
   };
 
   const handleConfirmRemove = () => {
-    if (!removeTarget) return;
+    if (removeTarget?.user.__typename !== "User") return;
+    const userId = removeTarget.user.id;
     startTransition(async () => {
-      const result = await removeGameEditor(gameId, removeTarget.user.id);
+      const result = await removeGameEditor(gameId, userId);
       if (result.success) {
         setMembers((prev) =>
           prev.filter((e) => e.node.id !== removeTarget.id),
@@ -158,9 +161,10 @@ export function ManageEditorsDialog({
   };
 
   const handleConfirmTransfer = () => {
-    if (!transferTarget) return;
+    if (transferTarget?.user.__typename !== "User") return;
+    const userId = transferTarget.user.id;
     startTransition(async () => {
-      const result = await transferGameOwnership(gameId, transferTarget.user.id);
+      const result = await transferGameOwnership(gameId, userId);
       if (result.success) {
         toast.add({ title: t("success.transferred"), type: "success" });
         setTransferTarget(null);
@@ -172,7 +176,11 @@ export function ManageEditorsDialog({
     });
   };
 
-  const memberUserIds = new Set(members.map((e) => e.node.user.id));
+  const memberUserIds = new Set(
+    members.flatMap((e) =>
+      e.node.user.__typename === "User" ? [e.node.user.id] : [],
+    ),
+  );
   const filteredSearchResults = searchResults.filter(
     (u) => !memberUserIds.has(u.id),
   );
@@ -196,7 +204,7 @@ export function ManageEditorsDialog({
                   {members.map((edge) => {
                     const member = edge.node;
                     const isOwner = member.role === GameRole.OWNER;
-                    const name = getFullName(member.user);
+                    const user = member.user;
 
                     return (
                       <div
@@ -205,18 +213,28 @@ export function ManageEditorsDialog({
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">{name}</span>
+                            {user.__typename === "User" ? (
+                              <span className="text-sm font-medium">
+                                {getFullName(user)}
+                              </span>
+                            ) : (
+                              <TypographyMuted as="span">
+                                {tParticipants("hiddenPlayer")}
+                              </TypographyMuted>
+                            )}
                             <Badge variant={isOwner ? "default" : "secondary"}>
                               {t(
                                 member.role.toLowerCase() as "owner" | "editor",
                               )}
                             </Badge>
                           </div>
-                          <span className="text-xs text-muted-foreground">
-                            @{member.user.username}
-                          </span>
+                          {user.__typename === "User" ? (
+                            <span className="text-xs text-muted-foreground">
+                              @{user.username}
+                            </span>
+                          ) : null}
                         </div>
-                        {!isOwner && (
+                        {!isOwner && user.__typename === "User" ? (
                           <div className="flex gap-1">
                             <Button
                               variant="ghost"
@@ -236,7 +254,7 @@ export function ManageEditorsDialog({
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
-                        )}
+                        ) : null}
                       </div>
                     );
                   })}
@@ -309,9 +327,10 @@ export function ManageEditorsDialog({
             <AlertDialogTitle>{t("removeConfirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("removeConfirmDescription", {
-                name: removeTarget
-                  ? getFullName(removeTarget.user)
-                  : "",
+                name:
+                  removeTarget?.user.__typename === "User"
+                    ? getFullName(removeTarget.user)
+                    : "",
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -338,9 +357,10 @@ export function ManageEditorsDialog({
             <AlertDialogTitle>{t("transferConfirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("transferConfirmDescription", {
-                name: transferTarget
-                  ? getFullName(transferTarget.user)
-                  : "",
+                name:
+                  transferTarget?.user.__typename === "User"
+                    ? getFullName(transferTarget.user)
+                    : "",
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

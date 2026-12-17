@@ -17,6 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { TypographyMuted } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/lib/constants";
 import type {
   GameInvitation,
@@ -68,6 +69,7 @@ function InviteUsersPanel({
   onDone: () => void;
 }) {
   const t = useTranslations("game.invitations");
+  const tParticipants = useTranslations("game.participants");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchNode[]>([]);
@@ -121,7 +123,9 @@ function InviteUsersPanel({
   }, [searchQuery]);
 
   const excludedIds = new Set([
-    ...existingInvitations.map((i) => i.invitee.id),
+    ...existingInvitations.flatMap((i) =>
+      i.invitee.__typename === "User" ? [i.invitee.id] : [],
+    ),
     ...stagedUsers.map((u) => u.id),
   ]);
   const filteredSearchResults = searchResults.filter(
@@ -337,6 +341,7 @@ function InviteUsersPanel({
                 {existingInvitations.map((invitation) => {
                   const isAccepted =
                     invitation.status === GameInvitationStatus.ACCEPTED;
+                  const invitee = invitation.invitee;
                   return (
                     <div
                       key={invitation.id}
@@ -344,9 +349,15 @@ function InviteUsersPanel({
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">
-                            {invitation.invitee.displayName}
-                          </span>
+                          {invitee.__typename === "User" ? (
+                            <span className="text-sm font-medium">
+                              {invitee.displayName}
+                            </span>
+                          ) : (
+                            <TypographyMuted as="span">
+                              {tParticipants("hiddenPlayer")}
+                            </TypographyMuted>
+                          )}
                           <Badge
                             variant={isAccepted ? "default" : "secondary"}
                           >
@@ -355,9 +366,11 @@ function InviteUsersPanel({
                               : t("pendingBadge")}
                           </Badge>
                         </div>
-                        <span className="text-xs text-muted-foreground">
-                          @{invitation.invitee.username}
-                        </span>
+                        {invitee.__typename === "User" ? (
+                          <span className="text-xs text-muted-foreground">
+                            @{invitee.username}
+                          </span>
+                        ) : null}
                       </div>
                       {!isAccepted && (
                         <Button

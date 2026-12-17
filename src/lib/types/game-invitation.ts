@@ -1,4 +1,5 @@
 import type { GameInvitationStatus } from "@/lib/constants";
+import type { HiddenUser } from "@/lib/types/game";
 
 export interface InvitationUserRef {
   id: number;
@@ -8,8 +9,8 @@ export interface InvitationUserRef {
 
 export interface GameInvitation {
   id: string;
-  inviter: InvitationUserRef;
-  invitee: InvitationUserRef;
+  inviter: InvitationUserRef | null;
+  invitee: (InvitationUserRef & { __typename: "User" }) | HiddenUser;
   status: GameInvitationStatus;
   acceptedDate: string | null;
   createdDate: string;
@@ -21,7 +22,7 @@ export interface ViewerGameInvitation {
   inviter: {
     id: number;
     displayName: string;
-  };
+  } | null;
 }
 
 export interface SendInvitationResult {

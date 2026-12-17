@@ -197,6 +197,7 @@ export type GameParticipantDetail =
   | IndividualParticipantNode;
 
 export interface GameMemberUser {
+  __typename: "User";
   id: number;
   firstName: string | null;
   lastName: string | null;
@@ -206,7 +207,7 @@ export interface GameMemberUser {
 
 export interface GameMember {
   id: string;
-  user: GameMemberUser;
+  user: GameMemberUser | HiddenUser;
   role: GameRole;
 }
 

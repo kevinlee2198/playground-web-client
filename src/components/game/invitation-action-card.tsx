@@ -60,9 +60,11 @@ export function InvitationActionCard({
             <TypographySmall className="font-semibold">
               {t("pendingTitle")}
             </TypographySmall>
-            <TypographyMuted className="text-sm">
-              {t("invitedBy", { name: invitation.inviter.displayName })}
-            </TypographyMuted>
+            {invitation.inviter ? (
+              <TypographyMuted className="text-sm">
+                {t("invitedBy", { name: invitation.inviter.displayName })}
+              </TypographyMuted>
+            ) : null}
           </div>
         </div>
         <div className="mt-3 flex gap-2">
