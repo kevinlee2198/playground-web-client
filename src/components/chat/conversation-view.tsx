@@ -16,6 +16,7 @@ import { uploadToS3 } from "@/lib/s3-upload";
 import type {
   ChatMessageNode,
   ChatRoomDetailNode,
+  ChatRoomMemberNode,
   ChatRoomRole,
   ChatUser,
   UserChatMessageNode,
@@ -26,7 +27,6 @@ import { uploadFailureReason, uploadRejectionCopyKey } from "@/lib/upload-errors
 import { getMaxSizeLabel } from "@/lib/upload-validation";
 import { useTranslations } from "next-intl";
 import {
-  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -37,6 +37,7 @@ import { hasReconnectGap, reconcileMessages } from "./chat-thread-utils";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
+import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
 
@@ -44,9 +45,7 @@ interface ConversationViewProps {
   roomId: string;
   currentUser: ChatUser;
   onBack: () => void;
-  onToggleMembers: () => void;
   onLastMessageUpdate: (roomId: string, message: ChatMessageNode) => void;
-  onRoomLoaded: (room: ChatRoomDetailNode) => void;
   subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
   reconnectCounter: number;
 }
@@ -87,6 +86,13 @@ function replaceMessageNode(
   );
 }
 
+function withMembers(
+  room: ChatRoomDetailNode,
+  edges: Edge<ChatRoomMemberNode>[],
+): ChatRoomDetailNode {
+  return { ...room, members: { ...room.members, edges } };
+}
+
 function didUserMessageChange(
   prev: ChatMessageNode | undefined,
   next: ChatMessageNode,
@@ -103,9 +109,7 @@ export function ConversationView({
   roomId,
   currentUser,
   onBack,
-  onToggleMembers,
   onLastMessageUpdate,
-  onRoomLoaded,
   subscribeToEvents,
   reconnectCounter,
 }: ConversationViewProps) {
@@ -124,6 +128,7 @@ export function ConversationView({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const messageListRef = useRef<MessageListHandle>(null);
 
@@ -146,10 +151,10 @@ export function ConversationView({
     [messages],
   );
 
-  const abandonEdit = useCallback(() => {
+  const abandonEdit = useEffectEvent(() => {
     setEditingMessageId(null);
     toast.add({ title: t("notices.editingInterrupted"), type: "info" });
-  }, [t]);
+  });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -165,7 +170,6 @@ export function ConversationView({
         }
 
         setRoom(roomData);
-        onRoomLoaded(roomData);
 
         setCanMessage(roomData.viewerCan.sendMessage);
 
@@ -182,7 +186,7 @@ export function ConversationView({
     };
 
     fetchData();
-  }, [roomId, t, onRoomLoaded]);
+  }, [roomId, t]);
 
   const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
     if (event.chatRoom.id !== roomId) return;
@@ -208,6 +212,19 @@ export function ConversationView({
         );
         break;
       }
+      case "ChatRoomMemberAddedEvent": {
+        const member = event.member;
+        setRoom((r) => {
+          if (!r || r.members.edges.some((e) => e.node.id === member.id)) return r;
+          return withMembers(r, [...r.members.edges, { cursor: member.id, node: member }]);
+        });
+        break;
+      }
+      case "ChatRoomMemberRemovedEvent":
+        setRoom((r) =>
+          r && withMembers(r, r.members.edges.filter((e) => e.node.user.id !== event.userId)),
+        );
+        break;
     }
   });
 
@@ -230,7 +247,6 @@ export function ConversationView({
 
       if (roomData) {
         setRoom(roomData);
-        onRoomLoaded(roomData);
         setCanMessage(roomData.viewerCan.sendMessage);
       }
 
@@ -276,7 +292,6 @@ export function ConversationView({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t/onRoomLoaded/abandonEdit intentionally omitted (stable enough in practice; re-running this effect on their identity would refire an unwanted reconnect fetch — this effect must run ONLY on reconnectCounter/roomId)
   }, [reconnectCounter, roomId]);
 
   function handleSendError(
@@ -451,6 +466,15 @@ export function ConversationView({
     }
   };
 
+  const refreshRoom = async () => {
+    const next = await loadChatRoom(roomId);
+    if (next) setRoom(next);
+  };
+
+  const handleMembersChange = (members: Edge<ChatRoomMemberNode>[]) => {
+    setRoom((r) => r && withMembers(r, members));
+  };
+
   const openDeleteDialog = (messageId: string) => {
     setMessageToDelete(messageId);
     setDeleteDialogOpen(true);
@@ -483,7 +507,7 @@ export function ConversationView({
       <ConversationHeader
         room={room}
         currentUserId={currentUser.id}
-        onToggleMembers={onToggleMembers}
+        onToggleMembers={() => setMembersOpen((open) => !open)}
         onBack={onBack}
       />
 
@@ -526,6 +550,19 @@ export function ConversationView({
         onOpenChange={setDeleteDialogOpen}
         onConfirm={handleDelete}
         isDeleting={isDeleting}
+      />
+
+      <MemberListPanel
+        open={membersOpen}
+        onOpenChange={setMembersOpen}
+        roomId={roomId}
+        members={room.members.edges}
+        currentUserId={currentUser.id}
+        isDirectMessage={room.__typename === "DirectMessageChatRoom"}
+        onMembersChange={handleMembersChange}
+        viewerCan={room.viewerCan}
+        onRoomRefresh={refreshRoom}
+        currentUserRole={currentUserRole}
       />
     </div>
   );
