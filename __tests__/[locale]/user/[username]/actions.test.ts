@@ -27,6 +27,7 @@ import {
   updateUser,
 } from "@/app/[locale]/user/[username]/actions";
 import { mutationErrorShape } from "../../../helpers/mutation-error";
+import { validateOperation } from "../../../helpers/schema-contract";
 
 function mockMutateSuccess(
   key: string,
@@ -378,163 +379,202 @@ describe("unblockUser", () => {
   });
 });
 
+const followListUser = {
+  id: 10,
+  username: "followeruser",
+  displayName: "Follower",
+  profilePicture: null,
+  viewerFollowsUser: false,
+  userFollowsViewer: true,
+  viewerSentFollowRequest: null,
+};
+
 describe("loadFollowers", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  const mockPageInfo = { hasNextPage: false, endCursor: null };
-  const mockEdge = {
-    cursor: "cursor-1",
-    node: {
-      id: "fr-1",
-      follower: { id: 10, username: "followeruser", displayName: "Follower" },
-      following: { id: 11 },
-      createdDate: "2024-01-01T00:00:00Z",
-    },
-  };
-
-  it("returns edges and pageInfo on success", async () => {
+  it("returns the page of followers", async () => {
     mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { followers: { edges: [mockEdge], pageInfo: mockPageInfo } } },
+      data: {
+        user: {
+          followers: {
+            edges: [{ node: { id: "fr-1", follower: followListUser } }],
+            pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
+          },
+        },
+      },
     });
 
-    const result = await loadFollowers(100, 10);
+    const result = await loadFollowers(100);
 
-    expect(result).toEqual({ edges: [mockEdge], pageInfo: mockPageInfo });
+    expect(result).toEqual({
+      status: "loaded",
+      items: [{ id: "fr-1", user: followListUser }],
+      nextCursor: "cursor-1",
+    });
   });
 
-  it("passes after cursor when provided", async () => {
+  it("returns private when the list is hidden from the viewer", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: { followers: null } } });
+
+    const result = await loadFollowers(100);
+
+    expect(result).toEqual({ status: "private" });
+  });
+
+  it("returns unavailable when the user is gone", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: null } });
+
+    const result = await loadFollowers(100);
+
+    expect(result).toEqual({ status: "unavailable" });
+  });
+
+  it.each([
+    ["a user id that is not a positive whole number", 0, undefined],
+    ["a fractional user id", 1.5, undefined],
+    ["an empty cursor", 100, ""],
+  ])("returns an error without asking the server for %s", async (_, userId, after) => {
+    const result = await loadFollowers(userId, after);
+
+    expect(result).toEqual({ status: "error" });
+    expect(mockAuthQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns unavailable when the account no longer exists", async () => {
     mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { followers: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
+      data: { user: null },
+      errors: [{ message: "User not found", extensions: { classification: "NOT_FOUND" } }],
     });
 
-    await loadFollowers(100, 10, "some-cursor");
+    const result = await loadFollowers(100);
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const userQuery = callArg.user as { followers: { __args: Record<string, unknown> } };
-    expect(userQuery.followers.__args).toHaveProperty("after", "some-cursor");
+    expect(result).toEqual({ status: "unavailable" });
   });
 
-  it("omits after cursor when not provided", async () => {
+  it("returns an error on a GraphQL error", async () => {
     mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { followers: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
-    });
-
-    await loadFollowers(100, 10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const userQuery = callArg.user as { followers: { __args: Record<string, unknown> } };
-    expect(userQuery.followers.__args).not.toHaveProperty("after");
-  });
-
-  it("passes userId as user input id", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { followers: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
-    });
-
-    await loadFollowers(100, 10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const userQuery = callArg.user as { __args: { input: { id: number } } };
-    expect(userQuery.__args.input).toEqual({ id: 100 });
-  });
-
-  it("returns null on GraphQL error", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: {},
+      data: null,
       errors: [{ message: "Unauthorized" }],
     });
 
-    const result = await loadFollowers(100, 10);
+    const result = await loadFollowers(100);
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ status: "error" });
   });
 
-  it("returns null on network error", async () => {
+  it("returns an error on a network error", async () => {
     mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 
-    const result = await loadFollowers(100, 10);
+    const result = await loadFollowers(100);
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ status: "error" });
+  });
+
+  it("asks for the user by id, with the cursor when given, in a query the schema accepts", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: { followers: null } } });
+
+    await loadFollowers(100, "some-cursor");
+
+    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
+    const userQuery = callArg.user as {
+      __args: { input: { id: number } };
+      followers: { __args: Record<string, unknown> };
+    };
+    expect(userQuery.__args.input).toEqual({ id: 100 });
+    expect(userQuery.followers.__args).toEqual({ first: 20, after: "some-cursor" });
+    expect(validateOperation("query", callArg)).toEqual([]);
+  });
+
+  it("omits the cursor when not given", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: { followers: null } } });
+
+    await loadFollowers(100);
+
+    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
+    const userQuery = callArg.user as { followers: { __args: Record<string, unknown> } };
+    expect(userQuery.followers.__args).toEqual({ first: 20 });
   });
 });
 
 describe("loadFollowing", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  const mockPageInfo = { hasNextPage: true, endCursor: "cursor-end" };
-  const mockEdge = {
-    cursor: "cursor-2",
-    node: {
-      id: "fr-2",
-      follower: { id: 12 },
-      following: { id: 13, username: "followeeuser", displayName: "Followee" },
-      createdDate: "2024-02-01T00:00:00Z",
-    },
-  };
-
-  it("returns edges and pageInfo on success", async () => {
+  it("returns the page of followed accounts", async () => {
     mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { following: { edges: [mockEdge], pageInfo: mockPageInfo } } },
+      data: {
+        user: {
+          following: {
+            edges: [{ node: { id: "fr-2", following: followListUser } }],
+            pageInfo: { hasNextPage: false, endCursor: "cursor-2" },
+          },
+        },
+      },
     });
 
-    const result = await loadFollowing(200, 10);
+    const result = await loadFollowing(200);
 
-    expect(result).toEqual({ edges: [mockEdge], pageInfo: mockPageInfo });
-  });
-
-  it("passes after cursor when provided", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { following: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
+    expect(result).toEqual({
+      status: "loaded",
+      items: [{ id: "fr-2", user: followListUser }],
+      nextCursor: null,
     });
-
-    await loadFollowing(200, 10, "page-cursor");
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const userQuery = callArg.user as { following: { __args: Record<string, unknown> } };
-    expect(userQuery.following.__args).toHaveProperty("after", "page-cursor");
   });
 
-  it("omits after cursor when not provided", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { following: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
-    });
+  it("returns private when the list is hidden from the viewer", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: { following: null } } });
 
-    await loadFollowing(200, 10);
+    const result = await loadFollowing(200);
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const userQuery = callArg.user as { following: { __args: Record<string, unknown> } };
-    expect(userQuery.following.__args).not.toHaveProperty("after");
+    expect(result).toEqual({ status: "private" });
   });
 
-  it("passes userId as user input id", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { user: { following: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
-    });
+  it("returns unavailable when the user is gone", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: null } });
 
-    await loadFollowing(200, 10);
+    const result = await loadFollowing(200);
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const userQuery = callArg.user as { __args: { input: { id: number } } };
-    expect(userQuery.__args.input).toEqual({ id: 200 });
+    expect(result).toEqual({ status: "unavailable" });
   });
 
-  it("returns null on GraphQL error", async () => {
+  it("returns an error without asking the server for an invalid user id", async () => {
+    const result = await loadFollowing(-1);
+
+    expect(result).toEqual({ status: "error" });
+    expect(mockAuthQuery).not.toHaveBeenCalled();
+  });
+
+  it("returns an error on a GraphQL error", async () => {
     mockAuthQuery.mockResolvedValueOnce({
-      data: {},
+      data: null,
       errors: [{ message: "Forbidden" }],
     });
 
-    const result = await loadFollowing(200, 10);
+    const result = await loadFollowing(200);
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ status: "error" });
   });
 
-  it("returns null on network error", async () => {
+  it("returns an error on a network error", async () => {
     mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 
-    const result = await loadFollowing(200, 10);
+    const result = await loadFollowing(200);
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ status: "error" });
+  });
+
+  it("asks for the user by id in a query the schema accepts", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { user: { following: null } } });
+
+    await loadFollowing(200, "page-cursor");
+
+    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
+    const userQuery = callArg.user as {
+      __args: { input: { id: number } };
+      following: { __args: Record<string, unknown> };
+    };
+    expect(userQuery.__args.input).toEqual({ id: 200 });
+    expect(userQuery.following.__args).toEqual({ first: 20, after: "page-cursor" });
+    expect(validateOperation("query", callArg)).toEqual([]);
   });
 });
 

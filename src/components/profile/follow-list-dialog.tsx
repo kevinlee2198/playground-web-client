@@ -22,34 +22,26 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TypographyMuted } from "@/components/ui/typography";
+import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type { FollowStateChange } from "@/lib/types/follow";
-import { MoreVertical, UserMinus } from "lucide-react";
+import type {
+  FollowListItem,
+  FollowListResult,
+  FollowStateChange,
+} from "@/lib/types/follow";
+import { Lock, MoreVertical, UserMinus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { toast } from "@/components/ui/toast";
 import { FollowButton } from "./follow-button";
 import { FollowsYouBadge } from "./follows-you-badge";
-
-interface FollowUser {
-  id: number;
-  username: string;
-  displayName: string;
-  profilePicture: {
-    __typename: string;
-    thumbnailUrl?: string;
-  } | null;
-  viewerFollowsUser: boolean | null;
-  userFollowsViewer: boolean | null;
-  viewerSentFollowRequest: { id: string } | null;
-}
-
-interface FollowListItem {
-  id: string;
-  cursor: string;
-  user: FollowUser;
-}
 
 interface FollowListDialogProps {
   open: boolean;
@@ -59,8 +51,6 @@ interface FollowListDialogProps {
   isOwnProfile: boolean;
 }
 
-const PAGE_SIZE = 20;
-
 export function FollowListDialog({
   open,
   onOpenChange,
@@ -69,74 +59,114 @@ export function FollowListDialog({
   isOwnProfile,
 }: FollowListDialogProps) {
   const t = useTranslations("profile.follow");
-  const [items, setItems] = useState<FollowListItem[]>([]);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
-  const [hasError, setHasError] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle ref={titleRef} tabIndex={-1}>
+            {type === "followers" ? t("followers") : t("followingLabel")}
+          </DialogTitle>
+        </DialogHeader>
+
+        <ScrollArea className="max-h-[60vh]">
+          <FollowList
+            key={`${userId}:${type}`}
+            userId={userId}
+            type={type}
+            isOwnProfile={isOwnProfile}
+            titleRef={titleRef}
+            onClose={() => onOpenChange(false)}
+          />
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface FollowListProps {
+  userId: number;
+  type: "followers" | "following";
+  isOwnProfile: boolean;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+  onClose: () => void;
+}
+
+function FollowList({
+  userId,
+  type,
+  isOwnProfile,
+  titleRef,
+  onClose,
+}: FollowListProps) {
+  const t = useTranslations("profile.follow");
+  const tPrivate = useTranslations("profile.privateProfile");
+  const tErrors = useTranslations("profile.errors");
+  const [list, setList] = useState<FollowListResult | { status: "loading" }>({
+    status: "loading",
+  });
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [, startFetchTransition] = useTransition();
+  const listRef = useRef<HTMLUListElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const isLoadingRef = useRef(false);
+  const isLoadingMoreRef = useRef(false);
 
-  const fetchPage = useCallback(
-    (after?: string) => {
-      if (isLoadingRef.current) return;
-      isLoadingRef.current = true;
-
-      startFetchTransition(async () => {
-        if (!after) {
-          setItems([]);
-          setEndCursor(undefined);
-          setHasNextPage(false);
-          setHasError(false);
-          setIsInitialLoad(true);
-        }
-
-        const loader = type === "followers" ? loadFollowers : loadFollowing;
-        const result = await loader(userId, PAGE_SIZE, after);
-
-        if (result) {
-          setHasError(false);
-          const newItems: FollowListItem[] = result.edges.map(
-            (edge: { cursor: string; node: { id: string; follower: FollowUser; following: FollowUser } }) => ({
-              id: edge.node.id,
-              cursor: edge.cursor,
-              user:
-                type === "followers" ? edge.node.follower : edge.node.following,
-            }),
-          );
-
-          setItems((prev) => (after ? [...prev, ...newItems] : newItems));
-          setHasNextPage(result.pageInfo.hasNextPage);
-          setEndCursor(result.pageInfo.endCursor ?? undefined);
-        } else {
-          setHasError(true);
-        }
-
-        setIsInitialLoad(false);
-        isLoadingRef.current = false;
-      });
+  const load = useCallback(
+    async (after?: string): Promise<FollowListResult> => {
+      const loader = type === "followers" ? loadFollowers : loadFollowing;
+      try {
+        return await loader(userId, after);
+      } catch {
+        return { status: "error" };
+      }
     },
     [type, userId],
   );
 
   useEffect(() => {
-    if (!open) return;
-    isLoadingRef.current = false;
-    fetchPage();
-  }, [open, type, userId, fetchPage]);
+    void load().then(setList);
+  }, [load]);
+
+  const loadMore = useCallback(
+    (after: string) => {
+      if (isLoadingMoreRef.current) return;
+      isLoadingMoreRef.current = true;
+      void load(after).then((result) => {
+        isLoadingMoreRef.current = false;
+        if (result.status === "error") {
+          setLoadMoreFailed(true);
+          return;
+        }
+        if (
+          result.status !== "loaded" &&
+          listRef.current?.contains(document.activeElement)
+        ) {
+          titleRef.current?.focus();
+        }
+        setList((prev) =>
+          result.status === "loaded" && prev.status === "loaded"
+            ? { ...result, items: [...prev.items, ...result.items] }
+            : result,
+        );
+      });
+    },
+    [load, titleRef],
+  );
+
+  const items = list.status === "loaded" ? list.items : [];
+  const nextCursor = list.status === "loaded" ? list.nextCursor : null;
 
   useEffect(() => {
-    if (!open || !hasNextPage || isInitialLoad) return;
+    if (nextCursor === null) return;
 
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && !isLoadingRef.current) {
-          fetchPage(endCursor);
+        if (entries[0].isIntersecting) {
+          loadMore(nextCursor);
         }
       },
       { threshold: 0.1 },
@@ -144,13 +174,38 @@ export function FollowListDialog({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [open, hasNextPage, endCursor, fetchPage, isInitialLoad]);
+  }, [nextCursor, loadMore]);
 
-  function handleRemoveFollower(targetUserId: number) {
+  function updateItems(update: (items: FollowListItem[]) => FollowListItem[]) {
+    setList((prev) =>
+      prev.status === "loaded" ? { ...prev, items: update(prev.items) } : prev,
+    );
+  }
+
+  function handleRetry() {
+    titleRef.current?.focus();
+    setList({ status: "loading" });
+    void load().then(setList);
+  }
+
+  function handleRetryMore(after: string) {
+    const controls = listRef.current?.querySelectorAll<HTMLElement>("a, button");
+    (controls?.[controls.length - 1] ?? titleRef.current)?.focus();
+    setLoadMoreFailed(false);
+    loadMore(after);
+  }
+
+  function handleRemoveFollower(targetUserId: number, index: number) {
     startTransition(async () => {
       const result = await removeFollower(targetUserId);
       if (result.success) {
-        setItems((prev) => prev.filter((item) => item.user.id !== targetUserId));
+        const rows = listRef.current?.children;
+        const neighbour = rows?.[index + 1] ?? rows?.[index - 1];
+        (
+          neighbour?.querySelector<HTMLElement>("[aria-haspopup=menu]") ??
+          titleRef.current
+        )?.focus();
+        updateItems((items) => items.filter((item) => item.user.id !== targetUserId));
         toast.add({ title: t("removeFollowerSuccess"), type: "success" });
       } else {
         toast.add({ title: t("removeFollowerError"), type: "error" });
@@ -159,16 +214,11 @@ export function FollowListDialog({
   }
 
   function handleFollowChange(itemUserId: number, change: FollowStateChange) {
-    if (isOwnProfile && type === "following" && change.type === "unfollowed") {
-      setItems((prev) => prev.filter((item) => item.user.id !== itemUserId));
-      return;
-    }
-
     if (change.type !== "followed" && change.type !== "unfollowed") return;
 
     const nowFollowing = change.type === "followed";
-    setItems((prev) =>
-      prev.map((item) =>
+    updateItems((items) =>
+      items.map((item) =>
         item.user.id === itemUserId
           ? {
               ...item,
@@ -183,15 +233,49 @@ export function FollowListDialog({
     );
   }
 
-  const title =
-    type === "followers" ? t("followers") : t("followingLabel");
-
   const emptyMessage =
     type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
 
-  function renderContent() {
-    if (isInitialLoad) {
-      return (
+  return (
+    <>
+      <div aria-live="polite">
+        {list.status === "loading" ? (
+          <TypographyMuted className="sr-only">{t("loading")}</TypographyMuted>
+        ) : null}
+
+        {list.status === "private" ? (
+          <div className="flex flex-col items-center gap-2 py-8 text-center">
+            <Lock className="mb-2 size-8 text-muted-foreground" aria-hidden="true" />
+            <TypographyP className="font-medium">{tPrivate("title")}</TypographyP>
+            <TypographyMuted className="max-w-xs text-pretty">
+              {tPrivate("description")}
+            </TypographyMuted>
+          </div>
+        ) : null}
+
+        {list.status === "unavailable" ? (
+          <div className="flex items-center justify-center py-8">
+            <TypographyMuted>{tErrors("notFound")}</TypographyMuted>
+          </div>
+        ) : null}
+
+        {list.status === "error" ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-8">
+            <TypographyMuted>{t("loadError")}</TypographyMuted>
+            <Button variant="outline" size="sm" onClick={handleRetry}>
+              {t("retry")}
+            </Button>
+          </div>
+        ) : null}
+
+        {list.status === "loaded" && items.length === 0 && nextCursor === null ? (
+          <div className="flex items-center justify-center py-8">
+            <TypographyMuted>{emptyMessage}</TypographyMuted>
+          </div>
+        ) : null}
+      </div>
+
+      {list.status === "loading" ? (
         <div className="flex flex-col gap-3 p-1">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3">
@@ -204,133 +288,115 @@ export function FollowListDialog({
             </div>
           ))}
         </div>
-      );
-    }
+      ) : null}
 
-    if (hasError) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-3 py-8">
-          <TypographyMuted>{t("loadError")}</TypographyMuted>
-          <Button variant="outline" size="sm" onClick={() => fetchPage()}>
-            {t("retry")}
-          </Button>
-        </div>
-      );
-    }
-
-    if (items.length === 0) {
-      return (
-        <div className="flex items-center justify-center py-8">
-          <TypographyMuted>{emptyMessage}</TypographyMuted>
-        </div>
-      );
-    }
-
-    return (
-      <ul className="flex flex-col gap-1">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
-          >
-            <Link
-              href={`/user/${item.user.username}`}
-              className="shrink-0"
-              onClick={() => onOpenChange(false)}
+      {items.length > 0 ? (
+        <ul ref={listRef} className="flex flex-col gap-1">
+          {items.map((item, index) => (
+            <li
+              key={item.id}
+              className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
             >
-              <Avatar>
-                {item.user.profilePicture?.thumbnailUrl ? (
-                  <AvatarImage
-                    src={item.user.profilePicture.thumbnailUrl}
-                    alt={item.user.displayName}
-                  />
-                ) : null}
-                <AvatarFallback>
-                  {getInitials(item.user.displayName)}
-                </AvatarFallback>
-              </Avatar>
-            </Link>
-
-            <div className="flex min-w-0 flex-1 items-center gap-2">
               <Link
                 href={`/user/${item.user.username}`}
-                className="truncate font-medium text-sm hover:underline"
-                onClick={() => onOpenChange(false)}
+                className="shrink-0"
+                onClick={onClose}
               >
-                {item.user.displayName}
+                <Avatar>
+                  {item.user.profilePicture?.thumbnailUrl ? (
+                    <AvatarImage
+                      src={item.user.profilePicture.thumbnailUrl}
+                      alt={item.user.displayName}
+                    />
+                  ) : null}
+                  <AvatarFallback>
+                    {getInitials(item.user.displayName)}
+                  </AvatarFallback>
+                </Avatar>
               </Link>
-              {item.user.userFollowsViewer &&
-              !item.user.viewerFollowsUser ? (
-                <FollowsYouBadge className="shrink-0" />
-              ) : null}
-            </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <FollowButton
-                userId={item.user.id}
-                displayName={item.user.displayName}
-                initialViewerFollowsUser={item.user.viewerFollowsUser ?? false}
-                initialViewerSentFollowRequest={item.user.viewerSentFollowRequest}
-                onFollowChange={(change) =>
-                  handleFollowChange(item.user.id, change)
-                }
-              />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Link
+                  href={`/user/${item.user.username}`}
+                  className="truncate font-medium text-sm hover:underline"
+                  onClick={onClose}
+                >
+                  {item.user.displayName}
+                </Link>
+                {item.user.userFollowsViewer &&
+                !item.user.viewerFollowsUser ? (
+                  <FollowsYouBadge className="shrink-0" />
+                ) : null}
+              </div>
 
-              {isOwnProfile && type === "followers" ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("moreOptionsFor", {
-                          name: item.user.displayName,
-                        })}
-                      />
-                    }
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem
-                      onClick={() =>
-                        handleRemoveFollower(item.user.id)
+              <div className="flex shrink-0 items-center gap-1">
+                <FollowButton
+                  userId={item.user.id}
+                  displayName={item.user.displayName}
+                  initialViewerFollowsUser={item.user.viewerFollowsUser ?? false}
+                  initialViewerSentFollowRequest={item.user.viewerSentFollowRequest}
+                  onFollowChange={(change) =>
+                    handleFollowChange(item.user.id, change)
+                  }
+                />
+
+                {isOwnProfile && type === "followers" ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("moreOptionsFor", {
+                            name: item.user.displayName,
+                          })}
+                        />
                       }
-                      disabled={isPending}
                     >
-                      <UserMinus className="mr-2 h-4 w-4" />
-                      {t("removeFollower")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
+                      <MoreVertical className="h-4 w-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem
+                        onClick={() =>
+                          handleRemoveFollower(item.user.id, index)
+                        }
+                        disabled={isPending}
+                      >
+                        <UserMinus className="mr-2 h-4 w-4" />
+                        {t("removeFollower")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {nextCursor !== null ? (
+        <div aria-live="polite">
+          {loadMoreFailed ? (
+            <div className="flex flex-col items-center gap-2 py-4">
+              <TypographyMuted>{t("loadMoreError")}</TypographyMuted>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleRetryMore(nextCursor)}
+              >
+                {t("retry")}
+              </Button>
             </div>
-          </li>
-        ))}
-
-        {hasNextPage ? (
-          <div ref={sentinelRef} className="flex justify-center py-4">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <Skeleton className="h-4 w-32" />
+          ) : (
+            <div ref={sentinelRef} className="flex justify-center py-4">
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <Skeleton className="h-4 w-32" />
+              </div>
             </div>
-          </div>
-        ) : null}
-      </ul>
-    );
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-
-        <ScrollArea className="max-h-[60vh]">
-          <div aria-live="polite">{renderContent()}</div>
-        </ScrollArea>
-      </DialogContent>
-    </Dialog>
+          )}
+        </div>
+      ) : null}
+    </>
   );
 }

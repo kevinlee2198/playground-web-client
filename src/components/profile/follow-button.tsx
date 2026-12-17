@@ -59,12 +59,11 @@ export function FollowButton({
     announcementTimerRef.current = setTimeout(() => setAnnouncement(""), 1000);
   }
 
-  function executeFollow(previousState: FollowButtonState) {
+  function executeFollow() {
     startTransition(async () => {
       const result = await followUser(userId);
 
       if (!result.success) {
-        setState(previousState);
         toast.add({ title: t("error"), type: "error" });
         return;
       }
@@ -79,10 +78,6 @@ export function FollowButton({
         onFollowChange?.({ type: "requested", requestId: result.requestId });
       }
     });
-  }
-
-  function handleFollow() {
-    executeFollow(state);
   }
 
   function handleUnfollow() {
@@ -105,7 +100,7 @@ export function FollowButton({
               children: t("undo"),
               onClick: () => {
                 toast.close(toastId);
-                executeFollow({ type: "not-following" });
+                executeFollow();
               },
             },
           });
@@ -153,7 +148,7 @@ export function FollowButton({
   }
 
   function handleClick() {
-    if (state.type === "not-following") handleFollow();
+    if (state.type === "not-following") executeFollow();
     else if (state.type === "requested") handleCancelRequest();
     else handleUnfollow();
   }
@@ -178,6 +173,7 @@ export function FollowButton({
         variant={getButtonVariant()}
         onClick={handleClick}
         disabled={isPending}
+        focusableWhenDisabled
         aria-label={getAriaLabel()}
         aria-pressed={state.type === "requested" ? undefined : state.type === "following"}
         onMouseEnter={() => setIsHovered(true)}
