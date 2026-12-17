@@ -85,11 +85,10 @@ interface FollowListProps {
   onClose: () => void;
 }
 
-const PAGE_SIZE = 20;
-
 function FollowList({ userId, type, isOwnProfile, onClose }: FollowListProps) {
   const t = useTranslations("profile.follow");
   const tPrivate = useTranslations("profile.privateProfile");
+  const tErrors = useTranslations("profile.errors");
   const [list, setList] = useState<FollowListResult | { status: "loading" }>({
     status: "loading",
   });
@@ -101,7 +100,7 @@ function FollowList({ userId, type, isOwnProfile, onClose }: FollowListProps) {
     async (after?: string): Promise<FollowListResult> => {
       const loader = type === "followers" ? loadFollowers : loadFollowing;
       try {
-        return await loader(userId, PAGE_SIZE, after);
+        return await loader(userId, after);
       } catch {
         return { status: "error" };
       }
@@ -226,6 +225,14 @@ function FollowList({ userId, type, isOwnProfile, onClose }: FollowListProps) {
         <TypographyMuted className="max-w-xs text-pretty">
           {tPrivate("description")}
         </TypographyMuted>
+      </div>
+    );
+  }
+
+  if (list.status === "unavailable") {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <TypographyMuted>{tErrors("notFound")}</TypographyMuted>
       </div>
     );
   }

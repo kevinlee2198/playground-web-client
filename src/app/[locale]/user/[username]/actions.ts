@@ -197,21 +197,32 @@ interface FollowConnectionResponse<Side extends string> {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
 }
 
+const FOLLOW_LIST_PAGE_SIZE = 20;
+
+const followListPageSchema = z.object({
+  userId: z.number().int().positive(),
+  after: z.string().min(1).optional(),
+});
+
 async function loadFollowList<Side extends "follower" | "following">(
   userId: number,
   field: "followers" | "following",
   side: Side,
-  first: number,
   after?: string,
 ): Promise<FollowListResult> {
+  const parsed = followListPageSchema.safeParse({ userId, after });
+  if (!parsed.success) {
+    return { status: "error" };
+  }
+
   try {
     const response = await authQuery({
       user: {
-        __args: { input: { id: userId } },
+        __args: { input: { id: parsed.data.userId } },
         [field]: {
           __args: {
-            first,
-            ...(after ? { after } : {}),
+            first: FOLLOW_LIST_PAGE_SIZE,
+            ...(parsed.data.after ? { after: parsed.data.after } : {}),
           },
           edges: {
             node: { id: true, [side]: followUserRefFragment },
@@ -221,8 +232,12 @@ async function loadFollowList<Side extends "follower" | "following">(
       },
     });
 
-    if (response.errors?.length > 0 || !response.data?.user) {
+    if (response.errors?.length > 0) {
       return { status: "error" };
+    }
+
+    if (!response.data.user) {
+      return { status: "unavailable" };
     }
 
     const connection: FollowConnectionResponse<Side> | null = response.data.user[field];
@@ -243,18 +258,16 @@ async function loadFollowList<Side extends "follower" | "following">(
 
 export async function loadFollowers(
   userId: number,
-  first: number,
   after?: string,
 ): Promise<FollowListResult> {
-  return loadFollowList(userId, "followers", "follower", first, after);
+  return loadFollowList(userId, "followers", "follower", after);
 }
 
 export async function loadFollowing(
   userId: number,
-  first: number,
   after?: string,
 ): Promise<FollowListResult> {
-  return loadFollowList(userId, "following", "following", first, after);
+  return loadFollowList(userId, "following", "following", after);
 }
 
 interface UpdateUserResult {

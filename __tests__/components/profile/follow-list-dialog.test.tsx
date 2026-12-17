@@ -106,7 +106,7 @@ describe("FollowListDialog", () => {
 
     expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
-    expect(mockLoadFollowers).toHaveBeenCalledWith(7, 20, undefined);
+    expect(mockLoadFollowers).toHaveBeenCalledWith(7, undefined);
   });
 
   it("says the account is private, and that following it shows the list, with no retry", async () => {
@@ -180,9 +180,18 @@ describe("FollowListDialog", () => {
       );
     });
 
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, 20, "c1");
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
     expect(await screen.findByText("This account is private")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+  });
+
+  it("says the person is not found, with no retry, when they are gone", async () => {
+    mockLoadFollowers.mockResolvedValueOnce({ status: "unavailable" });
+
+    render(dialog());
+
+    expect(await screen.findByText("User not found")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("shows the list that is open when an answer for the other list lands late", async () => {
