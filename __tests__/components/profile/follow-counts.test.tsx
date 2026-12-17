@@ -80,22 +80,6 @@ function section(props: {
 }
 
 describe("FollowCounts", () => {
-  it("opens the lists from buttons when they are visible", () => {
-    render(
-      withIntl(
-        <FollowCounts
-          userId={7}
-          followerCount={3}
-          followingCount={5}
-          isOwnProfile={false}
-          listsVisible
-        />,
-      ),
-    );
-
-    for (const button of countButtons()) expect(button).toBeInTheDocument();
-  });
-
   it("names each button with its count and label, apart", () => {
     render(
       withIntl(

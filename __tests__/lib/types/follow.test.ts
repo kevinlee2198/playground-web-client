@@ -18,15 +18,14 @@ describe("isMutualFollow", () => {
 
 describe("canSeeFullProfile", () => {
   it.each`
-    viewer                                         | isOwnProfile | profileVisibility | viewerFollowsUser | expected
-    ${"the owner, on a private profile"}           | ${true}      | ${"PRIVATE"}      | ${null}           | ${true}
-    ${"the owner, on a public profile"}            | ${true}      | ${"PUBLIC"}       | ${null}           | ${true}
-    ${"signed out, on a public profile"}           | ${false}     | ${"PUBLIC"}       | ${null}           | ${true}
-    ${"signed out, on a private profile"}          | ${false}     | ${"PRIVATE"}      | ${null}           | ${false}
-    ${"a follower, on a private profile"}          | ${false}     | ${"PRIVATE"}      | ${true}           | ${true}
-    ${"not a follower, on a private profile"}      | ${false}     | ${"PRIVATE"}      | ${false}          | ${false}
-    ${"not a follower, on a public profile"}       | ${false}     | ${"PUBLIC"}       | ${false}          | ${true}
-    ${"not a follower, with no preferences saved"} | ${false}     | ${"PUBLIC"}       | ${false}          | ${true}
+    viewer                                    | isOwnProfile | profileVisibility | viewerFollowsUser | expected
+    ${"the owner, on a private profile"}      | ${true}      | ${"PRIVATE"}      | ${null}           | ${true}
+    ${"the owner, on a public profile"}       | ${true}      | ${"PUBLIC"}       | ${null}           | ${true}
+    ${"signed out, on a public profile"}      | ${false}     | ${"PUBLIC"}       | ${null}           | ${true}
+    ${"signed out, on a private profile"}     | ${false}     | ${"PRIVATE"}      | ${null}           | ${false}
+    ${"a follower, on a private profile"}     | ${false}     | ${"PRIVATE"}      | ${true}           | ${true}
+    ${"not a follower, on a private profile"} | ${false}     | ${"PRIVATE"}      | ${false}          | ${false}
+    ${"not a follower, on a public profile"}  | ${false}     | ${"PUBLIC"}       | ${false}          | ${true}
   `(
     "is $expected for $viewer",
     ({ isOwnProfile, profileVisibility, viewerFollowsUser, expected }) => {

@@ -108,7 +108,6 @@ function FollowList({
   });
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const contentRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const isLoadingMoreRef = useRef(false);
@@ -141,7 +140,7 @@ function FollowList({
         }
         if (
           result.status !== "loaded" &&
-          contentRef.current?.contains(document.activeElement)
+          listRef.current?.contains(document.activeElement)
         ) {
           titleRef.current?.focus();
         }
@@ -238,7 +237,7 @@ function FollowList({
     type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
 
   return (
-    <div ref={contentRef}>
+    <>
       <div aria-live="polite">
         {list.status === "loading" ? (
           <TypographyMuted className="sr-only">{t("loading")}</TypographyMuted>
@@ -398,6 +397,6 @@ function FollowList({
           )}
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

@@ -167,10 +167,6 @@ function unfollowed(wasMutualFollow: boolean) {
   };
 }
 
-function timesAnnounced(message: string) {
-  return liveRegionText().split(message).length - 1;
-}
-
 async function undoFromToast() {
   const undo = mockToastAdd.mock.calls.at(-1)?.[0].actionProps.onClick as () => void;
   await act(async () => undo());
@@ -206,22 +202,6 @@ describe("FollowListDialog", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-  });
-
-  it("offers a retry when loading fails, and the retry loads the list", async () => {
-    mockLoadFollowing
-      .mockResolvedValueOnce({ status: "error" })
-      .mockResolvedValueOnce(page(["Ada"]));
-
-    render(dialog({ type: "following" }));
-
-    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
-    expect(screen.queryByText("This account is private")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
-    expect(mockLoadFollowing).toHaveBeenCalledTimes(2);
   });
 
   it("treats a request that never reaches the server as a failure", async () => {
@@ -281,21 +261,7 @@ describe("FollowListDialog", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("adds the next page under the first", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
-      .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce(page(["Grace"]));
-
-    render(dialog());
-    await screen.findByRole("link", { name: "Ada" });
-    await intersect();
-
-    expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
-  });
-
-  it("asks for the next page once while it is loading", async () => {
+  it("asks for the next page once while it is loading, and adds it under the first", async () => {
     const intersect = stubIntersectionObserver();
     const nextPage = deferred();
     mockLoadFollowers
@@ -308,18 +274,26 @@ describe("FollowListDialog", () => {
     await intersect();
 
     expect(mockLoadFollowers).toHaveBeenCalledTimes(2);
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
 
     await act(async () => nextPage.resolve(page(["Grace"])));
+
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
   });
 
-  it("shows the loading state on a retry, so it cannot load twice, and moves focus to the title", async () => {
+  it("offers a retry when loading fails, shows the loading state while it runs so it cannot load twice, and moves focus to the title", async () => {
     const retry = deferred();
     mockLoadFollowers
       .mockResolvedValueOnce({ status: "error" })
       .mockReturnValueOnce(retry.promise);
 
     render(dialog());
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.queryByText("This account is private")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(liveRegionText()).toContain("Loading…");
@@ -331,34 +305,7 @@ describe("FollowListDialog", () => {
     expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
   });
 
-  it("keeps the people loaded when the next page fails, and retries only that page", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
-      .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce({ status: "error" })
-      .mockResolvedValueOnce(page(["Grace"]));
-
-    render(dialog());
-    await screen.findByRole("link", { name: "Ada" });
-    await intersect();
-
-    expect(await screen.findByText("Couldn't load more")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
-    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
-    expect(liveRegionText()).toContain("Couldn't load more");
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    });
-
-    expect(mockLoadFollowers).toHaveBeenCalledTimes(3);
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
-  });
-
-  it("moves focus to the last control in the list when retrying a next page", async () => {
+  it("keeps the people loaded when the next page fails, and retries only that page with focus on the last control in the list", async () => {
     const intersect = stubIntersectionObserver();
     const retry = deferred();
     mockLoadFollowers
@@ -369,11 +316,23 @@ describe("FollowListDialog", () => {
     render(dialog());
     await screen.findByRole("link", { name: "Ada" });
     await intersect();
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Couldn't load more")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+    expect(liveRegionText()).toContain("Couldn't load more");
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(screen.getByRole("button", { name: "Follow Ada" })).toHaveFocus();
+    expect(mockLoadFollowers).toHaveBeenCalledTimes(3);
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
 
     await act(async () => retry.resolve(page(["Grace"])));
+
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
   });
 
   it("loads the next page instead of saying nobody is there when every loaded follower is removed", async () => {
@@ -560,7 +519,7 @@ describe("FollowListDialog", () => {
       const follow = screen.getByRole("button", { name: "Follow Ada" });
       expect(follow).toHaveAttribute("aria-pressed", "false");
       expect(follow).toHaveFocus();
-      expect(timesAnnounced("Unfollowed Ada")).toBe(1);
+      expect(liveRegionText().match(/Unfollowed Ada/g)).toHaveLength(1);
       expect(mockToastAdd).not.toHaveBeenCalled();
     });
 
