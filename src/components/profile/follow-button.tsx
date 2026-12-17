@@ -178,7 +178,7 @@ export function FollowButton({
         aria-pressed={state.type === "requested" ? undefined : state.type === "following"}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="min-w-[6rem] aria-disabled:opacity-50"
+        className="min-w-[6rem]"
       >
         {isPending ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />

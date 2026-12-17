@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { extractOperationField } from "../fixtures/graphql-handlers";
 import {
@@ -327,6 +327,7 @@ test.describe("User Profile Page", () => {
           return HttpResponse.json({ data: { user: { ...own.data.user, followingCount: 1 } } });
         }
         if (field === "unfollowUser") {
+          await delay(500);
           return HttpResponse.json({
             data: {
               unfollowUser: {
@@ -357,6 +358,8 @@ test.describe("User Profile Page", () => {
     const follow = dialog.getByRole("button", { name: "Follow Ada" });
 
     await unfollow.click();
+    await expect(follow).toBeDisabled();
+    await expect(follow).toHaveCSS("pointer-events", "none");
     await expect(follow).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.getByRole("link", { name: "Ada" })).toBeVisible();
 
