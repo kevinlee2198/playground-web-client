@@ -113,4 +113,16 @@ describe("GameInvitationReceivedNotification", () => {
     );
     expect(screen.getByText("Alice").tagName).toBe("STRONG");
   });
+
+  it("falls back to the generic sentence, without a link, when the inviter is missing", () => {
+    const withoutInviter = {
+      ...invitationReceived(),
+      inviter: null,
+    } as unknown as Notification;
+    renderItem(withoutInviter);
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText("Game Invitation")).not.toBeInTheDocument();
+    expect(screen.getByText("You have a new notification")).toBeInTheDocument();
+  });
 });

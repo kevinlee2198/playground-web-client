@@ -72,6 +72,7 @@ function getKnownNotificationContent(
     }
     case "GameInvitationReceivedNotification": {
       const { game, inviter } = notification;
+      if (!inviter) return FALLBACK_CONTENT;
       return {
         templateKey: "gameInvitationReceived",
         href: game ? `/game/${game.id}` : null,
