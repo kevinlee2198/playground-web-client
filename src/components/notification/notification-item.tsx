@@ -45,13 +45,17 @@ function getKnownNotificationContent(
         href: `/user/${notification.follower.username}`,
         richParams: { displayName: notification.follower.displayName },
       };
-    case "GameStartedNotification":
-      if (!notification.game) return FALLBACK_CONTENT;
+    case "GameStartedNotification": {
+      const { game } = notification;
       return {
         templateKey: "gameStarted",
-        href: `/game/${notification.game.id}`,
-        richParams: { sportType: tSports(notification.game.sportType) },
+        href: game ? `/game/${game.id}` : null,
+        richParams: {
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+        },
       };
+    }
     case "AddedToGameNotification": {
       const { addedToGame, addedBy } = notification;
       return {
@@ -68,16 +72,18 @@ function getKnownNotificationContent(
         },
       };
     }
-    case "GameInvitationReceivedNotification":
-      if (!notification.game || !notification.inviter) return FALLBACK_CONTENT;
+    case "GameInvitationReceivedNotification": {
+      const { game, inviter } = notification;
       return {
         templateKey: "gameInvitationReceived",
-        href: `/game/${notification.game.id}`,
+        href: game ? `/game/${game.id}` : null,
         richParams: {
-          inviterName: notification.inviter.displayName,
-          sportType: tSports(notification.game.sportType),
+          inviterName: inviter.displayName,
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
         },
       };
+    }
     case "FollowRequestReceivedNotification":
       if (!notification.requester) return FALLBACK_CONTENT;
       return {

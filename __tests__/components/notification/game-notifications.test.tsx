@@ -1,0 +1,116 @@
+import { render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import messages from "../../../messages/en.json";
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: ReactNode;
+    href: string;
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/components/profile/follow-request-actions", () => ({
+  approveFollowRequest: vi.fn(),
+  declineFollowRequest: vi.fn(),
+}));
+
+vi.mock("@/components/ui/toast", () => ({
+  toast: { add: vi.fn() },
+}));
+
+import { NotificationItem } from "@/components/notification/notification-item";
+import { SportType } from "@/lib/constants";
+import type {
+  GameInvitationReceivedNotification,
+  GameStartedNotification,
+  Notification,
+} from "@/lib/types/notification";
+
+function renderItem(notification: Notification) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <NotificationItem notification={notification} onMarkAsRead={vi.fn()} />
+    </NextIntlClientProvider>,
+  );
+}
+
+function gameStarted(
+  overrides: Partial<GameStartedNotification> = {},
+): GameStartedNotification {
+  return {
+    __typename: "GameStartedNotification",
+    id: "notif-1",
+    isRead: false,
+    createdDate: new Date().toISOString(),
+    game: { id: 42, sportType: SportType.BASKETBALL },
+    ...overrides,
+  };
+}
+
+function invitationReceived(
+  overrides: Partial<GameInvitationReceivedNotification> = {},
+): GameInvitationReceivedNotification {
+  return {
+    __typename: "GameInvitationReceivedNotification",
+    id: "notif-2",
+    isRead: false,
+    createdDate: new Date().toISOString(),
+    inviter: { id: 7, username: "alice", displayName: "Alice" },
+    game: { id: 42, sportType: SportType.TENNIS },
+    invitation: { id: "inv-1" },
+    ...overrides,
+  };
+}
+
+describe("GameStartedNotification", () => {
+  it("names the sport and links to the game", () => {
+    renderItem(gameStarted());
+
+    expect(screen.getByText("Game Started")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/42");
+    expect(link).toHaveTextContent("A Basketball game has started");
+  });
+
+  it("says a game you're in has started, without a link, when the game is gone", () => {
+    renderItem(gameStarted({ game: null }));
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Game Started")).toBeInTheDocument();
+    expect(screen.getByText("A game you're in has started")).toBeInTheDocument();
+  });
+});
+
+describe("GameInvitationReceivedNotification", () => {
+  it("names the inviter and the sport and links to the game", () => {
+    renderItem(invitationReceived());
+
+    expect(screen.getByText("Game Invitation")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/42");
+    expect(link).toHaveTextContent("Alice invited you to a Tennis game");
+    expect(screen.getByText("Alice").tagName).toBe("STRONG");
+  });
+
+  it("names the inviter and says the game is no longer available, without a link, when the game is gone", () => {
+    renderItem(invitationReceived({ game: null, invitation: null }));
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Game Invitation")).toBeInTheDocument();
+    expect(screen.getByText(/invited you to/)).toHaveTextContent(
+      "Alice invited you to a game that's no longer available",
+    );
+    expect(screen.getByText("Alice").tagName).toBe("STRONG");
+  });
+});
