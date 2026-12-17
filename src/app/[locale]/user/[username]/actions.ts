@@ -8,6 +8,7 @@ import {
 } from "@/lib/graphql-fragments";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
+import type { FollowListResult, FollowListUser } from "@/lib/types/follow";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -191,13 +192,18 @@ export async function unblockUser(userId: number) {
   }
 }
 
-async function loadFollowConnection(
+interface FollowConnectionResponse<Side extends string> {
+  edges: { node: { id: string } & Record<Side, FollowListUser> }[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
+
+async function loadFollowList<Side extends "follower" | "following">(
   userId: number,
   field: "followers" | "following",
-  nodeFragment: Record<string, unknown>,
+  side: Side,
   first: number,
   after?: string,
-) {
+): Promise<FollowListResult> {
   try {
     const response = await authQuery({
       user: {
@@ -208,42 +214,40 @@ async function loadFollowConnection(
             ...(after ? { after } : {}),
           },
           edges: {
-            cursor: true,
-            node: nodeFragment,
+            node: { id: true, [side]: followUserRefFragment },
           },
           pageInfo: forwardPageInfoFragment,
         },
       },
     });
 
-    if (response.errors?.length > 0) {
-      return null;
+    if (response.errors?.length > 0 || !response.data?.user) {
+      return { status: "error" };
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (response.data?.user as any)?.[field] || null;
+    const connection: FollowConnectionResponse<Side> | null = response.data.user[field];
+    if (connection === null) {
+      return { status: "private" };
+    }
+
+    return {
+      status: "loaded",
+      items: connection.edges.map(({ node }) => ({ id: node.id, user: node[side] })),
+      hasNextPage: connection.pageInfo.hasNextPage,
+      endCursor: connection.pageInfo.endCursor,
+    };
   } catch (error) {
     console.error(`Failed to load ${field}:`, error);
-    return null;
+    return { status: "error" };
   }
 }
 
 export async function loadFollowers(userId: number, first: number, after?: string) {
-  return loadFollowConnection(userId, "followers", {
-    id: true,
-    follower: followUserRefFragment,
-    following: { id: true },
-    createdDate: true,
-  }, first, after);
+  return loadFollowList(userId, "followers", "follower", first, after);
 }
 
 export async function loadFollowing(userId: number, first: number, after?: string) {
-  return loadFollowConnection(userId, "following", {
-    id: true,
-    follower: { id: true },
-    following: followUserRefFragment,
-    createdDate: true,
-  }, first, after);
+  return loadFollowList(userId, "following", "following", first, after);
 }
 
 interface UpdateUserResult {

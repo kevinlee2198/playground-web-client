@@ -22,34 +22,19 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TypographyMuted } from "@/components/ui/typography";
+import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type { FollowStateChange } from "@/lib/types/follow";
-import { MoreVertical, UserMinus } from "lucide-react";
+import type {
+  FollowListItem,
+  FollowListResult,
+  FollowStateChange,
+} from "@/lib/types/follow";
+import { Lock, MoreVertical, UserMinus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { FollowButton } from "./follow-button";
 import { FollowsYouBadge } from "./follows-you-badge";
-
-interface FollowUser {
-  id: number;
-  username: string;
-  displayName: string;
-  profilePicture: {
-    __typename: string;
-    thumbnailUrl?: string;
-  } | null;
-  viewerFollowsUser: boolean | null;
-  userFollowsViewer: boolean | null;
-  viewerSentFollowRequest: { id: string } | null;
-}
-
-interface FollowListItem {
-  id: string;
-  cursor: string;
-  user: FollowUser;
-}
 
 interface FollowListDialogProps {
   open: boolean;
@@ -58,6 +43,8 @@ interface FollowListDialogProps {
   type: "followers" | "following";
   isOwnProfile: boolean;
 }
+
+type FollowListState = FollowListResult | { status: "loading" };
 
 const PAGE_SIZE = 20;
 
@@ -69,74 +56,80 @@ export function FollowListDialog({
   isOwnProfile,
 }: FollowListDialogProps) {
   const t = useTranslations("profile.follow");
-  const [items, setItems] = useState<FollowListItem[]>([]);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
-  const [hasError, setHasError] = useState(false);
+  const tPrivate = useTranslations("profile.privateProfile");
+  const [answer, setAnswer] = useState<{
+    key: string;
+    result: FollowListResult;
+  } | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [, startFetchTransition] = useTransition();
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const isLoadingRef = useRef(false);
+  const requestRef = useRef(0);
+  const isLoadingMoreRef = useRef(false);
 
-  const fetchPage = useCallback(
-    (after?: string) => {
-      if (isLoadingRef.current) return;
-      isLoadingRef.current = true;
+  const listKey = `${userId}:${type}`;
+  const list: FollowListState =
+    answer !== null && answer.key === listKey
+      ? answer.result
+      : { status: "loading" };
 
-      startFetchTransition(async () => {
-        if (!after) {
-          setItems([]);
-          setEndCursor(undefined);
-          setHasNextPage(false);
-          setHasError(false);
-          setIsInitialLoad(true);
-        }
-
-        const loader = type === "followers" ? loadFollowers : loadFollowing;
-        const result = await loader(userId, PAGE_SIZE, after);
-
-        if (result) {
-          setHasError(false);
-          const newItems: FollowListItem[] = result.edges.map(
-            (edge: { cursor: string; node: { id: string; follower: FollowUser; following: FollowUser } }) => ({
-              id: edge.node.id,
-              cursor: edge.cursor,
-              user:
-                type === "followers" ? edge.node.follower : edge.node.following,
-            }),
-          );
-
-          setItems((prev) => (after ? [...prev, ...newItems] : newItems));
-          setHasNextPage(result.pageInfo.hasNextPage);
-          setEndCursor(result.pageInfo.endCursor ?? undefined);
-        } else {
-          setHasError(true);
-        }
-
-        setIsInitialLoad(false);
-        isLoadingRef.current = false;
-      });
+  const load = useCallback(
+    async (after?: string): Promise<FollowListResult> => {
+      const loader = type === "followers" ? loadFollowers : loadFollowing;
+      try {
+        return await loader(userId, PAGE_SIZE, after);
+      } catch {
+        return { status: "error" };
+      }
     },
     [type, userId],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    isLoadingRef.current = false;
-    fetchPage();
-  }, [open, type, userId, fetchPage]);
+  const loadFirstPage = useCallback(() => {
+    const request = ++requestRef.current;
+    isLoadingMoreRef.current = false;
+    void load().then((result) => {
+      if (request === requestRef.current) setAnswer({ key: listKey, result });
+    });
+  }, [listKey, load]);
+
+  const loadMore = useCallback(
+    (after: string) => {
+      if (isLoadingMoreRef.current) return;
+      isLoadingMoreRef.current = true;
+      const request = requestRef.current;
+      void load(after).then((result) => {
+        if (request !== requestRef.current) return;
+        isLoadingMoreRef.current = false;
+        setAnswer((prev) => ({
+          key: listKey,
+          result:
+            result.status === "loaded" && prev?.result.status === "loaded"
+              ? { ...result, items: [...prev.result.items, ...result.items] }
+              : result,
+        }));
+      });
+    },
+    [listKey, load],
+  );
 
   useEffect(() => {
-    if (!open || !hasNextPage || isInitialLoad) return;
+    if (!open) return;
+    loadFirstPage();
+  }, [open, loadFirstPage]);
+
+  const nextCursor =
+    list.status === "loaded" && list.hasNextPage ? list.endCursor : null;
+
+  useEffect(() => {
+    if (!open || nextCursor === null) return;
 
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && !isLoadingRef.current) {
-          fetchPage(endCursor);
+        if (entries[0].isIntersecting) {
+          loadMore(nextCursor);
         }
       },
       { threshold: 0.1 },
@@ -144,13 +137,26 @@ export function FollowListDialog({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [open, hasNextPage, endCursor, fetchPage, isInitialLoad]);
+  }, [open, nextCursor, loadMore]);
+
+  function updateItems(update: (items: FollowListItem[]) => FollowListItem[]) {
+    setAnswer((prev) =>
+      prev?.result.status === "loaded"
+        ? { ...prev, result: { ...prev.result, items: update(prev.result.items) } }
+        : prev,
+    );
+  }
+
+  function handleRetry() {
+    setAnswer(null);
+    loadFirstPage();
+  }
 
   function handleRemoveFollower(targetUserId: number) {
     startTransition(async () => {
       const result = await removeFollower(targetUserId);
       if (result.success) {
-        setItems((prev) => prev.filter((item) => item.user.id !== targetUserId));
+        updateItems((items) => items.filter((item) => item.user.id !== targetUserId));
         toast.add({ title: t("removeFollowerSuccess"), type: "success" });
       } else {
         toast.add({ title: t("removeFollowerError"), type: "error" });
@@ -160,15 +166,15 @@ export function FollowListDialog({
 
   function handleFollowChange(itemUserId: number, change: FollowStateChange) {
     if (isOwnProfile && type === "following" && change.type === "unfollowed") {
-      setItems((prev) => prev.filter((item) => item.user.id !== itemUserId));
+      updateItems((items) => items.filter((item) => item.user.id !== itemUserId));
       return;
     }
 
     if (change.type !== "followed" && change.type !== "unfollowed") return;
 
     const nowFollowing = change.type === "followed";
-    setItems((prev) =>
-      prev.map((item) =>
+    updateItems((items) =>
+      items.map((item) =>
         item.user.id === itemUserId
           ? {
               ...item,
@@ -190,7 +196,7 @@ export function FollowListDialog({
     type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
 
   function renderContent() {
-    if (isInitialLoad) {
+    if (list.status === "loading") {
       return (
         <div className="flex flex-col gap-3 p-1">
           {Array.from({ length: 5 }).map((_, i) => (
@@ -207,18 +213,30 @@ export function FollowListDialog({
       );
     }
 
-    if (hasError) {
+    if (list.status === "private") {
+      return (
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <Lock className="mb-2 size-8 text-muted-foreground" aria-hidden="true" />
+          <TypographyP className="font-medium">{tPrivate("title")}</TypographyP>
+          <TypographyMuted className="max-w-xs text-pretty">
+            {tPrivate("description")}
+          </TypographyMuted>
+        </div>
+      );
+    }
+
+    if (list.status === "error") {
       return (
         <div className="flex flex-col items-center justify-center gap-3 py-8">
           <TypographyMuted>{t("loadError")}</TypographyMuted>
-          <Button variant="outline" size="sm" onClick={() => fetchPage()}>
+          <Button variant="outline" size="sm" onClick={handleRetry}>
             {t("retry")}
           </Button>
         </div>
       );
     }
 
-    if (items.length === 0) {
+    if (list.items.length === 0) {
       return (
         <div className="flex items-center justify-center py-8">
           <TypographyMuted>{emptyMessage}</TypographyMuted>
@@ -228,7 +246,7 @@ export function FollowListDialog({
 
     return (
       <ul className="flex flex-col gap-1">
-        {items.map((item) => (
+        {list.items.map((item) => (
           <li
             key={item.id}
             className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
@@ -308,7 +326,7 @@ export function FollowListDialog({
           </li>
         ))}
 
-        {hasNextPage ? (
+        {nextCursor !== null ? (
           <div ref={sentinelRef} className="flex justify-center py-4">
             <div className="flex items-center gap-3">
               <Skeleton className="h-10 w-10 rounded-full" />
