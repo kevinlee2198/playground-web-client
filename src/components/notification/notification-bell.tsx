@@ -91,7 +91,7 @@ export function NotificationBell() {
   useNotificationSubscription({
     enabled: !!session?.user,
     onNotification: handleIncomingNotification,
-    onReconnect: loadNotifications,
+    onResync: loadNotifications,
   });
 
   const handleMarkAsRead = useCallback(async (id: string): Promise<void> => {

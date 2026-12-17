@@ -167,11 +167,11 @@ describe("useNotificationSubscription", () => {
     expect(onNotification).not.toHaveBeenCalled();
   });
 
-  it("shows nothing and reloads nothing when the notification is null without errors", () => {
+  it("shows nothing and does not resync when the notification is null without errors", () => {
     const onNotification = vi.fn();
-    const onReconnect = vi.fn();
+    const onResync = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification, onReconnect }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync }),
     );
     act(() => {
       capturedState.sink?.next({
@@ -179,14 +179,14 @@ describe("useNotificationSubscription", () => {
       });
     });
     expect(onNotification).not.toHaveBeenCalled();
-    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
   });
 
-  it("reloads through onReconnect instead of showing an event that arrived with errors", () => {
+  it("resyncs instead of showing an event that arrived with errors", () => {
     const onNotification = vi.fn();
-    const onReconnect = vi.fn();
+    const onResync = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification, onReconnect }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync }),
     );
     act(() => {
       capturedState.sink?.next({
@@ -210,14 +210,14 @@ describe("useNotificationSubscription", () => {
       });
     });
     expect(onNotification).not.toHaveBeenCalled();
-    expect(onReconnect).toHaveBeenCalledTimes(1);
+    expect(onResync).toHaveBeenCalledTimes(1);
   });
 
-  it("reloads through onReconnect when an event with errors has no notification", () => {
+  it("resyncs when an event with errors has no notification", () => {
     const onNotification = vi.fn();
-    const onReconnect = vi.fn();
+    const onResync = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification, onReconnect }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync }),
     );
     act(() => {
       capturedState.sink?.next({
@@ -231,7 +231,7 @@ describe("useNotificationSubscription", () => {
       });
     });
     expect(onNotification).not.toHaveBeenCalled();
-    expect(onReconnect).toHaveBeenCalledTimes(1);
+    expect(onResync).toHaveBeenCalledTimes(1);
   });
 
   it("does not call onNotification when data is missing", () => {
@@ -255,33 +255,33 @@ describe("useNotificationSubscription", () => {
     expect(mockDisposeGraphQLWsClient).toHaveBeenCalled();
   });
 
-  it("does not call onReconnect on the initial connection", () => {
-    const onReconnect = vi.fn();
+  it("does not call onResync on the initial connection", () => {
+    const onResync = vi.fn();
     renderHook(() =>
       useNotificationSubscription({
         enabled: true,
         onNotification: vi.fn(),
-        onReconnect,
+        onResync,
       }),
     );
     act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
   });
 
-  it("calls onReconnect on subsequent connections", () => {
-    const onReconnect = vi.fn();
+  it("calls onResync on subsequent connections", () => {
+    const onResync = vi.fn();
     renderHook(() =>
       useNotificationSubscription({
         enabled: true,
         onNotification: vi.fn(),
-        onReconnect,
+        onResync,
       }),
     );
     act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
 
     act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).toHaveBeenCalledTimes(1);
+    expect(onResync).toHaveBeenCalledTimes(1);
   });
 
   it("uses latest onNotification callback without resubscribing", () => {

@@ -13,7 +13,7 @@ import { useEffect, useRef } from "react";
 interface UseNotificationSubscriptionOptions {
   enabled: boolean;
   onNotification: (notification: Notification) => void;
-  onReconnect?: () => void;
+  onResync?: () => void;
 }
 
 const SUBSCRIPTION_QUERY = jsonToGraphQLQuery({
@@ -33,14 +33,14 @@ const SUBSCRIPTION_QUERY = jsonToGraphQLQuery({
 export function useNotificationSubscription({
   enabled,
   onNotification,
-  onReconnect,
+  onResync,
 }: UseNotificationSubscriptionOptions): void {
   const onNotificationRef = useRef(onNotification);
-  const onReconnectRef = useRef(onReconnect);
+  const onResyncRef = useRef(onResync);
 
   useEffect(() => {
     onNotificationRef.current = onNotification;
-    onReconnectRef.current = onReconnect;
+    onResyncRef.current = onResync;
   });
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export function useNotificationSubscription({
       if (isFirstConnection) {
         isFirstConnection = false;
       } else {
-        onReconnectRef.current?.();
+        onResyncRef.current?.();
       }
     });
 
@@ -71,7 +71,7 @@ export function useNotificationSubscription({
       {
         next: (result) => {
           if (result.errors?.length) {
-            onReconnectRef.current?.();
+            onResyncRef.current?.();
           } else if (result.data?.notificationEvents?.notification) {
             onNotificationRef.current(
               result.data.notificationEvents.notification,
