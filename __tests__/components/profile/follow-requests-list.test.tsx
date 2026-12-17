@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 
 const {
   mockLoadFollowRequests,
@@ -32,6 +33,7 @@ vi.mock("next-intl", () => ({
       declineError: "Failed to decline request",
       loadError: "Something went wrong",
       retry: "Try again",
+      loadingMore: "Loading more requests…",
     };
     return map[key] ?? key;
   },
@@ -102,16 +104,19 @@ async function renderAndWaitForLoad(count: number) {
 }
 
 describe("FollowRequestsList", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => vi.resetAllMocks());
+  afterEach(() => vi.unstubAllGlobals());
 
-  it("shows loading skeleton on initial render", () => {
-    mockLoadFollowRequests.mockReturnValue(new Promise(() => {}));
+  it("shows loading skeleton on initial render", async () => {
+    const firstPage = Promise.withResolvers<unknown>();
+    mockLoadFollowRequests.mockReturnValue(firstPage.promise);
 
     const { container } = render(<FollowRequestsList />);
 
     const skeleton = container.querySelector("[aria-busy='true']");
     expect(skeleton).toBeInTheDocument();
     expect(skeleton).toHaveAttribute("aria-label", "Follow Requests");
+    await act(async () => firstPage.resolve(makeFollowRequestsResponse(0)));
   });
 
   it("shows empty state when no follow requests", async () => {
@@ -151,7 +156,9 @@ describe("FollowRequestsList", () => {
     mockApproveFollowRequest.mockResolvedValue({ success: true });
     await renderAndWaitForLoad(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /Approve User 0/i }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /Approve User 0/i })),
+    );
 
     await waitFor(() => {
       expect(mockApproveFollowRequest).toHaveBeenCalledWith("req-0");
@@ -166,7 +173,9 @@ describe("FollowRequestsList", () => {
     mockDeclineFollowRequest.mockResolvedValue({ success: true });
     await renderAndWaitForLoad(2);
 
-    fireEvent.click(screen.getByRole("button", { name: /Decline User 1/i }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /Decline User 1/i })),
+    );
 
     await waitFor(() => {
       expect(mockDeclineFollowRequest).toHaveBeenCalledWith("req-1");
@@ -231,6 +240,59 @@ describe("FollowRequestsList", () => {
       expect(screen.getByText("Something went wrong")).toBeInTheDocument();
     });
     expect(screen.getByRole("button", { name: /Try again/i })).toBeInTheDocument();
+  });
+
+  it("says it is loading more requests in a status that was there, empty, before the next page started loading, and empties it after", async () => {
+    const nextPage = Promise.withResolvers<unknown>();
+    const intersect = stubIntersectionObserver();
+    mockLoadFollowRequests
+      .mockResolvedValueOnce({
+        ...makeFollowRequestsResponse(1),
+        pageInfo: { hasNextPage: true, endCursor: "cursor-0" },
+      })
+      .mockReturnValueOnce(nextPage.promise);
+    render(<FollowRequestsList />);
+    await screen.findByText("User 0");
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+
+    intersect();
+
+    await waitFor(() => expect(status).toHaveTextContent("Loading more requests…"));
+    expect(screen.getByRole("status")).toBe(status);
+    expect(mockLoadFollowRequests).toHaveBeenLastCalledWith(20, "cursor-0");
+
+    await act(async () => nextPage.resolve(makeFollowRequestsResponse(0)));
+    await waitFor(() => expect(status).toBeEmptyDOMElement());
+  });
+
+  it("starts loading the next page 100px before the end of the list, as the other lists do", async () => {
+    stubIntersectionObserver();
+    mockLoadFollowRequests.mockResolvedValue({
+      ...makeFollowRequestsResponse(1),
+      pageInfo: { hasNextPage: true, endCursor: "cursor-0" },
+    });
+
+    render(<FollowRequestsList />);
+    await screen.findByText("User 0");
+
+    expect(IntersectionObserver).toHaveBeenLastCalledWith(expect.any(Function), {
+      rootMargin: "100px",
+    });
+  });
+
+  it("keeps its loading status outside the list's live region", async () => {
+    stubIntersectionObserver();
+    mockLoadFollowRequests.mockResolvedValue({
+      ...makeFollowRequestsResponse(1),
+      pageInfo: { hasNextPage: true, endCursor: "cursor-0" },
+    });
+
+    render(<FollowRequestsList />);
+    await screen.findByText("User 0");
+
+    expect(screen.getByRole("status").closest("[aria-live]")).toBeNull();
+    expect(screen.getByRole("list")).toHaveAttribute("aria-live", "polite");
   });
 
   it("retries loading when retry button is clicked after error", async () => {

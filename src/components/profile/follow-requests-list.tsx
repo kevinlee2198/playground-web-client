@@ -8,9 +8,11 @@ import {
 import { getInitials } from "@/components/ui/user-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/loading-status";
+import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -98,9 +100,9 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
           aria-label={`${t("approve")} ${item.requester.displayName}`}
         >
           {isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <Spinner data-icon="inline-start" />
           ) : (
-            <Check className="mr-1 h-4 w-4" aria-hidden="true" />
+            <Check data-icon="inline-start" aria-hidden="true" />
           )}
           {t("approve")}
         </Button>
@@ -111,7 +113,7 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
           disabled={isPending}
           aria-label={`${t("decline")} ${item.requester.displayName}`}
         >
-          <X className="mr-1 h-4 w-4" aria-hidden="true" />
+          <X data-icon="inline-start" aria-hidden="true" />
           {t("decline")}
         </Button>
       </div>
@@ -127,7 +129,7 @@ export function FollowRequestsList() {
   const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [, startPageTransition] = useTransition();
+  const [isLoadingPage, startPageTransition] = useTransition();
   const isLoadingRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -181,7 +183,7 @@ export function FollowRequestsList() {
           fetchPage(endCursor);
         }
       },
-      { threshold: 0.1 },
+      { rootMargin: "100px" },
     );
 
     observer.observe(sentinel);
@@ -227,20 +229,19 @@ export function FollowRequestsList() {
   }
 
   return (
-    <div aria-live="polite">
-      <ul className="flex flex-col gap-2">
+    <div>
+      <ul className="flex flex-col gap-2" aria-live="polite">
         {items.map((item) => (
           <FollowRequestItem key={item.id} item={item} onRemove={handleRemove} />
         ))}
       </ul>
-      {hasNextPage ? (
-        <div ref={sentinelRef} className="flex justify-center py-4">
-          <Loader2
-            className="h-5 w-5 animate-spin text-muted-foreground"
-            aria-hidden="true"
-          />
-        </div>
-      ) : null}
+      <LoadingStatus
+        loading={isLoadingPage}
+        label={tSettings("loadingMore")}
+        size="lg"
+        className="py-4"
+      />
+      {hasNextPage ? <div ref={sentinelRef} className="h-px" /> : null}
     </div>
   );
 }

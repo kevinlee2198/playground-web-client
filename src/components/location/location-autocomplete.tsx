@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, MapPin, X } from "lucide-react";
+import { MapPin, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -9,6 +9,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import type { GeocodeSuggestion } from "@/lib/geocoding/types";
 import type { LocationValue } from "@/lib/types/location";
@@ -161,7 +162,7 @@ export function LocationAutocomplete({
       <InputGroup>
         <InputGroupAddon align="inline-start">
           {isLoading ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            <Spinner />
           ) : (
             <MapPin className="size-4" aria-hidden="true" />
           )}
@@ -212,7 +213,6 @@ export function LocationAutocomplete({
             "rounded-md border border-input bg-popover shadow-md",
             "max-h-60 overflow-auto py-1",
             "transition-opacity duration-150",
-            "[&]:motion-reduce:transition-none",
           )}
         >
           {isLoading && suggestions.length === 0 && (
@@ -222,10 +222,7 @@ export function LocationAutocomplete({
               aria-disabled="true"
               className="flex items-center gap-2 px-3 py-2"
             >
-              <Loader2
-                className="size-4 shrink-0 animate-spin text-muted-foreground"
-                aria-hidden="true"
-              />
+              <Spinner className="shrink-0 text-muted-foreground" />
               <TypographyMuted>{t("loading")}</TypographyMuted>
             </li>
           )}

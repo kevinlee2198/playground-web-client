@@ -8,6 +8,7 @@ import {
 import { searchUsers } from "@/components/search/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
@@ -28,7 +30,6 @@ import { getFullName } from "@/lib/utils";
 import {
   AlertCircle,
   Check,
-  Loader2,
   UserPlus,
   X,
 } from "lucide-react";
@@ -268,16 +269,18 @@ function InviteUsersPanel({
         )}
 
         <div className="space-y-2">
-          <Input
-            placeholder={t("searchPlaceholder")}
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
-          {isSearching && (
-            <div className="flex justify-center py-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-            </div>
-          )}
+          <div>
+            <Input
+              placeholder={t("searchPlaceholder")}
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
+            <LoadingStatus
+              loading={isSearching}
+              label={t("searching")}
+              className="mt-2 py-2"
+            />
+          </div>
           {filteredSearchResults.length > 0 && (
             <ScrollArea className="max-h-[200px]">
               <div className="space-y-1">
@@ -319,7 +322,7 @@ function InviteUsersPanel({
         >
           {isPending ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner data-icon="inline-start" />
               {t("sending")}
             </>
           ) : (
@@ -397,17 +400,21 @@ function InviteUsersPanel({
     );
   }
 
-  if (isLoadingInvitations) {
-    return (
-      <div className="flex justify-center py-8">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+  function renderPhase(): React.ReactNode {
+    if (isLoadingInvitations) return null;
+    if (sendResults !== null) return renderResultsPhase(sendResults);
+    return renderStagingPhase();
   }
 
-  if (sendResults !== null) {
-    return renderResultsPhase(sendResults);
-  }
-
-  return renderStagingPhase();
+  return (
+    <div>
+      <LoadingStatus
+        loading={isLoadingInvitations}
+        label={t("loading")}
+        size="lg"
+        className="py-8"
+      />
+      {renderPhase()}
+    </div>
+  );
 }

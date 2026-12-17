@@ -6,6 +6,7 @@ import {
 } from "@/app/[locale]/game/media-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +24,7 @@ import type {
   UrlResolutionErrorCode,
 } from "@/lib/types/game-media";
 import { useForm } from "@tanstack/react-form";
-import { Link as LinkIcon, Loader2 } from "lucide-react";
+import { Link as LinkIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -217,7 +218,7 @@ export function AddLinkDialog({
                     >
                       {isPending && !preview ? (
                         <>
-                          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                          <Spinner data-icon="inline-start" />
                           {t("addLinkDialog.resolving")}
                         </>
                       ) : (
@@ -313,7 +314,7 @@ export function AddLinkDialog({
             >
               {isPending && preview ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                  <Spinner data-icon="inline-start" />
                   {t("addLinkDialog.adding")}
                 </>
               ) : (

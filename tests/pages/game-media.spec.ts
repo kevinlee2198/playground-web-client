@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { http, HttpResponse, passthrough } from "msw";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import {
@@ -6,6 +7,7 @@ import {
 } from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
 import {
   mockImageMedia,
   mockVideoMedia,
@@ -299,5 +301,85 @@ test.describe("Public Game (Unauthenticated)", () => {
     await expect(
       unauthenticatedPage.getByRole("button", { name: /upload/i }),
     ).not.toBeVisible();
+  });
+});
+
+async function choosePhoto(page: Page) {
+  await expect(async () => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser", { timeout: 1000 }),
+      page.getByRole("button", { name: "Upload media" }).first().click(),
+    ]);
+    await chooser.setFiles({
+      name: "team-photo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
+    });
+  }).toPass();
+}
+
+test.describe("Photo upload", () => {
+  test.use({ viewport: { width: 1280, height: 1400 } });
+
+  test("a chosen photo shows its upload tile, then a dismissible error when the upload is refused", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const refuse = Promise.withResolvers<void>();
+    msw.use(
+      ...multiOperationHandler({
+        requestUpload: () => ({
+          data: null,
+          errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
+        }),
+        game: gameWithMedia(mockImageMedia()),
+      }),
+    );
+    msw.use(
+      http.post("*/graphql", async ({ request }) => {
+        const body = (await request.clone().json()) as { query: string };
+        if (/\brequestUpload\s*[({]/.test(body.query)) await refuse.promise;
+        return undefined;
+      }),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+
+    await choosePhoto(authenticatedPage);
+
+    await expect(authenticatedPage.getByText("Uploading…")).toBeVisible();
+    await expect(authenticatedPage.getByText("team-photo.png")).toBeVisible();
+    refuse.resolve();
+    const dismiss = authenticatedPage.getByRole("button", { name: "Dismiss team-photo.png" });
+    await expect(dismiss).toBeVisible();
+    await dismiss.click();
+    await expect(authenticatedPage.getByText("team-photo.png")).toHaveCount(0);
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("the upload tile's spinner keeps turning, slowly", async ({
+      authenticatedPage,
+      msw,
+    }) => {
+      const release = Promise.withResolvers<void>();
+      msw.use(...multiOperationHandler({ game: gameWithMedia(mockImageMedia()) }));
+      msw.use(
+        http.post("*/graphql", async ({ request }) => {
+          const body = (await request.clone().json()) as { query: string };
+          if (/\brequestUpload\s*[({]/.test(body.query)) await release.promise;
+          return undefined;
+        }),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+
+      await choosePhoto(authenticatedPage);
+
+      const spinner = authenticatedPage.locator('[data-slot="spinner"]');
+      await expect(spinner).toBeVisible();
+      await expect(spinner).toHaveCSS("animation-iteration-count", "infinite");
+      await expect(spinner).toHaveCSS("animation-duration", "2s");
+      release.resolve();
+    });
   });
 });

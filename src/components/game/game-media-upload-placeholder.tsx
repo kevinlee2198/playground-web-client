@@ -1,6 +1,16 @@
 "use client";
 
-import { Loader2, X } from "lucide-react";
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
+import { Spinner } from "@/components/ui/spinner";
+import { CircleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface GameMediaUploadPlaceholderProps {
@@ -16,40 +26,33 @@ export function GameMediaUploadPlaceholder({
 }: GameMediaUploadPlaceholderProps) {
   const t = useTranslations("game.media");
 
-  if (status === "error") {
-    return (
-      <div
-        className="relative flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-destructive/50 bg-destructive/10 p-4"
-        aria-live="polite"
-      >
-        {onDismiss && (
-          <button
-            onClick={onDismiss}
-            className="absolute right-2 top-2 rounded-full p-1 hover:bg-destructive/20"
-            aria-label="Dismiss"
-          >
-            <X className="h-4 w-4 text-destructive" />
-          </button>
-        )}
-        <span className="max-w-full truncate text-xs font-medium text-destructive">
-          {filename}
-        </span>
-        <span className="text-xs text-destructive">
-          {t("errors.uploadFailed", { filename })}
-        </span>
-      </div>
-    );
-  }
-
   return (
-    <div
-      className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border bg-muted/50 p-4"
+    <Attachment
+      state={status}
+      orientation="vertical"
+      className="aspect-square w-full justify-center has-data-[slot=attachment-content]:w-full"
       aria-live="polite"
     >
-      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground motion-reduce:animate-none" />
-      <span className="max-w-full truncate text-xs text-muted-foreground">
-        {t("uploading")}
-      </span>
-    </div>
+      <AttachmentMedia className="aspect-auto flex-1 bg-transparent">
+        {status === "error" ? <CircleAlert /> : <Spinner />}
+      </AttachmentMedia>
+      <AttachmentContent className="w-full text-center">
+        <AttachmentTitle>{filename}</AttachmentTitle>
+        <AttachmentDescription>
+          {status === "error" ? t("uploadFailed") : t("uploading")}
+        </AttachmentDescription>
+      </AttachmentContent>
+      {onDismiss && (
+        <AttachmentActions>
+          <AttachmentAction
+            className="size-11"
+            onClick={onDismiss}
+            aria-label={t("dismissUpload", { filename })}
+          >
+            <X />
+          </AttachmentAction>
+        </AttachmentActions>
+      )}
+    </Attachment>
   );
 }

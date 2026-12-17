@@ -766,6 +766,30 @@ test.describe("Chat Page", () => {
     expect(await distanceFromTop(viewport)).toBe(readerPosition);
   });
 
+  test("the Send button's spinner is the same size as its send icon", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const sendResponseGate = Promise.withResolvers<void>();
+    serveRoomWithOlderHistory(msw, { sendResponseGate: sendResponseGate.promise });
+    await openRoomWithOlderHistory(authenticatedPage);
+    const sendButton = authenticatedPage.getByRole("button", { name: "Send" });
+    const glyphSize = (glyph: Locator) =>
+      glyph.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return `${style.width} x ${style.height}`;
+      });
+    const iconSize = await glyphSize(sendButton.locator("svg"));
+
+    await typeAndSend(authenticatedPage, "A slow send");
+    const spinner = sendButton.locator("[data-slot=spinner]");
+    await expect(spinner).toBeVisible();
+
+    expect(await glyphSize(spinner)).toBe(iconSize);
+    expect(iconSize).toBe("16px x 16px");
+    sendResponseGate.resolve();
+  });
+
   test("a failed send brings the reader to the newest message without adding one", async ({
     authenticatedPage,
     msw,
