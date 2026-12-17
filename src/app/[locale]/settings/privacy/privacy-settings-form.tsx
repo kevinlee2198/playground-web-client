@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { FormSelectField, FormSwitchField } from "@/components/ui/form-field";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -9,7 +10,6 @@ import {
 } from "@/components/ui/typography";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -125,9 +125,7 @@ export function PrivacySettingsForm({
           )}
         </form.Field>
         <Button type="submit" disabled={isSavePending}>
-          {isSavePending && (
-            <Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" />
-          )}
+          {isSavePending && <Spinner data-icon="inline-start" />}
           {t("saveChanges")}
         </Button>
       </form>

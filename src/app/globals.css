@@ -297,7 +297,17 @@
 .ptr-dot-3 { animation-delay: 300ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ptr-dot {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-slot="spinner"] {
+    animation-duration: 2s !important;
+    animation-iteration-count: infinite !important;
   }
 }

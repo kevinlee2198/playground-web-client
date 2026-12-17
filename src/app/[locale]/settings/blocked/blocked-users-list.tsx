@@ -2,8 +2,9 @@
 
 import { unblockUser } from "@/app/[locale]/user/[username]/actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
-import { Loader2, ShieldOff } from "lucide-react";
+import { ShieldOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -45,9 +46,9 @@ function BlockedUserItem({ entry }: { entry: BlockedUserEntry }) {
         disabled={isPending}
       >
         {isPending ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          <Spinner data-icon="inline-start" />
         ) : (
-          <ShieldOff className="mr-2 h-4 w-4" />
+          <ShieldOff data-icon="inline-start" />
         )}
         {t("unblock")}
       </Button>

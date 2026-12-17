@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Empty,
   EmptyHeader,
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Notification } from "@/lib/types/notification";
-import { Bell, Loader2 } from "lucide-react";
+import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NotificationItem } from "./notification-item";
 
@@ -103,7 +104,7 @@ export function NotificationList({
             onClick={onLoadMore}
             disabled={isLoadingMore}
           >
-            {isLoadingMore && <Loader2 className="mr-2 h-3 w-3 animate-spin" />}
+            {isLoadingMore && <Spinner data-icon="inline-start" />}
             {t("loadMore")}
           </Button>
         </div>

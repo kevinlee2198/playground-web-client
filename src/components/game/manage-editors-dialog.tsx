@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameRole } from "@/lib/constants";
@@ -33,7 +34,7 @@ import type { Edge } from "@/lib/graphql-connection";
 import type { GameMember } from "@/lib/types/game";
 import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
-import { Loader2, Trash2, UserPlus } from "lucide-react";
+import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -193,128 +194,134 @@ export function ManageEditorsDialog({
             <DialogTitle>{t("title")}</DialogTitle>
           </DialogHeader>
 
-          {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <ScrollArea className="max-h-[300px]">
-                <div className="space-y-2">
-                  {members.map((edge) => {
-                    const member = edge.node;
-                    const isOwner = member.role === GameRole.OWNER;
-                    const user = member.user;
+          <div>
+            <LoadingStatus
+              loading={isLoading}
+              label={t("loading")}
+              size="lg"
+              className="py-8"
+            />
+            {isLoading ? null : (
+              <div className="space-y-4">
+                <ScrollArea className="max-h-[300px]">
+                  <div className="space-y-2">
+                    {members.map((edge) => {
+                      const member = edge.node;
+                      const isOwner = member.role === GameRole.OWNER;
+                      const user = member.user;
 
-                    return (
-                      <div
-                        key={member.id}
-                        className="flex items-center justify-between rounded-md border p-3"
-                      >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            {user.__typename === "User" ? (
-                              <span className="text-sm font-medium">
-                                {getFullName(user)}
-                              </span>
-                            ) : (
-                              <TypographyMuted as="span">
-                                {tParticipants("hiddenPlayer")}
-                              </TypographyMuted>
-                            )}
-                            <Badge variant={isOwner ? "default" : "secondary"}>
-                              {t(
-                                member.role.toLowerCase() as "owner" | "editor",
-                              )}
-                            </Badge>
-                          </div>
-                          {user.__typename === "User" ? (
-                            <span className="text-xs text-muted-foreground">
-                              @{user.username}
-                            </span>
-                          ) : null}
-                        </div>
-                        {!isOwner && user.__typename === "User" ? (
-                          <div className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setTransferTarget(member)}
-                              disabled={isPending}
-                            >
-                              {t("transferOwnership")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={t("removeEditor")}
-                              onClick={() => setRemoveTarget(member)}
-                              disabled={isPending}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                  {!members.some(
-                    (e) => e.node.role === GameRole.EDITOR,
-                  ) && (
-                    <p className="py-2 text-center text-sm text-muted-foreground">
-                      {t("noEditors")}
-                    </p>
-                  )}
-                </div>
-              </ScrollArea>
-
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <UserPlus className="h-4 w-4" />
-                  <span className="text-sm font-medium">{t("addEditor")}</span>
-                </div>
-                <Input
-                  placeholder={t("searchPlaceholder")}
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                />
-                {isSearching && (
-                  <div className="flex justify-center py-2">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  </div>
-                )}
-                {filteredSearchResults.length > 0 && (
-                  <ScrollArea className="max-h-[200px]">
-                    <div className="space-y-1">
-                      {filteredSearchResults.map((user) => (
+                      return (
                         <div
-                          key={user.id}
-                          className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
+                          key={member.id}
+                          className="flex items-center justify-between rounded-md border p-3"
                         >
                           <div>
-                            <span className="text-sm">
-                              {getFullName(user)}
-                            </span>
-                            <span className="ml-2 text-xs text-muted-foreground">
-                              @{user.username}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              {user.__typename === "User" ? (
+                                <span className="text-sm font-medium">
+                                  {getFullName(user)}
+                                </span>
+                              ) : (
+                                <TypographyMuted as="span">
+                                  {tParticipants("hiddenPlayer")}
+                                </TypographyMuted>
+                              )}
+                              <Badge variant={isOwner ? "default" : "secondary"}>
+                                {t(
+                                  member.role.toLowerCase() as "owner" | "editor",
+                                )}
+                              </Badge>
+                            </div>
+                            {user.__typename === "User" ? (
+                              <span className="text-xs text-muted-foreground">
+                                @{user.username}
+                              </span>
+                            ) : null}
                           </div>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleAdd(user)}
-                            disabled={isPending}
-                          >
-                            {t("addEditor")}
-                          </Button>
+                          {!isOwner && user.__typename === "User" ? (
+                            <div className="flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setTransferTarget(member)}
+                                disabled={isPending}
+                              >
+                                {t("transferOwnership")}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={t("removeEditor")}
+                                onClick={() => setRemoveTarget(member)}
+                                disabled={isPending}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ) : null}
                         </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                )}
+                      );
+                    })}
+                    {!members.some(
+                      (e) => e.node.role === GameRole.EDITOR,
+                    ) && (
+                      <p className="py-2 text-center text-sm text-muted-foreground">
+                        {t("noEditors")}
+                      </p>
+                    )}
+                  </div>
+                </ScrollArea>
+
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <UserPlus className="h-4 w-4" />
+                    <span className="text-sm font-medium">{t("addEditor")}</span>
+                  </div>
+                  <div>
+                    <Input
+                      placeholder={t("searchPlaceholder")}
+                      value={searchQuery}
+                      onChange={(e) => handleSearchChange(e.target.value)}
+                    />
+                    <LoadingStatus
+                      loading={isSearching}
+                      label={t("searching")}
+                      className="mt-2 py-2"
+                    />
+                  </div>
+                  {filteredSearchResults.length > 0 && (
+                    <ScrollArea className="max-h-[200px]">
+                      <div className="space-y-1">
+                        {filteredSearchResults.map((user) => (
+                          <div
+                            key={user.id}
+                            className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
+                          >
+                            <div>
+                              <span className="text-sm">
+                                {getFullName(user)}
+                              </span>
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                @{user.username}
+                              </span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleAdd(user)}
+                              disabled={isPending}
+                            >
+                              {t("addEditor")}
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 

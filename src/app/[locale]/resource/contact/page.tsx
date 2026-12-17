@@ -26,7 +26,7 @@ export default async function ContactPage() {
 
       <div className="relative z-10 -mt-8 mx-auto max-w-lg px-6 pb-16 sm:pb-24">
         <Card>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="gap-4">
             <div className="flex items-center gap-3">
               <Mail className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <TypographyP>

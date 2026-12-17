@@ -85,7 +85,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("MutualFollowSelector", () => {
@@ -96,6 +96,49 @@ describe("MutualFollowSelector", () => {
     expect(screen.queryByText("Me Myself")).not.toBeInTheDocument();
     expect(screen.queryByText("Ben Cole")).not.toBeInTheDocument();
     expect(mockLoadMutualFollows).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it is loading people, as text inside a status, while the mutual follows first load", () => {
+    mockLoadMutualFollows.mockReturnValue(new Promise(() => {}));
+
+    renderSelector();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading people…");
+  });
+
+  it("says it is searching in a status that was there, empty, before the server search started, and empties it after", async () => {
+    const results = Promise.withResolvers<unknown>();
+    mockSearchUsers.mockReturnValue(results.promise);
+    await renderLoadedSelector();
+    const [, searchStatus] = screen.getAllByRole("status");
+    expect(searchStatus).toBeEmptyDOMElement();
+
+    search("zed");
+
+    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
+    expect(screen.getAllByRole("status")).toContain(searchStatus);
+
+    await act(async () => results.resolve({ success: true, edges: [{ node: zed }] }));
+    await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
+  });
+
+  it("says it is loading people in the status that was there before it reloads after a follow, and empties it after", async () => {
+    mockFollowUser.mockResolvedValue({ success: true, type: "followed" });
+    await renderLoadedSelector();
+    const [loadStatus] = screen.getAllByRole("status");
+    expect(loadStatus).toBeEmptyDOMElement();
+    search("zed");
+    await screen.findByText("Zed Quill");
+    const reload = Promise.withResolvers<unknown>();
+    mockLoadMutualFollows.mockReturnValueOnce(reload.promise);
+
+    fireEvent.click(screen.getByRole("button", { name: "Follow Zed Quill" }));
+
+    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading people…"));
+    expect(screen.getAllByRole("status")).toContain(loadStatus);
+
+    await act(async () => reload.resolve(connection([me, anna, ben])));
+    await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
   it("filters mutual follows locally when the query matches one", async () => {

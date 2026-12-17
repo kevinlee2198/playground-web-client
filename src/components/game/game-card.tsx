@@ -128,7 +128,7 @@ export function GameCard({ game, distance }: GameCardProps) {
           <div
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-0 animate-wash-pulse motion-reduce:animate-none",
+              "pointer-events-none absolute inset-0 animate-wash-pulse",
               washClass,
             )}
           />

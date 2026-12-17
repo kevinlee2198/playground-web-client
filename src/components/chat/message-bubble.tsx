@@ -274,7 +274,7 @@ export function MessageBubble({
         </Bubble>
 
         {!isGroupStart && !isDeleted && (
-          <MessageFooter className="opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-safe:transition-opacity">
+          <MessageFooter className="opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 transition-opacity">
             {time}
           </MessageFooter>
         )}

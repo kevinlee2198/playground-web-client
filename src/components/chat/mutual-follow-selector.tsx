@@ -8,13 +8,13 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { Edge } from "@/lib/graphql-connection";
 import type { MutualFollowUser } from "@/lib/types/chat";
 import type { UserSearchNode } from "@/lib/types/user";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -148,24 +148,7 @@ export function MutualFollowSelector({
     [selectedIds, onSelectionChange],
   );
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (mutualFollows.length === 0 && !searchQuery.trim()) {
-    return (
-      <Empty className="border-none py-8">
-        <EmptyHeader>
-          <EmptyDescription>{t("noMutualFollows")}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
-
+  const showEmpty = mutualFollows.length === 0 && !searchQuery.trim();
   const hasClientResults = filteredMutualFollows.length > 0;
   const hasServerResults = nonMutualSearchResults.length > 0;
   const noResults =
@@ -174,50 +157,75 @@ export function MutualFollowSelector({
     !hasClientResults &&
     !hasServerResults;
 
-  return (
-    <div className="space-y-3">
-      <Input
-        placeholder={t("searchPeople")}
-        aria-label={t("searchPeople")}
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-      />
+  function renderContent(): React.ReactNode {
+    if (isLoading) return null;
 
-      <TypographyMuted>
-        {t("selectedCount", { count: selectedIds.length })}
-      </TypographyMuted>
+    if (showEmpty) {
+      return (
+        <Empty className="border-none py-8">
+          <EmptyHeader>
+            <EmptyDescription>{t("noMutualFollows")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      );
+    }
 
-      <ScrollArea className="h-[300px]">
-        <div className="space-y-2">
-          {filteredMutualFollows.map((user) => (
-            <MutualFollowItem
-              key={user.id}
-              user={user}
-              isSelected={selectedIds.includes(user.id)}
-              onToggle={handleToggle}
-            />
-          ))}
+    return (
+      <div className="space-y-3">
+        <Input
+          placeholder={t("searchPeople")}
+          aria-label={t("searchPeople")}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
 
-          {isSearching && (
-            <div className="flex items-center justify-center py-4">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            </div>
-          )}
+        <TypographyMuted>
+          {t("selectedCount", { count: selectedIds.length })}
+        </TypographyMuted>
 
-          {!isSearching &&
-            nonMutualSearchResults.map((user) => (
-              <NonMutualSearchResultItem key={user.id} user={user} onFollowSuccess={refetchMutualFollows} />
+        <ScrollArea className="h-[300px]">
+          <LoadingStatus
+            loading={isSearching}
+            label={t("loading.search")}
+            className="py-4"
+          />
+          <div className="space-y-2">
+            {filteredMutualFollows.map((user) => (
+              <MutualFollowItem
+                key={user.id}
+                user={user}
+                isSelected={selectedIds.includes(user.id)}
+                onToggle={handleToggle}
+              />
             ))}
 
-          {noResults && (
-            <Empty className="border-none py-8">
-              <EmptyHeader>
-                <EmptyDescription>{t("noPeopleFound")}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </div>
-      </ScrollArea>
+            {!isSearching &&
+              nonMutualSearchResults.map((user) => (
+                <NonMutualSearchResultItem key={user.id} user={user} onFollowSuccess={refetchMutualFollows} />
+              ))}
+
+            {noResults && (
+              <Empty className="border-none py-8">
+                <EmptyHeader>
+                  <EmptyDescription>{t("noPeopleFound")}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )}
+          </div>
+        </ScrollArea>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <LoadingStatus
+        loading={isLoading}
+        label={t("loading.people")}
+        size="lg"
+        className="py-8"
+      />
+      {renderContent()}
     </div>
   );
 }

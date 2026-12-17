@@ -10,7 +10,7 @@ export function BreathingDot({ className }: BreathingDotProps) {
       data-testid="breathing-dot"
       aria-hidden="true"
       className={cn(
-        "inline-block size-2 rounded-full bg-live animate-breathe motion-reduce:animate-none",
+        "inline-block size-2 rounded-full bg-live animate-breathe",
         className,
       )}
     />

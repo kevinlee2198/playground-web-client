@@ -59,7 +59,7 @@ export function AnimatedScore({ value, winning, scoreClass }: AnimatedScoreProps
       <p
         ref={numberRef}
         className={cn(
-          "font-bold font-heading tabular-nums motion-reduce:animate-none",
+          "font-bold font-heading tabular-nums",
           scoreClass,
           winning ? "text-primary" : undefined,
         )}

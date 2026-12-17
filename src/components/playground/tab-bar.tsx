@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchCurrentUser } from "@/components/auth/actions";
+import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-sm",
         "pb-[env(safe-area-inset-bottom)]",
-        "transition-transform duration-250 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform motion-reduce:transition-none",
+        "transition-transform duration-250 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform",
         isHidden ? "translate-y-full" : "translate-y-0",
         "lg:static lg:z-auto lg:border-b lg:border-t-0 lg:bg-background lg:pb-0",
         "lg:translate-y-0 lg:backdrop-blur-none lg:will-change-auto",
@@ -89,7 +90,10 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
               onClick={(e) => {
                 if (isActive) {
                   e.preventDefault();
-                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  window.scrollTo({
+                    top: 0,
+                    behavior: prefersReducedMotion() ? "auto" : "smooth",
+                  });
                 }
               }}
               className={cn(

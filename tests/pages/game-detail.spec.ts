@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import { http, HttpResponse } from "msw";
 import {
@@ -205,6 +206,47 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByRole("radio", { name: /manager only/i }),
     ).toBeVisible();
+  });
+
+  test.describe("edit dialog while saving", () => {
+    test.use({ viewport: { width: 1280, height: 1400 } });
+
+    test("authenticated: dims each stat entry card as a whole", async ({
+      authenticatedPage,
+      msw,
+    }) => {
+      const release = Promise.withResolvers<void>();
+      msw.use(
+        http.post("*/graphql", async ({ request }) => {
+          const body = (await request.json()) as { query: string };
+          const field = extractOperationField(body.query);
+          if (field === "me") return HttpResponse.json(mockMeResponse());
+          if (field === "updateGame") {
+            await release.promise;
+            return HttpResponse.json({ data: null, errors: [{ message: "held" }] });
+          }
+          return HttpResponse.json(
+            mockGameDetailResponse({ viewerGameRole: "OWNER", statEntryMode: "OPEN" }),
+          );
+        }),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+      await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
+      const dialog = authenticatedPage.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Save" }).click();
+
+      const radio = authenticatedPage.getByRole("radio", { name: "Self-report" });
+      await expect(radio).toHaveAttribute("aria-disabled", "true");
+      const card = dialog.locator("label").filter({ has: radio });
+      await expect.soft(radio).toHaveCSS("opacity", "0.5");
+      await expect.soft(card.getByText("Self-report", { exact: true })).toHaveCSS("opacity", "0.5");
+      await expect
+        .soft(card.getByText("Users can only enter their own stats"))
+        .toHaveCSS("opacity", "0.5");
+      await expect.soft(card).toHaveCSS("cursor", "not-allowed");
+      release.resolve();
+    });
   });
 
   test("authenticated: admin without a GameRole sees Start", async ({
@@ -459,5 +501,50 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByText(/Cannot exceed 0 sets/),
     ).toHaveCount(0);
+  });
+});
+
+test.describe("delete game confirmation", () => {
+  async function openDeleteDialog(page: Page) {
+    await page.goto("/en/game/game-1");
+    await page.getByRole("button", { name: /more options/i }).click();
+    await page.getByRole("menuitem", { name: /delete/i }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  test.describe("on a 320px-wide phone", () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    test("keeps a 16px margin on both sides", async ({ authenticatedPage }) => {
+      const dialog = await openDeleteDialog(authenticatedPage);
+
+      const rect = await dialog.boundingBox();
+      expect(rect?.x).toBeGreaterThanOrEqual(16);
+      expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(304);
+    });
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("opens without animating", async ({ authenticatedPage }) => {
+      const dialog = await openDeleteDialog(authenticatedPage);
+
+      const duration = await dialog.evaluate(
+        (el) => parseFloat(getComputedStyle(el).animationDuration),
+      );
+      expect(duration).toBeLessThan(0.001);
+    });
+
+    test("its buttons change colour without a transition", async ({ authenticatedPage }) => {
+      const dialog = await openDeleteDialog(authenticatedPage);
+
+      const duration = await dialog
+        .getByRole("button", { name: /cancel/i })
+        .evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+      expect(duration).toBeLessThan(0.001);
+    });
   });
 });

@@ -2,8 +2,9 @@
 
 import { createDirectMessage } from "@/app/[locale]/chat/actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useRouter } from "@/i18n/navigation";
-import { Loader2, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -42,9 +43,9 @@ export function MessageButton({ userId }: MessageButtonProps) {
   return (
     <Button variant="outline" onClick={handleClick} disabled={isLoading}>
       {isLoading ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        <Spinner data-icon="inline-start" />
       ) : (
-        <MessageCircle className="mr-2 h-4 w-4" />
+        <MessageCircle data-icon="inline-start" />
       )}
       {t("message")}
     </Button>
