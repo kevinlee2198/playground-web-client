@@ -113,7 +113,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
   await expect(
     authenticatedPage.getByRole("link", { name: "Hidden player" }),
   ).toHaveCount(0);
-  await expect(authenticatedPage.getByText("2 members")).toBeVisible();
+  await expect(authenticatedPage.getByText("2 members")).toHaveCount(2);
   await expect(authenticatedPage.locator("main table").first()).toContainText(
     "Alice Example",
   );

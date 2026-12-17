@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { validateOperation } from "../../helpers/schema-contract";
 import { gameRecordingFields } from "@/lib/graphql-fragments";
 import { MutationErrorType } from "@/lib/graphql-result";
@@ -78,6 +79,9 @@ function mockMutateUnionError(
 function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
+
+const memberUser =
+  "user { __typename ... on User { id firstName lastName displayName username } }";
 
 function getMutationInput(key: string): Record<string, unknown> {
   const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
@@ -758,6 +762,16 @@ describe("loadGameMembers", () => {
     expect(result).toBeNull();
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it("selects the member's user through ... on User and validates", async () => {
+    mockAuthQuery.mockResolvedValueOnce({ data: { game: { members: { edges: [] } } } });
+
+    await loadGameMembers(1);
+
+    const sent = mockAuthQuery.mock.calls[0][0];
+    expect(jsonToGraphQLQuery({ query: sent })).toContain(memberUser);
+    expect(validateOperation("query", sent)).toEqual([]);
+  });
 });
 
 describe("addGameEditor", () => {
@@ -813,6 +827,16 @@ describe("addGameEditor", () => {
       message: "Failed to add editor",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("selects the member's user through ... on User and validates", async () => {
+    mockAuthMutate.mockResolvedValueOnce({ data: null, errors: [{ message: "stop" }] });
+
+    await addGameEditor(1, 2);
+
+    const sent = mockAuthMutate.mock.calls[0][0];
+    expect(jsonToGraphQLQuery({ mutation: sent })).toContain(memberUser);
+    expect(validateOperation("mutation", sent)).toEqual([]);
   });
 });
 
@@ -917,6 +941,16 @@ describe("transferGameOwnership", () => {
       message: "Failed to transfer ownership",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("selects the member's user through ... on User and validates", async () => {
+    mockAuthMutate.mockResolvedValueOnce({ data: null, errors: [{ message: "stop" }] });
+
+    await transferGameOwnership(1, 2);
+
+    const sent = mockAuthMutate.mock.calls[0][0];
+    expect(jsonToGraphQLQuery({ mutation: sent })).toContain(memberUser);
+    expect(validateOperation("mutation", sent)).toEqual([]);
   });
 });
 

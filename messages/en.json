@@ -332,6 +332,7 @@
       "formerPlayer": "Former player",
       "hiddenPlayer": "Hidden player",
       "removeMember": "Remove member",
+      "removeMemberAt": "Remove member {name} ({position} of {count})",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",
       "removeMemberConfirm": "Are you sure you want to remove {userName} from this team? This action cannot be undone."

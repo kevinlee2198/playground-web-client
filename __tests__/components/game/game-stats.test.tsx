@@ -12,26 +12,34 @@ import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-const { StubTable } = vi.hoisted(() => ({
-  StubTable: ({
-    teamName,
-    stats,
-    availableUsers,
-  }: {
-    teamName: string;
-    stats: { node: { user: { displayName?: string } } }[];
-    availableUsers: { displayName?: string }[];
-  }) => (
-    <div
-      data-testid={`table-${teamName}`}
-      data-rows={stats.map((s) => s.node.user.displayName ?? "?").join(",")}
-      data-users={availableUsers.map((u) => u.displayName ?? "?").join(",")}
-    />
-  ),
-}));
+const { StubTable, receivedStats } = vi.hoisted(() => {
+  const receivedStats: unknown[] = [];
+  return {
+    receivedStats,
+    StubTable: ({
+      teamName,
+      stats,
+      availableUsers,
+    }: {
+      teamName: string;
+      stats: { node: { user: { displayName?: string } } }[];
+      availableUsers: { displayName?: string }[];
+    }) => {
+      receivedStats.push(stats);
+      return (
+        <div
+          data-testid={`table-${teamName}`}
+          data-rows={stats.map((s) => s.node.user.displayName ?? "?").join(",")}
+          data-users={availableUsers.map((u) => u.displayName ?? "?").join(",")}
+        />
+      );
+    },
+  };
+});
 
 vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: { count?: number }) =>
+    values?.count === undefined ? key : `${key}:${values.count}`,
   useFormatter: () => ({ number: (n: number) => String(n) }),
 }));
 
@@ -216,37 +224,9 @@ describe("GameStats", () => {
   });
 
   it("groups a team's rows by its User members and leaves hidden members out of the table's users", () => {
-    const game = {
-      id: 1,
-      sportType: SportType.BASKETBALL,
-      gameStatus: GameStatus.COMPLETE,
-      viewerGameRole: null,
-      viewerCan: gameViewerCan({ enterStats: true }),
-      participants: {
-        edges: [
-          {
-            node: {
-              __typename: "TeamInstance",
-              id: 10,
-              name: "Home",
-              roster: [user(1, "Alice"), hidden],
-            },
-          },
-          {
-            node: {
-              __typename: "TeamInstance",
-              id: 11,
-              name: "Away",
-              roster: [user(2, "Bob")],
-            },
-          },
-        ],
-      },
-    } as unknown as GameDetail;
-
     render(
       <GameStats
-        game={game}
+        game={homeAwayGame()}
         basketballStats={[
           basketballRow(101, user(1, "Alice")),
           basketballRow(102, user(2, "Bob")),
@@ -262,4 +242,78 @@ describe("GameStats", () => {
     expect(home).toHaveAttribute("data-users", "Alice");
     expect(screen.getByTestId("table-Away")).toHaveAttribute("data-rows", "Bob");
   });
+
+  it("passes a singles game's rows on unchanged when none is dropped", () => {
+    const game = singlesGame([user(7, "Alice"), user(8, "Bob")]);
+    const tennisStats = [tennisRow(1, user(7, "Alice")), tennisRow(2, user(8, "Bob"))];
+
+    render(<GameStats game={game} tennisStats={tennisStats} currentUserId={7} />);
+
+    expect(receivedStats.at(-1)).toBe(tennisStats);
+  });
+
+  it("counts hidden members in a team's stats header, as the team card does", () => {
+    render(
+      <GameStats
+        game={homeAwayGame()}
+        basketballStats={[basketballRow(101, user(1, "Alice")), basketballRow(102, user(2, "Bob"))]}
+        currentUserId={7}
+      />,
+    );
+
+    expect(screen.getByText("Home").closest("button")).toHaveTextContent("memberCount:2");
+    expect(screen.getByText("Away").closest("button")).toHaveTextContent("memberCount:1");
+  });
+
+  it("counts a hidden side in a singles game's stats header", () => {
+    const game = singlesGame([user(7, "Alice"), hidden]);
+
+    render(
+      <GameStats game={game} tennisStats={[tennisRow(1, user(7, "Alice"))]} currentUserId={7} />,
+    );
+
+    expect(screen.getByText("game.stats.title").closest("button")).toHaveTextContent(
+      "memberCount:2",
+    );
+  });
+
+  it("shows no stats group for a singles game whose sides are all hidden", () => {
+    render(
+      <GameStats game={singlesGame([hidden, hidden])} tennisStats={[]} currentUserId={7} />,
+    );
+
+    expect(screen.queryByTestId(/^table-/)).toBeNull();
+    expect(screen.queryByText(/memberCount/)).toBeNull();
+  });
 });
+
+function singlesGame(sides: GameUser[]): GameDetail {
+  return {
+    id: 1,
+    sportType: SportType.TENNIS,
+    gameStatus: GameStatus.COMPLETE,
+    viewerGameRole: null,
+    viewerCan: gameViewerCan({ enterStats: true }),
+    participants: {
+      edges: sides.map((participant, index) => ({
+        node: { __typename: "IndividualParticipant", id: 10 + index, participant, metadata: null },
+      })),
+    },
+  } as unknown as GameDetail;
+}
+
+function homeAwayGame(): GameDetail {
+  return {
+    id: 1,
+    sportType: SportType.BASKETBALL,
+    gameStatus: GameStatus.COMPLETE,
+    viewerGameRole: null,
+    viewerCan: gameViewerCan({ enterStats: true }),
+    participants: {
+      edges: [
+        { node: { __typename: "TeamInstance", id: 10, name: "Home", roster: [user(1, "Alice"), hidden] } },
+        { node: { __typename: "TeamInstance", id: 11, name: "Away", roster: [user(2, "Bob")] } },
+      ],
+    },
+  } as unknown as GameDetail;
+}
