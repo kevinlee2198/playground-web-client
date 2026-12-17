@@ -164,8 +164,9 @@ Always use these file names in the `app/` directory:
 
 - Server-side: `auth.api.getSession({ headers: await headers() })`
 - Client-side: `useSession()` hook from `@/lib/auth-client`
-- Access token: `auth.api.getAccessToken({ headers, body: { providerId: "keycloak" } })` — returns `{ accessToken, accessTokenExpiresAt, scopes, idToken }`
-- **Token refresh**: `getAccessToken()` automatically refreshes expired Keycloak JWTs using the stored refresh token. It detects expiry with a 5-second buffer and calls Keycloak's token endpoint via `grant_type=refresh_token`. Verified working in this stateless/cookie-only setup (2026-03-28) despite Better Auth GitHub issues (#7703) reporting problems in similar configs.
+- Access token: `getKeycloakTokens(headers)` from `@/lib/auth` (wraps `auth.api.getAccessToken` with `useAccountCookie: true`) — returns `{ accessToken, accessTokenExpiresAt, scopes, idToken }`
+- **Session and token refresh**: an hour without activity signs a person out. On every page request, soft navigations included, `src/proxy.ts` renews the session cookies, refreshes an expired access token and hands the new cookies to that request's render; `getKeycloakTokens()` refreshes where the proxy did not (server actions). Token calls to Keycloak time out after 5 seconds with `KEYCLOAK_TIMEOUT` (the sign-in code exchange has no timeout).
+- Sign-in: `signInWithKeycloak()` from `@/lib/auth-client`; Keycloak redirects back to `/api/auth/callback/keycloak`.
 
 **GraphQL Client** (`src/lib/graphql-request.ts`):
 

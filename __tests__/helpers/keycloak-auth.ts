@@ -1,0 +1,88 @@
+import { vi } from "vitest";
+import {
+  KEYCLOAK_STUB_CLIENT_ID,
+  KEYCLOAK_STUB_REALM,
+  type KeycloakStub,
+} from "../../tests/fixtures/keycloak-stub";
+
+export const APP_URL = "http://localhost:3000";
+export const MINUTE = 60 * 1000;
+
+export function travel(ms: number) {
+  vi.setSystemTime(Date.now() + ms);
+}
+
+export async function loadAuth(keycloak: KeycloakStub, appUrl = APP_URL) {
+  vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-for-vitest-auth-tests-32-chars!!");
+  vi.stubEnv("BETTER_AUTH_URL", appUrl);
+  vi.stubEnv("KEYCLOAK_CLIENT_ID", KEYCLOAK_STUB_CLIENT_ID);
+  vi.stubEnv("KEYCLOAK_URL", keycloak.url);
+  vi.stubEnv("KEYCLOAK_REALM", KEYCLOAK_STUB_REALM);
+  vi.stubEnv("API_SERVER_URL", "http://backend.test");
+  vi.resetModules();
+  const authModule = await import("@/lib/auth");
+  const context = await authModule.auth.$context;
+  context.skipOriginCheck = false;
+  return authModule;
+}
+
+export type AuthModule = Awaited<ReturnType<typeof loadAuth>>;
+
+export function createCookieJar() {
+  const cookies = new Map<string, { value: string; expiresAt: number }>();
+  const live = () =>
+    [...cookies].filter(([, cookie]) => cookie.expiresAt > Date.now());
+
+  return {
+    absorb(headers: Headers) {
+      for (const line of headers.getSetCookie()) {
+        const [pair, ...attributes] = line.split(";").map((part) => part.trim());
+        const separator = pair.indexOf("=");
+        const name = pair.slice(0, separator);
+        const maxAge = attributes
+          .find((attribute) => attribute.toLowerCase().startsWith("max-age="))
+          ?.split("=")[1];
+        const expiresAt =
+          maxAge === undefined ? Infinity : Date.now() + Number(maxAge) * 1000;
+        cookies.set(name, { value: pair.slice(separator + 1), expiresAt });
+      }
+    },
+    names: () => live().map(([name]) => name).sort(),
+    headers: (init?: HeadersInit) => {
+      const headers = new Headers(init);
+      headers.set("cookie", live().map(([name, { value }]) => `${name}=${value}`).join("; "));
+      return headers;
+    },
+  };
+}
+
+export type CookieJar = ReturnType<typeof createCookieJar>;
+
+export async function signIn(auth: AuthModule["auth"], jar: CookieJar, appUrl = APP_URL) {
+  const start = await auth.handler(
+    new Request(`${appUrl}/api/auth/sign-in/social`, {
+      method: "POST",
+      headers: jar.headers({ "content-type": "application/json", origin: appUrl }),
+      body: JSON.stringify({ provider: "keycloak", callbackURL: `${appUrl}/en` }),
+    }),
+  );
+  jar.absorb(start.headers);
+  const { url } = (await start.json()) as { url: string };
+
+  const authorize = await fetch(url, { redirect: "manual" });
+  const callback = await auth.handler(
+    new Request(authorize.headers.get("location") ?? "", { headers: jar.headers() }),
+  );
+  jar.absorb(callback.headers);
+  return { authorizeUrl: new URL(url), callback };
+}
+
+export async function runPastKeycloakTimeout<T>(work: Promise<T>) {
+  let settled = false;
+  work.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
+  while (!settled) await vi.advanceTimersByTimeAsync(100);
+  return work;
+}

@@ -1,37 +1,112 @@
-import { betterAuth } from "better-auth";
+import { BASE_ERROR_CODES, betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth } from "better-auth/plugins";
-import { keycloak } from "better-auth/plugins/generic-oauth";
+import { genericOAuth, keycloak } from "better-auth/plugins/generic-oauth";
 import { env } from "./env";
 
 export const keycloakIssuer = `${env.KEYCLOAK_URL}/realms/${env.KEYCLOAK_REALM}`;
 
+const KEYCLOAK_TIMEOUT_MS = 5000;
+
 export const auth = betterAuth({
-  trustedOrigins: [env.BETTER_AUTH_URL],
   session: {
     cookieCache: {
-      enabled: true,
-      maxAge: 5 * 60,
-      strategy: "jwe",
-      refreshCache: true,
+      maxAge: 60 * 60,
+      refreshCache: { updateAge: 55 * 60 },
     },
   },
-  account: {
-    storeStateStrategy: "cookie",
-    storeAccountCookie: true,
+  account: { accountLinking: { disableImplicitLinking: true } },
+  disabledPaths: [
+    "/refresh-token",
+    "/account-info",
+    "/list-accounts",
+    "/list-sessions",
+    "/update-user",
+    "/update-session",
+    "/link-social",
+    "/unlink-account",
+  ],
+  hooks: {
+    // genericOAuth gives Keycloak an id_token sign-in that skips PKCE, state and nonce,
+    // and has no option to turn it off.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-in/social" && ctx.body?.idToken) {
+        throw APIError.from("NOT_FOUND", BASE_ERROR_CODES.ID_TOKEN_NOT_SUPPORTED);
+      }
+    }),
+  },
+  rateLimit: {
+    // Better Auth limits per client address: 3 sign-ins per 10 s, which locks out shared networks,
+    // and one bucket for all of the proxy's calls, which carry no address.
+    customRules: {
+      "/sign-in/social": false,
+      "/get-session": false,
+      "/get-access-token": false,
+    },
+  },
+  // Without a database Better Auth still keeps each user, account and session in process memory
+  // and reuses them on the next sign-in; drop them at once so the cookies are the only state.
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user, context) => {
+          await context?.context.internalAdapter.deleteUser(user.id);
+        },
+      },
+    },
+    session: {
+      create: {
+        after: async (session, context) => {
+          await context?.context.internalAdapter.deleteSession(session.token);
+        },
+      },
+    },
   },
   plugins: [
     genericOAuth({
       config: [
         keycloak({
           clientId: env.KEYCLOAK_CLIENT_ID,
-          clientSecret: "", // Empty for public clients
           issuer: keycloakIssuer,
-          pkce: true,
-          scopes: ["openid", "profile", "email"],
+          disableProviderLogout: true,
         }),
       ],
     }),
     nextCookies(), // make sure this is the last plugin in the array
   ],
 });
+
+// Better Auth sets no timeout on its calls to Keycloak.
+export async function withinKeycloakTimeout<T>(work: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () =>
+        reject(
+          APIError.from("GATEWAY_TIMEOUT", {
+            code: "KEYCLOAK_TIMEOUT",
+            message: "Keycloak did not answer in time",
+          }),
+        ),
+      KEYCLOAK_TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function getKeycloakTokens(headers: Headers) {
+  return withinKeycloakTimeout(
+    auth.api.getAccessToken({
+      headers,
+      body: { useAccountCookie: true },
+      // genericOAuth retries a discovery that failed at start-up only for requests that name the provider.
+      query: { provider: "keycloak" },
+    }),
+  );
+}
+
+export const KEYCLOAK_UNAVAILABLE = new Set(["PROVIDER_NOT_SUPPORTED", "KEYCLOAK_TIMEOUT"]);
