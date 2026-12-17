@@ -4,18 +4,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import type { FollowListResult } from "@/lib/types/follow";
 
-const { mockLoadFollowers, mockLoadFollowing, mockRemoveFollower } = vi.hoisted(() => ({
+const {
+  mockLoadFollowers,
+  mockLoadFollowing,
+  mockRemoveFollower,
+  mockFollowUser,
+  mockUnfollowUser,
+  mockToastAdd,
+} = vi.hoisted(() => ({
   mockLoadFollowers: vi.fn(),
   mockLoadFollowing: vi.fn(),
   mockRemoveFollower: vi.fn(),
+  mockFollowUser: vi.fn(),
+  mockUnfollowUser: vi.fn(),
+  mockToastAdd: vi.fn(),
 }));
 
 vi.mock("@/app/[locale]/user/[username]/actions", () => ({
   loadFollowers: mockLoadFollowers,
   loadFollowing: mockLoadFollowing,
   removeFollower: mockRemoveFollower,
-  followUser: vi.fn(),
-  unfollowUser: vi.fn(),
+  followUser: mockFollowUser,
+  unfollowUser: mockUnfollowUser,
 }));
 
 vi.mock("@/components/profile/follow-request-actions", () => ({
@@ -23,7 +33,7 @@ vi.mock("@/components/profile/follow-request-actions", () => ({
 }));
 
 vi.mock("@/components/ui/toast", () => ({
-  toast: { add: vi.fn(), close: vi.fn() },
+  toast: { add: mockToastAdd, close: vi.fn() },
 }));
 
 vi.mock("@/i18n/navigation", () => ({
@@ -52,7 +62,11 @@ function deferred() {
   return { promise, resolve };
 }
 
-function page(names: string[], nextCursor: string | null = null): FollowListResult {
+function page(
+  names: string[],
+  nextCursor: string | null = null,
+  viewerFollowsUser = false,
+): FollowListResult {
   return {
     status: "loaded",
     items: names.map((name, i) => ({
@@ -62,7 +76,7 @@ function page(names: string[], nextCursor: string | null = null): FollowListResu
         username: name.toLowerCase(),
         displayName: name,
         profilePicture: null,
-        viewerFollowsUser: false,
+        viewerFollowsUser,
         userFollowsViewer: false,
         viewerSentFollowRequest: null,
       },
@@ -136,6 +150,36 @@ async function removeFollowerNamed(name: string) {
   await act(async () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
   });
+}
+
+function unfollowed(wasMutualFollow: boolean) {
+  return {
+    success: true,
+    user: {
+      id: 1,
+      viewerFollowsUser: false,
+      userFollowsViewer: wasMutualFollow,
+      viewerSentFollowRequest: null,
+      followerCount: 0,
+      followingCount: 0,
+    },
+    wasMutualFollow,
+  };
+}
+
+function timesAnnounced(message: string) {
+  return liveRegionText().split(message).length - 1;
+}
+
+async function unfollow(name: string) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: `Unfollow ${name}` }));
+  });
+}
+
+async function undoFromToast() {
+  const undo = mockToastAdd.mock.calls.at(-1)?.[0].actionProps.onClick as () => void;
+  await act(async () => undo());
 }
 
 describe("FollowListDialog", () => {
@@ -482,5 +526,124 @@ describe("FollowListDialog", () => {
 
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+  });
+
+  describe("unfollowing on your own Following list", () => {
+    function ownFollowing() {
+      return dialog({ isOwnProfile: true, type: "following" });
+    }
+
+    it("moves focus to the next row, else the previous, else the title, after the row goes", async () => {
+      mockUnfollowUser.mockResolvedValue(unfollowed(false));
+      mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace", "Linus"], null, true));
+
+      render(ownFollowing());
+      await screen.findByRole("link", { name: "Ada" });
+
+      await unfollow("Grace");
+      expect(screen.queryByRole("link", { name: "Grace" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Unfollow Linus" })).toHaveFocus();
+
+      await unfollow("Linus");
+      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toHaveFocus();
+
+      await unfollow("Ada");
+      expect(screen.getByRole("heading", { name: "Following" })).toHaveFocus();
+    });
+
+    it("announces the unfollow once after the row is gone", async () => {
+      mockUnfollowUser.mockResolvedValue(unfollowed(false));
+      mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+
+      render(ownFollowing());
+      await screen.findByRole("link", { name: "Ada" });
+      await unfollow("Ada");
+
+      expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+      expect(timesAnnounced("Unfollowed Ada")).toBe(1);
+      expect(mockToastAdd).not.toHaveBeenCalled();
+    });
+
+    it("leaves a mutual unfollow to the undo toast, so it is announced once", async () => {
+      mockUnfollowUser.mockResolvedValue(unfollowed(true));
+      mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+
+      render(ownFollowing());
+      await screen.findByRole("link", { name: "Ada" });
+      await unfollow("Ada");
+
+      expect(mockToastAdd).toHaveBeenCalledTimes(1);
+      expect(mockToastAdd.mock.calls[0][0].title).toBe(
+        "Unfollowed Ada. You can no longer message each other.",
+      );
+      expect(timesAnnounced("Unfollowed Ada")).toBe(0);
+    });
+
+    it("puts the person back in their place, following, when the unfollow is undone", async () => {
+      mockUnfollowUser.mockResolvedValue(unfollowed(true));
+      mockFollowUser.mockResolvedValue({
+        success: true,
+        type: "followed",
+        user: {
+          id: 1,
+          viewerFollowsUser: true,
+          userFollowsViewer: true,
+          viewerSentFollowRequest: null,
+          followerCount: 1,
+          followingCount: 1,
+        },
+      });
+      mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+
+      render(ownFollowing());
+      await screen.findByRole("link", { name: "Ada" });
+      await unfollow("Ada");
+      await undoFromToast();
+
+      expect(mockFollowUser).toHaveBeenCalledWith(1);
+      const names = screen
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector("a:nth-of-type(1)")?.getAttribute("href"));
+      expect(names).toEqual(["/user/ada", "/user/grace"]);
+      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      expect(timesAnnounced("Now following Ada")).toBe(1);
+    });
+
+    it("keeps the person out of the list when the undo becomes a follow request", async () => {
+      mockUnfollowUser.mockResolvedValue(unfollowed(true));
+      mockFollowUser.mockResolvedValue({ success: true, type: "requested", requestId: "r1" });
+      mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+
+      render(ownFollowing());
+      await screen.findByRole("link", { name: "Ada" });
+      await unfollow("Ada");
+      await undoFromToast();
+
+      expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+      expect(timesAnnounced("Follow request sent to Ada")).toBe(1);
+    });
+
+    it("loads the next page instead of saying nobody is there when every loaded person is unfollowed", async () => {
+      const intersect = stubIntersectionObserver();
+      mockUnfollowUser.mockResolvedValue(unfollowed(false));
+      mockLoadFollowing
+        .mockResolvedValueOnce(page(["Ada"], "c1", true))
+        .mockResolvedValueOnce(page(["Grace"], null, true));
+
+      render(ownFollowing());
+      await screen.findByRole("link", { name: "Ada" });
+      await unfollow("Ada");
+
+      expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Not following anyone yet")).not.toBeInTheDocument();
+
+      await intersect();
+
+      expect(mockLoadFollowing).toHaveBeenLastCalledWith(7, "c1");
+      expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
+    });
   });
 });

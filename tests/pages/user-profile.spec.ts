@@ -276,4 +276,93 @@ test.describe("User Profile Page", () => {
     await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
     await expect(card).not.toContainText(/ago|just now/i);
   });
+
+  test("unfollowing on your own Following list moves focus on, and Undo from the toast puts the person back", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    const followed = (id: number, name: string) => ({
+      id,
+      username: name.toLowerCase(),
+      displayName: name,
+      profilePicture: null,
+      viewerFollowsUser: true,
+      userFollowsViewer: true,
+      viewerSentFollowRequest: null,
+    });
+    const followState = (viewerFollowsUser: boolean) => ({
+      id: 11,
+      viewerFollowsUser,
+      userFollowsViewer: true,
+      viewerSentFollowRequest: null,
+      followerCount: 1,
+      followingCount: 1,
+    });
+    msw.use(
+      http.post("*/graphql", async ({ request }) => {
+        const body = (await request.json()) as { query: string };
+        const field = extractOperationField(body.query);
+        if (field === "me") return HttpResponse.json(mockMeResponse());
+        if (field === "games") return HttpResponse.json(mockEmptyGamesResponse());
+        if (field === "user" && /\bfollowing\s*[({]/.test(body.query)) {
+          return HttpResponse.json({
+            data: {
+              user: {
+                following: {
+                  edges: [
+                    { node: { id: "f-ada", following: followed(11, "Ada") } },
+                    { node: { id: "f-grace", following: followed(12, "Grace") } },
+                  ],
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                },
+              },
+            },
+          });
+        }
+        if (field === "user") {
+          const own = mockOwnUserResponse();
+          return HttpResponse.json({ data: { user: { ...own.data.user, followingCount: 2 } } });
+        }
+        if (field === "unfollowUser") {
+          return HttpResponse.json({
+            data: {
+              unfollowUser: {
+                __typename: "UnfollowUserResponse",
+                user: followState(false),
+                wasMutualFollow: true,
+              },
+            },
+          });
+        }
+        if (field === "followUser") {
+          return HttpResponse.json({
+            data: {
+              followUser: { __typename: "FollowUserResponse", user: followState(true) },
+            },
+          });
+        }
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+    await authenticatedPage.goto("/en/user/testuser");
+    await authenticatedPage
+      .getByRole("main")
+      .getByRole("button", { name: "2 Following" })
+      .click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Following" });
+
+    await dialog.getByRole("button", { name: "Unfollow Ada" }).click();
+
+    await expect(dialog.getByRole("link", { name: "Ada" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Unfollow Grace" })).toBeFocused();
+
+    await authenticatedPage.getByRole("button", { name: "Undo" }).press("Enter");
+
+    await expect(dialog.getByRole("listitem")).toHaveCount(2);
+    await expect(dialog.getByRole("listitem").first()).toContainText("Ada");
+    await expect(dialog.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
 });
