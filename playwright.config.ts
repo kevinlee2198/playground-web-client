@@ -1,4 +1,11 @@
 import { defineConfig, devices } from "next/experimental/testmode/playwright";
+import {
+  KEYCLOAK_STUB_CLIENT_ID,
+  KEYCLOAK_STUB_PORT,
+  KEYCLOAK_STUB_REALM,
+} from "./tests/fixtures/keycloak-stub";
+
+const keycloakStubUrl = `http://localhost:${KEYCLOAK_STUB_PORT}`;
 
 export default defineConfig({
   testDir: "./tests",
@@ -23,19 +30,26 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000/api/health",
-    reuseExistingServer: !process.env.CI,
-    env: {
-      PLAYWRIGHT: "1",
-      BETTER_AUTH_SECRET: "test-secret-for-playwright-integ-tests-32chars!!",
-      BETTER_AUTH_URL: "http://localhost:3000",
-      KEYCLOAK_CLIENT_ID: "test-client",
-      KEYCLOAK_URL: "http://localhost:8081",
-      KEYCLOAK_REALM: "test",
-      API_SERVER_URL: "http://localhost:8080",
-      NEXT_PUBLIC_API_SERVER_URL: "http://localhost:8080",
+  webServer: [
+    {
+      command: `node --input-type=module -e "(await import('./tests/fixtures/keycloak-stub.ts')).startKeycloakStub(${KEYCLOAK_STUB_PORT})"`,
+      url: `${keycloakStubUrl}/realms/${KEYCLOAK_STUB_REALM}/.well-known/openid-configuration`,
+      reuseExistingServer: !process.env.CI,
     },
-  },
+    {
+      command: "npm run dev",
+      url: "http://localhost:3000/api/health",
+      reuseExistingServer: !process.env.CI,
+      env: {
+        PLAYWRIGHT: "1",
+        BETTER_AUTH_SECRET: "test-secret-for-playwright-integ-tests-32chars!!",
+        BETTER_AUTH_URL: "http://localhost:3000",
+        KEYCLOAK_CLIENT_ID: KEYCLOAK_STUB_CLIENT_ID,
+        KEYCLOAK_URL: keycloakStubUrl,
+        KEYCLOAK_REALM: KEYCLOAK_STUB_REALM,
+        API_SERVER_URL: "http://localhost:8080",
+        NEXT_PUBLIC_API_SERVER_URL: "http://localhost:8080",
+      },
+    },
+  ],
 });

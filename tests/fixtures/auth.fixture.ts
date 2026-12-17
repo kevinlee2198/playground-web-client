@@ -55,12 +55,14 @@ async function encryptJWE(
     .encrypt(encryptionSecret);
 }
 
-export async function forgeSessionDataCookie(): Promise<string> {
+export async function forgeSessionDataCookie(
+  expiresIn: number = 3600,
+): Promise<string> {
   return encryptJWE(
     { session: TEST_SESSION, user: TEST_USER, updatedAt: Date.now(), version: "1" },
     SECRET,
     "better-auth-session",
-    604800,
+    expiresIn,
   );
 }
 
@@ -77,7 +79,7 @@ export async function forgeAccountDataCookie(): Promise<string> {
     },
     SECRET,
     "better-auth-account",
-    300,
+    3600,
   );
 }
 
@@ -102,6 +104,13 @@ async function signCookieValue(value: string, secret: string): Promise<string> {
   return encodeURIComponent(`${value}.${base64Sig}`);
 }
 
+export const authCookieDefaults = {
+  domain: "localhost",
+  path: "/",
+  httpOnly: true,
+  sameSite: "Lax" as const,
+};
+
 export async function setAuthCookies(
   context: import("@playwright/test").BrowserContext,
 ): Promise<void> {
@@ -111,16 +120,9 @@ export async function setAuthCookies(
     signCookieValue(TEST_SESSION.token, SECRET),
   ]);
 
-  const cookieDefaults = {
-    domain: "localhost",
-    path: "/",
-    httpOnly: true,
-    sameSite: "Lax" as const,
-  };
-
   await context.addCookies([
-    { ...cookieDefaults, name: "better-auth.session_token", value: signedSessionToken },
-    { ...cookieDefaults, name: "better-auth.session_data", value: sessionData },
-    { ...cookieDefaults, name: "better-auth.account_data", value: accountData },
+    { ...authCookieDefaults, name: "better-auth.session_token", value: signedSessionToken },
+    { ...authCookieDefaults, name: "better-auth.session_data", value: sessionData },
+    { ...authCookieDefaults, name: "better-auth.account_data", value: accountData },
   ]);
 }

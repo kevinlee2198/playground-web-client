@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { signIn, signOut, useSession } from "@/lib/auth-client";
+import { signInWithKeycloak, signOut, useSession } from "@/lib/auth-client";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { UserAvatarMenu } from "../playground/user-avatar-menu";
@@ -37,13 +37,6 @@ export default function AuthButton() {
     }
   }, [session?.data?.user]);
 
-  const handleSignIn = async () => {
-    await signIn.oauth2({
-      providerId: "keycloak",
-      callbackURL: window.location.href,
-    });
-  };
-
   if (session.isPending) {
     return (
       <div className="flex items-center gap-3">
@@ -54,7 +47,7 @@ export default function AuthButton() {
 
   if (!session?.data?.user) {
     return (
-      <Button onClick={handleSignIn}>
+      <Button onClick={signInWithKeycloak}>
         <TypographyP as="span">{t("auth.signIn")}</TypographyP>
       </Button>
     );

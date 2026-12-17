@@ -1,0 +1,348 @@
+// @vitest-environment node
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  KEYCLOAK_STUB_PROFILE,
+  startKeycloakStub,
+  type KeycloakStub,
+} from "../../tests/fixtures/keycloak-stub";
+import {
+  APP_URL,
+  createCookieJar,
+  loadAuth,
+  MINUTE,
+  runPastKeycloakTimeout,
+  signIn,
+  travel,
+  type AuthModule,
+} from "../helpers/keycloak-auth";
+
+let keycloak: KeycloakStub;
+let authModule: AuthModule;
+
+function maxAgeOf(headers: Headers, name: string) {
+  const line = headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`));
+  return line?.match(/max-age=(\d+)/i)?.[1];
+}
+
+beforeAll(async () => {
+  keycloak = await startKeycloakStub();
+  authModule = await loadAuth(keycloak);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  keycloak.available = true;
+  keycloak.refuseRefresh = false;
+  keycloak.tokenDelay = 0;
+  keycloak.profile = { ...KEYCLOAK_STUB_PROFILE };
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await keycloak.close();
+});
+
+describe("signing in with Keycloak", () => {
+  it("goes through the social provider path with PKCE and comes back to /api/auth/callback/keycloak", async () => {
+    const jar = createCookieJar();
+    const { authorizeUrl, callback } = await signIn(authModule.auth, jar);
+
+    expect(authorizeUrl.searchParams.get("redirect_uri")).toBe(
+      `${APP_URL}/api/auth/callback/keycloak`,
+    );
+    expect(authorizeUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toBe(`${APP_URL}/en`);
+    expect(jar.names()).toEqual([
+      "better-auth.account_data",
+      "better-auth.session_data",
+      "better-auth.session_token",
+    ]);
+  });
+
+  it("keeps the session and the Keycloak tokens for one hour", async () => {
+    const { callback } = await signIn(authModule.auth, createCookieJar());
+
+    expect(maxAgeOf(callback.headers, "better-auth.session_data")).toBe("3600");
+    expect(maxAgeOf(callback.headers, "better-auth.account_data")).toBe("3600");
+  });
+
+  it("keeps no user, account or session in server memory", async () => {
+    await signIn(authModule.auth, createCookieJar());
+
+    const { adapter } = await authModule.auth.$context;
+    const counts = await Promise.all(
+      ["user", "account", "session"].map((model) => adapter.count({ model })),
+    );
+    expect(counts).toEqual([0, 0, 0]);
+  });
+
+  it("signs out without sending the person to Keycloak, and can sign in again at once", async () => {
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+
+    const signOut = await authModule.auth.api.signOut({
+      headers: jar.headers(),
+      returnHeaders: true,
+    });
+    jar.absorb(signOut.headers);
+
+    expect(signOut.response).toEqual({ success: true });
+    expect(signOut.headers.get("location")).toBeNull();
+    expect(jar.names()).toEqual([]);
+
+    await signIn(authModule.auth, jar);
+    const session = await authModule.auth.api.getSession({ headers: jar.headers() });
+    expect(session?.user.email).toBe("testuser@example.com");
+  });
+});
+
+describe("routes the app never asks for in the browser", () => {
+  it("refuses a sign-in with a posted Keycloak ID token and leaves nothing behind", async () => {
+    await signIn(authModule.auth, createCookieJar());
+
+    const response = await authModule.auth.handler(
+      new Request(`${APP_URL}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: APP_URL },
+        body: JSON.stringify({
+          provider: "keycloak",
+          idToken: { token: keycloak.lastIdToken, accessToken: "chosen-by-the-caller" },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    const { adapter } = await authModule.auth.$context;
+    const counts = await Promise.all(
+      ["user", "account", "session"].map((model) => adapter.count({ model })),
+    );
+    expect(counts).toEqual([0, 0, 0]);
+  });
+
+  it("answers 404 for routes that hand out tokens or account data, or change the identity Keycloak gave", async () => {
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    const request = (method: string, path: string) =>
+      authModule.auth.handler(
+        new Request(`${APP_URL}/api/auth${path}`, {
+          method,
+          headers: jar.headers({ "content-type": "application/json", origin: APP_URL }),
+          body: method === "POST" ? JSON.stringify({ useAccountCookie: true }) : undefined,
+        }),
+      );
+
+    const disabled = await Promise.all([
+      request("POST", "/refresh-token"),
+      request("GET", "/account-info"),
+      request("GET", "/list-accounts"),
+      request("GET", "/list-sessions"),
+      request("POST", "/update-user"),
+      request("POST", "/update-session"),
+      request("POST", "/link-social"),
+      request("POST", "/unlink-account"),
+    ]);
+    expect(disabled.map((response) => response.status)).toEqual(Array(8).fill(404));
+
+    const kept = await Promise.all([
+      request("GET", "/get-session"),
+      request("POST", "/get-access-token?provider=keycloak"),
+    ]);
+    expect(kept.map((response) => response.status)).toEqual([200, 200]);
+  });
+});
+
+describe("signing in again", () => {
+  it("shows the name and email Keycloak has now", async () => {
+    keycloak.profile = { ...KEYCLOAK_STUB_PROFILE, name: "Old Name", email: "old@example.com" };
+    await signIn(authModule.auth, createCookieJar());
+
+    keycloak.profile = { ...KEYCLOAK_STUB_PROFILE, name: "New Name", email: "new@example.com" };
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+
+    const session = await authModule.auth.api.getSession({ headers: jar.headers() });
+    expect(session?.user).toMatchObject({ name: "New Name", email: "new@example.com" });
+  });
+
+  it("works for the same person signing in from several places at once", async () => {
+    const callbacks = [];
+    for (let round = 0; round < 5; round++) {
+      const signIns = [1, 2, 3].map(() => signIn(authModule.auth, createCookieJar()));
+      callbacks.push(...(await Promise.all(signIns)).map(({ callback }) => callback));
+    }
+
+    expect(callbacks.map((callback) => callback.headers.get("location"))).toEqual(
+      Array(15).fill(`${APP_URL}/en`),
+    );
+  });
+
+  it("never signs someone in as the person who had their email before", async () => {
+    keycloak.profile = { sub: "first-owner", name: "First Owner", email: "shared@example.com" };
+    const firstJar = createCookieJar();
+    await signIn(authModule.auth, firstJar);
+    const first = await authModule.auth.api.getSession({ headers: firstJar.headers() });
+
+    keycloak.profile = { sub: "second-owner", name: "Second Owner", email: "shared@example.com" };
+    const secondJar = createCookieJar();
+    await signIn(authModule.auth, secondJar);
+    const second = await authModule.auth.api.getSession({ headers: secondJar.headers() });
+
+    expect(second?.user.name).toBe("Second Owner");
+    expect(second?.user.id).not.toBe(first?.user.id);
+  });
+
+  it("does not join a Keycloak sign-in to another person who is still stored with the same email", async () => {
+    const { adapter, internalAdapter } = await authModule.auth.$context;
+    const other = await adapter.create<{ id: string }>({
+      model: "user",
+      data: {
+        name: "Someone Else",
+        email: KEYCLOAK_STUB_PROFILE.email,
+        emailVerified: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+
+    try {
+      const jar = createCookieJar();
+      const { callback } = await signIn(authModule.auth, jar);
+
+      expect(callback.headers.get("location")).toContain("error=account_not_linked");
+      expect(jar.names()).not.toContain("better-auth.session_token");
+    } finally {
+      await internalAdapter.deleteUser(other.id);
+    }
+  });
+});
+
+describe("with the rate limiter on, as in production", () => {
+  beforeAll(async () => {
+    (await authModule.auth.$context).rateLimit.enabled = true;
+  });
+
+  afterAll(async () => {
+    (await authModule.auth.$context).rateLimit.enabled = false;
+  });
+
+  it("lets several people behind one address sign in at the same moment", async () => {
+    const callbacks = [];
+    for (let person = 0; person < 6; person++) {
+      callbacks.push((await signIn(authModule.auth, createCookieJar())).callback);
+    }
+
+    expect(callbacks.map((callback) => callback.headers.get("location"))).toEqual(
+      Array(6).fill(`${APP_URL}/en`),
+    );
+  });
+});
+
+describe("the session", () => {
+  it("ends after an hour without activity", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+
+    travel(61 * MINUTE);
+
+    expect(await authModule.auth.api.getSession({ headers: jar.headers() })).toBeNull();
+  });
+
+  it("is renewed for another hour when it is read after its first five minutes", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+
+    travel(4 * MINUTE);
+    const early = await authModule.auth.api.getSession({
+      headers: jar.headers(),
+      returnHeaders: true,
+    });
+    expect(early.headers.getSetCookie()).toEqual([]);
+
+    travel(2 * MINUTE);
+    const renewal = await authModule.auth.api.getSession({
+      headers: jar.headers(),
+      returnHeaders: true,
+    });
+    jar.absorb(renewal.headers);
+    expect(maxAgeOf(renewal.headers, "better-auth.session_data")).toBe("3600");
+    expect(maxAgeOf(renewal.headers, "better-auth.account_data")).toBe("3600");
+
+    travel(59 * MINUTE);
+    const session = await authModule.auth.api.getSession({ headers: jar.headers() });
+    expect(session?.user.email).toBe("testuser@example.com");
+  });
+});
+
+describe("getKeycloakTokens", () => {
+  it("reads the access token from the account cookie", async () => {
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+
+    const tokens = await authModule.getKeycloakTokens(jar.headers());
+
+    expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
+    expect(tokens.idToken).toBe(keycloak.lastIdToken);
+  });
+
+  it("refreshes an expired access token with the stored refresh token", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    const refreshesBefore = keycloak.refreshes;
+
+    travel(5 * MINUTE);
+    const tokens = await authModule.getKeycloakTokens(jar.headers());
+
+    expect(keycloak.refreshes).toBe(refreshesBefore + 1);
+    expect(keycloak.lastTokenRequest.get("grant_type")).toBe("refresh_token");
+    expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
+  });
+
+  it("gives up on a Keycloak that does not answer within five seconds", async () => {
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    keycloak.tokenDelay = 60 * 1000;
+    travel(5 * MINUTE);
+
+    await expect(
+      runPastKeycloakTimeout(authModule.getKeycloakTokens(jar.headers())),
+    ).rejects.toMatchObject({ body: { code: "KEYCLOAK_TIMEOUT" } });
+  });
+
+  it("fails when Keycloak refuses the refresh token", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    keycloak.refuseRefresh = true;
+
+    travel(5 * MINUTE);
+
+    await expect(authModule.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+      body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
+    });
+  });
+});
+
+describe("when Keycloak is down while the server starts", () => {
+  it("keeps the session and serves tokens again once Keycloak is back, without a restart", async () => {
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    keycloak.available = false;
+    const startedDuringOutage = await loadAuth(keycloak);
+
+    await expect(startedDuringOutage.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+      body: { code: "PROVIDER_NOT_SUPPORTED" },
+    });
+    const session = await startedDuringOutage.auth.api.getSession({ headers: jar.headers() });
+    expect(session?.user.email).toBe("testuser@example.com");
+
+    keycloak.available = true;
+    const tokens = await startedDuringOutage.getKeycloakTokens(jar.headers());
+    expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
+  });
+});

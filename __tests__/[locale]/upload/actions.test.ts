@@ -202,6 +202,28 @@ describe("requestProfilePictureUpload", () => {
     });
   });
 
+  it("accepts a filename and MIME type of exactly the longest length", async () => {
+    mockMutateSuccess("requestUpload", "RequestUploadResponse", {
+      uploadUrl: "https://s3.example/put",
+      key: "k",
+    });
+
+    await requestProfilePictureUpload("a".repeat(255), `image/${"a".repeat(121)}`, 2048);
+
+    expect(mockAuthMutate).toHaveBeenCalledOnce();
+  });
+
+  it("counts the filename and MIME type in UTF-16 units, as the backend does", async () => {
+    const emoji = "\u{1F3C0}";
+
+    const longName = await requestProfilePictureUpload(emoji.repeat(128), "image/png", 2048);
+    const longType = await requestProfilePictureUpload("a.png", `image/${emoji.repeat(61)}`, 2048);
+
+    expect(longName).toMatchObject({ success: false, errorType: MutationErrorType.UNEXPECTED_ERROR });
+    expect(longType).toMatchObject({ success: false, errorType: MutationErrorType.UNEXPECTED_ERROR });
+    expect(mockAuthMutate).not.toHaveBeenCalled();
+  });
+
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
