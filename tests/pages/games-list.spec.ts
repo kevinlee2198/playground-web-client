@@ -27,7 +27,9 @@ test.describe("Games List Page", () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.goto("/en/games");
-    const btn = authenticatedPage.getByRole("link", { name: "Create Game" });
+    const btn = authenticatedPage
+      .locator("#main-content")
+      .getByRole("link", { name: "Create Game" });
     await expect(btn).toBeVisible();
     await expect(btn).toHaveAttribute("href", /\/game$/);
   });
