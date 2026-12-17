@@ -243,6 +243,32 @@ describe("FollowButton", () => {
     });
   });
 
+  it("keeps showing Following when Undo fails after the button already followed again", async () => {
+    mockUnfollowUser.mockResolvedValue(makeUnfollowResponse({ wasMutualFollow: true }));
+    mockFollowUser
+      .mockResolvedValueOnce(makeFollowResponse())
+      .mockResolvedValueOnce({ success: false, errorType: "UNEXPECTED_ERROR", message: "Failed to follow user" });
+
+    render(<FollowButton {...defaultProps} initialViewerFollowsUser={true} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
+    });
+    const { actionProps } = mockToast.add.mock.calls[0][0];
+    await act(async () => {
+      actionProps.onClick();
+    });
+
+    expect(mockFollowUser).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: /Unfollow Alice/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
   it("does not show undo toast when unfollow does not break mutual follow", async () => {
     mockUnfollowUser.mockResolvedValue(
       makeUnfollowResponse({ wasMutualFollow: false }),
