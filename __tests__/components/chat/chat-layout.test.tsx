@@ -7,6 +7,8 @@ import type {
   ChatMessageNode,
   ChatRoomDetailNode,
   ChatRoomListNode,
+  ChatRoomMemberNode,
+  ChatRoomRole,
   ChatUser,
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
@@ -16,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   loadChatRooms: vi.fn(),
   loadMessages: vi.fn(),
   sendMessage: vi.fn(),
+  removeMember: vi.fn(),
   subscription: {} as {
     onEvent?: (event: ChatEvent) => void;
     onReconnect?: () => Promise<void>;
@@ -51,7 +54,63 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: mocks.toastAdd, close: v
 vi.mock("@/components/ui/scroll-area", () => ({
   ScrollArea: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/components/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
+vi.mock("@/components/chat/member-list-panel", () => ({
+  MemberListPanel: ({
+    open,
+    roomId,
+    members,
+    isDirectMessage,
+    viewerCan,
+    onMembersChange,
+    onRoomRefresh,
+  }: {
+    open: boolean;
+    roomId: string;
+    members: Edge<ChatRoomMemberNode>[];
+    isDirectMessage: boolean;
+    viewerCan: ChatRoomDetailNode["viewerCan"];
+    onMembersChange: (members: Edge<ChatRoomMemberNode>[]) => void;
+    onRoomRefresh: () => void;
+  }) =>
+    open ? (
+      <section aria-label="Member panel">
+        <p>room {roomId}</p>
+        <p>{isDirectMessage ? "direct message" : "group"}</p>
+        <p>{viewerCan.removeMember ? "can remove" : "cannot remove"}</p>
+        <ul>
+          {members.map((edge) => (
+            <li key={edge.node.id}>
+              {edge.node.user.displayName}
+              <button
+                type="button"
+                onClick={async () => {
+                  await mocks.removeMember(roomId, edge.node.user.id);
+                  onMembersChange(members.filter((e) => e !== edge));
+                }}
+              >
+                Remove {edge.node.user.displayName}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onMembersChange(
+                    members.map((e) =>
+                      e === edge ? { ...e, node: { ...e.node, role: "OWNER" } } : e,
+                    ),
+                  )
+                }
+              >
+                Make {edge.node.user.displayName} owner
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={onRoomRefresh}>
+          Refresh room
+        </button>
+      </section>
+    ) : null,
+}));
 vi.mock("@/components/chat/create-chat-room-dialog", () => ({
   CreateChatRoomDialog: ({
     onRoomCreated,
@@ -66,16 +125,18 @@ vi.mock("@/components/chat/create-chat-room-dialog", () => ({
 vi.mock("@/components/chat/message-list", () => ({
   MessageList: ({
     messages,
+    currentUserRole,
     editingMessageId,
     onReply,
     onStartEdit,
   }: {
     messages: Edge<ChatMessageNode>[];
+    currentUserRole: ChatRoomRole | null;
     editingMessageId: string | null;
     onReply: (message: ChatMessageNode) => void;
     onStartEdit: (messageId: string) => void;
   }) => (
-    <ul aria-label="Thread">
+    <ul aria-label="Thread" data-role={currentUserRole}>
       {messages.map((edge) => (
         <li key={edge.node.id}>
           {edge.node.__typename === "TextChatMessage" ? edge.node.content : edge.node.id}
@@ -427,9 +488,7 @@ describe("ChatLayout conversation", () => {
           roomId="r-alpha"
           currentUser={me}
           onBack={vi.fn()}
-          onToggleMembers={vi.fn()}
           onLastMessageUpdate={vi.fn()}
-          onRoomLoaded={vi.fn()}
           subscribeToEvents={subscribeToEvents}
           reconnectCounter={0}
         />
@@ -441,5 +500,192 @@ describe("ChatLayout conversation", () => {
     unmount();
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ChatLayout member panel", () => {
+  const alice = { id: 3, displayName: "Alice" } as ChatUser;
+  const bob = { id: 4, displayName: "Bob" } as ChatUser;
+
+  function withGuest(room: ChatRoomDetailNode, guest: ChatUser): ChatRoomDetailNode {
+    return {
+      ...room,
+      members: {
+        ...room.members,
+        edges: [
+          ...room.members.edges,
+          { cursor: `${room.id}-guest`, node: { id: `${room.id}-guest`, user: guest, role: "MEMBER", joinedDate: "" } },
+        ],
+      },
+    } as ChatRoomDetailNode;
+  }
+
+  const alphaRoom = {
+    ...withGuest(detailRoom("r-alpha", "alpha"), alice),
+    __typename: "DirectMessageChatRoom",
+  } as ChatRoomDetailNode;
+  const bravoRoom = withGuest(
+    {
+      ...detailRoom("r-bravo", "bravo"),
+      viewerCan: { ...detailRoom("r-bravo", "bravo").viewerCan, removeMember: true },
+    },
+    bob,
+  );
+
+  function serveRooms(alphaAnswers: Promise<ChatRoomDetailNode>[] = []) {
+    mocks.loadChatRoom.mockImplementation(async (id: string) => {
+      if (id === "r-alpha") return alphaAnswers.shift() ?? alphaRoom;
+      return id === "r-bravo" ? bravoRoom : detailRoom(id, id.replace("r-", ""));
+    });
+  }
+
+  beforeEach(() => serveRooms());
+
+  function memberAdded(room: ChatRoomListNode, user: ChatUser): ChatEvent {
+    return {
+      __typename: "ChatRoomMemberAddedEvent",
+      createdDate: "2026-01-01T00:00:00Z",
+      chatRoom: room,
+      member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
+    };
+  }
+
+  function memberRemoved(room: ChatRoomListNode, user: ChatUser): ChatEvent {
+    return {
+      __typename: "ChatRoomMemberRemovedEvent",
+      createdDate: "2026-01-01T00:00:00Z",
+      chatRoom: room,
+      userId: user.id,
+    };
+  }
+
+  function openMembers() {
+    fireEvent.click(screen.getByRole("button", { name: "Members" }));
+    return screen.getByRole("region", { name: "Member panel" });
+  }
+
+  async function switchToBravo() {
+    fireEvent.click(roomButton("Bravo"));
+    await screen.findByText("bravo hello", { selector: "li" });
+  }
+
+  function expectBravoPanel(panel: HTMLElement) {
+    expect(panel).toHaveTextContent("room r-bravo");
+    expect(panel).toHaveTextContent("group");
+    expect(panel).toHaveTextContent("can remove");
+    expect(within(panel).getByText("Bob")).toBeInTheDocument();
+    expect(within(panel).queryByText("Alice")).not.toBeInTheDocument();
+  }
+
+  it("shows the picked room's members when the previous room answers last", async () => {
+    const alphaAnswer = Promise.withResolvers<ChatRoomDetailNode>();
+    serveRooms([alphaAnswer.promise]);
+    renderLayout({ initialRoomId: "r-alpha" });
+
+    await switchToBravo();
+    await act(async () => alphaAnswer.resolve(alphaRoom));
+
+    expectBravoPanel(openMembers());
+  });
+
+  it("keeps the picked room's members when a member change in the previous room finishes after the switch", async () => {
+    const removal = Promise.withResolvers<{ success: boolean }>();
+    mocks.removeMember.mockReturnValue(removal.promise);
+    await openRoom("r-alpha");
+    fireEvent.click(within(openMembers()).getByRole("button", { name: "Remove Alice" }));
+
+    await switchToBravo();
+    await act(async () => removal.resolve({ success: true }));
+
+    expect(mocks.removeMember).toHaveBeenCalledWith("r-alpha", alice.id);
+    expectBravoPanel(openMembers());
+  });
+
+  it("keeps the picked room's members when a refresh of the previous room answers after the switch", async () => {
+    const refresh = Promise.withResolvers<ChatRoomDetailNode>();
+    serveRooms([Promise.resolve(alphaRoom), refresh.promise]);
+    await openRoom("r-alpha");
+    fireEvent.click(within(openMembers()).getByRole("button", { name: "Refresh room" }));
+
+    await switchToBravo();
+    await act(async () => refresh.resolve(alphaRoom));
+
+    expectBravoPanel(openMembers());
+  });
+
+  it("applies a member change to the open room's panel", async () => {
+    mocks.removeMember.mockResolvedValue({ success: true });
+    await openRoom("r-bravo");
+    const panel = openMembers();
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove Bob" }));
+
+    await waitFor(() => expect(within(panel).queryByText("Bob")).not.toBeInTheDocument());
+    expect(within(panel).getByText("Me")).toBeInTheDocument();
+  });
+
+  it("gives the message list the viewer's new role after a role change in the panel", async () => {
+    await openRoom("r-bravo");
+    const thread = screen.getByRole("list", { name: "Thread" });
+    expect(thread).toHaveAttribute("data-role", "MEMBER");
+
+    fireEvent.click(within(openMembers()).getByRole("button", { name: "Make Me owner" }));
+
+    expect(thread).toHaveAttribute("data-role", "OWNER");
+  });
+
+  it("shows the refreshed members of the open room", async () => {
+    await openRoom("r-bravo");
+    const panel = openMembers();
+    mocks.loadChatRoom.mockResolvedValue(withGuest(bravoRoom, alice));
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Refresh room" }));
+
+    expect(await within(panel).findByText("Alice")).toBeInTheDocument();
+    expect(within(panel).getByText("Bob")).toBeInTheDocument();
+  });
+
+  it("adds and removes other members of the open room as their events arrive", async () => {
+    await openRoom("r-bravo");
+    const panel = openMembers();
+    const aliceJoined = memberAdded(bravo, alice);
+
+    emit(aliceJoined);
+    emit(aliceJoined);
+    expect(within(panel).getAllByText("Alice")).toHaveLength(1);
+
+    emit(memberRemoved(bravo, bob));
+    expect(within(panel).queryByText("Bob")).not.toBeInTheDocument();
+    expect(within(panel).getByText("Alice")).toBeInTheDocument();
+  });
+
+  it("leaves the open room's members alone when another room's membership changes", async () => {
+    await openRoom("r-bravo");
+    const panel = openMembers();
+
+    emit(memberAdded(charlie, alice));
+    emit(memberRemoved(charlie, bob));
+
+    expect(within(panel).queryByText("Alice")).not.toBeInTheDocument();
+    expect(within(panel).getByText("Bob")).toBeInTheDocument();
+  });
+
+  it("does not open on another room's members while a new room is still loading", async () => {
+    await openRoom("r-alpha");
+    fireEvent.click(screen.getByRole("button", { name: "Members" }));
+    emit(memberRemoved(alpha, me));
+    const echoAnswer = Promise.withResolvers<ChatRoomDetailNode>();
+    mocks.loadChatRoom.mockReturnValue(echoAnswer.promise);
+    mocks.createdRoom.current = listRoom("r-echo", "Echo");
+
+    fireEvent.click(screen.getByRole("button", { name: "Finish creating" }));
+
+    expect(screen.getByText("Loading conversation…")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Member panel" })).not.toBeInTheDocument();
+
+    await act(async () => echoAnswer.resolve(detailRoom("r-echo", "echo")));
+
+    expect(screen.getByRole("heading", { level: 2, name: "echo" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Member panel" })).not.toBeInTheDocument();
   });
 });
