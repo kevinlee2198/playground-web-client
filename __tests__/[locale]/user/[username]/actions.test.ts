@@ -440,6 +440,17 @@ describe("loadFollowers", () => {
     expect(mockAuthQuery).not.toHaveBeenCalled();
   });
 
+  it("returns unavailable when the account no longer exists", async () => {
+    mockAuthQuery.mockResolvedValueOnce({
+      data: { user: null },
+      errors: [{ message: "User not found", extensions: { classification: "NOT_FOUND" } }],
+    });
+
+    const result = await loadFollowers(100);
+
+    expect(result).toEqual({ status: "unavailable" });
+  });
+
   it("returns an error on a GraphQL error", async () => {
     mockAuthQuery.mockResolvedValueOnce({
       data: null,

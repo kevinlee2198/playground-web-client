@@ -6,6 +6,7 @@ import {
   followUserStateFragment,
   forwardPageInfoFragment,
 } from "@/lib/graphql-fragments";
+import { ErrorClassification } from "@/lib/graphql-error-classification";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import type { FollowListResult, FollowListUser } from "@/lib/types/follow";
@@ -233,7 +234,11 @@ async function loadFollowList<Side extends "follower" | "following">(
     });
 
     if (response.errors?.length > 0) {
-      return { status: "error" };
+      return response.errors.some(
+        (e) => e.extensions?.classification === ErrorClassification.NOT_FOUND,
+      )
+        ? { status: "unavailable" }
+        : { status: "error" };
     }
 
     if (!response.data.user) {
