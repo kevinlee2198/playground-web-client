@@ -558,6 +558,14 @@ type TeamInstanceNotFoundError implements Error {
   teamInstanceId: ID!
 }
 
+"""
+No one on this team matches that HiddenUser.id for you: they already left or are on another team, or the handle is
+from another game, another viewer, or malformed.
+"""
+type HiddenUserNotFoundError implements Error {
+  message: String!
+}
+
 type InvalidParticipantTypeError implements Error {
   message: String!
 }
@@ -1312,7 +1320,7 @@ That a game's result was entered after it was played, and by whom.
 """
 type GameRecording {
   """
-  Null if that account was deleted.
+  Null if that account was deleted, or if you and that account are in a block (either of you blocked the other).
   """
   recordedBy: User
   recordedAt: DateTime!
@@ -1488,12 +1496,40 @@ type VolleyballSetScore {
 }
 
 """
-A named guest participant (non-registered user) added to a game by a manager.
+A guest: a person without an account, named on a game. Only the account that added it can reuse it in logGame
+(CurrentUser.guests); +1s from group sign-ups cannot be reused.
 """
 type GuestParticipant implements Node {
   id: ID!
   displayName: String!
-  addedBy: User!
+  """
+  The account that added the guest. Null if you and that account are in a block (either of you blocked the other).
+  Never null on your own guests (CurrentUser.guests).
+  """
+  addedBy: User
+}
+
+type OwnedGuestEdge implements Edge {
+  cursor: String!
+  node: GuestParticipant!
+  """
+  The number of games this guest is on, each game counted once. Always at least 1.
+  """
+  gameCount: Int!
+}
+
+type OwnedGuestConnection implements Connection {
+  edges: [OwnedGuestEdge!]!
+  pageInfo: PageInfo!
+}
+
+extend type CurrentUser {
+  """
+  Your guests, to reuse in logGame with GamePlayerInput.guestId, sorted by name ignoring case. Only guests on at least
+  one game; +1s brought to group games are not included. search matches the start of the name, ignoring case and spaces
+  around the search; at most 100 characters. first: 1 to 50, default 10.
+  """
+  guests(search: String, first: Int, after: String): OwnedGuestConnection!
 }
 
 """
@@ -1503,7 +1539,11 @@ type TeamInstance implements Node & GameParticipant {
   id: ID!
   name: String
   description: String
-  roster: [User!]!
+  """
+  The accounts on this team. Someone you are in a block with (either of you blocked the other) is a HiddenUser, listed
+  after everyone you can see. Guests are in guests.
+  """
+  roster: [GameUser!]!
   guests: [GuestParticipant!]!
   metadata: ParticipantMetadata
 }
@@ -1511,8 +1551,9 @@ type TeamInstance implements Node & GameParticipant {
 type IndividualParticipant implements Node & GameParticipant {
   id: ID!
   """
-  The participant — either a registered user or a named guest. Null for a former player: someone who removed themselves
-  from this recorded singles game; their side and its score stay (show "Former player").
+  The participant: a registered user, a named guest, or a HiddenUser in place of someone you are in a block with
+  (either of you blocked the other). Null for a former player: someone who removed themselves from this recorded
+  singles game; their side and its score stay (show "Former player").
   Use __typename to distinguish; IDs are not globally unique across User and GuestParticipant.
   """
   participant: IndividualParticipantWho
@@ -1520,10 +1561,10 @@ type IndividualParticipant implements Node & GameParticipant {
 }
 
 """
-The participant — either a registered user or a named guest.
+The participant: a registered user, a named guest, or a HiddenUser.
 Use __typename to distinguish; IDs are not globally unique across User and GuestParticipant.
 """
-union IndividualParticipantWho = User | GuestParticipant
+union IndividualParticipantWho = User | GuestParticipant | HiddenUser
 
 interface GameParticipant implements Node {
   id: ID!
@@ -1582,7 +1623,8 @@ type Game implements Node & HasLocation {
   """
   scoreRecorded: Boolean!
   """
-  Accounts that removed themselves from this recorded game, who cannot be added back. Empty unless the viewer is the owner or an editor.
+  Accounts that removed themselves from this recorded game, who cannot be added back. Empty unless the viewer is the
+  owner or an editor. Leaves out accounts you are in a block with (either of you blocked the other).
   """
   selfRemovedUsers: [User!]!
   """
@@ -2102,6 +2144,21 @@ type RemoveUserFromTeamInstanceResponse {
 }
 
 """
+Remove a team member shown to you as a HiddenUser.
+"""
+input RemoveHiddenUserFromTeamInstanceInput {
+  teamInstanceId: ID!
+  """
+  HiddenUser.id as this team's game showed it to you.
+  """
+  hiddenUserId: ID!
+}
+
+type RemoveHiddenUserFromTeamInstanceResponse {
+  teamInstance: TeamInstance!
+}
+
+"""
 Remove multiple users from a team instance.
 """
 input RemoveUsersFromTeamInstanceInput {
@@ -2385,6 +2442,10 @@ input GamePlayerInput @oneOf {
   An account: you or someone else. Each account at most once in the whole game (InvalidInputError DUPLICATE_PLAYER); an unknown id returns UserNotFoundError; an account you cannot add returns PlayerNotAddableError. Accounts other than you are told they were added.
   """
   userId: ID
+  """
+  An existing guest, by id. Each guest at most once in the whole game (InvalidInputError DUPLICATE_PLAYER). In logGame it must be one of your guests (CurrentUser.guests); any other id returns InvalidInputError GUEST_NOT_FOUND.
+  """
+  guestId: ID
   """
   A new guest, by name: at most 50 characters, stored trimmed; a name of only spaces returns InvalidInputError NAME_BLANK. Anyone who can see the game sees it.
   """
@@ -2682,6 +2743,11 @@ union RemoveUsersFromTeamInstanceResult =
   | TeamInstanceNotFoundError
   | UserNotFoundError
   | GameReadOnlyError
+union RemoveHiddenUserFromTeamInstanceResult =
+  | RemoveHiddenUserFromTeamInstanceResponse
+  | TeamInstanceNotFoundError
+  | HiddenUserNotFoundError
+  | GameReadOnlyError
 
 """
 Add a user as an editor to a game.
@@ -2832,7 +2898,10 @@ enum GameInvitationStatus {
 
 type GameInvitation implements Node {
   id: ID!
-  game: Game!
+  """
+  The game the invitation is for. Null if you can no longer view it, for example a private game whose invitation to you was cancelled.
+  """
+  game: Game
   """
   The user who sent the invitation.
   """
@@ -8408,6 +8477,15 @@ type Mutation {
     input: RemoveUserFromTeamInstanceInput!
   ): RemoveUserFromTeamInstanceResult!
   """
+  Remove a team member shown to you as a HiddenUser. Only the Game's owner, an editor, or an admin of its League or
+  Group may remove one; anyone else gets a FORBIDDEN error.
+  On a game whose result was entered after it was played, an account taken off it loses its stats for that game.
+  Returns GameReadOnlyError once the Game's League or Group is archived.
+  """
+  removeHiddenUserFromTeamInstance(
+    input: RemoveHiddenUserFromTeamInstanceInput!
+  ): RemoveHiddenUserFromTeamInstanceResult!
+  """
   Remove multiple users from a team instance.
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
   takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
@@ -10259,24 +10337,46 @@ type User implements Node {
   """
   Users who follow this user (paginated).
   Ordered by follow date DESC (most recent followers first).
+  Null when the profile is private and viewer is not a follower. Always visible to yourself.
   """
   followers(
     first: Int
     after: String
     last: Int
     before: String
-  ): FollowConnection!
+  ): FollowConnection
   """
   Users this user follows (paginated).
   Ordered by follow date DESC (most recently followed first).
+  Null when the profile is private and viewer is not a follower. Always visible to yourself.
   """
   following(
     first: Int
     after: String
     last: Int
     before: String
-  ): FollowConnection!
+  ): FollowConnection
 }
+
+"""
+Someone you are in a block with (you blocked them, or they blocked you), shown in their place on a game: on a team's
+roster or as a singles side. Says nothing about who they are and carries no account id. Show "Hidden player"; it links
+nowhere.
+"""
+type HiddenUser {
+  """
+  A handle for this person on this game, for you only. Not an account id: it differs on every other game and for
+  every other viewer, and cannot be turned into an account id. The same on every field of this game. A team
+  member's is passed to removeHiddenUserFromTeamInstance; a hidden singles side is removed by its
+  IndividualParticipant.id with removeGameParticipant.
+  """
+  id: ID!
+}
+
+"""
+A person on a game: an account, or a HiddenUser in its place. Use __typename to tell them apart.
+"""
+union GameUser = User | HiddenUser
 
 """
 The current authenticated user with private fields
@@ -10450,9 +10550,9 @@ type GameStartedNotification implements Notification & Node {
   isRead: Boolean!
   createdDate: DateTime!
   """
-  The game that started.
+  The game that started. Null if it was deleted or you can no longer view it.
   """
-  game: Game!
+  game: Game
 }
 
 """
@@ -10481,11 +10581,11 @@ type GameInvitationReceivedNotification implements Notification & Node {
   """
   inviter: User!
   """
-  The game the invitation is for.
+  The game the invitation is for. Null if it was deleted or you can no longer view it.
   """
-  game: Game!
+  game: Game
   """
-  The invitation itself. Null if the invitation was declined (deleted) after the notification was created.
+  The invitation itself. Null if it was declined or its game was deleted.
   """
   invitation: GameInvitation
 }
@@ -10533,7 +10633,10 @@ type ReadNotificationsResponse {
 }
 
 type NotificationEvent {
-  notification: Notification!
+  """
+  Null if the notification was deleted before this event reached you.
+  """
+  notification: Notification
 }
 
 input QueryUserInput @oneOf {

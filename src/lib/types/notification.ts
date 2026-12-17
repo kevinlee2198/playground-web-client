@@ -29,19 +29,19 @@ export interface NewFollowerNotification extends BaseNotification {
 
 export interface GameStartedNotification extends BaseNotification {
   __typename: "GameStartedNotification";
-  game: NotificationGame;
+  game: NotificationGame | null;
 }
 
 export interface AddedToGameNotification extends BaseNotification {
   __typename: "AddedToGameNotification";
-  addedToGame: AddedToGameGame | null;
+  game: AddedToGameGame | null;
   addedBy: NotificationUser | null;
 }
 
 export interface GameInvitationReceivedNotification extends BaseNotification {
   __typename: "GameInvitationReceivedNotification";
   inviter: NotificationUser;
-  game: NotificationGame;
+  game: NotificationGame | null;
   invitation: { id: string } | null;
 }
 
@@ -97,7 +97,7 @@ export interface NotificationConnection {
 }
 
 export interface NotificationEvent {
-  notification: Notification;
+  notification: Notification | null;
 }
 
 export interface FetchNotificationsResult {

@@ -45,39 +45,44 @@ function getKnownNotificationContent(
         href: `/user/${notification.follower.username}`,
         richParams: { displayName: notification.follower.displayName },
       };
-    case "GameStartedNotification":
-      if (!notification.game) return FALLBACK_CONTENT;
+    case "GameStartedNotification": {
+      const { game } = notification;
       return {
         templateKey: "gameStarted",
-        href: `/game/${notification.game.id}`,
-        richParams: { sportType: tSports(notification.game.sportType) },
-      };
-    case "AddedToGameNotification": {
-      const { addedToGame, addedBy } = notification;
-      return {
-        templateKey: "addedToGame",
-        href: addedToGame ? `/game/${addedToGame.id}` : null,
+        href: game ? `/game/${game.id}` : null,
         richParams: {
-          hasAddedBy: addedBy ? "yes" : "no",
-          displayName: addedBy?.displayName ?? "",
-          hasGame: addedToGame ? "yes" : "no",
-          sportType: addedToGame ? tSports(addedToGame.sportType) : "",
-          date: addedToGame
-            ? formatGameDate(format, addedToGame, "notification")
-            : "",
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
         },
       };
     }
-    case "GameInvitationReceivedNotification":
-      if (!notification.game || !notification.inviter) return FALLBACK_CONTENT;
+    case "AddedToGameNotification": {
+      const { game, addedBy } = notification;
       return {
-        templateKey: "gameInvitationReceived",
-        href: `/game/${notification.game.id}`,
+        templateKey: "addedToGame",
+        href: game ? `/game/${game.id}` : null,
         richParams: {
-          inviterName: notification.inviter.displayName,
-          sportType: tSports(notification.game.sportType),
+          hasAddedBy: addedBy ? "yes" : "no",
+          displayName: addedBy?.displayName ?? "",
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+          date: game ? formatGameDate(format, game, "notification") : "",
         },
       };
+    }
+    case "GameInvitationReceivedNotification": {
+      const { game, inviter } = notification;
+      if (!inviter) return FALLBACK_CONTENT;
+      return {
+        templateKey: "gameInvitationReceived",
+        href: game ? `/game/${game.id}` : null,
+        richParams: {
+          inviterName: inviter.displayName,
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+        },
+      };
+    }
     case "FollowRequestReceivedNotification":
       if (!notification.requester) return FALLBACK_CONTENT;
       return {
