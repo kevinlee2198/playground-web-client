@@ -13,6 +13,7 @@ interface ProfileInteractiveSectionProps {
   initialViewerFollowsUser: boolean;
   initialUserFollowsViewer: boolean;
   initialViewerSentFollowRequest: { id: string } | null;
+  profileVisibility: "PUBLIC" | "PRIVATE";
   isOwnProfile: boolean;
 }
 
@@ -24,6 +25,7 @@ export function ProfileInteractiveSection({
   initialViewerFollowsUser,
   initialUserFollowsViewer,
   initialViewerSentFollowRequest,
+  profileVisibility,
   isOwnProfile,
 }: ProfileInteractiveSectionProps) {
   const [followerCount, setFollowerCount] = useState(initialFollowerCount);
@@ -48,6 +50,7 @@ export function ProfileInteractiveSection({
         followerCount={followerCount}
         followingCount={initialFollowingCount}
         isOwnProfile={isOwnProfile}
+        listsVisible={profileVisibility !== "PRIVATE" || viewerFollowsUser}
       />
       {!isOwnProfile ? (
         <FollowActions

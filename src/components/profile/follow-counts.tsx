@@ -16,6 +16,7 @@ interface FollowCountsProps {
   followerCount: number;
   followingCount: number;
   isOwnProfile: boolean;
+  listsVisible: boolean;
 }
 
 export function FollowCounts({
@@ -23,6 +24,7 @@ export function FollowCounts({
   followerCount,
   followingCount,
   isOwnProfile,
+  listsVisible,
 }: FollowCountsProps) {
   const t = useTranslations("profile.follow");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -35,6 +37,33 @@ export function FollowCounts({
     setDialogOpen(true);
   }
 
+  const followers = (
+    <>
+      <span className="tabular-nums font-semibold">{followerCount}</span>
+      <TypographySmall className="text-muted-foreground">
+        {t("followers")}
+      </TypographySmall>
+    </>
+  );
+
+  const following = (
+    <>
+      <span className="tabular-nums font-semibold">{followingCount}</span>
+      <TypographySmall className="text-muted-foreground">
+        {t("followingLabel")}
+      </TypographySmall>
+    </>
+  );
+
+  if (!listsVisible) {
+    return (
+      <div className="flex items-center gap-6">
+        <div className="flex min-h-11 items-center gap-1.5 py-3">{followers}</div>
+        <div className="flex min-h-11 items-center gap-1.5 py-3">{following}</div>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="flex items-center gap-6">
@@ -43,10 +72,7 @@ export function FollowCounts({
           onClick={() => openDialog("followers")}
           className="flex min-h-11 items-center gap-1.5 py-3 transition-opacity hover:opacity-70"
         >
-          <span className="tabular-nums font-semibold">{followerCount}</span>
-          <TypographySmall className="text-muted-foreground">
-            {t("followers")}
-          </TypographySmall>
+          {followers}
         </button>
 
         <button
@@ -54,10 +80,7 @@ export function FollowCounts({
           onClick={() => openDialog("following")}
           className="flex min-h-11 items-center gap-1.5 py-3 transition-opacity hover:opacity-70"
         >
-          <span className="tabular-nums font-semibold">{followingCount}</span>
-          <TypographySmall className="text-muted-foreground">
-            {t("followingLabel")}
-          </TypographySmall>
+          {following}
         </button>
       </div>
 

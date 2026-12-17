@@ -185,6 +185,63 @@ test.describe("User Profile Page", () => {
     ).toHaveCount(0);
   });
 
+  test("private profile: the follow counts are plain text and the notice says why", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    msw.use(
+      withMeGuardMap({
+        user: mockUserResponse({
+          profileVisibility: "PRIVATE",
+          viewerFollowsUser: false,
+          followerCount: 3,
+          followingCount: 5,
+        }),
+      }),
+    );
+    await authenticatedPage.goto("/en/user/otheruser");
+    const main = authenticatedPage.getByRole("main");
+    await expect(
+      main.getByRole("heading", { name: "This account is private" }),
+    ).toBeVisible();
+    await expect(main.getByText("Followers", { exact: true })).toBeVisible();
+    await expect(main.getByText("3", { exact: true })).toBeVisible();
+    await expect(main.getByRole("button", { name: /Followers/ })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: /^\d+\s*Following$/ })).toHaveCount(0);
+  });
+
+  test("a list that turned private after the page loaded says so in the dialog, with no retry", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    msw.use(
+      http.post("*/graphql", async ({ request }) => {
+        const body = (await request.json()) as { query: string };
+        const field = extractOperationField(body.query);
+        if (field === "me") return HttpResponse.json(mockMeResponse());
+        if (field === "games") return HttpResponse.json(mockEmptyGamesResponse());
+        if (field === "user" && /\bfollowers\s*[({]/.test(body.query)) {
+          return HttpResponse.json({ data: { user: { followers: null } } });
+        }
+        if (field === "user") {
+          return HttpResponse.json(mockUserResponse({ followerCount: 3 }));
+        }
+        return HttpResponse.json({ data: {} });
+      }),
+    );
+    await authenticatedPage.goto("/en/user/otheruser");
+    await authenticatedPage
+      .getByRole("main")
+      .getByRole("button", { name: /Followers/ })
+      .click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+    await expect(dialog.getByText("This account is private")).toBeVisible();
+    await expect(
+      dialog.getByText("This account's full profile is only visible to followers"),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+
   test("followed private profile with hidden history shows the hidden state, not the private notice", async ({
     authenticatedPage,
     msw,
