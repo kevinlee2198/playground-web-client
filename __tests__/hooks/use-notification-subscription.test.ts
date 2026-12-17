@@ -167,6 +167,73 @@ describe("useNotificationSubscription", () => {
     expect(onNotification).not.toHaveBeenCalled();
   });
 
+  it("shows nothing and reloads nothing when the notification is null without errors", () => {
+    const onNotification = vi.fn();
+    const onReconnect = vi.fn();
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification, onReconnect }),
+    );
+    act(() => {
+      capturedState.sink?.next({
+        data: { notificationEvents: { notification: null } },
+      });
+    });
+    expect(onNotification).not.toHaveBeenCalled();
+    expect(onReconnect).not.toHaveBeenCalled();
+  });
+
+  it("reloads through onReconnect instead of showing an event that arrived with errors", () => {
+    const onNotification = vi.fn();
+    const onReconnect = vi.fn();
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification, onReconnect }),
+    );
+    act(() => {
+      capturedState.sink?.next({
+        data: {
+          notificationEvents: {
+            notification: {
+              __typename: "GameStartedNotification",
+              id: "n1",
+              isRead: false,
+              createdDate: "2026-03-16T10:00:00Z",
+              game: null,
+            },
+          },
+        },
+        errors: [
+          {
+            message: "Internal error",
+            path: ["notificationEvents", "notification", "game"],
+          },
+        ],
+      });
+    });
+    expect(onNotification).not.toHaveBeenCalled();
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads through onReconnect when an event with errors has no notification", () => {
+    const onNotification = vi.fn();
+    const onReconnect = vi.fn();
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification, onReconnect }),
+    );
+    act(() => {
+      capturedState.sink?.next({
+        data: { notificationEvents: { notification: null } },
+        errors: [
+          {
+            message: "Internal error",
+            path: ["notificationEvents", "notification", "inviter"],
+          },
+        ],
+      });
+    });
+    expect(onNotification).not.toHaveBeenCalled();
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+  });
+
   it("does not call onNotification when data is missing", () => {
     const onNotification = vi.fn();
     renderHook(() =>

@@ -70,7 +70,9 @@ export function useNotificationSubscription({
       { query: SUBSCRIPTION_QUERY },
       {
         next: (result) => {
-          if (result.data?.notificationEvents?.notification) {
+          if (result.errors?.length) {
+            onReconnectRef.current?.();
+          } else if (result.data?.notificationEvents?.notification) {
             onNotificationRef.current(
               result.data.notificationEvents.notification,
             );
