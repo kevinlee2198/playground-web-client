@@ -1,6 +1,6 @@
 "use server";
 
-import { auth, keycloakIssuer } from "@/lib/auth";
+import { auth, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { authQuery } from "@/lib/graphql-request";
 import { headers } from "next/headers";
@@ -28,10 +28,7 @@ export async function getKeycloakLogoutUrl(): Promise<string> {
   // "Do you want to log out?" confirmation screen.
   let idToken: string | undefined;
   try {
-    const tokens = await auth.api.getAccessToken({
-      headers: reqHeaders,
-      body: { providerId: "keycloak" },
-    });
+    const tokens = await getKeycloakTokens(reqHeaders);
     idToken = tokens?.idToken;
   } catch {
   }
@@ -62,10 +59,7 @@ export async function getAccessToken(): Promise<TokenInfo | null> {
   }
 
   try {
-    const tokenResponse = await auth.api.getAccessToken({
-      headers: reqHeaders,
-      body: { providerId: "keycloak" },
-    });
+    const tokenResponse = await getKeycloakTokens(reqHeaders);
 
     if (!tokenResponse?.accessToken) {
       await auth.api.signOut({ headers: reqHeaders });

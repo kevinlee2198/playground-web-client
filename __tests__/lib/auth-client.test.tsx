@@ -3,13 +3,15 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.hoisted(() => {
-  vi.stubGlobal("fetch", async () =>
+const { fetchMock } = vi.hoisted(() => {
+  const fetchMock = vi.fn(async () =>
     Response.json({ user: { id: "user-1" }, session: { id: "session-1" } }),
   );
+  vi.stubGlobal("fetch", fetchMock);
+  return { fetchMock };
 });
 
-import { useSession } from "@/lib/auth-client";
+import { signInWithKeycloak, useSession } from "@/lib/auth-client";
 
 function SessionStatus() {
   const { data, isPending } = useSession();
@@ -43,5 +45,21 @@ describe("useSession", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(container.textContent).toBe("signed in");
     act(() => root.unmount());
+  });
+});
+
+describe("signInWithKeycloak", () => {
+  it("starts the Keycloak sign-in and asks to come back to the current page", async () => {
+    window.history.pushState({}, "", "/en/games?tab=mine");
+
+    await signInWithKeycloak();
+
+    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [string | URL, RequestInit];
+    expect(String(url)).toMatch(/\/api\/auth\/sign-in\/social$/);
+    expect(JSON.parse(String(init.body))).toEqual({
+      provider: "keycloak",
+      callbackURL: window.location.href,
+    });
+    expect(window.location.href).toMatch(/\/en\/games\?tab=mine$/);
   });
 });

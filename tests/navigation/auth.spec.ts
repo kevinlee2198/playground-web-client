@@ -1,0 +1,76 @@
+import { http } from "msw";
+import type { Page } from "@playwright/test";
+import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
+import { KEYCLOAK_STUB_PORT } from "../fixtures/keycloak-stub";
+import { test, expect } from "../fixtures/test-fixtures";
+
+const avatarMenu = '[data-slot="dropdown-menu-trigger"]';
+
+async function signIn(page: Page) {
+  const callback = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === "/api/auth/callback/keycloak",
+  );
+  await page.getByRole("button", { name: /sign in/i }).click();
+  await callback;
+  await expect(page.locator(avatarMenu)).toBeVisible({ timeout: 10_000 });
+}
+
+test.describe("Signing in and out with Keycloak", () => {
+  test.beforeEach(({ msw }) => {
+    // Not passthrough(): Next's test proxy then re-sends a POST body it has already read.
+    msw.use(http.all(`http://localhost:${KEYCLOAK_STUB_PORT}/*`, ({ request }) => fetch(request)));
+  });
+
+  test("[CRITICAL] signing in comes back through /api/auth/callback/keycloak to the same page", async ({
+    unauthenticatedPage,
+  }) => {
+    await unauthenticatedPage.goto("/en");
+
+    await signIn(unauthenticatedPage);
+
+    await expect(unauthenticatedPage).toHaveURL(/\/en$/);
+  });
+
+  test("signing out and signing in again right away", async ({ unauthenticatedPage }) => {
+    await unauthenticatedPage.goto("/en");
+    await signIn(unauthenticatedPage);
+
+    await unauthenticatedPage.locator(avatarMenu).click();
+    await unauthenticatedPage.getByRole("menuitem", { name: "Sign Out" }).click();
+    await expect(unauthenticatedPage.getByRole("button", { name: /sign in/i })).toBeVisible({
+      timeout: 10_000,
+    });
+
+    await signIn(unauthenticatedPage);
+  });
+});
+
+test("a soft navigation renews a session that is about to lapse", async ({
+  authenticatedPage,
+  context,
+}) => {
+  await authenticatedPage.goto("/en");
+  await expect(authenticatedPage.getByRole("link", { name: "Games" })).toBeVisible();
+  await authenticatedPage.waitForLoadState("networkidle");
+  await context.addCookies([
+    {
+      ...authCookieDefaults,
+      name: "better-auth.session_data",
+      value: await forgeSessionDataCookie(3 * 60),
+    },
+  ]);
+
+  const navigation = authenticatedPage.waitForResponse(
+    (response) =>
+      response.request().headers()["rsc"] === "1" &&
+      new URL(response.url()).pathname === "/en/games",
+  );
+  await authenticatedPage.getByRole("link", { name: "Games" }).click();
+  const setCookie = (await (await navigation).headerValue("set-cookie")) ?? "";
+
+  expect(/better-auth\.session_data=[^;]+;[^\n]*Max-Age=3600/i.test(setCookie)).toBe(true);
+  const sessionData = (await context.cookies()).find(
+    (cookie) => cookie.name === "better-auth.session_data",
+  );
+  expect(sessionData?.expires).toBeGreaterThan(Date.now() / 1000 + 55 * 60);
+});

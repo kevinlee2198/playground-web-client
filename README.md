@@ -39,19 +39,21 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 This project uses [better-auth](https://www.better-auth.com/) to handle authentication. It uses keycloak as the IDP and better auth as a stateless management system. There is no database — sessions are stored in JWE cookies, and Keycloak access/refresh tokens are stored in an encrypted `account_data` cookie.
 
-**Token refresh**: `auth.api.getAccessToken()` automatically refreshes expired Keycloak JWTs using the stored refresh token via `grant_type=refresh_token`. This works in the stateless/cookie-only setup despite known Better Auth issues ([#7703](https://github.com/better-auth/better-auth/issues/7703)) in similar configurations. Verified 2026-03-28 by setting Keycloak access token lifespan to 1 minute and confirming `getAccessToken()` returns a fresh token after expiry.
+**Token refresh**: on every page request `src/proxy.ts` refreshes an expired Keycloak access token with the stored refresh token, saves it in the `account_data` cookie and passes the new cookie to the page it renders. Server actions refresh through `getKeycloakTokens()` in `src/lib/auth.ts`. When Keycloak does not answer, the proxy and then the page each wait five seconds, so after about ten seconds the person sees an error page they can retry instead of being signed out.
+
+**Session length**: an hour without activity signs a person out. Every page request renews the session cookies (`src/proxy.ts`), so someone who keeps using the app stays signed in. Keycloak's own SSO Session Idle must be at least an hour, or Keycloak ends the session first.
 
 ### Keycloak Client Setup (Local Development)
 
 Create a **public** client in Keycloak (Client authentication: **Off**, Standard flow: **Enabled**) with the following settings:
 
-| Setting                         | Value                                                     |
-| ------------------------------- | --------------------------------------------------------- |
-| Root URL                        | `http://localhost:3000`                                   |
-| Home URL                        | `http://localhost:3000`                                   |
-| Valid redirect URIs             | `http://localhost:3000/api/auth/oauth2/callback/keycloak` |
-| Valid post logout redirect URIs | `http://localhost:3000`                                   |
-| Web origins                     | `http://localhost:3000`                                   |
+| Setting                         | Value                                              |
+| ------------------------------- | -------------------------------------------------- |
+| Root URL                        | `http://localhost:3000`                            |
+| Home URL                        | `http://localhost:3000`                            |
+| Valid redirect URIs             | `http://localhost:3000/api/auth/callback/keycloak` |
+| Valid post logout redirect URIs | `http://localhost:3000`                            |
+| Web origins                     | `http://localhost:3000`                            |
 
 ## Features
 

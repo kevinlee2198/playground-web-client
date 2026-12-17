@@ -55,9 +55,10 @@ interface DeleteResourceResult {
   message?: string;
 }
 
+// zod's max() counts code points; the backend's @Size counts UTF-16 units, as .length does.
 const uploadInputSchema = z.object({
-  filename: z.string().min(1).max(255),
-  mimeType: z.string().min(1).max(127),
+  filename: z.string().min(1).refine((value) => value.length <= 255),
+  mimeType: z.string().min(1).refine((value) => value.length <= 127),
   size: z.number().int().positive(),
 });
 

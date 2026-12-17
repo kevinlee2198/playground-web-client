@@ -1,6 +1,7 @@
+import { isAPIError } from "better-auth/api";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { headers } from "next/headers";
-import { auth } from "./auth";
+import { auth, getKeycloakTokens, KEYCLOAK_UNAVAILABLE } from "./auth";
 import { env } from "./env";
 import { GRAPHQL_PATH } from "./graphql-config";
 import { ErrorClassification } from "./graphql-error-classification";
@@ -67,10 +68,7 @@ async function getAuthHeaders() {
   }
 
   try {
-    const tokenResponse = await auth.api.getAccessToken({
-      headers: reqHeaders,
-      body: { providerId: "keycloak" },
-    });
+    const tokenResponse = await getKeycloakTokens(reqHeaders);
 
     if (!tokenResponse?.accessToken) {
       console.warn(
@@ -81,6 +79,9 @@ async function getAuthHeaders() {
 
     return { Authorization: `Bearer ${tokenResponse.accessToken}` };
   } catch (error) {
+    if (isAPIError(error) && KEYCLOAK_UNAVAILABLE.has(error.body?.code ?? "")) {
+      throw error;
+    }
     console.warn(
       "[getAuthHeaders] Token fetch failed:",
       error instanceof Error ? error.message : String(error),

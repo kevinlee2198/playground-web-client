@@ -9,6 +9,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
     exclude: ["node_modules/**", "tests/**"],
+    server: { deps: { inline: ["next-intl", "better-auth"] } },
     // Node 26's own localStorage global (undefined without --localstorage-file)
     // shadows jsdom's; turn it off so tests get jsdom's Storage.
     execArgv: ["--no-experimental-webstorage"],

@@ -1,16 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { signIn } from "@/lib/auth-client";
+import { signInWithKeycloak } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { TypographyP } from "@/components/ui/typography";
-
-async function handleSignIn() {
-  await signIn.oauth2({
-    providerId: "keycloak",
-    callbackURL: window.location.href,
-  });
-}
 
 export function InlineCta() {
   const t = useTranslations("home.cta");
@@ -23,7 +16,7 @@ export function InlineCta() {
       <TypographyP className="mb-4 text-muted-foreground">
         {t("inlineDescription")}
       </TypographyP>
-      <Button onClick={handleSignIn} size="sm">
+      <Button onClick={signInWithKeycloak} size="sm">
         {t("inlineButton")}
       </Button>
     </div>
@@ -38,7 +31,7 @@ export function GetStartedLink() {
       <Button
         variant="link"
         size="sm"
-        onClick={handleSignIn}
+        onClick={signInWithKeycloak}
         className="h-auto p-0 text-sm"
       >
         {t("getStarted")} &rarr;
