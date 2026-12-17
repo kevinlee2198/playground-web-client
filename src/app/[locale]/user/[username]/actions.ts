@@ -233,8 +233,7 @@ async function loadFollowList<Side extends "follower" | "following">(
     return {
       status: "loaded",
       items: connection.edges.map(({ node }) => ({ id: node.id, user: node[side] })),
-      hasNextPage: connection.pageInfo.hasNextPage,
-      endCursor: connection.pageInfo.endCursor,
+      nextCursor: connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null,
     };
   } catch (error) {
     console.error(`Failed to load ${field}:`, error);
@@ -242,11 +241,19 @@ async function loadFollowList<Side extends "follower" | "following">(
   }
 }
 
-export async function loadFollowers(userId: number, first: number, after?: string) {
+export async function loadFollowers(
+  userId: number,
+  first: number,
+  after?: string,
+): Promise<FollowListResult> {
   return loadFollowList(userId, "followers", "follower", first, after);
 }
 
-export async function loadFollowing(userId: number, first: number, after?: string) {
+export async function loadFollowing(
+  userId: number,
+  first: number,
+  after?: string,
+): Promise<FollowListResult> {
   return loadFollowList(userId, "following", "following", first, after);
 }
 

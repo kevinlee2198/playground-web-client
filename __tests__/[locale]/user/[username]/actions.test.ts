@@ -409,8 +409,7 @@ describe("loadFollowers", () => {
     expect(result).toEqual({
       status: "loaded",
       items: [{ id: "fr-1", user: followListUser }],
-      hasNextPage: true,
-      endCursor: "cursor-1",
+      nextCursor: "cursor-1",
     });
   });
 
@@ -484,7 +483,7 @@ describe("loadFollowing", () => {
         user: {
           following: {
             edges: [{ node: { id: "fr-2", following: followListUser } }],
-            pageInfo: { hasNextPage: false, endCursor: null },
+            pageInfo: { hasNextPage: false, endCursor: "cursor-2" },
           },
         },
       },
@@ -495,8 +494,7 @@ describe("loadFollowing", () => {
     expect(result).toEqual({
       status: "loaded",
       items: [{ id: "fr-2", user: followListUser }],
-      hasNextPage: false,
-      endCursor: null,
+      nextCursor: null,
     });
   });
 

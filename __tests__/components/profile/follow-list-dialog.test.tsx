@@ -51,13 +51,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function page(
-  names: string[],
-  more: { hasNextPage: boolean; endCursor: string | null } = {
-    hasNextPage: false,
-    endCursor: null,
-  },
-): FollowListResult {
+function page(names: string[], nextCursor: string | null = null): FollowListResult {
   return {
     status: "loaded",
     items: names.map((name, i) => ({
@@ -72,7 +66,7 @@ function page(
         viewerSentFollowRequest: null,
       },
     })),
-    ...more,
+    nextCursor,
   };
 }
 
@@ -173,7 +167,7 @@ describe("FollowListDialog", () => {
       },
     );
     mockLoadFollowers
-      .mockResolvedValueOnce(page(["Ada"], { hasNextPage: true, endCursor: "c1" }))
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockResolvedValueOnce({ status: "private" });
 
     render(dialog());
@@ -198,7 +192,6 @@ describe("FollowListDialog", () => {
     mockLoadFollowing.mockReturnValueOnce(following.promise);
 
     const { rerender } = render(dialog({ type: "followers" }));
-    rerender(dialog({ open: false, type: "followers" }));
     rerender(dialog({ type: "following" }));
 
     await act(async () => following.resolve(page(["Followee"])));
@@ -215,7 +208,6 @@ describe("FollowListDialog", () => {
     mockLoadFollowing.mockReturnValueOnce(following.promise);
 
     const { rerender } = render(dialog({ type: "followers" }));
-    rerender(dialog({ open: false, type: "followers" }));
     rerender(dialog({ type: "following" }));
 
     await act(async () => followers.resolve(page(["Follower"])));
@@ -234,7 +226,6 @@ describe("FollowListDialog", () => {
 
     const { rerender } = render(dialog({ type: "followers" }));
     await screen.findByRole("link", { name: "Follower" });
-    rerender(dialog({ open: false, type: "followers" }));
     rerender(dialog({ type: "following" }));
 
     expect(screen.queryByRole("link", { name: "Follower" })).not.toBeInTheDocument();
@@ -252,13 +243,30 @@ describe("FollowListDialog", () => {
       .mockReturnValueOnce(second.promise);
 
     const { rerender } = render(dialog({ userId: 1 }));
-    rerender(dialog({ open: false, userId: 1 }));
     rerender(dialog({ userId: 2 }));
 
     await act(async () => second.resolve({ status: "private" }));
     await act(async () => first.resolve(page(["Ada"])));
 
     expect(screen.getByText("This account is private")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+  });
+
+  it("drops an answer from before the dialog was closed and opened again", async () => {
+    const beforeClosing = deferred();
+    const afterReopening = deferred();
+    mockLoadFollowers
+      .mockReturnValueOnce(beforeClosing.promise)
+      .mockReturnValueOnce(afterReopening.promise);
+
+    const { rerender } = render(dialog());
+    rerender(dialog({ open: false }));
+    rerender(dialog());
+
+    await act(async () => afterReopening.resolve(page(["Grace"])));
+    await act(async () => beforeClosing.resolve(page(["Ada"])));
+
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
   });
 });

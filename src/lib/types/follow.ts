@@ -30,11 +30,6 @@ export interface FollowListItem {
 }
 
 export type FollowListResult =
-  | {
-      status: "loaded";
-      items: FollowListItem[];
-      hasNextPage: boolean;
-      endCursor: string | null;
-    }
+  | { status: "loaded"; items: FollowListItem[]; nextCursor: string | null }
   | { status: "private" }
   | { status: "error" };

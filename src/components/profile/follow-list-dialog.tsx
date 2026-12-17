@@ -44,10 +44,6 @@ interface FollowListDialogProps {
   isOwnProfile: boolean;
 }
 
-type FollowListState = FollowListResult | { status: "loading" };
-
-const PAGE_SIZE = 20;
-
 export function FollowListDialog({
   open,
   onOpenChange,
@@ -56,21 +52,50 @@ export function FollowListDialog({
   isOwnProfile,
 }: FollowListDialogProps) {
   const t = useTranslations("profile.follow");
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {type === "followers" ? t("followers") : t("followingLabel")}
+          </DialogTitle>
+        </DialogHeader>
+
+        <ScrollArea className="max-h-[60vh]">
+          <div aria-live="polite">
+            <FollowList
+              key={`${userId}:${type}`}
+              userId={userId}
+              type={type}
+              isOwnProfile={isOwnProfile}
+              onClose={() => onOpenChange(false)}
+            />
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface FollowListProps {
+  userId: number;
+  type: "followers" | "following";
+  isOwnProfile: boolean;
+  onClose: () => void;
+}
+
+const PAGE_SIZE = 20;
+
+function FollowList({ userId, type, isOwnProfile, onClose }: FollowListProps) {
+  const t = useTranslations("profile.follow");
   const tPrivate = useTranslations("profile.privateProfile");
-  const [answer, setAnswer] = useState<{
-    key: string;
-    result: FollowListResult;
-  } | null>(null);
+  const [list, setList] = useState<FollowListResult | { status: "loading" }>({
+    status: "loading",
+  });
   const [isPending, startTransition] = useTransition();
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const requestRef = useRef(0);
   const isLoadingMoreRef = useRef(false);
-
-  const listKey = `${userId}:${type}`;
-  const list: FollowListState =
-    answer !== null && answer.key === listKey
-      ? answer.result
-      : { status: "loading" };
 
   const load = useCallback(
     async (after?: string): Promise<FollowListResult> => {
@@ -84,44 +109,30 @@ export function FollowListDialog({
     [type, userId],
   );
 
-  const loadFirstPage = useCallback(() => {
-    const request = ++requestRef.current;
-    isLoadingMoreRef.current = false;
-    void load().then((result) => {
-      if (request === requestRef.current) setAnswer({ key: listKey, result });
-    });
-  }, [listKey, load]);
+  useEffect(() => {
+    void load().then(setList);
+  }, [load]);
 
   const loadMore = useCallback(
     (after: string) => {
       if (isLoadingMoreRef.current) return;
       isLoadingMoreRef.current = true;
-      const request = requestRef.current;
       void load(after).then((result) => {
-        if (request !== requestRef.current) return;
         isLoadingMoreRef.current = false;
-        setAnswer((prev) => ({
-          key: listKey,
-          result:
-            result.status === "loaded" && prev?.result.status === "loaded"
-              ? { ...result, items: [...prev.result.items, ...result.items] }
-              : result,
-        }));
+        setList((prev) =>
+          result.status === "loaded" && prev.status === "loaded"
+            ? { ...result, items: [...prev.items, ...result.items] }
+            : result,
+        );
       });
     },
-    [listKey, load],
+    [load],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    loadFirstPage();
-  }, [open, loadFirstPage]);
-
-  const nextCursor =
-    list.status === "loaded" && list.hasNextPage ? list.endCursor : null;
+  const nextCursor = list.status === "loaded" ? list.nextCursor : null;
 
   useEffect(() => {
-    if (!open || nextCursor === null) return;
+    if (nextCursor === null) return;
 
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
@@ -137,19 +148,17 @@ export function FollowListDialog({
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [open, nextCursor, loadMore]);
+  }, [nextCursor, loadMore]);
 
   function updateItems(update: (items: FollowListItem[]) => FollowListItem[]) {
-    setAnswer((prev) =>
-      prev?.result.status === "loaded"
-        ? { ...prev, result: { ...prev.result, items: update(prev.result.items) } }
-        : prev,
+    setList((prev) =>
+      prev.status === "loaded" ? { ...prev, items: update(prev.items) } : prev,
     );
   }
 
   function handleRetry() {
-    setAnswer(null);
-    loadFirstPage();
+    setList({ status: "loading" });
+    void load().then(setList);
   }
 
   function handleRemoveFollower(targetUserId: number) {
@@ -189,166 +198,147 @@ export function FollowListDialog({
     );
   }
 
-  const title =
-    type === "followers" ? t("followers") : t("followingLabel");
-
   const emptyMessage =
     type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
 
-  function renderContent() {
-    if (list.status === "loading") {
-      return (
-        <div className="flex flex-col gap-3 p-1">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-              <Skeleton className="h-9 w-24" />
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    if (list.status === "private") {
-      return (
-        <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <Lock className="mb-2 size-8 text-muted-foreground" aria-hidden="true" />
-          <TypographyP className="font-medium">{tPrivate("title")}</TypographyP>
-          <TypographyMuted className="max-w-xs text-pretty">
-            {tPrivate("description")}
-          </TypographyMuted>
-        </div>
-      );
-    }
-
-    if (list.status === "error") {
-      return (
-        <div className="flex flex-col items-center justify-center gap-3 py-8">
-          <TypographyMuted>{t("loadError")}</TypographyMuted>
-          <Button variant="outline" size="sm" onClick={handleRetry}>
-            {t("retry")}
-          </Button>
-        </div>
-      );
-    }
-
-    if (list.items.length === 0) {
-      return (
-        <div className="flex items-center justify-center py-8">
-          <TypographyMuted>{emptyMessage}</TypographyMuted>
-        </div>
-      );
-    }
-
+  if (list.status === "loading") {
     return (
-      <ul className="flex flex-col gap-1">
-        {list.items.map((item) => (
-          <li
-            key={item.id}
-            className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
-          >
-            <Link
-              href={`/user/${item.user.username}`}
-              className="shrink-0"
-              onClick={() => onOpenChange(false)}
-            >
-              <Avatar>
-                {item.user.profilePicture?.thumbnailUrl ? (
-                  <AvatarImage
-                    src={item.user.profilePicture.thumbnailUrl}
-                    alt={item.user.displayName}
-                  />
-                ) : null}
-                <AvatarFallback>
-                  {getInitials(item.user.displayName)}
-                </AvatarFallback>
-              </Avatar>
-            </Link>
-
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Link
-                href={`/user/${item.user.username}`}
-                className="truncate font-medium text-sm hover:underline"
-                onClick={() => onOpenChange(false)}
-              >
-                {item.user.displayName}
-              </Link>
-              {item.user.userFollowsViewer &&
-              !item.user.viewerFollowsUser ? (
-                <FollowsYouBadge className="shrink-0" />
-              ) : null}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1">
-              <FollowButton
-                userId={item.user.id}
-                displayName={item.user.displayName}
-                initialViewerFollowsUser={item.user.viewerFollowsUser ?? false}
-                initialViewerSentFollowRequest={item.user.viewerSentFollowRequest}
-                onFollowChange={(change) =>
-                  handleFollowChange(item.user.id, change)
-                }
-              />
-
-              {isOwnProfile && type === "followers" ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("moreOptionsFor", {
-                          name: item.user.displayName,
-                        })}
-                      />
-                    }
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem
-                      onClick={() =>
-                        handleRemoveFollower(item.user.id)
-                      }
-                      disabled={isPending}
-                    >
-                      <UserMinus className="mr-2 h-4 w-4" />
-                      {t("removeFollower")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-            </div>
-          </li>
-        ))}
-
-        {nextCursor !== null ? (
-          <div ref={sentinelRef} className="flex justify-center py-4">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-full" />
+      <div className="flex flex-col gap-3 p-1">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-full" />
+            <div className="flex-1 space-y-2">
               <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-3 w-20" />
             </div>
+            <Skeleton className="h-9 w-24" />
           </div>
-        ) : null}
-      </ul>
+        ))}
+      </div>
+    );
+  }
+
+  if (list.status === "private") {
+    return (
+      <div className="flex flex-col items-center gap-2 py-8 text-center">
+        <Lock className="mb-2 size-8 text-muted-foreground" aria-hidden="true" />
+        <TypographyP className="font-medium">{tPrivate("title")}</TypographyP>
+        <TypographyMuted className="max-w-xs text-pretty">
+          {tPrivate("description")}
+        </TypographyMuted>
+      </div>
+    );
+  }
+
+  if (list.status === "error") {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-8">
+        <TypographyMuted>{t("loadError")}</TypographyMuted>
+        <Button variant="outline" size="sm" onClick={handleRetry}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  }
+
+  if (list.items.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <TypographyMuted>{emptyMessage}</TypographyMuted>
+      </div>
     );
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
+    <ul className="flex flex-col gap-1">
+      {list.items.map((item) => (
+        <li
+          key={item.id}
+          className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
+        >
+          <Link
+            href={`/user/${item.user.username}`}
+            className="shrink-0"
+            onClick={onClose}
+          >
+            <Avatar>
+              {item.user.profilePicture?.thumbnailUrl ? (
+                <AvatarImage
+                  src={item.user.profilePicture.thumbnailUrl}
+                  alt={item.user.displayName}
+                />
+              ) : null}
+              <AvatarFallback>
+                {getInitials(item.user.displayName)}
+              </AvatarFallback>
+            </Avatar>
+          </Link>
 
-        <ScrollArea className="max-h-[60vh]">
-          <div aria-live="polite">{renderContent()}</div>
-        </ScrollArea>
-      </DialogContent>
-    </Dialog>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Link
+              href={`/user/${item.user.username}`}
+              className="truncate font-medium text-sm hover:underline"
+              onClick={onClose}
+            >
+              {item.user.displayName}
+            </Link>
+            {item.user.userFollowsViewer &&
+            !item.user.viewerFollowsUser ? (
+              <FollowsYouBadge className="shrink-0" />
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <FollowButton
+              userId={item.user.id}
+              displayName={item.user.displayName}
+              initialViewerFollowsUser={item.user.viewerFollowsUser ?? false}
+              initialViewerSentFollowRequest={item.user.viewerSentFollowRequest}
+              onFollowChange={(change) =>
+                handleFollowChange(item.user.id, change)
+              }
+            />
+
+            {isOwnProfile && type === "followers" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("moreOptionsFor", {
+                        name: item.user.displayName,
+                      })}
+                    />
+                  }
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      handleRemoveFollower(item.user.id)
+                    }
+                    disabled={isPending}
+                  >
+                    <UserMinus className="mr-2 h-4 w-4" />
+                    {t("removeFollower")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        </li>
+      ))}
+
+      {nextCursor !== null ? (
+        <div ref={sentinelRef} className="flex justify-center py-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-full" />
+            <Skeleton className="h-4 w-32" />
+          </div>
+        </div>
+      ) : null}
+    </ul>
   );
 }
