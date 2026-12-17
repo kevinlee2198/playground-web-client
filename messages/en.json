@@ -877,7 +877,7 @@
     },
     "gameStarted": {
       "title": "Game Started",
-      "body": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game you're in has started}}"
+      "body": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}"
     },
     "addedToGame": {
       "title": "Added to a Game",

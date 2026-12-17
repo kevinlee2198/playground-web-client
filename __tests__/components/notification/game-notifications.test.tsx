@@ -83,12 +83,12 @@ describe("GameStartedNotification", () => {
     expect(link).toHaveTextContent("A Basketball game has started");
   });
 
-  it("says a game you're in has started, without a link, when the game is gone", () => {
+  it("says a game has started, without a link, when the game is gone", () => {
     renderItem(gameStarted({ game: null }));
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Game Started")).toBeInTheDocument();
-    expect(screen.getByText("A game you're in has started")).toBeInTheDocument();
+    expect(screen.getByText("A game has started")).toBeInTheDocument();
   });
 });
 

@@ -46,7 +46,7 @@ test.describe("Notifications", () => {
 
     const panel = authenticatedPage.getByRole("dialog");
     await expect(panel.getByText("Game Started")).toBeVisible();
-    await expect(panel.getByText("A game you're in has started")).toBeVisible();
+    await expect(panel.getByText("A game has started")).toBeVisible();
     await expect(panel.getByText("Game Invitation")).toBeVisible();
     await expect(
       panel.getByText("Other User invited you to a game that's no longer available"),

@@ -88,7 +88,7 @@ describe("useNotificationSubscription", () => {
 
   it("does not subscribe when disabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: false, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: false, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(getGraphQLWsClient).not.toHaveBeenCalled();
     expect(mockSubscribe).not.toHaveBeenCalled();
@@ -96,14 +96,14 @@ describe("useNotificationSubscription", () => {
 
   it("disposes WS client when disabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: false, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: false, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(mockDisposeGraphQLWsClient).toHaveBeenCalled();
   });
 
   it("subscribes when enabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(getGraphQLWsClient).toHaveBeenCalled();
     expect(mockSubscribe).toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe("useNotificationSubscription", () => {
 
   it("subscribes with a query that validates against the schema and selects AddedToGameNotification", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     const { query } = mockSubscribe.mock.calls[0][0] as { query: string };
     expect(validateDocument(query)).toEqual([]);
@@ -122,14 +122,14 @@ describe("useNotificationSubscription", () => {
 
   it("does not dispose WS client when enabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(mockDisposeGraphQLWsClient).not.toHaveBeenCalled();
   });
 
   it("unsubscribes on unmount", () => {
     const { unmount } = renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     unmount();
     expect(mockUnsubscribe).toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe("useNotificationSubscription", () => {
   it("calls onNotification when event is received", () => {
     const onNotification = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
     );
     const mockNotification = {
       __typename: "GameStartedNotification",
@@ -159,7 +159,7 @@ describe("useNotificationSubscription", () => {
   it("does not call onNotification when notification is missing from event", () => {
     const onNotification = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
     );
     act(() => {
       capturedState.sink?.next({ data: { notificationEvents: {} } });
@@ -237,7 +237,7 @@ describe("useNotificationSubscription", () => {
   it("does not call onNotification when data is missing", () => {
     const onNotification = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
     );
     act(() => {
       capturedState.sink?.next({});
@@ -248,7 +248,7 @@ describe("useNotificationSubscription", () => {
   it("disposes WS client when transitioning from enabled to disabled", () => {
     const { rerender } = renderHook(
       ({ enabled }) =>
-        useNotificationSubscription({ enabled, onNotification: vi.fn() }),
+        useNotificationSubscription({ enabled, onNotification: vi.fn(), onResync: vi.fn() }),
       { initialProps: { enabled: true } },
     );
     rerender({ enabled: false });
@@ -290,7 +290,7 @@ describe("useNotificationSubscription", () => {
 
     const { rerender } = renderHook(
       ({ onNotification }) =>
-        useNotificationSubscription({ enabled: true, onNotification }),
+        useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
       { initialProps: { onNotification: firstCallback } },
     );
     rerender({ onNotification: secondCallback });
