@@ -34,7 +34,7 @@ export interface GameStartedNotification extends BaseNotification {
 
 export interface AddedToGameNotification extends BaseNotification {
   __typename: "AddedToGameNotification";
-  addedToGame: AddedToGameGame | null;
+  game: AddedToGameGame | null;
   addedBy: NotificationUser | null;
 }
 

@@ -57,18 +57,16 @@ function getKnownNotificationContent(
       };
     }
     case "AddedToGameNotification": {
-      const { addedToGame, addedBy } = notification;
+      const { game, addedBy } = notification;
       return {
         templateKey: "addedToGame",
-        href: addedToGame ? `/game/${addedToGame.id}` : null,
+        href: game ? `/game/${game.id}` : null,
         richParams: {
           hasAddedBy: addedBy ? "yes" : "no",
           displayName: addedBy?.displayName ?? "",
-          hasGame: addedToGame ? "yes" : "no",
-          sportType: addedToGame ? tSports(addedToGame.sportType) : "",
-          date: addedToGame
-            ? formatGameDate(format, addedToGame, "notification")
-            : "",
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+          date: game ? formatGameDate(format, game, "notification") : "",
         },
       };
     }
