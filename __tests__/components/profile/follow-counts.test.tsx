@@ -25,7 +25,24 @@ vi.mock("@/components/profile/follow-actions", () => ({
   ),
 }));
 
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  return {
+    getTranslations: async (namespace: "profile") =>
+      createTranslator({ locale: "en", messages, namespace }),
+  };
+});
+
+vi.mock("@/components/profile/profile-avatar", () => ({ ProfileAvatar: () => null }));
+vi.mock("@/components/profile/editable-display-name", () => ({
+  EditableDisplayName: () => null,
+}));
+vi.mock("@/components/profile/editable-biography", () => ({
+  EditableBiography: () => null,
+}));
+
 import { FollowCounts } from "@/components/profile/follow-counts";
+import { ProfileHeader } from "@/components/profile/profile-header";
 import { ProfileInteractiveSection } from "@/components/profile/profile-interactive-section";
 
 function withIntl(children: React.ReactNode) {
@@ -143,5 +160,60 @@ describe("ProfileInteractiveSection counts", () => {
 
     for (const button of countButtons()) expect(button).not.toBeInTheDocument();
     expect(screen.getByText("Followers")).toBeInTheDocument();
+  });
+});
+
+describe("ProfileHeader counts", () => {
+  async function header(props: {
+    profileVisibility: "PUBLIC" | "PRIVATE";
+    isOwnProfile: boolean;
+    isAuthenticated: boolean;
+  }) {
+    return withIntl(
+      await ProfileHeader({
+        user: {
+          id: 7,
+          username: "ada",
+          firstName: null,
+          lastName: null,
+          displayName: "Ada",
+          biography: null,
+          profilePicture: null,
+          profileVisibility: props.profileVisibility,
+          followerCount: 3,
+          followingCount: 5,
+          viewerFollowsUser: null,
+          userFollowsViewer: null,
+          viewerSentFollowRequest: null,
+        },
+        isOwnProfile: props.isOwnProfile,
+        isAuthenticated: props.isAuthenticated,
+      }),
+    );
+  }
+
+  it("are plain text for a signed-out visitor to a private profile", async () => {
+    render(
+      await header({ profileVisibility: "PRIVATE", isOwnProfile: false, isAuthenticated: false }),
+    );
+
+    for (const button of countButtons()) expect(button).not.toBeInTheDocument();
+    expect(screen.getByText("Followers")).toBeInTheDocument();
+  });
+
+  it("are buttons for a signed-out visitor to a public profile", async () => {
+    render(
+      await header({ profileVisibility: "PUBLIC", isOwnProfile: false, isAuthenticated: false }),
+    );
+
+    for (const button of countButtons()) expect(button).toBeInTheDocument();
+  });
+
+  it("are buttons on your own private profile", async () => {
+    render(
+      await header({ profileVisibility: "PRIVATE", isOwnProfile: true, isAuthenticated: true }),
+    );
+
+    for (const button of countButtons()) expect(button).toBeInTheDocument();
   });
 });
