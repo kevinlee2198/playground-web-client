@@ -14,6 +14,20 @@ export function isMutualFollow(rel: FollowRelationship): boolean {
   return rel.viewerFollowsUser && rel.userFollowsViewer;
 }
 
+export function canSeeFullProfile(
+  profile: {
+    profileVisibility: "PUBLIC" | "PRIVATE";
+    viewerFollowsUser: boolean | null;
+  },
+  isOwnProfile: boolean,
+): boolean {
+  return (
+    isOwnProfile ||
+    profile.profileVisibility !== "PRIVATE" ||
+    profile.viewerFollowsUser === true
+  );
+}
+
 export interface FollowListUser {
   id: number;
   username: string;

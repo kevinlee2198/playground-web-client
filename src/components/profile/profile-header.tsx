@@ -1,4 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { canSeeFullProfile } from "@/lib/types/follow";
 import type { Resource } from "@/lib/types/resource";
 import { getInitials } from "@/lib/utils";
 import { getTranslations } from "next-intl/server";
@@ -110,7 +111,7 @@ export async function ProfileHeader({
               followerCount={user.followerCount}
               followingCount={user.followingCount}
               isOwnProfile={isOwnProfile}
-              listsVisible={isOwnProfile || user.profileVisibility !== "PRIVATE"}
+              listsVisible={canSeeFullProfile(user, isOwnProfile)}
             />
           )}
         </div>

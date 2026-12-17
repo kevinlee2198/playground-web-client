@@ -79,6 +79,23 @@ describe("FollowCounts", () => {
     for (const button of countButtons()) expect(button).toBeInTheDocument();
   });
 
+  it("names each button with its count and label, apart", () => {
+    render(
+      withIntl(
+        <FollowCounts
+          userId={7}
+          followerCount={3}
+          followingCount={5}
+          isOwnProfile={false}
+          listsVisible
+        />,
+      ),
+    );
+
+    expect(screen.getByRole("button", { name: "3 Followers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "5 Following" })).toBeInTheDocument();
+  });
+
   it("shows the counts as plain text when the lists are private", () => {
     render(
       withIntl(

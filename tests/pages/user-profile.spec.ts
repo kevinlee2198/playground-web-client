@@ -232,7 +232,7 @@ test.describe("User Profile Page", () => {
     await authenticatedPage.goto("/en/user/otheruser");
     await authenticatedPage
       .getByRole("main")
-      .getByRole("button", { name: /Followers/ })
+      .getByRole("button", { name: "3 Followers" })
       .click();
     const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
     await expect(dialog.getByText("This account is private")).toBeVisible();

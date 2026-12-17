@@ -1,6 +1,7 @@
 "use client";
 
 import { TypographySmall } from "@/components/ui/typography";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { useState } from "react";
@@ -37,60 +38,60 @@ export function FollowCounts({
     setDialogOpen(true);
   }
 
-  const followers = (
-    <>
-      <span className="tabular-nums font-semibold">{followerCount}</span>
-      <TypographySmall className="text-muted-foreground">
-        {t("followers")}
-      </TypographySmall>
-    </>
-  );
-
-  const following = (
-    <>
-      <span className="tabular-nums font-semibold">{followingCount}</span>
-      <TypographySmall className="text-muted-foreground">
-        {t("followingLabel")}
-      </TypographySmall>
-    </>
-  );
-
-  if (!listsVisible) {
-    return (
-      <div className="flex items-center gap-6">
-        <div className="flex min-h-11 items-center gap-1.5 py-3">{followers}</div>
-        <div className="flex min-h-11 items-center gap-1.5 py-3">{following}</div>
-      </div>
-    );
-  }
-
   return (
     <>
       <div className="flex items-center gap-6">
-        <button
-          type="button"
-          onClick={() => openDialog("followers")}
-          className="flex min-h-11 items-center gap-1.5 py-3 transition-opacity hover:opacity-70"
-        >
-          {followers}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openDialog("following")}
-          className="flex min-h-11 items-center gap-1.5 py-3 transition-opacity hover:opacity-70"
-        >
-          {following}
-        </button>
+        <FollowCount
+          count={followerCount}
+          label={t("followers")}
+          onClick={listsVisible ? () => openDialog("followers") : null}
+        />
+        <FollowCount
+          count={followingCount}
+          label={t("followingLabel")}
+          onClick={listsVisible ? () => openDialog("following") : null}
+        />
       </div>
 
-      <FollowListDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        userId={userId}
-        type={dialogType}
-        isOwnProfile={isOwnProfile}
-      />
+      {listsVisible ? (
+        <FollowListDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          userId={userId}
+          type={dialogType}
+          isOwnProfile={isOwnProfile}
+        />
+      ) : null}
     </>
+  );
+}
+
+interface FollowCountProps {
+  count: number;
+  label: string;
+  onClick: (() => void) | null;
+}
+
+function FollowCount({ count, label, onClick }: FollowCountProps) {
+  const className = "flex min-h-11 items-center gap-1.5 py-3";
+  const content = (
+    <>
+      <span className="tabular-nums font-semibold">{count}</span>{" "}
+      <TypographySmall className="text-muted-foreground">{label}</TypographySmall>
+    </>
+  );
+
+  if (onClick === null) {
+    return <div className={className}>{content}</div>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(className, "transition-opacity hover:opacity-70")}
+    >
+      {content}
+    </button>
   );
 }
