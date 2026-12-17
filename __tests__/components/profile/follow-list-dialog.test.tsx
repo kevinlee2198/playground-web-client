@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
@@ -145,11 +145,28 @@ function liveRegionText() {
     .join(" | ");
 }
 
+async function renderDialog(props?: DialogProps) {
+  const view = render(dialog(props));
+  await waitFor(() =>
+    expect(screen.getByRole("dialog")).toContainElement(
+      document.activeElement as HTMLElement | null,
+    ),
+  );
+  return view;
+}
+
+function nextFrame() {
+  return act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+}
+
 async function removeFollowerNamed(name: string) {
+  let answer!: (value: { success: true }) => void;
+  mockRemoveFollower.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
   fireEvent.click(screen.getByRole("button", { name: `More options for ${name}` }));
-  await act(async () => {
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
-  });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  await nextFrame();
+  await act(async () => answer({ success: true }));
 }
 
 function unfollowed(wasMutualFollow: boolean) {
@@ -175,16 +192,18 @@ async function undoFromToast() {
 describe("FollowListDialog", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    stubIntersectionObserver();
   });
 
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
   });
 
   it("lists the people loaded", async () => {
     mockLoadFollowers.mockResolvedValueOnce(page(["Ada", "Grace"]));
 
-    render(dialog());
+    await renderDialog();
 
     expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
@@ -194,7 +213,7 @@ describe("FollowListDialog", () => {
   it("says the account is private, and that following it shows the list, with no retry", async () => {
     mockLoadFollowers.mockResolvedValueOnce({ status: "private" });
 
-    render(dialog());
+    await renderDialog();
 
     expect(await screen.findByText("This account is private")).toBeInTheDocument();
     expect(
@@ -207,7 +226,7 @@ describe("FollowListDialog", () => {
   it("treats a request that never reaches the server as a failure", async () => {
     mockLoadFollowers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-    render(dialog());
+    await renderDialog();
 
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
@@ -215,7 +234,7 @@ describe("FollowListDialog", () => {
   it("says nobody is there when the list is empty", async () => {
     mockLoadFollowers.mockResolvedValueOnce(page([]));
 
-    render(dialog());
+    await renderDialog();
 
     expect(await screen.findByText("No followers yet")).toBeInTheDocument();
   });
@@ -226,7 +245,7 @@ describe("FollowListDialog", () => {
       .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockResolvedValueOnce({ status: "private" });
 
-    render(dialog());
+    await renderDialog();
     (await screen.findByRole("link", { name: "Ada" })).focus();
 
     await intersect();
@@ -240,7 +259,7 @@ describe("FollowListDialog", () => {
   it("says the person is not found, with no retry, when they are gone", async () => {
     mockLoadFollowers.mockResolvedValueOnce({ status: "unavailable" });
 
-    render(dialog());
+    await renderDialog();
 
     expect(await screen.findByText("User not found")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
@@ -252,7 +271,7 @@ describe("FollowListDialog", () => {
       .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockResolvedValueOnce({ status: "unavailable" });
 
-    render(dialog());
+    await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
     await intersect();
 
@@ -268,7 +287,7 @@ describe("FollowListDialog", () => {
       .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockReturnValueOnce(nextPage.promise);
 
-    render(dialog());
+    await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
     await intersect();
     await intersect();
@@ -288,7 +307,7 @@ describe("FollowListDialog", () => {
       .mockResolvedValueOnce({ status: "error" })
       .mockReturnValueOnce(retry.promise);
 
-    render(dialog());
+    await renderDialog();
 
     expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
     expect(screen.queryByText("This account is private")).not.toBeInTheDocument();
@@ -313,7 +332,7 @@ describe("FollowListDialog", () => {
       .mockResolvedValueOnce({ status: "error" })
       .mockReturnValueOnce(retry.promise);
 
-    render(dialog());
+    await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
     await intersect();
 
@@ -335,14 +354,51 @@ describe("FollowListDialog", () => {
     expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
   });
 
+  it("keeps paging after a failed next page is retried", async () => {
+    const intersect = stubIntersectionObserver();
+    mockLoadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockResolvedValueOnce({ status: "error" })
+      .mockResolvedValueOnce(page(["Grace"], "c2"))
+      .mockResolvedValueOnce(page(["Linus"]));
+
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    });
+    await screen.findByRole("link", { name: "Grace" });
+    await intersect();
+
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c2");
+    expect(await screen.findByRole("link", { name: "Linus" })).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
+  });
+
+  it("leaves focus alone when it is outside the list as a next page comes back private", async () => {
+    const intersect = stubIntersectionObserver();
+    mockLoadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockResolvedValueOnce({ status: "private" });
+
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    const close = screen.getByRole("button", { name: "Close" });
+    close.focus();
+    await intersect();
+
+    expect(await screen.findByText("This account is private")).toBeInTheDocument();
+    expect(close).toHaveFocus();
+  });
+
   it("loads the next page instead of saying nobody is there when every loaded follower is removed", async () => {
     const intersect = stubIntersectionObserver();
-    mockRemoveFollower.mockResolvedValue({ success: true });
     mockLoadFollowers
       .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockResolvedValueOnce(page(["Grace"]));
 
-    render(dialog({ isOwnProfile: true }));
+    await renderDialog({ isOwnProfile: true });
     await screen.findByRole("link", { name: "Ada" });
     await removeFollowerNamed("Ada");
 
@@ -355,10 +411,9 @@ describe("FollowListDialog", () => {
   });
 
   it("moves focus to the next row, else the previous, else the title, after removing a follower", async () => {
-    mockRemoveFollower.mockResolvedValue({ success: true });
     mockLoadFollowers.mockResolvedValueOnce(page(["Ada", "Grace", "Linus"]));
 
-    render(dialog({ isOwnProfile: true }));
+    await renderDialog({ isOwnProfile: true });
     await screen.findByRole("link", { name: "Ada" });
 
     await removeFollowerNamed("Grace");
@@ -372,11 +427,10 @@ describe("FollowListDialog", () => {
   });
 
   it("announces the state, not the rows", async () => {
-    stubIntersectionObserver();
     const firstPage = deferred();
     mockLoadFollowers.mockReturnValueOnce(firstPage.promise);
 
-    render(dialog());
+    await renderDialog();
 
     expect(liveRegionText()).toContain("Loading…");
 
@@ -387,10 +441,9 @@ describe("FollowListDialog", () => {
   });
 
   it("puts only rows inside the list", async () => {
-    stubIntersectionObserver();
     mockLoadFollowers.mockResolvedValueOnce(page(["Ada"], "c1"));
 
-    render(dialog());
+    await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
 
     expect(document.querySelector("ul > :not(li)")).toBeNull();
@@ -402,7 +455,7 @@ describe("FollowListDialog", () => {
     mockLoadFollowers.mockReturnValueOnce(followers.promise);
     mockLoadFollowing.mockReturnValueOnce(following.promise);
 
-    const { rerender } = render(dialog({ type: "followers" }));
+    const { rerender } = await renderDialog({ type: "followers" });
     rerender(dialog({ type: "following" }));
 
     await act(async () => following.resolve(page(["Followee"])));
@@ -418,7 +471,7 @@ describe("FollowListDialog", () => {
     mockLoadFollowers.mockReturnValueOnce(followers.promise);
     mockLoadFollowing.mockReturnValueOnce(following.promise);
 
-    const { rerender } = render(dialog({ type: "followers" }));
+    const { rerender } = await renderDialog({ type: "followers" });
     rerender(dialog({ type: "following" }));
 
     await act(async () => followers.resolve(page(["Follower"])));
@@ -435,7 +488,7 @@ describe("FollowListDialog", () => {
     mockLoadFollowers.mockResolvedValueOnce(page(["Follower"]));
     mockLoadFollowing.mockReturnValueOnce(following.promise);
 
-    const { rerender } = render(dialog({ type: "followers" }));
+    const { rerender } = await renderDialog({ type: "followers" });
     await screen.findByRole("link", { name: "Follower" });
     rerender(dialog({ type: "following" }));
 
@@ -453,7 +506,7 @@ describe("FollowListDialog", () => {
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
 
-    const { rerender } = render(dialog({ userId: 1 }));
+    const { rerender } = await renderDialog({ userId: 1 });
     rerender(dialog({ userId: 2 }));
 
     await act(async () => second.resolve({ status: "private" }));
@@ -470,7 +523,7 @@ describe("FollowListDialog", () => {
       .mockReturnValueOnce(beforeClosing.promise)
       .mockReturnValueOnce(afterReopening.promise);
 
-    const { rerender } = render(dialog());
+    const { rerender } = await renderDialog();
     rerender(dialog({ open: false }));
     rerender(dialog());
 
@@ -497,7 +550,7 @@ describe("FollowListDialog", () => {
 
     async function openOwnFollowing() {
       mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
-      render(dialog({ isOwnProfile: true, type: "following" }));
+      await renderDialog({ isOwnProfile: true, type: "following" });
       await screen.findByRole("link", { name: "Ada" });
     }
 
