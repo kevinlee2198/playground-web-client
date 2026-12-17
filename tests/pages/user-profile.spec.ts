@@ -277,23 +277,14 @@ test.describe("User Profile Page", () => {
     await expect(card).not.toContainText(/ago|just now/i);
   });
 
-  test("unfollowing on your own Following list moves focus on, and Undo from the toast puts the person back", async ({
+  test("on your own Following list, a row unfollows and follows again with the mouse and the keyboard", async ({
     authenticatedPage,
     msw,
   }) => {
-    const followed = (id: number, name: string) => ({
-      id,
-      username: name.toLowerCase(),
-      displayName: name,
-      profilePicture: null,
-      viewerFollowsUser: true,
-      userFollowsViewer: true,
-      viewerSentFollowRequest: null,
-    });
     const followState = (viewerFollowsUser: boolean) => ({
       id: 11,
       viewerFollowsUser,
-      userFollowsViewer: true,
+      userFollowsViewer: false,
       viewerSentFollowRequest: null,
       followerCount: 1,
       followingCount: 1,
@@ -310,8 +301,20 @@ test.describe("User Profile Page", () => {
               user: {
                 following: {
                   edges: [
-                    { node: { id: "f-ada", following: followed(11, "Ada") } },
-                    { node: { id: "f-grace", following: followed(12, "Grace") } },
+                    {
+                      node: {
+                        id: "f-ada",
+                        following: {
+                          id: 11,
+                          username: "ada",
+                          displayName: "Ada",
+                          profilePicture: null,
+                          viewerFollowsUser: true,
+                          userFollowsViewer: false,
+                          viewerSentFollowRequest: null,
+                        },
+                      },
+                    },
                   ],
                   pageInfo: { hasNextPage: false, endCursor: null },
                 },
@@ -321,7 +324,7 @@ test.describe("User Profile Page", () => {
         }
         if (field === "user") {
           const own = mockOwnUserResponse();
-          return HttpResponse.json({ data: { user: { ...own.data.user, followingCount: 2 } } });
+          return HttpResponse.json({ data: { user: { ...own.data.user, followingCount: 1 } } });
         }
         if (field === "unfollowUser") {
           return HttpResponse.json({
@@ -329,7 +332,7 @@ test.describe("User Profile Page", () => {
               unfollowUser: {
                 __typename: "UnfollowUserResponse",
                 user: followState(false),
-                wasMutualFollow: true,
+                wasMutualFollow: false,
               },
             },
           });
@@ -347,22 +350,27 @@ test.describe("User Profile Page", () => {
     await authenticatedPage.goto("/en/user/testuser");
     await authenticatedPage
       .getByRole("main")
-      .getByRole("button", { name: "2 Following" })
+      .getByRole("button", { name: "1 Following" })
       .click();
     const dialog = authenticatedPage.getByRole("dialog", { name: "Following" });
+    const unfollow = dialog.getByRole("button", { name: "Unfollow Ada" });
+    const follow = dialog.getByRole("button", { name: "Follow Ada" });
 
-    await dialog.getByRole("button", { name: "Unfollow Ada" }).click();
+    await unfollow.click();
+    await expect(follow).toHaveAttribute("aria-pressed", "false");
+    await expect(dialog.getByRole("link", { name: "Ada" })).toBeVisible();
 
-    await expect(dialog.getByRole("link", { name: "Ada" })).toHaveCount(0);
-    await expect(dialog.getByRole("button", { name: "Unfollow Grace" })).toBeFocused();
+    await follow.click();
+    await expect(unfollow).toHaveAttribute("aria-pressed", "true");
 
-    await authenticatedPage.getByRole("button", { name: "Undo" }).press("Enter");
+    await unfollow.press("Enter");
+    await expect(follow).toBeEnabled();
+    await expect(follow).toBeFocused();
+    await expect(dialog.getByRole("link", { name: "Ada" })).toBeVisible();
 
-    await expect(dialog.getByRole("listitem")).toHaveCount(2);
-    await expect(dialog.getByRole("listitem").first()).toContainText("Ada");
-    await expect(dialog.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await authenticatedPage.keyboard.press("Enter");
+    await expect(unfollow).toBeEnabled();
+    await expect(unfollow).toBeFocused();
+    await expect(unfollow).toHaveAttribute("aria-pressed", "true");
   });
 });

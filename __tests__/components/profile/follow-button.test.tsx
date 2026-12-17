@@ -123,7 +123,7 @@ describe("FollowButton", () => {
     expect(button).not.toHaveAttribute("aria-pressed");
   });
 
-  it("disables the button during pending state", async () => {
+  it("disables the button during pending state without dropping keyboard focus", async () => {
     let resolveFollow!: (value: unknown) => void;
     mockFollowUser.mockReturnValue(
       new Promise((resolve) => {
@@ -137,14 +137,15 @@ describe("FollowButton", () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-disabled", "true");
     });
+    expect(button).not.toHaveAttribute("disabled");
+    fireEvent.click(button);
+    expect(mockFollowUser).toHaveBeenCalledTimes(1);
 
-    resolveFollow(makeFollowResponse());
+    await act(async () => resolveFollow(makeFollowResponse()));
 
-    await waitFor(() => {
-      expect(button).not.toBeDisabled();
-    });
+    expect(button).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("calls followUser server action when clicked in Follow state", async () => {

@@ -23,7 +23,6 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
-import { useAnnouncement } from "@/hooks/use-announcement";
 import { Link } from "@/i18n/navigation";
 import type {
   FollowListItem,
@@ -108,7 +107,6 @@ function FollowList({
     status: "loading",
   });
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
-  const [announcement, announce] = useAnnouncement();
   const [isPending, startTransition] = useTransition();
   const contentRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -198,23 +196,17 @@ function FollowList({
     loadMore(after);
   }
 
-  function removeRow(rowUserId: number) {
-    const rows = Array.from(listRef.current?.children ?? []);
-    const index = rows.findIndex(
-      (row) => row.getAttribute("data-user-id") === String(rowUserId),
-    );
-    const controls = (rows[index + 1] ?? rows[index - 1])?.querySelectorAll<HTMLElement>(
-      "button",
-    );
-    (controls?.[controls.length - 1] ?? titleRef.current)?.focus();
-    updateItems((items) => items.filter((item) => item.user.id !== rowUserId));
-  }
-
-  function handleRemoveFollower(targetUserId: number) {
+  function handleRemoveFollower(targetUserId: number, index: number) {
     startTransition(async () => {
       const result = await removeFollower(targetUserId);
       if (result.success) {
-        removeRow(targetUserId);
+        const rows = listRef.current?.children;
+        const neighbour = rows?.[index + 1] ?? rows?.[index - 1];
+        (
+          neighbour?.querySelector<HTMLElement>("[aria-haspopup=menu]") ??
+          titleRef.current
+        )?.focus();
+        updateItems((items) => items.filter((item) => item.user.id !== targetUserId));
         toast.add({ title: t("removeFollowerSuccess"), type: "success" });
       } else {
         toast.add({ title: t("removeFollowerError"), type: "error" });
@@ -222,36 +214,24 @@ function FollowList({
     });
   }
 
-  function handleFollowChange(
-    changed: FollowListItem,
-    index: number,
-    change: FollowStateChange,
-  ) {
-    const isOwnFollowing = isOwnProfile && type === "following";
-    if (isOwnFollowing && change.type === "unfollowed") {
-      removeRow(changed.user.id);
-      return;
-    }
-
+  function handleFollowChange(itemUserId: number, change: FollowStateChange) {
     if (change.type !== "followed" && change.type !== "unfollowed") return;
 
     const nowFollowing = change.type === "followed";
-    const withFollow = (item: FollowListItem): FollowListItem => ({
-      ...item,
-      user: {
-        ...item.user,
-        viewerFollowsUser: nowFollowing,
-        ...(nowFollowing ? { viewerSentFollowRequest: null } : {}),
-      },
-    });
-    updateItems((items) => {
-      if (items.some((item) => item.id === changed.id)) {
-        return items.map((item) => (item.id === changed.id ? withFollow(item) : item));
-      }
-      return isOwnFollowing && nowFollowing
-        ? [...items.slice(0, index), withFollow(changed), ...items.slice(index)]
-        : items;
-    });
+    updateItems((items) =>
+      items.map((item) =>
+        item.user.id === itemUserId
+          ? {
+              ...item,
+              user: {
+                ...item.user,
+                viewerFollowsUser: nowFollowing,
+                ...(nowFollowing ? { viewerSentFollowRequest: null } : {}),
+              },
+            }
+          : item,
+      ),
+    );
   }
 
   const emptyMessage =
@@ -263,8 +243,6 @@ function FollowList({
         {list.status === "loading" ? (
           <TypographyMuted className="sr-only">{t("loading")}</TypographyMuted>
         ) : null}
-
-        <TypographyMuted className="sr-only">{announcement}</TypographyMuted>
 
         {list.status === "private" ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center">
@@ -318,7 +296,6 @@ function FollowList({
           {items.map((item, index) => (
             <li
               key={item.id}
-              data-user-id={item.user.id}
               className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
             >
               <Link
@@ -360,9 +337,8 @@ function FollowList({
                   initialViewerFollowsUser={item.user.viewerFollowsUser ?? false}
                   initialViewerSentFollowRequest={item.user.viewerSentFollowRequest}
                   onFollowChange={(change) =>
-                    handleFollowChange(item, index, change)
+                    handleFollowChange(item.user.id, change)
                   }
-                  onAnnounce={announce}
                 />
 
                 {isOwnProfile && type === "followers" ? (
@@ -383,7 +359,7 @@ function FollowList({
                     <DropdownMenuContent>
                       <DropdownMenuItem
                         onClick={() =>
-                          handleRemoveFollower(item.user.id)
+                          handleRemoveFollower(item.user.id, index)
                         }
                         disabled={isPending}
                       >

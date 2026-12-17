@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { FollowStateChange } from "@/lib/types/follow";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAnnouncement } from "@/hooks/use-announcement";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 type FollowButtonState =
@@ -24,7 +23,6 @@ interface FollowButtonProps {
   initialViewerFollowsUser: boolean;
   initialViewerSentFollowRequest?: { id: string } | null;
   onFollowChange?: (change: FollowStateChange) => void;
-  onAnnounce?: (message: string) => void;
 }
 
 export function FollowButton({
@@ -33,7 +31,6 @@ export function FollowButton({
   initialViewerFollowsUser,
   initialViewerSentFollowRequest = null,
   onFollowChange,
-  onAnnounce,
 }: FollowButtonProps) {
   const t = useTranslations("profile.follow");
   const [isPending, startTransition] = useTransition();
@@ -46,8 +43,21 @@ export function FollowButton({
       : { type: "not-following" };
   });
   const [isHovered, setIsHovered] = useState(false);
-  const [announcement, announceHere] = useAnnouncement();
-  const announce = onAnnounce ?? announceHere;
+  const [announcement, setAnnouncement] = useState("");
+
+  const announcementTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    return () => {
+      if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
+    };
+  }, []);
+
+  function announce(message: string) {
+    if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
+    setAnnouncement(message);
+    announcementTimerRef.current = setTimeout(() => setAnnouncement(""), 1000);
+  }
 
   function executeFollow(previousState: FollowButtonState) {
     startTransition(async () => {
@@ -168,11 +178,12 @@ export function FollowButton({
         variant={getButtonVariant()}
         onClick={handleClick}
         disabled={isPending}
+        focusableWhenDisabled
         aria-label={getAriaLabel()}
         aria-pressed={state.type === "requested" ? undefined : state.type === "following"}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className="min-w-[6rem]"
+        className="min-w-[6rem] aria-disabled:opacity-50"
       >
         {isPending ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
