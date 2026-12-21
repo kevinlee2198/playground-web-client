@@ -38,7 +38,7 @@ Gather these details from the user (or research via web search if ambiguous):
 9. **Color theme** — pick oklch values for the sport accent color. Follow the existing pattern in `src/app/globals.css`: a light tint for backgrounds and a deeper foreground variant. Choose a hue angle that feels natural for the sport and distinct from existing sports. Check the existing `--sport-*` variables to see which hue angles are taken.
 10. **Per-player stats** — what stats should be tracked per player? This may not exist yet in the schema — check and ask.
     - **Single-category**: one flat set of stats per player (like basketball, pickleball)
-    - **Multi-category**: multiple independent stat groups per player (like football's offensive/defensive/special teams), each with its own types, table, form, and server actions
+    - **Multi-category**: multiple independent stat groups per player (like football's offensive/defensive/special teams), each with its own types, stats definition, form, and server actions
 
 ## Commit Strategy
 
@@ -197,10 +197,10 @@ Per-player stats are a standalone feature that not all sports need. Keep this in
 
 Check the schema for how stats are structured:
 
-- **Single-category** (one type per player per game): 1 type file, 1 table, 1 form, 1 action file
-- **Multi-category** (multiple independent stat types per player per game): 1 type file (all categories), N tables, N forms, 1 action file (N*2 functions)
+- **Single-category** (one type per player per game): 1 type file, 1 stats definition, 1 form, 1 action file
+- **Multi-category** (multiple independent stat types per player per game): 1 type file (all categories), 1 definitions file with N definitions, N forms, 1 action file (N*2 functions)
 
-The instructions below use `{Category}` as a placeholder. For single-category sports, there's just one category. For multi-category, repeat table/form/action steps for each category.
+The instructions below use `{Category}` as a placeholder. For single-category sports, there's just one category. For multi-category, repeat definition/form/action steps for each category.
 
 ### 13a. TypeScript Types — `src/lib/types/stats/{sport}.ts`
 
@@ -229,36 +229,37 @@ For each stat category, create:
 - [ ] Add combined-column header keys if needed (e.g., `"fieldGoals": "FG"` for a FGM/FGA column)
 - [ ] Add keys for client-side computed columns (e.g., `"completionPercentage": "CMP%"`)
 
-### 13d. Table Components — `src/components/game/{sport}-{category}-stats-table.tsx`
+### 13d. Stats Definition — `src/lib/stats/{sport}.ts`
 
-Follow the existing stats table pattern. One table per stat category. Each needs:
-- [ ] `HIGHLIGHTABLE_STATS` for leader highlighting
-- [ ] `computeMaxStats()`, `statCellClass`, `sortableHeader` helpers
-- [ ] Add-player controls and edit pencil button
-- [ ] Sticky first column for player name
+There are no per-sport table components. Every sport renders through `StatsTable` (`src/components/game/stats-table.tsx`). Each stat category gets one definition, typed as `StatsDefinition<{Category}StatsNode>` from `src/lib/stats/definition.ts` (see `src/lib/stats/volleyball.ts`):
 
-**Combined made/attempted columns** (like FG made/attempted): Use a `madeAttemptedColumn` helper showing "3/5" format. Use a **separate translation key** for the combined header — don't reuse the "made" key or the header says "FGM" for a cell showing "3/5".
-
-**Client-side computed columns** (percentages, averages, totals): These do NOT exist in the GraphQL schema. Use `id` (not `accessorKey`) with a custom `cell` renderer. Always guard division-by-zero:
-
-```tsx
-{
-  id: "completionPercentage",
-  header: t("completionPercentage"),
-  cell: ({ row }) => {
-    const made = row.original.completions;
-    const att = row.original.passAttempts;
-    if (made == null || att == null || att === 0) {
-      return <span className="tabular-nums">-</span>;
-    }
-    return (
-      <span className="tabular-nums">
-        {format.number(made / att, { style: "percent", maximumFractionDigits: 1 })}
-      </span>
-    );
-  },
-}
+```ts
+export const {sport}{Category}StatsDefinition: StatsDefinition<{Category}StatsNode> = {
+  namespace: "game.stats.{sport}",
+  defaultSort: "points",
+  columns: [
+    { kind: "field", key: "points", highlight: true },
+    { kind: "field", key: "attackErrors" },
+  ],
+};
 ```
+
+- [ ] `namespace` — the category's translation namespace: `game.stats.{sport}` for a single-category sport, `game.stats.{sport}.{category}` for a multi-category one
+- [ ] `columns` in display order:
+  - `{ kind: "field", key }` for a stat the server returns. `highlight: true` marks a headline stat: it gets a sort button and best-value highlighting. Optional `format` (`{ style: "percent" }` or `{ style: "decimal", digits }`)
+  - `{ kind: "flag", key }` for a boolean stat
+  - `{ kind: "madeAttempted", label, made, attempted }` for a "3/5" column
+  - `{ kind: "computed", label, value, format? }` for a client-side computed column (percentages, averages, totals). These do NOT exist in the GraphQL schema
+- [ ] `defaultSort` — the key of a `highlight: true` column (sorted descending), or `null`. The definitions test fails for a key without a sort button
+- [ ] Add a case to `__tests__/components/game/stats-definitions.test.tsx` (headers, sortable headers, a row with values, nulls and zeros)
+
+Keys and column options are checked against the node type: a key that is not a nullable number (nullable boolean for `flag`) on the node, or a misspelled option, does not compile.
+
+**Combined made/attempted columns**: give the `madeAttempted` column a **separate translation key** as its `label` — don't reuse the "made" key or the header says "FGM" for a cell showing "3/5".
+
+**Computed columns**: for a plain ratio use `ratioColumn(label, numerator, denominator, format)`. For anything else write `value` inline with `ratio(numerator, denominator)`, which returns `null` for a missing side or a zero denominator so the cell shows "-".
+
+Definitions hold only data and pure functions — no components, forms or server actions — so other views can reuse them.
 
 ### 13e. Form Components — `src/components/game/{sport}-{category}-stats-form.tsx`
 
@@ -266,16 +267,16 @@ Follow the existing stats form pattern. One form per stat category. Each is a Di
 - [ ] `STAT_FIELDS` array, `buildDefaultValues()`, `buildInput()`
 - [ ] TanStack Form with `FormTextField` for each stat
 - [ ] For forms with many fields, group into sections with headers
+- [ ] Props stay `{ gameId, initialData, open, onOpenChange }` so the form fits `StatsEditFormProps<T>`
 
 ### 13f. Orchestrator — `src/components/game/game-stats.tsx`
 
-This component gates which sports show stats. Read the current implementation to understand the existing guard condition and rendering pattern.
+This component decides which sports show stats and binds each definition to its form and save action. Read the current implementation first.
 
-- [ ] Add the new sport to the allowed sports guard
+- [ ] Add a module-level category for each definition: `{ definition, save: save{Sport}{Category}Stats, EditForm: {Sport}{Category}StatsForm }`
 - [ ] Add optional props for the new sport's stat arrays
-- [ ] For multi-category sports: render category sections with `TypographyH4` headers, **hiding sections when no stats exist** (`stats && stats.length > 0`) to avoid empty-state noise
-- [ ] Ensure `basketballStats` prop is optional (with `?? []` fallback) — it's basketball-specific and shouldn't be required for other sports
-- [ ] Use `groupByTeam()` to group stats by team
+- [ ] Add a `case SportType.{SPORT}` to the sport `switch` and render with `teamTables(stats ?? [], CATEGORY)`
+- [ ] For multi-category sports: wrap each category in a `StatsSection`, **hiding sections when no stats exist** to avoid empty-state noise
 
 ### 13g. Game Detail Page — `src/app/[locale]/game/[id]/page.tsx`
 
@@ -293,7 +294,7 @@ This component gates which sports show stats. Read the current implementation to
 
 **Note:** Stats are static props, not managed by the live reducer. The existing `initialBasketballStats` prop feeds the basketball WebSocket live reducer — it will be `[]` for non-basketball games. No reducer changes needed.
 
-**Commit message:** `feat: add {sport} stats — types, table, form, actions, page wiring`
+**Commit message:** `feat: add {sport} stats — types, stats definition, form, actions, page wiring`
 
 ---
 
@@ -331,4 +332,4 @@ If the new sport uses a simple numeric score, most of the score infrastructure c
 Each sport gets its own server action file for stats (e.g., `{sport}-stats-actions.ts`), NOT added to the main `actions.ts`. This keeps files focused and avoids one massive file.
 
 **Multi-category stats:**
-Sports with multiple independent stat categories (like football's offensive/defensive/special teams) get one table + form per category. The orchestrator renders each category as a collapsible section with a heading, hiding empty sections. Each category has its own pair of server action functions (save single + bulk).
+Sports with multiple independent stat categories (like football's offensive/defensive/special teams) get one stats definition + form per category, all rendered by the shared `StatsTable`. The orchestrator renders each category under a `StatsSection` heading, hiding empty sections; each team's table inside it is collapsible. Each category has its own pair of server action functions (save single + bulk).

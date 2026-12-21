@@ -32,18 +32,6 @@ const eslintConfig = defineConfig([
       "@next/next/no-html-link-for-pages": "off",
     },
   },
-  // TanStack Table's `useReactTable()` is hardcoded in
-  // eslint-plugin-react-hooks as `knownIncompatible` — it returns functions
-  // that cannot be memoized, so React Compiler skips memoizing any component
-  // that calls it. There is no code-level fix; the rule flags a genuine,
-  // unresolvable library limitation. Suppress only in the stats-table files
-  // that legitimately use it.
-  {
-    files: ["src/components/game/*-stats-table.tsx"],
-    rules: {
-      "react-hooks/incompatible-library": "off",
-    },
-  },
 ]);
 
 export default eslintConfig;

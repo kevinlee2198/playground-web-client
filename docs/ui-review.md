@@ -71,6 +71,8 @@ A handful of concrete bugs on top.
 6. **Stats tables lack header semantics**: `TableHead` has no default `scope`
    (`src/components/ui/table.tsx:68`); player-name cells are `<td>` not `<th scope="row">`
    (e.g. `basketball-stats-table.tsx:253`). Affects all 10 stats tables + score tables.
+   **Done for the stats tables**: the ten tables are now one `stats-table.tsx` with
+   `<th scope="col">` headers and the person's cell as `<th scope="row">`. Score tables still open.
 7. **Duplicate `<h1>` per page**: navbar wordmark is `TypographyH1` on every page
    (`navbar.tsx:33`); profile/search render a second `<h1>` (`profile-header.tsx:85`,
    `editable-display-name.tsx:134`, `search/page.tsx:34`).
@@ -137,7 +139,10 @@ Other splits:
 - Skeleton drift: `game/[id]/loading.tsx:83-100` re-inlines the stats skeleton;
   `follow-requests-list.tsx:198-209` hand-rolls `animate-pulse`.
 - i18n leaks: basketball labels/messages, `"User"`/`"Edit"` across all 10 stats tables
-  (`basketball-stats-table.tsx:252,289`), `add-team-form.tsx:80,91`, chat concatenated strings
+  (`basketball-stats-table.tsx:252,289`; **done**: the shared `stats-table.tsx` translates the
+  user header and names each edit button "Edit stats for {name}"; still open in
+  `basketball-stats-form.tsx`: the hard-coded "Made"/"Attempted" labels (`:231,242,261,272,291,302`)
+  and the three "made cannot exceed attempted" errors (`:66,74,82`)), `add-team-form.tsx:80,91`, chat concatenated strings
   (`member-list-panel.tsx:127,155,277`, `reply-preview.tsx:24`, `message-button.tsx:32,35`),
   English `aria-label` in `recent-searches-list.tsx:59`.
 - `create-game-form`/`update-game-form` each inline ~90 duplicate lines of advanced-options
