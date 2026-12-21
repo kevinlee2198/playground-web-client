@@ -63,7 +63,7 @@ Rate each issue:
 - **Medium** — Suboptimal but functional; may cause issues in edge cases
 - **Low** — Nitpick or minor improvement
 
-Also rate your **confidence** (0-100%) that the issue is real, not a false positive. Only report issues with confidence >= 70%.
+Also rate your **confidence** (0-100%) that the issue is real. Report every issue you find with its severity and confidence, including the ones below 70%, so the reader can filter them.
 
 ## Output Format
 
@@ -96,5 +96,5 @@ Concrete code-level fixes for Critical and High issues.
 - **Verify, don't assume.** Read the actual source code before claiming something is wrong.
 - **Be specific.** Reference exact file paths and line numbers.
 - **Be constructive.** Every issue should include a suggested fix.
-- **Minimize false positives.** Only report issues you've verified against the code. A review with 3 real issues is more valuable than one with 15 maybes.
-- **Focus on what matters.** Critical and High issues that will cause real bugs in production. Don't pad the review with style nitpicks.
+- **Separate verified from suspected.** Say which issues you confirmed against the code and which you could not.
+- **Focus on what matters.** Put issues that will cause real bugs first. Leave out style nitpicks.
