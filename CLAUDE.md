@@ -24,7 +24,9 @@ the right default for the dev loop (~2.5 min vs ~7 min), so keep using it — ju
 call a chromium run "the full suite passed". Run the bare command once before marking a
 PR ready. Known engine-specific traps: Firefox ignores synthesized `mouse.wheel` for
 React `onWheel` handlers (use a focused `Home` keypress); WebKit gives a broken `<img>`
-a 0x0 box, so `toBeVisible()` fails where other engines render a placeholder.
+a 0x0 box, so `toBeVisible()` fails where other engines render a placeholder. Firefox can
+rest at a fractional maximum `scrollTop` while `scrollHeight` and `clientHeight` are whole
+numbers, so "scrolled to the end" means the difference is under 1px, not exactly 0.
 
 ### Unit Tests (Vitest)
 
