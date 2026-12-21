@@ -19,9 +19,9 @@ for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
 
     test("shows Played and Recorded by, with no time", async ({
       authenticatedPage,
-      msw,
+      next,
     }) => {
-      msw.use(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
+      next.onFetch(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
       await authenticatedPage.goto("/en/game/game-logged-1");
 
       await expect(
@@ -42,9 +42,9 @@ for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
 
 test("owner sees the matchup and No score recorded, with no Edit Score", async ({
   authenticatedPage,
-  msw,
+  next,
 }) => {
-  msw.use(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
+  next.onFetch(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
   await authenticatedPage.goto("/en/game/game-logged-1");
 
   await expect(
@@ -58,9 +58,9 @@ test("owner sees the matchup and No score recorded, with no Edit Score", async (
 
 test("a non-member sees No score recorded", async ({
   authenticatedPage,
-  msw,
+  next,
 }) => {
-  msw.use(
+  next.onFetch(
     withMeGuard(() => ({
       data: {
         game: mockLoggedGame({
@@ -80,11 +80,11 @@ test.describe("logged game page on a 320px-wide phone", () => {
 
   test("stacks Played over Recorded by and keeps long names inside the hero", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const username = "u".repeat(255);
     const longName = "Bartholomew".repeat(6);
-    msw.use(
+    next.onFetch(
       withMeGuard(() => ({
         data: {
           game: mockLoggedGame({

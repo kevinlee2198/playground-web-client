@@ -1,5 +1,5 @@
-import { http, HttpResponse } from "msw";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockEmptySearchResponse } from "../fixtures/mock-data/search";
 
 test.describe("Search Page", () => {
@@ -28,11 +28,9 @@ test.describe("Search Page", () => {
 
   test("empty results show no results message", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", () => HttpResponse.json(mockEmptySearchResponse())),
-    );
+    next.onFetch(answerGraphQL(() => mockEmptySearchResponse()));
     await unauthenticatedPage.goto("/en/search?q=nonexistent");
     await expect(unauthenticatedPage.getByText(/no users found/i)).toBeVisible();
   });

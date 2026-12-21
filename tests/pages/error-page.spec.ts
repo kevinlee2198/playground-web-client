@@ -1,15 +1,15 @@
-import { http, HttpResponse } from "msw";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 
 test.describe("Error page", () => {
   test("Try again fetches the page again once the backend recovers", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
     let backendDown = true;
-    msw.use(
-      http.post("*/graphql", () =>
-        backendDown ? new HttpResponse(null, { status: 503 }) : undefined,
+    next.onFetch(
+      answerGraphQL(() =>
+        backendDown ? new Response(null, { status: 503 }) : undefined,
       ),
     );
 

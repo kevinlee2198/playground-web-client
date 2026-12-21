@@ -1,8 +1,8 @@
-import { http, HttpResponse } from "msw";
 import type { Locator, Page, Request } from "@playwright/test";
-import type { MswFixture } from "next/experimental/testmode/playwright/msw";
+import type { NextFixture } from "next/experimental/testmode/playwright";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
@@ -28,7 +28,7 @@ function minutesAfter(isoDate: string, minutes: number): string {
 }
 
 function serveRoomWithOlderHistory(
-  msw: MswFixture,
+  next: NextFixture,
   {
     sendChatMessage,
     sendResponseGate,
@@ -64,7 +64,7 @@ function serveRoomWithOlderHistory(
   });
   const roomListEntry = mockChatRoomListNode({ id: "room-scroll-preserve" });
 
-  msw.use(
+  next.onFetch(
     mockChatConversationHandler({
       roomListEntry,
       room,
@@ -79,20 +79,15 @@ function serveRoomWithOlderHistory(
     }),
   );
 
-  // Next's msw fixture unshifts handlers, so this one runs before the
-  // factory above, then falls through to it by returning undefined.
   const olderPageGate = Promise.withResolvers<void>();
-  msw.use(
-    http.post("*/graphql", async ({ request }) => {
-      // clone(): the factory handler reads this same Request body next.
-      const body = (await request.clone().json()) as { query: string };
-      if (body.query.includes('before: "msg-0"')) {
+  next.onFetch(
+    answerGraphQL(async ({ query }) => {
+      if (query.includes('before: "msg-0"')) {
         await olderPageGate.promise;
       }
-      if (body.query.includes("sendChatMessage")) {
+      if (query.includes("sendChatMessage")) {
         await sendResponseGate;
       }
-      return undefined;
     }),
   );
   return olderPageGate;
@@ -252,18 +247,18 @@ test.describe("Chat Page", () => {
 
   test("authenticated: error state when rooms fail to load", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(chatRoomsError));
+    next.onFetch(withMeGuard(chatRoomsError));
     await authenticatedPage.goto("/en/chat");
     await expect(authenticatedPage).toHaveURL(/\/en\/chat/);
   });
 
   test("authenticated: empty state when no chat rooms", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(mockEmptyChatRoomsResponse));
+    next.onFetch(withMeGuard(mockEmptyChatRoomsResponse));
     await authenticatedPage.goto("/en/chat");
     await expect(authenticatedPage).toHaveURL(/\/en\/chat/);
     await expect(authenticatedPage.getByText("No conversations yet.")).toBeVisible();
@@ -271,7 +266,7 @@ test.describe("Chat Page", () => {
 
   test("day separators render at a day boundary and the send flow still works", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
     const nowUtc = new Date();
@@ -314,7 +309,7 @@ test.describe("Chat Page", () => {
       chatMessages: { edges: [{ node: todayMessage }] },
     });
 
-    msw.use(mockChatConversationHandler({ roomListEntry, room }));
+    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
 
     await authenticatedPage.goto("/en/chat?room=room-day-boundary");
 
@@ -351,7 +346,7 @@ test.describe("Chat Page", () => {
 
   test("a captioned media message can be sent and renders with its caption", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const room = mockChatRoomDetail({
       id: "room-media-caption",
@@ -359,9 +354,8 @@ test.describe("Chat Page", () => {
     });
     const roomListEntry = mockChatRoomListNode({ id: "room-media-caption" });
 
-    msw.use(mockChatConversationHandler({ roomListEntry, room }));
+    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
 
-    // The browser's PUT to the upload URL is outside MSW; intercept it here.
     let putCalled = false;
     let putMethod: string | undefined;
     let putContentType: string | undefined;
@@ -399,7 +393,7 @@ test.describe("Chat Page", () => {
 
   test("a confirm-time content rejection toasts, keeping the caption and attachment", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const room = mockChatRoomDetail({
       id: "room-media-rejected",
@@ -407,7 +401,7 @@ test.describe("Chat Page", () => {
     });
     const roomListEntry = mockChatRoomListNode({ id: "room-media-rejected" });
 
-    msw.use(
+    next.onFetch(
       mockChatConversationHandler({
         roomListEntry,
         room,
@@ -449,9 +443,9 @@ test.describe("Chat Page", () => {
 
   test("pressing Home to the top keeps the place when older history loads", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    const olderPageGate = serveRoomWithOlderHistory(msw);
+    const olderPageGate = serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await viewport.focus();
@@ -469,9 +463,9 @@ test.describe("Chat Page", () => {
 
   test("dragging the scrollbar to the top after the room opens keeps the place when older history loads", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    const olderPageGate = serveRoomWithOlderHistory(msw);
+    const olderPageGate = serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await expect(viewport).not.toHaveAttribute("data-autoscrolling");
@@ -488,9 +482,9 @@ test.describe("Chat Page", () => {
 
   test("pressing Home near the newest message stops following new messages", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     const firstSmoothScrollStep = 30;
@@ -511,9 +505,9 @@ test.describe("Chat Page", () => {
 
   test("turning the wheel toward the newest message keeps following new messages", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await viewport.evaluate((el) => {
@@ -526,9 +520,9 @@ test.describe("Chat Page", () => {
 
   test("turning the wheel sideways keeps following new messages", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await viewport.evaluate((el) => {
@@ -547,9 +541,9 @@ test.describe("Chat Page", () => {
   ]) {
     test(`pressing ${name} at the newest message keeps following new messages`, async ({
       authenticatedPage,
-      msw,
+      next,
     }) => {
-      serveRoomWithOlderHistory(msw);
+      serveRoomWithOlderHistory(next);
       const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
       await viewport.evaluate((el, pressed) => {
@@ -563,9 +557,9 @@ test.describe("Chat Page", () => {
 
   test("pressing Home right after the list follows a new message stops following", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     const firstSmoothScrollStep = 30;
@@ -584,9 +578,9 @@ test.describe("Chat Page", () => {
 
   test("pressing Home during an automatic scroll shows the scrollbar at once", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await pressHomeRightAfterTheNextAutomaticScroll(viewport, 30);
@@ -604,9 +598,9 @@ test.describe("Chat Page", () => {
 
   test("scrolling back down to the newest message resumes following", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 50);
@@ -622,9 +616,9 @@ test.describe("Chat Page", () => {
 
   test("following resumes when the newest message shrinks back to a reader who scrolled away", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await padNewestMessage(viewport, 400);
@@ -637,9 +631,9 @@ test.describe("Chat Page", () => {
 
   test("loading older history close to the newest message does not start following", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    const olderPageGate = serveRoomWithOlderHistory(msw);
+    const olderPageGate = serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     const hiddenHeight = 180;
@@ -671,14 +665,14 @@ test.describe("Chat Page", () => {
 
   test("a swipe toward the newest message after a swipe away resumes following", async ({
     authenticatedPage,
-    msw,
+    next,
     browserName,
   }) => {
     test.skip(
       browserName !== "chromium",
       "Only Chromium lets a desktop page construct TouchEvent",
     );
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await viewport.evaluate((el) => {
@@ -709,9 +703,9 @@ test.describe("Chat Page", () => {
   ]) {
     test(`sending a message ${where} brings the reader to it`, async ({
       authenticatedPage,
-      msw,
+      next,
     }) => {
-      serveRoomWithOlderHistory(msw);
+      serveRoomWithOlderHistory(next);
       const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
       await scrollUpWithTheWheel(viewport, scrolledUp);
@@ -725,9 +719,9 @@ test.describe("Chat Page", () => {
 
   test("someone else's message does not move a reader who scrolled up", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const chatEvents = await serveChatEvents(authenticatedPage);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
@@ -748,10 +742,10 @@ test.describe("Chat Page", () => {
 
   test("a send that is slow to answer does not pull back a reader who scrolled up meanwhile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const sendResponseGate = Promise.withResolvers<void>();
-    serveRoomWithOlderHistory(msw, { sendResponseGate: sendResponseGate.promise });
+    serveRoomWithOlderHistory(next, { sendResponseGate: sendResponseGate.promise });
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await typeAndSend(authenticatedPage, "A slow send");
@@ -768,10 +762,10 @@ test.describe("Chat Page", () => {
 
   test("the Send button's spinner is the same size as its send icon", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const sendResponseGate = Promise.withResolvers<void>();
-    serveRoomWithOlderHistory(msw, { sendResponseGate: sendResponseGate.promise });
+    serveRoomWithOlderHistory(next, { sendResponseGate: sendResponseGate.promise });
     await openRoomWithOlderHistory(authenticatedPage);
     const sendButton = authenticatedPage.getByRole("button", { name: "Send" });
     const glyphSize = (glyph: Locator) =>
@@ -792,9 +786,9 @@ test.describe("Chat Page", () => {
 
   test("a failed send brings the reader to the newest message without adding one", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw, { sendChatMessage: chatRoomsError() });
+    serveRoomWithOlderHistory(next, { sendChatMessage: chatRoomsError() });
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 1000);
@@ -808,9 +802,9 @@ test.describe("Chat Page", () => {
 
   test("sending a photo from far up brings the reader to it", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     await authenticatedPage.route("**/test-s3-put", (route) =>
       route.fulfill({ status: 200 }),
     );
@@ -856,9 +850,9 @@ test.describe("Chat Page", () => {
 
   test("the Jump to Latest button sits in the middle of the thread", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 1000);
@@ -876,9 +870,9 @@ test.describe("Chat Page", () => {
 
   test("the thread's scrollbar is in the theme's border colour on a clear track", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    serveRoomWithOlderHistory(msw);
+    serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await expect(viewport).not.toHaveAttribute("data-autoscrolling");
@@ -896,7 +890,7 @@ test.describe("Chat Page", () => {
 
   test("group room with no membership flags hides Leave and Add", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const room = mockChatRoomDetail({
       __typename: "GroupChatRoom",
@@ -910,7 +904,7 @@ test.describe("Chat Page", () => {
       name: "Managed Group",
     });
 
-    msw.use(mockChatConversationHandler({ roomListEntry, room }));
+    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
 
     await authenticatedPage.goto("/en/chat?room=room-managed");
     await authenticatedPage.getByRole("button", { name: "Members" }).click();
@@ -928,7 +922,7 @@ test.describe("Chat Page", () => {
 
   test("DM with sendMessage false shows the disabled banner", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const room = mockChatRoomDetail({
       id: "room-dm-disabled",
@@ -943,7 +937,7 @@ test.describe("Chat Page", () => {
     });
     const roomListEntry = mockChatRoomListNode({ id: "room-dm-disabled" });
 
-    msw.use(mockChatConversationHandler({ roomListEntry, room }));
+    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
 
     await authenticatedPage.goto("/en/chat?room=room-dm-disabled");
 
@@ -959,7 +953,7 @@ test.describe("Chat Page", () => {
 
   test("group room with sendMessage false shows the disabled message", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const room = mockChatRoomDetail({
       __typename: "GroupChatRoom",
@@ -980,7 +974,7 @@ test.describe("Chat Page", () => {
       name: "Muted Group",
     });
 
-    msw.use(mockChatConversationHandler({ roomListEntry, room }));
+    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
 
     await authenticatedPage.goto("/en/chat?room=room-group-disabled");
 
@@ -996,7 +990,7 @@ test.describe("Chat Page", () => {
 
   test("the members panel shows the picked room when the previous room answers last", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const slowRoomEntry = mockChatRoomListNode({
       __typename: "GroupChatRoom",
@@ -1034,16 +1028,15 @@ test.describe("Chat Page", () => {
     const firstSlowRoomLoadGate = Promise.withResolvers<void>();
     let slowRoomLoads = 0;
 
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const { query } = (await request.json()) as { query: string };
+    next.onFetch(
+      answerGraphQL(async ({ query }) => {
         if (/\bme\s*\{/.test(query)) {
-          return HttpResponse.json(mockMeResponse());
+          return mockMeResponse();
         }
         if (/\bchatRooms\b/.test(query)) {
-          return HttpResponse.json({
+          return {
             data: { chatRooms: buildConnection([slowRoomEntry, fastRoomEntry]) },
-          });
+          };
         }
         if (/\bchatRoom\b/.test(query)) {
           const isSlow = query.includes('"room-slow"');
@@ -1051,9 +1044,9 @@ test.describe("Chat Page", () => {
             firstSlowRoomLoadArrived.resolve();
             await firstSlowRoomLoadGate.promise;
           }
-          return HttpResponse.json({ data: { chatRoom: isSlow ? slowRoom : fastRoom } });
+          return { data: { chatRoom: isSlow ? slowRoom : fastRoom } };
         }
-        return HttpResponse.json({ data: {} });
+        return { data: {} };
       }),
     );
 
@@ -1082,7 +1075,7 @@ test.describe("Chat Page", () => {
 
   test("owner sees Leave after transferring ownership", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     let transferred = false;
     const roomListEntry = mockChatRoomListNode({
@@ -1108,32 +1101,31 @@ test.describe("Chat Page", () => {
           : groupMembers("OWNER", "ADMIN"),
       });
 
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const { query } = (await request.json()) as { query: string };
+    next.onFetch(
+      answerGraphQL(({ query }) => {
         if (/\bme\s*\{/.test(query)) {
-          return HttpResponse.json(mockMeResponse());
+          return mockMeResponse();
         }
         if (query.includes("updateChatRoomMemberRole")) {
           transferred = true;
-          return HttpResponse.json({
+          return {
             data: {
               updateChatRoomMemberRole: {
                 __typename: "UpdateChatRoomMemberRoleResponse",
                 member: { id: "member-2", role: "OWNER" },
               },
             },
-          });
+          };
         }
         if (/\bchatRooms\b/.test(query)) {
-          return HttpResponse.json({
+          return {
             data: { chatRooms: buildConnection([roomListEntry]) },
-          });
+          };
         }
         if (/\bchatRoom\b/.test(query)) {
-          return HttpResponse.json({ data: { chatRoom: groupRoom() } });
+          return { data: { chatRoom: groupRoom() } };
         }
-        return HttpResponse.json({ data: {} });
+        return { data: {} };
       }),
     );
 
