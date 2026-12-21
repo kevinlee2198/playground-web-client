@@ -1,17 +1,13 @@
-import { http, HttpResponse } from "msw";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 
 test.describe("Settings: Privacy & Blocked Users", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", () =>
-        HttpResponse.json({ data: { me: null } }),
-      ),
-    );
+    next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
     await unauthenticatedPage.goto("/en/settings/privacy");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });
@@ -48,9 +44,9 @@ test.describe("Settings: Privacy & Blocked Users", () => {
 
   test.skip("authenticated: blocked users list renders with unblock buttons", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(mockBlockedUsersResponse));
+    next.onFetch(withMeGuard(mockBlockedUsersResponse));
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByText("Blocked User")).toBeVisible();
     await expect(

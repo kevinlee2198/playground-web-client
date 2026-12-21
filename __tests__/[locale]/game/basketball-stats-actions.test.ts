@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 import type { SaveBasketballStatsInput, SaveBasketballStatsData } from "@/lib/types/stats/basketball";
 
@@ -115,8 +115,6 @@ function makeStatsBulkFields(ids: string[]) {
 }
 
 describe("saveBasketballStats", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with statsId on a successful mutation", async () => {
     mockMutateSuccess("saveBasketballStats", "SaveBasketballStatsResponse", makeStatsFields("abc-123"));
 
@@ -220,8 +218,6 @@ describe("saveBasketballStats", () => {
 });
 
 describe("saveBasketballStatsBulk", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with statsIds on a successful batch mutation", async () => {
     mockMutateSuccess("saveBasketballStatsBulk", "SaveBasketballStatsBulkResponse", makeStatsBulkFields(["id-1", "id-2"]));
 

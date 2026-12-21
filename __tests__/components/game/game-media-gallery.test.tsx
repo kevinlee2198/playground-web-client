@@ -113,8 +113,6 @@ describe("GameMediaGallery request-time upload errors", () => {
     retryAfterSeconds: null,
   };
 
-  beforeEach(() => vi.clearAllMocks());
-
   it("passes the request's uploadHeaders to uploadToS3", async () => {
     const uploadHeaders = [
       { name: "content-type", value: "image/jpeg" },
@@ -204,7 +202,6 @@ describe("GameMediaGallery confirm-time rejection", () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.mocked(requestGameMediaUpload).mockResolvedValueOnce(uploadReady);
     vi.mocked(uploadToS3).mockResolvedValueOnce({ success: true });
   });
@@ -219,7 +216,7 @@ describe("GameMediaGallery confirm-time rejection", () => {
       expect(toast.add).toHaveBeenCalledWith({ title: "errors.contentMismatch", type: "error" }),
     );
     expect(mockT).toHaveBeenCalledWith("errors.contentMismatch", { filename: "photo.jpg" });
-    expect(await screen.findByRole("button", { name: "Dismiss" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: "dismissUpload" })).toBeDefined();
   });
 
   it("keeps saveFailed for other confirm failures", async () => {
@@ -228,6 +225,6 @@ describe("GameMediaGallery confirm-time rejection", () => {
     await waitFor(() =>
       expect(toast.add).toHaveBeenCalledWith({ title: "errors.saveFailed", type: "error" }),
     );
-    expect(await screen.findByRole("button", { name: "Dismiss" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: "dismissUpload" })).toBeDefined();
   });
 });

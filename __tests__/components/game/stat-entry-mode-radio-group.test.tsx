@@ -63,6 +63,19 @@ describe("StatEntryModeRadioGroup", () => {
     expect(screen.getByText("Who can enter stats?")).toBeInTheDocument();
   });
 
+  it("names the radio group by its legend", () => {
+    render(
+      <StatEntryModeRadioGroup
+        value={StatEntryMode.OPEN}
+        onChange={vi.fn()}
+        onBlur={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole("radiogroup", { name: "Who can enter stats?" }),
+    ).toBeInTheDocument();
+  });
+
   it("calls onChange when an option is clicked", () => {
     const onChange = vi.fn();
     render(
@@ -104,5 +117,19 @@ describe("StatEntryModeRadioGroup", () => {
     for (const radio of radios) {
       expect(radio).toHaveAttribute("aria-disabled", "true");
     }
+  });
+
+  it("names each radio by its title and describes it by its description", () => {
+    render(
+      <StatEntryModeRadioGroup
+        value={StatEntryMode.OPEN}
+        onChange={vi.fn()}
+        onBlur={vi.fn()}
+      />,
+    );
+    const selfReportRadio = screen.getByRole("radio", { name: "Self-report" });
+    expect(selfReportRadio).toHaveAccessibleDescription(
+      "Users can only enter their own stats",
+    );
   });
 });

@@ -3,10 +3,10 @@
 import { loadFeedGames } from "@/app/[locale]/feed/actions";
 import { GameCard } from "@/components/game/game-card";
 import { PullToRefresh } from "@/components/playground/pull-to-refresh";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import type { FeedGameNode } from "@/lib/types/feed";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
@@ -23,6 +23,7 @@ export function ActivityFeed({
   const [edges, setEdges] = useState(initialEdges);
   const [pageInfo, setPageInfo] = useState(initialPageInfo);
   const [isPending, startTransition] = useTransition();
+  const [, startRefreshTransition] = useTransition();
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const [hasError, setHasError] = useState(false);
@@ -55,7 +56,7 @@ export function ActivityFeed({
 
   const refresh = useCallback((): Promise<void> => {
     return new Promise((resolve) => {
-      startTransition(async () => {
+      startRefreshTransition(async () => {
         try {
           const result = await loadFeedGames(10);
           if (result?.edges && result?.pageInfo) {
@@ -101,9 +102,11 @@ export function ActivityFeed({
         ref={loadMoreRef}
         className="mt-8 flex h-10 items-center justify-center"
       >
-        {isPending && (
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        )}
+        <LoadingStatus
+          loading={isPending}
+          label={t("game.loadingMore")}
+          size="lg"
+        />
         {!pageInfo.hasNextPage && edges.length > 0 && (
           <TypographyMuted>{t("feed.endOfFeed")}</TypographyMuted>
         )}

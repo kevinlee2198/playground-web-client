@@ -1,9 +1,10 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { Loader2, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface LocationIndicatorProps {
@@ -24,10 +25,7 @@ export function LocationIndicator({
   if (isDetecting) {
     return (
       <div className="flex items-center gap-2 min-w-0">
-        <Loader2
-          className="size-3.5 shrink-0 motion-safe:animate-spin"
-          aria-hidden="true"
-        />
+        <Spinner className="size-3.5 shrink-0" />
         <TypographyMuted className="min-w-0 truncate">
           {t("game.discover.detectingLocation")}
         </TypographyMuted>

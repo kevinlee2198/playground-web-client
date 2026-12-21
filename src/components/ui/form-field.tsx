@@ -27,7 +27,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { AnyFieldApi } from "@tanstack/form-core";
+import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
 import { useFormatter } from "next-intl";
 import type { ReactNode } from "react";
@@ -300,6 +300,7 @@ export function FormSwitchField({
 interface FormDateTimeFieldProps {
   field: AnyFieldApi;
   label: string;
+  timeLabel: string;
   required?: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -308,6 +309,7 @@ interface FormDateTimeFieldProps {
 export function FormDateTimeField({
   field,
   label,
+  timeLabel,
   required,
   disabled,
   placeholder,
@@ -327,7 +329,7 @@ export function FormDateTimeField({
           : undefined
       }
     >
-      <FieldLabel htmlFor={field.name}>
+      <FieldLabel id={`${field.name}-label`} htmlFor={field.name}>
         {label}
         {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
       </FieldLabel>
@@ -335,6 +337,8 @@ export function FormDateTimeField({
         <PopoverTrigger
           render={
             <Button
+              id={field.name}
+              aria-labelledby={`${field.name}-label ${field.name}-value`}
               variant="outline"
               disabled={disabled}
               className={cn(
@@ -345,15 +349,17 @@ export function FormDateTimeField({
           }
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
-          {value
-            ? format.dateTime(value, {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              })
-            : placeholder}
+          <span id={`${field.name}-value`}>
+            {value
+              ? format.dateTime(value, {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : placeholder}
+          </span>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
@@ -370,9 +376,11 @@ export function FormDateTimeField({
           <div className="border-t p-3">
             <Input
               type="time"
+              aria-label={timeLabel}
               disabled={disabled}
               value={timeValue}
               onChange={(e) => {
+                if (!e.target.value) return;
                 const [hours, minutes] = e.target.value.split(":").map(Number);
                 const updated = new Date(value ?? new Date());
                 updated.setHours(hours, minutes);

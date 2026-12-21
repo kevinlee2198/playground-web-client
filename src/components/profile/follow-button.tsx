@@ -6,8 +6,8 @@ import {
 } from "@/app/[locale]/user/[username]/actions";
 import { cancelFollowRequest } from "@/components/profile/follow-request-actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { FollowStateChange } from "@/lib/types/follow";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -180,9 +180,7 @@ export function FollowButton({
         onMouseLeave={() => setIsHovered(false)}
         className="min-w-[6rem]"
       >
-        {isPending ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : null}
+        {isPending ? <Spinner data-icon="inline-start" /> : null}
         {getButtonText()}
       </Button>
     </>

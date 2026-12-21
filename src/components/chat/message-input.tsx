@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { TypographyMuted } from "@/components/ui/typography";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
@@ -10,7 +11,7 @@ import {
   isImageMimeType,
   validateFile,
 } from "@/lib/upload-validation";
-import { Loader2, SendHorizontal } from "lucide-react";
+import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatAttachmentMenu } from "./chat-attachment-menu";
@@ -186,11 +187,7 @@ export function MessageInput({
           className="h-[60px] w-[60px] shrink-0"
           aria-label={t("send")}
         >
-          {isSending ? (
-            <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-          ) : (
-            <SendHorizontal className="h-5 w-5" />
-          )}
+          {isSending ? <Spinner /> : <SendHorizontal />}
         </Button>
       </div>
 

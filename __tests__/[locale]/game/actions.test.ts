@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { validateOperation } from "../../helpers/schema-contract";
 import { gameRecordingFields } from "@/lib/graphql-fragments";
@@ -89,8 +89,6 @@ function getMutationInput(key: string): Record<string, unknown> {
 }
 
 describe("createGame", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with gameId on basketball game creation", async () => {
     mockMutateSuccess("createGame", "CreateGameResponse", {
       game: { id: 42, sportType: "BASKETBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-01-01" },
@@ -219,8 +217,6 @@ describe("createGame", () => {
 });
 
 describe("updateGame", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with gameId on update", async () => {
     mockMutateSuccess("updateGame", "UpdateGameResponse", {
       game: { id: 7, startDate: "2025-02-01", metadata: {} },
@@ -301,8 +297,6 @@ describe("updateGame", () => {
 });
 
 describe("deleteGame", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on deletion", async () => {
     mockMutateSuccess("deleteGame", "DeleteGameResponse", { id: 99 });
 
@@ -349,8 +343,6 @@ describe("deleteGame", () => {
 });
 
 describe("startGame", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with gameId", async () => {
     mockMutateSuccess("startGame", "StartGameResponse", {
       game: { id: 11, gameStatus: "IN_PROGRESS", startDate: "2025-01-10" },
@@ -423,8 +415,6 @@ describe("startGame", () => {
 });
 
 describe("endGame", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with gameId", async () => {
     mockMutateSuccess("endGame", "EndGameResponse", {
       game: { id: 20, gameStatus: "COMPLETE", endDate: "2025-01-10" },
@@ -487,8 +477,6 @@ describe("endGame", () => {
 describe("loadMoreGames", () => {
   const defaultSort = { field: GameSortField.START_DATE, direction: SortDirection.DESC };
   const emptyConnection = { edges: [], pageInfo: { hasNextPage: false, endCursor: null } };
-
-  beforeEach(() => vi.clearAllMocks());
 
   function mockQuerySuccess(data: Record<string, unknown>) {
     mockAuthQuery.mockResolvedValueOnce({ data });
@@ -719,8 +707,6 @@ describe("loadMoreGames", () => {
 });
 
 describe("loadGameMembers", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockEdges = [
     {
       cursor: "c1",
@@ -775,8 +761,6 @@ describe("loadGameMembers", () => {
 });
 
 describe("addGameEditor", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockMember = {
     id: "m1",
     user: { id: 10, firstName: "Bob", lastName: "Jones", username: "bob" },
@@ -841,8 +825,6 @@ describe("addGameEditor", () => {
 });
 
 describe("removeGameEditor", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on removal", async () => {
     mockMutateSuccess("removeGameEditor", "RemoveGameEditorResponse", { id: "m1" });
 
@@ -889,8 +871,6 @@ describe("removeGameEditor", () => {
 });
 
 describe("transferGameOwnership", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockMember = {
     id: "m2",
     user: { id: 20, firstName: "Carol", lastName: "White", username: "carol" },
@@ -955,8 +935,6 @@ describe("transferGameOwnership", () => {
 });
 
 describe("loadGameMedia", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockMedia = {
     edges: [
       {

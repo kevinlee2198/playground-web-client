@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
 
 interface RemovePictureDialogProps {
@@ -40,9 +40,7 @@ export function RemovePictureDialog({
             {t("cancel")}
           </AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isRemoving}>
-            {isRemoving && (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
-            )}
+            {isRemoving && <Spinner data-icon="inline-start" />}
             {t("confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -1,6 +1,8 @@
 import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockUserResponse } from "../fixtures/mock-data/user";
 import {
+  mockFollowRequest,
   mockFollowRequestSentResponse,
   mockFollowUserResponse,
   mockFollowRequestsResponse,
@@ -13,9 +15,9 @@ test.describe("Follow Requests", () => {
 
   test("[CRITICAL] follow button shows Requested for private profile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           profileVisibility: "PRIVATE",
@@ -34,9 +36,9 @@ test.describe("Follow Requests", () => {
 
   test("follow button transitions to Requested when following private profile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           profileVisibility: "PRIVATE",
@@ -58,9 +60,9 @@ test.describe("Follow Requests", () => {
 
   test("follow button transitions to Following for public profile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           viewerFollowsUser: false,
@@ -81,9 +83,9 @@ test.describe("Follow Requests", () => {
 
   test("cancel follow request returns to Follow state", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           viewerFollowsUser: false,
@@ -104,9 +106,9 @@ test.describe("Follow Requests", () => {
 
   test("[CRITICAL] private profile with pending request shows lock", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() => mockUserResponse({
         profileVisibility: "PRIVATE",
         viewerFollowsUser: false,
@@ -121,9 +123,9 @@ test.describe("Follow Requests", () => {
 
   test("[CRITICAL] settings privacy page shows follow requests section", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() => mockFollowRequestsResponse()),
     );
 
@@ -143,9 +145,9 @@ test.describe("Follow Requests", () => {
 
   test("settings: approve removes request from list", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         followRequests: mockFollowRequestsResponse(),
         approveFollowRequest: mockApproveFollowRequestResponse(),
@@ -162,9 +164,9 @@ test.describe("Follow Requests", () => {
 
   test("settings: decline removes request from list", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         followRequests: mockFollowRequestsResponse(),
         declineFollowRequest: mockDeclineFollowRequestResponse(),
@@ -177,5 +179,53 @@ test.describe("Follow Requests", () => {
     await authenticatedPage.getByRole("button", { name: /decline/i }).first().click();
 
     await expect(authenticatedPage.getByText("Requester User")).not.toBeVisible({ timeout: 10000 });
+  });
+
+  test.describe("on a screen taller than the list", () => {
+    test.use({ viewport: { width: 1280, height: 3000 } });
+
+    test("settings: loads every page without scrolling, each page once", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const askedAfter: (string | null)[] = [];
+      next.onFetch(
+        answerGraphQL(({ query }) => {
+          if (!/\bfollowRequests\s*\(/.test(query)) return undefined;
+          const after = /after:\s*"([^"]+)"/.exec(query)?.[1] ?? null;
+          askedAfter.push(after);
+          const page = after ? Number(after.slice("page-".length)) + 1 : 0;
+          const isLast = page === 2;
+          return {
+            data: {
+              followRequests: {
+                edges: [
+                  {
+                    cursor: `request-${page}`,
+                    node: mockFollowRequest({
+                      id: `follow-req-${page}`,
+                      requester: {
+                        id: `requester-${page}`,
+                        username: `requester${page}`,
+                        displayName: `Requester ${page}`,
+                        profilePicture: null,
+                      },
+                    }),
+                  },
+                ],
+                pageInfo: { hasNextPage: !isLast, endCursor: isLast ? null : `page-${page}` },
+              },
+            },
+          };
+        }),
+      );
+
+      await authenticatedPage.goto("/en/settings/privacy");
+
+      await expect(authenticatedPage.getByText("Requester 2")).toBeVisible({ timeout: 10000 });
+      await expect(authenticatedPage.getByText("Requester 0")).toBeVisible();
+      await expect(authenticatedPage.getByText("Requester 1")).toBeVisible();
+      expect(askedAfter).toEqual([null, "page-0", "page-1"]);
+    });
   });
 });

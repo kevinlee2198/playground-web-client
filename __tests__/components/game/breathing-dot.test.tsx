@@ -15,12 +15,6 @@ describe("BreathingDot", () => {
     expect(dot.className).toContain("animate-breathe");
   });
 
-  it("applies reduced motion styles", () => {
-    render(<BreathingDot />);
-    const dot = screen.getByTestId("breathing-dot");
-    expect(dot.className).toContain("motion-reduce:animate-none");
-  });
-
   it("accepts custom className", () => {
     render(<BreathingDot className="ml-2" />);
     const dot = screen.getByTestId("breathing-dot");

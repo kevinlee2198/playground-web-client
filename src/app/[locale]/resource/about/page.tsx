@@ -93,15 +93,15 @@ export default async function AboutPage() {
                 key={key}
                 className={cn("border-t-4", accent, rotation)}
               >
-                <CardContent className="flex flex-col items-center text-center">
-                  <div className="mb-3 flex size-16 items-center justify-center rounded-full bg-muted">
+                <CardContent className="items-center text-center">
+                  <div className="flex size-16 items-center justify-center rounded-full bg-muted">
                     <User className="size-8 text-muted-foreground" aria-hidden="true" />
                   </div>
-                  <TypographyH3 className="text-xl">{t(`team.${key}.name`)}</TypographyH3>
-                  <TypographyMuted>{t(`team.${key}.role`)}</TypographyMuted>
-                  <TypographyP className="mt-2">
-                    {t(`team.${key}.bio`)}
-                  </TypographyP>
+                  <div>
+                    <TypographyH3 className="text-xl">{t(`team.${key}.name`)}</TypographyH3>
+                    <TypographyMuted>{t(`team.${key}.role`)}</TypographyMuted>
+                  </div>
+                  <TypographyP>{t(`team.${key}.bio`)}</TypographyP>
                 </CardContent>
               </Card>
             ))}

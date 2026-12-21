@@ -16,7 +16,7 @@ npx playwright test --project=chromium tests/pages/about.spec.ts   # Run a singl
 **Important**: Always capture test output to a file (e.g., `2>&1 | tee /tmp/pw-results.txt`), then read the file for analysis. Never re-run tests just to grep for a different part of the output — tests are expensive.
 
 **`--project=chromium` is a deliberate subset, not the whole suite.** CI runs bare
-`npx playwright test`, which is **348 tests across chromium + firefox + webkit** — the
+`npx playwright test`, which is **546 tests across chromium + firefox + webkit** — the
 config's `projects: [chromium]` customizes the chromium project rather than restricting
 the set, because `defineConfig` from `next/experimental/testmode/playwright` merges
 Next's own 3-project default and Playwright merges projects *by name*. Chromium-only is
@@ -24,7 +24,9 @@ the right default for the dev loop (~2.5 min vs ~7 min), so keep using it — ju
 call a chromium run "the full suite passed". Run the bare command once before marking a
 PR ready. Known engine-specific traps: Firefox ignores synthesized `mouse.wheel` for
 React `onWheel` handlers (use a focused `Home` keypress); WebKit gives a broken `<img>`
-a 0x0 box, so `toBeVisible()` fails where other engines render a placeholder.
+a 0x0 box, so `toBeVisible()` fails where other engines render a placeholder. Firefox can
+rest at a fractional maximum `scrollTop` while `scrollHeight` and `clientHeight` are whole
+numbers, so "scrolled to the end" means the difference is under 1px, not exactly 0.
 
 ### Unit Tests (Vitest)
 
@@ -32,16 +34,19 @@ Tests use Vitest with `@testing-library/react` and jsdom. Avoid installing addit
 
 ### Integration Tests (Playwright)
 
-End-to-end tests use Playwright with Next.js experimental `testProxy` mode (`next/experimental/testmode/playwright/msw`). No real backend needed — MSW intercepts server-side `fetch()` calls via a proxy.
+End-to-end tests use Playwright with Next.js experimental `testProxy` mode (`next/experimental/testmode/playwright`). No real backend needed — handlers registered with the `next` fixture's `next.onFetch()` answer the server-side `fetch()` calls via a proxy. There is no mocking library (MSW was removed).
 
 - **Config**: `playwright.config.ts` — imports `defineConfig` from `next/experimental/testmode/playwright`
 - **Test files**: `tests/**/*.spec.ts`
-- **Fixtures**: `tests/fixtures/` — auth cookie forging, MSW GraphQL handlers, mock data factories
+- **Fixtures**: `tests/fixtures/` — auth cookie forging, the default backend answers, mock data factories
 - **Auth mocking**: Forges real Better Auth JWE cookies so server components authenticate correctly
-- **MSW handlers**: `tests/fixtures/graphql-handlers.ts` routes GraphQL operations by field name to mock responses
-- **`withMeGuard()`**: Helper for per-test MSW overrides that preserve the `me` query routing
+- **Default answers**: `tests/fixtures/graphql-handlers.ts` routes GraphQL operations by field name to mock responses and lets every other request through. `tests/fixtures/test-fixtures.ts` registers it for every test automatically
+- **`answerGraphQL()`** (`tests/fixtures/graphql-mock.ts`): the only place that reads a GraphQL request. It turns a resolver `({ field, query, variables, headers }) => body | Response | undefined` into a `next.onFetch` handler; a resolver that throws answers with a 500. Never parse `request.json()` or match the `/graphql` URL in a spec
+- **Per-test overrides**: `next.onFetch(answerGraphQL(...))` in the test or a `beforeEach`. Handlers are tried newest first; one that returns `undefined` lets the earlier ones (and finally the defaults) answer
+- **`withMeGuard()` / `withMeGuardMap()`**: build an override that still answers the `me` query, e.g. `next.onFetch(withMeGuard(() => response))`
+- **`"continue"`**: a handler may return `"continue"` to let the real request through (the defaults do this for everything that is not GraphQL). It fails for a server-side request with a body, such as a POST: Next's test mode has already read the body and cannot send it again. Forward such a request with `fetch(request)` from the handler instead (see `tests/navigation/auth.spec.ts`)
 
-**How testProxy works**: When a test runs, the Playwright fixture injects `Next-Test-Proxy-Port` headers into browser requests. Next.js sees these headers and routes its server-side fetches through a proxy where MSW intercepts them.
+**How testProxy works**: When a test runs, the Playwright fixture injects `Next-Test-Proxy-Port` headers into browser requests. Next.js sees these headers and routes its server-side fetches through a proxy where the test's `next.onFetch` handlers answer them. The same handlers also answer the browser's cross-origin `fetch()` calls (for example a client-side GraphQL request); navigations, same-origin requests and other resource types go straight through.
 
 **Critical limitation**: The proxy only intercepts fetches for requests with the test header. Playwright's `webServer.url` health check does NOT go through the proxy. If the health check URL hits a page that makes server-side fetches to an unavailable backend, it returns 500 and Playwright times out (it requires 2xx/3xx/400-403). The `webServer.url` must point to an endpoint that responds without a backend (e.g., `/api/health`).
 

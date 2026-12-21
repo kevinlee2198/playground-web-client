@@ -1,4 +1,3 @@
-import { http } from "msw";
 import type { Page } from "@playwright/test";
 import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
 import { KEYCLOAK_STUB_PORT } from "../fixtures/keycloak-stub";
@@ -16,9 +15,11 @@ async function signIn(page: Page) {
 }
 
 test.describe("Signing in and out with Keycloak", () => {
-  test.beforeEach(({ msw }) => {
-    // Not passthrough(): Next's test proxy then re-sends a POST body it has already read.
-    msw.use(http.all(`http://localhost:${KEYCLOAK_STUB_PORT}/*`, ({ request }) => fetch(request)));
+  test.beforeEach(({ next }) => {
+    // Not "continue": Next's test proxy then re-sends a POST body it has already read.
+    next.onFetch((request) =>
+      request.url.startsWith(`http://localhost:${KEYCLOAK_STUB_PORT}/`) ? fetch(request) : undefined,
+    );
   });
 
   test("[CRITICAL] signing in comes back through /api/auth/callback/keycloak to the same page", async ({

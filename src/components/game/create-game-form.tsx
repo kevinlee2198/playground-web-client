@@ -27,7 +27,7 @@ import { useRouter } from "@/i18n/navigation";
 import { GameVisibility, getFormats, PickleballScoringType, SportFormat, SportType, StatEntryMode } from "@/lib/constants";
 import type { CreateGameInput } from "@/lib/types/game";
 import type { LocationValue } from "@/lib/types/location";
-import { useForm, useStore } from "@tanstack/react-form";
+import { useForm, useSelector } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -211,7 +211,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
     },
   });
 
-  const selectedSportType = useStore(form.store, (s) => s.values.sportType);
+  const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
 
   const availableFormats =
     selectedSportType && selectedSportType in SportType
@@ -272,6 +272,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
           <FormDateTimeField
             field={field}
             label={t("game.form.startDate")}
+            timeLabel={t("game.form.startTime")}
             required
             disabled={isPending}
             placeholder={t("game.form.selectDate")}

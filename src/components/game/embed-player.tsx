@@ -38,7 +38,7 @@ export function EmbedPlayer({
         <iframe
           src={embedUrl}
           title={title ?? `${source} video`}
-          className="h-full w-full transition-opacity motion-safe:duration-300"
+          className="h-full w-full transition-opacity duration-300"
           sandbox="allow-scripts allow-same-origin allow-popups"
           allow="autoplay; encrypted-media; fullscreen"
           allowFullScreen
@@ -68,7 +68,7 @@ export function EmbedPlayer({
             onClick={() => setIsPlaying(true)}
             aria-label={t("playVideo", { title: title ?? source })}
             aria-describedby={showDisclosure ? disclosureId : undefined}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-black/60 text-white transition-opacity motion-safe:duration-300 hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-black/60 text-white transition-opacity duration-300 hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <Play className="h-7 w-7 fill-white" />
           </button>

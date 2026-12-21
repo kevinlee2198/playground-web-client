@@ -1,5 +1,6 @@
+import type { Page } from "@playwright/test";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { http, HttpResponse } from "msw";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import {
   mockGame,
   mockGameDetailResponse,
@@ -8,18 +9,15 @@ import {
   mockParticipant,
 } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { extractOperationField } from "../fixtures/graphql-handlers";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 
 test.describe("Game Detail Page", () => {
   test("[CRITICAL] unauthenticated: redirects to / for non-public game", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", () =>
-        HttpResponse.json(mockGameDetailResponse({ visibility: "PRIVATE" })),
-      ),
+    next.onFetch(
+      answerGraphQL(() => mockGameDetailResponse({ visibility: "PRIVATE" })),
     );
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
@@ -36,9 +34,9 @@ test.describe("Game Detail Page", () => {
 
   test("[CRITICAL] authenticated: game not found shows error", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(mockGameNotFoundResponse));
+    next.onFetch(withMeGuard(mockGameNotFoundResponse));
     await authenticatedPage.goto("/en/game/nonexistent");
     await expect(
       authenticatedPage.getByText(/page not found/i),
@@ -65,9 +63,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: completed basketball game renders with Final status", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() => mockGameDetailResponse({ gameStatus: "COMPLETE" })),
     );
     await authenticatedPage.goto("/en/game/game-1");
@@ -78,9 +76,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: completed game with finalized results shows badge", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "FINALIZED",
@@ -101,9 +99,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: owner sees finalize option for completed game", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "COMPLETE",
@@ -121,9 +119,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: owner sees unfinalize option for finalized game", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "FINALIZED",
@@ -141,9 +139,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: finalize option hidden for scheduled game", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "SCHEDULED",
@@ -160,9 +158,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: editor sees finalize option for completed game", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "COMPLETE",
@@ -180,9 +178,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: edit dialog shows stat entry mode radio group", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           viewerGameRole: "OWNER",
@@ -207,11 +205,48 @@ test.describe("Game Detail Page", () => {
     ).toBeVisible();
   });
 
+  test.describe("edit dialog while saving", () => {
+    test.use({ viewport: { width: 1280, height: 1400 } });
+
+    test("authenticated: dims each stat entry card as a whole", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const release = Promise.withResolvers<void>();
+      next.onFetch(
+        answerGraphQL(async ({ field }) => {
+          if (field === "me") return mockMeResponse();
+          if (field === "updateGame") {
+            await release.promise;
+            return { data: null, errors: [{ message: "held" }] };
+          }
+          return mockGameDetailResponse({ viewerGameRole: "OWNER", statEntryMode: "OPEN" });
+        }),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+      await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
+      const dialog = authenticatedPage.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Save" }).click();
+
+      const radio = authenticatedPage.getByRole("radio", { name: "Self-report" });
+      await expect(radio).toHaveAttribute("aria-disabled", "true");
+      const card = dialog.locator("label").filter({ has: radio });
+      await expect.soft(radio).toHaveCSS("opacity", "0.5");
+      await expect.soft(card.getByText("Self-report", { exact: true })).toHaveCSS("opacity", "0.5");
+      await expect
+        .soft(card.getByText("Users can only enter their own stats"))
+        .toHaveCSS("opacity", "0.5");
+      await expect.soft(card).toHaveCSS("cursor", "not-allowed");
+      release.resolve();
+    });
+  });
+
   test("authenticated: admin without a GameRole sees Start", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           viewerGameRole: null,
@@ -227,9 +262,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: owner role without flags sees no actions", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           viewerGameRole: "OWNER",
@@ -251,16 +286,14 @@ test.describe("Game Detail Page", () => {
 
   test("unauthenticated: public game shows no management controls", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", () =>
-        HttpResponse.json(
-          mockGameDetailResponse({
-            viewerGameRole: null,
-            viewerCan: mockGameViewerCan(),
-          }),
-        ),
+    next.onFetch(
+      answerGraphQL(() =>
+        mockGameDetailResponse({
+          viewerGameRole: null,
+          viewerCan: mockGameViewerCan(),
+        }),
       ),
     );
     await unauthenticatedPage.goto("/en/game/game-1");
@@ -277,9 +310,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: PUBLIC team game non-manager sees no Add Team", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           visibility: "PUBLIC",
@@ -299,9 +332,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: singles side with no participant shows as a former player", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           sportType: "TENNIS",
@@ -377,7 +410,7 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: planned tennis game stored without best-of saves an edited score", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     let captured = "";
     const game = mockGame({
@@ -430,24 +463,22 @@ test.describe("Game Detail Page", () => {
         }),
       ]),
     });
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const body = (await request.json()) as { query: string };
-        const field = extractOperationField(body.query);
-        if (field === "me") return HttpResponse.json(mockMeResponse());
-        if (field === "game") return HttpResponse.json({ data: { game } });
+    next.onFetch(
+      answerGraphQL(({ field, query }) => {
+        if (field === "me") return mockMeResponse();
+        if (field === "game") return { data: { game } };
         if (field === "updateGameParticipants") {
-          captured = body.query;
-          return HttpResponse.json({
+          captured = query;
+          return {
             data: {
               updateGameParticipants: {
                 __typename: "UpdateGameParticipantsResponse",
                 participants: [],
               },
             },
-          });
+          };
         }
-        return HttpResponse.json({ data: {} });
+        return { data: {} };
       }),
     );
     await authenticatedPage.goto("/en/game/game-1");
@@ -459,5 +490,50 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByText(/Cannot exceed 0 sets/),
     ).toHaveCount(0);
+  });
+});
+
+test.describe("delete game confirmation", () => {
+  async function openDeleteDialog(page: Page) {
+    await page.goto("/en/game/game-1");
+    await page.getByRole("button", { name: /more options/i }).click();
+    await page.getByRole("menuitem", { name: /delete/i }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    return dialog;
+  }
+
+  test.describe("on a 320px-wide phone", () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    test("keeps a 16px margin on both sides", async ({ authenticatedPage }) => {
+      const dialog = await openDeleteDialog(authenticatedPage);
+
+      const rect = await dialog.boundingBox();
+      expect(rect?.x).toBeGreaterThanOrEqual(16);
+      expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(304);
+    });
+  });
+
+  test.describe("with reduced motion", () => {
+    test.use({ reducedMotion: "reduce" });
+
+    test("opens without animating", async ({ authenticatedPage }) => {
+      const dialog = await openDeleteDialog(authenticatedPage);
+
+      const duration = await dialog.evaluate(
+        (el) => parseFloat(getComputedStyle(el).animationDuration),
+      );
+      expect(duration).toBeLessThan(0.001);
+    });
+
+    test("its buttons change colour without a transition", async ({ authenticatedPage }) => {
+      const dialog = await openDeleteDialog(authenticatedPage);
+
+      const duration = await dialog
+        .getByRole("button", { name: /cancel/i })
+        .evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+      expect(duration).toBeLessThan(0.001);
+    });
   });
 });

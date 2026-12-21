@@ -212,6 +212,7 @@
       "sportType": "Sport",
       "sportFormat": "Format",
       "startDate": "Start Date",
+      "startTime": "Start Time",
       "selectSport": "Select a sport",
       "selectFormat": "Select a format",
       "selectDate": "Pick a date",
@@ -267,6 +268,8 @@
       "transferConfirmDescription": "Are you sure you want to transfer ownership to {name}? You will become an editor.",
       "searchPlaceholder": "Search users...",
       "noEditors": "No editors yet",
+      "loading": "Loading editors…",
+      "searching": "Searching…",
       "removeConfirmTitle": "Remove Editor",
       "removeConfirmDescription": "Are you sure you want to remove {name} as an editor?",
       "cancel": "Cancel",
@@ -553,6 +556,8 @@
       "loadMore": "Load More",
       "uploading": "Uploading\u2026",
       "uploadMedia": "Upload media",
+      "dismissUpload": "Dismiss {filename}",
+      "uploadFailed": "Upload failed",
       "emptyUploadPrompt": "Upload photos or add a link to get started.",
       "emptyTitle": "No media yet",
       "addLink": "Add Link",
@@ -768,6 +773,7 @@
       "retry": "Retry"
     },
     "endOfList": "You've reached the end",
+    "loadingMore": "Loading more games…",
     "visibility": {
       "label": "Who can see this game?",
       "public": "Public",
@@ -791,6 +797,8 @@
     },
     "invitations": {
       "inviteUsers": "Invite Users",
+      "loading": "Loading invitations…",
+      "searching": "Searching…",
       "dialogTitle": "Invite Users",
       "searchPlaceholder": "Search users to invite...",
       "stagedCount": "{count, plural, one {# user selected} other {# users selected}}",
@@ -929,7 +937,9 @@
     "loading": {
       "conversation": "Loading conversation…",
       "messages": "Loading messages…",
-      "rooms": "Loading conversations…"
+      "rooms": "Loading conversations…",
+      "people": "Loading people…",
+      "search": "Searching…"
     },
     "message": {
       "placeholder": "Type a message...",
@@ -1128,7 +1138,8 @@
     "followRequests": {
       "title": "Follow Requests",
       "description": "People who have requested to follow you",
-      "empty": "No pending follow requests"
+      "empty": "No pending follow requests",
+      "loadingMore": "Loading more requests…"
     },
     "autoSaves": "Auto-saves",
     "saveChanges": "Save changes",

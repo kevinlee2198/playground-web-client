@@ -1,13 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { FormSelectField } from "@/components/ui/form-field";
 import { Toggle } from "@/components/ui/toggle";
 import { SportType } from "@/lib/constants";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -128,9 +128,7 @@ export function GamesSettingsForm({
       </form.Field>
 
       <Button type="submit" disabled={isPending}>
-        {isPending && (
-          <Loader2 className="mr-2 h-4 w-4 motion-safe:animate-spin" />
-        )}
+        {isPending && <Spinner data-icon="inline-start" />}
         {t("saveChanges")}
       </Button>
     </form>

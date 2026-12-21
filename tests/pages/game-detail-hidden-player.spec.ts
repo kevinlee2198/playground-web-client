@@ -83,7 +83,7 @@ function statsNode(
 
 test("team game: a hidden member shows as Hidden player and their stat row is left out", async ({
   authenticatedPage,
-  msw,
+  next,
 }) => {
   const game = mockGame({
     id: "game-hidden-team",
@@ -93,7 +93,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
       mockParticipant({ id: "team-away", name: "Away", roster: [bob] }),
     ]),
   });
-  msw.use(
+  next.onFetch(
     withMeGuardMap({
       game: { data: { game } },
       basketballStats: {
@@ -124,7 +124,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
 
 test("singles game: a hidden side keeps its remove control and the stats show only User sides", async ({
   authenticatedPage,
-  msw,
+  next,
 }) => {
   const game = mockLoggedGame({
     id: "game-hidden-singles",
@@ -143,7 +143,7 @@ test("singles game: a hidden side keeps its remove control and the stats show on
       }),
     ]),
   });
-  msw.use(
+  next.onFetch(
     withMeGuardMap({
       game: { data: { game } },
       tennisStats: {

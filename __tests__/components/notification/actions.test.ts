@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { MutationErrorType } from "@/lib/graphql-result";
 import { validateOperation } from "../../helpers/schema-contract";
@@ -65,8 +65,6 @@ function mockQueryNetworkError() {
 }
 
 describe("fetchNotifications", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const emptyConnection = {
     edges: [],
     pageInfo: { hasNextPage: false, endCursor: null },
@@ -220,8 +218,6 @@ describe("fetchNotifications", () => {
 });
 
 describe("markNotificationsAsRead", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockNotifications = [
     {
       __typename: "NewFollowerNotification",

@@ -2,12 +2,13 @@
 
 import { searchUsers } from "@/components/search/actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRouter } from "@/i18n/navigation";
 import type { SearchPageInfo, UserSearchEdge } from "@/lib/types/user";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { UserSearchResult } from "./user-search-result";
@@ -88,11 +89,8 @@ export function SearchResultsList({
           />
         </div>
         <Button type="submit" disabled={isSearching}>
-          {isSearching ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            t("submit")
-          )}
+          {isSearching && <Spinner data-icon="inline-start" />}
+          {t("submit")}
         </Button>
       </form>
 
@@ -143,7 +141,7 @@ export function SearchResultsList({
             onClick={handleLoadMore}
             disabled={isLoadingMore}
           >
-            {isLoadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isLoadingMore && <Spinner data-icon="inline-start" />}
             {t("loadMore")}
           </Button>
         </div>

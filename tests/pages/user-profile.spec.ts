@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
-import { delay, http, HttpResponse } from "msw";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
-import { extractOperationField } from "../fixtures/graphql-handlers";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import {
   mockEmptyGamesResponse,
   mockGame,
@@ -18,19 +17,15 @@ import {
 const HISTORY_GAME_ID = "profile-history-game";
 
 function gamesOnlyWithAuthHandler() {
-  return http.post("*/graphql", async ({ request }) => {
-    const body = (await request.json()) as { query: string };
-    const field = extractOperationField(body.query);
-    if (field === "me") return HttpResponse.json(mockMeResponse());
-    if (field === "user") return HttpResponse.json(mockUserResponse());
+  return answerGraphQL(({ field, headers }) => {
+    if (field === "me") return mockMeResponse();
+    if (field === "user") return mockUserResponse();
     if (field === "games") {
-      return HttpResponse.json(
-        request.headers.has("authorization")
-          ? mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })])
-          : mockEmptyGamesResponse(),
-      );
+      return headers.has("authorization")
+        ? mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })])
+        : mockEmptyGamesResponse();
     }
-    return HttpResponse.json({ data: {} });
+    return { data: {} };
   });
 }
 
@@ -38,22 +33,16 @@ function hiddenHistoryHandler(
   requestedFields: string[],
   userOverrides: Record<string, unknown> = {},
 ) {
-  return http.post("*/graphql", async ({ request }) => {
-    const body = (await request.json()) as { query: string };
-    const field = extractOperationField(body.query);
+  return answerGraphQL(({ field }) => {
     if (field) requestedFields.push(field);
-    if (field === "me") return HttpResponse.json(mockMeResponse());
+    if (field === "me") return mockMeResponse();
     if (field === "user") {
-      return HttpResponse.json(
-        mockUserResponse({ gameHistoryVisible: false, ...userOverrides }),
-      );
+      return mockUserResponse({ gameHistoryVisible: false, ...userOverrides });
     }
     if (field === "games") {
-      return HttpResponse.json(
-        mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })]),
-      );
+      return mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })]);
     }
-    return HttpResponse.json({ data: {} });
+    return { data: {} };
   });
 }
 
@@ -81,14 +70,13 @@ test.describe("User Profile Page", () => {
 
   test("[CRITICAL] authenticated own profile: renders with edit", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const body = (await request.json()) as { query: string };
-        if (/\bme\s*\{/.test(body.query)) return HttpResponse.json(mockMeResponse());
-        if (/\buser\s*[\({]/.test(body.query)) return HttpResponse.json(mockOwnUserResponse());
-        return HttpResponse.json({ data: {} });
+    next.onFetch(
+      answerGraphQL(({ query }) => {
+        if (/\bme\s*\{/.test(query)) return mockMeResponse();
+        if (/\buser\s*[\({]/.test(query)) return mockOwnUserResponse();
+        return { data: {} };
       }),
     );
     await authenticatedPage.goto("/en/user/testuser");
@@ -104,11 +92,9 @@ test.describe("User Profile Page", () => {
 
   test("[CRITICAL] profile not found: shows 404", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", () => HttpResponse.json(mockUserNotFoundResponse())),
-    );
+    next.onFetch(answerGraphQL(() => mockUserNotFoundResponse()));
     await unauthenticatedPage.goto("/en/user/doesnotexist");
     await expect(unauthenticatedPage.getByText("404")).toBeVisible();
     await expect(
@@ -125,9 +111,9 @@ test.describe("User Profile Page", () => {
 
   test("game history is fetched as the signed-in viewer", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(gamesOnlyWithAuthHandler());
+    next.onFetch(gamesOnlyWithAuthHandler());
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(
       authenticatedPage.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
@@ -136,38 +122,38 @@ test.describe("User Profile Page", () => {
 
   test("game history is fetched anonymously when signed out", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(gamesOnlyWithAuthHandler());
+    next.onFetch(gamesOnlyWithAuthHandler());
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
   });
 
   test("hidden game history: signed out sees the hidden state and games is never requested", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
     const requestedFields: string[] = [];
-    msw.use(hiddenHistoryHandler(requestedFields));
+    next.onFetch(hiddenHistoryHandler(requestedFields));
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expectHiddenGameHistory(unauthenticatedPage, requestedFields);
   });
 
   test("hidden game history: signed in as someone else sees the hidden state and games is never requested", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const requestedFields: string[] = [];
-    msw.use(hiddenHistoryHandler(requestedFields));
+    next.onFetch(hiddenHistoryHandler(requestedFields));
     await authenticatedPage.goto("/en/user/otheruser");
     await expectHiddenGameHistory(authenticatedPage, requestedFields);
   });
 
   test("private-gated profile shows the private notice, not the hidden game history", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           profileVisibility: "PRIVATE",
@@ -187,9 +173,9 @@ test.describe("User Profile Page", () => {
 
   test("private profile: the follow counts are plain text and the notice says why", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           profileVisibility: "PRIVATE",
@@ -212,21 +198,19 @@ test.describe("User Profile Page", () => {
 
   test("a list that turned private after the page loaded says so in the dialog, with no retry", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const body = (await request.json()) as { query: string };
-        const field = extractOperationField(body.query);
-        if (field === "me") return HttpResponse.json(mockMeResponse());
-        if (field === "games") return HttpResponse.json(mockEmptyGamesResponse());
-        if (field === "user" && /\bfollowers\s*[({]/.test(body.query)) {
-          return HttpResponse.json({ data: { user: { followers: null } } });
+    next.onFetch(
+      answerGraphQL(({ field, query }) => {
+        if (field === "me") return mockMeResponse();
+        if (field === "games") return mockEmptyGamesResponse();
+        if (field === "user" && /\bfollowers\s*[({]/.test(query)) {
+          return { data: { user: { followers: null } } };
         }
         if (field === "user") {
-          return HttpResponse.json(mockUserResponse({ followerCount: 3 }));
+          return mockUserResponse({ followerCount: 3 });
         }
-        return HttpResponse.json({ data: {} });
+        return { data: {} };
       }),
     );
     await authenticatedPage.goto("/en/user/otheruser");
@@ -244,10 +228,10 @@ test.describe("User Profile Page", () => {
 
   test("followed private profile with hidden history shows the hidden state, not the private notice", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const requestedFields: string[] = [];
-    msw.use(
+    next.onFetch(
       hiddenHistoryHandler(requestedFields, {
         profileVisibility: "PRIVATE",
         viewerFollowsUser: true,
@@ -262,10 +246,10 @@ test.describe("User Profile Page", () => {
 
   test("a logged date-only history card shows its day without relative wording", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse(),
         games: mockGamesListResponse([game]),
@@ -279,7 +263,7 @@ test.describe("User Profile Page", () => {
 
   test("on your own Following list, a row unfollows and follows again with the mouse and the keyboard", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const followState = (viewerFollowsUser: boolean) => ({
       id: 11,
@@ -289,14 +273,12 @@ test.describe("User Profile Page", () => {
       followerCount: 1,
       followingCount: 1,
     });
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const body = (await request.json()) as { query: string };
-        const field = extractOperationField(body.query);
-        if (field === "me") return HttpResponse.json(mockMeResponse());
-        if (field === "games") return HttpResponse.json(mockEmptyGamesResponse());
-        if (field === "user" && /\bfollowing\s*[({]/.test(body.query)) {
-          return HttpResponse.json({
+    next.onFetch(
+      answerGraphQL(async ({ field, query }) => {
+        if (field === "me") return mockMeResponse();
+        if (field === "games") return mockEmptyGamesResponse();
+        if (field === "user" && /\bfollowing\s*[({]/.test(query)) {
+          return {
             data: {
               user: {
                 following: {
@@ -320,15 +302,15 @@ test.describe("User Profile Page", () => {
                 },
               },
             },
-          });
+          };
         }
         if (field === "user") {
           const own = mockOwnUserResponse();
-          return HttpResponse.json({ data: { user: { ...own.data.user, followingCount: 1 } } });
+          return { data: { user: { ...own.data.user, followingCount: 1 } } };
         }
         if (field === "unfollowUser") {
-          await delay(500);
-          return HttpResponse.json({
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          return {
             data: {
               unfollowUser: {
                 __typename: "UnfollowUserResponse",
@@ -336,16 +318,16 @@ test.describe("User Profile Page", () => {
                 wasMutualFollow: false,
               },
             },
-          });
+          };
         }
         if (field === "followUser") {
-          return HttpResponse.json({
+          return {
             data: {
               followUser: { __typename: "FollowUserResponse", user: followState(true) },
             },
-          });
+          };
         }
-        return HttpResponse.json({ data: {} });
+        return { data: {} };
       }),
     );
     await authenticatedPage.goto("/en/user/testuser");

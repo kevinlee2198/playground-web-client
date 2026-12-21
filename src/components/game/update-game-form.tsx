@@ -319,6 +319,7 @@ export function UpdateGameForm({
           <FormDateTimeField
             field={field}
             label={t("game.form.startDate")}
+            timeLabel={t("game.form.startTime")}
             required
             disabled={isPending}
             placeholder={t("game.form.selectDate")}
