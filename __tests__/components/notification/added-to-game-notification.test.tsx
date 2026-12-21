@@ -42,7 +42,7 @@ function renderItem(
     id: "notif-1",
     isRead: false,
     createdDate: new Date().toISOString(),
-    addedToGame: {
+    game: {
       id: 42,
       sportType: SportType.TENNIS,
       startDate: "2026-11-21T11:00:00Z",
@@ -78,7 +78,7 @@ describe("AddedToGameNotification", () => {
   it("shows a timed game's day in the formatter's zone", () => {
     renderItem(
       {
-        addedToGame: {
+        game: {
           id: 42,
           sportType: SportType.TENNIS,
           startDate: "2026-11-23T05:00:00Z",
@@ -100,7 +100,7 @@ describe("AddedToGameNotification", () => {
   });
 
   it("renders the sentence without a link when the game is gone", () => {
-    renderItem({ addedToGame: null });
+    renderItem({ game: null });
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Added to a Game")).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("AddedToGameNotification", () => {
   });
 
   it("renders Someone without a link when both the game and the account are gone", () => {
-    renderItem({ addedToGame: null, addedBy: null });
+    renderItem({ game: null, addedBy: null });
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Someone added you to a game")).toBeInTheDocument();
