@@ -119,7 +119,7 @@ describe("FollowButton", () => {
     expect(button).not.toHaveAttribute("aria-pressed");
   });
 
-  it("disables the button during pending state", async () => {
+  it("disables the button during pending state without dropping keyboard focus", async () => {
     let resolveFollow!: (value: unknown) => void;
     mockFollowUser.mockReturnValue(
       new Promise((resolve) => {
@@ -133,14 +133,15 @@ describe("FollowButton", () => {
     fireEvent.click(button);
 
     await waitFor(() => {
-      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-disabled", "true");
     });
+    expect(button).not.toHaveAttribute("disabled");
+    fireEvent.click(button);
+    expect(mockFollowUser).toHaveBeenCalledTimes(1);
 
-    resolveFollow(makeFollowResponse());
+    await act(async () => resolveFollow(makeFollowResponse()));
 
-    await waitFor(() => {
-      expect(button).not.toBeDisabled();
-    });
+    expect(button).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("calls followUser server action when clicked in Follow state", async () => {
@@ -236,6 +237,32 @@ describe("FollowButton", () => {
     await waitFor(() => {
       expect(mockFollowUser).toHaveBeenCalledWith(1);
     });
+  });
+
+  it("keeps showing Following when Undo fails after the button already followed again", async () => {
+    mockUnfollowUser.mockResolvedValue(makeUnfollowResponse({ wasMutualFollow: true }));
+    mockFollowUser
+      .mockResolvedValueOnce(makeFollowResponse())
+      .mockResolvedValueOnce({ success: false, errorType: "UNEXPECTED_ERROR", message: "Failed to follow user" });
+
+    render(<FollowButton {...defaultProps} initialViewerFollowsUser={true} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
+    });
+    const { actionProps } = mockToast.add.mock.calls[0][0];
+    await act(async () => {
+      actionProps.onClick();
+    });
+
+    expect(mockFollowUser).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: /Unfollow Alice/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("does not show undo toast when unfollow does not break mutual follow", async () => {

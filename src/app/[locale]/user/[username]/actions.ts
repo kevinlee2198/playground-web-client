@@ -6,8 +6,10 @@ import {
   followUserStateFragment,
   forwardPageInfoFragment,
 } from "@/lib/graphql-fragments";
+import { ErrorClassification } from "@/lib/graphql-error-classification";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
+import type { FollowListResult, FollowListUser } from "@/lib/types/follow";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -191,25 +193,40 @@ export async function unblockUser(userId: number) {
   }
 }
 
-async function loadFollowConnection(
+interface FollowConnectionResponse<Side extends string> {
+  edges: { node: { id: string } & Record<Side, FollowListUser> }[];
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
+
+const FOLLOW_LIST_PAGE_SIZE = 20;
+
+const followListPageSchema = z.object({
+  userId: z.number().int().positive(),
+  after: z.string().min(1).optional(),
+});
+
+async function loadFollowList<Side extends "follower" | "following">(
   userId: number,
   field: "followers" | "following",
-  nodeFragment: Record<string, unknown>,
-  first: number,
+  side: Side,
   after?: string,
-) {
+): Promise<FollowListResult> {
+  const parsed = followListPageSchema.safeParse({ userId, after });
+  if (!parsed.success) {
+    return { status: "error" };
+  }
+
   try {
     const response = await authQuery({
       user: {
-        __args: { input: { id: userId } },
+        __args: { input: { id: parsed.data.userId } },
         [field]: {
           __args: {
-            first,
-            ...(after ? { after } : {}),
+            first: FOLLOW_LIST_PAGE_SIZE,
+            ...(parsed.data.after ? { after: parsed.data.after } : {}),
           },
           edges: {
-            cursor: true,
-            node: nodeFragment,
+            node: { id: true, [side]: followUserRefFragment },
           },
           pageInfo: forwardPageInfoFragment,
         },
@@ -217,33 +234,45 @@ async function loadFollowConnection(
     });
 
     if (response.errors?.length > 0) {
-      return null;
+      return response.errors.some(
+        (e) => e.extensions?.classification === ErrorClassification.NOT_FOUND,
+      )
+        ? { status: "unavailable" }
+        : { status: "error" };
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (response.data?.user as any)?.[field] || null;
+    if (!response.data.user) {
+      return { status: "unavailable" };
+    }
+
+    const connection: FollowConnectionResponse<Side> | null = response.data.user[field];
+    if (connection === null) {
+      return { status: "private" };
+    }
+
+    return {
+      status: "loaded",
+      items: connection.edges.map(({ node }) => ({ id: node.id, user: node[side] })),
+      nextCursor: connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null,
+    };
   } catch (error) {
     console.error(`Failed to load ${field}:`, error);
-    return null;
+    return { status: "error" };
   }
 }
 
-export async function loadFollowers(userId: number, first: number, after?: string) {
-  return loadFollowConnection(userId, "followers", {
-    id: true,
-    follower: followUserRefFragment,
-    following: { id: true },
-    createdDate: true,
-  }, first, after);
+export async function loadFollowers(
+  userId: number,
+  after?: string,
+): Promise<FollowListResult> {
+  return loadFollowList(userId, "followers", "follower", after);
 }
 
-export async function loadFollowing(userId: number, first: number, after?: string) {
-  return loadFollowConnection(userId, "following", {
-    id: true,
-    follower: { id: true },
-    following: followUserRefFragment,
-    createdDate: true,
-  }, first, after);
+export async function loadFollowing(
+  userId: number,
+  after?: string,
+): Promise<FollowListResult> {
+  return loadFollowList(userId, "following", "following", after);
 }
 
 interface UpdateUserResult {

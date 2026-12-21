@@ -11,6 +11,7 @@ export function mockUserResponse(overrides?: Record<string, unknown>) {
         lastName: "User",
         displayName: "Other User",
         biography: "Another user",
+        profileVisibility: "PUBLIC",
         profilePicture: null,
         followerCount: 0,
         followingCount: 0,
