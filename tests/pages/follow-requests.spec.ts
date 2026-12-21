@@ -1,5 +1,5 @@
-import { http, HttpResponse } from "msw";
 import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockUserResponse } from "../fixtures/mock-data/user";
 import {
   mockFollowRequest,
@@ -15,9 +15,9 @@ test.describe("Follow Requests", () => {
 
   test("[CRITICAL] follow button shows Requested for private profile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           profileVisibility: "PRIVATE",
@@ -36,9 +36,9 @@ test.describe("Follow Requests", () => {
 
   test("follow button transitions to Requested when following private profile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           profileVisibility: "PRIVATE",
@@ -60,9 +60,9 @@ test.describe("Follow Requests", () => {
 
   test("follow button transitions to Following for public profile", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           viewerFollowsUser: false,
@@ -83,9 +83,9 @@ test.describe("Follow Requests", () => {
 
   test("cancel follow request returns to Follow state", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         user: mockUserResponse({
           viewerFollowsUser: false,
@@ -106,9 +106,9 @@ test.describe("Follow Requests", () => {
 
   test("[CRITICAL] private profile with pending request shows lock", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() => mockUserResponse({
         profileVisibility: "PRIVATE",
         viewerFollowsUser: false,
@@ -123,9 +123,9 @@ test.describe("Follow Requests", () => {
 
   test("[CRITICAL] settings privacy page shows follow requests section", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() => mockFollowRequestsResponse()),
     );
 
@@ -145,9 +145,9 @@ test.describe("Follow Requests", () => {
 
   test("settings: approve removes request from list", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         followRequests: mockFollowRequestsResponse(),
         approveFollowRequest: mockApproveFollowRequestResponse(),
@@ -164,9 +164,9 @@ test.describe("Follow Requests", () => {
 
   test("settings: decline removes request from list", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         followRequests: mockFollowRequestsResponse(),
         declineFollowRequest: mockDeclineFollowRequestResponse(),
@@ -186,18 +186,17 @@ test.describe("Follow Requests", () => {
 
     test("settings: loads every page without scrolling, each page once", async ({
       authenticatedPage,
-      msw,
+      next,
     }) => {
       const askedAfter: (string | null)[] = [];
-      msw.use(
-        http.post("*/graphql", async ({ request }) => {
-          const { query } = (await request.clone().json()) as { query: string };
+      next.onFetch(
+        answerGraphQL(({ query }) => {
           if (!/\bfollowRequests\s*\(/.test(query)) return undefined;
           const after = /after:\s*"([^"]+)"/.exec(query)?.[1] ?? null;
           askedAfter.push(after);
           const page = after ? Number(after.slice("page-".length)) + 1 : 0;
           const isLast = page === 2;
-          return HttpResponse.json({
+          return {
             data: {
               followRequests: {
                 edges: [
@@ -217,7 +216,7 @@ test.describe("Follow Requests", () => {
                 pageInfo: { hasNextPage: !isLast, endCursor: isLast ? null : `page-${page}` },
               },
             },
-          });
+          };
         }),
       );
 

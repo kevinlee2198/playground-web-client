@@ -23,9 +23,9 @@ test.describe("Discover Feed", () => {
 
     test("shows empty state when no games", async ({
       unauthenticatedPage,
-      msw,
+      next,
     }) => {
-      msw.use(withMeGuard(mockEmptyGamesResponse));
+      next.onFetch(withMeGuard(mockEmptyGamesResponse));
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText(/no.*game/i),

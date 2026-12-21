@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { http, HttpResponse, passthrough } from "msw";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import {
   mockGameDetailResponse,
   mockGameViewerCan,
@@ -40,33 +40,33 @@ function gameWithMedia(...mediaItems: Record<string, unknown>[]) {
 function multiOperationHandler(
   responses: Record<string, () => unknown>,
 ) {
-  return [
-    http.post("*/graphql", async ({ request }) => {
-      const body = (await request.json()) as { query: string };
-      const queryStr = body.query;
+  return answerGraphQL(({ query }) => {
+    if (/\bme\s*\{/.test(query)) {
+      return mockMeResponse();
+    }
 
-      if (/\bme\s*\{/.test(queryStr)) {
-        return HttpResponse.json(mockMeResponse());
+    for (const [field, factory] of Object.entries(responses)) {
+      if (new RegExp(`\\b${field}\\s*[({]`).test(query)) {
+        return factory();
       }
+    }
 
-      for (const [field, factory] of Object.entries(responses)) {
-        if (new RegExp(`\\b${field}\\s*[({]`).test(queryStr)) {
-          return HttpResponse.json(factory() as Record<string, unknown>);
-        }
-      }
+    return { data: {} };
+  });
+}
 
-      return HttpResponse.json({ data: {} });
-    }),
-    http.all("*", () => passthrough()),
-  ];
+function holdRequestUploadUntil(gate: Promise<void>) {
+  return answerGraphQL(async ({ query }) => {
+    if (/\brequestUpload\s*[({]/.test(query)) await gate;
+  });
 }
 
 test.describe("Game Media Gallery", () => {
   test("renders uploaded image in gallery", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(gameWithMedia(mockImageMedia({ title: "My Photo" }))),
     );
     await authenticatedPage.goto("/en/game/game-1");
@@ -77,9 +77,9 @@ test.describe("Game Media Gallery", () => {
 
   test("renders video embed thumbnail in gallery", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(gameWithMedia(mockVideoMedia())));
+    next.onFetch(withMeGuard(gameWithMedia(mockVideoMedia())));
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByAltText("Game Highlights"),
@@ -88,9 +88,9 @@ test.describe("Game Media Gallery", () => {
 
   test("renders link card in gallery", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(
         gameWithMedia(
           mockLinkMedia({ title: "Game Recap Article", thumbnailUrl: null }),
@@ -105,9 +105,9 @@ test.describe("Game Media Gallery", () => {
 
   test("renders mixed media types", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(
         gameWithMedia(
           mockImageMedia({ id: "img-1", title: "Photo 1" }),
@@ -130,9 +130,9 @@ test.describe("Game Media Gallery", () => {
 
   test("shows empty state with upload prompt when no media", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "IN_PROGRESS",
@@ -151,9 +151,9 @@ test.describe("Game Media Gallery", () => {
 test.describe("Livestream Display", () => {
   test("renders livestream section above gallery", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(
         gameWithMedia(
           mockLivestreamMedia({ title: "Live Game Stream" }),
@@ -179,9 +179,9 @@ test.describe("Livestream Display", () => {
 test.describe("Add Link Dialog", () => {
   test("opens dialog and shows URL input", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGameDetailResponse({
           gameStatus: "IN_PROGRESS",
@@ -199,10 +199,10 @@ test.describe("Add Link Dialog", () => {
 
   test("resolves URL and shows preview", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      ...multiOperationHandler({
+    next.onFetch(
+      multiOperationHandler({
         game: () =>
           mockGameDetailResponse({
             gameStatus: "IN_PROGRESS",
@@ -225,10 +225,10 @@ test.describe("Add Link Dialog", () => {
 
   test("confirms link and adds media to gallery", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      ...multiOperationHandler({
+    next.onFetch(
+      multiOperationHandler({
         game: () =>
           mockGameDetailResponse({
             gameStatus: "IN_PROGRESS",
@@ -256,10 +256,10 @@ test.describe("Add Link Dialog", () => {
 
   test("shows duplicate error when URL already exists", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      ...multiOperationHandler({
+    next.onFetch(
+      multiOperationHandler({
         game: () =>
           mockGameDetailResponse({
             gameStatus: "IN_PROGRESS",
@@ -323,11 +323,11 @@ test.describe("Photo upload", () => {
 
   test("a chosen photo shows its upload tile, then a dismissible error when the upload is refused", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const refuse = Promise.withResolvers<void>();
-    msw.use(
-      ...multiOperationHandler({
+    next.onFetch(
+      multiOperationHandler({
         requestUpload: () => ({
           data: null,
           errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
@@ -335,13 +335,7 @@ test.describe("Photo upload", () => {
         game: gameWithMedia(mockImageMedia()),
       }),
     );
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const body = (await request.clone().json()) as { query: string };
-        if (/\brequestUpload\s*[({]/.test(body.query)) await refuse.promise;
-        return undefined;
-      }),
-    );
+    next.onFetch(holdRequestUploadUntil(refuse.promise));
     await authenticatedPage.goto("/en/game/game-1");
 
     await choosePhoto(authenticatedPage);
@@ -360,17 +354,11 @@ test.describe("Photo upload", () => {
 
     test("the upload tile's spinner keeps turning, slowly", async ({
       authenticatedPage,
-      msw,
+      next,
     }) => {
       const release = Promise.withResolvers<void>();
-      msw.use(...multiOperationHandler({ game: gameWithMedia(mockImageMedia()) }));
-      msw.use(
-        http.post("*/graphql", async ({ request }) => {
-          const body = (await request.clone().json()) as { query: string };
-          if (/\brequestUpload\s*[({]/.test(body.query)) await release.promise;
-          return undefined;
-        }),
-      );
+      next.onFetch(multiOperationHandler({ game: gameWithMedia(mockImageMedia()) }));
+      next.onFetch(holdRequestUploadUntil(release.promise));
       await authenticatedPage.goto("/en/game/game-1");
 
       await choosePhoto(authenticatedPage);

@@ -45,18 +45,18 @@ test.describe("Games List Page", () => {
 
   test("authenticated: empty state when no games", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(mockEmptyGamesResponse));
+    next.onFetch(withMeGuard(mockEmptyGamesResponse));
     await authenticatedPage.goto("/en/games");
     await expect(authenticatedPage.getByText(/no.*game/i)).toBeVisible();
   });
 
   test("authenticated: cancelled game card shows Cancelled status", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
+    next.onFetch(
       withMeGuard(() =>
         mockGamesListResponse([mockGame({ gameStatus: "CANCELLED" })]),
       ),
@@ -67,10 +67,10 @@ test.describe("Games List Page", () => {
 
   test("authenticated: a logged date-only card shows its day without relative wording", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
-    msw.use(withMeGuard(() => mockGamesListResponse([game])));
+    next.onFetch(withMeGuard(() => mockGamesListResponse([game])));
     await authenticatedPage.goto("/en/games");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
@@ -79,10 +79,10 @@ test.describe("Games List Page", () => {
 
   test("authenticated: a logged card without a score shows the matchup, not 0–0", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const { game } = mockRecentDateOnlyGame();
-    msw.use(withMeGuard(() => mockGamesListResponse([game])));
+    next.onFetch(withMeGuard(() => mockGamesListResponse([game])));
     await authenticatedPage.goto("/en/games");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card).toContainText("Alice Example vs Bob Example");
