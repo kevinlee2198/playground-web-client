@@ -113,8 +113,6 @@ describe("GameMediaGallery request-time upload errors", () => {
     retryAfterSeconds: null,
   };
 
-  beforeEach(() => vi.clearAllMocks());
-
   it("passes the request's uploadHeaders to uploadToS3", async () => {
     const uploadHeaders = [
       { name: "content-type", value: "image/jpeg" },
@@ -204,7 +202,6 @@ describe("GameMediaGallery confirm-time rejection", () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
     vi.mocked(requestGameMediaUpload).mockResolvedValueOnce(uploadReady);
     vi.mocked(uploadToS3).mockResolvedValueOnce({ success: true });
   });

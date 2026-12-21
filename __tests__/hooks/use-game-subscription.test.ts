@@ -54,7 +54,6 @@ import { validateDocument } from "../helpers/schema-contract";
 
 describe("useGameSubscription", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     capturedState.sink = null;
     capturedState.connectedHandler = null;
     capturedState.closedHandler = null;

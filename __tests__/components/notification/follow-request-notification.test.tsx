@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const {
   mockApproveFollowRequest,
@@ -164,8 +164,6 @@ function renderReceived(
 }
 
 describe("FollowRequestReceivedNotification", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("renders title and requester display name", () => {
     renderReceived();
 
@@ -329,8 +327,6 @@ describe("FollowRequestReceivedNotification", () => {
 });
 
 describe("FollowRequestApprovedNotification", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("renders title and approver display name", () => {
     render(
       <NotificationItem

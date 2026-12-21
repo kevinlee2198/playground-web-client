@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Profiler } from "react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../../../messages/en.json";
 
@@ -90,10 +90,6 @@ function renderProfiledDialog(onRender: () => void) {
 }
 
 describe("AddLinkDialog", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it("renders URL input and Preview button when open", () => {
     renderDialog();
 
