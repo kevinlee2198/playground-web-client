@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
@@ -46,6 +46,7 @@ function renderFeed() {
 }
 
 afterEach(() => {
+  cleanup();
   vi.resetAllMocks();
   vi.unstubAllGlobals();
 });
@@ -54,12 +55,12 @@ describe("ActivityFeed", () => {
   it("says it is loading more games in a status that was there, empty, before the next page started loading, and empties it after", async () => {
     const nextPage = Promise.withResolvers<unknown>();
     mockLoadFeedGames.mockReturnValue(nextPage.promise);
-    const intersect = stubIntersectionObserver();
+    const { intersect } = stubIntersectionObserver();
     renderFeed();
     const status = screen.getByRole("status");
     expect(status).toBeEmptyDOMElement();
 
-    intersect();
+    await intersect();
 
     await waitFor(() => expect(status).toHaveTextContent("Loading more games…"));
     expect(screen.getByRole("status")).toBe(status);

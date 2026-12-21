@@ -1,6 +1,8 @@
+import { http, HttpResponse } from "msw";
 import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
 import { mockUserResponse } from "../fixtures/mock-data/user";
 import {
+  mockFollowRequest,
   mockFollowRequestSentResponse,
   mockFollowUserResponse,
   mockFollowRequestsResponse,
@@ -177,5 +179,54 @@ test.describe("Follow Requests", () => {
     await authenticatedPage.getByRole("button", { name: /decline/i }).first().click();
 
     await expect(authenticatedPage.getByText("Requester User")).not.toBeVisible({ timeout: 10000 });
+  });
+
+  test.describe("on a screen taller than the list", () => {
+    test.use({ viewport: { width: 1280, height: 3000 } });
+
+    test("settings: loads every page without scrolling, each page once", async ({
+      authenticatedPage,
+      msw,
+    }) => {
+      const askedAfter: (string | null)[] = [];
+      msw.use(
+        http.post("*/graphql", async ({ request }) => {
+          const { query } = (await request.clone().json()) as { query: string };
+          if (!/\bfollowRequests\s*\(/.test(query)) return undefined;
+          const after = /after:\s*"([^"]+)"/.exec(query)?.[1] ?? null;
+          askedAfter.push(after);
+          const page = after ? Number(after.slice("page-".length)) + 1 : 0;
+          const isLast = page === 2;
+          return HttpResponse.json({
+            data: {
+              followRequests: {
+                edges: [
+                  {
+                    cursor: `request-${page}`,
+                    node: mockFollowRequest({
+                      id: `follow-req-${page}`,
+                      requester: {
+                        id: `requester-${page}`,
+                        username: `requester${page}`,
+                        displayName: `Requester ${page}`,
+                        profilePicture: null,
+                      },
+                    }),
+                  },
+                ],
+                pageInfo: { hasNextPage: !isLast, endCursor: isLast ? null : `page-${page}` },
+              },
+            },
+          });
+        }),
+      );
+
+      await authenticatedPage.goto("/en/settings/privacy");
+
+      await expect(authenticatedPage.getByText("Requester 2")).toBeVisible({ timeout: 10000 });
+      await expect(authenticatedPage.getByText("Requester 0")).toBeVisible();
+      await expect(authenticatedPage.getByText("Requester 1")).toBeVisible();
+      expect(askedAfter).toEqual([null, "page-0", "page-1"]);
+    });
   });
 });

@@ -253,6 +253,24 @@ describe("InviteUsersDialog", () => {
     await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
+  it("does not say it is sending while an invitation is being cancelled", async () => {
+    const cancelled = Promise.withResolvers<{ success: boolean }>();
+    mockCancelInvitation.mockReturnValue(cancelled.promise);
+    await openDialog();
+    search("o");
+    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+
+    fireEvent.click(cancel);
+
+    await waitFor(() => expect(cancel).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Send Invitations" })).toBeDisabled();
+    expect(screen.queryByText("Sending...")).not.toBeInTheDocument();
+
+    await act(async () => cancelled.resolve({ success: true }));
+    expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
+  });
+
   describe("with a hidden invitee", () => {
     beforeEach(() => {
       mockLoadInvitations.mockResolvedValue({

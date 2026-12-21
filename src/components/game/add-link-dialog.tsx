@@ -105,39 +105,39 @@ export function AddLinkDialog({
     return () => clearTimeout(timer);
   }, [rateLimitCountdown, t]);
 
-  function handleOpenChange(nextOpen: boolean): void {
-    if (!nextOpen) {
-      setPreview(null);
-      setErrorMessage(null);
-      setRateLimitCountdown(null);
-      setRateLimitAnnouncement(null);
-      form.reset();
-    }
-    onOpenChange(nextOpen);
+  function handleOpenChangeComplete(nextOpen: boolean): void {
+    if (nextOpen) return;
+    setPreview(null);
+    setErrorMessage(null);
+    setRateLimitCountdown(null);
+    setRateLimitAnnouncement(null);
+    form.reset();
   }
 
   function handleResolve(url: string): void {
     setErrorMessage(null);
     startTransition(async () => {
       const result = await resolveUrl(url, gameId);
-      if (result.success && result.data) {
-        setPreview(result.data);
-      } else if (result.errorType === "RateLimitedError") {
-        const seconds = result.retryAfterSeconds ?? 60;
-        setRateLimitCountdown(seconds);
-        setRateLimitAnnouncement(t("errors.rateLimited", { seconds }));
-      } else if (result.errorType === "DuplicateMediaError") {
-        setPreview(null);
-        setErrorMessage(t("errors.duplicateLink"));
-      } else if (result.errorType === "UrlResolutionError" && result.errorCode) {
-        setErrorMessage(URL_ERROR_MESSAGES[result.errorCode] ?? result.message ?? null);
-      } else if (result.errorType === "GameNotFoundError") {
-        setErrorMessage(t("errors.gameNotFound"));
-      } else if (result.errorType === "GameNotInProgressError") {
-        setErrorMessage(t("errors.gameNotInProgress"));
-      } else {
-        setErrorMessage(result.message ?? null);
-      }
+      startTransition(() => {
+        if (result.success && result.data) {
+          setPreview(result.data);
+        } else if (result.errorType === "RateLimitedError") {
+          const seconds = result.retryAfterSeconds ?? 60;
+          setRateLimitCountdown(seconds);
+          setRateLimitAnnouncement(t("errors.rateLimited", { seconds }));
+        } else if (result.errorType === "DuplicateMediaError") {
+          setPreview(null);
+          setErrorMessage(t("errors.duplicateLink"));
+        } else if (result.errorType === "UrlResolutionError" && result.errorCode) {
+          setErrorMessage(URL_ERROR_MESSAGES[result.errorCode] ?? result.message ?? null);
+        } else if (result.errorType === "GameNotFoundError") {
+          setErrorMessage(t("errors.gameNotFound"));
+        } else if (result.errorType === "GameNotInProgressError") {
+          setErrorMessage(t("errors.gameNotInProgress"));
+        } else {
+          setErrorMessage(result.message ?? null);
+        }
+      });
     });
   }
 
@@ -145,26 +145,28 @@ export function AddLinkDialog({
     if (!preview) return;
     startTransition(async () => {
       const result = await addGameMediaLink(preview.resolvedUrl, gameId);
-      if (result.success && result.gameMedia) {
-        onMediaAdded(result.gameMedia);
-        handleOpenChange(false);
-        toast.add({ title: t("linkAdded"), type: "success" });
-      } else if (result.errorType === "RateLimitedError") {
-        const seconds = result.retryAfterSeconds ?? 60;
-        setRateLimitCountdown(seconds);
-        setRateLimitAnnouncement(t("errors.rateLimited", { seconds }));
-      } else if (result.errorType === "DuplicateMediaError") {
-        setPreview(null);
-        toast.add({ title: t("errors.duplicateLink"), type: "error" });
-      } else if (result.errorType === "UrlResolutionError" && result.errorCode) {
-        toast.add({ title: URL_ERROR_MESSAGES[result.errorCode] ?? result.message ?? t("errors.urlCannotBeAccessed"), type: "error" });
-      } else if (result.errorType === "GameNotFoundError") {
-        toast.add({ title: t("errors.gameNotFound"), type: "error" });
-      } else if (result.errorType === "GameNotInProgressError") {
-        toast.add({ title: t("errors.gameNotInProgress"), type: "error" });
-      } else {
-        toast.add({ title: result.message ?? t("errors.urlCannotBeAccessed"), type: "error" });
-      }
+      startTransition(() => {
+        if (result.success && result.gameMedia) {
+          onMediaAdded(result.gameMedia);
+          onOpenChange(false);
+          toast.add({ title: t("linkAdded"), type: "success" });
+        } else if (result.errorType === "RateLimitedError") {
+          const seconds = result.retryAfterSeconds ?? 60;
+          setRateLimitCountdown(seconds);
+          setRateLimitAnnouncement(t("errors.rateLimited", { seconds }));
+        } else if (result.errorType === "DuplicateMediaError") {
+          setPreview(null);
+          toast.add({ title: t("errors.duplicateLink"), type: "error" });
+        } else if (result.errorType === "UrlResolutionError" && result.errorCode) {
+          toast.add({ title: URL_ERROR_MESSAGES[result.errorCode] ?? result.message ?? t("errors.urlCannotBeAccessed"), type: "error" });
+        } else if (result.errorType === "GameNotFoundError") {
+          toast.add({ title: t("errors.gameNotFound"), type: "error" });
+        } else if (result.errorType === "GameNotInProgressError") {
+          toast.add({ title: t("errors.gameNotInProgress"), type: "error" });
+        } else {
+          toast.add({ title: result.message ?? t("errors.urlCannotBeAccessed"), type: "error" });
+        }
+      });
     });
   }
 
@@ -172,7 +174,11 @@ export function AddLinkDialog({
     rateLimitCountdown !== null && rateLimitCountdown > 0;
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={handleOpenChangeComplete}
+    >
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{t("addLinkDialog.title")}</DialogTitle>
@@ -302,7 +308,7 @@ export function AddLinkDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => handleOpenChange(false)}
+            onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
             {t("addLinkDialog.cancel")}

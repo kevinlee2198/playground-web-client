@@ -141,22 +141,24 @@ export function FollowRequestsList() {
       startPageTransition(async () => {
         const result = await loadFollowRequests(PAGE_SIZE, after);
 
-        if (result) {
-          setHasError(false);
-          const newItems: FollowRequestEntry[] = result.edges.map(
-            (edge: { cursor: string; node: Omit<FollowRequestEntry, "cursor"> }) => ({
-              ...edge.node,
-              cursor: edge.cursor,
-            }),
-          );
-          setItems((prev) => (after ? [...prev, ...newItems] : newItems));
-          setHasNextPage(result.pageInfo.hasNextPage);
-          setEndCursor(result.pageInfo.endCursor ?? undefined);
-        } else {
-          setHasError(true);
-        }
+        startPageTransition(() => {
+          if (result) {
+            setHasError(false);
+            const newItems: FollowRequestEntry[] = result.edges.map(
+              (edge: { cursor: string; node: Omit<FollowRequestEntry, "cursor"> }) => ({
+                ...edge.node,
+                cursor: edge.cursor,
+              }),
+            );
+            setItems((prev) => (after ? [...prev, ...newItems] : newItems));
+            setHasNextPage(result.pageInfo.hasNextPage);
+            setEndCursor(result.pageInfo.endCursor ?? undefined);
+          } else {
+            setHasError(true);
+          }
 
-        setIsInitialLoad(false);
+          setIsInitialLoad(false);
+        });
         isLoadingRef.current = false;
       });
     },
@@ -172,7 +174,7 @@ export function FollowRequestsList() {
   }, [fetchPage]);
 
   useEffect(() => {
-    if (!hasNextPage || isInitialLoad) return;
+    if (!hasNextPage || isInitialLoad || isLoadingPage) return;
 
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
@@ -188,7 +190,7 @@ export function FollowRequestsList() {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasNextPage, endCursor, fetchPage, isInitialLoad]);
+  }, [hasNextPage, endCursor, fetchPage, isInitialLoad, isLoadingPage]);
 
   if (isInitialLoad) {
     return (

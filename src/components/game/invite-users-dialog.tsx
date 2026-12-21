@@ -83,7 +83,8 @@ function InviteUsersPanel({
     GameInvitation[]
   >([]);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
-  const [isPending, startTransition] = useTransition();
+  const [isSending, startSending] = useTransition();
+  const [isCancelling, startCancelling] = useTransition();
 
   const loadInvitations = useCallback(
     () =>
@@ -149,7 +150,7 @@ function InviteUsersPanel({
   }
 
   function handleSend(): void {
-    startTransition(async () => {
+    startSending(async () => {
       const result = await sendGameInvitations(
         gameId,
         stagedUsers.map((u) => u.id),
@@ -163,7 +164,7 @@ function InviteUsersPanel({
   }
 
   function handleCancelInvitation(invitationId: string): void {
-    startTransition(async () => {
+    startCancelling(async () => {
       const result = await cancelGameInvitation(invitationId);
       if (result.success) {
         setExistingInvitations((prev) =>
@@ -317,10 +318,10 @@ function InviteUsersPanel({
 
         <Button
           onClick={handleSend}
-          disabled={stagedUsers.length === 0 || isPending}
+          disabled={stagedUsers.length === 0 || isSending || isCancelling}
           className="w-full"
         >
-          {isPending ? (
+          {isSending ? (
             <>
               <Spinner data-icon="inline-start" />
               {t("sending")}
@@ -383,7 +384,7 @@ function InviteUsersPanel({
                           onClick={() =>
                             handleCancelInvitation(invitation.id)
                           }
-                          disabled={isPending}
+                          disabled={isSending || isCancelling}
                           aria-label={t("cancelInvitation")}
                         >
                           <X className="h-4 w-4" />
