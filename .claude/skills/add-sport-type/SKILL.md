@@ -28,9 +28,9 @@ Skip any commits below where all items are already done. Report to the user what
 Gather these details from the user (or research via web search if ambiguous):
 
 1. **Sport name** — e.g., "Volleyball"
-2. **Subtypes / formats** — e.g., "Indoor 6v6" and "Beach 2v2"
-3. **Participation model** — team-based or individual (per subtype)
-4. **Team size limits** — max roster size per subtype (if team-based)
+2. **Formats** — e.g., "Indoor 6v6" and "Beach 2v2"
+3. **Participation model** — team-based or individual (per format)
+4. **Team size limits** — max roster size per format (if team-based)
 5. **Max participants** — how many teams/individuals compete in a game (usually 2)
 6. **Scoring model** — how scores are tracked per participant. Look at the GraphQL schema (`schema.graphqls`) to understand existing patterns. Read the existing `ParticipantMetadata` types to see what patterns are already in use (simple score, set-based, game-based, etc.)
 7. **Game configuration fields** — sport-specific settings on the game itself (periods, best-of-N, etc.)
@@ -52,41 +52,33 @@ Everything downstream depends on this foundation: enums, type definitions, confi
 
 ### 1. GraphQL Schema — `schema.graphqls`
 
-This is a local reference copy of the backend schema. Update it to document the new types even though the backend team manages the actual schema.
+`schema.graphqls` is generated from the backend's schema files (the `schema:sync` script in `package.json`), so hand edits are overwritten. Read it, don't edit it. If the types below are missing, the backend doesn't define this sport yet; tell the user, because the client can't query it until it does.
 
-**Add:**
+**Confirm it has:**
 
-- [ ] New subtype enum: `enum {Sport}Subtype { ... }`
-- [ ] `{Sport}GameMetadata` type with sport-specific fields (subtype + config like periods, bestOf, etc.)
-- [ ] `{Sport}ParticipantMetadata` type with score structure
-- [ ] Add to `union GameMetadata`: `| {Sport}GameMetadata`
-- [ ] Add to `union ParticipantMetadata`: `| {Sport}ParticipantMetadata`
-- [ ] `Create{Sport}GameMetadataInput` (subtype required)
-- [ ] `{Sport}GameMetadataInput` (subtype optional, for updates)
-- [ ] `{Sport}ParticipantMetadataInput`
-- [ ] Add to `input ParticipantMetadataInput @oneOf`: `{sport}: {Sport}ParticipantMetadataInput`
-- [ ] `Create{Sport}GameInput` with metadata field
-- [ ] Add to `input CreateGameInput @oneOf`: `{sport}: Create{Sport}GameInput`
-- [ ] Add to `input GameMetadataInput @oneOf`: `{sport}: {Sport}GameMetadataInput`
-- [ ] Add `{SPORT_VALUE}` to `enum SportType`
-- [ ] If stats exist: add stat types, filter input, connection types, save input, and mutations
+- [ ] `enum {Sport}Format { ... }`, if the sport has formats
+- [ ] `{Sport}GameMetadata` in `union GameMetadata`, and `{Sport}ParticipantMetadata` in `union ParticipantMetadata`
+- [ ] `Create{Sport}GameMetadataInput`, `{Sport}GameMetadataInput` and `{Sport}ParticipantMetadataInput`
+- [ ] A `{sport}` key in the `@oneOf` inputs `CreateGameInput`, `GameMetadataInput` and `ParticipantMetadataInput`
+- [ ] `{SPORT_VALUE}` in `enum SportType`
+- [ ] If the sport has stats: the stat types, connection types, save inputs and mutations
 
 ### 2. TypeScript Enums & Config — `src/lib/constants.ts`
 
-- [ ] Add values to `SportSubtype` enum
-- [ ] Add entries to `SportSubtypeConfig` with `participation`, `maxTeamSize` (if team), and `maxParticipants`
+- [ ] Add values to `SportFormat` enum
+- [ ] Add entries to `SportFormatConfig` with `participation`, `maxTeamSize` (if team), and `maxParticipants`
 - [ ] Add value to `SportType` enum
-- [ ] Add entry to `SportTypeConfig` with `subtypes` array and `icon` path
-- [ ] Update `getSubtypeFromMetadata()` — add a case to the switch for `"{Sport}GameMetadata"` with the aliased subtype field name (e.g., `{sport}Subtype`)
+- [ ] Add entry to `SportTypeConfig` with `formats` array and `icon` path
+- [ ] Update `getFormatFromMetadata()` — add a case to the switch for `"{Sport}GameMetadata"` with the aliased format field name (e.g., `{sport}Format`)
 
 **Naming conventions:**
 - `SportType` values: `SCREAMING_SNAKE_CASE`
-- `SportSubtype` values: `SCREAMING_SNAKE_CASE`
-- Aliased subtype field: `{sport}Subtype` in camelCase
+- `SportFormat` values: `SCREAMING_SNAKE_CASE`
+- Aliased format field: `{sport}Format` in camelCase
 
 ### 3. TypeScript Types — `src/lib/types/game.ts`
 
-- [ ] Add `{Sport}GameMetadata` interface with `__typename` literal and aliased subtype field
+- [ ] Add `{Sport}GameMetadata` interface with `__typename` literal and aliased format field
 - [ ] Add `{Sport}ParticipantMetadata` interface with `__typename` literal
 - [ ] If the scoring model has nested types, add those interfaces too
 - [ ] Add to `GameMetadata` union type: `| {Sport}GameMetadata`
@@ -98,12 +90,12 @@ This is a local reference copy of the backend schema. Update it to document the 
 
 **Important patterns:**
 - Response types use `field: T | null` for nullable fields (never `field?: T | null`)
-- The subtype field is **aliased** due to GraphQL union field conflict resolution: the field name is `{sport}Subtype` which is an alias for the actual GraphQL field `subtype`
+- The format field is **aliased** due to GraphQL union field conflict resolution: the field name is `{sport}Format` which is an alias for the actual GraphQL field `format`
 - Create inputs use `sportType: SportType.{SPORT}` as a literal discriminant
 
 ### 4. GraphQL Fragments — `src/lib/graphql-fragments.ts`
 
-- [ ] Add inline fragment to `gameMetadataFragment.__on` array with `__aliasFor: "subtype"` and sport-specific fields
+- [ ] Add inline fragment to `gameMetadataFragment.__on` array with `__aliasFor: "format"` and sport-specific fields
 - [ ] Add inline fragment to `participantMetadataFragment.__on` array with score fields
 
 **Commit message:** `feat: add {sport} sport type — schema, types, constants, fragments`
@@ -117,7 +109,7 @@ This commit gives the sport its visual presence: colors, emoji, accent strips, a
 ### 5. Translations — `messages/en.json`
 
 - [ ] Add to `sports` object: `"{SPORT}": "Display Name"`
-- [ ] Add subtype entries to `sportSubtypes` object
+- [ ] Add format entries to `sportFormats` object
 - [ ] If the sport has game-specific form fields not covered by existing keys, add them under `game.form`
 - [ ] If stats exist: add stat abbreviation keys under `game.stats.{sport}`
 
@@ -136,7 +128,7 @@ This commit gives the sport its visual presence: colors, emoji, accent strips, a
 
 Display config is centralized in `SportTypeConfig` (`as const`). TypeScript will still error if the new sport enum value is missing from the config object, catching omissions at compile time.
 
-- [ ] `src/lib/constants.ts` — add `bgClass`, `fgClass`, `accentClass`, `gradientClass` to the new sport's `SportTypeConfig` entry
+- [ ] `src/lib/constants.ts` — add `bgClass`, `fgClass`, `washClass` to the new sport's `SportTypeConfig` entry
 - [ ] `src/components/game/sport-icon.tsx` — add SVG paths to the `sportPaths` lookup
 
 **Commit message:** `feat: add {sport} theme — colors, translations, icon, visual components`
@@ -207,7 +199,7 @@ The instructions below use `{Category}` as a placeholder. For single-category sp
 Follow existing patterns in `src/lib/types/stats/`. For each stat category, create 3 interfaces:
 - [ ] `*Node extends StatsNode` — response type, stat fields `number | null`
 - [ ] `Save*Input extends SaveStatsInput` — single-save, stat fields `number | null` optional
-- [ ] `Save*Data` — bulk-save data with `playerId: number`, stat fields `number | null` optional
+- [ ] `Save*Data` — bulk-save data with `userId: number`, stat fields `number | null` optional
 
 ### 13b. Server Actions — `src/app/[locale]/game/{sport}-stats-actions.ts`
 
@@ -319,8 +311,8 @@ This component decides which sports show stats and binds each definition to its 
 
 ## Architecture Notes
 
-**Why subtype fields are aliased in TypeScript:**
-GraphQL union types can have fields with the same name (`subtype`) but different enum types across members. When querying all members of the `GameMetadata` union in one query, these conflict. The codebase resolves this by aliasing each to `{sport}Subtype` using `json-to-graphql-query`'s `__aliasFor` directive. The `getSubtypeFromMetadata()` function in `constants.ts` normalizes these back to a single `SportSubtype` value.
+**Why format fields are aliased in TypeScript:**
+GraphQL union types can have fields with the same name (`format`) but different enum types across members. When querying all members of the `GameMetadata` union in one query, these conflict. The codebase resolves this by aliasing each to `{sport}Format` using `json-to-graphql-query`'s `__aliasFor` directive. The `getFormatFromMetadata()` function in `constants.ts` normalizes these back to a single `SportFormat` value.
 
 **Scoring model pattern:**
 The participant metadata follows a `@oneOf` input pattern in GraphQL — exactly one sport key is provided. In TypeScript, `ParticipantMetadataInput` has optional keys for each sport. The score form components produce the right key for their sport type.

@@ -13,14 +13,21 @@ This project builds GraphQL queries as plain JavaScript objects and converts the
 
 ```typescript
 // Unauthenticated
-const result = await query({ players: { id: true, firstName: true } });
+const result = await query({
+  user: { __args: { input: { username: "jo" } }, id: true, displayName: true },
+});
 
 // Authenticated (attaches Bearer token from Keycloak)
-const result = await authQuery({ viewer: { id: true, email: true } });
+const result = await authQuery({ me: { id: true, email: true } });
 
-// Mutations
-const result = await mutate({ createPlayer: { __args: { input: { firstName: "Jo" } }, id: true } }, {});
-const result = await authMutate({ updateGame: { __args: { input }, id: true } });
+// Mutations return a union, so select the success type and the errors with __on
+const result = await authMutate({
+  updateGame: {
+    __args: { input },
+    __typename: true,
+    __on: [{ __typeName: "UpdateGameResponse", game: { id: true } }, errorFragment],
+  },
+});
 ```
 
 ## Query Object Syntax
@@ -32,14 +39,14 @@ Key patterns used in this project:
 | Pattern | Syntax | Example |
 |---|---|---|
 | Select field | `fieldName: true` | `id: true` |
-| Nested object | `fieldName: { ... }` | `player: { id: true, firstName: true }` |
+| Nested object | `fieldName: { ... }` | `user: { id: true, displayName: true }` |
 | Arguments | `__args: { ... }` | `__args: { id: "abc" }` |
 | Single inline fragment | `__on: { __typeName: "Type", ... }` | See below |
 | Multiple inline fragments | `__on: [{ __typeName: "A", ... }, { __typeName: "B", ... }]` | See below |
 | Spread fragments | `__all_on: ["FragA", "FragB"]` | Named fragment spreads |
 | Aliases | `__aliasFor: "fieldName"` | Rename a field in the result |
 | Enum values | `new EnumType("VALUE")` | `status: new EnumType("ACTIVE")` |
-| Variables | `new VariableType("varName")` | `id: new VariableType("playerId")` |
+| Variables | `new VariableType("varName")` | `id: new VariableType("userId")` |
 | Variable declarations | `__variables: { varName: "Type!" }` | Top-level query variables |
 
 ## Inline Fragments (Important)

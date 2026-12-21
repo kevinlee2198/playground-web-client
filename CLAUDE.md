@@ -61,32 +61,11 @@ End-to-end tests use Playwright with Next.js experimental `testProxy` mode (`nex
 
 ### Debugging with the Playwright MCP plugin
 
-The `playwright` plugin (`@playwright/mcp`) exposes browser automation as MCP tools for interactively controlling a browser to debug test failures or inspect page state. Call the tools directly — no shell commands needed.
-
-| Tool | Purpose |
-| --- | --- |
-| `browser_navigate` | Open a URL (e.g. `http://localhost:3000/en`) |
-| `browser_snapshot` | Accessibility tree with element refs |
-| `browser_click` | Click an element by ref from the snapshot |
-| `browser_type` | Type/fill text into an element |
-| `browser_console_messages` | View console errors |
-| `browser_network_requests` | Inspect network requests |
-| `browser_evaluate` | Run JS in the page context |
-| `browser_take_screenshot` | Capture a screenshot |
-| `browser_close` | Close the browser |
-
-This is invaluable for debugging why a test assertion fails — take a snapshot to see the actual DOM/accessibility tree, check console for errors, inspect network requests, etc. Much faster than re-running tests with different assertions.
+When a test assertion fails for an unclear reason, use the `playwright` plugin's browser tools to open the page and inspect the accessibility snapshot, console and network requests. That is faster than re-running the test with different assertions.
 
 ## Spec-Driven Development
 
-For multi-step features, use Plan Mode to create specifications before implementation:
-
-1. Start with `claude --permission-mode plan` or press `Shift+Tab` to enter plan mode
-2. Ask Claude to interview you about requirements (e.g., "Interview me about this feature before starting")
-3. Review and approve the implementation plan
-4. Claude executes the approved plan
-
-For complex features, use `claude --model opusplan` for stronger reasoning during planning.
+For multi-step features, write requirements and a design before implementing, using the agents below.
 
 ### Agent-Based Workflow
 
@@ -111,34 +90,13 @@ For comments, see the `no-comments` skill (`/no-comments`); what may stay is lis
 - **/vercel-react-best-practices** — Must be invoked before writing or reviewing React/Next.js code. Covers server/client boundaries, parallel data fetching, serialization, stable callbacks, input validation in server actions, and performance patterns.
 - **/web-design-guidelines** — Must be invoked when writing or reviewing UI components. Covers accessibility (ARIA, keyboard, focus, semantics), heading hierarchy, form patterns, animation (`prefers-reduced-motion`), and typography.
 
-Implementation subagents should load these skills before starting work. Review subagents should use them as part of their review criteria.
+Review subagents should use them as part of their review criteria. The `implementation` and `qa` agents have no Skill tool, so give them the paths of the relevant `SKILL.md` files in the brief and have them read those first.
 
 **Specifications directory:** `.claudedoc/<feature-name>/`
 
 - `requirements.md` - Functional requirements from requirements agent
 - `design.md` - Technical design from design agent
 - `qa-report.md` - Verification report from QA agent
-
-**Usage:**
-
-```
-# Start with requirements gathering
-/requirements
-
-# Review requirements against web interface guidelines
-/web-design-guidelines
-
-# Then design
-/design
-
-# Implement
-/implementation
-
-# Verify
-/qa
-
-# Code review uses plugin agents (pr-review-toolkit)
-```
 
 ## Architecture
 
@@ -147,32 +105,17 @@ This is a Next.js 16 application using the App Router with TypeScript strict mod
 ### Directory Structure
 
 - `src/app/[locale]/` - Dynamic language routing (i18n). All pages are nested under a `[locale]` segment.
-- `src/components/ui/` - shadcn/ui components (default style with Lucide icons)
+- `src/components/ui/` - shadcn/ui components (`base-vega` style with Lucide icons)
 - `src/components/playground/` - App-specific components (navbar, footer)
 - `src/components/auth/` - Authentication UI components
 - `src/lib/` - Utilities, auth config, GraphQL client, i18n helpers
 - `messages/{locale}.json` - i18n JSON dictionary files (currently English only)
-
-**File Conventions**
-Always use these file names in the `app/` directory:
-
-- `page.tsx` - Route page component
-- `layout.tsx` - Shared layout wrapper
-- `loading.tsx` - Loading UI (Suspense fallback)
-- `error.tsx` - Error boundary (must be Client Component)
-- `not-found.tsx` - 404 page
-- `route.ts` - API route handler
-- `template.tsx` - Re-rendered layout
-- `default.tsx` - Parallel route fallback
 
 ### Key Patterns
 
 **Server vs Client Components**:
 
 - Default to Server Components - Only use Client Components when you need interactivity
-- Client components are marked with `"use client"` and used for interactive elements (auth buttons, forms).
-- Zero client-side JavaScript for static content
-- Async components are supported and encouraged
 
 **Authentication**: Better Auth with Keycloak OAuth (PKCE flow, stateless/database-less). Session stored in JWE cookies. Keycloak access tokens (JWTs) and refresh tokens are stored in an encrypted `account_data` cookie — there is no database.
 
@@ -191,13 +134,13 @@ Always use these file names in the `app/` directory:
 - Error format follows Spring GraphQL convention (`extensions.classification`)
 - Queries are sent to a spring-boot graphql server
 
-**i18n** (`src/i18n/`): Type-safe translation with dot-notation paths (e.g., `t("footer.company.about")`). Uses the `next-intl` library.
+**i18n** (`src/i18n/`): Type-safe translation with dot-notation paths (e.g., `t("footer.about")`). Uses the `next-intl` library.
 
 **Routing**: next-intl wraps around these NextJS components for routing. Use these instead of the built-in NextJS ones: `Link, redirect, usePathname, useRouter, getPathname` should all be imported from `"@/i18n/navigation"`
 
 **Forms**: We use TanStack Form as the form control in this project. Forms should be validated with Zod v4 (not v3 — e.g., `z.number()` does not accept `invalid_type_error`; use `{ error: "..." }` or `{ message: "..." }` instead).
 
-**TanStack docs lookup**: The `@tanstack/cli` MCP server was removed upstream (see their [MCP migration](https://tanstack.com/cli/latest/docs/mcp-migration)). Look up TanStack docs via direct CLI commands with `--json` instead:
+**TanStack docs lookup**: use the TanStack CLI with `--json`:
 
 ```bash
 npx @tanstack/cli search-docs "<query>" [--library <id>] [--framework <name>] --json
@@ -233,7 +176,8 @@ Required variables (see `env.example`):
 
 - `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` - Auth configuration
 - `KEYCLOAK_CLIENT_ID` / `KEYCLOAK_URL` / `KEYCLOAK_REALM` - OAuth provider
-- `NEXT_PUBLIC_API_SERVER_URL` - GraphQL backend endpoint (also used for WebSocket subscriptions)
+- `API_SERVER_URL` - GraphQL backend endpoint for server-side requests
+- `NEXT_PUBLIC_API_SERVER_URL` - The same backend as seen from the browser, used for WebSocket subscriptions
 
 ## Adding shadcn/ui Components
 
@@ -241,24 +185,16 @@ Required variables (see `env.example`):
 npx shadcn@latest add <component-name>
 ```
 
-Components are configured with RSC support, default style, and Lucide icons. Components are built on top of BaseUI
+Components are configured with RSC support, the `base-vega` style (see `components.json`), and Lucide icons. Components are built on top of BaseUI
 
 # Behavioral
 
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
-
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
-
 ## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
 
 Before implementing:
 
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
+- State the assumptions you made, and say so when a simpler approach exists.
+- Ask when different readings would lead to materially different work and the code can't settle it. Otherwise take the conventional option, mention it, and keep going.
 
 ## 2. Simplicity First
 
@@ -290,26 +226,6 @@ When your changes create orphans:
 
 The test: Every changed line should trace directly to the user's request.
 
-## 4. Goal-Driven Execution
+## 4. Tests First
 
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
----
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+For a bug, write a test that reproduces it before fixing it. For a refactor, run the affected tests before and after.
