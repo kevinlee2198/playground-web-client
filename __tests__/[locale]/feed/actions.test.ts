@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 const { mockAuthQuery } = vi.hoisted(() => ({
   mockAuthQuery: vi.fn(),
@@ -26,8 +26,6 @@ function mockQueryNetworkError() {
 }
 
 describe("loadFeedGames", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const emptyConnection = {
     edges: [],
     pageInfo: { hasNextPage: false, endCursor: null },

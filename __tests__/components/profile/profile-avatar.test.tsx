@@ -69,7 +69,6 @@ async function selectAndConfirmUpload(input: HTMLInputElement) {
 
 describe("ProfileAvatar", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     URL.createObjectURL = vi.fn(() => "blob:preview");
     URL.revokeObjectURL = vi.fn();
     vi.mocked(requestProfilePictureUpload).mockResolvedValue({

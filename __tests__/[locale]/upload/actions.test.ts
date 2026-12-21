@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate } = vi.hoisted(() => ({
@@ -57,8 +57,6 @@ function mockMutateNetworkError() {
 }
 
 describe("requestProfilePictureUpload", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with uploadUrl and resourceId", async () => {
     mockMutateSuccess("requestUpload", "RequestUploadResponse", {
       uploadUrl: "https://storage.example.com/upload",
@@ -242,8 +240,6 @@ describe("requestProfilePictureUpload", () => {
 });
 
 describe("requestGameMediaUpload", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with uploadUrl and resourceId", async () => {
     mockMutateSuccess("requestUpload", "RequestUploadResponse", {
       uploadUrl: "https://storage.example.com/game-upload",
@@ -329,8 +325,6 @@ describe("requestGameMediaUpload", () => {
 });
 
 describe("requestChatMediaUpload", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with uploadUrl and resourceId", async () => {
     mockMutateSuccess("requestUpload", "RequestUploadResponse", {
       uploadUrl: "https://storage.example.com/chat-upload",
@@ -416,8 +410,6 @@ describe("requestChatMediaUpload", () => {
 });
 
 describe("confirmUpload", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockResource = {
     __typename: "ImageResource",
     id: "res-confirm-1",
@@ -487,8 +479,6 @@ describe("confirmUpload", () => {
 });
 
 describe("confirmGameMediaUpload", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockGameMedia = {
     id: "gm-1",
     game: { id: 42 },
@@ -576,8 +566,6 @@ describe("confirmGameMediaUpload", () => {
 });
 
 describe("deleteResource", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on deletion", async () => {
     mockMutateSuccess("deleteResource", "DeleteResourceResponse", { id: "res-del-1" });
 
@@ -637,8 +625,6 @@ describe("deleteResource", () => {
 });
 
 describe("UploadRejectedError on confirm", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("selects reason on UploadRejectedError for confirmUpload and confirmGameMediaUpload", async () => {
     mockMutateGraphqlError("ignored");
     mockMutateGraphqlError("ignored");

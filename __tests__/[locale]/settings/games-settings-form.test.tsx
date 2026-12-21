@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const { mockUpdatePreferences, mockToastAdd } = vi.hoisted(() => ({
@@ -27,8 +27,6 @@ function submitWithChange() {
 }
 
 describe("GamesSettingsForm server errors", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("shows an inline error on the field named by InvalidInputError", async () => {
     mockUpdatePreferences.mockResolvedValue({
       success: false,

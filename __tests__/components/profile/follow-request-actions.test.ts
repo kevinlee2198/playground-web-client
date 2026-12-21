@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 
@@ -91,8 +91,6 @@ const actions = [
 describe.each(actions)(
   "$name",
   ({ fn, key, successTypeName, successFields, unionErrors, unexpectedMessage }) => {
-    beforeEach(() => vi.clearAllMocks());
-
     it("returns success on successful mutation", async () => {
       mockMutateSuccess(key, successTypeName, successFields);
 

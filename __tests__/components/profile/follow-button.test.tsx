@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const { mockFollowUser, mockUnfollowUser, mockCancelFollowRequest, mockToast } = vi.hoisted(() => {
   const mockFollowUser = vi.fn();
@@ -85,10 +85,6 @@ const defaultProps = {
 };
 
 describe("FollowButton", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it('renders "Follow" when initialViewerFollowsUser is false', () => {
     render(<FollowButton {...defaultProps} />);
 

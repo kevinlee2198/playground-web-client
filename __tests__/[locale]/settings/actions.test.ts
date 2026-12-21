@@ -76,8 +76,6 @@ const mockPreferences = {
 };
 
 describe("loadBlockedUsers", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const emptyConnection = {
     edges: [],
     pageInfo: { hasNextPage: false, endCursor: null },
@@ -155,8 +153,6 @@ describe("loadBlockedUsers", () => {
 });
 
 describe("loadUserPreferences", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns preferences on success", async () => {
     mockQuerySuccess({ me: { preferences: mockPreferences } });
 
@@ -187,7 +183,6 @@ describe("loadUserPreferences", () => {
 
 describe("updatePreferences", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
   });
 

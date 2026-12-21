@@ -60,8 +60,6 @@ function mockMutateNetworkError() {
 }
 
 describe("addTeamParticipant", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with participantId when mutation succeeds", async () => {
     mockMutateSuccess("addGameParticipant", "AddGameParticipantResponse", {
       participant: {
@@ -140,8 +138,6 @@ describe("addTeamParticipant", () => {
 });
 
 describe("addIndividualParticipant", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with participantId when mutation succeeds", async () => {
     mockMutateSuccess("addGameParticipant", "AddGameParticipantResponse", {
       participant: {
@@ -193,8 +189,6 @@ describe("addIndividualParticipant", () => {
 });
 
 describe("updateTeamParticipant", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with participantId when mutation succeeds", async () => {
     mockMutateSuccess("updateGameParticipant", "UpdateGameParticipantResponse", {
       participant: {
@@ -296,8 +290,6 @@ describe("updateTeamParticipant", () => {
 });
 
 describe("joinTeam", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success when mutation succeeds", async () => {
     mockMutateSuccess("addUserToTeamInstance", "AddUserToTeamInstanceResponse", {
       teamInstance: {
@@ -361,8 +353,6 @@ describe("joinTeam", () => {
 });
 
 describe("leaveTeam", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success when mutation succeeds", async () => {
     mockMutateSuccess("removeUserFromTeamInstance", "RemoveUserFromTeamInstanceResponse", {
       teamInstance: { id: 42, name: "Team A", roster: [] },
@@ -422,8 +412,6 @@ describe("leaveTeam", () => {
 });
 
 describe("removeTeamParticipant", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success when mutation succeeds", async () => {
     mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: 42 });
 
@@ -478,8 +466,6 @@ describe("removeTeamParticipant", () => {
 });
 
 describe("removeIndividualParticipant", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success when mutation succeeds", async () => {
     mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: 55 });
 
@@ -534,8 +520,6 @@ describe("removeIndividualParticipant", () => {
 });
 
 describe("updateParticipantScores", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("sends teamInstances input when isTeam=true", async () => {
     mockMutateSuccess("updateGameParticipants", "UpdateGameParticipantsResponse", { participants: [] });
 
