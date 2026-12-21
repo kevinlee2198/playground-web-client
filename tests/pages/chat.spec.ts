@@ -854,6 +854,46 @@ test.describe("Chat Page", () => {
     pageInfo: { hasNextPage: false, endCursor: null },
   });
 
+  test("the Jump to Latest button sits in the middle of the thread", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await scrollUpWithTheWheel(viewport, 1000);
+
+    const button = authenticatedPage.getByRole("button", { name: "Jump to Latest" });
+    await expect(button).toHaveAttribute("data-active", "true");
+    await expect
+      .poll(async () => {
+        const thread = (await viewport.boundingBox())!;
+        const jump = (await button.boundingBox())!;
+        return Math.abs(jump.x + jump.width / 2 - (thread.x + thread.width / 2));
+      })
+      .toBeLessThanOrEqual(1);
+  });
+
+  test("the thread's scrollbar is in the theme's border colour on a clear track", async ({
+    authenticatedPage,
+    msw,
+  }) => {
+    serveRoomWithOlderHistory(msw);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+
+    await expect(viewport).not.toHaveAttribute("data-autoscrolling");
+    const { scrollbarColor, borderColor } = await viewport.evaluate((el) => {
+      const probe = document.createElement("div");
+      probe.style.color = "var(--border)";
+      el.append(probe);
+      const borderColor = getComputedStyle(probe).color;
+      probe.remove();
+      return { scrollbarColor: getComputedStyle(el).scrollbarColor, borderColor };
+    });
+
+    expect(scrollbarColor).toBe(`${borderColor} rgba(0, 0, 0, 0)`);
+  });
+
   test("group room with no membership flags hides Leave and Add", async ({
     authenticatedPage,
     msw,
