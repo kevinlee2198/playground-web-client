@@ -30,9 +30,9 @@ test.describe("Home / Feed Page", () => {
 
   test("authenticated: empty feed shows empty state", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(withMeGuard(mockEmptyFeedResponse));
+    next.onFetch(withMeGuard(mockEmptyFeedResponse));
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.getByRole("link", { name: /create a game/i }),
@@ -55,10 +55,10 @@ test.describe("Home / Feed Page", () => {
 
   test("authenticated: a logged date-only feed card shows its day without relative wording", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
-    msw.use(withMeGuard(() => mockFeedResponse([game])));
+    next.onFetch(withMeGuard(() => mockFeedResponse([game])));
     await authenticatedPage.goto("/en");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);

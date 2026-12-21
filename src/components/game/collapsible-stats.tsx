@@ -45,7 +45,7 @@ export function CollapsibleStats({
         <ChevronDown
           className={cn(
             "size-5 shrink-0 text-muted-foreground",
-            "transition-transform duration-200 motion-reduce:duration-0",
+            "transition-transform duration-200",
             "group-data-[panel-open]:rotate-180",
           )}
         />

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({
@@ -73,8 +73,6 @@ const mockUserFollowData = {
 };
 
 describe("followUser", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with user data on success", async () => {
     mockMutateSuccess("followUser", "FollowUserResponse", {
       user: mockUserFollowData,
@@ -135,8 +133,6 @@ describe("followUser", () => {
 });
 
 describe("unfollowUser", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const unfollowUserData = {
     ...mockUserFollowData,
     viewerFollowsUser: false,
@@ -200,8 +196,6 @@ describe("unfollowUser", () => {
 });
 
 describe("removeFollower", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with userId on success", async () => {
     mockMutateSuccess("removeFollower", "RemoveFollowerResponse", {
       userId: 3,
@@ -257,8 +251,6 @@ describe("removeFollower", () => {
 });
 
 describe("blockUser", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with userId on success", async () => {
     mockMutateSuccess("blockUser", "BlockUserResponse", {
       userId: 2,
@@ -318,8 +310,6 @@ describe("blockUser", () => {
 });
 
 describe("unblockUser", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success with userId on success", async () => {
     mockMutateSuccess("unblockUser", "UnblockUserResponse", {
       userId: 2,
@@ -379,8 +369,6 @@ describe("unblockUser", () => {
 });
 
 describe("loadFollowers", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockPageInfo = { hasNextPage: false, endCursor: null };
   const mockEdge = {
     cursor: "cursor-1",
@@ -459,8 +447,6 @@ describe("loadFollowers", () => {
 });
 
 describe("loadFollowing", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockPageInfo = { hasNextPage: true, endCursor: "cursor-end" };
   const mockEdge = {
     cursor: "cursor-2",
@@ -539,8 +525,6 @@ describe("loadFollowing", () => {
 });
 
 describe("updateUser", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockUser = { id: 1, displayName: "Alice", biography: "Hello" };
 
   it("returns success with user data on success", async () => {

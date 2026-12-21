@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -8,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface ProfilePicturePreviewDialogProps {
@@ -57,9 +57,7 @@ export function ProfilePicturePreviewDialog({
             {t("preview.cancel")}
           </Button>
           <Button onClick={onConfirm} disabled={isUploading}>
-            {isUploading && (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
-            )}
+            {isUploading && <Spinner data-icon="inline-start" />}
             {t("preview.confirm")}
           </Button>
         </DialogFooter>

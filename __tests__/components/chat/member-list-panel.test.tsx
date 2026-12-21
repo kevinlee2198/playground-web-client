@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
 
@@ -80,7 +80,6 @@ function renderPanel(
 }
 
 describe("MemberListPanel viewerCan gating", () => {
-  beforeEach(() => vi.clearAllMocks());
   afterEach(cleanup);
 
   it("hides Leave and Add for a managed room", () => {

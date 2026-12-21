@@ -62,7 +62,6 @@ import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
 
 describe("useChatSubscription", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     capturedState.sink = null;
     capturedState.connectedHandler = null;
 

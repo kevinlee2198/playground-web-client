@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Profiler } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../../../messages/en.json";
 
@@ -78,11 +79,17 @@ function renderDialog(props: RenderProps = {}) {
   );
 }
 
-describe("AddLinkDialog", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+function renderProfiledDialog(onRender: () => void) {
+  return render(
+    <Profiler id="add-link" onRender={onRender}>
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AddLinkDialog gameId={42} open onOpenChange={vi.fn()} onMediaAdded={vi.fn()} />
+      </NextIntlClientProvider>
+    </Profiler>,
+  );
+}
 
+describe("AddLinkDialog", () => {
   it("renders URL input and Preview button when open", () => {
     renderDialog();
 
@@ -256,6 +263,95 @@ describe("AddLinkDialog", () => {
         expect.objectContaining({ type: "success" }),
       );
     });
+  });
+
+  it("never says it is adding a link while it only fetches the preview", async () => {
+    const { resolveUrl } = await import("@/app/[locale]/game/media-actions");
+    const resolution = Promise.withResolvers<Awaited<ReturnType<typeof resolveUrl>>>();
+    vi.mocked(resolveUrl).mockReturnValue(resolution.promise);
+    const sayingAdding: boolean[] = [];
+    renderProfiledDialog(() =>
+      sayingAdding.push(document.body.textContent?.includes("Adding...") ?? false),
+    );
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://youtube.com/watch?v=abc123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    await waitFor(() => expect(resolveUrl).toHaveBeenCalled());
+
+    await act(async () => resolution.resolve({ success: true, data: makePreview() }));
+
+    expect(screen.getByText("Sample Video Title")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
+    expect(sayingAdding).not.toContain(true);
+  });
+
+  it("never says it is resolving a link once adding it is refused as a duplicate", async () => {
+    const { resolveUrl, addGameMediaLink } = await import("@/app/[locale]/game/media-actions");
+    vi.mocked(resolveUrl).mockResolvedValue({ success: true, data: makePreview() });
+    const saved = Promise.withResolvers<Awaited<ReturnType<typeof addGameMediaLink>>>();
+    vi.mocked(addGameMediaLink).mockReturnValue(saved.promise);
+    let watching = false;
+    const sayingResolving: boolean[] = [];
+    renderProfiledDialog(() => {
+      if (watching) {
+        sayingResolving.push(document.body.textContent?.includes("Resolving link...") ?? false);
+      }
+    });
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://youtube.com/watch?v=abc123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    const addButton = await screen.findByRole("button", { name: "Add" });
+    await waitFor(() => expect(addButton).toBeEnabled());
+    watching = true;
+    fireEvent.click(addButton);
+    await waitFor(() => expect(addGameMediaLink).toHaveBeenCalled());
+
+    await act(async () => saved.resolve({ success: false, errorType: "DuplicateMediaError" }));
+
+    expect(screen.queryByText("Sample Video Title")).not.toBeInTheDocument();
+    expect(sayingResolving).not.toContain(true);
+  });
+
+  it("keeps the URL and the preview until the dialog has closed", async () => {
+    const { resolveUrl } = await import("@/app/[locale]/game/media-actions");
+    vi.mocked(resolveUrl).mockResolvedValue({ success: true, data: makePreview() });
+    const onOpenChange = vi.fn();
+    renderDialog({ onOpenChange });
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://youtube.com/watch?v=abc123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    await screen.findByText("Sample Video Title");
+    const cancelButton = screen.getByRole("button", { name: /cancel/i });
+    await waitFor(() => expect(cancelButton).toBeEnabled());
+
+    fireEvent.click(cancelButton);
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.getByLabelText(/URL/i)).toHaveValue("https://youtube.com/watch?v=abc123");
+    expect(screen.getByText("Sample Video Title")).toBeInTheDocument();
+  });
+
+  it("keeps the URL and the preview after a link is added, until the dialog has closed", async () => {
+    const { resolveUrl, addGameMediaLink } = await import("@/app/[locale]/game/media-actions");
+    vi.mocked(resolveUrl).mockResolvedValue({ success: true, data: makePreview() });
+    vi.mocked(addGameMediaLink).mockResolvedValue({ success: true, gameMedia: makeGameMedia() });
+    const onOpenChange = vi.fn();
+    renderDialog({ onOpenChange });
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://youtube.com/watch?v=abc123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    const addButton = await screen.findByRole("button", { name: "Add" });
+    await waitFor(() => expect(addButton).toBeEnabled());
+
+    fireEvent.click(addButton);
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(screen.getByLabelText(/URL/i)).toHaveValue("https://youtube.com/watch?v=abc123");
+    expect(screen.getByText("Sample Video Title")).toBeInTheDocument();
   });
 
   it("resets state when dialog closes", async () => {

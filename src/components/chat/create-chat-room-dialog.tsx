@@ -5,6 +5,7 @@ import {
   createGroupChat,
 } from "@/app/[locale]/chat/actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { ChatRoomListNode } from "@/lib/types/chat";
-import { Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -148,7 +148,7 @@ export function CreateChatRoomDialog({
             onClick={handleCreate}
             disabled={selectedIds.length === 0 || isPending}
           >
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isPending && <Spinner data-icon="inline-start" />}
             {t("createRoom")}
           </Button>
         </DialogFooter>

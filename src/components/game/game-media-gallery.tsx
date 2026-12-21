@@ -7,6 +7,7 @@ import {
   requestGameMediaUpload,
 } from "@/app/[locale]/upload/actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Empty,
   EmptyDescription,
@@ -25,7 +26,7 @@ import {
   validateFile,
 } from "@/lib/upload-validation";
 import { cn } from "@/lib/utils";
-import { Camera, Loader2 } from "lucide-react";
+import { Camera } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -177,14 +178,14 @@ export function GameMediaGallery({
 
   const handleFilesSelected = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files;
-      if (!files || files.length === 0) return;
+      const files = Array.from(e.target.files ?? []);
+      if (files.length === 0) return;
 
       e.target.value = "";
 
       const validFiles: { file: File; fileId: string }[] = [];
 
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         const validation = validateFile(file, "gameMedia");
         if (!validation.valid) {
           if (validation.error === "invalidType") {
@@ -349,9 +350,7 @@ export function GameMediaGallery({
             onClick={handleLoadMore}
             disabled={isLoading}
           >
-            {isLoading && (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" />
-            )}
+            {isLoading && <Spinner data-icon="inline-start" />}
             {t("loadMore")}
           </Button>
         </div>

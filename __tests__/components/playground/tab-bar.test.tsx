@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth-client", () => ({
   useSession: vi.fn(),
@@ -146,6 +146,47 @@ describe("TabBar", () => {
 
     const gamesLink = screen.getByText("Games").closest("a");
     expect(gamesLink).toHaveAttribute("aria-current", "page");
+  });
+
+  describe("tapping the tab of the current page", () => {
+    function emulateReducedMotion(reduce: boolean): void {
+      vi.stubGlobal(
+        "matchMedia",
+        (query: string) =>
+          ({
+            matches: reduce && query === "(prefers-reduced-motion: reduce)",
+            media: query,
+          }) as MediaQueryList,
+      );
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("scrolls smoothly to the top", () => {
+      setupAuthenticated("/games");
+      emulateReducedMotion(false);
+      const scrollTo = vi.fn();
+      vi.stubGlobal("scrollTo", scrollTo);
+
+      render(<TabBar signedInOnServer />);
+      fireEvent.click(screen.getByRole("link", { name: "Games" }));
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+    });
+
+    it("jumps to the top without motion when the user asks for reduced motion", () => {
+      setupAuthenticated("/games");
+      emulateReducedMotion(true);
+      const scrollTo = vi.fn();
+      vi.stubGlobal("scrollTo", scrollTo);
+
+      render(<TabBar signedInOnServer />);
+      fireEvent.click(screen.getByRole("link", { name: "Games" }));
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "auto" });
+    });
   });
 
   it("has navigation role and aria-label", () => {

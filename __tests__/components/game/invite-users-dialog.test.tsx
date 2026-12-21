@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
@@ -100,7 +100,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("InviteUsersDialog", () => {
@@ -111,6 +111,31 @@ describe("InviteUsersDialog", () => {
     expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.queryByText("Dan Gone")).not.toBeInTheDocument();
     expect(mockLoadInvitations).toHaveBeenCalledWith(7);
+  });
+
+  it("says it is loading the invitations, as text inside a status in the dialog, while they first load", async () => {
+    mockLoadInvitations.mockReturnValue(new Promise(() => {}));
+
+    render(dialog(true));
+
+    const dialogElement = await screen.findByRole("dialog");
+    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading invitations…");
+  });
+
+  it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
+    const results = Promise.withResolvers<unknown>();
+    mockSearchUsers.mockReturnValue(results.promise);
+    await openDialog();
+    const [, searchStatus] = screen.getAllByRole("status");
+    expect(searchStatus).toBeEmptyDOMElement();
+
+    search("al");
+
+    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
+    expect(screen.getAllByRole("status")).toContain(searchStatus);
+
+    await act(async () => results.resolve({ success: true, edges: [{ node: alice }] }));
+    await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
   });
 
   it("searches after typing, hides invited users and stages a picked user", async () => {
@@ -202,6 +227,48 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument();
     await act(async () => reload.resolve({ edges: [] }));
     expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
+  });
+
+  it("says it is loading the invitations in the status that was there before Invite More reloads them, and empties it after", async () => {
+    mockSendInvitations.mockResolvedValue({
+      success: true,
+      results: [{ userId: alice.id, invitation: invitation("inv-3", alice, "PENDING"), error: null }],
+    });
+    await openDialog();
+    search("o");
+    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+    await screen.findByText("Invited");
+    const loadStatus = screen.getByRole("status");
+    expect(loadStatus).toBeEmptyDOMElement();
+    const reload = Promise.withResolvers<unknown>();
+    mockLoadInvitations.mockReturnValueOnce(reload.promise);
+
+    fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
+
+    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading invitations…"));
+    expect(screen.getByRole("status")).toBe(loadStatus);
+
+    await act(async () => reload.resolve({ edges: [] }));
+    await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
+  });
+
+  it("does not say it is sending while an invitation is being cancelled", async () => {
+    const cancelled = Promise.withResolvers<{ success: boolean }>();
+    mockCancelInvitation.mockReturnValue(cancelled.promise);
+    await openDialog();
+    search("o");
+    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+
+    fireEvent.click(cancel);
+
+    await waitFor(() => expect(cancel).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Send Invitations" })).toBeDisabled();
+    expect(screen.queryByText("Sending...")).not.toBeInTheDocument();
+
+    await act(async () => cancelled.resolve({ success: true }));
+    expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
   });
 
   describe("with a hidden invitee", () => {

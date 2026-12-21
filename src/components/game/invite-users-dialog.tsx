@@ -8,6 +8,7 @@ import {
 import { searchUsers } from "@/components/search/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
@@ -28,7 +30,6 @@ import { getFullName } from "@/lib/utils";
 import {
   AlertCircle,
   Check,
-  Loader2,
   UserPlus,
   X,
 } from "lucide-react";
@@ -82,7 +83,8 @@ function InviteUsersPanel({
     GameInvitation[]
   >([]);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
-  const [isPending, startTransition] = useTransition();
+  const [isSending, startSending] = useTransition();
+  const [isCancelling, startCancelling] = useTransition();
 
   const loadInvitations = useCallback(
     () =>
@@ -148,7 +150,7 @@ function InviteUsersPanel({
   }
 
   function handleSend(): void {
-    startTransition(async () => {
+    startSending(async () => {
       const result = await sendGameInvitations(
         gameId,
         stagedUsers.map((u) => u.id),
@@ -162,7 +164,7 @@ function InviteUsersPanel({
   }
 
   function handleCancelInvitation(invitationId: string): void {
-    startTransition(async () => {
+    startCancelling(async () => {
       const result = await cancelGameInvitation(invitationId);
       if (result.success) {
         setExistingInvitations((prev) =>
@@ -268,16 +270,18 @@ function InviteUsersPanel({
         )}
 
         <div className="space-y-2">
-          <Input
-            placeholder={t("searchPlaceholder")}
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
-          {isSearching && (
-            <div className="flex justify-center py-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-            </div>
-          )}
+          <div>
+            <Input
+              placeholder={t("searchPlaceholder")}
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+            />
+            <LoadingStatus
+              loading={isSearching}
+              label={t("searching")}
+              className="mt-2 py-2"
+            />
+          </div>
           {filteredSearchResults.length > 0 && (
             <ScrollArea className="max-h-[200px]">
               <div className="space-y-1">
@@ -314,12 +318,12 @@ function InviteUsersPanel({
 
         <Button
           onClick={handleSend}
-          disabled={stagedUsers.length === 0 || isPending}
+          disabled={stagedUsers.length === 0 || isSending || isCancelling}
           className="w-full"
         >
-          {isPending ? (
+          {isSending ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner data-icon="inline-start" />
               {t("sending")}
             </>
           ) : (
@@ -380,7 +384,7 @@ function InviteUsersPanel({
                           onClick={() =>
                             handleCancelInvitation(invitation.id)
                           }
-                          disabled={isPending}
+                          disabled={isSending || isCancelling}
                           aria-label={t("cancelInvitation")}
                         >
                           <X className="h-4 w-4" />
@@ -397,17 +401,21 @@ function InviteUsersPanel({
     );
   }
 
-  if (isLoadingInvitations) {
-    return (
-      <div className="flex justify-center py-8">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
+  function renderPhase(): React.ReactNode {
+    if (isLoadingInvitations) return null;
+    if (sendResults !== null) return renderResultsPhase(sendResults);
+    return renderStagingPhase();
   }
 
-  if (sendResults !== null) {
-    return renderResultsPhase(sendResults);
-  }
-
-  return renderStagingPhase();
+  return (
+    <div>
+      <LoadingStatus
+        loading={isLoadingInvitations}
+        label={t("loading")}
+        size="lg"
+        className="py-8"
+      />
+      {renderPhase()}
+    </div>
+  );
 }

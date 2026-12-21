@@ -12,7 +12,8 @@ export function setServerFieldError(
   message: string,
 ): boolean {
   if (!field || !Object.hasOwn(form.state.values, field)) return false;
-  if (!form.getFieldInfo(field)?.instance?.options.validators) return false;
+  const options = form.getFieldInfo(field)?.instance?.options;
+  if (!options || !("validators" in options) || !options.validators) return false;
   form.setFieldMeta(field, (prev) => ({
     ...prev,
     isTouched: true,

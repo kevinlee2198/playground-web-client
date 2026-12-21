@@ -1,14 +1,7 @@
-import { http, HttpResponse } from "msw";
+import { answerGraphQL } from "../graphql-mock";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
 import { mockMeResponse } from "./me";
 import { buildConnection, emptyConnection } from "./connection";
-
-function getOperationField(queryString: string): string | null {
-  const match = queryString.match(
-    /(?:query|mutation)?\s*(?:\w+\s*)?\{[\s]*(\w+)/,
-  );
-  return match?.[1] ?? null;
-}
 
 export const CHAT_CURRENT_USER = {
   id: TEST_BACKEND_USER_ID,
@@ -222,36 +215,19 @@ export function mockChatConversationHandler({
   requestUpload,
   sendChatMessage,
 }: ChatConversationHandlerOptions) {
-  return http.post("*/graphql", async ({ request }) => {
-    const body = (await request.json()) as { query: string };
-    const field = getOperationField(body.query);
-
-    if (field === "me") {
-      return HttpResponse.json(mockMeResponse());
-    }
-    if (field === "chatRooms") {
-      return HttpResponse.json(mockChatRoomsResponse([roomListEntry]));
-    }
+  return answerGraphQL(({ field, query }) => {
+    if (field === "me") return mockMeResponse();
+    if (field === "chatRooms") return mockChatRoomsResponse([roomListEntry]);
     if (field === "chatRoom") {
-      if (
-        olderMessages &&
-        body.query.includes(`before: "${olderMessages.cursor}"`)
-      ) {
-        return HttpResponse.json({
-          data: { chatRoom: { ...room, chatMessages: olderMessages.chatMessages } },
-        });
+      if (olderMessages && query.includes(`before: "${olderMessages.cursor}"`)) {
+        return { data: { chatRoom: { ...room, chatMessages: olderMessages.chatMessages } } };
       }
-      return HttpResponse.json({ data: { chatRoom: room } });
+      return { data: { chatRoom: room } };
     }
-    if (field === "requestUpload") {
-      return HttpResponse.json(requestUpload ?? mockRequestUploadResponse());
-    }
+    if (field === "requestUpload") return requestUpload ?? mockRequestUploadResponse();
     if (field === "sendChatMessage") {
-      return HttpResponse.json(
-        sendChatMessage ?? mockSendChatMessageResponse(body.query),
-      );
+      return sendChatMessage ?? mockSendChatMessageResponse(query);
     }
-
-    return HttpResponse.json({ data: {} });
+    return { data: {} };
   });
 }

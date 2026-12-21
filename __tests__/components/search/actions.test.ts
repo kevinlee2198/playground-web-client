@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 const { mockAuthQuery, mockQuery, mockGetSession, mockHeaders } = vi.hoisted(() => ({
   mockAuthQuery: vi.fn(),
@@ -58,8 +58,6 @@ const mockSearchData = {
 };
 
 describe("searchUsers", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const emptyResult = {
     success: true,
     edges: [],

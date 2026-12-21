@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures/test-fixtures";
-import { http, HttpResponse } from "msw";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockGamesListResponse } from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 
@@ -7,24 +7,23 @@ test.describe("Discover Feed — browser geolocation", () => {
   test("browser-detected location updates URL, refetches with nearLocation, and shows 'Games near you'", async ({
     authenticatedPage,
     context,
-    msw,
+    next,
   }) => {
     const capturedInputs: string[] = [];
 
-    msw.use(
-      http.post("*/graphql", async ({ request }) => {
-        const body = (await request.json()) as { query: string };
-        if (/\bme\s*\{/.test(body.query)) {
-          return HttpResponse.json(mockMeResponse());
+    next.onFetch(
+      answerGraphQL(({ query }) => {
+        if (/\bme\s*\{/.test(query)) {
+          return mockMeResponse();
         }
-        if (/\bgames\s*[\(\{]/.test(body.query)) {
-          const inputMatch = body.query.match(
+        if (/\bgames\s*[\(\{]/.test(query)) {
+          const inputMatch = query.match(
             /games\s*\(\s*input:\s*(\{[^]*?\})\s*,/,
           );
           if (inputMatch) capturedInputs.push(inputMatch[1]);
-          return HttpResponse.json(mockGamesListResponse());
+          return mockGamesListResponse();
         }
-        return HttpResponse.json({ data: {} });
+        return { data: {} };
       }),
     );
 

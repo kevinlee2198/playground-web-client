@@ -67,7 +67,6 @@ import { validateDocument } from "../helpers/schema-contract";
 
 describe("useNotificationSubscription", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     capturedState.sink = null;
     capturedState.connectedHandler = null;
 

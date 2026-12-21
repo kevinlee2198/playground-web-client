@@ -35,4 +35,18 @@ test.describe("Create Game Page", () => {
       authenticatedPage.getByText(/sport/i).first(),
     ).toBeVisible();
   });
+
+  test("authenticated: a keyboard-focused visibility option rings its whole card", async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto("/en/game");
+    await authenticatedPage.getByRole("radio", { name: "Public" }).focus();
+    await authenticatedPage.keyboard.press("ArrowDown");
+
+    const protectedRadio = authenticatedPage.getByRole("radio", { name: "Protected" });
+    await expect(protectedRadio).toBeFocused();
+    const card = authenticatedPage.locator("label").filter({ has: protectedRadio });
+    await expect(card).toHaveCSS("box-shadow", /0px 0px 0px 3px/);
+    await expect(protectedRadio).not.toHaveCSS("box-shadow", /0px 0px 0px 3px/);
+  });
 });

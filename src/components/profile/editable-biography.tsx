@@ -2,9 +2,10 @@
 
 import { updateUser } from "@/app/[locale]/user/[username]/actions";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Loader2, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -114,7 +115,7 @@ export function EditableBiography({
           <Button size="sm" onClick={handleSave} disabled={isSaveDisabled}>
             {isPending ? (
               <>
-                <Loader2 className="mr-1 h-3 w-3 animate-spin" />
+                <Spinner data-icon="inline-start" />
                 {t("biography.saving")}
               </>
             ) : (

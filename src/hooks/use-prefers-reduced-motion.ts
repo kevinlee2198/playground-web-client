@@ -10,7 +10,7 @@ function subscribe(onChange: () => void) {
   return () => mediaQuery.removeEventListener("change", onChange);
 }
 
-function getSnapshot(): boolean {
+export function prefersReducedMotion(): boolean {
   return window.matchMedia(QUERY).matches;
 }
 
@@ -19,5 +19,5 @@ function getServerSnapshot(): boolean {
 }
 
 export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  return useSyncExternalStore(subscribe, prefersReducedMotion, getServerSnapshot);
 }

@@ -1,16 +1,12 @@
-import { http, HttpResponse } from "msw";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerGraphQL } from "../fixtures/graphql-mock";
 
 test.describe("Settings Pages", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
     unauthenticatedPage,
-    msw,
+    next,
   }) => {
-    msw.use(
-      http.post("*/graphql", () =>
-        HttpResponse.json({ data: { me: null } }),
-      ),
-    );
+    next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
     await unauthenticatedPage.goto("/en/settings/display");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });

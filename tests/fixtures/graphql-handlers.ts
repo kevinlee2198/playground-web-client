@@ -1,4 +1,4 @@
-import { http, HttpResponse, passthrough } from "msw";
+import { answerGraphQL, type FetchHandler } from "./graphql-mock";
 import { mockMeResponse } from "./mock-data/me";
 import {
   mockGamesListResponse,
@@ -11,18 +11,6 @@ import { mockSearchUsersResponse } from "./mock-data/search";
 import { mockEmptyBlockedResponse } from "./mock-data/blocked-users";
 import { mockUserResponse } from "./mock-data/user";
 import { mockEmptyFollowRequestsResponse } from "./mock-data/follow-requests";
-
-/**
- * Extract the top-level field name from a GraphQL query string.
- * e.g. "query { me { id } }" -> "me"
- * e.g. "{ games(first: 10) { edges } }" -> "games"
- */
-export function extractOperationField(queryString: string): string | null {
-  const match = queryString.match(
-    /(?:query|mutation)?\s*(?:\w+\s*)?\{[\s]*(\w+)/,
-  );
-  return match?.[1] ?? null;
-}
 
 const EMPTY_STAT_FIELDS = [
   "pickleballStats",
@@ -54,21 +42,11 @@ const defaultResponses: Record<string, unknown> = {
   ...emptyStatResponses,
 };
 
-export const defaultGraphQLHandlers = [
-  http.post("*/graphql", async ({ request }) => {
-    const body = (await request.json()) as { query: string };
-    const field = extractOperationField(body.query);
+const answerDefaultGraphQL = answerGraphQL(({ field, query }) => {
+  if (field === "sendChatMessage") return mockSendChatMessageResponse(query);
+  if (field && field in defaultResponses) return defaultResponses[field];
+  return { data: {} };
+});
 
-    if (field === "sendChatMessage") {
-      return HttpResponse.json(mockSendChatMessageResponse(body.query));
-    }
-
-    if (field && field in defaultResponses) {
-      return HttpResponse.json(defaultResponses[field] as Record<string, unknown>);
-    }
-
-    return HttpResponse.json({ data: {} });
-  }),
-
-  http.all("*", () => passthrough()),
-];
+export const defaultFetchHandler: FetchHandler = async (request) =>
+  (await answerDefaultGraphQL(request)) ?? "continue";

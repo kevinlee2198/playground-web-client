@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({
@@ -79,8 +79,6 @@ function mockQueryNetworkError() {
 }
 
 describe("loadChatRooms", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("chatRooms list query does not select viewerCan", async () => {
     mockQuerySuccess({
       chatRooms: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
@@ -153,8 +151,6 @@ describe("loadChatRooms", () => {
 });
 
 describe("loadChatRoom", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns chat room on success", async () => {
     const mockRoom = {
       id: "room1",
@@ -207,8 +203,6 @@ describe("loadChatRoom", () => {
 });
 
 describe("loadMessages", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockMessages = {
     edges: [{ cursor: "c1", node: { id: "m1", __typename: "TextChatMessage" } }],
     pageInfo: { hasPreviousPage: false, startCursor: "c1" },
@@ -266,8 +260,6 @@ describe("loadMessages", () => {
 });
 
 describe("loadMutualFollows", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns mutual follows on success", async () => {
     const mockMutualFollows = {
       edges: [
@@ -332,8 +324,6 @@ describe("loadMutualFollows", () => {
 });
 
 describe("findDirectMessageRoom", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns chat room on success", async () => {
     const mockRoom = {
       id: "dm1",
@@ -373,8 +363,6 @@ describe("findDirectMessageRoom", () => {
 });
 
 describe("createDirectMessage", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockChatRoom = {
     id: "dm1",
     __typename: "DirectMessageChatRoom",
@@ -437,8 +425,6 @@ describe("createDirectMessage", () => {
 });
 
 describe("createGroupChat", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockChatRoom = {
     id: "group1",
     __typename: "GroupChatRoom",
@@ -524,8 +510,6 @@ describe("createGroupChat", () => {
 });
 
 describe("sendMessage", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockChatMessage = {
     id: "msg1",
     __typename: "TextChatMessage",
@@ -639,8 +623,6 @@ describe("sendMessage", () => {
 });
 
 describe("sendMediaMessage", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockChatMessage = {
     id: "msg2",
     __typename: "MediaChatMessage",
@@ -779,8 +761,6 @@ describe("sendMediaMessage", () => {
 });
 
 describe("updateMessage", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on update", async () => {
     mockMutateSuccess("updateChatMessage", "UpdateChatMessageResponse", {
       chatMessage: { id: "msg1", content: "Updated", updatedDate: "2025-01-01" },
@@ -860,8 +840,6 @@ describe("updateMessage", () => {
 });
 
 describe("deleteMessage", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on deletion", async () => {
     mockMutateSuccess("deleteChatMessage", "DeleteChatMessageResponse", { id: "msg1" });
 
@@ -905,8 +883,6 @@ describe("deleteMessage", () => {
 });
 
 describe("addMember", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   const mockMember = {
     id: "m1",
     user: { id: 1, username: "alice" },
@@ -959,8 +935,6 @@ describe("addMember", () => {
 });
 
 describe("updateMemberRole", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on role update", async () => {
     mockMutateSuccess("updateChatRoomMemberRole", "UpdateChatRoomMemberRoleResponse", {
       member: { id: "m1", role: "ADMIN" },
@@ -1020,8 +994,6 @@ describe("updateMemberRole", () => {
 });
 
 describe("leaveChat", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on leaving chat", async () => {
     mockMutateSuccess("leaveChatRoom", "LeaveChatRoomResponse", { chatRoomId: "room1" });
 
@@ -1065,8 +1037,6 @@ describe("leaveChat", () => {
 });
 
 describe("removeMember", () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it("returns success on member removal", async () => {
     mockMutateSuccess("removeChatRoomMember", "RemoveChatRoomMemberResponse", {
       chatRoomId: "room1",

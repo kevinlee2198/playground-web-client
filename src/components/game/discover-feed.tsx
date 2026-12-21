@@ -9,6 +9,7 @@ import { SportFilterPills } from "@/components/game/sport-filter-pills";
 import { StatusFilterChips } from "@/components/game/status-filter-chips";
 import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
 import { Button } from "@/components/ui/button";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -20,7 +21,6 @@ import type {
   GameSortParams,
 } from "@/lib/types/game";
 import { GameStatus, SportType } from "@/lib/constants";
-import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import {
@@ -348,9 +348,11 @@ export function DiscoverFeed({
             ref={loadMoreRef}
             className="mt-8 flex h-10 items-center justify-center"
           >
-            {isPending && (
-              <Loader2 className="h-6 w-6 motion-safe:animate-spin text-muted-foreground" aria-hidden="true" />
-            )}
+            <LoadingStatus
+              loading={isPending}
+              label={t("game.loadingMore")}
+              size="lg"
+            />
             {!pageInfo.hasNextPage && edges.length > 0 && (
               <TypographyMuted>
                 {t("game.noGamesDescription")}

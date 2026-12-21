@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
@@ -85,7 +85,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   delete (Element.prototype as Partial<Element>).getAnimations;
 });
 
@@ -96,6 +96,54 @@ describe("ManageEditorsDialog", () => {
     expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
     expect(screen.getByText("Olivia Owner")).toBeInTheDocument();
     expect(mockLoadMembers).toHaveBeenCalledWith(7);
+  });
+
+  it("says it is loading the editors, as text inside a status in the dialog, while the members first load", async () => {
+    mockLoadMembers.mockReturnValue(new Promise(() => {}));
+
+    render(dialog(true));
+
+    const dialogElement = await screen.findByRole("dialog");
+    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading editors…");
+  });
+
+  it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
+    const results = Promise.withResolvers<unknown>();
+    mockSearchUsers.mockReturnValue(results.promise);
+    await openDialog();
+    const [, searchStatus] = screen.getAllByRole("status");
+    expect(searchStatus).toBeEmptyDOMElement();
+
+    search("s");
+
+    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
+    expect(screen.getAllByRole("status")).toContain(searchStatus);
+
+    await act(async () => results.resolve({ success: true, edges: [{ node: sam }] }));
+    await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
+  });
+
+  it("says it is loading the editors in the status that was there before it reloads after a transfer, and empties it after", async () => {
+    mockTransfer.mockResolvedValue({ success: true });
+    await openDialog();
+    const [loadStatus] = screen.getAllByRole("status");
+    expect(loadStatus).toBeEmptyDOMElement();
+    const reload = Promise.withResolvers<unknown>();
+    mockLoadMembers.mockReturnValueOnce(reload.promise);
+
+    fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      Array.from(confirm.querySelectorAll("button")).find(
+        (b) => b.textContent === "Transfer Ownership",
+      )!,
+    );
+
+    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading editors…"));
+    expect(screen.getAllByRole("status")).toContain(loadStatus);
+
+    await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
+    await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
   it("searches non-members and drops the results at once when the query is cleared", async () => {
