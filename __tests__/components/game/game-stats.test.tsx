@@ -7,9 +7,11 @@ import type {
   UserRef,
 } from "@/lib/types/game";
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
+import type { StatsNode } from "@/lib/types/stats/base";
 import type { TennisStatsNode } from "@/lib/types/stats/tennis";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 const { StubTable, receivedStats } = vi.hoisted(() => {
@@ -17,10 +19,12 @@ const { StubTable, receivedStats } = vi.hoisted(() => {
   return {
     receivedStats,
     StubTable: ({
+      category,
       teamName,
       stats,
       availableUsers,
     }: {
+      category: { definition: { namespace: string } };
       teamName: string;
       stats: { node: { user: { displayName?: string } } }[];
       availableUsers: { displayName?: string }[];
@@ -29,6 +33,7 @@ const { StubTable, receivedStats } = vi.hoisted(() => {
       return (
         <div
           data-testid={`table-${teamName}`}
+          data-namespace={category.definition.namespace}
           data-rows={stats.map((s) => s.node.user.displayName ?? "?").join(",")}
           data-users={availableUsers.map((u) => u.displayName ?? "?").join(",")}
         />
@@ -43,12 +48,8 @@ vi.mock("next-intl", () => ({
   useFormatter: () => ({ number: (n: number) => String(n) }),
 }));
 
-vi.mock("@/components/game/tennis-stats-table", () => ({
-  TennisStatsTable: StubTable,
-}));
-
-vi.mock("@/components/game/basketball-stats-table", () => ({
-  BasketballStatsTable: StubTable,
+vi.mock("@/components/game/stats-table", () => ({
+  StatsTable: StubTable,
 }));
 
 function user(id: number, displayName: string): UserRef {
@@ -284,6 +285,87 @@ describe("GameStats", () => {
 
     expect(screen.queryByTestId(/^table-/)).toBeNull();
     expect(screen.queryByText(/memberCount/)).toBeNull();
+  });
+});
+
+describe("GameStats sport tables", () => {
+  function oneRow<T extends StatsNode<GameUser>>(): { node: T }[] {
+    return [{ node: { id: 1, user: user(1, "Alice") } as T }];
+  }
+
+  function renderSport(sportType: SportType, overrides: Partial<ComponentProps<typeof GameStats>> = {}) {
+    render(
+      <GameStats
+        game={{ ...homeAwayGame(), sportType }}
+        basketballStats={oneRow()}
+        pickleballStats={oneRow()}
+        tennisStats={oneRow()}
+        volleyballStats={oneRow()}
+        baseballBattingStats={oneRow()}
+        baseballPitchingStats={oneRow()}
+        baseballFieldingStats={oneRow()}
+        footballOffensiveStats={oneRow()}
+        footballDefensiveStats={oneRow()}
+        footballSpecialTeamsStats={oneRow()}
+        currentUserId={7}
+        {...overrides}
+      />,
+    );
+  }
+
+  function namespaces(): string[] {
+    return screen
+      .getAllByTestId(/^table-/)
+      .map((table) => table.getAttribute("data-namespace") ?? "");
+  }
+
+  function headings(): string[] {
+    return screen.queryAllByRole("heading").map((heading) => heading.textContent);
+  }
+
+  it.each([
+    [SportType.BASKETBALL, "game.stats.basketball"],
+    [SportType.PICKLEBALL, "game.stats.pickleball"],
+    [SportType.TENNIS, "game.stats.tennis"],
+    [SportType.VOLLEYBALL, "game.stats.volleyball"],
+  ])("renders each team of a %s game with that sport's definition", (sportType, namespace) => {
+    renderSport(sportType);
+
+    expect(headings()).toEqual([]);
+    expect(namespaces()).toEqual([namespace, namespace]);
+  });
+
+  it("renders a baseball game's sections in order, skipping one without rows", () => {
+    renderSport(SportType.BASEBALL, { baseballPitchingStats: [] });
+
+    expect(headings()).toEqual([
+      "game.stats.baseball.sections.batting",
+      "game.stats.baseball.sections.fielding",
+    ]);
+    expect(namespaces()).toEqual([
+      "game.stats.baseball.batting",
+      "game.stats.baseball.batting",
+      "game.stats.baseball.fielding",
+      "game.stats.baseball.fielding",
+    ]);
+  });
+
+  it("renders a football game's sections in order", () => {
+    renderSport(SportType.FOOTBALL);
+
+    expect(headings()).toEqual([
+      "game.stats.football.sections.offensive",
+      "game.stats.football.sections.defensive",
+      "game.stats.football.sections.specialTeams",
+    ]);
+    expect(namespaces()).toEqual([
+      "game.stats.football.offensive",
+      "game.stats.football.offensive",
+      "game.stats.football.defensive",
+      "game.stats.football.defensive",
+      "game.stats.football.specialTeams",
+      "game.stats.football.specialTeams",
+    ]);
   });
 });
 

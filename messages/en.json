@@ -1,7 +1,9 @@
 {
   "common": {
     "title": "Playground",
-    "close": "Close"
+    "close": "Close",
+    "yes": "Yes",
+    "actions": "Actions"
   },
   "leagues": {
     "team": {
@@ -354,6 +356,7 @@
       "editStats": "Edit Stats",
       "saveStats": "Save Stats",
       "user": "User",
+      "editStatsFor": "Edit stats for {name}",
       "tennis": {
         "aces": "ACE",
         "doubleFaults": "DF",

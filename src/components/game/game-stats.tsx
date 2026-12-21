@@ -1,19 +1,48 @@
 "use client";
 
-import { BasketballStatsTable } from "@/components/game/basketball-stats-table";
+import {
+  saveBaseballBattingStats,
+  saveBaseballFieldingStats,
+  saveBaseballPitchingStats,
+} from "@/app/[locale]/game/baseball-stats-actions";
+import { saveBasketballStats } from "@/app/[locale]/game/basketball-stats-actions";
+import {
+  saveFootballDefensiveStats,
+  saveFootballOffensiveStats,
+  saveFootballSpecialTeamsStats,
+} from "@/app/[locale]/game/football-stats-actions";
+import { savePickleballStats } from "@/app/[locale]/game/pickleball-stats-actions";
+import { saveTennisStats } from "@/app/[locale]/game/tennis-stats-actions";
+import { saveVolleyballStats } from "@/app/[locale]/game/volleyball-stats-actions";
+import { BaseballBattingStatsForm } from "@/components/game/baseball-batting-stats-form";
+import { BaseballFieldingStatsForm } from "@/components/game/baseball-fielding-stats-form";
+import { BaseballPitchingStatsForm } from "@/components/game/baseball-pitching-stats-form";
+import { BasketballStatsForm } from "@/components/game/basketball-stats-form";
 import { CollapsibleStats } from "@/components/game/collapsible-stats";
+import { FootballDefensiveStatsForm } from "@/components/game/football-defensive-stats-form";
+import { FootballOffensiveStatsForm } from "@/components/game/football-offensive-stats-form";
+import { FootballSpecialTeamsStatsForm } from "@/components/game/football-special-teams-stats-form";
+import { PickleballStatsForm } from "@/components/game/pickleball-stats-form";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
-import { FootballDefensiveStatsTable } from "@/components/game/football-defensive-stats-table";
-import { FootballOffensiveStatsTable } from "@/components/game/football-offensive-stats-table";
-import { FootballSpecialTeamsStatsTable } from "@/components/game/football-special-teams-stats-table";
-import { BaseballBattingStatsTable } from "@/components/game/baseball-batting-stats-table";
-import { BaseballPitchingStatsTable } from "@/components/game/baseball-pitching-stats-table";
-import { BaseballFieldingStatsTable } from "@/components/game/baseball-fielding-stats-table";
-import { PickleballStatsTable } from "@/components/game/pickleball-stats-table";
-import { TennisStatsTable } from "@/components/game/tennis-stats-table";
-import { VolleyballStatsTable } from "@/components/game/volleyball-stats-table";
+import { StatsTable, type StatsCategory } from "@/components/game/stats-table";
+import { TennisStatsForm } from "@/components/game/tennis-stats-form";
+import { VolleyballStatsForm } from "@/components/game/volleyball-stats-form";
 import { TypographyH4 } from "@/components/ui/typography";
 import { GameStatus, SportType } from "@/lib/constants";
+import {
+  baseballBattingStatsDefinition,
+  baseballFieldingStatsDefinition,
+  baseballPitchingStatsDefinition,
+} from "@/lib/stats/baseball";
+import { basketballStatsDefinition } from "@/lib/stats/basketball";
+import {
+  footballDefensiveStatsDefinition,
+  footballOffensiveStatsDefinition,
+  footballSpecialTeamsStatsDefinition,
+} from "@/lib/stats/football";
+import { pickleballStatsDefinition } from "@/lib/stats/pickleball";
+import { tennisStatsDefinition } from "@/lib/stats/tennis";
+import { volleyballStatsDefinition } from "@/lib/stats/volleyball";
 import {
   isUserRef,
   type GameDetail,
@@ -38,6 +67,69 @@ import type {
 } from "@/lib/types/stats/baseball";
 import type { VolleyballStatsNode } from "@/lib/types/stats/volleyball";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+const BASKETBALL = {
+  definition: basketballStatsDefinition,
+  save: saveBasketballStats,
+  EditForm: BasketballStatsForm,
+};
+const PICKLEBALL = {
+  definition: pickleballStatsDefinition,
+  save: savePickleballStats,
+  EditForm: PickleballStatsForm,
+};
+const TENNIS = {
+  definition: tennisStatsDefinition,
+  save: saveTennisStats,
+  EditForm: TennisStatsForm,
+};
+const VOLLEYBALL = {
+  definition: volleyballStatsDefinition,
+  save: saveVolleyballStats,
+  EditForm: VolleyballStatsForm,
+};
+const BASEBALL_BATTING = {
+  definition: baseballBattingStatsDefinition,
+  save: saveBaseballBattingStats,
+  EditForm: BaseballBattingStatsForm,
+};
+const BASEBALL_PITCHING = {
+  definition: baseballPitchingStatsDefinition,
+  save: saveBaseballPitchingStats,
+  EditForm: BaseballPitchingStatsForm,
+};
+const BASEBALL_FIELDING = {
+  definition: baseballFieldingStatsDefinition,
+  save: saveBaseballFieldingStats,
+  EditForm: BaseballFieldingStatsForm,
+};
+const FOOTBALL_OFFENSIVE = {
+  definition: footballOffensiveStatsDefinition,
+  save: saveFootballOffensiveStats,
+  EditForm: FootballOffensiveStatsForm,
+};
+const FOOTBALL_DEFENSIVE = {
+  definition: footballDefensiveStatsDefinition,
+  save: saveFootballDefensiveStats,
+  EditForm: FootballDefensiveStatsForm,
+};
+const FOOTBALL_SPECIAL_TEAMS = {
+  definition: footballSpecialTeamsStatsDefinition,
+  save: saveFootballSpecialTeamsStats,
+  EditForm: FootballSpecialTeamsStatsForm,
+};
+
+const TEAM_TABLES = "space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]";
+
+function StatsSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className={TEAM_TABLES}>
+      <TypographyH4>{title}</TypographyH4>
+      {children}
+    </div>
+  );
+}
 
 interface GameStatsProps {
   game: GameDetail;
@@ -127,17 +219,6 @@ export function GameStats({
   const t = useTranslations();
 
   if (
-    game.sportType !== SportType.BASKETBALL &&
-    game.sportType !== SportType.PICKLEBALL &&
-    game.sportType !== SportType.TENNIS &&
-    game.sportType !== SportType.FOOTBALL &&
-    game.sportType !== SportType.BASEBALL &&
-    game.sportType !== SportType.VOLLEYBALL
-  ) {
-    return null;
-  }
-
-  if (
     game.gameStatus === GameStatus.SCHEDULED ||
     game.gameStatus === GameStatus.CANCELLED
   ) {
@@ -150,231 +231,83 @@ export function GameStats({
   const fallbackGroupName = t("game.stats.title");
   const fallbackTeamName = t("leagues.team.unnamed");
 
-  if (game.sportType === SportType.BASEBALL) {
-    return (
-      <div className="space-y-6">
-        {baseballBattingStats && baseballBattingStats.length > 0 && (
-          <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-            <TypographyH4>{t("game.stats.baseball.sections.batting")}</TypographyH4>
-            {groupByTeam(game, baseballBattingStats, fallbackGroupName, fallbackTeamName).map((group) => (
-              <CollapsibleStats
-                key={group.teamName}
-                teamName={group.teamName}
-                memberCount={group.memberCount}
-                defaultOpen={defaultOpen}
-              >
-                <BaseballBattingStatsTable
-                  gameId={game.id}
-                  teamName={group.teamName}
-                  stats={group.stats}
-                  gameStatus={game.gameStatus}
-                  availableUsers={group.users}
-                  canEnterStats={game.viewerCan.enterStats}
-                  canEnterOwnStats={game.viewerCan.enterOwnStats}
-                  currentUserId={currentUserId}
-                />
-              </CollapsibleStats>
-            ))}
-          </div>
-        )}
-        {baseballPitchingStats && baseballPitchingStats.length > 0 && (
-          <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-            <TypographyH4>{t("game.stats.baseball.sections.pitching")}</TypographyH4>
-            {groupByTeam(game, baseballPitchingStats, fallbackGroupName, fallbackTeamName).map((group) => (
-              <CollapsibleStats
-                key={group.teamName}
-                teamName={group.teamName}
-                memberCount={group.memberCount}
-                defaultOpen={defaultOpen}
-              >
-                <BaseballPitchingStatsTable
-                  gameId={game.id}
-                  teamName={group.teamName}
-                  stats={group.stats}
-                  gameStatus={game.gameStatus}
-                  availableUsers={group.users}
-                  canEnterStats={game.viewerCan.enterStats}
-                  canEnterOwnStats={game.viewerCan.enterOwnStats}
-                  currentUserId={currentUserId}
-                />
-              </CollapsibleStats>
-            ))}
-          </div>
-        )}
-        {baseballFieldingStats && baseballFieldingStats.length > 0 && (
-          <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-            <TypographyH4>{t("game.stats.baseball.sections.fielding")}</TypographyH4>
-            {groupByTeam(game, baseballFieldingStats, fallbackGroupName, fallbackTeamName).map((group) => (
-              <CollapsibleStats
-                key={group.teamName}
-                teamName={group.teamName}
-                memberCount={group.memberCount}
-                defaultOpen={defaultOpen}
-              >
-                <BaseballFieldingStatsTable
-                  gameId={game.id}
-                  teamName={group.teamName}
-                  stats={group.stats}
-                  gameStatus={game.gameStatus}
-                  availableUsers={group.users}
-                  canEnterStats={game.viewerCan.enterStats}
-                  canEnterOwnStats={game.viewerCan.enterOwnStats}
-                  currentUserId={currentUserId}
-                />
-              </CollapsibleStats>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  if (game.sportType === SportType.FOOTBALL) {
-    return (
-      <div className="space-y-6">
-        {footballOffensiveStats && footballOffensiveStats.length > 0 && (
-          <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-            <TypographyH4>{t("game.stats.football.sections.offensive")}</TypographyH4>
-            {groupByTeam(game, footballOffensiveStats, fallbackGroupName, fallbackTeamName).map((group) => (
-              <CollapsibleStats
-                key={group.teamName}
-                teamName={group.teamName}
-                memberCount={group.memberCount}
-                defaultOpen={defaultOpen}
-              >
-                <FootballOffensiveStatsTable
-                  gameId={game.id}
-                  teamName={group.teamName}
-                  stats={group.stats}
-                  gameStatus={game.gameStatus}
-                  availableUsers={group.users}
-                  canEnterStats={game.viewerCan.enterStats}
-                  canEnterOwnStats={game.viewerCan.enterOwnStats}
-                  currentUserId={currentUserId}
-                />
-              </CollapsibleStats>
-            ))}
-          </div>
-        )}
-        {footballDefensiveStats && footballDefensiveStats.length > 0 && (
-          <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-            <TypographyH4>{t("game.stats.football.sections.defensive")}</TypographyH4>
-            {groupByTeam(game, footballDefensiveStats, fallbackGroupName, fallbackTeamName).map((group) => (
-              <CollapsibleStats
-                key={group.teamName}
-                teamName={group.teamName}
-                memberCount={group.memberCount}
-                defaultOpen={defaultOpen}
-              >
-                <FootballDefensiveStatsTable
-                  gameId={game.id}
-                  teamName={group.teamName}
-                  stats={group.stats}
-                  gameStatus={game.gameStatus}
-                  availableUsers={group.users}
-                  canEnterStats={game.viewerCan.enterStats}
-                  canEnterOwnStats={game.viewerCan.enterOwnStats}
-                  currentUserId={currentUserId}
-                />
-              </CollapsibleStats>
-            ))}
-          </div>
-        )}
-        {footballSpecialTeamsStats && footballSpecialTeamsStats.length > 0 && (
-          <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-            <TypographyH4>{t("game.stats.football.sections.specialTeams")}</TypographyH4>
-            {groupByTeam(game, footballSpecialTeamsStats, fallbackGroupName, fallbackTeamName).map((group) => (
-              <CollapsibleStats
-                key={group.teamName}
-                teamName={group.teamName}
-                memberCount={group.memberCount}
-                defaultOpen={defaultOpen}
-              >
-                <FootballSpecialTeamsStatsTable
-                  gameId={game.id}
-                  teamName={group.teamName}
-                  stats={group.stats}
-                  gameStatus={game.gameStatus}
-                  availableUsers={group.users}
-                  canEnterStats={game.viewerCan.enterStats}
-                  canEnterOwnStats={game.viewerCan.enterOwnStats}
-                  currentUserId={currentUserId}
-                />
-              </CollapsibleStats>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  function renderTable(group: TeamStatsGroup<StatsNode>) {
-    const sharedProps = {
-      gameId: game.id,
-      teamName: group.teamName,
-      gameStatus: game.gameStatus,
-      availableUsers: group.users,
-      canEnterStats: game.viewerCan.enterStats,
-      canEnterOwnStats: game.viewerCan.enterOwnStats,
-      currentUserId,
-    };
-
-    if (game.sportType === SportType.PICKLEBALL) {
-      return (
-        <PickleballStatsTable
-          {...sharedProps}
-          stats={group.stats as { node: PickleballStatsNode }[]}
-        />
-      );
-    }
-
-    if (game.sportType === SportType.TENNIS) {
-      return (
-        <TennisStatsTable
-          {...sharedProps}
-          stats={group.stats as { node: TennisStatsNode }[]}
-        />
-      );
-    }
-
-    if (game.sportType === SportType.VOLLEYBALL) {
-      return (
-        <VolleyballStatsTable
-          {...sharedProps}
-          stats={group.stats as { node: VolleyballStatsNode }[]}
-        />
-      );
-    }
-
-    return (
-      <BasketballStatsTable
-        {...sharedProps}
-        stats={group.stats as { node: BasketballStatsNode }[]}
-      />
-    );
-  }
-
-  function getStatsForSport(): { node: StatsNode<GameUser> }[] {
-    if (game.sportType === SportType.PICKLEBALL && pickleballStats) return pickleballStats;
-    if (game.sportType === SportType.TENNIS && tennisStats) return tennisStats;
-    if (game.sportType === SportType.VOLLEYBALL && volleyballStats) return volleyballStats;
-    return basketballStats ?? [];
-  }
-
-  const teamGroups = groupByTeam(game, getStatsForSport(), fallbackGroupName, fallbackTeamName);
-
-  return (
-    <div className="space-y-4 [content-visibility:auto] [contain-intrinsic-size:0_200px]">
-      {teamGroups.map((group) => (
-        <CollapsibleStats
-          key={group.teamName}
+  function teamTables<
+    N extends string,
+    F extends string,
+    S extends StatsNode<GameUser> & Record<N, number | null> & Record<F, boolean | null>,
+  >(allStats: { node: S }[], category: StatsCategory<S & { user: UserRef }, N, F>) {
+    return groupByTeam(game, allStats, fallbackGroupName, fallbackTeamName).map((group) => (
+      <CollapsibleStats
+        key={group.teamName}
+        teamName={group.teamName}
+        memberCount={group.memberCount}
+        defaultOpen={defaultOpen}
+      >
+        <StatsTable
+          category={category}
+          gameId={game.id}
           teamName={group.teamName}
-          memberCount={group.memberCount}
-          defaultOpen={defaultOpen}
-        >
-          {renderTable(group)}
-        </CollapsibleStats>
-      ))}
-    </div>
-  );
+          stats={group.stats}
+          gameStatus={game.gameStatus}
+          availableUsers={group.users}
+          canEnterStats={game.viewerCan.enterStats}
+          canEnterOwnStats={game.viewerCan.enterOwnStats}
+          currentUserId={currentUserId}
+        />
+      </CollapsibleStats>
+    ));
+  }
+
+  switch (game.sportType) {
+    case SportType.BASKETBALL:
+      return <div className={TEAM_TABLES}>{teamTables(basketballStats ?? [], BASKETBALL)}</div>;
+    case SportType.PICKLEBALL:
+      return <div className={TEAM_TABLES}>{teamTables(pickleballStats ?? [], PICKLEBALL)}</div>;
+    case SportType.TENNIS:
+      return <div className={TEAM_TABLES}>{teamTables(tennisStats ?? [], TENNIS)}</div>;
+    case SportType.VOLLEYBALL:
+      return <div className={TEAM_TABLES}>{teamTables(volleyballStats ?? [], VOLLEYBALL)}</div>;
+    case SportType.BASEBALL:
+      return (
+        <div className="space-y-6">
+          {baseballBattingStats?.length ? (
+            <StatsSection title={t("game.stats.baseball.sections.batting")}>
+              {teamTables(baseballBattingStats, BASEBALL_BATTING)}
+            </StatsSection>
+          ) : null}
+          {baseballPitchingStats?.length ? (
+            <StatsSection title={t("game.stats.baseball.sections.pitching")}>
+              {teamTables(baseballPitchingStats, BASEBALL_PITCHING)}
+            </StatsSection>
+          ) : null}
+          {baseballFieldingStats?.length ? (
+            <StatsSection title={t("game.stats.baseball.sections.fielding")}>
+              {teamTables(baseballFieldingStats, BASEBALL_FIELDING)}
+            </StatsSection>
+          ) : null}
+        </div>
+      );
+    case SportType.FOOTBALL:
+      return (
+        <div className="space-y-6">
+          {footballOffensiveStats?.length ? (
+            <StatsSection title={t("game.stats.football.sections.offensive")}>
+              {teamTables(footballOffensiveStats, FOOTBALL_OFFENSIVE)}
+            </StatsSection>
+          ) : null}
+          {footballDefensiveStats?.length ? (
+            <StatsSection title={t("game.stats.football.sections.defensive")}>
+              {teamTables(footballDefensiveStats, FOOTBALL_DEFENSIVE)}
+            </StatsSection>
+          ) : null}
+          {footballSpecialTeamsStats?.length ? (
+            <StatsSection title={t("game.stats.football.sections.specialTeams")}>
+              {teamTables(footballSpecialTeamsStats, FOOTBALL_SPECIAL_TEAMS)}
+            </StatsSection>
+          ) : null}
+        </div>
+      );
+    default:
+      return null;
+  }
 }
