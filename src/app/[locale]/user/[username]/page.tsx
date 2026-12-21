@@ -23,6 +23,7 @@ import {
   resourceFragment,
 } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
+import { canSeeFullProfile } from "@/lib/types/follow";
 import { EnumType } from "json-to-graphql-query";
 import { EyeOff, Lock } from "lucide-react";
 import type { Metadata } from "next";
@@ -232,10 +233,7 @@ export default async function UserProfilePage({ params }: PageProps) {
     notFound();
   }
 
-  const isPrivateProfile =
-    !isOwnProfile &&
-    user.profileVisibility === "PRIVATE" &&
-    user.viewerFollowsUser !== true;
+  const isPrivateProfile = !canSeeFullProfile(user, isOwnProfile);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
