@@ -5,10 +5,10 @@ import { OTHER_USER_ID } from "../fixtures/test-ids";
 test.describe("Notifications", () => {
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({
     authenticatedPage,
-    msw,
+    next,
   }) => {
     const createdDate = new Date().toISOString();
-    msw.use(
+    next.onFetch(
       withMeGuardMap({
         notifications: {
           data: {
