@@ -147,6 +147,14 @@ function distanceFromEnd(viewport: Locator) {
   );
 }
 
+const WHOLE_PIXEL_ROUNDING_OF_SCROLL_METRICS = 1;
+
+async function expectReaderAtTheEnd(viewport: Locator) {
+  expect(Math.abs(await distanceFromEnd(viewport))).toBeLessThan(
+    WHOLE_PIXEL_ROUNDING_OF_SCROLL_METRICS,
+  );
+}
+
 async function scrollUpWithTheWheel(viewport: Locator, pixels: number) {
   await viewport.evaluate((el, distance) => {
     el.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
@@ -486,6 +494,8 @@ test.describe("Chat Page", () => {
   }) => {
     serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
+    await expectReaderAtTheEnd(viewport);
+    const distanceAtTheEnd = await distanceFromEnd(viewport);
 
     const firstSmoothScrollStep = 30;
     const newestMessageGrowth = 120;
@@ -499,7 +509,7 @@ test.describe("Chat Page", () => {
     await padNewestMessage(viewport, newestMessageGrowth);
 
     expect(await distanceFromEnd(viewport)).toBe(
-      firstSmoothScrollStep + newestMessageGrowth,
+      distanceAtTheEnd + firstSmoothScrollStep + newestMessageGrowth,
     );
   });
 
@@ -515,7 +525,7 @@ test.describe("Chat Page", () => {
     });
     await padNewestMessage(viewport, 120);
 
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   test("turning the wheel sideways keeps following new messages", async ({
@@ -530,7 +540,7 @@ test.describe("Chat Page", () => {
     });
     await padNewestMessage(viewport, 120);
 
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   for (const { name, key } of [
@@ -551,7 +561,7 @@ test.describe("Chat Page", () => {
       }, key);
       await padNewestMessage(viewport, 120);
 
-      expect(await distanceFromEnd(viewport)).toBe(0);
+      await expectReaderAtTheEnd(viewport);
     });
   }
 
@@ -561,6 +571,8 @@ test.describe("Chat Page", () => {
   }) => {
     serveRoomWithOlderHistory(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
+    await expectReaderAtTheEnd(viewport);
+    const distanceAtTheEnd = await distanceFromEnd(viewport);
 
     const firstSmoothScrollStep = 30;
 
@@ -572,7 +584,7 @@ test.describe("Chat Page", () => {
     await padNewestMessage(viewport, 200);
 
     expect(await distanceFromEnd(viewport)).toBe(
-      firstSmoothScrollStep + 200 - 120,
+      distanceAtTheEnd + firstSmoothScrollStep + 200 - 120,
     );
   });
 
@@ -611,7 +623,7 @@ test.describe("Chat Page", () => {
     await waitForAnimationFrames(viewport, 2);
     await padNewestMessage(viewport, 120);
 
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   test("following resumes when the newest message shrinks back to a reader who scrolled away", async ({
@@ -626,7 +638,7 @@ test.describe("Chat Page", () => {
     await padNewestMessage(viewport, 0);
     await padNewestMessage(viewport, 120);
 
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   test("loading older history close to the newest message does not start following", async ({
@@ -694,7 +706,7 @@ test.describe("Chat Page", () => {
     await waitForAnimationFrames(viewport, 2);
     await padNewestMessage(viewport, 120);
 
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   for (const { where, scrolledUp } of [
@@ -713,7 +725,7 @@ test.describe("Chat Page", () => {
 
       await expect(viewport.getByText(`Sent ${where}`)).toBeVisible();
       await waitForAnimationFrames(viewport, 3);
-      expect(await distanceFromEnd(viewport)).toBe(0);
+      await expectReaderAtTheEnd(viewport);
     });
   }
 
@@ -797,7 +809,7 @@ test.describe("Chat Page", () => {
     await expect(authenticatedPage.getByText("Server error")).toBeVisible();
     await expect(viewport.getByText("This send fails")).toHaveCount(0);
     await waitForAnimationFrames(viewport, 3);
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   test("sending a photo from far up brings the reader to it", async ({
@@ -821,7 +833,7 @@ test.describe("Chat Page", () => {
 
     await expect(viewport.getByText("A photo from far up")).toBeVisible();
     await waitForAnimationFrames(viewport, 3);
-    expect(await distanceFromEnd(viewport)).toBe(0);
+    await expectReaderAtTheEnd(viewport);
   });
 
   const groupMembers = (viewerRole: string, otherRole: string) => ({
