@@ -174,14 +174,20 @@ describe("gameUserFragment", () => {
 });
 
 describe("notificationInlineFragments", () => {
-  it("selects AddedToGameNotification with its nullable game aliased apart from the non-null ones", () => {
-    expect(
-      jsonToGraphQLQuery({
-        query: { x: { __on: notificationInlineFragments } },
-      }),
-    ).toContain(
-      "... on AddedToGameNotification { addedToGame: game { id sportType startDate startDay } addedBy { id username displayName } }",
+  it("selects game unaliased on every notification that has one", () => {
+    const document = jsonToGraphQLQuery({
+      query: { x: { __on: notificationInlineFragments } },
+    });
+    expect(document).toContain(
+      "... on GameStartedNotification { game { id sportType } }",
     );
+    expect(document).toContain(
+      "... on AddedToGameNotification { game { id sportType startDate startDay } addedBy { id username displayName } }",
+    );
+    expect(document).toContain(
+      "... on GameInvitationReceivedNotification { inviter { id username displayName } game { id sportType } invitation { id } }",
+    );
+    expect(document).not.toMatch(/\w+: game\b/);
   });
 
   it("validates against the schema", () => {

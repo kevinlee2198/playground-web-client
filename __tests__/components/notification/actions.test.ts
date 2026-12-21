@@ -88,7 +88,7 @@ describe("fetchNotifications", () => {
         id: "n2",
         isRead: false,
         createdDate: "2025-01-02",
-        addedToGame: {
+        game: {
           id: 3,
           sportType: "TENNIS",
           startDate: "2025-01-02T15:00:00Z",
@@ -109,7 +109,7 @@ describe("fetchNotifications", () => {
     const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
     expect(validateOperation("query", callArg)).toEqual([]);
     expect(jsonToGraphQLQuery({ query: callArg })).toContain(
-      "... on AddedToGameNotification { addedToGame: game { id sportType startDate startDay } addedBy { id username displayName } }",
+      "... on AddedToGameNotification { game { id sportType startDate startDay } addedBy { id username displayName } }",
     );
   });
 
@@ -238,7 +238,7 @@ describe("markNotificationsAsRead", () => {
       id: "n3",
       isRead: true,
       createdDate: "2025-01-03",
-      addedToGame: null,
+      game: null,
       addedBy: { id: 2, username: "bob", displayName: "Bob" },
     },
   ];

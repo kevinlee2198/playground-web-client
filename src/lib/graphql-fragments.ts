@@ -374,8 +374,7 @@ export const notificationInlineFragments = [
   },
   {
     __typeName: "AddedToGameNotification",
-    addedToGame: {
-      __aliasFor: "game",
+    game: {
       id: true,
       sportType: true,
       startDate: true,

@@ -87,7 +87,7 @@ describe("useNotificationSubscription", () => {
 
   it("does not subscribe when disabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: false, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: false, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(getGraphQLWsClient).not.toHaveBeenCalled();
     expect(mockSubscribe).not.toHaveBeenCalled();
@@ -95,14 +95,14 @@ describe("useNotificationSubscription", () => {
 
   it("disposes WS client when disabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: false, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: false, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(mockDisposeGraphQLWsClient).toHaveBeenCalled();
   });
 
   it("subscribes when enabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(getGraphQLWsClient).toHaveBeenCalled();
     expect(mockSubscribe).toHaveBeenCalled();
@@ -110,25 +110,25 @@ describe("useNotificationSubscription", () => {
 
   it("subscribes with a query that validates against the schema and selects AddedToGameNotification", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     const { query } = mockSubscribe.mock.calls[0][0] as { query: string };
     expect(validateDocument(query)).toEqual([]);
     expect(query).toContain(
-      "... on AddedToGameNotification { addedToGame: game { id sportType startDate startDay } addedBy { id username displayName } }",
+      "... on AddedToGameNotification { game { id sportType startDate startDay } addedBy { id username displayName } }",
     );
   });
 
   it("does not dispose WS client when enabled", () => {
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     expect(mockDisposeGraphQLWsClient).not.toHaveBeenCalled();
   });
 
   it("unsubscribes on unmount", () => {
     const { unmount } = renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification: vi.fn() }),
+      useNotificationSubscription({ enabled: true, onNotification: vi.fn(), onResync: vi.fn() }),
     );
     unmount();
     expect(mockUnsubscribe).toHaveBeenCalled();
@@ -138,7 +138,7 @@ describe("useNotificationSubscription", () => {
   it("calls onNotification when event is received", () => {
     const onNotification = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
     );
     const mockNotification = {
       __typename: "GameStartedNotification",
@@ -158,7 +158,7 @@ describe("useNotificationSubscription", () => {
   it("does not call onNotification when notification is missing from event", () => {
     const onNotification = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
     );
     act(() => {
       capturedState.sink?.next({ data: { notificationEvents: {} } });
@@ -166,10 +166,77 @@ describe("useNotificationSubscription", () => {
     expect(onNotification).not.toHaveBeenCalled();
   });
 
+  it("shows nothing and does not resync when the notification is null without errors", () => {
+    const onNotification = vi.fn();
+    const onResync = vi.fn();
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification, onResync }),
+    );
+    act(() => {
+      capturedState.sink?.next({
+        data: { notificationEvents: { notification: null } },
+      });
+    });
+    expect(onNotification).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
+  });
+
+  it("resyncs instead of showing an event that arrived with errors", () => {
+    const onNotification = vi.fn();
+    const onResync = vi.fn();
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification, onResync }),
+    );
+    act(() => {
+      capturedState.sink?.next({
+        data: {
+          notificationEvents: {
+            notification: {
+              __typename: "GameStartedNotification",
+              id: "n1",
+              isRead: false,
+              createdDate: "2026-03-16T10:00:00Z",
+              game: null,
+            },
+          },
+        },
+        errors: [
+          {
+            message: "Internal error",
+            path: ["notificationEvents", "notification", "game"],
+          },
+        ],
+      });
+    });
+    expect(onNotification).not.toHaveBeenCalled();
+    expect(onResync).toHaveBeenCalledTimes(1);
+  });
+
+  it("resyncs when an event with errors has no notification", () => {
+    const onNotification = vi.fn();
+    const onResync = vi.fn();
+    renderHook(() =>
+      useNotificationSubscription({ enabled: true, onNotification, onResync }),
+    );
+    act(() => {
+      capturedState.sink?.next({
+        data: { notificationEvents: { notification: null } },
+        errors: [
+          {
+            message: "Internal error",
+            path: ["notificationEvents", "notification", "inviter"],
+          },
+        ],
+      });
+    });
+    expect(onNotification).not.toHaveBeenCalled();
+    expect(onResync).toHaveBeenCalledTimes(1);
+  });
+
   it("does not call onNotification when data is missing", () => {
     const onNotification = vi.fn();
     renderHook(() =>
-      useNotificationSubscription({ enabled: true, onNotification }),
+      useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
     );
     act(() => {
       capturedState.sink?.next({});
@@ -180,40 +247,40 @@ describe("useNotificationSubscription", () => {
   it("disposes WS client when transitioning from enabled to disabled", () => {
     const { rerender } = renderHook(
       ({ enabled }) =>
-        useNotificationSubscription({ enabled, onNotification: vi.fn() }),
+        useNotificationSubscription({ enabled, onNotification: vi.fn(), onResync: vi.fn() }),
       { initialProps: { enabled: true } },
     );
     rerender({ enabled: false });
     expect(mockDisposeGraphQLWsClient).toHaveBeenCalled();
   });
 
-  it("does not call onReconnect on the initial connection", () => {
-    const onReconnect = vi.fn();
+  it("does not call onResync on the initial connection", () => {
+    const onResync = vi.fn();
     renderHook(() =>
       useNotificationSubscription({
         enabled: true,
         onNotification: vi.fn(),
-        onReconnect,
+        onResync,
       }),
     );
     act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
   });
 
-  it("calls onReconnect on subsequent connections", () => {
-    const onReconnect = vi.fn();
+  it("calls onResync on subsequent connections", () => {
+    const onResync = vi.fn();
     renderHook(() =>
       useNotificationSubscription({
         enabled: true,
         onNotification: vi.fn(),
-        onReconnect,
+        onResync,
       }),
     );
     act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).not.toHaveBeenCalled();
+    expect(onResync).not.toHaveBeenCalled();
 
     act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).toHaveBeenCalledTimes(1);
+    expect(onResync).toHaveBeenCalledTimes(1);
   });
 
   it("uses latest onNotification callback without resubscribing", () => {
@@ -222,7 +289,7 @@ describe("useNotificationSubscription", () => {
 
     const { rerender } = renderHook(
       ({ onNotification }) =>
-        useNotificationSubscription({ enabled: true, onNotification }),
+        useNotificationSubscription({ enabled: true, onNotification, onResync: vi.fn() }),
       { initialProps: { onNotification: firstCallback } },
     );
     rerender({ onNotification: secondCallback });
