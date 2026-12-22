@@ -189,7 +189,7 @@ export function ConversationView({
   }, [roomId, t]);
 
   const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
-    if (event.chatRoom.id !== roomId) return;
+    if (event.chatRoomId !== roomId) return;
 
     switch (event.__typename) {
       case "ChatMessageSentEvent":

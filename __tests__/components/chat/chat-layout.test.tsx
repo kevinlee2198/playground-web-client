@@ -233,8 +233,29 @@ function sent(room: ChatRoomListNode, message: ChatMessageNode): ChatEvent {
   return {
     __typename: "ChatMessageSentEvent",
     createdDate: message.createdDate,
+    chatRoomId: room.id,
     chatRoom: room,
     chatMessage: message,
+  };
+}
+
+function memberAdded(room: ChatRoomListNode, user: ChatUser): ChatEvent {
+  return {
+    __typename: "ChatRoomMemberAddedEvent",
+    createdDate: "2026-01-01T00:00:00Z",
+    chatRoomId: room.id,
+    chatRoom: room,
+    member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
+  };
+}
+
+function memberRemoved(room: ChatRoomListNode, user: ChatUser): ChatEvent {
+  return {
+    __typename: "ChatRoomMemberRemovedEvent",
+    createdDate: "2026-01-01T00:00:00Z",
+    chatRoomId: room.id,
+    chatRoom: user.id === me.id ? null : room,
+    userId: user.id,
   };
 }
 
@@ -320,14 +341,45 @@ describe("ChatLayout room list", () => {
   it("removes a room the viewer was removed from", () => {
     renderLayout();
 
-    emit({
-      __typename: "ChatRoomMemberRemovedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: bravo,
-      userId: me.id,
-    });
+    emit(memberRemoved(bravo, me));
 
     expect(roomNames()).toEqual(["Alpha", "Charlie"]);
+  });
+
+  it("ignores a message event for a room the viewer is no longer in", () => {
+    renderLayout();
+
+    emit({ ...sent(bravo, text("b2", "bravo news", 0)), chatRoom: null });
+
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(roomButton("Bravo")).toHaveTextContent("bravo hello");
+  });
+
+  it.each([
+    ["ChatMessageUpdatedEvent", { ...text("b1", "bravo edited"), updatedDate: "2026-01-02T00:00:00Z" }],
+    ["ChatMessageDeletedEvent", { ...text("b1", ""), content: null, deletedDate: "2026-01-02T00:00:00Z" }],
+  ] as const)("ignores a %s for a room the viewer is no longer in", (__typename, message) => {
+    renderLayout();
+
+    emit({
+      __typename,
+      createdDate: "2026-01-02T00:00:00Z",
+      chatRoomId: bravo.id,
+      chatRoom: null,
+      chatMessage: message as ChatMessageNode,
+    });
+
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(roomButton("Bravo")).toHaveTextContent("bravo hello");
+  });
+
+  it("does not list a room the viewer was added to and has already left", () => {
+    renderLayout();
+    const delta = listRoom("r-delta", "Delta", text("d1", "delta first"));
+
+    emit({ ...memberAdded(delta, me), chatRoom: null });
+
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
   });
 
   it("replaces the list on reconnect", async () => {
@@ -393,6 +445,7 @@ describe("ChatLayout conversation", () => {
     emit({
       __typename: "ChatMessageUpdatedEvent",
       createdDate: new Date().toISOString(),
+      chatRoomId: bravo.id,
       chatRoom: bravo,
       chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() } as ChatMessageNode,
     });
@@ -458,6 +511,16 @@ describe("ChatLayout conversation", () => {
     expect(mocks.sendMessage).toHaveBeenCalledWith("r-alpha", "hi alpha", undefined);
   });
 
+  it("closes the open room when the viewer is removed from it", async () => {
+    await openRoom("r-bravo");
+
+    emit(memberRemoved(bravo, me));
+
+    expect(roomNames()).toEqual(["Alpha", "Charlie"]);
+    expect(screen.queryByRole("list", { name: "Thread" })).not.toBeInTheDocument();
+    expect(screen.getByText("Select a conversation or start a new one")).toBeInTheDocument();
+  });
+
   it("abandons an edit of a message that gets deleted and marks it deleted", async () => {
     const thread = await openRoom("r-bravo");
     fireEvent.click(within(thread).getByRole("button", { name: "Edit b1" }));
@@ -466,8 +529,9 @@ describe("ChatLayout conversation", () => {
     emit({
       __typename: "ChatMessageDeletedEvent",
       createdDate: new Date().toISOString(),
+      chatRoomId: bravo.id,
       chatRoom: bravo,
-      chatMessage: { ...text("b1", "bravo hello"), deletedDate: new Date().toISOString() } as ChatMessageNode,
+      chatMessage: { ...text("b1", "bravo hello"), content: null, deletedDate: new Date().toISOString() } as ChatMessageNode,
     });
 
     expect(within(thread).getByText(/\(deleted\)/)).toBeInTheDocument();
@@ -539,24 +603,6 @@ describe("ChatLayout member panel", () => {
   }
 
   beforeEach(() => serveRooms());
-
-  function memberAdded(room: ChatRoomListNode, user: ChatUser): ChatEvent {
-    return {
-      __typename: "ChatRoomMemberAddedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: room,
-      member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
-    };
-  }
-
-  function memberRemoved(room: ChatRoomListNode, user: ChatUser): ChatEvent {
-    return {
-      __typename: "ChatRoomMemberRemovedEvent",
-      createdDate: "2026-01-01T00:00:00Z",
-      chatRoom: room,
-      userId: user.id,
-    };
-  }
 
   function openMembers() {
     fireEvent.click(screen.getByRole("button", { name: "Members" }));
@@ -667,6 +713,48 @@ describe("ChatLayout member panel", () => {
 
     expect(within(panel).queryByText("Alice")).not.toBeInTheDocument();
     expect(within(panel).getByText("Bob")).toBeInTheDocument();
+  });
+
+  it("adds another member to the open room when the event arrives without the room", async () => {
+    await openRoom("r-bravo");
+    const panel = openMembers();
+
+    emit({ ...memberAdded(bravo, alice), chatRoom: null });
+
+    expect(within(panel).getByText("Alice")).toBeInTheDocument();
+  });
+
+  it("goes by the event's room id, not the room, to pick the open conversation's events", async () => {
+    let listener!: (event: ChatEvent) => void;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="America/New_York">
+        <ConversationView
+          roomId="r-bravo"
+          currentUser={me}
+          onBack={vi.fn()}
+          onLastMessageUpdate={vi.fn()}
+          subscribeToEvents={(next) => {
+            listener = next;
+            return vi.fn();
+          }}
+          reconnectCounter={0}
+        />
+      </NextIntlClientProvider>,
+    );
+    const thread = await screen.findByRole("list", { name: "Thread" });
+    const panel = openMembers();
+
+    act(() => {
+      listener({ ...memberAdded(bravo, alice), chatRoom: null });
+      listener({ ...sent(bravo, text("b2", "bravo news", 0)), chatRoom: null });
+      listener({ ...memberRemoved(charlie, bob), chatRoom: null });
+      listener({ ...sent(charlie, text("c2", "charlie news", 0)), chatRoom: null });
+    });
+
+    expect(within(panel).getByText("Alice")).toBeInTheDocument();
+    expect(within(panel).getByText("Bob")).toBeInTheDocument();
+    expect(within(thread).getByText("bravo news")).toBeInTheDocument();
+    expect(within(thread).queryByText("charlie news")).not.toBeInTheDocument();
   });
 
   it("does not open on another room's members while a new room is still loading", async () => {

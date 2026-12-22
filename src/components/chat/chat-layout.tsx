@@ -119,15 +119,16 @@ export function ChatLayout({
 
   const handleChatEvent = useCallback(
     (event: ChatEvent) => {
-      const roomId = event.chatRoom.id;
+      const { chatRoom, chatRoomId: roomId } = event;
       const isActiveRoom = roomId === selectedRoomIdRef.current;
 
       switch (event.__typename) {
         case "ChatMessageSentEvent": {
+          if (!chatRoom) break;
           setRooms((prev) =>
             upsertRoom(
               withLastMessage(prev, roomId, event.chatMessage),
-              event.chatRoom,
+              chatRoom,
             ),
           );
 
@@ -141,10 +142,11 @@ export function ChatLayout({
 
         case "ChatMessageUpdatedEvent":
         case "ChatMessageDeletedEvent": {
+          if (!chatRoom) break;
           setRooms((prev) =>
             upsertRoom(
               withLastMessage(prev, roomId, event.chatMessage),
-              event.chatRoom,
+              chatRoom,
             ),
           );
 
@@ -156,7 +158,8 @@ export function ChatLayout({
 
         case "ChatRoomMemberAddedEvent": {
           if (event.member.user.id === currentUser.id) {
-            setRooms((prev) => upsertRoom(prev, event.chatRoom));
+            if (!chatRoom) break;
+            setRooms((prev) => upsertRoom(prev, chatRoom));
             setUnreadRoomIds((prev) => new Set(prev).add(roomId));
           } else if (isActiveRoom) {
             dispatchToConversation(event);

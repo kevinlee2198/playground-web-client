@@ -59,6 +59,7 @@ vi.mock("@/lib/graphql-ws-client", () => ({
 
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
 import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
+import { validateDocument } from "../helpers/schema-contract";
 
 describe("useChatSubscription", () => {
   beforeEach(() => {
@@ -92,6 +93,13 @@ describe("useChatSubscription", () => {
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
+  it("asks for the room's id apart from the room, in a query the schema accepts", () => {
+    renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
+    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
+    expect(payload.query).toContain("chatRoomId");
+    expect(validateDocument(payload.query)).toEqual([]);
+  });
+
   it("passes a query payload containing chatEvents", () => {
     renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
     const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
@@ -122,6 +130,8 @@ describe("useChatSubscription", () => {
     const mockEvent = {
       __typename: "ChatMessageSentEvent",
       createdDate: "2026-03-16T10:00:00Z",
+      chatRoomId: "room-1",
+      chatRoom: null,
     };
     act(() => {
       capturedState.sink?.next({ data: { chatEvents: mockEvent } });

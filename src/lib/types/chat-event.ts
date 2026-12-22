@@ -6,7 +6,8 @@ import type {
 
 interface ChatEventBase {
   createdDate: string;
-  chatRoom: ChatRoomListNode;
+  chatRoomId: string;
+  chatRoom: ChatRoomListNode | null;
 }
 
 export interface ChatMessageSentEvent extends ChatEventBase {

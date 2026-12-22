@@ -190,11 +190,22 @@ async function serveChatEvents(page: Page) {
     });
   });
   return {
+    async memberRemoved(chatRoomId: string, userId: number) {
+      const sendEvent = await subscribed.promise;
+      sendEvent({
+        __typename: "ChatRoomMemberRemovedEvent",
+        createdDate: new Date().toISOString(),
+        chatRoomId,
+        chatRoom: null,
+        userId,
+      });
+    },
     async messageSent(chatMessage: object) {
       const sendEvent = await subscribed.promise;
       sendEvent({
         __typename: "ChatMessageSentEvent",
         createdDate: new Date().toISOString(),
+        chatRoomId: "room-scroll-preserve",
         chatRoom: mockChatRoomListNode({ id: "room-scroll-preserve" }),
         chatMessage,
       });
@@ -930,6 +941,37 @@ test.describe("Chat Page", () => {
     await expect(
       authenticatedPage.getByRole("button", { name: "Add Member" }),
     ).toHaveCount(0);
+  });
+
+  test("being removed from the open room takes it off the list and closes it", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const group = { __typename: "GroupChatRoom", id: "room-removed", name: "Sunday Group" };
+    next.onFetch(
+      mockChatConversationHandler({
+        roomListEntry: mockChatRoomListNode(group),
+        room: mockChatRoomDetail({ ...group, members: groupMembers("MEMBER", "OWNER") }),
+      }),
+    );
+    const pageErrors: Error[] = [];
+    authenticatedPage.on("pageerror", (error) => pageErrors.push(error));
+    const chatEvents = await serveChatEvents(authenticatedPage);
+
+    await authenticatedPage.goto("/en/chat?room=room-removed");
+    await expect(authenticatedPage.getByPlaceholder("Type a message...")).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole("heading", { level: 3, name: "Sunday Group" }),
+    ).toBeVisible();
+
+    await chatEvents.memberRemoved("room-removed", CHAT_CURRENT_USER.id);
+
+    await expect(
+      authenticatedPage.getByText("Select a conversation or start a new one"),
+    ).toBeVisible();
+    await expect(authenticatedPage.getByText("Sunday Group")).toHaveCount(0);
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat$/);
+    expect(pageErrors).toEqual([]);
   });
 
   test("DM with sendMessage false shows the disabled banner", async ({

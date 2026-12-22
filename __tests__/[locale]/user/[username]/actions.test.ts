@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({
@@ -611,6 +612,35 @@ describe("updateUser", () => {
 
     const mutInput = getMutationInput("updateUser");
     expect(mutInput).toHaveProperty("biography", null);
+  });
+
+  it("reports a rejected value as a failure", async () => {
+    mockMutateSuccess("updateUser", "InvalidInputError", {
+      message: "This field cannot be cleared.",
+      field: "displayName",
+      code: "NULL_NOT_ALLOWED",
+    });
+
+    const result = await updateUser({ displayName: "Alice" });
+
+    expect(result).toEqual({
+      ...mutationErrorShape("InvalidInputError", "This field cannot be cleared."),
+      field: "displayName",
+      code: "NULL_NOT_ALLOWED",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("selects Error and InvalidInputError on the result", async () => {
+    mockMutateSuccess("updateUser", "UpdateUserResponse", { user: mockUser });
+
+    await updateUser({ displayName: "Alice" });
+
+    const captured = mockAuthMutate.mock.calls[0][0];
+    expect(validateOperation("mutation", captured)).toEqual([]);
+    const text = jsonToGraphQLQuery({ mutation: captured });
+    expect(text).toContain("... on Error { message }");
+    expect(text).toContain("... on InvalidInputError { field code }");
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {

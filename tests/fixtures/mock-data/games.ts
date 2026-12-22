@@ -32,8 +32,57 @@ export function mockGameViewerCan(overrides?: Record<string, boolean>) {
   };
 }
 
+function managerCan({
+  viewerGameRole,
+  gameStatus,
+  origin,
+  metadata,
+  participants,
+}: {
+  viewerGameRole: string | null;
+  gameStatus: string;
+  origin: string;
+  metadata: Record<string, unknown> | null;
+  participants: { edges: unknown[] };
+}) {
+  if (viewerGameRole === null) {
+    throw new Error(
+      "mockGame: pass viewerCan for a viewer without a game role; the role alone does not decide it",
+    );
+  }
+  const isOwner = viewerGameRole === "OWNER";
+  const isPlanned = origin === "PLANNED";
+  const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
+  const isScheduled = gameStatus === "SCHEDULED";
+  const isInProgress = gameStatus === "IN_PROGRESS";
+  const isComplete = gameStatus === "COMPLETE";
+  const isFinalized = gameStatus === "FINALIZED";
+  const hasStarted = isInProgress || isComplete || isFinalized;
+  const isSingles = Object.values(metadata ?? {}).includes("SINGLES");
+  return mockGameViewerCan({
+    update: !isOff,
+    delete: isOwner && !isOff,
+    start: isScheduled,
+    end: isInProgress,
+    cancel: isScheduled,
+    finalizeResults: isComplete && isPlanned,
+    unfinalizeResults: isFinalized,
+    manageEditors: isOwner,
+    invite: isScheduled || isInProgress,
+    enterStats: hasStarted,
+    join:
+      isPlanned &&
+      !isOff &&
+      !isFinalized &&
+      (isSingles || participants.edges.length > 0),
+    addParticipants: !isOff,
+    addMedia: hasStarted,
+    moderateMedia: true,
+  });
+}
+
 export function mockGame(overrides?: Record<string, unknown>) {
-  return {
+  const game = {
     id: "game-1",
     startDate: new Date().toISOString(),
     endDate: null,
@@ -54,17 +103,6 @@ export function mockGame(overrides?: Record<string, unknown>) {
     visibility: "PUBLIC",
     statEntryMode: "OPEN",
     viewerInvitation: null,
-    viewerCan: mockGameViewerCan({
-      update: true,
-      delete: true,
-      start: true,
-      cancel: true,
-      manageEditors: true,
-      invite: true,
-      enterStats: true,
-      addParticipants: true,
-      moderateMedia: true,
-    }),
     location: {
       name: "Test Court",
       address: { city: "Test City", state: "TS", country: "US" },
@@ -73,6 +111,7 @@ export function mockGame(overrides?: Record<string, unknown>) {
     media: emptyConnection(),
     ...overrides,
   };
+  return "viewerCan" in game ? game : { viewerCan: managerCan(game), ...game };
 }
 
 export function calendarDayDaysAgo(days: number): string {

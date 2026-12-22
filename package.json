@@ -12,7 +12,7 @@
     "lint": "eslint",
     "test": "vitest",
     "postinstall": "patch-package --error-on-fail --error-on-warn",
-    "schema:sync": "BK=../playground-backend; git -C $BK ls-files src/main/resources/graphql | LC_ALL=C sort | while read f; do cat \"$BK/$f\"; done > schema.graphqls && npx -y prettier@3.5.3 --parser graphql --write schema.graphqls"
+    "schema:sync": "BK=\"${BACKEND_PATH:-../playground-backend}\"; REV=$(git -C \"$BK\" rev-parse --verify \"${BACKEND_REV:-origin/main}\") && git -C \"$BK\" archive $REV src/main/resources/graphql | tar -xO > node_modules/.schema.graphqls && test -s node_modules/.schema.graphqls && mv node_modules/.schema.graphqls schema.graphqls && npx -y prettier@3.5.3 --parser graphql --write schema.graphqls"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

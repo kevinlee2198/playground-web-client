@@ -121,7 +121,6 @@ test.describe("Game Detail Page", () => {
         mockGameDetailResponse({
           gameStatus: "FINALIZED",
           viewerGameRole: "OWNER",
-          viewerCan: mockGameViewerCan({ unfinalizeResults: true }),
           participants: buildConnection([
             mockParticipant({ id: "p1", name: "Team A" }),
             mockParticipant({ id: "p2", name: "Team B" }),
@@ -144,7 +143,6 @@ test.describe("Game Detail Page", () => {
         mockGameDetailResponse({
           gameStatus: "COMPLETE",
           viewerGameRole: "OWNER",
-          viewerCan: mockGameViewerCan({ update: true, finalizeResults: true }),
         }),
       ),
     );
@@ -164,7 +162,6 @@ test.describe("Game Detail Page", () => {
         mockGameDetailResponse({
           gameStatus: "FINALIZED",
           viewerGameRole: "OWNER",
-          viewerCan: mockGameViewerCan({ update: true, unfinalizeResults: true }),
         }),
       ),
     );
@@ -203,7 +200,6 @@ test.describe("Game Detail Page", () => {
         mockGameDetailResponse({
           gameStatus: "COMPLETE",
           viewerGameRole: "EDITOR",
-          viewerCan: mockGameViewerCan({ update: true, finalizeResults: true }),
         }),
       ),
     );
@@ -288,7 +284,12 @@ test.describe("Game Detail Page", () => {
       withMeGuard(() =>
         mockGameDetailResponse({
           viewerGameRole: null,
-          viewerCan: mockGameViewerCan({ start: true, update: true }),
+          viewerCan: mockGameViewerCan({
+            update: true,
+            start: true,
+            cancel: true,
+            addParticipants: true,
+          }),
         }),
       ),
     );

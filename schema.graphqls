@@ -1,12 +1,18 @@
 interface ChatMessage implements Node {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
 }
 
 interface UserChatMessage implements ChatMessage & Node & HasUser {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   user: User!
   createdDate: DateTime!
   """
@@ -25,10 +31,13 @@ interface UserChatMessage implements ChatMessage & Node & HasUser {
 
 type TextChatMessage implements UserChatMessage & ChatMessage & Node & HasUser {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   user: User!
   """
-  Can be null if the message has been deleted
+  Null when the message has been deleted.
   """
   content: String
   createdDate: DateTime!
@@ -64,7 +73,10 @@ the kind of media. Use inline fragments on the resource field:
 """
 type MediaChatMessage implements UserChatMessage & ChatMessage & Node & HasUser {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   user: User!
   createdDate: DateTime!
   """
@@ -80,31 +92,40 @@ type MediaChatMessage implements UserChatMessage & ChatMessage & Node & HasUser 
   """
   replyTo: UserChatMessage
   """
-  The attached file or image resource.
+  The attached file or image resource. Null when the message has been deleted.
   """
-  resource: Resource!
+  resource: Resource
   """
-  Optional caption for the media.
+  Optional caption for the media. Null when the message has been deleted.
   """
   caption: String
 }
 
 interface SystemChatMessage implements ChatMessage & Node {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
 }
 
 type MemberJoinedChatMessage implements SystemChatMessage & ChatMessage & Node {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
   member: User!
 }
 
 type MemberLeftChatMessage implements SystemChatMessage & ChatMessage & Node {
   id: ID!
-  chatRoom: ChatRoom!
+  """
+  Null when you are not in the room.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
   member: User!
 }
@@ -353,43 +374,83 @@ type DeleteChatMessageResponse implements DeleteResponse {
 }
 
 interface ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
 }
 
 interface ChatMessageEvent implements ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
   chatMessage: ChatMessage!
 }
 
 type ChatMessageSentEvent implements ChatMessageEvent & ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
   chatMessage: ChatMessage!
 }
 
 type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
   chatMessage: ChatMessage!
 }
 
 type ChatMessageDeletedEvent implements ChatMessageEvent & ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
   chatMessage: ChatMessage!
 }
 
+"""
+Sent to every member of the room, the new member included.
+"""
 type ChatRoomMemberAddedEvent implements ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
+  """
+  The member as they were when added.
+  """
   member: ChatRoomMember!
 }
 
+"""
+Sent to every remaining member of the room and to the person removed, on all their devices.
+"""
 type ChatRoomMemberRemovedEvent implements ChatEvent {
-  chatRoom: ChatRoom!
+  chatRoomId: ID!
+  """
+  Null when you are not in the room when the event reaches you.
+  """
+  chatRoom: ChatRoom
   createdDate: DateTime!
+  """
+  The user who was removed or who left.
+  """
   userId: ID!
 }
 
@@ -1135,7 +1196,10 @@ type EndLivestreamResponse {
   gameMedia: VideoMedia!
 }
 
-union EndLivestreamResult = EndLivestreamResponse | GameMediaNotFoundError
+union EndLivestreamResult =
+  | EndLivestreamResponse
+  | GameMediaNotFoundError
+  | InvalidInputError
 
 input UpdateLivestreamInput {
   """
@@ -1293,11 +1357,32 @@ enum GameVisibility {
 }
 
 """
-Who can enter statistics for a game.
+Which participants can enter a Game's statistics, next to the people who run it: its owner, its editors and the admins
+of its League or Group, who can enter anyone's in every mode.
+
+Entry is open while the Game is IN_PROGRESS or COMPLETE, and while it is SCHEDULED once a result was reported, confirmed
+or not. While it is FINALIZED, only the people who run it can enter statistics. Nobody can while it is SCHEDULED without
+a result, CANCELLED or FORFEITED.
+
+A save this does not allow fails with a top-level FORBIDDEN error, also when the Game's League or Group is archived.
+A save it allows returns GameReadOnlyError when the League or Group is archived.
+Three checks come before this one: a Game that does not exist or that the caller cannot see returns GameNotFoundError, a
+Game of another sport returns InvalidSportTypeError, and a player who is not in the Game fails with a top-level
+BAD_REQUEST error.
+Game.viewerCan.enterStats and Game.viewerCan.enterOwnStats give the outcome for the viewer.
 """
 enum StatEntryMode {
+  """
+  A participant can enter the statistics of anyone in the Game.
+  """
   OPEN
+  """
+  A participant can enter only their own statistics.
+  """
   SELF_REPORT
+  """
+  No participant can enter statistics, unless they are one of the people who run the Game.
+  """
   MANAGER_ONLY
 }
 
@@ -1738,11 +1823,11 @@ type GameViewerCan {
   """
   invite: Boolean!
   """
-  May enter or edit stats for ANY player (per-sport *_stats:create without a target: owner, editor, group admin or league admin in any state, or a participant in OPEN mode while not FINALIZED). False on CANCELLED/FORFEITED. False when the Game's League or Group is archived.
+  May enter or edit stats for ANY player (per-sport *_stats:create without a target: owner, editor, group admin or league admin while the game is IN_PROGRESS, COMPLETE or FINALIZED, or a participant in OPEN mode while it is IN_PROGRESS or COMPLETE). On a SCHEDULED game, true for the same people only once a result was reported, confirmed or not. False on CANCELLED/FORFEITED. False when the Game's League or Group is archived.
   """
   enterStats: Boolean!
   """
-  May enter or edit the viewer's OWN stats row (per-sport *_stats:create targeting the viewer, viewer is a participant: SELF_REPORT or OPEN mode while not FINALIZED). False on CANCELLED/FORFEITED. A row for user U is editable iff enterStats || (enterOwnStats && U is the viewer). False when the Game's League or Group is archived.
+  May enter or edit the viewer's OWN stats row (per-sport *_stats:create targeting the viewer, viewer is a participant: either someone enterStats lets in, or SELF_REPORT mode while the game is IN_PROGRESS or COMPLETE, or SCHEDULED with a reported result). False on CANCELLED/FORFEITED. A row for user U is editable iff enterStats || (enterOwnStats && U is the viewer). False when the Game's League or Group is archived.
   """
   enterOwnStats: Boolean!
   """
@@ -2590,8 +2675,9 @@ type EndGameResponse {
 }
 
 """
-Finalize game results. After finalization, only the organizer can modify scores and statistics.
-The organizer can undo this with unfinalizeGameResults.
+Finalize game results. Participants can then no longer change scores, statistics or rosters. The Game's owner, its
+editors and the admins of its League or Group can still change what they could while it was COMPLETE, and can undo this
+with unfinalizeGameResults.
 """
 input FinalizeGameResultsInput {
   id: ID!
@@ -8110,6 +8196,7 @@ type Query {
   """
   Get mutual follows for the current user (paginated).
   Users where both parties follow each other.
+  Ordered by follow date DESC (most recently followed first).
   For the chat "new conversation" selector.
   User must be authenticated.
   """
@@ -8515,8 +8602,8 @@ type Mutation {
   endGame(input: EndGameInput!): EndGameResult!
   """
   Finalize the game. Transitions status from COMPLETE to FINALIZED.
-  When finalized, all scores, statistics, rosters, and participants are locked.
-  Only the organizer (owner/editor) can modify data while finalized.
+  Participants can then no longer change scores, statistics or rosters. The Game's owner, its editors and the admins of
+  its League or Group can still change what they could while it was COMPLETE.
   Returns GameReadOnlyError once the Game's League or Group is archived.
   Returns InvalidGameStatusTransitionError for a game whose result was entered after it was played; such a game is never finalized.
   """
@@ -8557,6 +8644,8 @@ type Mutation {
   startLivestream(input: StartLivestreamInput!): StartLivestreamResult!
   """
   End a livestream on a game. Transitions LivestreamMedia to VideoMedia.
+  A VideoMedia, such as a livestream that has already ended, is returned unchanged. An image or a link returns
+  InvalidInputError with code NOT_A_LIVESTREAM.
   """
   endLivestream(input: EndLivestreamInput!): EndLivestreamResult!
   """
@@ -8663,167 +8752,169 @@ type Mutation {
   """
   sendChatMessage(input: SendChatMessageInput!): SendChatMessageResult!
   """
-  Update a chat message
+  Update a text message. Any message other than a text message, or a deleted message, returns
+  MessageNotEditableError.
   """
   updateChatMessage(input: UpdateChatMessageInput!): UpdateChatMessageResult!
   """
-  Delete a message
+  Delete a message. Its text, caption and file are erased; the message stays with deletedDate set, so replies
+  still point to it. Deleting a deleted message changes nothing.
   """
   deleteChatMessage(input: DeleteChatMessageInput!): DeleteChatMessageResult!
   """
   Save stats for a basketball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBasketballStats(
     input: SaveBasketballStatsInput!
   ): SaveBasketballStatsResult!
   """
   Save stats for multiple users in a basketball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBasketballStatsBulk(
     input: SaveBasketballStatsBulkInput!
   ): SaveBasketballStatsBulkResult!
   """
   Save offensive stats for a football game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveFootballOffensiveStats(
     input: SaveFootballOffensiveStatsInput!
   ): SaveFootballOffensiveStatsResult!
   """
   Save offensive stats for multiple users in a football game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveFootballOffensiveStatsBulk(
     input: SaveFootballOffensiveStatsBulkInput!
   ): SaveFootballOffensiveStatsBulkResult!
   """
   Save defensive stats for a football game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveFootballDefensiveStats(
     input: SaveFootballDefensiveStatsInput!
   ): SaveFootballDefensiveStatsResult!
   """
   Save defensive stats for multiple users in a football game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveFootballDefensiveStatsBulk(
     input: SaveFootballDefensiveStatsBulkInput!
   ): SaveFootballDefensiveStatsBulkResult!
   """
   Save special teams stats for a football game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveFootballSpecialTeamsStats(
     input: SaveFootballSpecialTeamsStatsInput!
   ): SaveFootballSpecialTeamsStatsResult!
   """
   Save special teams stats for multiple users in a football game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveFootballSpecialTeamsStatsBulk(
     input: SaveFootballSpecialTeamsStatsBulkInput!
   ): SaveFootballSpecialTeamsStatsBulkResult!
   """
   Save stats for a pickleball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   savePickleballStats(
     input: SavePickleballStatsInput!
   ): SavePickleballStatsResult!
   """
   Save stats for multiple users in a pickleball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   savePickleballStatsBulk(
     input: SavePickleballStatsBulkInput!
   ): SavePickleballStatsBulkResult!
   """
   Save stats for a tennis match.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveTennisStats(input: SaveTennisStatsInput!): SaveTennisStatsResult!
   """
   Save stats for multiple users in a tennis match.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveTennisStatsBulk(
     input: SaveTennisStatsBulkInput!
   ): SaveTennisStatsBulkResult!
   """
   Save batting stats for a baseball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBaseballBattingStats(
     input: SaveBaseballBattingStatsInput!
   ): SaveBaseballBattingStatsResult!
   """
   Save batting stats for multiple users in a baseball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBaseballBattingStatsBulk(
     input: SaveBaseballBattingStatsBulkInput!
   ): SaveBaseballBattingStatsBulkResult!
   """
   Save pitching stats for a baseball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBaseballPitchingStats(
     input: SaveBaseballPitchingStatsInput!
   ): SaveBaseballPitchingStatsResult!
   """
   Save pitching stats for multiple users in a baseball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBaseballPitchingStatsBulk(
     input: SaveBaseballPitchingStatsBulkInput!
   ): SaveBaseballPitchingStatsBulkResult!
   """
   Save fielding stats for a baseball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBaseballFieldingStats(
     input: SaveBaseballFieldingStatsInput!
   ): SaveBaseballFieldingStatsResult!
   """
   Save fielding stats for multiple users in a baseball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveBaseballFieldingStatsBulk(
     input: SaveBaseballFieldingStatsBulkInput!
   ): SaveBaseballFieldingStatsBulkResult!
   """
   Save stats for a volleyball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveVolleyballStats(
     input: SaveVolleyballStatsInput!
   ): SaveVolleyballStatsResult!
   """
   Save stats for multiple users in a volleyball game.
-  Only available for games that are IN_PROGRESS or COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
+  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveVolleyballStatsBulk(
     input: SaveVolleyballStatsBulkInput!
@@ -8913,7 +9004,8 @@ The server validates that the authenticated user is authorized for the requested
 type Subscription {
   """
   Subscribe to chat events (messages sent/updated/deleted, members added/removed) for the current user.
-  User must be authenticated and will only receive notifications for chat rooms the are a part of
+  User must be authenticated and will only receive events for chat rooms they are a part of, plus the
+  ChatRoomMemberRemovedEvent that takes them out of a room.
   """
   chatEvents: ChatEvent!
   """
@@ -10337,6 +10429,7 @@ type User implements Node {
   """
   Users who follow this user (paginated).
   Ordered by follow date DESC (most recent followers first).
+  Leaves out anyone you are in a block with.
   Null when the profile is private and viewer is not a follower. Always visible to yourself.
   """
   followers(
@@ -10348,6 +10441,7 @@ type User implements Node {
   """
   Users this user follows (paginated).
   Ordered by follow date DESC (most recently followed first).
+  Leaves out anyone you are in a block with.
   Null when the profile is private and viewer is not a follower. Always visible to yourself.
   """
   following(

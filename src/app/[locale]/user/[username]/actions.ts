@@ -5,6 +5,7 @@ import {
   followUserRefFragment,
   followUserStateFragment,
   forwardPageInfoFragment,
+  invalidInputErrorFragment,
 } from "@/lib/graphql-fragments";
 import { ErrorClassification } from "@/lib/graphql-error-classification";
 import { authMutate, authQuery } from "@/lib/graphql-request";
@@ -295,14 +296,19 @@ export async function updateUser(
     const response = await authMutate({
       updateUser: {
         __args: { input: validated },
-        __on: {
-          __typeName: "UpdateUserResponse",
-          user: {
-            id: true,
-            displayName: true,
-            biography: true,
+        __typename: true,
+        __on: [
+          {
+            __typeName: "UpdateUserResponse",
+            user: {
+              id: true,
+              displayName: true,
+              biography: true,
+            },
           },
-        },
+          errorFragment,
+          invalidInputErrorFragment,
+        ],
       },
     });
 
@@ -323,9 +329,12 @@ export async function updateUser(
       };
     }
 
+    const result = extractMutationResult(data, "UpdateUserResponse");
+    if (!result.success) return result;
+
     revalidatePath("/[locale]/user/[username]", "page");
 
-    return { success: true, user: data.user };
+    return { success: true, user: result.data.user };
   } catch {
     return {
       success: false,

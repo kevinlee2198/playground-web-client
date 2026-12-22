@@ -37,6 +37,7 @@ const SUBSCRIPTION_QUERY = jsonToGraphQLQuery({
     chatEvents: {
       __typename: true,
       createdDate: true,
+      chatRoomId: true,
       chatRoom: chatRoomListNodeSelection,
       __on: [
         {

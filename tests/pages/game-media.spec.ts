@@ -1,10 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import { answerGraphQL } from "../fixtures/graphql-mock";
-import {
-  mockGameDetailResponse,
-  mockGameViewerCan,
-} from "../fixtures/mock-data/games";
+import { mockGameDetailResponse } from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
@@ -18,21 +15,10 @@ import {
   mockDuplicateMediaError,
 } from "../fixtures/mock-data/game-media";
 
-const inProgressOwnerCan = () =>
-  mockGameViewerCan({
-    update: true,
-    end: true,
-    enterStats: true,
-    addParticipants: true,
-    addMedia: true,
-    moderateMedia: true,
-  });
-
 function gameWithMedia(...mediaItems: Record<string, unknown>[]) {
   return () =>
     mockGameDetailResponse({
       gameStatus: "IN_PROGRESS",
-      viewerCan: inProgressOwnerCan(),
       media: buildConnection(mediaItems),
     });
 }
@@ -137,7 +123,6 @@ test.describe("Game Media Gallery", () => {
         mockGameDetailResponse({
           gameStatus: "IN_PROGRESS",
           viewerGameRole: "OWNER",
-          viewerCan: inProgressOwnerCan(),
         }),
       ),
     );
@@ -186,7 +171,6 @@ test.describe("Add Link Dialog", () => {
         mockGameDetailResponse({
           gameStatus: "IN_PROGRESS",
           viewerGameRole: "OWNER",
-          viewerCan: inProgressOwnerCan(),
         }),
       ),
     );
@@ -207,7 +191,6 @@ test.describe("Add Link Dialog", () => {
           mockGameDetailResponse({
             gameStatus: "IN_PROGRESS",
             viewerGameRole: "OWNER",
-            viewerCan: inProgressOwnerCan(),
           }),
         resolveUrl: () => mockResolveUrlResponse(),
       }),
@@ -233,7 +216,6 @@ test.describe("Add Link Dialog", () => {
           mockGameDetailResponse({
             gameStatus: "IN_PROGRESS",
             viewerGameRole: "OWNER",
-            viewerCan: inProgressOwnerCan(),
           }),
         resolveUrl: () => mockResolveUrlResponse(),
         addGameMediaLink: () =>
@@ -264,7 +246,6 @@ test.describe("Add Link Dialog", () => {
           mockGameDetailResponse({
             gameStatus: "IN_PROGRESS",
             viewerGameRole: "OWNER",
-            viewerCan: inProgressOwnerCan(),
           }),
         resolveUrl: () => mockDuplicateMediaError(),
       }),
