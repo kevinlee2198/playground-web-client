@@ -6,19 +6,31 @@ import type {
   NestedValueOf,
 } from "next-intl";
 
-type StatsNamespace = `game.stats.${
+const MINUS = "\u2212";
+
+type StatsNamespace =
   | "basketball"
   | "pickleball"
   | "tennis"
   | "volleyball"
   | `baseball.${"batting" | "pitching" | "fielding"}`
-  | `football.${"offensive" | "defensive" | "specialTeams"}`}`;
+  | `football.${"offensive" | "defensive" | "specialTeams"}`;
 
 type LabelsIn<Section> = MessageKeys<Section, NestedKeyOf<Section>>;
 
-type StatLabel = {
-  [Namespace in StatsNamespace]: LabelsIn<NestedValueOf<Messages, Namespace>>;
+type StatNames = {
+  [Namespace in StatsNamespace]: LabelsIn<
+    NestedValueOf<Messages, `game.stats.names.${Namespace}`>
+  >;
 };
+
+type StatLabels = {
+  [Namespace in StatsNamespace]: LabelsIn<NestedValueOf<Messages, `game.stats.${Namespace}`>> &
+    StatNames[Namespace];
+};
+
+export type StatName = StatNames[StatsNamespace];
+export type StatLabel = StatLabels[StatsNamespace];
 
 type NullableKeysOf<T, V> = {
   [K in keyof T]-?: null extends T[K]
@@ -32,7 +44,7 @@ type NullableKeysOf<T, V> = {
 export type NumberStatKey<T> = NullableKeysOf<T, number>;
 export type FlagStatKey<T> = NullableKeysOf<T, boolean>;
 
-type StatFormat =
+export type StatFormat =
   | { style: "percent" }
   | { style: "decimal"; digits: number };
 
@@ -48,11 +60,11 @@ interface FlagColumn<T, L extends string> {
   key: FlagStatKey<T> & L;
 }
 
-interface MadeAttemptedColumn<T, L extends string> {
+interface MadeAttemptedColumn<T, L extends string, N extends string> {
   kind: "madeAttempted";
   label: L;
-  made: NumberStatKey<T>;
-  attempted: NumberStatKey<T>;
+  made: NumberStatKey<T> & N;
+  attempted: NumberStatKey<T> & N;
 }
 
 export interface ComputedColumn<T, L extends string> {
@@ -62,14 +74,11 @@ export interface ComputedColumn<T, L extends string> {
   format?: StatFormat;
 }
 
-type NumberColumn<T, L extends string> =
+export type StatColumn<T, L extends string = StatLabel, N extends string = StatName> =
   | FieldColumn<T, L>
-  | MadeAttemptedColumn<T, L>
+  | FlagColumn<T, L>
+  | MadeAttemptedColumn<T, L, N>
   | ComputedColumn<T, L>;
-
-export type StatColumn<T, L extends string = StatLabel[StatsNamespace]> =
-  | NumberColumn<T, L>
-  | FlagColumn<T, L>;
 
 export type InputKind = "count" | "signedYards" | "innings" | "flag";
 
@@ -111,7 +120,7 @@ export type StatsDefinition<T> = {
   [Namespace in StatsNamespace]: {
     category: StatCategoryKey;
     namespace: Namespace;
-    columns: readonly StatColumn<T, StatLabel[Namespace]>[];
+    columns: readonly StatColumn<T, StatLabels[Namespace], StatNames[Namespace]>[];
     inputs: StatInputs<T>;
     rules: readonly StatRule<T>[];
     defaultSort: NumberStatKey<T> | null;
@@ -129,11 +138,9 @@ export interface NumberFormatter {
   ): string;
 }
 
-type LabelledColumn =
-  | { key: StatLabel[StatsNamespace] }
-  | { label: StatLabel[StatsNamespace] };
+type LabelledColumn = { key: StatLabel } | { label: StatLabel };
 
-export function columnLabel(column: LabelledColumn): StatLabel[StatsNamespace] {
+export function columnLabel(column: LabelledColumn): StatLabel {
   return "key" in column ? column.key : column.label;
 }
 
@@ -143,6 +150,13 @@ export function numberStat<T>(row: T, key: NumberStatKey<T>): number | null {
 
 export function flagStat<T>(row: T, key: FlagStatKey<T>): boolean | null {
   return row[key] as boolean | null;
+}
+
+export function inputOf<T>(
+  { inputs }: Pick<StatsDefinition<T>, "inputs">,
+  key: NumberStatKey<T> | FlagStatKey<T>,
+): InputKind | null {
+  return (inputs[key] as InputKind | undefined) ?? null;
 }
 
 export function ratio(
@@ -180,7 +194,7 @@ export function pairRules<N extends string>(
   }));
 }
 
-function formatNumber(
+function formatPositive(
   value: number,
   format: StatFormat | undefined,
   formatter: NumberFormatter,
@@ -198,25 +212,11 @@ function formatNumber(
   });
 }
 
-export function statText<T>(
-  column: NumberColumn<T, string>,
-  row: T,
+export function formatStat(
+  value: number,
+  format: StatFormat | undefined,
   formatter: NumberFormatter,
-): string | null {
-  switch (column.kind) {
-    case "field": {
-      const value = numberStat(row, column.key);
-      return value == null ? null : formatNumber(value, column.format, formatter);
-    }
-    case "madeAttempted": {
-      const made = numberStat(row, column.made);
-      const attempted = numberStat(row, column.attempted);
-      if (made == null && attempted == null) return null;
-      return `${made ?? 0}/${attempted ?? 0}`;
-    }
-    case "computed": {
-      const value = column.value(row);
-      return value == null ? null : formatNumber(value, column.format, formatter);
-    }
-  }
+): string {
+  const text = formatPositive(Math.abs(value), format, formatter);
+  return value < 0 ? `${MINUS}${text}` : text;
 }

@@ -249,13 +249,13 @@ test.describe("Game Detail Page", () => {
         gameStatus: "COMPLETE",
         participants: buildConnection([mockTeam({ roster: players })]),
       },
-      { BASKETBALL: players.map((user) => mockBasketballStatsRow({ id: user.id, user })) },
+      { BASKETBALL: players.map((user) => mockBasketballStatsRow({ id: user.id, user, points: 1 })) },
     );
     await authenticatedPage.goto("/en/game/game-1");
 
-    const table = authenticatedPage.getByRole("main").getByRole("table");
-    await expect(table.getByRole("rowheader")).toHaveCount(101);
-    await expect(table.getByRole("rowheader", { name: "Player 101" })).toBeVisible();
+    const grid = authenticatedPage.getByRole("grid", { name: "Team A" });
+    await expect(grid.getByRole("rowheader")).toHaveCount(101);
+    await expect(grid.getByRole("rowheader", { name: "Player 101" })).toBeVisible();
   });
 
   test("authenticated: a status and visibility the app does not know show no message key", async ({
@@ -507,8 +507,9 @@ test.describe("Game Detail Page", () => {
 
     const main = unauthenticatedPage.getByRole("main");
     await main.getByRole("button", { name: /Team A/ }).click();
-    const row = main.getByRole("row", { name: /Alice Example/ });
-    await expect(row.getByRole("cell", { name: "23", exact: true })).toBeVisible();
+    await expect(
+      main.getByRole("gridcell", { name: "Alice Example, Points, 23" }),
+    ).toHaveText("23");
   });
 
   test("authenticated: PUBLIC team game non-manager sees no Add Team", async ({

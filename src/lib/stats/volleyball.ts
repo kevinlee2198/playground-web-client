@@ -3,7 +3,7 @@ import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generate
 
 export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsRowFragment> = {
   category: "VOLLEYBALL",
-  namespace: "game.stats.volleyball",
+  namespace: "volleyball",
   defaultSort: "points",
   columns: [
     { kind: "field", key: "kills", highlight: true },

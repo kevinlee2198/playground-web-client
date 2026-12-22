@@ -7,7 +7,7 @@ import type {
 
 export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStatsRowFragment> = {
   category: "BASEBALL_BATTING",
-  namespace: "game.stats.baseball.batting",
+  namespace: "baseball.batting",
   defaultSort: "hits",
   columns: [
     { kind: "field", key: "atBats" },
@@ -48,7 +48,7 @@ export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStat
 
 export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingStatsRowFragment> = {
   category: "BASEBALL_PITCHING",
-  namespace: "game.stats.baseball.pitching",
+  namespace: "baseball.pitching",
   defaultSort: "inningsPitched",
   columns: [
     { kind: "field", key: "strikeouts", highlight: true },
@@ -89,7 +89,7 @@ export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingSt
 
 export const baseballFieldingStatsDefinition: StatsDefinition<BaseballFieldingStatsRowFragment> = {
   category: "BASEBALL_FIELDING",
-  namespace: "game.stats.baseball.fielding",
+  namespace: "baseball.fielding",
   defaultSort: "putouts",
   columns: [
     { kind: "field", key: "putouts", highlight: true },

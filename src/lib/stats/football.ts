@@ -7,7 +7,7 @@ import type {
 
 export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensiveStatsRowFragment> = {
   category: "FOOTBALL_OFFENSIVE",
-  namespace: "game.stats.football.offensive",
+  namespace: "football.offensive",
   defaultSort: "passingYards",
   columns: [
     { kind: "madeAttempted", label: "completions", made: "completions", attempted: "passAttempts" },
@@ -54,7 +54,7 @@ export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensive
 
 export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensiveStatsRowFragment> = {
   category: "FOOTBALL_DEFENSIVE",
-  namespace: "game.stats.football.defensive",
+  namespace: "football.defensive",
   defaultSort: "soloTackles",
   columns: [
     {
@@ -99,7 +99,7 @@ export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensive
 
 export const footballSpecialTeamsStatsDefinition: StatsDefinition<FootballSpecialTeamsStatsRowFragment> = {
   category: "FOOTBALL_SPECIAL_TEAMS",
-  namespace: "game.stats.football.specialTeams",
+  namespace: "football.specialTeams",
   defaultSort: null,
   columns: [
     { kind: "madeAttempted", label: "fieldGoals", made: "fieldGoalsMade", attempted: "fieldGoalsAttempted" },

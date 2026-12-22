@@ -3,7 +3,7 @@ import type { PickleballStatsRowFragment } from "@/lib/stats/pickleball.generate
 
 export const pickleballStatsDefinition: StatsDefinition<PickleballStatsRowFragment> = {
   category: "PICKLEBALL",
-  namespace: "game.stats.pickleball",
+  namespace: "pickleball",
   defaultSort: "pointsWon",
   columns: [
     { kind: "field", key: "pointsWon", highlight: true },

@@ -15,8 +15,11 @@ const MESSAGES_DECLARATION = path.join(ROOT, "messages/en.d.json.ts");
 
 const PROBE = "__probe__";
 const TRANSLATOR_METHODS = new Set(["rich", "markup", "raw", "has"]);
-const STAT_LABEL_CALL =
-  "src/components/game/stats-table.tsx: t(columnLabel(column))";
+const STAT_TEXT_CALLS = [
+  "labelOf(column.id)",
+  "nameOf(column.id)",
+  "nameOf(target.id)",
+].map((call) => `src/components/game/stats-grid/stats-grid.tsx: ${call}`);
 
 function withProbes(tree: MessageTree): MessageTree {
   const entries = Object.entries(tree).map(([key, value]) => [
@@ -107,9 +110,16 @@ function readTranslatorCalls(): { used: Set<string>; unreadable: string[] } {
   return { used, unreadable };
 }
 
-function statLabelKeys(): string[] {
+function statTextKeys(): string[] {
   return Object.values(STAT_CATEGORIES).flatMap(({ definition: { namespace, columns } }) =>
-    columns.map((column) => `${namespace}.${columnLabel(column)}`),
+    columns.flatMap((column) => {
+      const label = columnLabel(column);
+      const halves = column.kind === "madeAttempted" ? [column.made, column.attempted] : [];
+      return [
+        `game.stats.${namespace}.${label}`,
+        ...[label, ...halves].map((name) => `game.stats.names.${namespace}.${name}`),
+      ];
+    }),
   );
 }
 
@@ -118,9 +128,9 @@ it("has no message that the app cannot show", { timeout: 60_000 }, () => {
   expect(
     unreadable,
     "the types of the namespace and the key must list their values, not be string or taken from Messages",
-  ).toEqual([STAT_LABEL_CALL]);
+  ).toEqual(STAT_TEXT_CALLS);
 
-  for (const key of statLabelKeys()) used.add(key);
+  for (const key of statTextKeys()) used.add(key);
   expect(
     messageKeys(messages).filter((key) => !used.has(key)),
     "messages/en.json has keys no code uses",

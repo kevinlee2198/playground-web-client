@@ -171,7 +171,7 @@ This feature does not change the game lifecycle. Reporting, confirming, disputin
 
 ### 2.3 Showing stats (R73 reworded, §2.6)
 
-- **Shown.** The stats section is shown when the game has at least one stats row of a player on a current roster (any status, CANCELLED and FORFEITED included), or when the viewer has `enterStats || enterOwnStats`. A row of someone who left the game does not count: no team would show it.
+- **Shown.** The stats section is shown when the game has at least one stats row with a recorded value (R20) of a player on a current roster (any status, CANCELLED and FORFEITED included), or when the viewer has `enterStats || enterOwnStats`. A row of someone who left the game does not count: no team would show it. Nor does a row whose values were all cleared.
 - **A failed read** also shows the section, with "Try again". Once a read has failed, the section stays for the rest of the visit: a retry that finds nothing shows the "Stats" heading and "No stats yet", and focus moves to the section, so the answer to "Try again" can be read. This is a small exception to R73.
 - **Not shown.** A game with no such rows, no way to enter any and no failed read on this visit shows no stats section.
 - **Read-only.** Rows are read-only wherever the table says no. Nothing entered is ever hidden.
@@ -266,6 +266,8 @@ GameDetailClient                                   components/game/live/game-det
 
 **Pure modules:** `lib/stats/{definition,categories,validation,sort}.ts`, `lib/rolling.ts`, `stats-grid/{stats-store,save-queue,grid-layout,grid-navigation,grid-paste,rows}.ts`, `stats-grid/use-row-glide.ts`.
 
+**Beside the grid:** `stats-grid/active-cell.ts` (the active-cell store and its hook), `stats-grid/grid-tooltip.tsx` (one tooltip per grid, shared by all headers and names) and `stats-grid/use-long-press.ts`.
+
 **Deleted in C2a:**
 - the ten forms, the six action files and the save input types;
 - `__tests__/[locale]/game/stats-save-selections.test.ts`, replaced by `__tests__/lib/stats/selections.test.ts`.
@@ -277,7 +279,7 @@ C1 deletes `score-pop`.
 ### 3.3 Sections and open state (R5, R6, R73, R116, F1, F2, m18)
 
 - **Visibility.** The stats section is shown per §2.3.
-- **Baseball and football sections** are shown to anyone with `enterStats || enterOwnStats`, even when empty. Otherwise a section shows only when it has rows of players on a current roster, or when its read failed.
+- **Baseball and football sections** are shown to anyone with `enterStats || enterOwnStats`, even when empty. Otherwise a section shows only when it has rows with a recorded value of players on a current roster, or when its read failed.
 - **`CollapsibleStats` is controlled.**
   - It starts open when `enterStats && status !== FINALIZED`.
   - It opens when `enterStats` turns true live, unless the person collapsed it on this visit.
@@ -306,6 +308,7 @@ export interface StatsDefinition<T, N extends string = NumberStatKey<T>, F exten
 
 - **Editability.** A field or flag column is editable if and only if its key is in `inputs`; a pair, if both keys are; computed columns never.
 - **Helpers.** `pairRules` derives made ≤ attempted. `statFieldEnum(key)` (C4a) maps to the server enum, and a test checks it against the schema.
+- **Names.** `namespace` is the part after `game.stats.`, for example `baseball.batting`. Short labels are in `game.stats.<namespace>`, full names in `game.stats.names.<namespace>` under the same keys, plus one name per half of a pair under its field. A column or half without a name fails `tsc`.
 - **Selections.** One `…StatsRow` fragment per category (`lib/stats/*.graphql`). A definition's keys are typed as keys of its fragment, so a column, input or rule naming a field the fragment lacks fails `tsc`.
 - **Row editability.** `canEditRow(userId) = viewerCan.enterStats || (viewerCan.enterOwnStats && userId === currentUserId)` (R3, R4, R69).
 
@@ -352,8 +355,9 @@ Key: ✎ count, ± signed yards, ip innings, ✓ flag, ★ sortable, (s) server-
 
 ### 5.1 Layout and focus
 
-- **Matrix.** `grid-layout.ts` builds it: a header row, then player rows. Each row has its row header, then one target per column, two for a pair (R13).
-- **Active cell.** `{ rowKey: "header" | userId, targetId }`, kept in a grid-local external store.
+- **Matrix.** `grid-layout.ts` builds it: a header row, then player rows. Each row has its row header, then one target per column, two for a pair (R13). Every target is its own `<td role="gridcell">`; a pair's two cells touch and sit under one header with `colspan="2"`, so they read as one "3/5".
+- **Active cell.** `{ rowKey: "header" | userId, targetId }`, kept in a grid-local external store. A cell listens only to its own key, so a move renders two cells.
+- **Focus sets the active cell**, never the other way round: a move focuses the cell, and the grid's one focus listener records it. In the header of a sortable column the focus is on the sort button.
 - **Roving tabindex.**
   - While editing, the active `<td>` drops to `-1`, and the editor is the only tab stop (M7).
   - Nothing calls `focus()` on mount or when a grid becomes editable (R109).
@@ -388,7 +392,9 @@ Key: ✎ count, ± signed yards, ip innings, ✓ flag, ★ sortable, (s) server-
 
 - **Leaving the grid.** Tab at the edge leaves the grid. Escape releases the next Tab.
 - **Tallies.** "+" and "−" tally. In signed cells, "−" starts a negative value instead.
-- **Header and paging.** Up from the first row reaches the header, where Enter or Space sorts. Page Up/Down and Ctrl+Home/End work.
+- **Header and paging.** Up from the first row reaches the header, where Enter or Space sorts. Page Up/Down and Ctrl+Home/End work. Ctrl+Home goes to the header's first cell; Page Up stops at the first player.
+- **Sorting with the mouse** while a player's cell has the focus leaves the focus on that player and stat, and scrolls it into view (R97).
+- **The chosen sort** is kept per team and category while the page is open, also when the team is collapsed and reopened. A reload goes back to the default sort.
 - **Undo and flags.** Undo and redo work outside the editor. y/n set flags; Space toggles.
 - **Self-reporters** only have targets in their own row.
 
@@ -402,7 +408,8 @@ Key: ✎ count, ± signed yards, ip innings, ✓ flag, ★ sortable, (s) server-
 ### 5.6 Scrolling (R12, R30, R41, R107, R113)
 
 - **Scroll container:** `overflow-auto max-h-[70dvh] overscroll-x-contain` with scroll padding; sticky header, name column and corner.
-- **After a move:** `scrollIntoView({ block: "nearest", inline: "nearest" })`.
+- **After a move:** `scrollIntoView({ block: "nearest", inline: "nearest" })`. Below `lg`, cells have a bottom scroll margin, so the page's fixed tab bar does not cover the active cell.
+- **After a sort:** the focused player's cell scrolls into view. Nothing else scrolls the grid: rows that arrive or reorder on their own leave the scroll position alone.
 - **Touch:** scrolling against `visualViewport`, `--stats-bottom-inset`, `touch-action: manipulation`.
 
 ---
@@ -517,6 +524,9 @@ Because a sent cell folds its own ops onto `sent.base`, it never counts its unco
   | May enter for anyone | every account player on the roster |
   | Self-reporter | own row first ("You"), then players with a recorded value |
   | Others | players with a recorded value |
+
+- **A recorded value** is any value the server sent that is not null. The server's own sums are null when everything they are made of is. Players without one sort to the bottom, whatever the sort.
+- **No rows.** "No stats yet", or `empty.noAccounts` for someone who may enter for anyone when the team has guests and no accounts.
 
 - **Freeze.** The order is frozen for every viewer while focus is in the grid, the touch edit session belongs to it, or it has queued or sent cells. It is recomputed afterwards, or on a sort click (R23, R24).
 - **Glide.** FLIP with WAAPI, 350 ms, off under reduced motion.
@@ -869,12 +879,13 @@ interface RollingNumberProps { value: number | boolean | null; text: string; rol
 
 - **Grid.** `role="grid"`, header cells with `scope`, all rows in the DOM.
 - **Help text.** `aria-describedby` with the hidden help goes on the active cell the first time focus enters the grid. The same text is in the Keyboard Shortcuts popover.
-- **Active cell.** Label "{player}, {stat full name}, {value}", with `aria-readonly` / `aria-invalid` and `CellNote` as its description. The editor sits inside the cell.
+- **Active cell.** Label "{player}, {stat full name}, {value}" (every cell has it, not only the active one, so it is also right for someone who swipes through the grid), with `aria-readonly` / `aria-invalid` and `CellNote` as its description. The editor sits inside the cell.
 - **Headers.** The full name is the accessible name, with a tooltip. Sort buttons are labelled "Sort by {full name}"; `aria-sort` sits on the sorted header.
 - **Announcements.** Polite for saves, live changes, summaries and paste. Assertive for failures, rule errors and access loss.
 - **Entry bar.** `role="group"`, buttons at least 44 px (48 px for −1/+1).
 - **Headings.** h2 → h3 → h4; each trigger is wrapped in its heading.
-- **Names.** Truncated with a tooltip, `translate="no"`, avatars `alt=""`.
+- **Names.** Truncated with a tooltip that opens only when the name is cut off, `translate="no"` on names a person entered (not on "Players" or an unnamed team), avatars `alt=""`.
+- **Tooltips.** Base UI opens them on mouse hover and keyboard focus, not on touch; `use-long-press.ts` adds the long press.
 
 ---
 
@@ -884,9 +895,9 @@ Within shadcn `base-vega`, the Typography components and the theme variables; no
 
 | # | Direction | Implementation |
 |---|---|---|
-| 1 | The sheet | **Grid:** a `Card` per grid; rows `border-b border-border`; no zebra. **Number cells:** `text-right tabular-nums px-2 h-9 pointer-coarse:h-11 text-sm pointer-coarse:text-base`. **Name column:** `sticky left-0 z-10 bg-card`, with an edge shadow only when scrolled sideways (`data-scrolled-x`). **New shared style:** `@utility pinned-edge`. |
+| 1 | The sheet | **Grid:** a `Card` per grid; rows `border-b border-border`; no zebra. **Number cells:** `text-right tabular-nums px-2 text-sm pointer-coarse:text-base`. **Row height:** 36 px; 45 px on touch, so a sort button is 44 px above the header's border. **Name column:** `sticky left-0 z-10 bg-card`, with an edge shadow only when scrolled sideways (`data-scrolled-x`). **New shared style:** `@utility pinned-edge`. |
 | 2 | The pencil | **Focus:** `outline-2 -outline-offset-2 outline-ring bg-card`. **Editing:** the editor fills the same `<td>` box (`absolute inset-0 bg-card text-right tabular-nums outline-2 -outline-offset-2 outline-ring`), so nothing shifts or grows. Enter, F2 and double-click put the cursor at the end of the kept value; typing replaces it (R25). **Hover:** `hover:bg-muted transition-none` on editable cells. |
-| 3 | Writable vs printed | **Editable:** `text-foreground font-medium cursor-cell` plus hover. **Printed:** `text-muted-foreground font-normal cursor-default`, no hover (R98). **Best-in-column:** `text-primary font-semibold`. |
+| 3 | Writable vs printed | **Editable:** `text-foreground font-medium cursor-cell` plus hover. **Printed:** `text-muted-foreground font-normal cursor-default`, no hover (R98). **Best-in-column:** `text-primary font-semibold` on the highest value, only when at least two players have a value in the column and those values differ. |
 | 4 | State = shape + colour | **New shared style:** `@utility cell-mark`, a corner triangle via `data-mark`. Queued: filled `--accent`. Sent: hollow. Held, failed or refused: `--destructive`, with an icon and text in `CellNote`. **Changed by someone else:** a `::before` layer `bg-accent/15` fading over 3 s (`cell-tint-fade`, no-preference only); under reduced motion a 4 px dot instead. The store clears the mark after 3 s. |
 | 5 | Motion budget | Only rolling digits (400 ms) and row glide (350 ms), using WAAPI `transform`/`opacity`. Both can be interrupted and both are off under reduced motion. |
 | 6 | Touch entry bar | **Placement:** `fixed inset-x-0 z-50 bg-card border-t border-border`, safe-area padding, `bottom` from `visualViewport`. **Text:** two lines (`TypographySmall font-medium`, `TypographyMuted`). **Controls:** `size-12` −1/+1, "±" on signed cells, Previous/Next/Done. **Errors** go under it. |
@@ -906,6 +917,7 @@ Within shadcn `base-vega`, the Typography components and the theme variables; no
 **`game.stats.grid` (new):**
 
 ```
+sortBy "Sort by {stat}"   cell "{player}, {stat}, {value}"   noValue "no value"
 status.saving "Saving…"   status.saved "All changes saved"
 status.notSaved "{count, plural, one {# change not saved} other {# changes not saved}}"
 status.goToUnsaved "Go to Unsaved"

@@ -14,6 +14,8 @@ import type { ReactNode } from "react";
 interface CollapsibleStatsProps {
   headingLevel: 3 | 4;
   teamName: string;
+  isEnteredName: boolean;
+  teamNameId: string;
   memberCount: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -23,6 +25,8 @@ interface CollapsibleStatsProps {
 export function CollapsibleStats({
   headingLevel,
   teamName,
+  isEnteredName,
+  teamNameId,
   memberCount,
   open,
   onOpenChange,
@@ -42,7 +46,13 @@ export function CollapsibleStats({
           )}
         >
           <span className="flex min-w-0 items-center gap-3">
-            <span className="min-w-0 wrap-break-word">{teamName}</span>
+            <span
+              id={teamNameId}
+              translate={isEnteredName ? "no" : undefined}
+              className="min-w-0 wrap-break-word"
+            >
+              {teamName}
+            </span>
             <TypographyMuted as="span" className="shrink-0 font-sans font-normal tracking-normal">
               {t("memberCount", { count: memberCount })}
             </TypographyMuted>

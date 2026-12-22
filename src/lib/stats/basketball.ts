@@ -3,7 +3,7 @@ import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generate
 
 export const basketballStatsDefinition: StatsDefinition<BasketballStatsRowFragment> = {
   category: "BASKETBALL",
-  namespace: "game.stats.basketball",
+  namespace: "basketball",
   defaultSort: "points",
   columns: [
     { kind: "field", key: "points", highlight: true },

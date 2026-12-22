@@ -5,7 +5,7 @@ const PERCENT = { style: "percent" } as const;
 
 export const tennisStatsDefinition: StatsDefinition<TennisStatsRowFragment> = {
   category: "TENNIS",
-  namespace: "game.stats.tennis",
+  namespace: "tennis",
   defaultSort: "totalPointsWon",
   columns: [
     { kind: "field", key: "aces", highlight: true },

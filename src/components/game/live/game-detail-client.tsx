@@ -215,7 +215,7 @@ export function GameDetailClient({
         />
       </section>
 
-      <GameStats game={state.game} stats={state.stats} />
+      <GameStats game={state.game} stats={state.stats} currentUserId={currentUserId} />
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
     </GameLiveContext.Provider>

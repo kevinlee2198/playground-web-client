@@ -63,7 +63,7 @@ test.describe("what the browser receives", () => {
     ]),
   };
   const rows = [
-    mockBasketballStatsRow({ id: "alice-row-id", user: alice }),
+    mockBasketballStatsRow({ id: "alice-row-id", user: alice, points: 10 }),
     mockBasketballStatsRow({
       id: "hidden-row-id",
       user: hiddenWithHandle,
@@ -97,6 +97,7 @@ test.describe("what the browser receives", () => {
     expect(document).toContain("alice-row-id");
     expectNothingHidden(document);
     for (const flight of await Promise.all(flights)) expectNothingHidden(flight);
+    expectNothingHidden((await authenticatedPage.getByRole("grid").allTextContents()).join(" "));
   });
 
   test("nor does a later refresh of the page", async ({ authenticatedPage, next }) => {

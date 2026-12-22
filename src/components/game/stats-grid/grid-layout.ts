@@ -1,0 +1,173 @@
+import {
+  columnLabel,
+  flagStat,
+  type FlagStatKey,
+  formatStat,
+  type InputKind,
+  inputOf,
+  type NumberFormatter,
+  numberStat,
+  type NumberStatKey,
+  type StatColumn,
+  type StatFormat,
+  type StatLabel,
+  type StatName,
+  type StatsDefinition,
+} from "@/lib/stats/definition";
+
+export const HEADER_ROW = "header";
+export const PLAYER_COLUMN = "player";
+
+const TICK = "✓";
+
+export interface GridColumn<T> {
+  id: StatLabel;
+  sortKey: NumberStatKey<T> | null;
+  span: 1 | 2;
+}
+
+interface TargetBase {
+  id: StatName;
+  columnId: StatLabel;
+  input: InputKind | null;
+}
+
+interface FlagTarget<T> extends TargetBase {
+  kind: "flag";
+  key: FlagStatKey<T>;
+}
+
+interface NumberTarget<T> extends TargetBase {
+  kind: "number";
+  valueOf: (row: T) => number | null;
+  format?: StatFormat;
+}
+
+interface PairTarget<T> extends TargetBase {
+  kind: "made" | "attempted";
+  key: NumberStatKey<T>;
+  otherKey: NumberStatKey<T>;
+}
+
+export type GridTarget<T> = FlagTarget<T> | NumberTarget<T> | PairTarget<T>;
+
+export interface GridLayout<T> {
+  columns: GridColumn<T>[];
+  targets: GridTarget<T>[];
+}
+
+export interface GridMatrix {
+  rowKeys: readonly string[];
+  header: readonly { id: string; sortable: boolean }[];
+  body: readonly { id: string; columnId: string }[];
+}
+
+function targetsOf<T>(
+  definition: StatsDefinition<T>,
+  column: StatColumn<T>,
+): GridTarget<T>[] {
+  const columnId = columnLabel(column);
+  const base = { id: columnId, columnId };
+  switch (column.kind) {
+    case "field": {
+      const { key, format } = column;
+      return [
+        {
+          ...base,
+          kind: "number",
+          valueOf: (row) => numberStat<T>(row, key),
+          format,
+          input: inputOf<T>(definition, key),
+        },
+      ];
+    }
+    case "flag":
+      return [{ ...base, kind: "flag", key: column.key, input: inputOf<T>(definition, column.key) }];
+    case "computed":
+      return [
+        { ...base, kind: "number", valueOf: column.value, format: column.format, input: null },
+      ];
+    case "madeAttempted": {
+      const { made, attempted } = column;
+      const madeInput = inputOf<T>(definition, made);
+      const attemptedInput = inputOf<T>(definition, attempted);
+      const editable = madeInput !== null && attemptedInput !== null;
+      return [
+        {
+          kind: "made",
+          id: made,
+          columnId,
+          key: made,
+          otherKey: attempted,
+          input: editable ? madeInput : null,
+        },
+        {
+          kind: "attempted",
+          id: attempted,
+          columnId,
+          key: attempted,
+          otherKey: made,
+          input: editable ? attemptedInput : null,
+        },
+      ];
+    }
+  }
+}
+
+export function gridLayout<T>(definition: StatsDefinition<T>): GridLayout<T> {
+  const columns: readonly StatColumn<T>[] = definition.columns;
+  return {
+    columns: columns.map((column) => ({
+      id: columnLabel(column),
+      sortKey: column.kind === "field" && column.highlight === true ? column.key : null,
+      span: column.kind === "madeAttempted" ? 2 : 1,
+    })),
+    targets: columns.flatMap((column) => targetsOf(definition, column)),
+  };
+}
+
+export function gridMatrix<T>(
+  { columns, targets }: GridLayout<T>,
+  rowKeys: readonly string[],
+): GridMatrix {
+  return {
+    rowKeys,
+    header: [
+      { id: PLAYER_COLUMN, sortable: false },
+      ...columns.map(({ id, sortKey }) => ({ id, sortable: sortKey !== null })),
+    ],
+    body: [
+      { id: PLAYER_COLUMN, columnId: PLAYER_COLUMN },
+      ...targets.map(({ id, columnId }) => ({ id, columnId })),
+    ],
+  };
+}
+
+export function isEditableTarget(
+  row: { canEdit: boolean },
+  target: { input: InputKind | null },
+): boolean {
+  return row.canEdit && target.input !== null;
+}
+
+export function targetText<T>(
+  target: GridTarget<T>,
+  stats: T | null,
+  formatter: NumberFormatter,
+): string {
+  if (stats === null) return "";
+  switch (target.kind) {
+    case "flag":
+      return flagStat(stats, target.key) === true ? TICK : "";
+    case "number": {
+      const value = target.valueOf(stats);
+      return value === null ? "" : formatStat(value, target.format, formatter);
+    }
+    case "made":
+    case "attempted": {
+      const value = numberStat(stats, target.key);
+      if (value === null && numberStat(stats, target.otherKey) === null) return "";
+      return formatStat(value ?? 0, undefined, formatter);
+    }
+  }
+}

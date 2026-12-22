@@ -1,3 +1,4 @@
+import type { BaseballPitchingStatsRowFragment } from "@/lib/stats/baseball.generated";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
 import { mockUserRef } from "./games";
@@ -58,6 +59,31 @@ export function mockTennisStatsRow(
     winners: null,
     unforcedErrors: null,
     totalPointsWon: null,
+    ...overrides,
+  };
+}
+
+export function mockBaseballPitchingStatsRow(
+  overrides?: Partial<BaseballPitchingStatsRowFragment>,
+): BaseballPitchingStatsRowFragment {
+  return {
+    id: "stats-1",
+    version: 0,
+    user: mockUserRef("user-alice", "Alice Example"),
+    strikeouts: null,
+    inningsPitched: null,
+    hitsAllowed: null,
+    runsAllowed: null,
+    earnedRuns: null,
+    era: null,
+    walks: null,
+    homeRunsAllowed: null,
+    hitBatsmen: null,
+    wildPitches: null,
+    pitchCount: null,
+    win: null,
+    loss: null,
+    creditedSave: null,
     ...overrides,
   };
 }

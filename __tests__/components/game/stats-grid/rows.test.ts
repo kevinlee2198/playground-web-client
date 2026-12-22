@@ -1,0 +1,139 @@
+import {
+  canEditRow,
+  columnMaxima,
+  gridRows,
+  orderRows,
+  type StatsViewer,
+} from "@/components/game/stats-grid/rows";
+import { baseballPitchingStatsDefinition } from "@/lib/stats/baseball";
+import type { BaseballPitchingStatsRowFragment } from "@/lib/stats/baseball.generated";
+import { STAT_CATEGORIES } from "@/lib/stats/categories";
+import type { StatSort } from "@/lib/stats/sort";
+import type { UserRef } from "@/lib/types/game";
+import type { UserStatsRow } from "@/lib/types/stats/base";
+import { describe, expect, it } from "vitest";
+import { mockBaseballPitchingStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+
+type Pitching = BaseballPitchingStatsRowFragment;
+
+function player(id: string): UserRef {
+  return { __typename: "User", id, displayName: id, username: id, profilePicture: null };
+}
+
+function pitching(id: string, values: Partial<Pitching> = {}): UserStatsRow<Pitching> {
+  return { ...mockBaseballPitchingStatsRow(values), id: `row-${id}`, user: player(id) };
+}
+
+const ROSTER = ["ann", "ben", "cat", "dan", "eve"].map(player);
+const STATS = [
+  pitching("gone", { strikeouts: 99 }),
+  pitching("eve", { strikeouts: 7 }),
+  pitching("dan"),
+  pitching("cat", { strikeouts: 3 }),
+  pitching("ben", { walks: 2 }),
+];
+
+const STAFF: StatsViewer = { userId: "dan", enterStats: true, enterOwnStats: true };
+const SELF_REPORTER: StatsViewer = { userId: "ann", enterStats: false, enterOwnStats: true };
+const WATCHER: StatsViewer = { userId: "ann", enterStats: false, enterOwnStats: false };
+const VISITOR: StatsViewer = { userId: null, enterStats: false, enterOwnStats: false };
+
+const BY_STRIKEOUTS: StatSort<Pitching> = { key: "strikeouts", direction: "descending" };
+
+function rowsFor(viewer: StatsViewer, stats = STATS) {
+  return gridRows({
+    definition: baseballPitchingStatsDefinition,
+    players: ROSTER,
+    stats,
+    viewer,
+  });
+}
+
+function shown(viewer: StatsViewer, sort: StatSort<Pitching> | null = BY_STRIKEOUTS) {
+  return orderRows(rowsFor(viewer), sort).map(({ player, isYou }) =>
+    isYou ? `${player.id} (you)` : player.id,
+  );
+}
+
+describe("who has a row", () => {
+  it("is every account player for someone who may enter for anyone, those without values last", () => {
+    expect(shown(STAFF)).toEqual(["eve", "cat", "ben", "ann", "dan"]);
+  });
+
+  it("keeps players without values last whatever the sort", () => {
+    expect(shown(STAFF, { key: "strikeouts", direction: "ascending" })).toEqual([
+      "cat",
+      "eve",
+      "ben",
+      "ann",
+      "dan",
+    ]);
+    expect(shown(STAFF, null)).toEqual(["ben", "cat", "eve", "ann", "dan"]);
+  });
+
+  it("starts with their own row for someone who enters only their own, then players with a value", () => {
+    expect(shown(SELF_REPORTER)).toEqual(["ann (you)", "eve", "cat", "ben"]);
+    expect(shown({ ...SELF_REPORTER, userId: "cat" })).toEqual(["cat (you)", "eve", "ben"]);
+  });
+
+  it.each([
+    ["someone watching", WATCHER],
+    ["someone signed out", VISITOR],
+  ])("is only players with a recorded value for %s", (_who, viewer) => {
+    expect(shown(viewer)).toEqual(["eve", "cat", "ben"]);
+  });
+
+  it("gives a player whose values were all cleared an empty row or none", () => {
+    expect(rowsFor(STAFF).find((row) => row.player.id === "dan")).toMatchObject({
+      hasValues: false,
+      stats: { id: "row-dan" },
+    });
+    expect(rowsFor(STAFF).find((row) => row.player.id === "ann")?.stats).toBeNull();
+  });
+
+  it.each(["BASEBALL_BATTING", "BASEBALL_PITCHING", "BASEBALL_FIELDING"] as const)(
+    "is every account player in %s when nothing was recorded there",
+    (category) => {
+      const { definition } = STAT_CATEGORIES[category];
+      const players = gridRows<never>({
+        definition: definition as never,
+        players: ROSTER,
+        stats: [],
+        viewer: STAFF,
+      }).map((row) => row.player.id);
+
+      expect(players).toEqual(["ann", "ben", "cat", "dan", "eve"]);
+    },
+  );
+});
+
+describe("canEditRow", () => {
+  it("is every row, one's own row or none", () => {
+    expect([STAFF, SELF_REPORTER, WATCHER, VISITOR].map((v) => canEditRow(v, "ann"))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(canEditRow(SELF_REPORTER, "ben")).toBe(false);
+  });
+});
+
+describe("columnMaxima", () => {
+  it("finds the best recorded value of each stat", () => {
+    expect([...columnMaxima(rowsFor(STAFF), ["strikeouts", "inningsPitched"])]).toEqual([
+      ["strikeouts", 7],
+    ]);
+  });
+
+  it("has none for a stat with one recorded value, or with the same value for everyone", () => {
+    const rows = rowsFor(STAFF, [
+      pitching("ann", { strikeouts: 4, walks: 0, pitchCount: 9 }),
+      pitching("ben", { walks: 0, pitchCount: 9 }),
+      pitching("cat", { walks: 0, pitchCount: 7 }),
+    ]);
+    expect([...columnMaxima(rows, ["strikeouts", "walks", "pitchCount"])]).toEqual([
+      ["pitchCount", 9],
+    ]);
+  });
+});

@@ -1,7 +1,20 @@
 import { SportType } from "@/graphql/enums.generated";
+import { columnLabel } from "@/lib/stats/definition";
 import { SPORT_CATEGORIES, STAT_CATEGORIES, type StatCategoryKey } from "@/lib/stats/categories";
 import { describe, expect, it } from "vitest";
+import messages from "../../../messages/en.json";
 import { CATEGORY_KEYS, columnFieldsOf, statFieldsOf } from "../../helpers/stat-fields";
+
+type MessageTree = { [key: string]: string | MessageTree };
+
+function message(path: string): string | MessageTree | undefined {
+  return path
+    .split(".")
+    .reduce<string | MessageTree | undefined>(
+      (tree, key) => (typeof tree === "object" ? tree[key] : undefined),
+      messages,
+    );
+}
 
 const SERVER_COMPUTED: Partial<Record<StatCategoryKey, string[]>> = {
   BASKETBALL: [
@@ -59,6 +72,19 @@ describe.each(CATEGORY_KEYS)("the %s definition", (category) => {
     );
 
     expect(shown.toSorted()).toEqual(statFieldsOf(category).toSorted());
+  });
+
+  it("has a short label and a full name for every column, and a name for each half of a pair", () => {
+    const { namespace, columns } = definition;
+    for (const column of columns) {
+      const label = columnLabel(column);
+      const halves = column.kind === "madeAttempted" ? [column.made, column.attempted] : [];
+
+      expect(message(`game.stats.${namespace}.${label}`)).toEqual(expect.any(String));
+      for (const key of [label, ...halves]) {
+        expect(message(`game.stats.names.${namespace}.${key}`), key).toMatch(/^[A-Z][a-z]+/);
+      }
+    }
   });
 
   it("limits only fields a person can enter", () => {

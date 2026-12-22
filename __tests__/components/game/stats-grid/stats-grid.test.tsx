@@ -1,0 +1,482 @@
+import type { StatsViewer } from "@/components/game/stats-grid/rows";
+import { StatsGridRow } from "@/components/game/stats-grid/stats-grid-row";
+import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
+import { gridLayout } from "@/components/game/stats-grid/grid-layout";
+import { baseballPitchingStatsDefinition } from "@/lib/stats/baseball";
+import { basketballStatsDefinition } from "@/lib/stats/basketball";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { UserRef } from "@/lib/types/game";
+import type { UserStatsRow } from "@/lib/types/stats/base";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  mockBaseballPitchingStatsRow,
+  mockBasketballStatsRow,
+} from "../../../../tests/fixtures/mock-data/game-stats";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
+import { SortableStatsGrid, type SortableStatsGridProps } from "../../../helpers/sortable-stats-grid";
+
+type BasketballRow = UserStatsRow<BasketballStatsRowFragment>;
+type GridProps = SortableStatsGridProps<BasketballStatsRowFragment>;
+
+const WATCHER: StatsViewer = { userId: null, enterStats: false, enterOwnStats: false };
+const STAFF: StatsViewer = { ...WATCHER, enterStats: true };
+
+function player(id: string, displayName: string): UserRef {
+  return { __typename: "User", id, displayName, username: id, profilePicture: null };
+}
+
+const maya = player("1", "Maya Lee");
+const noor = player("2", "Noor Aziz");
+const omar = player("3", "Omar Diaz");
+
+function statsOf(user: UserRef, values: Partial<BasketballRow> = {}): BasketballRow {
+  return { ...mockBasketballStatsRow(values), id: `row-${user.id}`, user };
+}
+
+const STATS = [
+  statsOf(maya, { points: 10, totalRebounds: 4, freeThrowsMade: 3, freeThrowsAttempted: 5 }),
+  statsOf(noor, { points: 30, totalRebounds: 2 }),
+  statsOf(omar, { points: 20, turnovers: 6 }),
+];
+
+function gridElement(props: Partial<GridProps> = {}) {
+  return (
+    <>
+      <p id="team">Home</p>
+      <SortableStatsGrid
+        definition={basketballStatsDefinition}
+        labelledBy="team"
+        players={[maya, noor, omar]}
+        onlyGuests={false}
+        stats={STATS}
+        viewer={WATCHER}
+        {...props}
+      />
+    </>
+  );
+}
+
+function renderGrid(props: Partial<GridProps> = {}) {
+  const { rerender } = renderWithMessages(gridElement(props));
+  return { update: (next: Partial<GridProps>) => rerender(gridElement(next)) };
+}
+
+function grid() {
+  return screen.getByRole("grid", { name: "Home" });
+}
+
+function cell(name: string) {
+  return screen.getByRole("gridcell", { name });
+}
+
+function header(name: string) {
+  return screen.getByRole("columnheader", { name });
+}
+
+function sortButton(stat: string) {
+  return screen.getByRole("button", { name: `Sort by ${stat}` });
+}
+
+function order(): string[] {
+  return screen
+    .getAllByRole("rowheader")
+    .map((row) => row.querySelector("[translate=no]")?.textContent ?? "");
+}
+
+function tabStops(): Element[] {
+  return [...grid().querySelectorAll('[tabindex="0"]')];
+}
+
+function press(key: string, modifiers: { ctrlKey?: boolean; repeat?: boolean } = {}) {
+  fireEvent.keyDown(document.activeElement!, { key, ...modifiers });
+}
+
+function focus(element: HTMLElement) {
+  fireEvent.focusIn(element);
+  element.focus();
+}
+
+const scrollIntoView = vi.fn();
+
+beforeEach(() => {
+  scrollIntoView.mockClear();
+  Element.prototype.scrollIntoView = scrollIntoView;
+});
+
+describe("what a screen reader hears", () => {
+  it("is a grid named after its team, with row and column headers", () => {
+    renderGrid();
+
+    expect(within(grid()).getAllByRole("row")).toHaveLength(4);
+    for (const column of screen.getAllByRole("columnheader")) {
+      expect(column).toHaveAttribute("scope", "col");
+    }
+    for (const row of screen.getAllByRole("rowheader")) expect(row).toHaveAttribute("scope", "row");
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz", "Maya Lee"]);
+    expect(screen.getByRole("rowheader", { name: "Maya Lee" })).toBeInTheDocument();
+  });
+
+  it("is the player, the full name of the stat and the value of each cell", () => {
+    renderGrid();
+
+    expect(cell("Maya Lee, Rebounds, 4")).toHaveTextContent(/^4$/);
+    expect(cell("Noor Aziz, Steals, no value")).toHaveTextContent(/^$/);
+    for (const each of screen.getAllByRole("gridcell")) {
+      expect(each).toHaveAttribute("aria-readonly", "true");
+    }
+  });
+
+  it("is each half of a pair on its own, under one header, while the pair reads as one", () => {
+    renderGrid();
+
+    const made = cell("Maya Lee, Free throws made, 3");
+    const attempted = cell("Maya Lee, Free throws attempted, 5");
+    expect(made.nextElementSibling).toBe(attempted);
+    expect(made.textContent + attempted.textContent).toBe("3/5");
+    expect(header("Free throws")).toHaveAttribute("colspan", "2");
+    expect(cell("Noor Aziz, Free throws made, no value")).toHaveTextContent(/^$/);
+  });
+
+  it("is yes for a tick", () => {
+    const pitching = { ...mockBaseballPitchingStatsRow({ win: true, loss: false }), user: maya };
+    renderWithMessages(
+      <SortableStatsGrid
+        definition={baseballPitchingStatsDefinition}
+        labelledBy="team"
+        players={[maya]}
+        onlyGuests={false}
+        stats={[pitching]}
+        viewer={WATCHER}
+      />,
+    );
+
+    expect(cell("Maya Lee, Win, Yes")).toHaveTextContent(/^✓$/);
+    expect(cell("Maya Lee, Loss, no value")).toHaveTextContent(/^$/);
+  });
+
+  it("is the full name of a column whose short label shows", () => {
+    renderGrid();
+
+    expect(header("Turnovers")).toHaveTextContent(/^TO$/);
+    expect(header("Points")).toHaveTextContent(/^PTS$/);
+    expect(sortButton("Points").querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+});
+
+describe("moving through the grid", () => {
+  it("does not take focus when it appears", () => {
+    renderGrid();
+
+    expect(document.body).toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("has one tab stop, first on the first player and then where the focus is", () => {
+    renderGrid();
+    expect(tabStops()).toEqual([screen.getByRole("rowheader", { name: "Noor Aziz" })]);
+
+    focus(screen.getByRole("rowheader", { name: "Noor Aziz" }));
+    press("ArrowDown");
+    press("ArrowRight");
+
+    expect(cell("Omar Diaz, Points, 20")).toHaveFocus();
+    expect(tabStops()).toEqual([document.activeElement]);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest", inline: "nearest" });
+  });
+
+  it("makes a clicked cell the active one", () => {
+    renderGrid();
+
+    focus(cell("Maya Lee, Rebounds, 4"));
+
+    expect(tabStops()).toEqual([cell("Maya Lee, Rebounds, 4")]);
+    press("ArrowLeft");
+    expect(cell("Maya Lee, Assists, no value")).toHaveFocus();
+  });
+
+  it("walks through both halves of a pair and up to its header", () => {
+    renderGrid();
+    focus(cell("Maya Lee, Free throws made, 3"));
+
+    press("ArrowRight");
+    expect(cell("Maya Lee, Free throws attempted, 5")).toHaveFocus();
+    press("ArrowUp");
+    press("ArrowUp");
+    press("ArrowUp");
+    expect(header("Free throws")).toHaveFocus();
+    expect(tabStops()).toEqual([header("Free throws")]);
+  });
+
+  it("leaves Tab to the browser", () => {
+    renderGrid();
+    focus(cell("Maya Lee, Rebounds, 4"));
+
+    expect(fireEvent.keyDown(document.activeElement!, { key: "Tab" })).toBe(true);
+    expect(fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey: true })).toBe(true);
+  });
+
+  it("keeps a tab stop when the active player leaves", () => {
+    const { update } = renderGrid();
+    focus(cell("Noor Aziz, Points, 30"));
+
+    update({ players: [maya, omar] });
+
+    expect(tabStops()).toHaveLength(1);
+  });
+
+  it("has a scroll container that is no tab stop of its own", () => {
+    renderGrid();
+
+    expect(grid().parentElement).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("starts from the focused cell even when the grid did not see it get the focus", () => {
+    renderGrid();
+    const unseen = cell("Maya Lee, Rebounds, 4");
+    const stop = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("focusin", stop, { capture: true });
+    unseen.focus();
+    window.removeEventListener("focusin", stop, { capture: true });
+    expect(tabStops()).toEqual([screen.getByRole("rowheader", { name: "Noor Aziz" })]);
+
+    press("ArrowUp");
+
+    expect(cell("Omar Diaz, Rebounds, no value")).toHaveFocus();
+  });
+
+  it("does not let Space scroll from a player's cell or a plain header", () => {
+    renderGrid();
+
+    for (const each of [cell("Maya Lee, Rebounds, 4"), header("Turnovers")]) {
+      focus(each);
+      expect(fireEvent.keyDown(each, { key: " " })).toBe(false);
+      expect(fireEvent.keyDown(each, { key: " ", ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(each, { key: "Enter" })).toBe(true);
+    }
+  });
+
+  it("does not scroll when new rows arrive while a cell has the focus", () => {
+    const { update } = renderGrid();
+    focus(cell("Noor Aziz, Rebounds, 2"));
+    scrollIntoView.mockClear();
+
+    update({ players: [{ ...maya }, { ...noor }, { ...omar }], stats: [...STATS] });
+    update({ stats: [statsOf(maya, { points: 50 }), ...STATS.slice(1)] });
+
+    expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
+    expect(cell("Noor Aziz, Rebounds, 2")).toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    fireEvent.click(sortButton("Points"));
+    expect(scrollIntoView.mock.contexts).toEqual([document.activeElement]);
+  });
+});
+
+describe("the tooltip of a name", () => {
+  const long = player("4", "Bartholomew Featherstonehaugh-Cholmondeley");
+
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) {
+      return this.textContent.length * 8;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("closes when the focus moves on to a name that fits", async () => {
+    renderGrid({ viewer: STAFF, players: [long, maya], stats: [] });
+
+    focus(screen.getByRole("rowheader", { name: long.displayName }));
+    expect(await screen.findAllByText(long.displayName)).toHaveLength(2);
+    press("ArrowDown");
+
+    expect(screen.getByRole("rowheader", { name: "Maya Lee" })).toHaveFocus();
+    await waitFor(() => expect(screen.getAllByText(long.displayName)).toHaveLength(1));
+    expect(screen.getAllByText("Maya Lee")).toHaveLength(1);
+  });
+});
+
+describe("sorting", () => {
+  it("starts with the highest value of the default stat first", () => {
+    renderGrid();
+
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz", "Maya Lee"]);
+    expect(header("Points")).toHaveAttribute("aria-sort", "descending");
+    expect(header("Points").querySelector("svg.lucide-arrow-down")).not.toBeNull();
+    expect(header("Assists")).not.toHaveAttribute("aria-sort");
+    expect(header("Assists").querySelector("svg.lucide-arrow-up-down")).not.toBeNull();
+  });
+
+  it("turns around on a click, and moves to another column", () => {
+    renderGrid();
+
+    fireEvent.click(sortButton("Points"));
+    expect(order()).toEqual(["Maya Lee", "Omar Diaz", "Noor Aziz"]);
+    expect(header("Points")).toHaveAttribute("aria-sort", "ascending");
+
+    fireEvent.click(sortButton("Rebounds"));
+    expect(order()).toEqual(["Noor Aziz", "Maya Lee", "Omar Diaz"]);
+    expect(header("Rebounds")).toHaveAttribute("aria-sort", "ascending");
+    expect(header("Points")).not.toHaveAttribute("aria-sort");
+  });
+
+  it.each(["Enter", " "])("works with %j from the header, which keeps the focus", (key) => {
+    renderGrid();
+    focus(cell("Noor Aziz, Points, 30"));
+    press("ArrowUp");
+    expect(sortButton("Points")).toHaveFocus();
+
+    press(key);
+    expect(order()).toEqual(["Maya Lee", "Omar Diaz", "Noor Aziz"]);
+    expect(sortButton("Points")).toHaveFocus();
+
+    press(key, { repeat: true });
+    expect(order()).toEqual(["Maya Lee", "Omar Diaz", "Noor Aziz"]);
+  });
+
+  it("keeps the focus on the same player and stat when the header is clicked", () => {
+    renderGrid();
+    focus(cell("Noor Aziz, Rebounds, 2"));
+
+    expect(fireEvent.mouseDown(sortButton("Points"))).toBe(false);
+    fireEvent.click(sortButton("Points"));
+
+    expect(order()).toEqual(["Maya Lee", "Omar Diaz", "Noor Aziz"]);
+    expect(cell("Noor Aziz, Rebounds, 2")).toHaveFocus();
+    expect(tabStops()).toEqual([document.activeElement]);
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.activeElement);
+  });
+
+  it("is offered only on the headline stats", () => {
+    renderGrid();
+
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Points", "Assists", "Rebounds", "Steals", "Blocks"].map((name) => `Sort by ${name}`));
+  });
+});
+
+describe("rows", () => {
+  it("start with the viewer's own, labelled, when they enter only their own stats", () => {
+    renderGrid({
+      viewer: { userId: "1", enterStats: false, enterOwnStats: true },
+      stats: STATS.slice(1),
+    });
+
+    expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
+    expect(screen.getByRole("rowheader", { name: "Maya Lee You" })).toBeInTheDocument();
+    expect(screen.getAllByText("You")).toHaveLength(1);
+  });
+
+  it("do not label someone who may enter for anyone", () => {
+    renderGrid({ viewer: { userId: "1", enterStats: true, enterOwnStats: true } });
+
+    expect(screen.queryByText("You")).toBeNull();
+  });
+
+  it("are empty for a player without stats", () => {
+    renderGrid({ viewer: STAFF, stats: [] });
+
+    expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
+    for (const each of screen.getAllByRole("gridcell")) expect(each).toHaveTextContent(/^$/);
+  });
+
+  it("keep the name as written and the picture silent", () => {
+    renderGrid();
+
+    const row = screen.getByRole("rowheader", { name: "Maya Lee" });
+    expect(within(row).getByText("Maya Lee")).toHaveAttribute("translate", "no");
+  });
+});
+
+describe("a grid without rows", () => {
+  it.each([
+    ["to someone watching", WATCHER, false, "No stats yet"],
+    ["to someone watching a team of guests", WATCHER, true, "No stats yet"],
+    [
+      "to someone who may enter stats for a team of guests",
+      STAFF,
+      true,
+      "Stats can be kept only for players with an account. Guests need an account first.",
+    ],
+  ])("says why %s", (_who, viewer, onlyGuests, text) => {
+    renderGrid({ viewer, onlyGuests, players: [], stats: [] });
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole("grid")).toBeNull();
+  });
+});
+
+describe("how cells look", () => {
+  it("makes the best of a column bold as well as coloured, ties included", () => {
+    renderGrid({ stats: [...STATS.slice(0, 2), statsOf(omar, { points: 30, turnovers: 6 })] });
+
+    expect(cell("Noor Aziz, Points, 30")).toHaveClass("font-semibold", "text-primary");
+    expect(cell("Omar Diaz, Points, 30")).toHaveClass("font-semibold", "text-primary");
+    expect(cell("Maya Lee, Points, 10")).not.toHaveClass("font-semibold");
+    expect(cell("Omar Diaz, Turnovers, 6")).not.toHaveClass("font-semibold");
+  });
+
+  it("marks no best when every player with a value has the same one", () => {
+    renderGrid({
+      stats: [
+        statsOf(maya, { points: 0, assists: 5 }),
+        statsOf(noor, { points: 0, assists: 5 }),
+        statsOf(omar, { points: 0 }),
+      ],
+    });
+
+    for (const name of ["Maya Lee, Points, 0", "Omar Diaz, Points, 0", "Noor Aziz, Assists, 5"]) {
+      expect(cell(name)).not.toHaveClass("font-semibold");
+    }
+  });
+
+  it("marks no best when only one player has stats", () => {
+    renderGrid({ viewer: STAFF, stats: [STATS[0]] });
+
+    expect(cell("Maya Lee, Points, 10")).not.toHaveClass("font-semibold");
+  });
+
+  it("does not look writable, even to someone who may enter stats", () => {
+    renderGrid({ viewer: STAFF });
+
+    for (const each of screen.getAllByRole("gridcell")) {
+      expect(each).toHaveClass("cursor-default");
+      expect(each).not.toHaveClass("cursor-cell");
+      expect(each).toHaveAttribute("aria-readonly", "true");
+    }
+  });
+
+  it("looks writable in a row that can be edited, except in worked-out stats", () => {
+    const targets = gridLayout(basketballStatsDefinition).targets.map((target) => ({
+      ...target,
+      name: target.id,
+    }));
+    renderWithMessages(
+      <table role="grid">
+        <tbody>
+          <StatsGridRow
+            player={maya}
+            stats={STATS[0]}
+            isYou={false}
+            canEdit
+            targets={targets}
+            maxima={new Map()}
+            activeCell={createActiveCellStore({ rowKey: "1", targetId: "player" })}
+            tooltip={Tooltip.createHandle()}
+          />
+        </tbody>
+      </table>,
+    );
+
+    expect(cell("Maya Lee, assists, no value")).toHaveClass("cursor-cell", "font-medium");
+    expect(cell("Maya Lee, assists, no value")).toHaveAttribute("aria-readonly", "false");
+    expect(cell("Maya Lee, points, 10")).toHaveClass("cursor-default");
+    expect(cell("Maya Lee, points, 10")).toHaveAttribute("aria-readonly", "true");
+  });
+});

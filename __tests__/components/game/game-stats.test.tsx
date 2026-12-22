@@ -3,33 +3,22 @@ import type { GameDetailFragment } from "@/components/game/live/game-detail-clie
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
   GameParticipant_IndividualParticipant_Fragment,
+  GameParticipant_TeamInstance_Fragment,
   GuestParticipantFragment,
 } from "@/graphql/game.generated";
 import type { GameStatsSnapshot, StatCategoryKey, StatsRows } from "@/lib/stats/categories";
 import type { HiddenUser, UserRef } from "@/lib/types/game";
+import messages from "../../../messages/en.json";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { CATEGORY_KEYS, statFieldsOf } from "../../helpers/stat-fields";
 import { unknownSport } from "../../helpers/unknown-sport";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { refresh, StubTable } = vi.hoisted(() => ({
-  refresh: vi.fn(),
-  StubTable: ({
-    definition,
-    teamName,
-    rows,
-  }: {
-    definition: { category: string };
-    teamName: string;
-    rows: { user: { displayName: string } }[];
-  }) => (
-    <p>{`${definition.category} ${teamName}: ${rows.map((row) => row.user.displayName).join(", ")}`}</p>
-  ),
-}));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/components/game/stats-table", () => ({ StatsTable: StubTable }));
 
 function user(id: string, displayName: string): UserRef {
   return {
@@ -51,6 +40,9 @@ const guest: GuestParticipantFragment = {
   displayName: "Gus Guest",
 };
 
+const NEEDS_ACCOUNTS =
+  "Stats can be kept only for players with an account. Guests need an account first.";
+
 const STAFF = gameViewerCan({ enterStats: true });
 const SELF_REPORTER = gameViewerCan({ enterOwnStats: true });
 const WATCHER = gameViewerCan();
@@ -61,8 +53,25 @@ type RowOfEveryCategory = {
   ? Row
   : never;
 
-function rowOf(player: UserRef) {
-  return { id: `row-${player.id}`, user: player } as RowOfEveryCategory;
+function rowWith(player: UserRef, value: 1 | null) {
+  const fields = CATEGORY_KEYS.flatMap(statFieldsOf).map((field) => [field, value]);
+  return {
+    ...Object.fromEntries(fields),
+    id: `row-${player.id}`,
+    user: player,
+  } as RowOfEveryCategory;
+}
+
+const rowOf = (player: UserRef) => rowWith(player, 1);
+const clearedRowOf = (player: UserRef) => rowWith(player, null);
+
+function team(
+  id: string,
+  name: string,
+  roster: GameParticipant_TeamInstance_Fragment["roster"],
+  guests: GuestParticipantFragment[] = [],
+): GameParticipant_TeamInstance_Fragment {
+  return { __typename: "TeamInstance", id, name, roster, guests, metadata: null };
 }
 
 function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -73,8 +82,8 @@ function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     viewerCan: WATCHER,
     participants: {
       edges: [
-        { node: { __typename: "TeamInstance", id: "10", name: "Home", roster: [alice, hidden] } },
-        { node: { __typename: "TeamInstance", id: "11", name: "Away", roster: [bob] } },
+        { node: team("10", "Home", [alice, hidden]) },
+        { node: team("11", "Away", [bob]) },
       ],
     },
     ...overrides,
@@ -101,12 +110,20 @@ function singlesGame(
   });
 }
 
-function renderStats(game: GameDetailFragment, stats: GameStatsSnapshot) {
-  const view = renderWithMessages(<GameStats game={game} stats={stats} />);
+function renderStats(
+  game: GameDetailFragment,
+  stats: GameStatsSnapshot,
+  currentUserId: string | null = null,
+) {
+  const view = renderWithMessages(
+    <GameStats game={game} stats={stats} currentUserId={currentUserId} />,
+  );
   return {
     container: view.container,
     update: (nextGame: GameDetailFragment, nextStats: GameStatsSnapshot = stats) =>
-      view.rerender(<GameStats game={nextGame} stats={nextStats} />),
+      view.rerender(
+        <GameStats game={nextGame} stats={nextStats} currentUserId={currentUserId} />,
+      ),
   };
 }
 
@@ -125,12 +142,27 @@ function trigger(name: RegExp) {
 }
 
 function openAll() {
-  for (const button of screen.getAllByRole("button", { expanded: false })) fireEvent.click(button);
+  for (const button of screen.queryAllByRole("button", { expanded: false })) fireEvent.click(button);
 }
 
-function tables(): string[] {
+function gridText(grid: HTMLElement): string {
+  const name = (grid.getAttribute("aria-labelledby") ?? "")
+    .split(" ")
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(" ");
+  const players = within(grid)
+    .queryAllByRole("rowheader")
+    .map((header) => header.querySelector("[translate=no]")?.textContent);
+  return `${name}: ${players.join(", ")}`;
+}
+
+function grids(): string[] {
   openAll();
-  return screen.getAllByText(/^[A-Z_]+ .*:/).map((table) => table.textContent);
+  return screen.getAllByRole("button", { expanded: true }).map((button) => {
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    const grid = panel && within(panel).queryByRole("grid");
+    return grid ? gridText(grid) : (panel?.textContent ?? "");
+  });
 }
 
 beforeEach(() => {
@@ -142,7 +174,7 @@ describe("when the stats section shows", () => {
     renderStats(teamGame({ gameStatus }), { BASKETBALL: [rowOf(alice)] });
 
     expect(statsSection()).toBeInTheDocument();
-    expect(tables()).toEqual(["BASKETBALL Home: Alice", "BASKETBALL Away: "]);
+    expect(grids()).toEqual(["Home: Alice", "No stats yet"]);
   });
 
   it.each(Object.values(GameStatus))(
@@ -170,6 +202,21 @@ describe("when the stats section shows", () => {
     expect(statsSection()).toBeNull();
   });
 
+  it("shows nothing for a row whose values were all cleared", () => {
+    const { container } = renderStats(teamGame(), { BASKETBALL: [clearedRowOf(alice)] });
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("leaves out a section whose only rows were cleared", () => {
+    renderStats(teamGame({ sportType: SportType.BASEBALL }), {
+      BASEBALL_BATTING: [clearedRowOf(alice)],
+      BASEBALL_PITCHING: [rowOf(alice), clearedRowOf(bob)],
+    });
+
+    expect(grids()).toEqual(["Pitching Home: Alice", "No stats yet"]);
+  });
+
   it("says there are no stats yet when a game has no players to enter them for", () => {
     renderStats(teamGame({ viewerCan: STAFF, participants: { edges: [] } }), { BASKETBALL: [] });
 
@@ -189,7 +236,7 @@ describe("the groups of players", () => {
   it("puts each row under its team and leaves out players on no roster", () => {
     renderStats(teamGame(), { BASKETBALL: [rowOf(alice), rowOf(bob), rowOf(carol)] });
 
-    expect(tables()).toEqual(["BASKETBALL Home: Alice", "BASKETBALL Away: Bob"]);
+    expect(grids()).toEqual(["Home: Alice", "Away: Bob"]);
   });
 
   it("counts hidden members, as the team card does", () => {
@@ -203,23 +250,23 @@ describe("the groups of players", () => {
     renderStats(singlesGame([alice, hidden, null]), { TENNIS: [rowOf(alice), rowOf(carol)] });
 
     expect(trigger(/^Players/)).toHaveTextContent("2 members");
-    expect(tables()).toEqual(["TENNIS Players: Alice"]);
+    expect(grids()).toEqual(["Players: Alice"]);
   });
 
   it("does not count a guest in a singles game or give them a row", () => {
     renderStats(singlesGame([alice, guest]), { TENNIS: [rowOf(alice)] });
 
     expect(trigger(/^Players/)).toHaveTextContent("1 member");
-    expect(tables()).toEqual(["TENNIS Players: Alice"]);
+    expect(grids()).toEqual(["Players: Alice"]);
   });
 
   it.each([
-    ["hidden", hidden],
-    ["guests", guest],
-  ])("has no group for a singles game whose sides are all %s", (_who, side) => {
+    ["hidden", hidden, "No stats yet"],
+    ["guests", guest, NEEDS_ACCOUNTS],
+  ])("has no group for a singles game whose sides are all %s", (_who, side, text) => {
     renderStats(singlesGame([side, side], { viewerCan: STAFF }), { TENNIS: [] });
 
-    expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();
+    expect(within(statsSection()!).getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -227,6 +274,55 @@ describe("the groups of players", () => {
     renderStats(singlesGame([guest, guest]), { TENNIS: [] });
 
     expect(statsSection()).toBeNull();
+  });
+});
+
+describe("a team without rows", () => {
+  const edges = [{ node: team("10", "Home", [], [guest]) }, { node: team("11", "Away", [alice]) }];
+
+  it("tells someone who may enter stats that guests need an account", () => {
+    renderStats(teamGame({ viewerCan: STAFF, participants: { edges } }), {});
+
+    expect(grids()).toEqual([NEEDS_ACCOUNTS, "Away: Alice"]);
+  });
+
+  it.each([
+    ["only their own", SELF_REPORTER],
+    ["none", WATCHER],
+  ])("says there are no stats yet to someone who may enter %s", (_what, viewerCan) => {
+    renderStats(teamGame({ viewerCan, participants: { edges } }), { BASKETBALL: [rowOf(alice)] });
+
+    expect(grids()).toEqual(["No stats yet", "Away: Alice"]);
+  });
+
+  it.each([
+    ["nobody", []],
+    ["only hidden players", [hidden]],
+  ])("does not speak of guests on a team with %s", (_who, roster) => {
+    const participants = { edges: [{ node: team("10", "Home", roster) }] };
+    renderStats(teamGame({ viewerCan: STAFF, participants }), {});
+
+    expect(grids()).toEqual(["No stats yet"]);
+  });
+});
+
+describe("the rows someone who enters stats gets", () => {
+  it("are all players of each team in every section, stats or not", () => {
+    renderStats(teamGame({ sportType: SportType.BASEBALL, viewerCan: STAFF }), {});
+
+    expect(grids()).toEqual(
+      ["Batting", "Pitching", "Fielding"].flatMap((name) => [
+        `${name} Home: Alice`,
+        `${name} Away: Bob`,
+      ]),
+    );
+  });
+
+  it("are their own on their team, and players with stats, when they enter only their own", () => {
+    renderStats(teamGame({ viewerCan: SELF_REPORTER }), { BASKETBALL: [] }, "2");
+
+    expect(grids()).toEqual(["No stats yet", "Away: Bob"]);
+    expect(screen.getByRole("rowheader", { name: "Bob You" })).toBeInTheDocument();
   });
 });
 
@@ -252,7 +348,7 @@ describe("the sections of baseball and football", () => {
         "H4 Home2 members",
         "H4 Away1 member",
       ]);
-      expect(tables()).toEqual([`${category} Home: Alice`, `${category} Away: `]);
+      expect(grids()).toEqual([`${name} Home: Alice`, "No stats yet"]);
     },
   );
 
@@ -281,7 +377,7 @@ describe("headings", () => {
     renderStats(teamGame({ sportType }), { [category]: [rowOf(alice)] });
 
     expect(headings()).toEqual(["H2 Stats", "H3 Home2 members", "H3 Away1 member"]);
-    expect(tables()[0]).toBe(`${category} Home: Alice`);
+    expect(grids()[0]).toBe("Home: Alice");
   });
 
   it("keeps each team's button inside its heading and ties it to what it opens", () => {
@@ -290,7 +386,49 @@ describe("headings", () => {
     const button = within(screen.getByRole("heading", { name: /^Home/ })).getByRole("button");
     expect(button).toHaveAttribute("aria-expanded", "true");
     const panel = document.getElementById(button.getAttribute("aria-controls")!);
-    expect(panel).toHaveTextContent("BASKETBALL Home: Alice");
+    expect(panel).toHaveTextContent("Alice");
+  });
+});
+
+describe("names a person entered", () => {
+  function translateOf(name: string) {
+    return screen.getByText(name).getAttribute("translate");
+  }
+
+  it("are left as written by a browser that translates the page", () => {
+    const edges = [
+      { node: team("10", "Home", [alice]) },
+      { node: { ...team("11", "", [bob, carol]), name: null } },
+    ];
+    renderStats(teamGame({ viewerCan: STAFF, participants: { edges } }), {});
+
+    expect(translateOf("Home")).toBe("no");
+    expect(translateOf("Bob & Carol")).toBe("no");
+  });
+
+  it("are not the app's own words for a group", () => {
+    const edges = [{ node: { ...team("10", "", []), name: null } }];
+    renderStats(teamGame({ viewerCan: STAFF, participants: { edges } }), {});
+    expect(translateOf(messages.leagues.team.unnamed)).toBeNull();
+
+    renderStats(singlesGame([alice, bob], { viewerCan: STAFF }), {});
+    expect(translateOf("Players")).toBeNull();
+  });
+});
+
+describe("the sort of a team's grid", () => {
+  it("survives closing and opening the team, and stays with that team", () => {
+    renderStats(teamGame({ viewerCan: STAFF }), { BASKETBALL: [rowOf(alice), rowOf(bob)] });
+    const assists = (name: string) =>
+      within(screen.getByRole("grid", { name })).getByRole("columnheader", { name: "Assists" });
+    fireEvent.click(within(assists("Home")).getByRole("button"));
+
+    fireEvent.click(trigger(/^Home/));
+    expect(screen.queryByRole("grid", { name: "Home" })).toBeNull();
+    fireEvent.click(trigger(/^Home/));
+
+    expect(assists("Home")).toHaveAttribute("aria-sort", "ascending");
+    expect(assists("Away")).not.toHaveAttribute("aria-sort");
   });
 });
 
