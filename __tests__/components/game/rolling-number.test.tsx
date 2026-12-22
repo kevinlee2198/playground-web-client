@@ -48,6 +48,13 @@ function rollingOf(motion: string): string[] {
     .map((animation) => animation.element.textContent ?? "");
 }
 
+function verticalTravelOf(digit: string): number[] {
+  const animation = started.find((candidate) => candidate.element.textContent === digit);
+  return (animation?.keyframes ?? []).map((frame) =>
+    Number(/translateY\((-?\d+)%?\)/.exec(String(frame.transform))?.[1]),
+  );
+}
+
 beforeEach(async () => {
   started = [];
   stubAnimate();
@@ -77,6 +84,8 @@ describe("RollingNumber", () => {
     expect(rollingOf("in-up")).toEqual(["6"]);
     expect(rollingOf("out-up")).toEqual(["5"]);
     expect(started).toHaveLength(2);
+    expect(verticalTravelOf("6")).toEqual([100, 0]);
+    expect(verticalTravelOf("5")).toEqual([0, -100]);
     for (const animation of started) {
       expect(animation.options.duration).toBe(400);
       for (const frame of animation.keyframes) {
@@ -92,6 +101,9 @@ describe("RollingNumber", () => {
 
     expect(rollingOf("out-down")).toEqual(["1", "0"]);
     expect(rollingOf("in-down")).toEqual(["9"]);
+    expect(verticalTravelOf("9")).toEqual([-100, 0]);
+    expect(verticalTravelOf("0")).toEqual([0, 100]);
+    expect(verticalTravelOf("1")).toEqual([0, 100]);
   });
 
   it("slides a new digit in when the number gains one", () => {
@@ -103,14 +115,45 @@ describe("RollingNumber", () => {
     expect(rollingOf("out-up")).toEqual(["9"]);
   });
 
-  it("returns to plain text once the roll ends", async () => {
+  it("returns to plain, visible text once the roll ends", async () => {
     const { rerender } = render(<RollingNumber value={9} text="9" rollKey={0} />);
     rerender(<RollingNumber value={10} text="10" rollKey={1} />);
+    expect(screen.getByText("10").className).toContain("text-fill-color:transparent");
 
     await finishAll();
 
     const root = screen.getByText("10");
     expect(root.children).toHaveLength(0);
+    expect(root.className).not.toContain("text-fill-color:transparent");
+  });
+
+  it("settles on plain, visible text when something else cancels the roll", async () => {
+    const { rerender } = render(<RollingNumber value={9} text="9" rollKey={0} />);
+    rerender(<RollingNumber value={10} text="10" rollKey={1} />);
+
+    await act(async () => {
+      started[0].cancel();
+    });
+
+    const root = screen.getByText("10");
+    expect(root.children).toHaveLength(0);
+    expect(root.className).not.toContain("text-fill-color:transparent");
+  });
+
+  it("keeps the rolling digits out of a text selection", () => {
+    const { container, rerender } = render(<RollingNumber value={9} text="9" rollKey={0} />);
+
+    rerender(<RollingNumber value={10} text="10" rollKey={1} />);
+
+    expect(container.querySelector("[aria-hidden='true']")).toHaveClass("select-none");
+  });
+
+  it("renders a value that is not a number without rendering again and again", () => {
+    const { rerender } = render(<RollingNumber value={NaN} text="" rollKey={0} />);
+
+    rerender(<RollingNumber value={NaN} text="" rollKey={0} />);
+
+    expect(started).toHaveLength(0);
   });
 
   it("gives screen readers the final value once, in the same text node throughout", async () => {

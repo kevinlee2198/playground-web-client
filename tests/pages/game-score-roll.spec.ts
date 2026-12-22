@@ -109,6 +109,9 @@ test.describe("Game score rolling numbers", () => {
     serveLiveGame(next);
     const events = await serveGameEvents(page);
     const score = await openHomeScore(page);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     const widthBefore = (await score.boundingBox())?.width ?? 0;
     const motion = await watchScoreMotion(page);
 
