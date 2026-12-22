@@ -29,7 +29,7 @@
 - **Who may enter stats.** One table: role × game status, with one extra column for "scheduled, with a result reported". It is defined once as exported Cerbos variables, and the reported result reaches Cerbos as a resource attribute. **The game lifecycle is not changed by this feature.**
 - **Stats are never hidden.** Existing stats rows are shown read-only whatever the game's status.
 - **Rolling numbers.** Numbers roll with a small in-house `RollingNumber`.
-- **Delivery.** 19 pull requests, two of them a lock-step pair (§19).
+- **Delivery.** 20 pull requests, two of them a lock-step pair (§19).
 
 ### 0.1 Changes after adversarial review
 
@@ -171,8 +171,9 @@ This feature does not change the game lifecycle. Reporting, confirming, disputin
 
 ### 2.3 Showing stats (R73 reworded, §2.6)
 
-- **Shown.** The stats section is shown when the game has at least one stats row (any status, CANCELLED and FORFEITED included), or when the viewer has `enterStats || enterOwnStats`.
-- **Not shown.** A game with no stats and no way to enter them shows no stats section.
+- **Shown.** The stats section is shown when the game has at least one stats row of a player on a current roster (any status, CANCELLED and FORFEITED included), or when the viewer has `enterStats || enterOwnStats`. A row of someone who left the game does not count: no team would show it.
+- **A failed read** also shows the section, with "Try again". Once a read has failed, the section stays for the rest of the visit: a retry that finds nothing shows the "Stats" heading and "No stats yet", and focus moves to the section, so the answer to "Try again" can be read. This is a small exception to R73.
+- **Not shown.** A game with no such rows, no way to enter any and no failed read on this visit shows no stats section.
 - **Read-only.** Rows are read-only wherever the table says no. Nothing entered is ever hidden.
 - **Default open state:** `enterStats && status !== FINALIZED`.
 
@@ -220,8 +221,8 @@ The owner decided that the people who run the game (owner, editors, group or lea
 | Piece | Kind | Notes |
 |---|---|---|
 | `app/[locale]/game/[id]/page.tsx` | Server | Game (with `revision`) and every stats category via `loadGameStats`, for every status. |
-| `lib/stats/load-game-stats.ts` | `server-only` | `query` signed out, `authQuery` signed in; pages of 100; `Promise.all`; drops non-`User` rows. |
-| `lib/game-live-fields.ts` | shared | One game snapshot selection for page, subscription and catch-up. |
+| `lib/stats/load-game-stats.ts` | `server-only` | `authRequest`, which sends no token when signed out; pages of 100; `Promise.all`; drops non-`User` rows. |
+| `graphql/game.graphql` | shared | The `GameLive` fragment: one game snapshot selection for page, subscription and catch-up. |
 | `app/api/games/[id]/stats/route.ts` | Route handler (POST) | Save (§7.2). |
 | `app/api/games/[id]/live/route.ts` | Route handler (GET) | Catch-up (§9.4). |
 | `components/game/live/game-detail-client.tsx` | Client | Store, events, catch-up, leave guard. |
@@ -230,9 +231,14 @@ The owner decided that the people who run the game (owner, editors, group or lea
 Serialized: `game`, `initialStats: GameStatsSnapshot`, `currentUserId`.
 
 ```ts
-type StatsRowNode = { id: string; version: number; user: { __typename: "User"; id: number } } & Record<string, number | boolean | null>;
-type GameStatsSnapshot = Partial<Record<StatCategoryKey, StatsRowNode[]>>;
+type StatsRowNode = BasketballStatsRowFragment | … | FootballSpecialTeamsStatsRowFragment;   // the ten …StatsRow fragments, with a User as user
+type GameStatsSnapshot = Partial<Record<StatCategoryKey, StatsRowNode[] | null>>;
 ```
+
+- **`null`** means that category's read failed; `[]` means it has no rows. C3a's store keeps the two apart.
+
+- **Rows** have `id: string`, `version: number` and `user.id: string`.
+- **Keys** of the snapshot are the client's category keys (§4.3).
 
 ### 3.2 Components and files
 
@@ -260,16 +266,18 @@ GameDetailClient                                   components/game/live/game-det
 
 **Pure modules:** `lib/stats/{definition,categories,validation,sort}.ts`, `lib/rolling.ts`, `stats-grid/{stats-store,save-queue,grid-layout,grid-navigation,grid-paste,rows}.ts`, `stats-grid/use-row-glide.ts`.
 
-**Deleted in C2:**
-- `stats-table.tsx`, the ten forms, the six action files and the save input types;
+**Deleted in C2a:**
+- the ten forms, the six action files and the save input types;
 - `__tests__/[locale]/game/stats-save-selections.test.ts`, replaced by `__tests__/lib/stats/selections.test.ts`.
+
+**Deleted in C2b:** `stats-table.tsx`, replaced by `StatsGrid`.
 
 C1 deletes `score-pop`.
 
 ### 3.3 Sections and open state (R5, R6, R73, R116, F1, F2, m18)
 
 - **Visibility.** The stats section is shown per §2.3.
-- **Baseball and football sections** are shown to anyone with `enterStats || enterOwnStats`, even when empty. Otherwise a section shows only when it has rows.
+- **Baseball and football sections** are shown to anyone with `enterStats || enterOwnStats`, even when empty. Otherwise a section shows only when it has rows of players on a current roster, or when its read failed.
 - **`CollapsibleStats` is controlled.**
   - It starts open when `enterStats && status !== FINALIZED`.
   - It opens when `enterStats` turns true live, unless the person collapsed it on this visit.
@@ -297,7 +305,8 @@ export interface StatsDefinition<T, N extends string = NumberStatKey<T>, F exten
 ```
 
 - **Editability.** A field or flag column is editable if and only if its key is in `inputs`; a pair, if both keys are; computed columns never.
-- **Helpers.** `pairRules` derives made ≤ attempted. `statsNodeFields` builds the shared selection. `statFieldEnum(key)` maps to the server enum, and a test checks it against the schema.
+- **Helpers.** `pairRules` derives made ≤ attempted. `statFieldEnum(key)` (C4a) maps to the server enum, and a test checks it against the schema.
+- **Selections.** One `…StatsRow` fragment per category (`lib/stats/*.graphql`). A definition's keys are typed as keys of its fragment, so a column, input or rule naming a field the fragment lacks fails `tsc`.
 - **Row editability.** `canEditRow(userId) = viewerCan.enterStats || (viewerCan.enterOwnStats && userId === currentUserId)` (R3, R4, R69).
 
 ### 4.2 Columns, inputs and rules (R8, R9, R11, R33, R34, R38, Q11)
@@ -317,10 +326,24 @@ Key: ✎ count, ± signed yards, ip innings, ✓ flag, ★ sortable, (s) server-
 | Football defence | TOT(c), SOLO★, AST, SCK★, INT★, FF★, TFL, PD, INT YDS±, INT TD, FR, FR YDS±, FR TD, SAF | — |
 | Special teams | unchanged; PR YDS± and KR YDS± | — |
 
-### 4.3 Registry (`lib/stats/categories.ts`)
+**Rule codes.** Backend B6 must use exactly these names.
 
-- `StatCategoryKey` is the GraphQL `StatCategory` enum.
-- `STAT_CATEGORIES[key] = { definition, typeName, query, saveMutation, saveResponse, sectionKey }`.
+| Code | Category | Refused when |
+|---|---|---|
+| `MADE_EXCEEDS_ATTEMPTED` | every category with pairs | made > attempted, for each pair a person can enter |
+| `ATTACKS_EXCEED_ATTEMPTS` | Volleyball | kills + attackErrors > attackAttempts |
+| `HITS_EXCEED_AT_BATS` | Batting | hits > atBats |
+| `EXTRA_BASE_HITS_EXCEED_HITS` | Batting | doubles + triples + homeRuns > hits |
+| `EARNED_RUNS_EXCEED_RUNS` | Pitching | earnedRuns > runsAllowed |
+| `MORE_THAN_ONE_DECISION` | Pitching | more than one of win, loss, creditedSave |
+| `FUMBLES_LOST_EXCEED_FUMBLES` | Football offence | fumblesLost > fumbles |
+| `RECEPTIONS_EXCEED_TARGETS` | Football offence | receptions > targets |
+
+### 4.3 Registry (`lib/stats/categories.ts`, `lib/stats/queries.ts`)
+
+- `StatCategoryKey` is a client union with the values of §9.2's `StatCategory`. That enum is not in the schema yet: B7b adds it, and C3b switches the key to it.
+- `STAT_CATEGORIES[key] = { definition, typeName, sectionKey }`. The browser loads it, so it holds no GraphQL documents. C4a adds `statFieldEnum`.
+- `STATS_QUERIES[key]` (`lib/stats/queries.ts`) holds the read documents. Only the server loader reads it. C4a keeps `saveMutation` and `saveResponse` out of the registry the same way, in a map only the save route reads.
 - `SPORT_CATEGORIES[sport]` lists the categories in section order.
 
 ---
@@ -428,8 +451,8 @@ interface StatsStore {
   takeRequest(category): BuiltRequest | null;                   // folds ops per cell (§6.3)
   applySaved(category, event: { rows: SavedRow[]; savedBy: SaverRef | null; requestId: string | null }): void;
   applyResponse(category, requestId, response: SaveResponse): void;
-  applySnapshot(snapshot: { revision: number; rosterUserIds: ReadonlySet<number>; stats: GameStatsSnapshot }): void;
-  onRosterChanged(userIdsOnRoster: ReadonlySet<number>): void;
+  applySnapshot(snapshot: { revision: number; rosterUserIds: ReadonlySet<string>; stats: GameStatsSnapshot }): void;
+  onRosterChanged(userIdsOnRoster: ReadonlySet<string>): void;
   beginEdit(key): void; endEdit(key): void;
   loseAccess(reason): void; dismissAccessLoss(): void;
   unsavedCount(): number;
@@ -506,7 +529,11 @@ Because a sent cell folds its own ops onto `sent.base`, it never counts its unco
 - turns their undo cells into no-ops;
 - shows "{player} is no longer in this game, so their unsaved changes were removed." when local cells were dropped.
 
-A rejoining player starts empty, and their new row has a higher id.
+A player who rejoins:
+- **In a game recorded with `logGame`**, the server deleted their stats rows on removal. They start empty, and their new row has a higher id.
+- **In every other game** the server keeps the rows. The old row comes back with its old id and a version at least as high.
+
+Either way the client drops a removed player's rows from view, because rows are intersected with the roster (§6.6).
 
 ---
 
@@ -577,7 +604,7 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundErro
 
 `POST /api/games/[id]/stats`:
 - **Checks.** Origin and `Sec-Fetch-Site` (403), JSON content type, session (401), strict Zod body `{ category, requestId, stats (1–200) }`.
-- **Backend call.** `authMutate` with `signal: request.signal`.
+- **Backend call.** `authRequest(SaveBasketballStatsDocument, variables, { signal: request.signal })`, with the category's own document.
 - **Response.** `200 { ok: true, rows, refused } | { ok: false, reason: "invalid", problems } | { ok: false, reason: "notAllowed" | "readOnly" | "gameGone" | "requestIdReused" }`, `502` for backend errors, `no-store`.
 
 `save-queue.ts`:
@@ -728,14 +755,14 @@ type GameSubscriptionStartedEvent implements GameEvent { game: Game! occurredAt:
 
   Stats events do not bump.
 - **Read.** With the game row (`@Formula`).
-- **Client.** Applies a snapshot whose `revision >= current`.
+- **Client.** Applies a snapshot whose `revision >= current`. `Long` is typed `number` and arrives as one.
 - **Lock-order Javadoc:** "… → stats rows (statistic saves: advisory row locks before the rows) → `stats_save_request` → `game_revision` (last, at commit, ascending id)".
 
 ### 9.4 Subscription, catch-up and reconnects (R77–R81, X2, n10, n13)
 
 - **Document.**
-  - Snapshot events select `game` with `gameLiveFields`.
-  - `GameStatsSavedEvent` selects `category`, `requestId`, `savedBy { id displayName }`, and `rows { changedFields stats { __typename __on: [...] } }`, without `game`.
+  - Snapshot events select `game` with the `GameLive` fragment.
+  - `GameStatsSavedEvent` selects `category`, `requestId`, `savedBy { id displayName }`, and `rows { changedFields stats { __typename …the ten …StatsRow fragments } }`, without `game`.
   - The started event selects `__typename`.
 - **Delivery.**
   - Snapshot events: latest-wins over 300 ms, filtered by revision.
@@ -748,7 +775,7 @@ type GameSubscriptionStartedEvent implements GameEvent { game: Game! occurredAt:
 ### 9.5 Merging server rows (R64–R67, R77, R86, M3, M4)
 
 Per row:
-1. **Order.** Compare `(id, version)`; a higher id replaces the row. This assumes a single backend instance (n12).
+1. **Order.** Compare `(id, version)`; a higher id replaces the row. Ids are text, and as text `"10"` sorts before `"9"`, so compare them as numbers: `BigInt(a.id) > BigInt(b.id)`, with a test for ids 9 and 10. This assumes a single backend instance (n12).
 2. **Settle** own requests (§7.3).
 3. **Changed fields without a sent op.**
    - Being edited: a conflict note, only for others' live changes.
@@ -962,6 +989,9 @@ Conventions: no null annotations, `@Autowired` constructors, `_` in derived quer
 | `break_points_saved` (new) | `breakPointsSaved` | saved, on serve |
 | `break_points_faced` | `breakPointsFaced` | faced, on serve |
 
+- **Two pairs** (§4.2): on return `breakPointsConverted` / `breakPointOpportunities`, on serve `breakPointsSaved` / `breakPointsFaced`.
+- **Old values.** The old form stored return chances in `breakPointsFaced`. They are not carried over.
+
 ### 17.3 The applied-request record (X1, N5, n4, n5)
 
 ```sql
@@ -1022,7 +1052,7 @@ CREATE INDEX idx_stats_save_request_created ON stats_save_request (created_at);
   - headings; controlled open.
 - **Also:** `rolling-number.test.tsx`, `animated-score.test.tsx`.
 
-### 18.3 Browser tests (Playwright: `next.onFetch(answerGraphQL(...))` for every server-side backend call, the two route handlers' calls included; `page.routeWebSocket` for `gameEvents`)
+### 18.3 Browser tests (Playwright: `next.onFetch(answer(Document, …))` for every server-side backend call, the two route handlers' calls included; `page.routeWebSocket` for `gameEvents`)
 
 | Spec | Pins |
 |---|---|
@@ -1059,23 +1089,26 @@ Every PR is green on its own CI. Client CI mocks the backend and validates again
 | 3 | backend | B3 Tennis break points split | §17.2 | B1 |
 | 4 | backend | B4 Hidden players in stats queries | §11 | B2 |
 | 5 | client | C1 Rolling numbers in the score | §12 | — |
-| 6 | client | C2 Read-only stats grid | definitions and registry, `loadGameStats` for every status, read-only `StatsGrid`, sections per §2.3, controlled open, headings, empty states, `content-visibility` removed; dialogs, picker, forms, six action files and their test deleted (entry unavailable locally until C4b) | B2, B3, B4 |
-| 7 | backend | B5 Remove single-player stat mutations | §17.1 | C2 |
-| 8 | backend | B6 Rules, tallies and safe retries | §7.1, §8.3, §17.3 | B5 |
-| 9 | backend | B7a Game revision and subscription start | additive | B1 |
-| 10 | client | C3a Catch-up and the stats store's read side | revision in reducer and page props, catch-up route, store merge, roster removal, revision gate and own-roster filter; basketball event routed into the store | B7a, C2 |
-| 11 | backend + client | **B7b + C3b lock-step pair: live stats for every category** | B7b §9.2; C3b subscription document, buffer, attribution | B6, C3a |
-| 12 | client | C3c Live presentation | rolling and tinted cells, glide and freeze, announcer summaries | C3b |
-| 13 | backend | B8 Access change events | §17.1 | B7a |
-| 14 | client | C4a Save path | store write side (one op per step, fold at request time, held ops, undo links), `save-queue.ts`, POST route, validation | B6, C3b |
-| 15 | client | C4b Editing in the grid | editor in the cell, keyboard map, tallies, marks, `CellNote`, self-report | C4a |
-| 16 | client | C4c Paste, copy, undo and redo | §5.5, §6.5 | C4b |
-| 17 | client | C4d Status, access loss and leaving | status line, Go to Unsaved, access notice incl. `parentArchived` and resultWithdrawn, leave guard | C4c, B8 |
-| 18 | client | C5 Touch entry | entry bar, tap-to-edit, ±1, ±, `visualViewport`; m19 limitation | C4d |
+| 6 | client | C2a Stats read path | stat definitions and registry; `loadGameStats` for every status and every viewer; when the stats section and its sub-sections show (§2.3), controlled open state, headings, `content-visibility` removed; dialogs, picker, forms, six action files, their tests and types deleted (entry unavailable locally until C4b). The read-only `stats-table.tsx` keeps rendering the rows | B2, B3, B4 |
+| 7 | client | C2b Read-only stats grid | `StatsGrid` replaces `stats-table.tsx`: `role="grid"`, pinned name column and header, rows per viewer, full stat names, empty states, the hidden-player browser test; the navigation half of the keyboard map (move between cells, reach the header, sort, leave the grid), because a grid that arrow keys cannot move through is an accessibility defect | C2a |
+| 8 | backend | B5 Remove single-player stat mutations | §17.1 | C2a |
+| 9 | backend | B6 Rules, tallies and safe retries | §7.1, §8.3, §17.3 | B5 |
+| 10 | backend | B7a Game revision and subscription start | additive | B1 |
+| 11 | client | C3a Catch-up and the stats store's read side | revision in reducer and page props, catch-up route, store merge, roster removal, revision gate and own-roster filter; basketball event routed into the store | B7a, C2b |
+| 12 | backend + client | **B7b + C3b lock-step pair: live stats for every category** | B7b §9.2; C3b subscription document, buffer, attribution | B6, C3a |
+| 13 | client | C3c Live presentation | rolling and tinted cells, glide and freeze, announcer summaries | C3b |
+| 14 | backend | B8 Access change events | §17.1 | B7a |
+| 15 | client | C4a Save path | store write side (one op per step, fold at request time, held ops, undo links), `save-queue.ts`, POST route, validation | B6, C3b |
+| 16 | client | C4b Editing in the grid | editor in the cell, the editing half of the keyboard map, tallies, marks, `CellNote`, self-report | C4a |
+| 17 | client | C4c Paste, copy, undo and redo | §5.5, §6.5 | C4b |
+| 18 | client | C4d Status, access loss and leaving | status line, Go to Unsaved, access notice incl. `parentArchived` and resultWithdrawn, leave guard | C4c, B8 |
+| 19 | client | C5 Touch entry | entry bar, tap-to-edit, ±1, ±, `visualViewport`; m19 limitation | C4d |
 
-**Lock-step pair.** B7b's CI is the backend suite. C3b syncs the schema from the B7b branch and mocks the new events. Both are merged in the same sitting, B7b first, with no other schema sync in between.
+Elsewhere in this document "C2" means C2a and C2b together.
 
-**Process.** 19 PRs, counting both halves of the pair. Each task goes implementer → simplifier → comment-sicko → reviewer.
+**Lock-step pair.** B7b's CI is the backend suite. While both are being built, C3b runs `npm run schema:sync -- <B7b branch>`, and `schema:check` with the same ref, and mocks the new events. Both are merged in the same sitting, B7b first; then C3b syncs again from the backend's `main` before it is pushed, with no other schema sync in between.
+
+**Process.** 20 PRs, counting both halves of the pair. Each task goes implementer → simplifier → comment-sicko → reviewer.
 
 **Separate from this plan:** the backend fix for found-not-fixed N13 (Finalize of an unconfirmed league result).
 

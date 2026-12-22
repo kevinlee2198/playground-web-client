@@ -27,7 +27,7 @@ export function LiveStreamSection({ media, gameVisibility }: LiveStreamSectionPr
           </span>
         </Badge>
       </div>
-      {media.title && <TypographyH4>{media.title}</TypographyH4>}
+      {media.title && <TypographyH4 as="h3">{media.title}</TypographyH4>}
       <EmbedPlayer
         embedUrl={media.embedUrl}
         thumbnailUrl={media.thumbnailUrl}

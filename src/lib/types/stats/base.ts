@@ -1,14 +1,15 @@
 import type { GameUserFragment } from "@/graphql/game.generated";
-import type { UserRef } from "@/lib/types/game";
+import { isUserRef, type UserRef } from "@/lib/types/game";
 
-export interface StatsNode<U extends GameUserFragment = UserRef> {
+export interface StatsNode {
   id: string;
-  user: U;
+  user: GameUserFragment;
 }
 
-export type UserStatsRow<T extends StatsNode<GameUserFragment>> = T & { user: UserRef };
+export type UserStatsRow<T extends StatsNode> = T & { user: UserRef };
 
-export interface SaveStatsInput {
-  userId: string;
-  gameId: string;
+export function isUserStatsRow<T extends StatsNode>(
+  row: T,
+): row is UserStatsRow<T> {
+  return isUserRef(row.user);
 }

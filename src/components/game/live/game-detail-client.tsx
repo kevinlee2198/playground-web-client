@@ -1,6 +1,6 @@
 "use client";
 
-import { GameStats, type GameStatsRows } from "@/components/game/game-stats";
+import { GameStats } from "@/components/game/game-stats";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
 import { GameMediaSection } from "@/components/game/game-media-section";
 import { GameParticipants } from "@/components/game/game-participants";
@@ -15,6 +15,7 @@ import {
   ParticipationType,
 } from "@/lib/constants";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
+import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import type { GameMediaNode } from "@/lib/types/game-media";
 import { WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -43,7 +44,7 @@ interface GameDetailClientProps {
   game: GameDetailFragment;
   initialMedia: Edge<GameMediaNode>[];
   initialMediaPageInfo: ForwardPageInfo;
-  initialStats: GameStatsRows;
+  initialStats: GameStatsSnapshot;
   currentUserId: string | null;
   children: ReactNode;
 }
@@ -56,21 +57,20 @@ export function GameDetailClient({
   currentUserId,
   children,
 }: GameDetailClientProps) {
-  const { basketballStats: initialBasketballStats = [] } = initialStats;
   const t = useTranslations();
   const [state, dispatch] = useReducer(
     gameLiveReducer,
     null,
-    () => createInitialState(game, initialBasketballStats),
+    () => createInitialState(game, initialStats),
   );
 
   const prevGameRef = useRef(game);
   useEffect(() => {
     if (prevGameRef.current !== game) {
       prevGameRef.current = game;
-      dispatch({ type: "SYNC_FROM_SERVER", game, basketballStats: initialBasketballStats });
+      dispatch({ type: "SYNC_FROM_SERVER", game, stats: initialStats });
     }
-  }, [game, initialBasketballStats]);
+  }, [game, initialStats]);
 
   const prevStateRef = useRef(state);
   const announcerRef = useRef<HTMLDivElement>(null);
@@ -215,14 +215,7 @@ export function GameDetailClient({
         />
       </section>
 
-      <section className="mt-8">
-        <GameStats
-          {...initialStats}
-          game={state.game}
-          basketballStats={state.basketballStats}
-          currentUserId={currentUserId}
-        />
-      </section>
+      <GameStats game={state.game} stats={state.stats} />
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
     </GameLiveContext.Provider>

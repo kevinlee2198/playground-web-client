@@ -6,11 +6,13 @@ import type {
 } from "@/lib/stats/baseball.generated";
 
 export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStatsRowFragment> = {
+  category: "BASEBALL_BATTING",
   namespace: "game.stats.baseball.batting",
   defaultSort: "hits",
   columns: [
     { kind: "field", key: "atBats" },
     { kind: "field", key: "hits", highlight: true },
+    { kind: "field", key: "battingAverage", format: { style: "decimal", digits: 3 } },
     { kind: "field", key: "homeRuns", highlight: true },
     { kind: "field", key: "rbi", highlight: true },
     { kind: "field", key: "runs", highlight: true },
@@ -22,11 +24,30 @@ export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStat
     { kind: "field", key: "caughtStealing" },
     { kind: "field", key: "hitByPitch" },
     { kind: "field", key: "sacrifices" },
-    { kind: "field", key: "battingAverage", format: { style: "decimal", digits: 3 } },
+  ],
+  inputs: {
+    atBats: "count",
+    hits: "count",
+    homeRuns: "count",
+    rbi: "count",
+    runs: "count",
+    doubles: "count",
+    triples: "count",
+    walks: "count",
+    strikeouts: "count",
+    stolenBases: "count",
+    caughtStealing: "count",
+    hitByPitch: "count",
+    sacrifices: "count",
+  },
+  rules: [
+    { kind: "notMore", parts: ["hits"], limit: "atBats", code: "HITS_EXCEED_AT_BATS" },
+    { kind: "notMore", parts: ["doubles", "triples", "homeRuns"], limit: "hits", code: "EXTRA_BASE_HITS_EXCEED_HITS" },
   ],
 };
 
 export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingStatsRowFragment> = {
+  category: "BASEBALL_PITCHING",
   namespace: "game.stats.baseball.pitching",
   defaultSort: "inningsPitched",
   columns: [
@@ -35,6 +56,7 @@ export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingSt
     { kind: "field", key: "hitsAllowed" },
     { kind: "field", key: "runsAllowed" },
     { kind: "field", key: "earnedRuns" },
+    { kind: "field", key: "era", format: { style: "decimal", digits: 2 } },
     { kind: "field", key: "walks" },
     { kind: "field", key: "homeRunsAllowed" },
     { kind: "field", key: "hitBatsmen" },
@@ -43,11 +65,30 @@ export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingSt
     { kind: "flag", key: "win" },
     { kind: "flag", key: "loss" },
     { kind: "flag", key: "creditedSave" },
-    { kind: "field", key: "era", format: { style: "decimal", digits: 2 } },
+  ],
+  inputs: {
+    strikeouts: "count",
+    inningsPitched: "innings",
+    hitsAllowed: "count",
+    runsAllowed: "count",
+    earnedRuns: "count",
+    walks: "count",
+    homeRunsAllowed: "count",
+    hitBatsmen: "count",
+    wildPitches: "count",
+    pitchCount: "count",
+    win: "flag",
+    loss: "flag",
+    creditedSave: "flag",
+  },
+  rules: [
+    { kind: "notMore", parts: ["earnedRuns"], limit: "runsAllowed", code: "EARNED_RUNS_EXCEED_RUNS" },
+    { kind: "atMostOne", flags: ["win", "loss", "creditedSave"], code: "MORE_THAN_ONE_DECISION" },
   ],
 };
 
 export const baseballFieldingStatsDefinition: StatsDefinition<BaseballFieldingStatsRowFragment> = {
+  category: "BASEBALL_FIELDING",
   namespace: "game.stats.baseball.fielding",
   defaultSort: "putouts",
   columns: [
@@ -56,4 +97,10 @@ export const baseballFieldingStatsDefinition: StatsDefinition<BaseballFieldingSt
     { kind: "field", key: "errors" },
     { kind: "field", key: "fieldingPercentage", format: { style: "decimal", digits: 3 } },
   ],
+  inputs: {
+    putouts: "count",
+    assists: "count",
+    errors: "count",
+  },
+  rules: [],
 };

@@ -1,16 +1,12 @@
-import type { StatsRows } from "@/components/game/game-stats";
 import type { GameLiveFragment } from "@/graphql/game.generated";
 import type { GameEvent } from "@/hooks/use-game-subscription";
-import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
-import { isUserRef } from "@/lib/types/game";
-import type { UserStatsRow } from "@/lib/types/stats/base";
+import type { GameStatsSnapshot } from "@/lib/stats/categories";
+import { isUserStatsRow } from "@/lib/types/stats/base";
 import type { GameDetailFragment } from "./game-detail-client.generated";
-
-type BasketballStats = StatsRows<BasketballStatsRowFragment>;
 
 export interface LiveGameState {
   game: GameDetailFragment;
-  basketballStats: BasketballStats;
+  stats: GameStatsSnapshot;
   isConnected: boolean;
 }
 
@@ -18,15 +14,15 @@ export type LiveGameAction =
   | { type: "GAME_EVENT"; event: GameEvent }
   | { type: "CONNECTION_LOST" }
   | { type: "RECONNECTED" }
-  | { type: "SYNC_FROM_SERVER"; game: GameDetailFragment; basketballStats: BasketballStats };
+  | { type: "SYNC_FROM_SERVER"; game: GameDetailFragment; stats: GameStatsSnapshot };
 
 export function createInitialState(
   game: GameDetailFragment,
-  basketballStats: BasketballStats
+  stats: GameStatsSnapshot
 ): LiveGameState {
   return {
     game,
-    basketballStats,
+    stats,
     isConnected: true,
   };
 }
@@ -62,34 +58,24 @@ export function gameLiveReducer(
 
       if (
         event.__typename === "BasketballStatsSavedEvent" &&
-        state.basketballStats
+        state.stats.BASKETBALL
       ) {
-        const incoming = (event.basketballStats ?? []).filter(
-          (bs): bs is UserStatsRow<BasketballStatsRowFragment> =>
-            bs !== null && isUserRef(bs.user),
+        const incoming = new Map(
+          (event.basketballStats ?? [])
+            .filter((row) => row !== null)
+            .filter(isUserStatsRow)
+            .map((row) => [row.user.id, row]),
         );
-        const incomingByUserId = new Map(incoming.map((bs) => [bs.user.id, bs]));
-
-        const updated = state.basketballStats.map((entry) => {
-          const replacement = isUserRef(entry.node.user)
-            ? incomingByUserId.get(entry.node.user.id)
-            : undefined;
-          return replacement ? { node: replacement } : entry;
+        const updated = state.stats.BASKETBALL.map((row) => {
+          const replacement = incoming.get(row.user.id);
+          incoming.delete(row.user.id);
+          return replacement ?? row;
         });
-
-        const existingUserIds = new Set(
-          state.basketballStats.flatMap((entry) =>
-            isUserRef(entry.node.user) ? [entry.node.user.id] : []
-          )
-        );
-        const appended = incoming
-          .filter((bs) => !existingUserIds.has(bs.user.id))
-          .map((bs) => ({ node: bs }));
 
         return {
           ...state,
           game,
-          basketballStats: [...updated, ...appended],
+          stats: { ...state.stats, BASKETBALL: [...updated, ...incoming.values()] },
         };
       }
 
@@ -106,7 +92,7 @@ export function gameLiveReducer(
       return {
         ...state,
         game: action.game,
-        basketballStats: action.basketballStats,
+        stats: action.stats,
         isConnected: true,
       };
   }

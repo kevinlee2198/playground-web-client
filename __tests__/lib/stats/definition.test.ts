@@ -10,15 +10,14 @@ const formatter: NumberFormatter = {
   number: (value, options) => new Intl.NumberFormat("en", options).format(value),
 };
 
-const row = {
-  id: "1",
-  user: {
-    __typename: "User" as const,
-    id: "7",
-    displayName: "Alice",
-    username: "alice",
-    profilePicture: null,
-  },
+interface Row {
+  made: number | null;
+  attempted: number | null;
+  share: number | null;
+  average: number | null;
+}
+
+const row: Row = {
   made: null,
   attempted: 5,
   share: 0.4567,
@@ -71,15 +70,14 @@ describe("statText", () => {
   });
 
   it("formats a computed value and returns nothing when it cannot be computed", () => {
-    type Row = Omit<typeof row, "made"> & { made: number | null };
     const rate: ComputedColumn<Row, string> = {
       kind: "computed",
       label: "rate",
       value: (r) => ratio(r.made, r.attempted),
       format: { style: "percent" },
     };
-    expect(statText<never, Row>(rate, row, formatter)).toBeNull();
-    expect(statText<never, Row>(rate, { ...row, made: 2 }, formatter)).toBe("40%");
+    expect(statText(rate, row, formatter)).toBeNull();
+    expect(statText(rate, { ...row, made: 2 }, formatter)).toBe("40%");
   });
 });
 

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { HiddenUser } from "@/lib/types/game";
 import { answerGamePage } from "../fixtures/game-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
@@ -7,6 +8,7 @@ import {
   mockLoggedGame,
   mockTeam,
   mockUserRef,
+  type MockGame,
 } from "../fixtures/mock-data/games";
 import { test, expect } from "../fixtures/test-fixtures";
 
@@ -30,7 +32,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
       ]),
     },
     {
-      basketballStats: [alice, bob, carol, hidden].map((user, i) =>
+      BASKETBALL: [alice, bob, carol, hidden].map((user, i) =>
         mockBasketballStatsRow({ id: String(i + 1), user, points: 10 + i }),
       ),
     },
@@ -48,6 +50,70 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
   await expect(authenticatedPage.locator("main")).not.toContainText(
     "Carol Hidden",
   );
+});
+
+test.describe("what the browser receives", () => {
+  const HIDDEN_VALUES = ["hidden-row-id", "73519", "84627", "hidden-handle"];
+  const hiddenWithHandle = { ...hidden, id: "hidden-handle" };
+  const game: Partial<MockGame> = {
+    id: "game-hidden-payload",
+    gameStatus: "COMPLETE",
+    participants: buildConnection([
+      mockTeam({ id: "team-home", name: "Home", roster: [alice, hidden] }),
+    ]),
+  };
+  const rows = [
+    mockBasketballStatsRow({ id: "alice-row-id", user: alice }),
+    mockBasketballStatsRow({
+      id: "hidden-row-id",
+      user: hiddenWithHandle,
+      points: 73519,
+      assists: 84627,
+    }),
+  ];
+
+  function collectFlights(page: Page): Promise<string>[] {
+    const bodies: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (new URL(response.url()).searchParams.has("_rsc")) {
+        bodies.push(response.text().catch(() => ""));
+      }
+    });
+    return bodies;
+  }
+
+  function expectNothingHidden(body: string) {
+    for (const value of HIDDEN_VALUES) expect(body).not.toContain(value);
+  }
+
+  test("the page has no trace of a hidden player's row", async ({ authenticatedPage, next }) => {
+    const flights = collectFlights(authenticatedPage);
+    answerGamePage(next, game, { BASKETBALL: rows });
+
+    const response = await authenticatedPage.goto("/en/game/game-hidden-payload");
+    await expect(authenticatedPage.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
+
+    const document = await response!.text();
+    expect(document).toContain("alice-row-id");
+    expectNothingHidden(document);
+    for (const flight of await Promise.all(flights)) expectNothingHidden(flight);
+  });
+
+  test("nor does a later refresh of the page", async ({ authenticatedPage, next }) => {
+    const flights = collectFlights(authenticatedPage);
+    answerGamePage(next, game, { BASKETBALL: null });
+    await authenticatedPage.goto("/en/game/game-hidden-payload");
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+
+    answerGamePage(next, game, { BASKETBALL: rows });
+    await retry.click();
+    await expect(authenticatedPage.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
+
+    const bodies = await Promise.all(flights);
+    expect(bodies.filter((body) => body.includes("alice-row-id"))).toHaveLength(1);
+    for (const body of bodies) expectNothingHidden(body);
+  });
 });
 
 test("singles game: a hidden side keeps its remove control and the stats show only User sides", async ({
@@ -72,7 +138,7 @@ test("singles game: a hidden side keeps its remove control and the stats show on
       ]),
     }),
     {
-      tennisStats: [alice, carol].map((user, i) =>
+      TENNIS: [alice, carol].map((user, i) =>
         mockTennisStatsRow({ id: String(i + 1), user, aces: 3 }),
       ),
     },

@@ -2,7 +2,6 @@
   "common": {
     "title": "Playground",
     "yes": "Yes",
-    "actions": "Actions",
     "loadError": "Something went wrong",
     "retry": "Try again"
   },
@@ -311,28 +310,13 @@
     },
     "stats": {
       "title": "Stats",
-      "noStats": "No stats recorded yet",
+      "noStats": "No stats yet",
+      "players": "Players",
       "memberCount": "{count, plural, one {# member} other {# members}}",
-      "selectUser": "Select user...",
-      "addStatsForUser": "Add Stats Row",
-      "statsAddedForUser": "Stats row added",
-      "statsErrorForUser": "Failed to add stats",
-      "editStats": "Edit Stats",
       "user": "User",
-      "editStatsFor": "Edit stats for {name}",
       "tennis": {
         "aces": "ACE",
         "doubleFaults": "DF",
-        "firstServesIn": "1st In",
-        "firstServeAttempts": "1st Att",
-        "firstServePointsWon": "1st Serve W",
-        "firstServePointsPlayed": "1st Pts Played",
-        "secondServePointsWon": "2nd Serve W",
-        "secondServePointsPlayed": "2nd Pts Played",
-        "breakPointsConverted": "BP Won",
-        "breakPointsFaced": "BP Faced",
-        "returnPointsWon": "Ret Won",
-        "returnPointsPlayed": "Ret Played",
         "winners": "WIN",
         "unforcedErrors": "UE",
         "totalPointsWon": "PTS",
@@ -343,15 +327,12 @@
           "firstServePointsWonPercentage": "1ST W%",
           "secondServePointsWon": "2ND W",
           "secondServePointsWonPercentage": "2ND W%",
-          "breakPointsConverted": "BP WON",
-          "breakPointsPercentage": "BP%",
+          "breakPointsConverted": "BP W",
+          "breakPointsConvertedPercentage": "BP W%",
+          "breakPointsSaved": "BP SV",
+          "breakPointsSavedPercentage": "BP SV%",
           "returnPointsWon": "RET W",
           "returnPointsWonPercentage": "RET W%"
-        },
-        "sections": {
-          "serving": "Serving",
-          "returning": "Returning",
-          "general": "General"
         }
       },
       "pickleball": {
@@ -384,13 +365,13 @@
         "threePointers": "3PT",
         "threePointerPercentage": "3PT%",
         "twoPointers": "2PT",
+        "twoPointerPercentage": "2PT%",
         "freeThrows": "FT",
         "freeThrowPercentage": "FT%"
       },
       "football": {
         "offensive": {
           "completions": "CMP",
-          "passAttempts": "ATT",
           "completionPercentage": "CMP%",
           "passingYards": "PASS YDS",
           "passingTouchdowns": "PASS TD",
@@ -425,13 +406,9 @@
         },
         "specialTeams": {
           "fieldGoals": "FG",
-          "fieldGoalsMade": "FGM",
-          "fieldGoalsAttempted": "FGA",
           "fieldGoalPercentage": "FG%",
           "longestFieldGoal": "LNG",
           "extraPoints": "XP",
-          "extraPointsMade": "XPM",
-          "extraPointsAttempted": "XPA",
           "punts": "PUNTS",
           "puntYards": "YDS",
           "puntAverage": "AVG",
@@ -444,12 +421,6 @@
           "kickReturnTouchdowns": "KR TD"
         },
         "sections": {
-          "passing": "Passing",
-          "rushing": "Rushing",
-          "receiving": "Receiving",
-          "kicking": "Kicking",
-          "punting": "Punting",
-          "returns": "Returns",
           "offensive": "Offense",
           "defensive": "Defense",
           "specialTeams": "Special Teams"
@@ -486,8 +457,7 @@
           "win": "W",
           "loss": "L",
           "creditedSave": "SV",
-          "era": "ERA",
-          "decisionFlags": "Decision"
+          "era": "ERA"
         },
         "fielding": {
           "putouts": "PO",
@@ -706,7 +676,6 @@
       "ended": "Game ended",
       "participantAdded": "Participant added",
       "participantRemoved": "Participant removed",
-      "statsSaved": "Stats saved",
       "resultsFinalized": "Results finalized",
       "resultsUnfinalized": "Results unfinalized"
     },
@@ -720,7 +689,6 @@
       "finalizeError": "Failed to finalize results",
       "unfinalizeError": "Failed to unfinalize results",
       "participantError": "Failed to update participants",
-      "statsError": "Failed to save stats",
       "retry": "Retry"
     },
     "endOfList": "You've reached the end",

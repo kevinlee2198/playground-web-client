@@ -2,6 +2,7 @@ import { ratio, type StatsDefinition } from "@/lib/stats/definition";
 import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
 
 export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsRowFragment> = {
+  category: "VOLLEYBALL",
   namespace: "game.stats.volleyball",
   defaultSort: "points",
   columns: [
@@ -25,5 +26,20 @@ export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsRowFragme
     { kind: "field", key: "serviceErrors" },
     { kind: "field", key: "blockErrors" },
     { kind: "field", key: "receptionErrors" },
+  ],
+  inputs: {
+    kills: "count",
+    aces: "count",
+    blocks: "count",
+    digs: "count",
+    assists: "count",
+    attackErrors: "count",
+    attackAttempts: "count",
+    serviceErrors: "count",
+    blockErrors: "count",
+    receptionErrors: "count",
+  },
+  rules: [
+    { kind: "notMore", parts: ["kills", "attackErrors"], limit: "attackAttempts", code: "ATTACKS_EXCEED_ATTEMPTS" },
   ],
 };

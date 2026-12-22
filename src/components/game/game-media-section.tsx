@@ -86,7 +86,7 @@ export function GameMediaSection({
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <TypographyH3>{t("title")}</TypographyH3>
+        <TypographyH3 as="h2">{t("title")}</TypographyH3>
         {media.length > 0 && (
           <Badge variant="secondary">{media.length}</Badge>
         )}

@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { columnLabel, type StatColumn } from "@/lib/stats/definition";
-import { readdirSync } from "node:fs";
+import { STAT_CATEGORIES } from "@/lib/stats/categories";
+import { columnLabel } from "@/lib/stats/definition";
 import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
@@ -8,14 +8,8 @@ import messages from "../../messages/en.json";
 
 type MessageTree = { [key: string]: string | MessageTree };
 
-interface StatLabelSource {
-  namespace: string;
-  columns: StatColumn<never, string, string>[];
-}
-
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SOURCE_DIR = path.join(ROOT, "src");
-const STATS_DIR = path.join(SOURCE_DIR, "lib/stats");
 const MESSAGES_FILE = path.join(ROOT, "messages/en.json");
 const MESSAGES_DECLARATION = path.join(ROOT, "messages/en.d.json.ts");
 
@@ -113,29 +107,20 @@ function readTranslatorCalls(): { used: Set<string>; unreadable: string[] } {
   return { used, unreadable };
 }
 
-async function statLabelKeys(): Promise<string[]> {
-  const modules: Record<string, StatLabelSource | (() => void)>[] =
-    await Promise.all(
-      readdirSync(STATS_DIR)
-        .filter((file) => file.endsWith(".ts"))
-        .map((file) => import(path.join(STATS_DIR, file))),
-    );
-  return modules
-    .flatMap((module) => Object.values(module))
-    .filter((exported) => typeof exported === "object")
-    .flatMap(({ namespace, columns }) =>
-      columns.map((column) => `${namespace}.${columnLabel(column)}`),
-    );
+function statLabelKeys(): string[] {
+  return Object.values(STAT_CATEGORIES).flatMap(({ definition: { namespace, columns } }) =>
+    columns.map((column) => `${namespace}.${columnLabel(column)}`),
+  );
 }
 
-it("has no message that the app cannot show", { timeout: 60_000 }, async () => {
+it("has no message that the app cannot show", { timeout: 60_000 }, () => {
   const { used, unreadable } = readTranslatorCalls();
   expect(
     unreadable,
     "the types of the namespace and the key must list their values, not be string or taken from Messages",
   ).toEqual([STAT_LABEL_CALL]);
 
-  for (const key of await statLabelKeys()) used.add(key);
+  for (const key of statLabelKeys()) used.add(key);
   expect(
     messageKeys(messages).filter((key) => !used.has(key)),
     "messages/en.json has keys no code uses",

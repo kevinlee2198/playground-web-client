@@ -1,4 +1,4 @@
-import { ratioColumn, type StatsDefinition } from "@/lib/stats/definition";
+import { pairRules, ratioColumn, type StatsDefinition } from "@/lib/stats/definition";
 import type {
   FootballDefensiveStatsRowFragment,
   FootballOffensiveStatsRowFragment,
@@ -6,6 +6,7 @@ import type {
 } from "@/lib/stats/football.generated";
 
 export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensiveStatsRowFragment> = {
+  category: "FOOTBALL_OFFENSIVE",
   namespace: "game.stats.football.offensive",
   defaultSort: "passingYards",
   columns: [
@@ -20,13 +21,39 @@ export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensive
     { kind: "field", key: "interceptionsThrown" },
     { kind: "field", key: "sacksTaken" },
     { kind: "field", key: "sackYardsLost" },
+    { kind: "field", key: "rushAttempts" },
+    { kind: "field", key: "receptions" },
+    { kind: "field", key: "targets" },
     { kind: "field", key: "fumbles" },
     { kind: "field", key: "fumblesLost" },
-    { kind: "field", key: "targets" },
+  ],
+  inputs: {
+    completions: "count",
+    passAttempts: "count",
+    passingYards: "signedYards",
+    rushingYards: "signedYards",
+    receivingYards: "signedYards",
+    passingTouchdowns: "count",
+    rushingTouchdowns: "count",
+    receivingTouchdowns: "count",
+    interceptionsThrown: "count",
+    sacksTaken: "count",
+    sackYardsLost: "count",
+    rushAttempts: "count",
+    receptions: "count",
+    targets: "count",
+    fumbles: "count",
+    fumblesLost: "count",
+  },
+  rules: [
+    ...pairRules(["completions", "passAttempts"]),
+    { kind: "notMore", parts: ["fumblesLost"], limit: "fumbles", code: "FUMBLES_LOST_EXCEED_FUMBLES" },
+    { kind: "notMore", parts: ["receptions"], limit: "targets", code: "RECEPTIONS_EXCEED_TARGETS" },
   ],
 };
 
 export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensiveStatsRowFragment> = {
+  category: "FOOTBALL_DEFENSIVE",
   namespace: "game.stats.football.defensive",
   defaultSort: "soloTackles",
   columns: [
@@ -39,10 +66,10 @@ export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensive
           : (row.soloTackles ?? 0) + (row.assistedTackles ?? 0),
     },
     { kind: "field", key: "soloTackles", highlight: true },
+    { kind: "field", key: "assistedTackles" },
     { kind: "field", key: "sacks", highlight: true },
     { kind: "field", key: "interceptions", highlight: true },
     { kind: "field", key: "forcedFumbles", highlight: true },
-    { kind: "field", key: "assistedTackles" },
     { kind: "field", key: "tacklesForLoss" },
     { kind: "field", key: "passesDefended" },
     { kind: "field", key: "interceptionReturnYards" },
@@ -52,9 +79,26 @@ export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensive
     { kind: "field", key: "fumbleReturnTouchdowns" },
     { kind: "field", key: "safeties" },
   ],
+  inputs: {
+    soloTackles: "count",
+    assistedTackles: "count",
+    sacks: "count",
+    interceptions: "count",
+    forcedFumbles: "count",
+    tacklesForLoss: "count",
+    passesDefended: "count",
+    interceptionReturnYards: "signedYards",
+    interceptionReturnTouchdowns: "count",
+    fumbleRecoveries: "count",
+    fumbleReturnYards: "signedYards",
+    fumbleReturnTouchdowns: "count",
+    safeties: "count",
+  },
+  rules: [],
 };
 
 export const footballSpecialTeamsStatsDefinition: StatsDefinition<FootballSpecialTeamsStatsRowFragment> = {
+  category: "FOOTBALL_SPECIAL_TEAMS",
   namespace: "game.stats.football.specialTeams",
   defaultSort: null,
   columns: [
@@ -73,4 +117,24 @@ export const footballSpecialTeamsStatsDefinition: StatsDefinition<FootballSpecia
     { kind: "field", key: "kickReturnYards" },
     { kind: "field", key: "kickReturnTouchdowns", highlight: true },
   ],
+  inputs: {
+    fieldGoalsMade: "count",
+    fieldGoalsAttempted: "count",
+    longestFieldGoal: "count",
+    extraPointsMade: "count",
+    extraPointsAttempted: "count",
+    punts: "count",
+    puntYards: "count",
+    longestPunt: "count",
+    puntReturns: "count",
+    puntReturnYards: "signedYards",
+    puntReturnTouchdowns: "count",
+    kickReturns: "count",
+    kickReturnYards: "signedYards",
+    kickReturnTouchdowns: "count",
+  },
+  rules: pairRules(
+    ["fieldGoalsMade", "fieldGoalsAttempted"],
+    ["extraPointsMade", "extraPointsAttempted"],
+  ),
 };

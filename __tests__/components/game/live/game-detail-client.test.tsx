@@ -10,9 +10,7 @@ vi.mock("@/hooks/use-game-subscription", () => ({
 }));
 
 vi.mock("@/components/game/game-stats", () => ({
-  GameStats: ({ basketballStats, tennisStats }: GameStatsRows) => (
-    <p>{`basketball ${JSON.stringify(basketballStats)}, tennis ${JSON.stringify(tennisStats)}`}</p>
-  ),
+  GameStats: ({ stats }: { stats: GameStatsSnapshot }) => <p>{`stats ${JSON.stringify(stats)}`}</p>,
 }));
 vi.mock("@/components/game/game-detail-actions", () => ({
   GameDetailActions: () => null,
@@ -30,7 +28,7 @@ vi.mock("@/components/game/invitation-action-card", () => ({
 }));
 
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
-import type { GameStatsRows } from "@/components/game/game-stats";
+import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type { GameParticipant_IndividualParticipant_Fragment } from "@/graphql/game.generated";
@@ -82,7 +80,7 @@ function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment[
   } as unknown as GameDetailFragment;
 }
 
-function client(game: GameDetailFragment, stats: GameStatsRows = {}) {
+function client(game: GameDetailFragment, stats: GameStatsSnapshot = {}) {
   return (
     <GameDetailClient
       game={game}
@@ -141,12 +139,12 @@ describe("GameDetailClient invitation", () => {
 describe("GameDetailClient stats", () => {
   it("passes a failed read on as failed, and the rows once the page has loaded again", () => {
     const { rerender } = render(
-      client(singlesGame(alice), { basketballStats: null, tennisStats: null }),
+      client(singlesGame(alice), { TENNIS: null }),
     );
-    expect(screen.getByText("basketball null, tennis null")).toBeInTheDocument();
+    expect(screen.getByText('stats {"TENNIS":null}')).toBeInTheDocument();
 
-    rerender(client(singlesGame(alice), { basketballStats: [], tennisStats: [] }));
+    rerender(client(singlesGame(alice), { TENNIS: [] }));
 
-    expect(screen.getByText("basketball [], tennis []")).toBeInTheDocument();
+    expect(screen.getByText('stats {"TENNIS":[]}')).toBeInTheDocument();
   });
 });

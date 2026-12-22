@@ -5,14 +5,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function nullToUndefined(v: number | null): number | undefined {
-  return v ?? undefined;
-}
-
-export function undefinedToNull(v: number | undefined): number | null {
-  return v ?? null;
-}
-
 export function camelToSnake(input: string): string {
   return input.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 }

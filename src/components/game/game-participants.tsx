@@ -60,7 +60,7 @@ export function GameParticipants({
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <TypographyH4>{t("game.participants.title")}</TypographyH4>
+        <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
         {knownSport &&
           isTeamBased &&
           !atParticipantLimit &&

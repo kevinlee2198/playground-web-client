@@ -7,12 +7,12 @@ import { auth } from "@/lib/auth";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import { normalizeGameMediaEdges } from "@/lib/game-media";
 import { formatAddress } from "@/lib/location-utils";
+import { loadGameStats } from "@/lib/stats/load-game-stats";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { loadGame, loadViewerId } from "./load-game";
-import { loadGameStats } from "./load-game-stats";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -68,7 +68,7 @@ export default async function GameDetailPage({ params }: PageProps) {
   }
 
   const { media, ...game } = loadedGame;
-  const stats = isSignedIn ? await loadGameStats(game) : {};
+  const stats = await loadGameStats(game);
 
   const locationText = game.location
     ? formatAddress(game.location.address)

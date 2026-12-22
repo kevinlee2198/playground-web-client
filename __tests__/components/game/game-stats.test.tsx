@@ -1,56 +1,35 @@
 import { GameStats } from "@/components/game/game-stats";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import type { GameUserFragment } from "@/graphql/game.generated";
-import type { HiddenUser, UserRef } from "@/lib/types/game";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
-import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
-import type { StatsNode } from "@/lib/types/stats/base";
-import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import type {
+  GameParticipant_IndividualParticipant_Fragment,
+  GuestParticipantFragment,
+} from "@/graphql/game.generated";
+import type { GameStatsSnapshot, StatCategoryKey, StatsRows } from "@/lib/stats/categories";
+import type { HiddenUser, UserRef } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
-import { fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+import { unknownSport } from "../../helpers/unknown-sport";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { StubTable, receivedStats, refresh } = vi.hoisted(() => {
-  const receivedStats: unknown[] = [];
-  return {
-    receivedStats,
-    refresh: vi.fn(),
-    StubTable: ({
-      category,
-      teamName,
-      stats,
-      availableUsers,
-    }: {
-      category: { definition: { namespace: string } };
-      teamName: string;
-      stats: { node: { user: { displayName?: string } } }[];
-      availableUsers: { displayName?: string }[];
-    }) => {
-      receivedStats.push(stats);
-      return (
-        <div
-          data-testid={`table-${teamName}`}
-          data-namespace={category.definition.namespace}
-          data-rows={stats.map((s) => s.node.user.displayName ?? "?").join(",")}
-          data-users={availableUsers.map((u) => u.displayName ?? "?").join(",")}
-        />
-      );
-    },
-  };
-});
-
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string, values?: { count?: number }) =>
-    values?.count === undefined ? key : `${key}:${values.count}`,
-  useFormatter: () => ({ number: (n: number) => String(n) }),
+const { refresh, StubTable } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  StubTable: ({
+    definition,
+    teamName,
+    rows,
+  }: {
+    definition: { category: string };
+    teamName: string;
+    rows: { user: { displayName: string } }[];
+  }) => (
+    <p>{`${definition.category} ${teamName}: ${rows.map((row) => row.user.displayName).join(", ")}`}</p>
+  ),
 }));
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
-
-vi.mock("@/components/game/stats-table", () => ({
-  StatsTable: StubTable,
-}));
+vi.mock("@/components/game/stats-table", () => ({ StatsTable: StubTable }));
 
 function user(id: string, displayName: string): UserRef {
   return {
@@ -62,421 +41,372 @@ function user(id: string, displayName: string): UserRef {
   };
 }
 
+const alice = user("1", "Alice");
+const bob = user("2", "Bob");
+const carol = user("3", "Carol");
 const hidden: HiddenUser = { __typename: "HiddenUser" };
+const guest: GuestParticipantFragment = {
+  __typename: "GuestParticipant",
+  id: "4",
+  displayName: "Gus Guest",
+};
 
-function tennisRow(id: string, u: GameUserFragment) {
-  return { node: { id, user: u } } as { node: TennisStatsRowFragment };
+const STAFF = gameViewerCan({ enterStats: true });
+const SELF_REPORTER = gameViewerCan({ enterOwnStats: true });
+const WATCHER = gameViewerCan();
+
+type RowOfEveryCategory = {
+  [K in StatCategoryKey]: (row: StatsRows<K>[number]) => void;
+}[StatCategoryKey] extends (row: infer Row) => void
+  ? Row
+  : never;
+
+function rowOf(player: UserRef) {
+  return { id: `row-${player.id}`, user: player } as RowOfEveryCategory;
 }
 
-function basketballRow(id: string, u: GameUserFragment) {
-  return { node: { id, user: u } } as { node: BasketballStatsRowFragment };
-}
-
-describe("GameStats", () => {
-  it.each(["SCHEDULED", "CANCELLED"])("renders nothing for %s", (status) => {
-    const game = {
-      sportType: SportType.BASKETBALL,
-      gameStatus: status,
-      viewerGameRole: null,
-      viewerCan: gameViewerCan(),
-      participants: { edges: [] },
-    } as unknown as GameDetailFragment;
-
-    const { container } = render(<GameStats game={game} currentUserId="7" />);
-
-    expect(container.firstChild).toBeNull();
-  });
-
-  describe("default open state", () => {
-    function renderComplete(viewerCan: ReturnType<typeof gameViewerCan>) {
-      const game = {
-        id: "1",
-        sportType: SportType.BASKETBALL,
-        gameStatus: GameStatus.COMPLETE,
-        viewerGameRole: null,
-        viewerCan,
-        participants: {
-          edges: [
-            {
-              node: {
-                __typename: "TeamInstance",
-                id: "10",
-                name: "Team Alpha",
-                roster: [],
-              },
-            },
-          ],
-        },
-      } as unknown as GameDetailFragment;
-
-      return render(
-        <GameStats game={game} basketballStats={[]} currentUserId="7" />,
-      );
-    }
-
-    it("opens sections by default when enterStats on a COMPLETE game", () => {
-      renderComplete(gameViewerCan({ enterStats: true }));
-
-      expect(screen.getByRole("button", { expanded: true })).toBeInTheDocument();
-    });
-
-    it("keeps sections closed for enterOwnStats only", () => {
-      renderComplete(gameViewerCan({ enterOwnStats: true }));
-
-      expect(screen.getByRole("button", { expanded: false })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { expanded: true })).toBeNull();
-    });
-  });
-
-  it("groups a singles game's player without failing on a former-player side", () => {
-    const game = {
-      id: "1",
-      sportType: SportType.TENNIS,
-      gameStatus: GameStatus.COMPLETE,
-      viewerGameRole: null,
-      viewerCan: gameViewerCan({ enterStats: true }),
-      participants: {
-        edges: [
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "10",
-              participant: {
-                __typename: "User",
-                id: "7",
-                displayName: "Alice",
-                username: "alice",
-                profilePicture: null,
-              },
-              metadata: null,
-            },
-          },
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "11",
-              participant: null,
-              metadata: null,
-            },
-          },
-        ],
-      },
-    } as unknown as GameDetailFragment;
-
-    render(<GameStats game={game} tennisStats={[]} currentUserId="7" />);
-
-    expect(
-      screen.getByRole("button", { name: /game\.stats\.title/ }),
-    ).toBeInTheDocument();
-  });
-
-  it("keeps only the rows of a singles game's User sides", () => {
-    const game = {
-      id: "1",
-      sportType: SportType.TENNIS,
-      gameStatus: GameStatus.COMPLETE,
-      viewerGameRole: null,
-      viewerCan: gameViewerCan({ enterStats: true }),
-      participants: {
-        edges: [
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "10",
-              participant: user("7", "Alice"),
-              metadata: null,
-            },
-          },
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "11",
-              participant: hidden,
-              metadata: null,
-            },
-          },
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "12",
-              participant: null,
-              metadata: null,
-            },
-          },
-        ],
-      },
-    } as unknown as GameDetailFragment;
-
-    render(
-      <GameStats
-        game={game}
-        tennisStats={[
-          tennisRow("1", user("7", "Alice")),
-          tennisRow("2", user("9", "Carol")),
-          tennisRow("3", hidden),
-        ]}
-        currentUserId="7"
-      />,
-    );
-
-    const table = screen.getByTestId(/^table-/);
-    expect(table).toHaveAttribute("data-rows", "Alice");
-    expect(table).toHaveAttribute("data-users", "Alice");
-  });
-
-  it("groups a team's rows by its User members and leaves hidden members out of the table's users", () => {
-    render(
-      <GameStats
-        game={homeAwayGame()}
-        basketballStats={[
-          basketballRow("101", user("1", "Alice")),
-          basketballRow("102", user("2", "Bob")),
-          basketballRow("103", user("3", "Carol")),
-          basketballRow("104", hidden),
-        ]}
-        currentUserId="7"
-      />,
-    );
-
-    const home = screen.getByTestId("table-Home");
-    expect(home).toHaveAttribute("data-rows", "Alice");
-    expect(home).toHaveAttribute("data-users", "Alice");
-    expect(screen.getByTestId("table-Away")).toHaveAttribute("data-rows", "Bob");
-  });
-
-  it("passes a singles game's rows on unchanged when none is dropped", () => {
-    const game = singlesGame([user("7", "Alice"), user("8", "Bob")]);
-    const tennisStats = [tennisRow("1", user("7", "Alice")), tennisRow("2", user("8", "Bob"))];
-
-    render(<GameStats game={game} tennisStats={tennisStats} currentUserId="7" />);
-
-    expect(receivedStats.at(-1)).toBe(tennisStats);
-  });
-
-  it("counts hidden members in a team's stats header, as the team card does", () => {
-    render(
-      <GameStats
-        game={homeAwayGame()}
-        basketballStats={[basketballRow("101", user("1", "Alice")), basketballRow("102", user("2", "Bob"))]}
-        currentUserId="7"
-      />,
-    );
-
-    expect(screen.getByText("Home").closest("button")).toHaveTextContent("memberCount:2");
-    expect(screen.getByText("Away").closest("button")).toHaveTextContent("memberCount:1");
-  });
-
-  it("counts a hidden side in a singles game's stats header", () => {
-    const game = singlesGame([user("7", "Alice"), hidden]);
-
-    render(
-      <GameStats game={game} tennisStats={[tennisRow("1", user("7", "Alice"))]} currentUserId="7" />,
-    );
-
-    expect(screen.getByText("game.stats.title").closest("button")).toHaveTextContent(
-      "memberCount:2",
-    );
-  });
-
-  it("shows no stats group for a singles game whose sides are all hidden", () => {
-    render(
-      <GameStats game={singlesGame([hidden, hidden])} tennisStats={[]} currentUserId="7" />,
-    );
-
-    expect(screen.queryByTestId(/^table-/)).toBeNull();
-    expect(screen.queryByText(/memberCount/)).toBeNull();
-    expect(screen.queryByRole("group")).toBeNull();
-  });
-});
-
-describe("GameStats sport tables", () => {
-  function oneRow<T extends StatsNode<GameUserFragment>>(): { node: T }[] {
-    return [{ node: { id: "1", user: user("1", "Alice") } as T }];
-  }
-
-  function renderSport(sportType: SportType, overrides: Partial<ComponentProps<typeof GameStats>> = {}) {
-    render(
-      <GameStats
-        game={{ ...homeAwayGame(), sportType }}
-        basketballStats={oneRow()}
-        pickleballStats={oneRow()}
-        tennisStats={oneRow()}
-        volleyballStats={oneRow()}
-        baseballBattingStats={oneRow()}
-        baseballPitchingStats={oneRow()}
-        baseballFieldingStats={oneRow()}
-        footballOffensiveStats={oneRow()}
-        footballDefensiveStats={oneRow()}
-        footballSpecialTeamsStats={oneRow()}
-        currentUserId="7"
-        {...overrides}
-      />,
-    );
-  }
-
-  function namespaces(): string[] {
-    return screen
-      .getAllByTestId(/^table-/)
-      .map((table) => table.getAttribute("data-namespace") ?? "");
-  }
-
-  function headings(): string[] {
-    return screen.queryAllByRole("heading").map((heading) => heading.textContent);
-  }
-
-  it.each([
-    [SportType.BASKETBALL, "game.stats.basketball"],
-    [SportType.PICKLEBALL, "game.stats.pickleball"],
-    [SportType.TENNIS, "game.stats.tennis"],
-    [SportType.VOLLEYBALL, "game.stats.volleyball"],
-  ])("renders each team of a %s game with that sport's definition", (sportType, namespace) => {
-    renderSport(sportType);
-
-    expect(headings()).toEqual([]);
-    expect(namespaces()).toEqual([namespace, namespace]);
-  });
-
-  it("renders a baseball game's sections in order, skipping one without rows", () => {
-    renderSport(SportType.BASEBALL, { baseballPitchingStats: [] });
-
-    expect(headings()).toEqual([
-      "game.stats.baseball.sections.batting",
-      "game.stats.baseball.sections.fielding",
-    ]);
-    expect(namespaces()).toEqual([
-      "game.stats.baseball.batting",
-      "game.stats.baseball.batting",
-      "game.stats.baseball.fielding",
-      "game.stats.baseball.fielding",
-    ]);
-  });
-
-  it("renders a football game's sections in order", () => {
-    renderSport(SportType.FOOTBALL);
-
-    expect(headings()).toEqual([
-      "game.stats.football.sections.offensive",
-      "game.stats.football.sections.defensive",
-      "game.stats.football.sections.specialTeams",
-    ]);
-    expect(namespaces()).toEqual([
-      "game.stats.football.offensive",
-      "game.stats.football.offensive",
-      "game.stats.football.defensive",
-      "game.stats.football.defensive",
-      "game.stats.football.specialTeams",
-      "game.stats.football.specialTeams",
-    ]);
-  });
-
-  it.each([
-    [SportType.BASKETBALL, "basketballStats"],
-    [SportType.PICKLEBALL, "pickleballStats"],
-    [SportType.TENNIS, "tennisStats"],
-    [SportType.VOLLEYBALL, "volleyballStats"],
-  ])("says the stats of a %s game did not load, and loads the page again on request", (sportType, field) => {
-    refresh.mockClear();
-    renderSport(sportType, { [field]: null });
-
-    expect(headings()).toEqual(["game.stats.title"]);
-    expect(screen.getByRole("alert")).toHaveTextContent("loadError");
-    expect(screen.queryByTestId(/^table-/)).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "retry" }));
-
-    expect(refresh).toHaveBeenCalledTimes(1);
-  });
-
-  it("moves focus to the stats area when a retry replaces the button with the tables", () => {
-    const { rerender } = render(
-      <GameStats game={homeAwayGame()} basketballStats={null} currentUserId="7" />,
-    );
-    screen.getByRole("button", { name: "retry" }).focus();
-
-    rerender(
-      <GameStats
-        game={homeAwayGame()}
-        basketballStats={[basketballRow("101", user("1", "Alice"))]}
-        currentUserId="7"
-      />,
-    );
-
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("group", { name: "game.stats.title" })).toHaveFocus();
-  });
-
-  it("keeps the sections of a baseball game that loaded beside the one that failed", () => {
-    renderSport(SportType.BASEBALL, { baseballPitchingStats: null, baseballFieldingStats: [] });
-
-    expect(headings()).toEqual([
-      "game.stats.baseball.sections.batting",
-      "game.stats.baseball.sections.pitching",
-    ]);
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(namespaces()).toEqual(["game.stats.baseball.batting", "game.stats.baseball.batting"]);
-  });
-
-  it.each([
-    [SportType.BASEBALL, []],
-    [SportType.FOOTBALL, []],
-    [SportType.BASEBALL, undefined],
-    [SportType.FOOTBALL, undefined],
-  ])("shows nothing for a %s game whose stats are %j", (sportType, stats) => {
-    const { container } = render(
-      <GameStats
-        game={{ ...homeAwayGame(), sportType }}
-        baseballBattingStats={stats}
-        baseballPitchingStats={stats}
-        baseballFieldingStats={stats}
-        footballOffensiveStats={stats}
-        footballDefensiveStats={stats}
-        footballSpecialTeamsStats={stats}
-        currentUserId={null}
-      />,
-    );
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("says so for each section of a football game that failed", () => {
-    renderSport(SportType.FOOTBALL, {
-      footballOffensiveStats: null,
-      footballDefensiveStats: null,
-      footballSpecialTeamsStats: null,
-    });
-
-    expect(headings()).toHaveLength(3);
-    expect(screen.getAllByRole("alert")).toHaveLength(3);
-  });
-});
-
-function singlesGame(sides: GameUserFragment[]): GameDetailFragment {
-  return {
-    id: "1",
-    sportType: SportType.TENNIS,
-    gameStatus: GameStatus.COMPLETE,
-    viewerGameRole: null,
-    viewerCan: gameViewerCan({ enterStats: true }),
-    participants: {
-      edges: sides.map((participant, index) => ({
-        node: { __typename: "IndividualParticipant", id: String(10 + index), participant, metadata: null },
-      })),
-    },
-  } as unknown as GameDetailFragment;
-}
-
-function homeAwayGame(): GameDetailFragment {
+function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return {
     id: "1",
     sportType: SportType.BASKETBALL,
     gameStatus: GameStatus.COMPLETE,
-    viewerGameRole: null,
-    viewerCan: gameViewerCan({ enterStats: true }),
+    viewerCan: WATCHER,
     participants: {
       edges: [
-        { node: { __typename: "TeamInstance", id: "10", name: "Home", roster: [user("1", "Alice"), hidden] } },
-        { node: { __typename: "TeamInstance", id: "11", name: "Away", roster: [user("2", "Bob")] } },
+        { node: { __typename: "TeamInstance", id: "10", name: "Home", roster: [alice, hidden] } },
+        { node: { __typename: "TeamInstance", id: "11", name: "Away", roster: [bob] } },
       ],
     },
-  } as unknown as GameDetailFragment;
+    ...overrides,
+  } as GameDetailFragment;
 }
+
+function singlesGame(
+  sides: GameParticipant_IndividualParticipant_Fragment["participant"][],
+  overrides: Partial<GameDetailFragment> = {},
+) {
+  return teamGame({
+    sportType: SportType.TENNIS,
+    participants: {
+      edges: sides.map((participant, index) => ({
+        node: {
+          __typename: "IndividualParticipant",
+          id: String(10 + index),
+          participant,
+          metadata: null,
+        },
+      })),
+    },
+    ...overrides,
+  });
+}
+
+function renderStats(game: GameDetailFragment, stats: GameStatsSnapshot) {
+  const view = renderWithMessages(<GameStats game={game} stats={stats} />);
+  return {
+    container: view.container,
+    update: (nextGame: GameDetailFragment, nextStats: GameStatsSnapshot = stats) =>
+      view.rerender(<GameStats game={nextGame} stats={nextStats} />),
+  };
+}
+
+function statsSection() {
+  return screen.queryByRole("region", { name: "Stats" });
+}
+
+function headings(): string[] {
+  return screen
+    .queryAllByRole("heading")
+    .map((heading) => `${heading.tagName} ${heading.textContent}`);
+}
+
+function trigger(name: RegExp) {
+  return screen.getByRole("button", { name });
+}
+
+function openAll() {
+  for (const button of screen.getAllByRole("button", { expanded: false })) fireEvent.click(button);
+}
+
+function tables(): string[] {
+  openAll();
+  return screen.getAllByText(/^[A-Z_]+ .*:/).map((table) => table.textContent);
+}
+
+beforeEach(() => {
+  refresh.mockClear();
+});
+
+describe("when the stats section shows", () => {
+  it.each(Object.values(GameStatus))("shows it for a %s game that has stats", (gameStatus) => {
+    renderStats(teamGame({ gameStatus }), { BASKETBALL: [rowOf(alice)] });
+
+    expect(statsSection()).toBeInTheDocument();
+    expect(tables()).toEqual(["BASKETBALL Home: Alice", "BASKETBALL Away: "]);
+  });
+
+  it.each(Object.values(GameStatus))(
+    "shows nothing for a %s game without stats to someone who may not enter any",
+    (gameStatus) => {
+      const { container } = renderStats(teamGame({ gameStatus }), { BASKETBALL: [] });
+
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
+
+  it.each([
+    ["anyone's stats", STAFF],
+    ["their own stats", SELF_REPORTER],
+  ])("shows it without stats to someone who may enter %s", (_what, viewerCan) => {
+    renderStats(teamGame({ viewerCan }), { BASKETBALL: [] });
+
+    expect(statsSection()).toBeInTheDocument();
+    expect(trigger(/^Home/)).toBeInTheDocument();
+  });
+
+  it("shows nothing when the only stats belong to someone who is no longer in the game", () => {
+    renderStats(teamGame(), { BASKETBALL: [rowOf(carol)] });
+
+    expect(statsSection()).toBeNull();
+  });
+
+  it("says there are no stats yet when a game has no players to enter them for", () => {
+    renderStats(teamGame({ viewerCan: STAFF, participants: { edges: [] } }), { BASKETBALL: [] });
+
+    expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows nothing for a sport the app does not know, whoever looks", () => {
+    renderStats(teamGame({ ...unknownSport, viewerCan: STAFF }), {});
+
+    expect(statsSection()).toBeNull();
+    expect(headings()).toEqual([]);
+  });
+});
+
+describe("the groups of players", () => {
+  it("puts each row under its team and leaves out players on no roster", () => {
+    renderStats(teamGame(), { BASKETBALL: [rowOf(alice), rowOf(bob), rowOf(carol)] });
+
+    expect(tables()).toEqual(["BASKETBALL Home: Alice", "BASKETBALL Away: Bob"]);
+  });
+
+  it("counts hidden members, as the team card does", () => {
+    renderStats(teamGame(), { BASKETBALL: [rowOf(alice)] });
+
+    expect(trigger(/^Home/)).toHaveTextContent("2 members");
+    expect(trigger(/^Away/)).toHaveTextContent("1 member");
+  });
+
+  it("puts the sides of a singles game together, former and hidden players included", () => {
+    renderStats(singlesGame([alice, hidden, null]), { TENNIS: [rowOf(alice), rowOf(carol)] });
+
+    expect(trigger(/^Players/)).toHaveTextContent("2 members");
+    expect(tables()).toEqual(["TENNIS Players: Alice"]);
+  });
+
+  it("does not count a guest in a singles game or give them a row", () => {
+    renderStats(singlesGame([alice, guest]), { TENNIS: [rowOf(alice)] });
+
+    expect(trigger(/^Players/)).toHaveTextContent("1 member");
+    expect(tables()).toEqual(["TENNIS Players: Alice"]);
+  });
+
+  it.each([
+    ["hidden", hidden],
+    ["guests", guest],
+  ])("has no group for a singles game whose sides are all %s", (_who, side) => {
+    renderStats(singlesGame([side, side], { viewerCan: STAFF }), { TENNIS: [] });
+
+    expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows nothing for a singles game between guests to someone who may not enter stats", () => {
+    renderStats(singlesGame([guest, guest]), { TENNIS: [] });
+
+    expect(statsSection()).toBeNull();
+  });
+});
+
+describe("the sections of baseball and football", () => {
+  const SECTIONS = [
+    [SportType.BASEBALL, "BASEBALL_PITCHING", ["Batting", "Pitching", "Fielding"], "Pitching"],
+    [
+      SportType.FOOTBALL,
+      "FOOTBALL_DEFENSIVE",
+      ["Offense", "Defense", "Special Teams"],
+      "Defense",
+    ],
+  ] as const;
+
+  it.each(SECTIONS)(
+    "shows someone watching a %s game only those with stats",
+    (sportType, category, _all, name) => {
+      renderStats(teamGame({ sportType }), { [category]: [rowOf(alice)] });
+
+      expect(headings()).toEqual([
+        "H2 Stats",
+        `H3 ${name}`,
+        "H4 Home2 members",
+        "H4 Away1 member",
+      ]);
+      expect(tables()).toEqual([`${category} Home: Alice`, `${category} Away: `]);
+    },
+  );
+
+  it.each(
+    SECTIONS.flatMap(([sportType, _category, all]) => [
+      { sportType, all, who: "anyone's", viewerCan: STAFF },
+      { sportType, all, who: "their own", viewerCan: SELF_REPORTER },
+    ]),
+  )(
+    "shows all of a $sportType game, in order, to someone who may enter $who stats",
+    ({ sportType, all, viewerCan }) => {
+      renderStats(teamGame({ sportType, viewerCan }), {});
+
+      expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(all);
+    },
+  );
+});
+
+describe("headings", () => {
+  it.each([
+    [SportType.BASKETBALL, "BASKETBALL"],
+    [SportType.PICKLEBALL, "PICKLEBALL"],
+    [SportType.TENNIS, "TENNIS"],
+    [SportType.VOLLEYBALL, "VOLLEYBALL"],
+  ] as const)("puts the teams of a %s game right under Stats", (sportType, category) => {
+    renderStats(teamGame({ sportType }), { [category]: [rowOf(alice)] });
+
+    expect(headings()).toEqual(["H2 Stats", "H3 Home2 members", "H3 Away1 member"]);
+    expect(tables()[0]).toBe(`${category} Home: Alice`);
+  });
+
+  it("keeps each team's button inside its heading and ties it to what it opens", () => {
+    renderStats(teamGame({ viewerCan: STAFF }), { BASKETBALL: [rowOf(alice)] });
+
+    const button = within(screen.getByRole("heading", { name: /^Home/ })).getByRole("button");
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(button.getAttribute("aria-controls")!);
+    expect(panel).toHaveTextContent("BASKETBALL Home: Alice");
+  });
+});
+
+describe("whether a team's stats are open", () => {
+  const stats: GameStatsSnapshot = { BASKETBALL: [rowOf(alice)] };
+
+  it.each([
+    [true, "someone who may enter stats", GameStatus.SCHEDULED, STAFF],
+    [true, "someone who may enter stats", GameStatus.IN_PROGRESS, STAFF],
+    [true, "someone who may enter stats", GameStatus.COMPLETE, STAFF],
+    [false, "someone who may enter stats", GameStatus.FINALIZED, STAFF],
+    [false, "someone who may enter only their own", GameStatus.IN_PROGRESS, SELF_REPORTER],
+    [false, "someone watching", GameStatus.IN_PROGRESS, WATCHER],
+  ])("starts as %s for %s in a %s game", (open, _who, gameStatus, viewerCan) => {
+    renderStats(teamGame({ gameStatus, viewerCan }), stats);
+
+    expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", String(open));
+    expect(trigger(/^Away/)).toHaveAttribute("aria-expanded", String(open));
+  });
+
+  it("opens when the right to enter stats arrives during the visit", () => {
+    const { update } = renderStats(teamGame({ gameStatus: GameStatus.SCHEDULED }), stats);
+
+    update(teamGame({ gameStatus: GameStatus.IN_PROGRESS, viewerCan: STAFF }));
+
+    expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("leaves closed what the person closed before the right arrived", () => {
+    const { update } = renderStats(teamGame({ gameStatus: GameStatus.SCHEDULED }), stats);
+    fireEvent.click(trigger(/^Home/));
+    fireEvent.click(trigger(/^Home/));
+
+    update(teamGame({ gameStatus: GameStatus.IN_PROGRESS, viewerCan: STAFF }));
+
+    expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "false");
+    expect(trigger(/^Away/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("leaves closed what the person closed when the right goes and comes back", () => {
+    const { update } = renderStats(teamGame({ viewerCan: STAFF }), stats);
+    fireEvent.click(trigger(/^Home/));
+
+    update(teamGame());
+    update(teamGame({ viewerCan: STAFF }));
+
+    expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("does not close anything when the result becomes final", () => {
+    const { update } = renderStats(teamGame({ viewerCan: STAFF }), stats);
+
+    update(teamGame({ gameStatus: GameStatus.FINALIZED, viewerCan: STAFF }));
+
+    expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("remembers the person's choice across a failed and repeated read", () => {
+    const { update } = renderStats(teamGame({ viewerCan: STAFF }), stats);
+    fireEvent.click(trigger(/^Home/));
+
+    update(teamGame({ viewerCan: STAFF }), { BASKETBALL: null });
+    update(teamGame({ viewerCan: STAFF }), stats);
+
+    expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+describe("stats that failed to load", () => {
+  it("says so and loads the page again on request", () => {
+    renderStats(teamGame(), { BASKETBALL: null });
+
+    expect(headings()).toEqual(["H2 Stats"]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the sections that loaded beside the one that failed", () => {
+    renderStats(teamGame({ sportType: SportType.BASEBALL }), {
+      BASEBALL_BATTING: [rowOf(alice)],
+      BASEBALL_PITCHING: null,
+      BASEBALL_FIELDING: [],
+    });
+
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Batting",
+      "Pitching",
+    ]);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("stays for the rest of the visit when a retry finds no stats", () => {
+    const { update } = renderStats(teamGame(), { BASKETBALL: null });
+
+    update(teamGame(), { BASKETBALL: [] });
+    update(teamGame({ gameStatus: GameStatus.FINALIZED }), { BASKETBALL: [] });
+
+    expect(headings()).toEqual(["H2 Stats"]);
+    expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the tables", [rowOf(alice)]],
+    ["nothing at all", []],
+  ])("moves focus to the named stats section when a retry brings %s", (_what, rows) => {
+    const { update } = renderStats(teamGame({ sportType: SportType.BASEBALL }), {
+      BASEBALL_BATTING: null,
+    });
+    screen.getByRole("button", { name: "Try again" }).focus();
+
+    update(teamGame({ sportType: SportType.BASEBALL }), { BASEBALL_BATTING: rows });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(statsSection()).toHaveFocus();
+  });
+});

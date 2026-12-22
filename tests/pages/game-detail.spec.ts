@@ -14,6 +14,8 @@ import {
   answerVisitedGamePage,
 } from "../fixtures/game-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
+import { mockLivestreamMedia } from "../fixtures/mock-data/game-media";
+import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   mockGameViewerCan,
   mockIndividual,
@@ -125,11 +127,11 @@ test.describe("Game Detail Page", () => {
         }),
       ]),
     };
-    answerGamePage(next, game, { basketballStats: null });
+    answerGamePage(next, game, { BASKETBALL: null });
     await authenticatedPage.goto("/en/game/game-1");
 
     const main = authenticatedPage.getByRole("main");
-    const stats = main.getByRole("group", { name: "Stats", exact: true });
+    const stats = main.getByRole("region", { name: "Stats", exact: true });
     await expect(main.getByText("Final", { exact: true })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveText("Something went wrong");
 
@@ -139,6 +141,121 @@ test.describe("Game Detail Page", () => {
     await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveCount(0);
     await expect(stats).toBeFocused();
+  });
+
+  test("authenticated: a retry that finds no stats says so where the keyboard is", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const game: Partial<MockGame> = {
+      gameStatus: "COMPLETE",
+      participants: scoredTeams,
+      viewerCan: mockGameViewerCan(),
+    };
+    answerGamePage(next, game, { BASKETBALL: null });
+    await authenticatedPage.goto("/en/game/game-1");
+    const main = authenticatedPage.getByRole("main");
+    const retry = main.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+
+    answerGamePage(next, game);
+    await retry.click();
+
+    await expect(retry).toHaveCount(0);
+    const stats = main.getByRole("region", { name: "Stats", exact: true });
+    await expect(stats).toBeFocused();
+    await expect(stats.getByText("No stats yet")).toBeVisible();
+  });
+
+  test("authenticated: the page's headings never skip a level", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const alice = mockUserRef("user-alice", "Alice Example");
+    answerGamePage(next, {
+      sportType: "BASEBALL",
+      gameStatus: "COMPLETE",
+      participants: buildConnection([mockTeam({ id: "p1", name: "Team A", roster: [alice] })]),
+      media: buildConnection([mockLivestreamMedia({ title: "Live Game Stream" })]),
+    });
+    await authenticatedPage.route("https://www.youtube-nocookie.com/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "" }),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    await expect(authenticatedPage.getByRole("heading", { name: "Fielding" })).toBeVisible();
+
+    const headings = await authenticatedPage
+      .getByRole("heading")
+      .evaluateAll((all) =>
+        all.map((heading) => ({
+          level: Number(heading.tagName.slice(1)),
+          text: heading.textContent,
+        })),
+      );
+
+    expect(headings).toEqual(
+      expect.arrayContaining([
+        { level: 2, text: "Participants" },
+        { level: 2, text: "Photos & Videos" },
+        { level: 3, text: "Live Game Stream" },
+        { level: 2, text: "Stats" },
+        { level: 3, text: "Batting" },
+      ]),
+    );
+    const skipped = headings.filter(
+      ({ level }, index) => level > (headings[index - 1]?.level ?? 0) + 1,
+    );
+    expect(skipped).toEqual([]);
+  });
+
+  for (const gameStatus of ["SCHEDULED", "CANCELLED"] as const) {
+    test(`authenticated: a ${gameStatus} game with stats shows them to someone watching`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const alice = mockUserRef("user-alice", "Alice Example");
+      answerGamePage(
+        next,
+        {
+          gameStatus,
+          participants: buildConnection([
+            mockTeam({ id: "p1", name: "Team A", roster: [alice] }),
+            mockTeam({ id: "p2", name: "Team B" }),
+          ]),
+          viewerCan: mockGameViewerCan(),
+        },
+        { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 12 })] },
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+
+      const stats = authenticatedPage.getByRole("region", { name: "Stats", exact: true });
+      const team = stats.getByRole("button", { name: /Team A/ });
+      await expect(team).toHaveAttribute("aria-expanded", "false");
+      await team.click();
+      await expect(stats.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
+    });
+  }
+
+  test("authenticated: stats that take more than one page all show", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const players = Array.from({ length: 101 }, (_, i) =>
+      mockUserRef(`user-${i + 1}`, `Player ${i + 1}`),
+    );
+    answerGamePage(
+      next,
+      {
+        gameStatus: "COMPLETE",
+        participants: buildConnection([mockTeam({ roster: players })]),
+      },
+      { BASKETBALL: players.map((user) => mockBasketballStatsRow({ id: user.id, user })) },
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+
+    const table = authenticatedPage.getByRole("main").getByRole("table");
+    await expect(table.getByRole("rowheader")).toHaveCount(101);
+    await expect(table.getByRole("rowheader", { name: "Player 101" })).toBeVisible();
   });
 
   test("authenticated: a status and visibility the app does not know show no message key", async ({
@@ -369,6 +486,29 @@ test.describe("Game Detail Page", () => {
     await expect(
       unauthenticatedPage.getByRole("button", { name: "Start Game" }),
     ).toHaveCount(0);
+  });
+
+  test("unauthenticated: a public game shows the stats of its players", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    const alice = mockUserRef("user-alice", "Alice Example");
+    answerVisitedGamePage(
+      next,
+      {
+        gameStatus: "COMPLETE",
+        viewerGameRole: null,
+        viewerCan: mockGameViewerCan(),
+        participants: buildConnection([mockTeam({ roster: [alice] })]),
+      },
+      { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 23 })] },
+    );
+    await unauthenticatedPage.goto("/en/game/game-1");
+
+    const main = unauthenticatedPage.getByRole("main");
+    await main.getByRole("button", { name: /Team A/ }).click();
+    const row = main.getByRole("row", { name: /Alice Example/ });
+    await expect(row.getByRole("cell", { name: "23", exact: true })).toBeVisible();
   });
 
   test("authenticated: PUBLIC team game non-manager sees no Add Team", async ({

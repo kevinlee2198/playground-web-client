@@ -1,22 +1,47 @@
-import type { StatsDefinition } from "@/lib/stats/definition";
+import { pairRules, type StatsDefinition } from "@/lib/stats/definition";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 
 export const basketballStatsDefinition: StatsDefinition<BasketballStatsRowFragment> = {
+  category: "BASKETBALL",
   namespace: "game.stats.basketball",
   defaultSort: "points",
   columns: [
     { kind: "field", key: "points", highlight: true },
     { kind: "field", key: "assists", highlight: true },
     { kind: "field", key: "totalRebounds", highlight: true },
+    { kind: "field", key: "offensiveRebounds" },
+    { kind: "field", key: "defensiveRebounds" },
     { kind: "field", key: "steals", highlight: true },
     { kind: "field", key: "blocks", highlight: true },
     { kind: "field", key: "turnovers" },
     { kind: "field", key: "personalFouls" },
     { kind: "madeAttempted", label: "fieldGoals", made: "fieldGoalsMade", attempted: "fieldGoalsAttempted" },
     { kind: "field", key: "fieldGoalPercentage", format: { style: "percent" } },
+    { kind: "madeAttempted", label: "twoPointers", made: "twoPointersMade", attempted: "twoPointersAttempted" },
+    { kind: "field", key: "twoPointerPercentage", format: { style: "percent" } },
     { kind: "madeAttempted", label: "threePointers", made: "threePointersMade", attempted: "threePointersAttempted" },
     { kind: "field", key: "threePointerPercentage", format: { style: "percent" } },
     { kind: "madeAttempted", label: "freeThrows", made: "freeThrowsMade", attempted: "freeThrowsAttempted" },
     { kind: "field", key: "freeThrowPercentage", format: { style: "percent" } },
   ],
+  inputs: {
+    assists: "count",
+    offensiveRebounds: "count",
+    defensiveRebounds: "count",
+    steals: "count",
+    blocks: "count",
+    turnovers: "count",
+    personalFouls: "count",
+    twoPointersMade: "count",
+    twoPointersAttempted: "count",
+    threePointersMade: "count",
+    threePointersAttempted: "count",
+    freeThrowsMade: "count",
+    freeThrowsAttempted: "count",
+  },
+  rules: pairRules(
+    ["twoPointersMade", "twoPointersAttempted"],
+    ["threePointersMade", "threePointersAttempted"],
+    ["freeThrowsMade", "freeThrowsAttempted"],
+  ),
 };

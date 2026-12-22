@@ -5,51 +5,57 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { TypographyH3, TypographyH4, TypographyMuted } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 interface CollapsibleStatsProps {
+  headingLevel: 3 | 4;
   teamName: string;
   memberCount: number;
-  defaultOpen: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }
 
 export function CollapsibleStats({
+  headingLevel,
   teamName,
   memberCount,
-  defaultOpen,
+  open,
+  onOpenChange,
   children,
 }: CollapsibleStatsProps) {
   const t = useTranslations("game.stats");
+  const TeamHeading = headingLevel === 3 ? TypographyH3 : TypographyH4;
 
   return (
-    <Collapsible defaultOpen={defaultOpen}>
-      <CollapsibleTrigger
-        className={cn(
-          "group flex w-full items-center justify-between rounded-lg px-4 py-3",
-          "bg-card shadow-card hover:bg-muted/50 transition-colors",
-          "min-h-11 cursor-pointer",
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-base font-semibold tracking-tight font-heading">
-            {teamName}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            {t("memberCount", { count: memberCount })}
-          </span>
-        </div>
-        <ChevronDown
+    <Collapsible open={open} onOpenChange={onOpenChange}>
+      <TeamHeading className="text-base">
+        <CollapsibleTrigger
           className={cn(
-            "size-5 shrink-0 text-muted-foreground",
-            "transition-transform duration-200",
-            "group-data-[panel-open]:rotate-180",
+            "group flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left",
+            "bg-card shadow-card hover:bg-muted/50 transition-colors",
+            "min-h-11 cursor-pointer",
           )}
-        />
-      </CollapsibleTrigger>
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="min-w-0 wrap-break-word">{teamName}</span>
+            <TypographyMuted as="span" className="shrink-0 font-sans font-normal tracking-normal">
+              {t("memberCount", { count: memberCount })}
+            </TypographyMuted>
+          </span>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-muted-foreground",
+              "transition-transform duration-200 motion-reduce:transition-none",
+              "group-data-[panel-open]:rotate-180",
+            )}
+          />
+        </CollapsibleTrigger>
+      </TeamHeading>
       <CollapsibleContent className="pt-2">{children}</CollapsibleContent>
     </Collapsible>
   );
