@@ -74,7 +74,6 @@
   --animate-breathe: breathe 2000ms ease-in-out infinite;
   --animate-wash-pulse: wash-pulse 4000ms ease-in-out infinite;
   --animate-shimmer: shimmer 1.5s linear infinite;
-  --animate-score-pop: score-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
   --animate-score-bg-pulse: score-bg-pulse 600ms cubic-bezier(0.25, 0.1, 0.25, 1) both;
 }
 
@@ -231,13 +230,6 @@
 @keyframes wash-pulse {
   0%, 100% { opacity: 0; }
   50% { opacity: 0.9; }
-}
-
-@keyframes score-pop {
-  0%   { transform: scale(1);    opacity: 1; }
-  30%  { transform: scale(1.05); opacity: 0.8; }
-  60%  { transform: scale(1.05); opacity: 1; }
-  100% { transform: scale(1);    opacity: 1; }
 }
 
 @keyframes score-bg-pulse {
