@@ -1,14 +1,14 @@
 "use client";
 
+import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 
 const ANIMATION_DURATION = 600;
 
 function useScoreAnimation(
-  value: unknown,
+  value: number | null,
   blockRef: React.RefObject<HTMLDivElement | null>,
-  numberRef: React.RefObject<HTMLParagraphElement | null>,
 ): void {
   const isFirstRender = useRef(true);
 
@@ -21,25 +21,21 @@ function useScoreAnimation(
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const block = blockRef.current;
-    const number = numberRef.current;
-    if (!block || !number) return;
+    if (!block) return;
 
     block.classList.remove("animate-score-bg-pulse");
-    number.classList.remove("animate-score-pop");
 
     // Force a reflow so the browser registers the removal before re-adding
     void block.offsetWidth;
 
     block.classList.add("animate-score-bg-pulse");
-    number.classList.add("animate-score-pop");
 
     const timer = window.setTimeout(() => {
       block.classList.remove("animate-score-bg-pulse");
-      number.classList.remove("animate-score-pop");
     }, ANIMATION_DURATION);
 
     return () => window.clearTimeout(timer);
-  }, [value, blockRef, numberRef]);
+  }, [value, blockRef]);
 }
 
 interface AnimatedScoreProps {
@@ -50,21 +46,22 @@ interface AnimatedScoreProps {
 
 export function AnimatedScore({ value, winning, scoreClass }: AnimatedScoreProps) {
   const blockRef = useRef<HTMLDivElement>(null);
-  const numberRef = useRef<HTMLParagraphElement>(null);
 
-  useScoreAnimation(value, blockRef, numberRef);
+  useScoreAnimation(value, blockRef);
 
   return (
     <div ref={blockRef} className="rounded-lg px-2 py-1">
       <p
-        ref={numberRef}
         className={cn(
-          "font-bold font-heading tabular-nums",
+          "font-bold font-heading",
           scoreClass,
           winning ? "text-primary" : undefined,
         )}
       >
-        {value !== null ? value : "-"}
+        <RollingScore
+          value={value}
+          className="inline-block min-w-[2ch] text-center tabular-nums"
+        />
       </p>
     </div>
   );

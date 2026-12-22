@@ -1,6 +1,7 @@
 import { AnimatedScore } from "@/components/game/score/animated-score";
 import { ParticipantName } from "@/components/game/score/participant-name";
 import { getParticipantName } from "@/components/game/score/participant-utils";
+import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import type {
   GameParticipant,
@@ -10,21 +11,38 @@ import type {
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-function formatSetScore(
+interface SetScore {
+  gamesA: number;
+  gamesB: number;
+  tiebreakA: number | null;
+  tiebreakB: number | null;
+}
+
+function toSetScore(
   sideASet: TennisSetScore,
-  sideBSet: TennisSetScore,
-): string {
+  sideBSet: TennisSetScore | undefined,
+): SetScore {
   const a = sideASet.gamesWon;
+  if (!sideBSet) return { gamesA: a, gamesB: 0, tiebreakA: null, tiebreakB: null };
+
   const b = sideBSet.gamesWon;
+  return {
+    gamesA: a,
+    gamesB: b,
+    tiebreakA: b === 7 && a === 6 ? sideASet.tiebreakPoints : null,
+    tiebreakB: a === 7 && b === 6 ? sideBSet.tiebreakPoints : null,
+  };
+}
 
-  if (a === 7 && b === 6 && sideBSet.tiebreakPoints !== null) {
-    return `${a}-${b}(${sideBSet.tiebreakPoints})`;
-  }
-  if (b === 7 && a === 6 && sideASet.tiebreakPoints !== null) {
-    return `${a}(${sideASet.tiebreakPoints})-${b}`;
-  }
-
-  return `${a}-${b}`;
+function Tiebreak({ points }: { points: number | null }) {
+  if (points === null) return null;
+  return (
+    <>
+      {"("}
+      <RollingScore value={points} />
+      {")"}
+    </>
+  );
 }
 
 function getTennisMeta(
@@ -57,10 +75,7 @@ export function TennisScore({ participantA, participantB, statusPill, size = "sm
 
   const setScores =
     tennisA && tennisB && tennisA.sets.length > 0
-      ? tennisA.sets.map((setA, i) => {
-          const setB = tennisB.sets[i];
-          return setB ? formatSetScore(setA, setB) : `${setA.gamesWon}-0`;
-        })
+      ? tennisA.sets.map((setA, i) => toSetScore(setA, tennisB.sets[i]))
       : null;
 
   const scoreClass = size === "lg" ? "text-5xl sm:text-6xl" : "text-3xl";
@@ -102,7 +117,11 @@ export function TennisScore({ participantA, participantB, statusPill, size = "sm
                 pillClass,
               )}
             >
-              {score}
+              <RollingScore value={score.gamesA} />
+              <Tiebreak points={score.tiebreakA} />
+              {"-"}
+              <RollingScore value={score.gamesB} />
+              <Tiebreak points={score.tiebreakB} />
             </span>
           ))}
         </div>

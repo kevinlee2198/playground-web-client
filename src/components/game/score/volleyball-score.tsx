@@ -1,6 +1,7 @@
 import { AnimatedScore } from "@/components/game/score/animated-score";
 import { ParticipantName } from "@/components/game/score/participant-name";
 import { getParticipantName } from "@/components/game/score/participant-utils";
+import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import type {
   GameParticipant,
@@ -47,7 +48,7 @@ export function VolleyballScore({
     metaA && metaB && metaA.sets.length > 0
       ? metaA.sets.map((setA, i) => {
           const setB = metaB.sets[i];
-          return `${setA.pointsScored}-${setB ? setB.pointsScored : 0}`;
+          return { a: setA.pointsScored, b: setB ? setB.pointsScored : 0 };
         })
       : null;
 
@@ -99,7 +100,9 @@ export function VolleyballScore({
                 pillClass,
               )}
             >
-              {score}
+              <RollingScore value={score.a} />
+              {"-"}
+              <RollingScore value={score.b} />
             </span>
           ))}
         </div>
