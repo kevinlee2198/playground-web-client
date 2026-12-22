@@ -1,44 +1,34 @@
+import {
+  BasketballFormat,
+  type ChatRoomRole,
+  FootballFormat,
+  GameStatus,
+  MediaSource,
+  PickleballFormat,
+  SportType,
+  TennisFormat,
+  VolleyballFormat,
+} from "@/graphql/enums.generated";
+
 export enum FormMode {
   VIEW = "VIEW",
   CREATE = "CREATE",
   EDIT = "EDIT",
 }
 
-export enum MeasurementUnit {
-  METRIC = "METRIC",
-  IMPERIAL = "IMPERIAL",
-}
-
-export enum EmailDigestFrequency {
-  DAILY = "DAILY",
-  WEEKLY = "WEEKLY",
-  NEVER = "NEVER",
-}
-
-export enum ProfileVisibility {
-  PUBLIC = "PUBLIC",
-  PRIVATE = "PRIVATE",
-}
-
-export enum SortDirection {
-  ASC = "ASC",
-  DESC = "DESC",
-}
-
-export enum GameStatus {
-  SCHEDULED = "SCHEDULED",
-  IN_PROGRESS = "IN_PROGRESS",
-  COMPLETE = "COMPLETE",
-  FINALIZED = "FINALIZED",
-  CANCELLED = "CANCELLED",
-  FORFEITED = "FORFEITED",
+function isValueOf<T extends string>(
+  values: Record<string, T>,
+  value: unknown,
+): value is T {
+  return Object.values<unknown>(values).includes(value);
 }
 
 export function isGameStatus(value: unknown): value is GameStatus {
-  return (
-    typeof value === "string" &&
-    Object.values(GameStatus).includes(value as GameStatus)
-  );
+  return isValueOf(GameStatus, value);
+}
+
+export function isKnownSport(value: unknown): value is SportType {
+  return isValueOf(SportType, value);
 }
 
 export enum ParticipationType {
@@ -46,15 +36,19 @@ export enum ParticipationType {
   INDIVIDUAL = "INDIVIDUAL",
 }
 
-export enum SportFormat {
-  FIVE_ON_FIVE = "FIVE_ON_FIVE",
-  THREE_ON_THREE = "THREE_ON_THREE",
-  FLAG_FOOTBALL = "FLAG_FOOTBALL",
-  AMERICAN_FOOTBALL = "AMERICAN_FOOTBALL",
-  SINGLES = "SINGLES",
-  DOUBLES = "DOUBLES",
-  INDOOR = "INDOOR",
-  BEACH = "BEACH",
+export const SportFormat = {
+  ...BasketballFormat,
+  ...FootballFormat,
+  ...TennisFormat,
+  ...PickleballFormat,
+  ...VolleyballFormat,
+} as const;
+export type SportFormat = (typeof SportFormat)[keyof typeof SportFormat];
+
+interface SportFormatSettings {
+  participation: ParticipationType;
+  maxTeamSize?: number;
+  maxParticipants: number;
 }
 
 /**
@@ -98,20 +92,17 @@ export const SportFormatConfig = {
     maxTeamSize: 2,
     maxParticipants: 2,
   },
-} as const;
+} as const satisfies Record<SportFormat, SportFormatSettings>;
 
-export enum SportType {
-  BASEBALL = "BASEBALL",
-  BASKETBALL = "BASKETBALL",
-  FOOTBALL = "FOOTBALL",
-  TENNIS = "TENNIS",
-  PICKLEBALL = "PICKLEBALL",
-  VOLLEYBALL = "VOLLEYBALL",
-}
-
-export enum PickleballScoringType {
-  SIDE_OUT = "SIDE_OUT",
-  RALLY = "RALLY",
+interface SportTypeSettings {
+  formats: readonly SportFormat[];
+  icon: string;
+  participation?: ParticipationType;
+  maxTeamSize?: number;
+  maxParticipants?: number;
+  bgClass: string;
+  fgClass: string;
+  washClass: string;
 }
 
 export const SportTypeConfig = {
@@ -126,43 +117,47 @@ export const SportTypeConfig = {
     washClass: "bg-linear-150 from-sport-baseball from-0% to-card to-58%",
   },
   BASKETBALL: {
-    formats: [SportFormat.FIVE_ON_FIVE, SportFormat.THREE_ON_THREE],
+    formats: Object.values(BasketballFormat),
     icon: "/sports/basketball.svg",
     bgClass: "bg-sport-basketball",
     fgClass: "text-sport-basketball-foreground",
     washClass: "bg-linear-150 from-sport-basketball from-0% to-card to-58%",
   },
   FOOTBALL: {
-    formats: [SportFormat.FLAG_FOOTBALL, SportFormat.AMERICAN_FOOTBALL],
+    formats: Object.values(FootballFormat),
     icon: "/sports/football.svg",
     bgClass: "bg-sport-football",
     fgClass: "text-sport-football-foreground",
     washClass: "bg-linear-150 from-sport-football from-0% to-card to-58%",
   },
   TENNIS: {
-    formats: [SportFormat.SINGLES, SportFormat.DOUBLES],
+    formats: Object.values(TennisFormat),
     icon: "/sports/tennis.svg",
     bgClass: "bg-sport-tennis",
     fgClass: "text-sport-tennis-foreground",
     washClass: "bg-linear-150 from-sport-tennis from-0% to-card to-58%",
   },
   PICKLEBALL: {
-    formats: [SportFormat.SINGLES, SportFormat.DOUBLES],
+    formats: Object.values(PickleballFormat),
     icon: "/sports/pickleball.svg",
     bgClass: "bg-sport-pickleball",
     fgClass: "text-sport-pickleball-foreground",
     washClass: "bg-linear-150 from-sport-pickleball from-0% to-card to-58%",
   },
   VOLLEYBALL: {
-    formats: [SportFormat.INDOOR, SportFormat.BEACH],
+    formats: Object.values(VolleyballFormat),
     icon: "/sports/volleyball.svg",
     bgClass: "bg-sport-volleyball",
     fgClass: "text-sport-volleyball-foreground",
     washClass: "bg-linear-150 from-sport-volleyball from-0% to-card to-58%",
   },
-} as const;
+} as const satisfies Record<SportType, SportTypeSettings>;
 
-export function getFormats(sport: SportType) {
+function knownSportSettings(sport: SportType): SportTypeSettings | null {
+  return isKnownSport(sport) ? SportTypeConfig[sport] : null;
+}
+
+export function getFormats(sport: SportType): readonly SportFormat[] {
   return SportTypeConfig[sport].formats;
 }
 
@@ -171,15 +166,15 @@ export function getSportIconPath(sport: SportType) {
 }
 
 export function getSportBgClass(sport: SportType): string {
-  return SportTypeConfig[sport].bgClass;
+  return knownSportSettings(sport)?.bgClass ?? "bg-card";
 }
 
 export function getSportFgClass(sport: SportType): string {
-  return SportTypeConfig[sport].fgClass;
+  return knownSportSettings(sport)?.fgClass ?? "text-foreground";
 }
 
 export function getSportWashClass(sport: SportType): string {
-  return SportTypeConfig[sport].washClass;
+  return knownSportSettings(sport)?.washClass ?? "bg-card";
 }
 
 export function getParticipationType(sportFormat: SportFormat) {
@@ -195,53 +190,13 @@ export function getMaxParticipants(sportFormat: SportFormat): number {
   return SportFormatConfig[sportFormat].maxParticipants;
 }
 
-export enum GameSortField {
-  START_DATE = "START_DATE",
-  GAME_STATUS = "GAME_STATUS",
-  DISTANCE = "DISTANCE",
-}
-
-export enum GameRole {
-  OWNER = "OWNER",
-  EDITOR = "EDITOR",
-}
-
-export enum GameVisibility {
-  PUBLIC = "PUBLIC",
-  PROTECTED = "PROTECTED",
-  PRIVATE = "PRIVATE",
-}
-
-export enum GameOrigin {
-  PLANNED = "PLANNED",
-  LOGGED = "LOGGED",
-}
-
-export enum StatEntryMode {
-  OPEN = "OPEN",
-  SELF_REPORT = "SELF_REPORT",
-  MANAGER_ONLY = "MANAGER_ONLY",
-}
-
-export enum GameInvitationStatus {
-  PENDING = "PENDING",
-  ACCEPTED = "ACCEPTED",
-  CANCELLED = "CANCELLED",
-}
-
-export enum ChatRoomRole {
-  OWNER = "OWNER",
-  ADMIN = "ADMIN",
-  MEMBER = "MEMBER",
-}
-
 export const CHAT_MESSAGE_MAX_LENGTH = 5000;
 
 export const ChatRoomRoleBadgeVariant = {
   OWNER: "default",
   ADMIN: "secondary",
   MEMBER: "outline",
-} as const;
+} as const satisfies Record<ChatRoomRole, "default" | "secondary" | "outline">;
 
 export const GameStatusBadgeVariant = {
   SCHEDULED: "secondary",
@@ -254,6 +209,25 @@ export const GameStatusBadgeVariant = {
   GameStatus,
   "default" | "secondary" | "outline" | "destructive"
 >;
+
+const MediaSiteName = {
+  UPLOAD: null,
+  YOUTUBE: "YouTube",
+  TWITCH: "Twitch",
+  HUDL: "Hudl",
+  VIMEO: "Vimeo",
+  TIKTOK: "TikTok",
+  INSTAGRAM: "Instagram",
+  CUSTOM_URL: null,
+} as const satisfies Record<MediaSource, string | null>;
+
+export function getMediaSiteName(source: MediaSource): string | null {
+  return isValueOf(MediaSource, source) ? MediaSiteName[source] : null;
+}
+
+function knownFormat(value: string): SportFormat | null {
+  return isValueOf(SportFormat, value) ? value : null;
+}
 
 /**
  * Extract the SportFormat value from a GameMetadata union member.
@@ -270,18 +244,18 @@ export function getFormatFromMetadata(
     | { __typename: "VolleyballGameMetadata"; volleyballFormat: string },
 ): SportFormat | null {
   switch (metadata.__typename) {
-    case "BaseballGameMetadata":
-      return null;
     case "BasketballGameMetadata":
-      return metadata.basketballFormat as SportFormat;
+      return knownFormat(metadata.basketballFormat);
     case "TennisGameMetadata":
-      return metadata.tennisFormat as SportFormat;
+      return knownFormat(metadata.tennisFormat);
     case "FootballGameMetadata":
-      return metadata.footballFormat as SportFormat;
+      return knownFormat(metadata.footballFormat);
     case "PickleballGameMetadata":
-      return metadata.pickleballFormat as SportFormat;
+      return knownFormat(metadata.pickleballFormat);
     case "VolleyballGameMetadata":
-      return metadata.volleyballFormat as SportFormat;
+      return knownFormat(metadata.volleyballFormat);
+    default:
+      return null;
   }
 }
 
@@ -290,8 +264,7 @@ export function getSportParticipationType(
   format: SportFormat | null,
 ): ParticipationType {
   if (format != null) return SportFormatConfig[format].participation;
-  const config = SportTypeConfig[sportType];
-  return "participation" in config ? config.participation : ParticipationType.TEAM;
+  return knownSportSettings(sportType)?.participation ?? ParticipationType.TEAM;
 }
 
 export function getSportMaxParticipants(
@@ -299,6 +272,5 @@ export function getSportMaxParticipants(
   format: SportFormat | null,
 ): number {
   if (format != null) return SportFormatConfig[format].maxParticipants;
-  const config = SportTypeConfig[sportType];
-  return "maxParticipants" in config ? config.maxParticipants : 2;
+  return knownSportSettings(sportType)?.maxParticipants ?? 2;
 }

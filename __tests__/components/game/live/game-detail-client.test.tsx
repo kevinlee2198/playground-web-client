@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -20,11 +20,15 @@ vi.mock("@/components/game/game-participants", () => ({
   GameParticipants: () => null,
 }));
 vi.mock("@/components/game/invitation-action-card", () => ({
-  InvitationActionCard: () => null,
+  InvitationActionCard: ({ isTeamBased }: { isTeamBased: boolean | null }) => (
+    <p>{`team based: ${isTeamBased}`}</p>
+  ),
 }));
 
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
+import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { GameDetail, IndividualParticipantWho } from "@/lib/types/game";
+import { unknownSport } from "../../../helpers/unknown-sport";
 
 const alice: IndividualParticipantWho = {
   __typename: "User",
@@ -101,5 +105,25 @@ describe("GameDetailClient live announcements", () => {
     rerender(client(singlesGame(alice)));
 
     expect(announcement(container)).toBe("");
+  });
+});
+
+describe("GameDetailClient invitation", () => {
+  const viewerInvitation = {
+    id: "i1",
+    status: GameInvitationStatus.ACCEPTED,
+    inviter: null,
+  };
+
+  it("tells the invitation card that singles is not played in teams", () => {
+    render(client({ ...singlesGame(null), viewerInvitation }));
+
+    expect(screen.getByText("team based: false")).toBeInTheDocument();
+  });
+
+  it("does not claim to know how an unknown sport is played", () => {
+    render(client({ ...singlesGame(null), ...unknownSport, viewerInvitation }));
+
+    expect(screen.getByText("team based: null")).toBeInTheDocument();
   });
 });

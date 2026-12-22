@@ -20,11 +20,11 @@ import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
-import { GameInvitationStatus } from "@/lib/constants";
 import type {
   GameInvitation,
   GameInvitationBulkItemResult,
 } from "@/lib/types/game-invitation";
+import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
 import {

@@ -13,15 +13,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { TypographyH1, TypographyP } from "@/components/ui/typography";
+import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import { Link, redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
-import {
-  GameSortField,
-  GameStatus,
-  isGameStatus,
-  SortDirection,
-  SportType,
-} from "@/lib/constants";
+import { isGameStatus, isKnownSport } from "@/lib/constants";
 import {
   gameMetadataFragment,
   gameRecordingFields,
@@ -67,16 +62,8 @@ export default async function GamesPage({ searchParams }: PageProps) {
       ? queryParams.tab
       : "my";
 
-  const sportTypeParam =
-    typeof queryParams.sportType === "string"
-      ? queryParams.sportType
-      : undefined;
-
-  const isValidSportType = (type: string | undefined): type is SportType =>
-    type !== undefined && type in SportType;
-
-  const validSportType = isValidSportType(sportTypeParam)
-    ? sportTypeParam
+  const validSportType = isKnownSport(queryParams.sportType)
+    ? queryParams.sportType
     : undefined;
 
   const validGameStatus = isGameStatus(queryParams.gameStatus)

@@ -1,3 +1,5 @@
+import type { ProfileVisibility } from "@/graphql/enums.generated";
+
 export interface FollowRelationship {
   viewerFollowsUser: boolean;
   userFollowsViewer: boolean;
@@ -16,7 +18,7 @@ export function isMutualFollow(rel: FollowRelationship): boolean {
 
 export function canSeeFullProfile(
   profile: {
-    profileVisibility: "PUBLIC" | "PRIVATE";
+    profileVisibility: ProfileVisibility;
     viewerFollowsUser: boolean | null;
   },
   isOwnProfile: boolean,

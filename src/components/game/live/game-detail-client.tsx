@@ -11,6 +11,7 @@ import { isKnownGameEventType } from "@/lib/types/game-event";
 import { isUserRef, type GameDetail, type GameUser } from "@/lib/types/game";
 import {
   getSportParticipationType,
+  isKnownSport,
   getFormatFromMetadata,
   ParticipationType,
 } from "@/lib/constants";
@@ -196,9 +197,10 @@ export function GameDetailClient({
   const canContribute = state.game.viewerCan.addMedia;
 
   const sportFormat = getFormatFromMetadata(state.game.metadata);
-  const isTeamBased =
-    getSportParticipationType(state.game.sportType, sportFormat) ===
-    ParticipationType.TEAM;
+  const isTeamBased = isKnownSport(state.game.sportType)
+    ? getSportParticipationType(state.game.sportType, sportFormat) ===
+      ParticipationType.TEAM
+    : null;
 
   return (
     <GameLiveContext.Provider value={state}>

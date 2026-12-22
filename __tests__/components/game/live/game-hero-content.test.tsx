@@ -9,7 +9,7 @@ vi.mock("@/components/game/game-score-block", () => ({
 }));
 
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
-import { GameStatus } from "@/lib/constants";
+import { GameStatus } from "@/graphql/enums.generated";
 import { basketballGameDetail } from "../../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 

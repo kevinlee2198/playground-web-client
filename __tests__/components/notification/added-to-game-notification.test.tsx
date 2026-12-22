@@ -30,7 +30,7 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 
 import { NotificationItem } from "@/components/notification/notification-item";
-import { SportType } from "@/lib/constants";
+import { SportType } from "@/graphql/enums.generated";
 import type { AddedToGameNotification } from "@/lib/types/notification";
 
 function renderItem(

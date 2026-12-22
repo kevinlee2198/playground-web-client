@@ -1,5 +1,11 @@
-import type { GameRole, GameStatus, GameVisibility, SportType, StatEntryMode } from "@/lib/constants";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
+import type {
+  GameRole,
+  GameStatus,
+  GameVisibility,
+  SportType,
+  StatEntryMode,
+} from "@/graphql/enums.generated";
 import type { GameMetadata, GameParticipant } from "@/lib/types/game";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
 

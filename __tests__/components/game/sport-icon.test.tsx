@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SportIcon } from "@/components/game/sport-icon";
-import { SportType } from "@/lib/constants";
+import { SportType } from "@/graphql/enums.generated";
 
 describe("SportIcon", () => {
   it("renders an SVG with aria-hidden for basketball", () => {
@@ -49,6 +49,11 @@ describe("SportIcon", () => {
       expect(svg?.children.length).toBeGreaterThan(0);
       unmount();
     }
+  });
+
+  it.each(["CRICKET", "constructor"])("renders nothing for the unknown sport %s", (sport) => {
+    const { container } = render(<SportIcon sportType={sport as SportType} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("applies custom className to the SVG", () => {

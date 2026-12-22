@@ -101,6 +101,7 @@ function FollowList({
   onClose,
 }: FollowListProps) {
   const t = useTranslations("profile.follow");
+  const tCommon = useTranslations("common");
   const tPrivate = useTranslations("profile.privateProfile");
   const tErrors = useTranslations("profile.errors");
   const [list, setList] = useState<FollowListResult | { status: "loading" }>({
@@ -261,9 +262,9 @@ function FollowList({
 
         {list.status === "error" ? (
           <div className="flex flex-col items-center justify-center gap-3 py-8">
-            <TypographyMuted>{t("loadError")}</TypographyMuted>
+            <TypographyMuted>{tCommon("loadError")}</TypographyMuted>
             <Button variant="outline" size="sm" onClick={handleRetry}>
-              {t("retry")}
+              {tCommon("retry")}
             </Button>
           </div>
         ) : null}
@@ -384,7 +385,7 @@ function FollowList({
                 size="sm"
                 onClick={() => handleRetryMore(nextCursor)}
               >
-                {t("retry")}
+                {tCommon("retry")}
               </Button>
             </div>
           ) : (

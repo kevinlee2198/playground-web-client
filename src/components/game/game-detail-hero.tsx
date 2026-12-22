@@ -5,10 +5,9 @@ import { SportBadge } from "@/components/game/sport-badge";
 import { SportIcon } from "@/components/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
+import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import {
-  GameStatus,
-  GameVisibility,
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,

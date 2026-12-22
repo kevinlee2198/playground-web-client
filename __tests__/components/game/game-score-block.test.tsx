@@ -131,7 +131,8 @@ vi.mock("@/components/game/scoreboard/volleyball-score-form", () => ({
 }));
 
 import { GameScoreBlock } from "@/components/game/game-score-block";
-import { GameRole, GameStatus, SportFormat, SportType } from "@/lib/constants";
+import { GameRole, GameStatus, SportType } from "@/graphql/enums.generated";
+import { SportFormat } from "@/lib/constants";
 import type { GameDetail, ParticipantMetadata } from "@/lib/types/game";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { gameViewerCan } from "../../helpers/game-viewer-can";

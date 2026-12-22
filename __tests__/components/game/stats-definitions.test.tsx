@@ -1,10 +1,10 @@
 import { StatsTable } from "@/components/game/stats-table";
-import { GameStatus } from "@/lib/constants";
 import {
   baseballBattingStatsDefinition,
   baseballFieldingStatsDefinition,
   baseballPitchingStatsDefinition,
 } from "@/lib/stats/baseball";
+import { GameStatus } from "@/graphql/enums.generated";
 import { basketballStatsDefinition } from "@/lib/stats/basketball";
 import type { StatsDefinition, StatsRow } from "@/lib/stats/definition";
 import {

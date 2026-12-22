@@ -1,4 +1,4 @@
-import type { ChatRoomRole } from "@/lib/constants";
+import type { ChatRoomRole } from "@/graphql/enums.generated";
 import type { Resource } from "@/lib/types/resource";
 
 export interface ChatUser {

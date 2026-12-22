@@ -1,4 +1,4 @@
-import { SportType } from "@/lib/constants";
+import { SportType } from "@/graphql/enums.generated";
 
 interface BaseNotification {
   id: string;

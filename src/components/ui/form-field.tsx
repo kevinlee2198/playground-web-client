@@ -139,6 +139,13 @@ export function FormTextareaField({
   );
 }
 
+export function selectedOptionValue(
+  options: { value: string }[],
+  value: unknown,
+): string | null {
+  return options.find((option) => option.value === value)?.value ?? null;
+}
+
 interface FormSelectFieldProps {
   field: AnyFieldApi;
   label: string;
@@ -169,7 +176,7 @@ export function FormSelectField({
         {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
       </FieldLabel>
       <Select
-        value={field.state.value ?? null}
+        value={selectedOptionValue(options, field.state.value)}
         onValueChange={(val) => {
           field.handleChange(val);
           field.handleBlur();

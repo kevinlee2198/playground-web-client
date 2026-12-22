@@ -28,8 +28,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
+import { ChatRoomRole } from "@/graphql/enums.generated";
 import { useRouter } from "@/i18n/navigation";
-import { ChatRoomRole, ChatRoomRoleBadgeVariant } from "@/lib/constants";
+import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
 import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
 import { LogOut, UserPlus } from "lucide-react";

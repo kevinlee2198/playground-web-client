@@ -1,7 +1,7 @@
 import { StatsTable, type StatsEditFormProps } from "@/components/game/stats-table";
 import { toast } from "@/components/ui/toast";
-import { GameStatus } from "@/lib/constants";
 import { basketballStatsDefinition } from "@/lib/stats/basketball";
+import { GameStatus } from "@/graphql/enums.generated";
 import type { FlagStatKey, NumberStatKey } from "@/lib/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import type { SaveStatsInput } from "@/lib/types/stats/base";

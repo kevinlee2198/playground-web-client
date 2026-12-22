@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GameRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
+import { GameRole } from "@/graphql/enums.generated";
 import type { GameMember } from "@/lib/types/game";
 import type { UserSearchNode } from "@/lib/types/user";
 import { renderWithMessages } from "../../helpers/render-with-messages";

@@ -1,4 +1,4 @@
-import { GameOrigin } from "@/lib/constants";
+import { GameOrigin } from "@/graphql/enums.generated";
 import type { GameDetail } from "@/lib/types/game";
 
 export const plannedGameFields = {

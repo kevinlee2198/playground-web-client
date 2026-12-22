@@ -1,6 +1,6 @@
 "use client";
 
-import { StatEntryMode } from "@/lib/constants";
+import { StatEntryMode } from "@/graphql/enums.generated";
 import { useTranslations } from "next-intl";
 import { ChoiceCardRadioGroup } from "./choice-card-radio-group";
 

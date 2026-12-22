@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { canSeeFullProfile, type FollowStateChange } from "@/lib/types/follow";
 import { useState } from "react";
 import { FollowActions } from "./follow-actions";
@@ -13,7 +14,7 @@ interface ProfileInteractiveSectionProps {
   initialViewerFollowsUser: boolean;
   initialUserFollowsViewer: boolean;
   initialViewerSentFollowRequest: { id: string } | null;
-  profileVisibility: "PUBLIC" | "PRIVATE";
+  profileVisibility: ProfileVisibility;
   isOwnProfile: boolean;
 }
 

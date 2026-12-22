@@ -13,7 +13,7 @@ Before starting, determine what already exists for this sport. Many sports have 
 
 **Quick check sequence:**
 1. Search `schema.graphqls` for the sport name — are types already defined?
-2. Check `src/lib/constants.ts` — is the sport in the `SportType` enum?
+2. Check `src/lib/constants.ts` — is the sport in `SportTypeConfig`? (The `SportType` enum itself is generated from the schema.)
 3. Check `src/lib/types/game.ts` — do metadata interfaces exist?
 4. Check `src/components/game/sport-icon.tsx` — is the sport in the `sportPaths` lookup?
 5. Check `src/components/game/score/game-score.tsx` — is there a case for this sport?
@@ -63,11 +63,12 @@ Everything downstream depends on this foundation: enums, type definitions, confi
 - [ ] `{SPORT_VALUE}` in `enum SportType`
 - [ ] If the sport has stats: the stat types, connection types, save inputs and mutations
 
-### 2. TypeScript Enums & Config — `src/lib/constants.ts`
+### 2. Config — `src/lib/constants.ts`
 
-- [ ] Add values to `SportFormat` enum
+`SportType` and the format enums are generated into `src/graphql/enums.generated.ts`; never write them by hand.
+
+- [ ] Spread the generated `{Sport}Format` into `SportFormat`
 - [ ] Add entries to `SportFormatConfig` with `participation`, `maxTeamSize` (if team), and `maxParticipants`
-- [ ] Add value to `SportType` enum
 - [ ] Add entry to `SportTypeConfig` with `formats` array and `icon` path
 - [ ] Update `getFormatFromMetadata()` — add a case to the switch for `"{Sport}GameMetadata"` with the aliased format field name (e.g., `{sport}Format`)
 
@@ -83,7 +84,7 @@ Everything downstream depends on this foundation: enums, type definitions, confi
 - [ ] If the scoring model has nested types, add those interfaces too
 - [ ] Add to `GameMetadata` union type: `| {Sport}GameMetadata`
 - [ ] Add to `ParticipantMetadata` union type: `| {Sport}ParticipantMetadata`
-- [ ] Add `Create{Sport}GameInput` interface with `sportType: SportType.{SPORT}` literal and sport-specific metadata
+- [ ] Add `Create{Sport}GameInput` interface with `sportType: typeof SportType.{SPORT}` literal and sport-specific metadata
 - [ ] Add to `CreateGameInput` union type: `| Create{Sport}GameInput`
 - [ ] Add sport key to `UpdateGameInput.metadata`
 - [ ] Add sport key to `ParticipantMetadataInput`
@@ -91,7 +92,7 @@ Everything downstream depends on this foundation: enums, type definitions, confi
 **Important patterns:**
 - Response types use `field: T | null` for nullable fields (never `field?: T | null`)
 - The format field is **aliased** due to GraphQL union field conflict resolution: the field name is `{sport}Format` which is an alias for the actual GraphQL field `format`
-- Create inputs use `sportType: SportType.{SPORT}` as a literal discriminant
+- Create inputs use `sportType: typeof SportType.{SPORT}` as a literal discriminant
 
 ### 4. GraphQL Fragments — `src/lib/graphql-fragments.ts`
 
@@ -174,7 +175,7 @@ Display config is centralized in `SportTypeConfig` (`as const`). TypeScript will
 
 This is a commonly missed step. The server actions build the actual GraphQL mutation inputs.
 
-- [ ] **`createGame`**: Update `sportKey` type assertion to include the new sport. Add metadata field checks. **Important**: enum-valued fields must be wrapped in `new EnumType(value)`.
+- [ ] **`createGame`**: Add metadata field checks. `sportKey` is typed `Lowercase<SportType>` and needs no change. **Important**: enum-valued fields must be wrapped in `new EnumType(value)`.
 - [ ] **`updateGame`**: Add a branch for the new sport's metadata.
 
 **Commit message:** `feat: add {sport} game forms — create and update`

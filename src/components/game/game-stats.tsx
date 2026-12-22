@@ -28,12 +28,12 @@ import { StatsTable, type StatsCategory } from "@/components/game/stats-table";
 import { TennisStatsForm } from "@/components/game/tennis-stats-form";
 import { VolleyballStatsForm } from "@/components/game/volleyball-stats-form";
 import { TypographyH4 } from "@/components/ui/typography";
-import { GameStatus, SportType } from "@/lib/constants";
 import {
   baseballBattingStatsDefinition,
   baseballFieldingStatsDefinition,
   baseballPitchingStatsDefinition,
 } from "@/lib/stats/baseball";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { basketballStatsDefinition } from "@/lib/stats/basketball";
 import {
   footballDefensiveStatsDefinition,
@@ -308,6 +308,7 @@ export function GameStats({
         </div>
       );
     default:
+      game.sportType satisfies never;
       return null;
   }
 }

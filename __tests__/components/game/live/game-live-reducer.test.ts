@@ -4,7 +4,13 @@ import {
   gameLiveReducer,
   type LiveGameState,
 } from "@/components/game/live/game-live-reducer";
-import { GameStatus, GameVisibility, SportFormat, SportType, StatEntryMode } from "@/lib/constants";
+import {
+  GameStatus,
+  GameVisibility,
+  SportType,
+  StatEntryMode,
+} from "@/graphql/enums.generated";
+import { SportFormat } from "@/lib/constants";
 import type {
   GameDetail,
   GameParticipantDetail,

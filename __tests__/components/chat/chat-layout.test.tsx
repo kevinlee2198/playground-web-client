@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import { ChatRoomRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
+import { ChatRoomRole } from "@/graphql/enums.generated";
 import type {
   ChatMessageNode,
   ChatRoomDetailNode,

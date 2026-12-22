@@ -1,4 +1,5 @@
-import type { SportType } from "@/lib/constants";
+import type { SportType } from "@/graphql/enums.generated";
+import { isKnownSport } from "@/lib/constants";
 import type { ReactNode } from "react";
 
 const sizeMap = {
@@ -73,6 +74,8 @@ interface SportIconProps {
 }
 
 export function SportIcon({ sportType, size = "md", className }: SportIconProps) {
+  if (!isKnownSport(sportType)) return null;
+
   const px = sizeMap[size];
 
   return (

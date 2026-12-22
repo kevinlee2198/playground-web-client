@@ -2,7 +2,7 @@ import { PickleballScore } from "@/components/game/score/pickleball-score";
 import { SimpleScore } from "@/components/game/score/simple-score";
 import { TennisScore } from "@/components/game/score/tennis-score";
 import { VolleyballScore } from "@/components/game/score/volleyball-score";
-import { SportType } from "@/lib/constants";
+import { SportType } from "@/graphql/enums.generated";
 import type { GameParticipant } from "@/lib/types/game";
 import type { ReactNode } from "react";
 
@@ -32,6 +32,7 @@ export function GameScore({ sportType, participants, statusPill, size = "sm", sh
     case SportType.VOLLEYBALL:
       return <VolleyballScore participantA={a} participantB={b} statusPill={statusPill} size={size} showWinner={showWinner} />;
     default:
+      sportType satisfies never;
       return null;
   }
 }

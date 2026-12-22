@@ -4,10 +4,8 @@ import { BreathingDot } from "@/components/game/breathing-dot";
 import { GameScoreBlock } from "@/components/game/game-score-block";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
-import {
-  GameStatus,
-  GameStatusBadgeVariant,
-} from "@/lib/constants";
+import { GameStatus } from "@/graphql/enums.generated";
+import { GameStatusBadgeVariant } from "@/lib/constants";
 import type { GameDetail } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";

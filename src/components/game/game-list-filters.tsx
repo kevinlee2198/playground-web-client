@@ -15,8 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { GameStatus, SportType } from "@/lib/constants";
 import type { GameFilterParams } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";

@@ -2,14 +2,10 @@ import { gameQueryFields } from "@/app/[locale]/game/[id]/load-game";
 import { BackButton } from "@/components/game/back-button";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import { GameDetailHero } from "@/components/game/game-detail-hero";
+import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
 import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
-import {
-  GameStatus,
-  GameVisibility,
-  getFormatFromMetadata,
-  SportType,
-} from "@/lib/constants";
+import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import {
   gameMetadataFragment,
   gameUserFragment,
@@ -56,12 +52,14 @@ export async function generateMetadata({
       },
     });
     const game = response.data?.game;
+    const sportType: unknown = game?.sportType;
 
-    if (game) {
+    if (isKnownSport(sportType)) {
       const sportFormat = getFormatFromMetadata(game.metadata);
+      const sport = t(`sports.${sportType}`);
       return {
-        title: `${game.sportType} Game | Playground`,
-        description: sportFormat ? `${game.sportType} - ${sportFormat}` : `${game.sportType}`,
+        title: `${sport} Game | Playground`,
+        description: sportFormat ? `${sport} - ${t(`sportFormats.${sportFormat}`)}` : sport,
       };
     }
   } catch (error) {

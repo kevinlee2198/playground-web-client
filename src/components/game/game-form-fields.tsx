@@ -1,4 +1,10 @@
-import { GameVisibility, getFormats, PickleballScoringType, SportFormat, SportType, SportTypeConfig, StatEntryMode } from "@/lib/constants";
+import {
+  GameVisibility,
+  PickleballScoringType,
+  SportType,
+  StatEntryMode,
+} from "@/graphql/enums.generated";
+import { getFormats, SportFormat } from "@/lib/constants";
 import type { LocationValue } from "@/lib/types/location";
 import { z } from "zod";
 
@@ -45,11 +51,10 @@ export const createGameFormSchema = z
   .refine(
     (data) => {
       if (!data.sportType) return true;
-      const sportConfig = SportTypeConfig[data.sportType];
-      if (sportConfig.formats.length === 0) return true;
-      if (!data.format) return false;
       const validFormats = getFormats(data.sportType);
-      return (validFormats as readonly SportFormat[]).includes(data.format);
+      if (validFormats.length === 0) return true;
+      if (!data.format) return false;
+      return validFormats.includes(data.format);
     },
     {
       message: "Invalid format for selected sport",
@@ -98,13 +103,10 @@ export const updateGameFormSchema = z.object({
     .refine((v) => v === 11 || v === 15 || v === 21, "Must be 11, 15, or 21")
     .optional(),
   winByTwo: z.boolean().optional(),
-  scoringType: z.enum(PickleballScoringType).optional(),
   innings: z.number().int().positive("Must be positive").optional(),
   pointsPerSet: z.number().int().positive("Must be positive").optional(),
   pointsPerFinalSet: z.number().int().positive("Must be positive").optional(),
   location: locationSchema.nullable(),
-  visibility: z.enum(GameVisibility).optional(),
-  statEntryMode: z.enum(StatEntryMode).optional(),
 });
 
 export interface UpdateGameFormValues {

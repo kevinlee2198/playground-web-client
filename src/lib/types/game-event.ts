@@ -1,5 +1,5 @@
-import type { GameRole, GameStatus, GameVisibility } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
+import type { GameRole, GameStatus, GameVisibility } from "@/graphql/enums.generated";
 import type {
   GameMetadata,
   GameParticipantDetail,

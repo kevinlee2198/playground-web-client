@@ -130,6 +130,7 @@ describe("check", () => {
       path.join(client, "typecheck.cjs"),
       `const fs = require("node:fs");\n${steps.join(";\n")};\n`,
     );
+    git(client, "add", ".");
   }
 
   beforeEach(() => {
@@ -170,19 +171,60 @@ describe("check", () => {
     expectClientUntouched();
   });
 
-  it("leaves nothing behind when it is interrupted", async () => {
+  it("copies the app as it stands, without ignored files and nested repositories", () => {
+    const copied = path.join(root, "copied.json");
+    writeTypecheck(
+      `fs.writeFileSync(${JSON.stringify(copied)}, JSON.stringify(fs.readdirSync(".", { recursive: true })))`,
+    );
+    mkdirSync(path.join(client, "src/feed"), { recursive: true });
+    writeFileSync(path.join(client, "src/feed/feed.graphql"), "query Feed { game { id } }");
+    writeFileSync(path.join(client, "src/feed/feed.tsx"), "export {};");
+    writeFileSync(path.join(client, "feed.generated.ts"), "own types");
+    git(client, "clone", backend, ".backend");
+
+    expect(run("check").status).toBe(0);
+    const files: string[] = JSON.parse(readFileSync(copied, "utf8"));
+    expect(files).toEqual(
+      expect.arrayContaining(["typecheck.cjs", "src/feed/feed.graphql", "src/feed/feed.tsx"]),
+    );
+    expect(files).not.toContain("feed.generated.ts");
+    expect(files).not.toContain(".backend");
+  });
+
+  it("stops without type-checking when it is interrupted while the app is copied", () => {
+    writeTypecheck("process.exit(0)");
+    const bin = path.join(root, "bin");
+    const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    mkdirSync(bin);
+    writeFileSync(
+      path.join(bin, "git"),
+      `#!/bin/sh\ncase "$*" in *ls-files*) kill -INT $PPID ;; esac\nexec ${realGit} "$@"\n`,
+      { mode: 0o755 },
+    );
+    const { cwd, env } = runOptions();
+
+    const { status } = spawnSync(process.execPath, [SCRIPT, "check"], {
+      cwd,
+      env: { ...env, PATH: `${bin}:${process.env.PATH}` },
+    });
+
+    expect(status).toBe(1);
+    expect(existsSync(seen())).toBe(false);
+    expectClientUntouched();
+  });
+
+  it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)("leaves nothing behind on %s", async (signal) => {
     writeTypecheck("setTimeout(() => {}, 60_000)");
     const child = spawn(process.execPath, [SCRIPT, "check"], {
       ...runOptions(),
-      detached: true,
       stdio: "ignore",
     });
     const exited = new Promise((resolve) => child.on("exit", resolve));
     await vi.waitFor(() => expect(existsSync(seen())).toBe(true), { timeout: 10_000 });
 
-    process.kill(-child.pid!, "SIGINT");
+    child.kill(signal);
 
-    expect(await exited).not.toBe(0);
+    expect(await exited).toBe(1);
     expectClientUntouched();
   });
 });

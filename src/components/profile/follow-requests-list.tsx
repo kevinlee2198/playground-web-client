@@ -5,6 +5,7 @@ import {
   approveFollowRequest,
   declineFollowRequest,
 } from "@/components/profile/follow-request-actions";
+import { LoadError } from "@/components/profile/load-error";
 import { getInitials } from "@/components/ui/user-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -112,9 +113,8 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
   );
 }
 
-export function FollowRequestsList() {
+export function FollowRequestsList({ headingId }: { headingId: string }) {
   const tSettings = useTranslations("settings.followRequests");
-  const t = useTranslations("profile.follow");
   const [items, setItems] = useState<FollowRequestItemFragment[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
@@ -202,14 +202,7 @@ export function FollowRequestsList() {
   }
 
   if (hasError) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 py-8">
-        <TypographyMuted>{t("loadError")}</TypographyMuted>
-        <Button variant="outline" size="sm" onClick={() => fetchPage()}>
-          {t("retry")}
-        </Button>
-      </div>
-    );
+    return <LoadError headingId={headingId} onRetry={() => fetchPage()} />;
   }
 
   if (items.length === 0) {

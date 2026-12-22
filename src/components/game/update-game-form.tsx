@@ -13,6 +13,7 @@ import {
   FormDateTimeField,
   FormSwitchField,
   FormTextField,
+  selectedOptionValue,
   toFieldErrors,
 } from "@/components/ui/form-field";
 import {
@@ -22,8 +23,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { GameVisibility, PickleballScoringType, SportType, StatEntryMode } from "@/lib/constants";
+import { isKnownSport } from "@/lib/constants";
 import { locationToValue } from "@/lib/location-utils";
+import {
+  GameVisibility,
+  PickleballScoringType,
+  SportType,
+  StatEntryMode,
+} from "@/graphql/enums.generated";
 import type { GameMetadata, UpdateGameInput } from "@/lib/types/game";
 import type { Location, LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
@@ -128,6 +135,11 @@ export function UpdateGameForm({
   const [error, setError] = useState<string | null>(null);
   const locationDirtyRef = useRef(false);
 
+  const scoringTypeOptions = [
+    { value: PickleballScoringType.RALLY, label: t("game.metadata.scoringType.RALLY") },
+    { value: PickleballScoringType.SIDE_OUT, label: t("game.metadata.scoringType.SIDE_OUT") },
+  ];
+
   const form = useForm({
     defaultValues: buildDefaultValues(
       currentStartDate,
@@ -205,15 +217,16 @@ export function UpdateGameForm({
         const pointsPerFinalSetChanged = value.pointsPerFinalSet !== originalPointsPerFinalSet;
 
         if (
-          periodsChanged ||
-          bestOfChanged ||
-          tiebreakChanged ||
-          pointsPerGameChanged ||
-          winByTwoChanged ||
-          scoringTypeChanged ||
-          inningsChanged ||
-          pointsPerSetChanged ||
-          pointsPerFinalSetChanged
+          isKnownSport(sportType) &&
+          (periodsChanged ||
+            bestOfChanged ||
+            tiebreakChanged ||
+            pointsPerGameChanged ||
+            winByTwoChanged ||
+            scoringTypeChanged ||
+            inningsChanged ||
+            pointsPerSetChanged ||
+            pointsPerFinalSetChanged)
         ) {
           input.metadata = {};
 
@@ -268,6 +281,8 @@ export function UpdateGameForm({
             if (inningsChanged && value.innings !== undefined) {
               input.metadata.baseball.innings = value.innings;
             }
+          } else {
+            sportType satisfies never;
           }
         }
 
@@ -371,7 +386,7 @@ export function UpdateGameForm({
         )}
       </form.Field>
 
-      <Collapsible>
+      <Collapsible hidden={!isKnownSport(sportType)}>
         <CollapsibleTrigger
           render={<Button variant="link" type="button" className="px-0" />}
         >
@@ -543,16 +558,13 @@ export function UpdateGameForm({
                       {t("game.form.scoringType")}
                     </FieldLabel>
                     <Select
-                      value={field.state.value ?? null}
+                      value={selectedOptionValue(scoringTypeOptions, field.state.value)}
                       onValueChange={(v) => {
                         field.handleChange(v as PickleballScoringType);
                         field.handleBlur();
                       }}
                       disabled={isPending}
-                      items={[
-                        { value: PickleballScoringType.RALLY, label: t("game.metadata.scoringType.RALLY") },
-                        { value: PickleballScoringType.SIDE_OUT, label: t("game.metadata.scoringType.SIDE_OUT") },
-                      ]}
+                      items={scoringTypeOptions}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue

@@ -1,5 +1,6 @@
 "use server";
 
+import type { ChatRoomRole, UploadRejectionReason } from "@/graphql/enums.generated";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import { EnumType } from "json-to-graphql-query";
 import {
@@ -11,14 +12,13 @@ import {
 } from "@/lib/graphql-fragments";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
-import { CHAT_MESSAGE_MAX_LENGTH, type ChatRoomRole } from "@/lib/constants";
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import type {
   ChatMessageNode,
   ChatRoomDetailNode,
   ChatRoomListNode,
   ChatRoomMemberNode,
 } from "@/lib/types/chat";
-import type { UploadRejectionReason } from "@/lib/upload-errors";
 import { z } from "zod";
 
 const sendMessageSchema = z.object({

@@ -1,4 +1,4 @@
-import type { GameInvitationStatus } from "@/lib/constants";
+import type { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { HiddenUser } from "@/lib/types/game";
 
 export interface InvitationUserRef {

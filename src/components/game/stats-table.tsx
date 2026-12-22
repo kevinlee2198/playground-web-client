@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { GameStatus } from "@/lib/constants";
 import {
   columnLabel,
   statText,
@@ -28,6 +27,7 @@ import {
   type StatsDefinition,
   type StatsRow,
 } from "@/lib/stats/definition";
+import { GameStatus } from "@/graphql/enums.generated";
 import type { UserRef } from "@/lib/types/game";
 import type { SaveStatsInput } from "@/lib/types/stats/base";
 import { cn } from "@/lib/utils";

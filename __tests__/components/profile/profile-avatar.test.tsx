@@ -15,11 +15,11 @@ import {
   deleteResource,
   requestProfilePictureUpload,
 } from "@/app/[locale]/upload/actions";
+import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { toast } from "@/components/ui/toast";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { ImageResource } from "@/lib/types/resource";
-import type { UploadRejectionReason } from "@/lib/upload-errors";
 
 function image(id: string): ImageResource {
   return {

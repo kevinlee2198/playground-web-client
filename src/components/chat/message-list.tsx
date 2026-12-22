@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/message-scroller";
 import { TypographyMuted } from "@/components/ui/typography";
 import { toast } from "@/components/ui/toast";
+import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import type { ChatRoomRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
 import type {
   ChatMessageNode,

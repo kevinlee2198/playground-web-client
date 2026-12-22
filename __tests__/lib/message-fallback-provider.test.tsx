@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { expect, it, vi } from "vitest";
 
+import type { GameStatus } from "@/graphql/enums.generated";
 import { MessageFallbackProvider } from "@/i18n/message-fallback-provider";
-import type { GameStatus } from "@/lib/constants";
 import messages from "../../messages/en.json";
 
 function StatusNames({ unknown }: { unknown: GameStatus }) {

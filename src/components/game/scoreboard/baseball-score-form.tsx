@@ -3,7 +3,7 @@
 import { updateParticipantScores } from "@/app/[locale]/game/participant-actions";
 import { Button } from "@/components/ui/button";
 import { FormTextField } from "@/components/ui/form-field";
-import { SportType } from "@/lib/constants";
+import { SportType } from "@/graphql/enums.generated";
 import type {
   GameParticipantDetail,
   UpdateParticipantScoreEntry,
@@ -15,7 +15,7 @@ import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
 interface BaseballScoreFormProps {
-  sportType: SportType.BASEBALL;
+  sportType: typeof SportType.BASEBALL;
   participantA: GameParticipantDetail;
   participantB: GameParticipantDetail;
   nameA: string;

@@ -13,6 +13,7 @@ import {
   getSportMaxParticipants,
   getSportParticipationType,
   getFormatFromMetadata,
+  isKnownSport,
   ParticipationType,
 } from "@/lib/constants";
 import { isUserRef, type GameDetail } from "@/lib/types/game";
@@ -36,8 +37,11 @@ export function GameParticipants({
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
 
   const sportFormat = getFormatFromMetadata(game.metadata);
-  const participationType = getSportParticipationType(game.sportType, sportFormat);
-  const isTeamBased = participationType === ParticipationType.TEAM;
+  const knownSport = isKnownSport(game.sportType);
+  const isTeamBased = knownSport
+    ? getSportParticipationType(game.sportType, sportFormat) === ParticipationType.TEAM
+    : game.participants.edges.every((edge) => edge.node.__typename === "TeamInstance");
+  const canJoin = knownSport && game.viewerCan.join;
   const hasParticipants = game.participants.edges.length > 0;
   const maxParticipants = getSportMaxParticipants(game.sportType, sportFormat);
   const atParticipantLimit = game.participants.edges.length >= maxParticipants;
@@ -56,7 +60,8 @@ export function GameParticipants({
     <div>
       <div className="flex items-center justify-between mb-4">
         <TypographyH4>{t("game.participants.title")}</TypographyH4>
-        {isTeamBased &&
+        {knownSport &&
+          isTeamBased &&
           !atParticipantLimit &&
           game.viewerCan.addParticipants && (
             <Button
@@ -96,7 +101,7 @@ export function GameParticipants({
                   gameStatus={game.gameStatus}
                   currentUserId={currentUserId}
                   isUserOnAnyTeam={isUserOnAnyTeam}
-                  canJoin={game.viewerCan.join}
+                  canJoin={canJoin}
                   canLeave={game.viewerCan.leave}
                   canManageParticipants={game.viewerCan.addParticipants}
                   participantIndex={index}
@@ -114,7 +119,7 @@ export function GameParticipants({
           gameId={game.id}
           currentUserId={currentUserId}
           atParticipantLimit={atParticipantLimit}
-          canJoin={game.viewerCan.join}
+          canJoin={canJoin}
           canLeave={game.viewerCan.leave}
           canManageParticipants={game.viewerCan.addParticipants}
         />

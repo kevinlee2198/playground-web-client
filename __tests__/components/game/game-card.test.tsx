@@ -38,10 +38,18 @@ vi.mock("next-intl", async (importOriginal) => ({
 }));
 
 import { GameCard } from "@/components/game/game-card";
-import { GameStatus, GameRole, GameVisibility, SportType, SportFormat, StatEntryMode } from "@/lib/constants";
+import {
+  GameRole,
+  GameStatus,
+  GameVisibility,
+  SportType,
+  StatEntryMode,
+} from "@/graphql/enums.generated";
+import { SportFormat } from "@/lib/constants";
 import type { GameNode } from "@/lib/types/game";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { unknownSport } from "../../helpers/unknown-sport";
 
 function makeGame(overrides: Partial<GameNode> = {}): GameNode {
   return {
@@ -123,6 +131,53 @@ describe("GameCard", () => {
     );
     expect(container.querySelector(".lucide-lock")).toBeInTheDocument();
     expect(screen.queryByText(/SECRET/)).not.toBeInTheDocument();
+  });
+
+  describe("with a sport it does not know", () => {
+    it.each([GameStatus.SCHEDULED, GameStatus.IN_PROGRESS, GameStatus.COMPLETE])(
+      "shows a %s game's matchup on the neutral surface",
+      (gameStatus) => {
+        const { container } = renderWithMessages(
+          <GameCard game={makeGame({ ...unknownSport, gameStatus })} />,
+        );
+        expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+        expect(container.querySelector("article")).toHaveClass("bg-card");
+        expect(container.innerHTML).not.toMatch(/CRICKET|sports\.|undefined|-sport-/);
+      },
+    );
+
+    it("has a title without a matchup", () => {
+      renderWithMessages(
+        <GameCard game={makeGame({ ...unknownSport, participants: { edges: [] } })} />,
+      );
+      expect(screen.getByText("Game Details")).toBeInTheDocument();
+    });
+
+    it("leaves the other games of a list as they are", () => {
+      renderWithMessages(
+        <>
+          <GameCard game={makeGame({ ...unknownSport, id: "1" })} />
+          <GameCard game={makeGame({ id: "2" })} />
+        </>,
+      );
+      expect(screen.getAllByRole("link")).toHaveLength(2);
+      expect(screen.getByText("Basketball · 5v5")).toBeInTheDocument();
+    });
+  });
+
+  it("names the sport alone when it does not know the format", () => {
+    renderWithMessages(
+      <GameCard
+        game={makeGame({
+          metadata: {
+            __typename: "BasketballGameMetadata",
+            basketballFormat: "SEVEN_ON_SEVEN" as never,
+            periods: 4,
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText("Basketball")).toBeInTheDocument();
   });
 
   it("shows relative date for recently completed games", () => {

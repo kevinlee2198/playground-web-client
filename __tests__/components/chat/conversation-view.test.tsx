@@ -33,8 +33,8 @@ import { loadChatRoom, loadMessages, sendMediaMessage } from "@/app/[locale]/cha
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
 import { toast } from "@/components/ui/toast";
+import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
-import type { UploadRejectionReason } from "@/lib/upload-errors";
 
 const pageInfo = {
   hasPreviousPage: false,

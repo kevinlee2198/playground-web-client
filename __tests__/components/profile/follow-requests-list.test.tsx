@@ -98,7 +98,7 @@ function makeFollowRequestsResponse(count: number) {
 
 async function renderAndWaitForLoad(count: number) {
   mockLoadFollowRequests.mockResolvedValue(makeFollowRequestsResponse(count));
-  render(<FollowRequestsList />);
+  render(<FollowRequestsList headingId="follow-requests-heading" />);
   await waitFor(() => {
     expect(screen.getByText(`User 0`)).toBeInTheDocument();
   });
@@ -115,7 +115,7 @@ describe("FollowRequestsList", () => {
     const firstPage = Promise.withResolvers<unknown>();
     mockLoadFollowRequests.mockReturnValue(firstPage.promise);
 
-    const { container } = render(<FollowRequestsList />);
+    const { container } = render(<FollowRequestsList headingId="follow-requests-heading" />);
 
     const skeleton = container.querySelector("[aria-busy='true']");
     expect(skeleton).toBeInTheDocument();
@@ -125,7 +125,7 @@ describe("FollowRequestsList", () => {
 
   it("shows empty state when no follow requests", async () => {
     mockLoadFollowRequests.mockResolvedValue(makeFollowRequestsResponse(0));
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
 
     await waitFor(() => {
       expect(screen.getByText("No pending follow requests")).toBeInTheDocument();
@@ -238,7 +238,7 @@ describe("FollowRequestsList", () => {
 
   it("shows error state with retry button when load fails", async () => {
     mockLoadFollowRequests.mockResolvedValue(null);
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
 
     await waitFor(() => {
       expect(screen.getByText("Something went wrong")).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe("FollowRequestsList", () => {
         pageInfo: { hasNextPage: true, endCursor: "cursor-0" },
       })
       .mockReturnValueOnce(nextPage.promise);
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
     await screen.findByText("User 0");
     const status = screen.getByRole("status");
     expect(status).toBeEmptyDOMElement();
@@ -285,7 +285,7 @@ describe("FollowRequestsList", () => {
           );
         }}
       >
-        <FollowRequestsList />
+        <FollowRequestsList headingId="follow-requests-heading" />
       </Profiler>,
     );
 
@@ -313,7 +313,7 @@ describe("FollowRequestsList", () => {
       })
       .mockReturnValueOnce(secondPage.promise)
       .mockResolvedValue({ edges: [], pageInfo: { hasNextPage: false, endCursor: null } });
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
     await screen.findByText("User 0");
 
     await intersect();
@@ -354,7 +354,7 @@ describe("FollowRequestsList", () => {
       pageInfo: { hasNextPage: true, endCursor: "cursor-0" },
     });
 
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
     await screen.findByText("User 0");
 
     await waitFor(() =>
@@ -371,7 +371,7 @@ describe("FollowRequestsList", () => {
       pageInfo: { hasNextPage: true, endCursor: "cursor-0" },
     });
 
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
     await screen.findByText("User 0");
 
     expect(screen.getByRole("status").closest("[aria-live]")).toBeNull();
@@ -383,7 +383,7 @@ describe("FollowRequestsList", () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(makeFollowRequestsResponse(1));
 
-    render(<FollowRequestsList />);
+    render(<FollowRequestsList headingId="follow-requests-heading" />);
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /Try again/i })).toBeInTheDocument();

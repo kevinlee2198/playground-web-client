@@ -1,6 +1,7 @@
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
-import { GameStatus, GameStatusBadgeVariant } from "@/lib/constants";
+import { GameStatus } from "@/graphql/enums.generated";
+import { GameStatusBadgeVariant } from "@/lib/constants";
 import messages from "../../messages/en.json";
 
 const t = createTranslator({ locale: "en", messages, namespace: "game" });

@@ -1,7 +1,8 @@
 "use client";
 
 import { SportIcon } from "@/components/game/sport-icon";
-import { getSportBgClass, getSportFgClass, type SportType } from "@/lib/constants";
+import type { SportType } from "@/graphql/enums.generated";
+import { getSportBgClass, getSportFgClass, isKnownSport } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -25,6 +26,8 @@ export function SportBadge({
   className,
 }: SportBadgeProps) {
   const t = useTranslations();
+  if (!isKnownSport(sportType)) return null;
+
   const label = t(`sports.${sportType}`);
   const styles = sizeStyles[size];
 

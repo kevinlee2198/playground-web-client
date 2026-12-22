@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
-import { GameSortField, GameStatus, SortDirection } from "@/lib/constants";
+import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameEdgeWithDistance, GameFilterParams } from "@/lib/types/game";
 
 const { mockLoadMoreGames } = vi.hoisted(() => ({ mockLoadMoreGames: vi.fn() }));

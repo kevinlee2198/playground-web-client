@@ -2,7 +2,9 @@
   "common": {
     "title": "Playground",
     "yes": "Yes",
-    "actions": "Actions"
+    "actions": "Actions",
+    "loadError": "Something went wrong",
+    "retry": "Try again"
   },
   "leagues": {
     "team": {
@@ -95,9 +97,7 @@
       "unfollowedName": "Unfollowed {name}",
       "moreOptionsFor": "More options for {name}",
       "loading": "Loading…",
-      "loadError": "Something went wrong",
       "loadMoreError": "Couldn't load more",
-      "retry": "Try again",
       "requested": "Requested",
       "cancelRequest": "Cancel follow request for {name}",
       "requestSent": "Follow request sent to {name}",
@@ -530,9 +530,20 @@
       "live": "LIVE",
       "addedBy": "Added by @{username}",
       "playVideo": "Play {title}",
+      "playSiteVideo": "Play {site} video",
+      "playUntitledVideo": "Play video",
+      "siteVideo": "{site} video",
+      "type": {
+        "IMAGE": "Image",
+        "VIDEO": "Video",
+        "LIVESTREAM": "Livestream",
+        "LINK": "Link"
+      },
       "openInProvider": "Open in {provider}",
+      "openOnAnotherSite": "Open on another site",
       "opensInNewTab": "(opens in new tab)",
       "privacyDisclosure": "Loading this video will share data with {provider}.",
+      "privacyDisclosureAnotherSite": "Loading this video will share data with another site.",
       "authRequiredNote": "Viewers may need to sign in to {provider} to watch this video.",
       "rateLimitCleared": "You can now add links again.",
       "delete": {

@@ -54,7 +54,7 @@ vi.mock("@/components/game/sport-badge", () => ({
 }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
-import { GameOrigin, GameStatus } from "@/lib/constants";
+import { GameOrigin, GameStatus } from "@/graphql/enums.generated";
 import type { GameDetail, GameRecording } from "@/lib/types/game";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 

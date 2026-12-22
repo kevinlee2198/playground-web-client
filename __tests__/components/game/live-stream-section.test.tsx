@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import { LiveStreamSection } from "@/components/game/live-stream-section";
-import { GameVisibility } from "@/lib/constants";
+import { GameVisibility } from "@/graphql/enums.generated";
 import type { LivestreamMediaNode } from "@/lib/types/game-media";
 import messages from "../../../messages/en.json";
 

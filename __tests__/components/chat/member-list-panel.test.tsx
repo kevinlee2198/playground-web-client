@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderWithMessages } from "../../helpers/render-with-messages";
-import { ChatRoomRole } from "@/lib/constants";
+import { ChatRoomRole } from "@/graphql/enums.generated";
 import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
 
 const { mockAddToast, mockUpdateMemberRole, mockLeaveChat } = vi.hoisted(() => ({

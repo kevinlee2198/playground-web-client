@@ -112,6 +112,27 @@ test.describe("Game Detail Page", () => {
     await expect(main.getByLabel(/POSTPONED/)).toHaveCount(0);
   });
 
+  test("authenticated: a sport the app does not know shows the matchup and no enum value", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(
+      withMeGuard(() =>
+        mockGameDetailResponse({
+          sportType: "CRICKET",
+          metadata: { __typename: "CricketGameMetadata" },
+          gameStatus: "COMPLETE",
+          participants: scoredTeams,
+        }),
+      ),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    const main = authenticatedPage.getByRole("main");
+    await expect(main.getByText("Team A vs Team B")).toBeVisible();
+    await expect(main).not.toContainText("CRICKET");
+    await expect(authenticatedPage).toHaveTitle("Game Details");
+  });
+
   test("authenticated: completed game with finalized results shows badge", async ({
     authenticatedPage,
     next,

@@ -1,4 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { canSeeFullProfile } from "@/lib/types/follow";
 import type { Resource } from "@/lib/types/resource";
 import { getInitials } from "@/lib/utils";
@@ -18,7 +19,7 @@ interface ProfileHeaderProps {
     displayName: string;
     biography: string | null;
     profilePicture?: Resource | null;
-    profileVisibility: "PUBLIC" | "PRIVATE";
+    profileVisibility: ProfileVisibility;
     followerCount: number;
     followingCount: number;
     viewerFollowsUser: boolean | null;

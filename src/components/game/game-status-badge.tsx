@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { GameStatus } from "@/lib/constants";
+import type { GameStatus } from "@/graphql/enums.generated";
 import { GameStatusBadgeVariant } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 

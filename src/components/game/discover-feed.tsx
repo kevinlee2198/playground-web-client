@@ -11,6 +11,7 @@ import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
+import type { GameStatus, SportType } from "@/graphql/enums.generated";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { PageInfo } from "@/lib/graphql-connection";
@@ -20,7 +21,6 @@ import type {
   GameFilterParams,
   GameSortParams,
 } from "@/lib/types/game";
-import type { GameStatus, SportType } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import {

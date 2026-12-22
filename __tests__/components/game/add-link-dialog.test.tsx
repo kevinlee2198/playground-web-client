@@ -14,11 +14,8 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 
 import { AddLinkDialog } from "@/components/game/add-link-dialog";
-import type {
-  GameMediaNode,
-  ResolveUrlPreview,
-  UrlResolutionErrorCode,
-} from "@/lib/types/game-media";
+import type { MediaSource, MediaType, UrlResolutionErrorCode } from "@/graphql/enums.generated";
+import type { GameMediaNode, ResolveUrlPreview } from "@/lib/types/game-media";
 
 function makePreview(
   overrides: Partial<ResolveUrlPreview> = {},
@@ -164,6 +161,25 @@ describe("AddLinkDialog", () => {
     });
 
     expect(screen.getByRole("button", { name: /add/i })).toBeInTheDocument();
+    expect(screen.getByText("YouTube")).toBeInTheDocument();
+    expect(screen.getByText("Video")).toBeInTheDocument();
+  });
+
+  it("shows no badge in the preview for a source and a type it does not know", async () => {
+    const { resolveUrl } = await import("@/app/[locale]/game/media-actions");
+    vi.mocked(resolveUrl).mockResolvedValue({
+      success: true,
+      data: makePreview({ source: "RUMBLE" as MediaSource, type: "HOLOGRAM" as MediaType }),
+    });
+    renderDialog();
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://rumble.com/v1" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+
+    expect(await screen.findByText("Sample Video Title")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="badge"]')).toBeNull();
   });
 
   it("shows inline error when resolveUrl returns DuplicateMediaError", async () => {

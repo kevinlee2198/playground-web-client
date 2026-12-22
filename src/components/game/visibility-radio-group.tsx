@@ -1,6 +1,6 @@
 "use client";
 
-import { GameVisibility } from "@/lib/constants";
+import { GameVisibility } from "@/graphql/enums.generated";
 import { useTranslations } from "next-intl";
 import { ChoiceCardRadioGroup } from "./choice-card-radio-group";
 

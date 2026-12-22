@@ -5,8 +5,8 @@ vi.mock("next-intl/server", () => ({
   getRequestConfig: (createConfig: unknown) => createConfig,
 }));
 
+import type { GameStatus } from "@/graphql/enums.generated";
 import getConfig from "@/i18n/request";
-import type { GameStatus } from "@/lib/constants";
 import messages from "../../messages/en.json";
 
 it("logs a missing message on the server and renders nothing for it", async () => {

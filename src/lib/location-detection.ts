@@ -1,3 +1,5 @@
+import type { MeasurementUnit } from "@/graphql/enums.generated";
+
 export interface ParsedLocation {
   latitude: number;
   longitude: number;
@@ -68,7 +70,7 @@ export function metersToKm(meters: number): number {
 
 export function formatDistance(
   meters: number,
-  unit: "IMPERIAL" | "METRIC",
+  unit: MeasurementUnit,
 ): string {
   if (unit === "IMPERIAL") {
     const miles = metersToMiles(meters);

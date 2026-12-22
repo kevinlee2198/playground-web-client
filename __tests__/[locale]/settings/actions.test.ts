@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { SportType } from "@/graphql/enums.generated";
 
 const { mockAuthRequest, mockGetSession } = vi.hoisted(() => ({
   mockAuthRequest: vi.fn(),
@@ -188,6 +189,18 @@ describe("updatePreferences", () => {
     expect(result.success).toBe(true);
     expect(mockAuthRequest).toHaveBeenCalledWith(UpdateUserPreferencesDocument, {
       input: { preferredSports: ["VOLLEYBALL"] },
+    });
+  });
+
+  it("sends back a preferred sport the app does not know", async () => {
+    mockUpdatePreferencesSuccess();
+    const preferredSports = ["CRICKET" as SportType, SportType.TENNIS];
+
+    const result = await updatePreferences({ preferredSports });
+
+    expect(result.success).toBe(true);
+    expect(mockAuthRequest).toHaveBeenCalledWith(UpdateUserPreferencesDocument, {
+      input: { preferredSports },
     });
   });
 

@@ -6,7 +6,7 @@ import {
 } from "@/app/[locale]/game/invitation-actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { GameInvitationStatus } from "@/lib/constants";
+import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
 import { CheckCircle, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -16,7 +16,7 @@ import { toast } from "@/components/ui/toast";
 interface InvitationActionCardProps {
   invitation: ViewerGameInvitation;
   isParticipant: boolean;
-  isTeamBased: boolean;
+  isTeamBased: boolean | null;
 }
 
 export function InvitationActionCard({
@@ -90,7 +90,7 @@ export function InvitationActionCard({
     );
   }
 
-  if (invitation.status === GameInvitationStatus.ACCEPTED) {
+  if (invitation.status === GameInvitationStatus.ACCEPTED && isTeamBased !== null) {
     return (
       <div className="mt-4 rounded-2xl border border-border bg-card px-4 py-3">
         <div className="flex items-center gap-3">

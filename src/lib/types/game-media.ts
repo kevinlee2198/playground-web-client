@@ -1,21 +1,8 @@
-export type MediaType = "IMAGE" | "VIDEO" | "LIVESTREAM" | "LINK";
-
-export type MediaSource =
-  | "UPLOAD"
-  | "YOUTUBE"
-  | "TWITCH"
-  | "HUDL"
-  | "VIMEO"
-  | "TIKTOK"
-  | "INSTAGRAM"
-  | "CUSTOM_URL";
-
-export type UrlResolutionErrorCode =
-  | "INVALID_SCHEME"
-  | "SSRF_BLOCKED"
-  | "TIMEOUT"
-  | "UNREACHABLE"
-  | "UNSUPPORTED_FORMAT";
+import type {
+  MediaSource,
+  MediaType,
+  UrlResolutionErrorCode,
+} from "@/graphql/enums.generated";
 
 interface GameMediaBase {
   id: string;

@@ -1,5 +1,6 @@
 "use server";
 
+import type { SportType } from "@/graphql/enums.generated";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import {
   errorFragment,
@@ -50,13 +51,7 @@ export async function createGame(
   input: CreateGameInput,
 ): Promise<GameActionResult> {
   try {
-    const sportKey = input.sportType.toLowerCase() as
-      | "baseball"
-      | "basketball"
-      | "football"
-      | "tennis"
-      | "pickleball"
-      | "volleyball";
+    const sportKey = input.sportType.toLowerCase() as Lowercase<SportType>;
     const metadata: Record<string, unknown> = {};
     if ("format" in input.metadata && input.metadata.format !== undefined) {
       metadata.format = new EnumType(input.metadata.format);

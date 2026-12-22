@@ -22,6 +22,7 @@ import type {
   GameMediaNode,
   ResolveUrlPreview,
 } from "@/lib/types/game-media";
+import { getMediaSiteName } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { Link as LinkIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -169,6 +170,8 @@ export function AddLinkDialog({
   const isRateLimited =
     rateLimitCountdown !== null && rateLimitCountdown > 0;
 
+  const siteName = preview && getMediaSiteName(preview.source);
+
   return (
     <Dialog
       open={open}
@@ -280,10 +283,10 @@ export function AddLinkDialog({
                       </TypographyMuted>
                     )}
                     <div className="flex flex-wrap gap-1">
-                      {preview.source !== "CUSTOM_URL" && (
-                        <Badge variant="secondary">{preview.source}</Badge>
+                      {siteName && <Badge variant="secondary">{siteName}</Badge>}
+                      {t.has(`type.${preview.type}`) && (
+                        <Badge variant="outline">{t(`type.${preview.type}`)}</Badge>
                       )}
-                      <Badge variant="outline">{preview.type}</Badge>
                     </div>
                   </div>
                 </div>

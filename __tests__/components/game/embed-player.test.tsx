@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import { EmbedPlayer } from "@/components/game/embed-player";
-import { GameVisibility } from "@/lib/constants";
+import { GameVisibility, type MediaSource } from "@/graphql/enums.generated";
 import messages from "../../../messages/en.json";
 
 function renderEmbedPlayer(props: Partial<Parameters<typeof EmbedPlayer>[0]> = {}) {
@@ -54,7 +54,7 @@ describe("EmbedPlayer", () => {
       source: "YOUTUBE",
     });
 
-    expect(screen.getByText(/Loading this video will share data with YOUTUBE/)).toBeInTheDocument();
+    expect(screen.getByText(/Loading this video will share data with YouTube/)).toBeInTheDocument();
   });
 
   it("does not show privacy disclosure for PUBLIC games", () => {
@@ -75,5 +75,27 @@ describe("EmbedPlayer", () => {
 
     const aspectDiv = container.querySelector(".aspect-\\[9\\/16\\]");
     expect(aspectDiv).toBeInTheDocument();
+  });
+
+  it("names an untitled video after its site", () => {
+    renderEmbedPlayer({ title: null });
+
+    expect(screen.getByRole("img", { name: "YouTube video" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Play YouTube video" }));
+    expect(screen.getByTitle("YouTube video")).toBeInTheDocument();
+  });
+
+  it.each(["CUSTOM_URL", "RUMBLE"])("never shows %s, which has no site name", (source) => {
+    renderEmbedPlayer({
+      title: null,
+      source: source as MediaSource,
+      gameVisibility: GameVisibility.PRIVATE,
+    });
+
+    expect(
+      screen.getByText("Loading this video will share data with another site."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Play video" }));
+    expect(screen.getByTitle("Video")).toBeInTheDocument();
   });
 });

@@ -1,11 +1,11 @@
 import { GameStats } from "@/components/game/game-stats";
-import { GameStatus, SportType } from "@/lib/constants";
 import type {
   GameDetail,
   GameUser,
   HiddenUser,
   UserRef,
 } from "@/lib/types/game";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
 import type { StatsNode } from "@/lib/types/stats/base";
 import type { TennisStatsNode } from "@/lib/types/stats/tennis";

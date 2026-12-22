@@ -1,13 +1,15 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import type { GameVisibility } from "@/lib/constants";
+import { getMediaSiteName } from "@/lib/constants";
 import { isEmbeddable } from "@/lib/embed-config";
+import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaNode } from "@/lib/types/game-media";
 import { Film, Link as LinkIcon, Play, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { EmbedPlayer } from "./embed-player";
+import { useVideoLabels } from "./use-video-labels";
 
 const cardClass =
   "group relative aspect-square overflow-hidden rounded-xl border touch-manipulation motion-safe:hover:shadow-card-hover transition-shadow";
@@ -55,6 +57,7 @@ function VideoMediaItem({
   media: Extract<GameMediaNode, { __typename: "VideoMedia" | "LivestreamMedia" }>;
 }) {
   const t = useTranslations("game.media");
+  const labels = useVideoLabels(media.title, media.source);
   const [isPlaying, setIsPlaying] = useState(false);
 
   function renderPlayback() {
@@ -63,7 +66,7 @@ function VideoMediaItem({
         <button
           onClick={() => setIsPlaying(true)}
           className="flex h-full w-full flex-col items-center justify-center gap-2 bg-muted"
-          aria-label={t("playVideo", { title: media.title ?? media.source })}
+          aria-label={labels.play}
         >
           {media.thumbnailUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- video thumbnail from third-party embed providers (YouTube, Vimeo, etc.); see embed-player.tsx for rationale
@@ -136,6 +139,8 @@ function LinkCardFallback({
   onDelete: (id: string) => void;
 }) {
   const t = useTranslations("game.media");
+  const provider = getMediaSiteName(media.source);
+  const openText = provider ? t("openInProvider", { provider }) : t("openOnAnotherSite");
 
   return (
     <div className={cardClass}>
@@ -155,7 +160,7 @@ function LinkCardFallback({
               className="flex-1 w-full object-cover"
             />
             <span className="p-2 text-xs text-muted-foreground truncate">
-              {t("openInProvider", { provider: media.source })}
+              {openText}
             </span>
           </div>
         ) : (
@@ -165,7 +170,7 @@ function LinkCardFallback({
               {media.title ?? media.url}
             </span>
             <span className="text-xs text-muted-foreground">
-              {t("openInProvider", { provider: media.source })}
+              {openText}
             </span>
           </>
         )}

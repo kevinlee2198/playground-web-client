@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   cpSync,
   existsSync,
@@ -11,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { buildSchema } from "graphql";
 
 const COPY = "schema.graphqls";
@@ -48,9 +50,23 @@ function withoutCommit(schema: string): string {
 function copyApp(directory: string): void {
   const files = gitIn(".", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     .split("\0")
-    .filter((file) => file && existsSync(file));
+    .filter((file) => file && !file.endsWith("/") && existsSync(file));
   for (const file of files) cpSync(file, path.join(directory, file), { recursive: true });
   symlinkSync(path.resolve("node_modules"), path.join(directory, "node_modules"));
+}
+
+async function typecheck(directory: string, interrupted: AbortSignal): Promise<void> {
+  const child = spawn("npm", ["run", "typecheck"], {
+    cwd: directory,
+    detached: true,
+    stdio: "inherit",
+  });
+  const stop = () => process.kill(-child.pid!, "SIGTERM");
+  interrupted.addEventListener("abort", stop);
+  const [code] = await once(child, "exit");
+  interrupted.removeEventListener("abort", stop);
+  interrupted.throwIfAborted();
+  if (code !== 0) throw new Error("The type check failed");
 }
 
 function sync(ref: string): void {
@@ -59,16 +75,21 @@ function sync(ref: string): void {
   renameSync(`${COPY}.tmp`, COPY);
 }
 
-function check(ref: string): void {
+async function check(ref: string): Promise<void> {
   const schema = readBackendSchema(ref);
+  const interruption = new AbortController();
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+    process.on(signal, () => interruption.abort(new Error(`Stopped by ${signal}`)));
+  }
   const directory = mkdtempSync(path.join(tmpdir(), "backend-schema-"));
-  process.on("SIGINT", () => {});
   try {
     copyApp(directory);
     writeFileSync(path.join(directory, COPY), schema);
-    execFileSync("npm", ["run", "typecheck"], { cwd: directory, stdio: "inherit" });
+    await setImmediate();
+    interruption.signal.throwIfAborted();
+    await typecheck(directory, interruption.signal);
   } finally {
-    rmSync(directory, { recursive: true });
+    rmSync(directory, { recursive: true, maxRetries: 5 });
   }
   if (withoutCommit(schema) !== withoutCommit(readFileSync(COPY, "utf8"))) {
     console.warn(
@@ -80,7 +101,7 @@ function check(ref: string): void {
 const [command, ref = "origin/main"] = process.argv.slice(2);
 try {
   if (command === "sync") sync(ref);
-  else if (command === "check") check(ref);
+  else if (command === "check") await check(ref);
   else throw new Error("Usage: schema.mts sync|check [ref]");
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

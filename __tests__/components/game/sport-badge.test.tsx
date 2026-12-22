@@ -16,7 +16,8 @@ vi.mock("next-intl", () => ({
 }));
 
 import { SportBadge } from "@/components/game/sport-badge";
-import { SportType } from "@/lib/constants";
+import { SportType } from "@/graphql/enums.generated";
+import { unknownSport } from "../../helpers/unknown-sport";
 
 describe("SportBadge", () => {
   it("renders with aria-label for each sport type", () => {
@@ -57,6 +58,13 @@ describe("SportBadge", () => {
   it("shows label text when showLabel is true", () => {
     render(<SportBadge sportType={SportType.BASKETBALL} showLabel />);
     expect(screen.getByText("Basketball")).toBeInTheDocument();
+  });
+
+  it("renders nothing for a sport it does not know", () => {
+    const { container } = render(
+      <SportBadge sportType={unknownSport.sportType} showLabel />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("applies custom className", () => {

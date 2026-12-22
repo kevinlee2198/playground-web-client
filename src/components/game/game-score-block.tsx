@@ -15,7 +15,8 @@ import { VolleyballScoreForm } from "@/components/game/scoreboard/volleyball-sco
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
-import { GameStatus, SportType } from "@/lib/constants";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
+import { isKnownSport } from "@/lib/constants";
 import type { GameDetail, ParticipantMetadata } from "@/lib/types/game";
 
 function editableBestOf(bestOf: number | null, fallback: number, savedSets: number): number {
@@ -187,6 +188,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
           />
         );
       default:
+        game.sportType satisfies never;
         return null;
     }
   }
@@ -195,14 +197,16 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     if (isEditing) {
       return <div ref={formContainerRef}>{renderScoreForm()}</div>;
     }
-    if (!game.scoreRecorded) {
+    if (!game.scoreRecorded || !isKnownSport(game.sportType)) {
       return (
         <div className="flex flex-col items-center gap-2 text-center">
           {statusPill}
           <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
             {`${nameA} ${t("profile.games.vs")} ${nameB}`}
           </TypographyLarge>
-          <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
+          {game.scoreRecorded ? null : (
+            <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
+          )}
         </div>
       );
     }

@@ -23,8 +23,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  type BasketballFormat,
+  type FootballFormat,
+  GameVisibility,
+  type PickleballFormat,
+  PickleballScoringType,
+  SportType,
+  StatEntryMode,
+  type TennisFormat,
+  type VolleyballFormat,
+} from "@/graphql/enums.generated";
 import { useRouter } from "@/i18n/navigation";
-import { GameVisibility, getFormats, PickleballScoringType, SportFormat, SportType, StatEntryMode } from "@/lib/constants";
+import { getFormats, type SportFormat } from "@/lib/constants";
 import type { CreateGameInput } from "@/lib/types/game";
 import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -72,8 +83,8 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
       pointsPerSet: undefined as number | undefined,
       pointsPerFinalSet: undefined as number | undefined,
       location: undefined as LocationValue | undefined,
-      visibility: GameVisibility.PUBLIC,
-      statEntryMode: StatEntryMode.OPEN,
+      visibility: GameVisibility.PUBLIC as GameVisibility,
+      statEntryMode: StatEntryMode.OPEN as StatEntryMode,
     },
     validators: {
       onBlur: validateCreateGameForm,
@@ -104,9 +115,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
             visibility: value.visibility,
             statEntryMode: value.statEntryMode,
             metadata: {
-              format: value.format as
-                | SportFormat.FIVE_ON_FIVE
-                | SportFormat.THREE_ON_THREE,
+              format: value.format as BasketballFormat,
               ...(value.periods !== undefined && { periods: value.periods }),
             },
           };
@@ -117,9 +126,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
             visibility: value.visibility,
             statEntryMode: value.statEntryMode,
             metadata: {
-              format: value.format as
-                | SportFormat.FLAG_FOOTBALL
-                | SportFormat.AMERICAN_FOOTBALL,
+              format: value.format as FootballFormat,
               ...(value.periods !== undefined && { periods: value.periods }),
             },
           };
@@ -130,9 +137,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
             visibility: value.visibility,
             statEntryMode: value.statEntryMode,
             metadata: {
-              format: value.format as
-                | SportFormat.SINGLES
-                | SportFormat.DOUBLES,
+              format: value.format as PickleballFormat,
               ...(value.bestOf !== undefined && { bestOf: value.bestOf }),
               ...(value.pointsPerGame !== undefined && {
                 pointsPerGame: value.pointsPerGame,
@@ -152,9 +157,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
             visibility: value.visibility,
             statEntryMode: value.statEntryMode,
             metadata: {
-              format: value.format as
-                | SportFormat.INDOOR
-                | SportFormat.BEACH,
+              format: value.format as VolleyballFormat,
               ...(value.bestOf !== undefined && { bestOf: value.bestOf }),
               ...(value.pointsPerSet !== undefined && {
                 pointsPerSet: value.pointsPerSet,
@@ -169,14 +172,12 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
           };
         } else {
           input = {
-            sportType: SportType.TENNIS,
+            sportType,
             startDate: value.startDate.toISOString(),
             visibility: value.visibility,
             statEntryMode: value.statEntryMode,
             metadata: {
-              format: value.format as
-                | SportFormat.SINGLES
-                | SportFormat.DOUBLES,
+              format: value.format as TennisFormat,
               ...(value.bestOf !== undefined && { bestOf: value.bestOf }),
               ...(value.tiebreakFinalSet !== undefined && {
                 tiebreakFinalSet: value.tiebreakFinalSet,

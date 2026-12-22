@@ -40,5 +40,3 @@ export function profilePictureFailureReason(
     ? reason
     : null;
 }
-
-export type UploadRejectionReason = "NOT_UPLOADED" | "CONTENT_MISMATCH";

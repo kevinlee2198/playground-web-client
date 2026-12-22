@@ -25,8 +25,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
+import { GameStatus } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
-import { GameStatus } from "@/lib/constants";
 import { isUserRef, type TeamInstanceDetail, type UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";

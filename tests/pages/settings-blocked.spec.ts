@@ -5,7 +5,7 @@ import {
 } from "@/app/[locale]/settings/settings.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
-import { mockBlockedUser } from "../fixtures/mock-data/blocked-users";
+import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
@@ -69,7 +69,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     ).toBeVisible();
   });
 
-  test("authenticated: says so when blocked users fail to load", async ({
+  test("authenticated: says so when blocked users fail to load, and tries again from the keyboard", async ({
     authenticatedPage,
     next,
   }) => {
@@ -81,5 +81,29 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByText("Something went wrong")).toBeVisible();
     await expect(authenticatedPage.getByText(/haven't blocked anyone/i)).toHaveCount(0);
+    await expect(authenticatedPage.getByText("No pending follow requests")).toBeVisible();
+
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    const failure = authenticatedPage.getByRole("alert").filter({ hasText: "Something went wrong" });
+    const held = Promise.withResolvers<void>();
+    next.onFetch(async () => {
+      await held.promise;
+      return undefined;
+    });
+    await retry.press("Enter");
+    await expect(retry).toHaveAttribute("aria-busy", "true");
+    await expect(retry).toBeFocused();
+    await expect(failure).toHaveCount(0);
+    held.resolve();
+    await expect(failure).toBeVisible();
+    await expect(retry).toHaveAttribute("aria-busy", "false");
+
+    next.onFetch(
+      answer(BlockedUsersDocument, () => mockBlockedUsersResponse([mockBlockedUser()])),
+    );
+    await retry.press("Enter");
+    await expect(authenticatedPage.getByText("Blocked User", { exact: true })).toBeVisible();
+    await expect(authenticatedPage.getByText("Something went wrong")).toHaveCount(0);
+    await expect(authenticatedPage.getByRole("heading", { name: "Blocked users" })).toBeFocused();
   });
 });

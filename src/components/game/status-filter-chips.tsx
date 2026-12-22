@@ -1,7 +1,7 @@
 "use client";
 
+import { GameStatus } from "@/graphql/enums.generated";
 import { cn } from "@/lib/utils";
-import { GameStatus } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 
 const STATUS_OPTIONS = [

@@ -1,15 +1,19 @@
-import {
-  type GameOrigin,
-  type GameRole,
-  type GameSortField,
-  type GameStatus,
-  type GameVisibility,
-  type PickleballScoringType,
-  type SortDirection,
-  type StatEntryMode,
-  SportFormat,
+import type {
+  BasketballFormat,
+  FootballFormat,
+  GameOrigin,
+  GameRole,
+  GameSortField,
+  GameStatus,
+  GameVisibility,
+  PickleballFormat,
+  PickleballScoringType,
+  SortDirection,
   SportType,
-} from "@/lib/constants";
+  StatEntryMode,
+  TennisFormat,
+  VolleyballFormat,
+} from "@/graphql/enums.generated";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import type { GameMediaNode } from "@/lib/types/game-media";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
@@ -72,26 +76,26 @@ export interface BaseballParticipantMetadata {
 
 export interface BasketballGameMetadata {
   __typename: "BasketballGameMetadata";
-  basketballFormat: SportFormat.FIVE_ON_FIVE | SportFormat.THREE_ON_THREE;
+  basketballFormat: BasketballFormat;
   periods: number | null;
 }
 
 export interface TennisGameMetadata {
   __typename: "TennisGameMetadata";
-  tennisFormat: SportFormat.SINGLES | SportFormat.DOUBLES;
+  tennisFormat: TennisFormat;
   tennisBestOf: number;
   tiebreakFinalSet: boolean;
 }
 
 export interface FootballGameMetadata {
   __typename: "FootballGameMetadata";
-  footballFormat: SportFormat.FLAG_FOOTBALL | SportFormat.AMERICAN_FOOTBALL;
+  footballFormat: FootballFormat;
   periods: number | null;
 }
 
 export interface PickleballGameMetadata {
   __typename: "PickleballGameMetadata";
-  pickleballFormat: SportFormat.SINGLES | SportFormat.DOUBLES;
+  pickleballFormat: PickleballFormat;
   pickleballBestOf: number | null;
   pointsPerGame: number | null;
   winByTwo: boolean | null;
@@ -100,7 +104,7 @@ export interface PickleballGameMetadata {
 
 export interface VolleyballGameMetadata {
   __typename: "VolleyballGameMetadata";
-  volleyballFormat: SportFormat.INDOOR | SportFormat.BEACH;
+  volleyballFormat: VolleyballFormat;
   volleyballBestOf: number | null;
   pointsPerSet: number | null;
   pointsPerFinalSet: number | null;
@@ -299,7 +303,7 @@ export interface GameDetail {
 }
 
 export interface CreateBaseballGameInput {
-  sportType: SportType.BASEBALL;
+  sportType: typeof SportType.BASEBALL;
   startDate: string;
   description?: string;
   location?: {
@@ -323,7 +327,7 @@ export interface CreateBaseballGameInput {
 }
 
 export interface CreateBasketballGameInput {
-  sportType: SportType.BASKETBALL;
+  sportType: typeof SportType.BASKETBALL;
   startDate: string;
   description?: string;
   location?: {
@@ -342,13 +346,13 @@ export interface CreateBasketballGameInput {
   visibility?: GameVisibility;
   statEntryMode?: StatEntryMode;
   metadata: {
-    format: SportFormat.FIVE_ON_FIVE | SportFormat.THREE_ON_THREE;
+    format: BasketballFormat;
     periods?: number;
   };
 }
 
 export interface CreateTennisGameInput {
-  sportType: SportType.TENNIS;
+  sportType: typeof SportType.TENNIS;
   startDate: string;
   description?: string;
   location?: {
@@ -367,14 +371,14 @@ export interface CreateTennisGameInput {
   visibility?: GameVisibility;
   statEntryMode?: StatEntryMode;
   metadata: {
-    format: SportFormat.SINGLES | SportFormat.DOUBLES;
+    format: TennisFormat;
     bestOf?: number;
     tiebreakFinalSet?: boolean;
   };
 }
 
 export interface CreateFootballGameInput {
-  sportType: SportType.FOOTBALL;
+  sportType: typeof SportType.FOOTBALL;
   startDate: string;
   description?: string;
   location?: {
@@ -393,13 +397,13 @@ export interface CreateFootballGameInput {
   visibility?: GameVisibility;
   statEntryMode?: StatEntryMode;
   metadata: {
-    format: SportFormat.FLAG_FOOTBALL | SportFormat.AMERICAN_FOOTBALL;
+    format: FootballFormat;
     periods?: number;
   };
 }
 
 export interface CreatePickleballGameInput {
-  sportType: SportType.PICKLEBALL;
+  sportType: typeof SportType.PICKLEBALL;
   startDate: string;
   description?: string;
   location?: {
@@ -418,7 +422,7 @@ export interface CreatePickleballGameInput {
   visibility?: GameVisibility;
   statEntryMode?: StatEntryMode;
   metadata: {
-    format: SportFormat.SINGLES | SportFormat.DOUBLES;
+    format: PickleballFormat;
     bestOf?: number;
     pointsPerGame?: number;
     winByTwo?: boolean;
@@ -427,7 +431,7 @@ export interface CreatePickleballGameInput {
 }
 
 export interface CreateVolleyballGameInput {
-  sportType: SportType.VOLLEYBALL;
+  sportType: typeof SportType.VOLLEYBALL;
   startDate: string;
   description?: string;
   location?: {
@@ -446,7 +450,7 @@ export interface CreateVolleyballGameInput {
   visibility?: GameVisibility;
   statEntryMode?: StatEntryMode;
   metadata: {
-    format: SportFormat.INDOOR | SportFormat.BEACH;
+    format: VolleyballFormat;
     bestOf?: number;
     pointsPerSet?: number;
     pointsPerFinalSet?: number;
@@ -484,27 +488,27 @@ export interface UpdateGameInput {
       innings?: number;
     };
     basketball?: {
-      format?: SportFormat.FIVE_ON_FIVE | SportFormat.THREE_ON_THREE;
+      format?: BasketballFormat;
       periods?: number;
     };
     tennis?: {
-      format?: SportFormat.SINGLES | SportFormat.DOUBLES;
+      format?: TennisFormat;
       bestOf?: number;
       tiebreakFinalSet?: boolean;
     };
     football?: {
-      format?: SportFormat.FLAG_FOOTBALL | SportFormat.AMERICAN_FOOTBALL;
+      format?: FootballFormat;
       periods?: number;
     };
     pickleball?: {
-      format?: SportFormat.SINGLES | SportFormat.DOUBLES;
+      format?: PickleballFormat;
       bestOf?: number;
       pointsPerGame?: number;
       winByTwo?: boolean;
       scoringType?: PickleballScoringType;
     };
     volleyball?: {
-      format?: SportFormat.INDOOR | SportFormat.BEACH;
+      format?: VolleyballFormat;
       bestOf?: number;
       pointsPerSet?: number;
       pointsPerFinalSet?: number;

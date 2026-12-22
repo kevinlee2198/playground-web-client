@@ -4,7 +4,7 @@ import {
   EmailDigestFrequency,
   MeasurementUnit,
   ProfileVisibility,
-  SportType,
+  type SportType,
 } from "@/graphql/enums.generated";
 import { auth } from "@/lib/auth";
 import { MutationErrorType, type MutationError } from "@/lib/graphql-result";
@@ -28,7 +28,9 @@ const updatePreferencesSchema = z.object({
   showOnlineStatus: z.boolean().optional(),
   showGameHistory: z.boolean().optional(),
   showStatistics: z.boolean().optional(),
-  preferredSports: z.array(z.enum(SportType)).optional(),
+  preferredSports: z
+    .array(z.custom<SportType>((value) => typeof value === "string"))
+    .optional(),
 });
 
 export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;

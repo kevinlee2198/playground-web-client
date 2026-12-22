@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { ChatRoomRole } from "@/lib/constants";
+import { ChatRoomRole } from "@/graphql/enums.generated";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({

@@ -11,8 +11,8 @@ import {
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { ChatRoomRole } from "@/lib/constants";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
+import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type {
   ChatMessageNode,

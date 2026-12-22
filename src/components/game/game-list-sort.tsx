@@ -10,8 +10,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GameSortField, SortDirection } from "@/graphql/enums.generated";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { GameSortField, SortDirection } from "@/lib/constants";
 import type { GameSortParams } from "@/lib/types/game";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";

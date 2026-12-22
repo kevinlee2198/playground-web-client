@@ -11,11 +11,8 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
-import {
-  GameSortField,
-  SortDirection,
-} from "@/lib/constants";
 import { auth } from "@/lib/auth";
+import { GameSortField, SortDirection } from "@/graphql/enums.generated";
 import {
   gameMetadataFragment,
   gameRecordingFields,

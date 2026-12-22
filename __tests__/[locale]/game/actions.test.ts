@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from "vitest";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { validateOperation } from "../../helpers/schema-contract";
+import {
+  GameSortField,
+  GameStatus,
+  SortDirection,
+  SportType,
+} from "@/graphql/enums.generated";
 import { gameRecordingFields } from "@/lib/graphql-fragments";
 import { MutationErrorType } from "@/lib/graphql-result";
-import { SportType, SportFormat, GameSortField, SortDirection, GameStatus } from "@/lib/constants";
+import { SportFormat } from "@/lib/constants";
 
 const { mockAuthMutate, mockAuthQuery, mockQuery } = vi.hoisted(() => ({
   mockAuthMutate: vi.fn(),

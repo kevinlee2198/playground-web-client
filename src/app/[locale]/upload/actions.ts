@@ -1,5 +1,6 @@
 "use server";
 
+import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import {
   authorizationErrorFragment,
   errorFragment,
@@ -12,7 +13,6 @@ import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import type { GameMediaNode } from "@/lib/types/game-media";
 import type { Resource, UploadHeader } from "@/lib/types/resource";
-import type { UploadRejectionReason } from "@/lib/upload-errors";
 import { z } from "zod";
 
 export type RequestUploadResult =

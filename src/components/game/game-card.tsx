@@ -7,14 +7,17 @@ import { getParticipantName } from "@/components/game/score/participant-utils";
 import { SportIcon } from "@/components/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
-import { Link } from "@/i18n/navigation";
 import {
   GameInvitationStatus,
   GameStatus,
   GameVisibility,
+} from "@/graphql/enums.generated";
+import { Link } from "@/i18n/navigation";
+import {
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
+  isKnownSport,
 } from "@/lib/constants";
 import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import type { ViewerFollowingUsers } from "@/lib/types/feed";
@@ -67,6 +70,7 @@ export function GameCard({ game, distance }: GameCardProps) {
   const distanceText =
     distance != null && distance > 0 ? formatDistance(distance, "IMPERIAL") : null;
   const sportFormat = getFormatFromMetadata(game.metadata);
+  const knownSport = isKnownSport(game.sportType);
   const sportFgClass = getSportFgClass(game.sportType);
   const washClass = getSportWashClass(game.sportType);
 
@@ -77,7 +81,7 @@ export function GameCard({ game, distance }: GameCardProps) {
   const participantsDisplay = participants.length >= 2
     ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
     : null;
-  const headline = participantsDisplay ?? sportFormatLabel;
+  const headline = participantsDisplay ?? (sportFormatLabel || t("game.detailTitle"));
   const chipText = headline === sportFormatLabel ? null : sportFormatLabel;
 
   const statusAriaLabel =
@@ -150,15 +154,17 @@ export function GameCard({ game, distance }: GameCardProps) {
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider",
-                  sportFgClass,
-                )}
-              >
-                <SportIcon sportType={game.sportType} size="sm" />
-                {chipText ? <span className="truncate">{chipText}</span> : null}
-              </span>
+              {knownSport ? (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider",
+                    sportFgClass,
+                  )}
+                >
+                  <SportIcon sportType={game.sportType} size="sm" />
+                  {chipText ? <span className="truncate">{chipText}</span> : null}
+                </span>
+              ) : null}
               {game.viewerInvitation?.status === GameInvitationStatus.PENDING && (
                 <Badge variant="secondary" className="text-xs shrink-0">
                   {t("game.badges.invited")}
@@ -174,7 +180,7 @@ export function GameCard({ game, distance }: GameCardProps) {
             <div className="shrink-0">{statusIndicator}</div>
           </div>
 
-          {isUpcoming || participants.length < 2 || !game.scoreRecorded ? (
+          {isUpcoming || participants.length < 2 || !game.scoreRecorded || !knownSport ? (
             <p className="font-heading text-lg font-bold text-pretty">
               {headline}
             </p>

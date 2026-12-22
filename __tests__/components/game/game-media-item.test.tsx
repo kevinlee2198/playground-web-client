@@ -2,12 +2,12 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
 import { GameMediaItem } from "@/components/game/game-media-item";
+import { GameVisibility, type MediaSource } from "@/graphql/enums.generated";
 import type {
   ImageMediaNode,
   VideoMediaNode,
   LinkMediaNode,
 } from "@/lib/types/game-media";
-import { GameVisibility } from "@/lib/constants";
 import messages from "../../../messages/en.json";
 
 function createImageMedia(overrides: Partial<ImageMediaNode> = {}): ImageMediaNode {
@@ -371,6 +371,34 @@ describe("GameMediaItem", () => {
       fireEvent.click(screen.getByRole("button", { name: /delete media/i }));
 
       expect(onDelete).toHaveBeenCalledWith("link-99");
+    });
+  });
+
+  describe("media source", () => {
+    it("calls an untitled upload a video", () => {
+      renderItem({ media: createUploadVideoMedia({ title: null }) });
+
+      expect(screen.getByRole("button", { name: "Play video" })).toBeInTheDocument();
+    });
+
+    it("names the site of an untitled video", () => {
+      renderItem({ media: createEmbeddableVideoMedia({ title: null }) });
+
+      expect(screen.getByRole("button", { name: "Play YouTube video" })).toBeInTheDocument();
+    });
+
+    it.each([
+      ["HUDL", "Open in Hudl"],
+      ["RUMBLE", "Open on another site"],
+    ])("links to %s with the text %s, with and without a thumbnail", (source, text) => {
+      for (const thumbnailUrl of ["https://www.hudl.com/thumb.jpg", null]) {
+        const { unmount } = renderItem({
+          media: createNonEmbeddableVideoMedia({ source: source as MediaSource, thumbnailUrl }),
+        });
+
+        expect(screen.getByText(text)).toBeInTheDocument();
+        unmount();
+      }
     });
   });
 });

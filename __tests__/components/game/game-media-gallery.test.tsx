@@ -28,12 +28,11 @@ vi.mock("@/components/game/game-media-item", () => ({
 }));
 
 import { confirmGameMediaUpload, requestGameMediaUpload } from "@/app/[locale]/upload/actions";
+import { GameVisibility, type UploadRejectionReason } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import { toast } from "@/components/ui/toast";
 import { GameMediaGallery } from "@/components/game/game-media-gallery";
-import { GameVisibility } from "@/lib/constants";
 import type { ImageMediaNode } from "@/lib/types/game-media";
-import type { UploadRejectionReason } from "@/lib/upload-errors";
 
 function edge(id: string, addedById: string) {
   const node: ImageMediaNode = {

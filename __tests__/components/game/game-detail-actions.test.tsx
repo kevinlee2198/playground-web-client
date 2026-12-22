@@ -56,10 +56,10 @@ import {
   GameRole,
   GameStatus,
   GameVisibility,
-  SportFormat,
   SportType,
   StatEntryMode,
-} from "@/lib/constants";
+} from "@/graphql/enums.generated";
+import { SportFormat } from "@/lib/constants";
 import type { GameDetail } from "@/lib/types/game";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { plannedGameFields } from "../../helpers/planned-game-fields";

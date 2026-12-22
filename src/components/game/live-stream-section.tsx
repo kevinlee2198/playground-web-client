@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { TypographyH4, TypographyMuted } from "@/components/ui/typography";
 import { BreathingDot } from "@/components/game/breathing-dot";
 import { EmbedPlayer } from "@/components/game/embed-player";
-import type { GameVisibility } from "@/lib/constants";
+import type { GameVisibility } from "@/graphql/enums.generated";
 import type { LivestreamMediaNode } from "@/lib/types/game-media";
 import { useTranslations } from "next-intl";
 

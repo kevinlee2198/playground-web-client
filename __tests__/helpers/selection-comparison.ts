@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  BREAK,
   buildSchema,
   type FragmentDefinitionNode,
   getNamedType,
@@ -11,6 +12,8 @@ import {
   parse,
   print,
   type SelectionSetNode,
+  type ValueNode,
+  visit,
 } from "graphql";
 
 const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));
@@ -20,7 +23,24 @@ function objectTypes(type: GraphQLNamedType): readonly GraphQLObjectType[] {
   return isAbstractType(type) ? schema.getPossibleTypes(type) : [];
 }
 
-function selectedPaths(text: string): Set<string> {
+interface SelectedArgument {
+  path: string;
+  name: string;
+  value: ValueNode;
+}
+
+function containsVariable(value: ValueNode): boolean {
+  let found = false;
+  visit(value, {
+    Variable() {
+      found = true;
+      return BREAK;
+    },
+  });
+  return found;
+}
+
+function readSelection(text: string) {
   const { definitions } = parse(text);
   const fragments = new Map(
     definitions
@@ -28,6 +48,7 @@ function selectedPaths(text: string): Set<string> {
       .map((fragment) => [fragment.name.value, fragment]),
   );
   const paths = new Set<string>();
+  const args = new Map<string, SelectedArgument>();
 
   function fragmentOf(name: string): FragmentDefinitionNode {
     const fragment = fragments.get(name);
@@ -57,7 +78,8 @@ function selectedPaths(text: string): Set<string> {
       const key = selection.alias ? `${selection.alias.value}:${name}` : name;
       const path = `${parentPath}/${type.name}.${key}`;
       for (const argument of selection.arguments ?? []) {
-        paths.add(`${path}(${print(argument)})`);
+        const name = argument.name.value;
+        args.set(`${path}(${name})`, { path, name, value: argument.value });
       }
       if (!selection.selectionSet) {
         paths.add(path);
@@ -76,15 +98,38 @@ function selectedPaths(text: string): Set<string> {
       walk(definition.selectionSet, schema.getRootType(definition.operation)!, "");
     }
   }
-  return paths;
+  return { paths, args };
+}
+
+function describeArgument({ path, name, value }: SelectedArgument): string {
+  return `${path}(${name}: ${print(value)})`;
 }
 
 export function compareSelections(before: string, after: string) {
-  const old = selectedPaths(before);
-  const current = selectedPaths(after);
-  return {
-    same: [...old.intersection(current)],
-    lost: [...old.difference(current)],
-    added: [...current.difference(old)],
-  };
+  const old = readSelection(before);
+  const current = readSelection(after);
+  const same = [...old.paths.intersection(current.paths)];
+  const lost = [...old.paths.difference(current.paths)];
+  const added = [...current.paths.difference(old.paths)];
+  const nowVariable: string[] = [];
+
+  for (const [key, oldArgument] of old.args) {
+    const argument = current.args.get(key);
+    const oldText = describeArgument(oldArgument);
+    if (!argument) {
+      lost.push(oldText);
+    } else if (describeArgument(argument) === oldText) {
+      same.push(oldText);
+    } else if (containsVariable(argument.value) && !containsVariable(oldArgument.value)) {
+      nowVariable.push(`${key}: ${print(oldArgument.value)} -> ${print(argument.value)}`);
+    } else {
+      lost.push(oldText);
+      added.push(describeArgument(argument));
+    }
+  }
+  for (const [key, argument] of current.args) {
+    if (!old.args.has(key)) added.push(describeArgument(argument));
+  }
+
+  return { same, lost, added, nowVariable };
 }

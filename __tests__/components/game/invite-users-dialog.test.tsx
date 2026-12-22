@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import { GameInvitationStatus } from "@/lib/constants";
 import type { GameInvitation } from "@/lib/types/game-invitation";
+import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchNode } from "@/lib/types/user";
 
 const { mockLoadInvitations, mockSendInvitations, mockCancelInvitation, mockSearchUsers } =

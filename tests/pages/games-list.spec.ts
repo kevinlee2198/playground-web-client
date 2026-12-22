@@ -88,6 +88,31 @@ test.describe("Games List Page", () => {
     await expect(card).toContainText("Alice Example vs Bob Example");
   });
 
+  test("authenticated: a game of a sport the app does not know leaves the others in the list", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(
+      withMeGuard(() =>
+        mockGamesListResponse([
+          mockGame({
+            id: "game-cricket",
+            sportType: "CRICKET",
+            metadata: { __typename: "CricketGameMetadata" },
+          }),
+          mockGame(),
+        ]),
+      ),
+    );
+    await authenticatedPage.goto("/en/games");
+    const unknown = authenticatedPage.locator("main a[href$='/game/game-cricket']");
+    await expect(unknown).toContainText("Game Details");
+    await expect(unknown).not.toContainText("CRICKET");
+    await expect(authenticatedPage.locator("main a[href$='/game/game-1']")).toContainText(
+      "Basketball · 5v5",
+    );
+  });
+
   test("authenticated: sort dropdown is visible", async ({
     authenticatedPage,
   }) => {
