@@ -833,7 +833,7 @@ interface RollingNumberProps { value: number | boolean | null; text: string; rol
 - **Steady state** is plain text.
 - **Rolling.** A new `rollKey` after mount rolls only the changed digits (WAAPI `transform`/`opacity`, 400 ms). A new roll finishes the current one at the true target first.
 - **Fades.** Empty → value and ✓ fade instead.
-- **Accessibility.** The animated layer is `aria-hidden`, with an `sr-only` final text.
+- **Accessibility.** The one real text node always holds the final value and stays in the DOM; during a roll it is only made invisible, and the animated layer on top of it is `aria-hidden` and cannot be selected. A live region therefore announces the final value once. A roll that is cancelled settles like one that finished, so the text is never left invisible.
 - **Off** under `usePrefersReducedMotion()`.
 - **Limits.** At most 60 rolls start per frame. No roll on first render.
 
