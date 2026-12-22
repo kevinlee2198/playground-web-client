@@ -3,7 +3,6 @@ import type {
   FootballFormat,
   GameRole,
   GameSortField,
-  GameStatus,
   GameVisibility,
   PickleballFormat,
   PickleballScoringType,
@@ -13,27 +12,7 @@ import type {
   TennisFormat,
   VolleyballFormat,
 } from "@/graphql/enums.generated";
-import type {
-  GameMetadataFragment,
-  GameParticipantFragment,
-  GameUser_User_Fragment,
-} from "@/graphql/game.generated";
-import type { Edge } from "@/lib/graphql-connection";
-import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
-
-export interface NearLocationInput {
-  latitude: number;
-  longitude: number;
-  radiusMeters: number;
-}
-
-/**
- * Distance is present only when the nearLocation filter was used.
- * Returned in meters.
- */
-export type GameEdgeWithDistance = Edge<GameNode> & {
-  distance: number | null;
-};
+import type { GameUser_User_Fragment } from "@/graphql/game.generated";
 
 export interface HiddenUser {
   __typename: "HiddenUser";
@@ -60,34 +39,6 @@ export interface GameMember {
   id: string;
   user: GameMemberUser | HiddenUser;
   role: GameRole;
-}
-
-export interface GameNode {
-  id: string;
-  description: string | null;
-  startDate: string;
-  startDay: string | null;
-  scoreRecorded: boolean;
-  shareToken: string | null;
-  endDate: string | null;
-  sportType: SportType;
-  metadata: GameMetadataFragment;
-  gameStatus: GameStatus;
-  viewerGameRole: GameRole | null;
-  visibility: GameVisibility;
-  statEntryMode: StatEntryMode;
-  viewerInvitation: ViewerGameInvitation | null;
-  location: {
-    name: string | null;
-    address: {
-      city: string;
-      state: string | null;
-      country: string;
-    };
-  } | null;
-  participants: {
-    edges: { node: GameParticipantFragment }[];
-  };
 }
 
 export interface CreateBaseballGameInput {
@@ -376,18 +327,6 @@ export interface ParticipantActionResult {
   participantId?: string;
   errorType?: string;
   message?: string;
-}
-
-export interface GameFilterParams {
-  startAfter?: string;
-  startBefore?: string;
-  sportType?: SportType;
-  userId?: string;
-  gameStatus?: GameStatus;
-  organizedByMe?: boolean;
-  invitedToMe?: boolean;
-  myGames?: boolean;
-  nearLocation?: NearLocationInput;
 }
 
 export interface GameSortParams {

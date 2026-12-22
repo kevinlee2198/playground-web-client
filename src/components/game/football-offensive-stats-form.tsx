@@ -11,6 +11,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import type { FootballOffensiveStatsRowFragment } from "@/lib/stats/football.generated";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { SaveFootballOffensiveStatsInput } from "@/lib/types/stats/football";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
@@ -66,7 +67,7 @@ const RECEIVING_FIELDS = [
 
 interface FootballOffensiveStatsFormProps {
   gameId: string;
-  initialData: FootballOffensiveStatsRowFragment;
+  initialData: UserStatsRow<FootballOffensiveStatsRowFragment>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

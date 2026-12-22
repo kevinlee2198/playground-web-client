@@ -7,6 +7,7 @@ import type {
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerPublicHome } from "../fixtures/game-list-answers";
 import {
   answerGamePage,
   answerMissingGamePage,
@@ -41,6 +42,7 @@ test.describe("Game Detail Page", () => {
     next,
   }) => {
     answerVisitedGamePage(next, { visibility: "PRIVATE" });
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });

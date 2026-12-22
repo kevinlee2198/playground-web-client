@@ -1,0 +1,5 @@
+fragment FollowingAvatars on ViewerFollowingUsers {
+  nodes {
+    ...UserRef
+  }
+}

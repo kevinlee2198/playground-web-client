@@ -1,0 +1,32 @@
+fragment GameCard on Game {
+  id
+  startDate
+  startDay
+  scoreRecorded
+  sportType
+  gameStatus
+  visibility
+  metadata {
+    ...GameMetadata
+  }
+  viewerInvitation {
+    status
+  }
+  viewerFollowingUsers {
+    ...FollowingAvatars
+  }
+  location {
+    address {
+      city
+      state
+      country
+    }
+  }
+  participants(first: 10) {
+    edges {
+      node {
+        ...GameParticipant
+      }
+    }
+  }
+}

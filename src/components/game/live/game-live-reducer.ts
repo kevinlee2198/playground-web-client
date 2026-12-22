@@ -2,7 +2,8 @@ import type { StatsRows } from "@/components/game/game-stats";
 import type { GameLiveFragment } from "@/graphql/game.generated";
 import type { GameEvent } from "@/hooks/use-game-subscription";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
-import { isUserRef, type UserRef } from "@/lib/types/game";
+import { isUserRef } from "@/lib/types/game";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { GameDetailFragment } from "./game-detail-client.generated";
 
 type BasketballStats = StatsRows<BasketballStatsRowFragment>;
@@ -64,7 +65,7 @@ export function gameLiveReducer(
         state.basketballStats
       ) {
         const incoming = (event.basketballStats ?? []).filter(
-          (bs): bs is BasketballStatsRowFragment & { user: UserRef } =>
+          (bs): bs is UserStatsRow<BasketballStatsRowFragment> =>
             bs !== null && isUserRef(bs.user),
         );
         const incomingByUserId = new Map(incoming.map((bs) => [bs.user.id, bs]));

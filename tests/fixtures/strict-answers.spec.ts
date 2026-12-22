@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
 import { UserPreferencesDocument } from "@/app/[locale]/settings/settings.generated";
+import { answerFeed } from "./game-list-answers";
 import { answer } from "./graphql-mock";
 import { mockFollowRequestsResponse } from "./mock-data/follow-requests";
 import { mockPreferencesResponse } from "./mock-data/preferences";
@@ -56,7 +57,11 @@ test("gives the newest answer for the same operation", async ({ authenticatedPag
 test.describe("a typed request nobody answers", () => {
   test.use({ failsWith: "No answer for UserPreferences" });
 
-  test.fail("fails the test, although the app catches the error", async ({ authenticatedPage }) => {
+  test.fail("fails the test, although the app catches the error", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en/settings/games");
     await expect(authenticatedPage).toHaveURL(/\/en\/?$/);
   });
@@ -79,6 +84,7 @@ test.describe("an answer that throws", () => {
     authenticatedPage,
     next,
   }) => {
+    answerFeed(next);
     next.onFetch(
       answer(UserPreferencesDocument, () => {
         throw new Error("broken mock");

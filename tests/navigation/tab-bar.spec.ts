@@ -1,9 +1,12 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Tab Bar", () => {
   test("[CRITICAL] unauthenticated: tab bar NOT visible", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("link", { name: "Feed" }),
@@ -12,7 +15,9 @@ test.describe("Tab Bar", () => {
 
   test("[CRITICAL] authenticated: shows all tabs", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.getByRole("link", { name: "Feed" }),
@@ -30,7 +35,9 @@ test.describe("Tab Bar", () => {
 
   test("authenticated: each tab links to correct route", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.getByRole("link", { name: "Feed" }),
@@ -48,7 +55,9 @@ test.describe("Tab Bar", () => {
 
   test("authenticated: active tab is visually highlighted", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     const feedTab = authenticatedPage.getByRole("link", { name: "Feed" });
     await expect(feedTab).toBeVisible();

@@ -1,24 +1,22 @@
 "use server";
 
 import type { SportType } from "@/graphql/enums.generated";
+import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { normalizeGameMediaEdges } from "@/lib/game-media";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import {
   errorFragment,
   gameMediaFragment,
   gameMetadataFragment,
-  gameRecordingFields,
-  participantNodeFragment,
-  viewerFollowingUsersFragment,
-  viewerInvitationFragment,
 } from "@/lib/graphql-fragments";
 import { authMutate, authQuery, query } from "@/lib/graphql-request";
+import { authRequest } from "@/lib/graphql/request";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import type {
   CreateGameInput,
-  GameFilterParams,
   GameMember,
   GameSortParams,
   UpdateGameInput,
@@ -26,6 +24,7 @@ import type {
 import type { GameMediaNode } from "@/lib/types/game-media";
 import { EnumType } from "json-to-graphql-query";
 import { revalidatePath } from "next/cache";
+import { MoreGamesDocument } from "./more-games.generated";
 
 interface GameActionResult {
   success: boolean;
@@ -456,91 +455,17 @@ export async function unfinalizeGameResults(
 }
 
 export async function loadMoreGames(
-  filters: GameFilterParams,
+  filters: GameFilterInput,
   sort: GameSortParams,
   after: string,
-) {
+): Promise<GameListFragment | null> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    const isAuthenticated = !!session?.user;
-
-    const filterInput: Record<string, unknown> = {};
-
-    if (filters.startAfter) filterInput.startAfter = filters.startAfter;
-    if (filters.startBefore) filterInput.startBefore = filters.startBefore;
-    if (filters.sportType)
-      filterInput.sportType = new EnumType(filters.sportType);
-    if (filters.userId) filterInput.userId = filters.userId;
-    if (filters.gameStatus)
-      filterInput.gameStatus = new EnumType(filters.gameStatus);
-    if (filters.organizedByMe) filterInput.organizedByMe = filters.organizedByMe;
-    if (filters.invitedToMe) filterInput.invitedToMe = filters.invitedToMe;
-    if (filters.myGames) filterInput.myGames = filters.myGames;
-
-    if (filters.nearLocation) {
-      filterInput.nearLocation = {
-        latitude: filters.nearLocation.latitude,
-        longitude: filters.nearLocation.longitude,
-        radiusMeters: filters.nearLocation.radiusMeters,
-      };
-    }
-
-    const hasNearLocation = !!filters.nearLocation;
-
-    const nodeSelection: Record<string, unknown> = {
-      id: true,
-      startDate: true,
-      ...gameRecordingFields,
-      endDate: true,
-      sportType: true,
-      metadata: gameMetadataFragment,
-      gameStatus: true,
-      visibility: true,
-      location: {
-        name: true,
-        address: { city: true, state: true, country: true },
-      },
-      participants: {
-        __args: { first: 10 },
-        edges: { node: participantNodeFragment },
-      },
-    };
-
-    if (isAuthenticated) {
-      nodeSelection.viewerGameRole = true;
-      nodeSelection.viewerInvitation = viewerInvitationFragment;
-      nodeSelection.viewerFollowingUsers = viewerFollowingUsersFragment;
-    }
-
-    const gamesQuery = {
-      games: {
-        __args: {
-          input: filterInput,
-          sort: [
-            {
-              field: new EnumType(sort.field),
-              direction: new EnumType(sort.direction),
-            },
-          ],
-          first: 20,
-          after,
-        },
-        edges: {
-          cursor: true,
-          ...(hasNearLocation ? { distance: true } : {}),
-          node: nodeSelection,
-        },
-        pageInfo: {
-          hasNextPage: true,
-          endCursor: true,
-        },
-      },
-    };
-
-    const queryFn = isAuthenticated ? authQuery : query;
-    const response = await queryFn(gamesQuery);
-
-    return response.data?.games;
+    const { data } = await authRequest(MoreGamesDocument, {
+      input: filters,
+      sort: [sort],
+      after,
+    });
+    return data?.games ?? null;
   } catch (error) {
     console.error("Failed to load more games:", error);
     return null;

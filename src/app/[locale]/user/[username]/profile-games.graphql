@@ -1,0 +1,16 @@
+query ProfileGames($userId: ID!) {
+  games(
+    input: { userId: $userId }
+    sort: [{ field: START_DATE, direction: DESC }]
+    first: 5
+  ) {
+    edges {
+      node {
+        ...GameCard
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}

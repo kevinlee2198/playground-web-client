@@ -1,47 +1,39 @@
 "use client";
 
-import { loadMoreGames } from "@/app/[locale]/game/actions";
 import { DistancePresets } from "@/components/game/distance-presets";
-import { GameCard } from "@/components/game/game-card";
+import { GameCardGrid, gameCardId } from "@/components/game/game-card-grid";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { LocationIndicator } from "@/components/game/location-indicator";
 import { SportFilterPills } from "@/components/game/sport-filter-pills";
 import { StatusFilterChips } from "@/components/game/status-filter-chips";
 import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
+import { LoadError } from "@/components/playground/load-error";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import type { GameStatus, SportType } from "@/graphql/enums.generated";
+import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { useGamePages } from "@/hooks/use-game-pages";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import type { PageInfo } from "@/lib/graphql-connection";
 import type { LocationValue } from "@/lib/types/location";
-import type {
-  GameEdgeWithDistance,
-  GameFilterParams,
-  GameSortParams,
-} from "@/lib/types/game";
+import type { GameSortParams } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 interface DiscoverFeedProps {
-  initialEdges: GameEdgeWithDistance[];
-  initialPageInfo: PageInfo;
-  initialFilters: GameFilterParams;
+  initialEdges: GameListFragment["edges"];
+  initialPageInfo: GameListFragment["pageInfo"];
+  initialFilters: GameFilterInput;
   initialSort: GameSortParams;
   locationName: string | null;
   hasLocation: boolean;
   distanceMiles: number;
   showDistancePresets?: boolean;
   showInlineCta?: boolean;
+  showFollowing?: boolean;
 }
 
 export function DiscoverFeed({
@@ -54,6 +46,7 @@ export function DiscoverFeed({
   distanceMiles,
   showDistancePresets = false,
   showInlineCta = false,
+  showFollowing = false,
 }: DiscoverFeedProps) {
   const t = useTranslations();
   const tSports = useTranslations("sports");
@@ -80,51 +73,13 @@ export function DiscoverFeed({
     }
   }, [showLocationSearch]);
 
-  const [edges, setEdges] = useState(initialEdges);
-  const [pageInfo, setPageInfo] = useState(initialPageInfo);
-  const [isPending, startTransition] = useTransition();
-  const observerRef = useRef<IntersectionObserver | null>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-
-  const [prevInitialEdges, setPrevInitialEdges] = useState(initialEdges);
-  if (prevInitialEdges !== initialEdges) {
-    setPrevInitialEdges(initialEdges);
-    setEdges(initialEdges);
-    setPageInfo(initialPageInfo);
-  }
-
-  const loadMore = useCallback(() => {
-    if (!pageInfo.hasNextPage || isPending || !pageInfo.endCursor) return;
-
-    startTransition(async () => {
-      const result = await loadMoreGames(
-        initialFilters,
-        initialSort,
-        pageInfo.endCursor!,
-      );
-      if (result?.edges && result?.pageInfo) {
-        setEdges((prev) => [...prev, ...result.edges]);
-        setPageInfo(result.pageInfo);
-      }
+  const { edges, hasNextPage, isPending, hasError, loadNextPage, endOfListRef } =
+    useGamePages({
+      initialEdges,
+      initialPageInfo,
+      filters: initialFilters,
+      sort: initialSort,
     });
-  }, [pageInfo, isPending, initialFilters, initialSort]);
-
-  useEffect(() => {
-    observerRef.current = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          loadMore();
-        }
-      },
-      { rootMargin: "100px" },
-    );
-
-    if (loadMoreRef.current) {
-      observerRef.current.observe(loadMoreRef.current);
-    }
-
-    return () => observerRef.current?.disconnect();
-  }, [loadMore]);
 
   function updateLocationInUrl(lat: number, lng: number, loc: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -313,38 +268,31 @@ export function DiscoverFeed({
         </div>
       ) : (
         <>
-          <div className="grid gap-6 sm:grid-cols-2">
-            {edges.slice(0, showInlineCta ? 4 : edges.length).map((edge) => (
-              <GameCard
-                key={edge.node.id}
-                game={edge.node}
-                distance={edge.distance}
-              />
-            ))}
-          </div>
+          <GameCardGrid
+            edges={showInlineCta ? edges.slice(0, 4) : edges}
+            showFollowing={showFollowing}
+          />
           {showInlineCta && edges.length >= 4 && <InlineCta />}
           {showInlineCta && edges.length > 4 && (
-            <div className="grid gap-6 sm:grid-cols-2">
-              {edges.slice(4).map((edge) => (
-                <GameCard
-                  key={edge.node.id}
-                  game={edge.node}
-                  distance={edge.distance}
-                />
-              ))}
-            </div>
+            <GameCardGrid edges={edges.slice(4)} showFollowing={showFollowing} />
           )}
 
           <div
-            ref={loadMoreRef}
-            className="mt-8 flex h-10 items-center justify-center"
+            ref={endOfListRef}
+            className="mt-8 flex min-h-10 flex-col items-center justify-center"
           >
             <LoadingStatus
               loading={isPending}
               label={t("game.loadingMore")}
               size="lg"
             />
-            {!pageInfo.hasNextPage && edges.length > 0 && (
+            {hasError && (
+              <LoadError
+                headingId={gameCardId(edges[edges.length - 1].node.id)}
+                onRetry={loadNextPage}
+              />
+            )}
+            {!hasNextPage && edges.length > 0 && (
               <TypographyMuted>
                 {t("game.noGamesDescription")}
               </TypographyMuted>

@@ -8,17 +8,20 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import { TypographySmall } from "@/components/ui/typography";
-import type { ViewerFollowingUsers } from "@/lib/types/feed";
 import { useTranslations } from "next-intl";
+import type { FollowingAvatarsFragment } from "./following-avatars.generated";
 
 interface FollowingAvatarsProps {
-  followingUsers: ViewerFollowingUsers;
+  followingUsers: FollowingAvatarsFragment;
+  viewerPlayed: boolean;
 }
 
-export function FollowingAvatars({ followingUsers }: FollowingAvatarsProps) {
+export function FollowingAvatars({ followingUsers, viewerPlayed }: FollowingAvatarsProps) {
   const t = useTranslations();
 
   const { nodes } = followingUsers;
+
+  if (nodes.length === 0 && !viewerPlayed) return null;
 
   function buildSummaryText(): string {
     if (nodes.length === 0) {
@@ -50,7 +53,8 @@ export function FollowingAvatars({ followingUsers }: FollowingAvatarsProps) {
         <AvatarGroup>
           {visibleUsers.map((user) => (
             <Avatar key={user.id} size="sm">
-              {user.profilePicture?.thumbnailUrl ? (
+              {user.profilePicture?.__typename === "ImageResource" &&
+              user.profilePicture.thumbnailUrl ? (
                 <AvatarImage
                   src={user.profilePicture.thumbnailUrl}
                   alt={user.displayName}

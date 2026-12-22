@@ -11,6 +11,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import type { BaseballFieldingStatsRowFragment } from "@/lib/stats/baseball.generated";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { SaveBaseballFieldingStatsInput } from "@/lib/types/stats/baseball";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
@@ -20,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 
 interface BaseballFieldingStatsFormProps {
   gameId: string;
-  initialData: BaseballFieldingStatsRowFragment;
+  initialData: UserStatsRow<BaseballFieldingStatsRowFragment>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

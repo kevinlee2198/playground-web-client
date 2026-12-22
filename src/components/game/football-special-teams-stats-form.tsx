@@ -11,6 +11,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import type { FootballSpecialTeamsStatsRowFragment } from "@/lib/stats/football.generated";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { SaveFootballSpecialTeamsStatsInput } from "@/lib/types/stats/football";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
@@ -62,7 +63,7 @@ const RETURNS_FIELDS = [
 
 interface FootballSpecialTeamsStatsFormProps {
   gameId: string;
-  initialData: FootballSpecialTeamsStatsRowFragment;
+  initialData: UserStatsRow<FootballSpecialTeamsStatsRowFragment>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

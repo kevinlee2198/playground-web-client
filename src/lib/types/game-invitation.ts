@@ -16,15 +16,6 @@ export interface GameInvitation {
   createdDate: string;
 }
 
-export interface ViewerGameInvitation {
-  id: string;
-  status: GameInvitationStatus;
-  inviter: {
-    id: string;
-    displayName: string;
-  } | null;
-}
-
 export interface SendInvitationResult {
   success: boolean;
   invitation?: { id: string; status: GameInvitationStatus };

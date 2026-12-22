@@ -1,4 +1,4 @@
-# From the backend at 7a4e9219ffc453499699eac7a3cd79c6ad3f7ee1
+# From the backend at a1a682c0ae85048f71878b30d015c5e16a9a75b8
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1201,7 +1201,8 @@ Other checks come before this one, in this order:
    TOO_MANY_ROWS or DUPLICATE_PLAYER.
 2. A Game that does not exist or that the caller cannot see returns GameNotFoundError.
 3. A Game of another sport returns InvalidSportTypeError.
-4. A player who is not in the Game returns InvalidInputError with code PLAYER_NOT_IN_GAME.
+4. A player who is not in the Game, or not available to the caller, returns InvalidInputError with code
+   PLAYER_NOT_IN_GAME, which does not say which. In a bulk save, one such player refuses the whole save.
 
 Game.viewerCan.enterStats and Game.viewerCan.enterOwnStats give the outcome for the viewer.
 """
@@ -7280,7 +7281,7 @@ type Query {
   """
   directMessageChatRoom(userId: ID!): ChatRoom
   """
-  Query and filter basketball stats
+  Query and filter basketball stats. Leaves out the rows of anyone you are in a block with.
   """
   basketballStats(
     input: BasketballStatsFilterInput!
@@ -7291,7 +7292,7 @@ type Query {
     before: String
   ): BasketballStatsConnection!
   """
-  Query and filter football offensive stats
+  Query and filter football offensive stats. Leaves out the rows of anyone you are in a block with.
   """
   footballOffensiveStats(
     input: FootballOffensiveStatsFilterInput!
@@ -7302,7 +7303,7 @@ type Query {
     before: String
   ): FootballOffensiveStatsConnection!
   """
-  Query and filter football defensive stats
+  Query and filter football defensive stats. Leaves out the rows of anyone you are in a block with.
   """
   footballDefensiveStats(
     input: FootballDefensiveStatsFilterInput!
@@ -7313,7 +7314,7 @@ type Query {
     before: String
   ): FootballDefensiveStatsConnection!
   """
-  Query and filter football special teams stats
+  Query and filter football special teams stats. Leaves out the rows of anyone you are in a block with.
   """
   footballSpecialTeamsStats(
     input: FootballSpecialTeamsStatsFilterInput!
@@ -7324,7 +7325,7 @@ type Query {
     before: String
   ): FootballSpecialTeamsStatsConnection!
   """
-  Query and filter pickleball stats
+  Query and filter pickleball stats. Leaves out the rows of anyone you are in a block with.
   """
   pickleballStats(
     input: PickleballStatsFilterInput!
@@ -7335,7 +7336,7 @@ type Query {
     before: String
   ): PickleballStatsConnection!
   """
-  Query and filter tennis match stats
+  Query and filter tennis match stats. Leaves out the rows of anyone you are in a block with.
   """
   tennisStats(
     input: TennisStatsFilterInput!
@@ -7346,7 +7347,7 @@ type Query {
     before: String
   ): TennisStatsConnection!
   """
-  Query and filter baseball batting stats
+  Query and filter baseball batting stats. Leaves out the rows of anyone you are in a block with.
   """
   baseballBattingStats(
     input: BaseballBattingStatsFilterInput!
@@ -7357,7 +7358,7 @@ type Query {
     before: String
   ): BaseballBattingStatsConnection!
   """
-  Query and filter baseball pitching stats
+  Query and filter baseball pitching stats. Leaves out the rows of anyone you are in a block with.
   """
   baseballPitchingStats(
     input: BaseballPitchingStatsFilterInput!
@@ -7368,7 +7369,7 @@ type Query {
     before: String
   ): BaseballPitchingStatsConnection!
   """
-  Query and filter baseball fielding stats
+  Query and filter baseball fielding stats. Leaves out the rows of anyone you are in a block with.
   """
   baseballFieldingStats(
     input: BaseballFieldingStatsFilterInput!
@@ -7379,7 +7380,7 @@ type Query {
     before: String
   ): BaseballFieldingStatsConnection!
   """
-  Query and filter volleyball stats
+  Query and filter volleyball stats. Leaves out the rows of anyone you are in a block with.
   """
   volleyballStats(
     input: VolleyballStatsFilterInput!
@@ -7970,7 +7971,10 @@ Stats for basketball
 """
 type BasketballStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8092,7 +8096,10 @@ Covers passing, rushing, and receiving.
 """
 type FootballOffensiveStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8216,7 +8223,10 @@ Football defensive statistics for a single user in a game.
 """
 type FootballDefensiveStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8331,7 +8341,10 @@ Covers kicking, punting, and return stats.
 """
 type FootballSpecialTeamsStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8448,7 +8461,10 @@ Pickleball stats for a single user in a game.
 """
 type PickleballStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8562,7 +8578,10 @@ Covers serving, returning, and general point play.
 """
 type TennisStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8712,7 +8731,10 @@ Baseball batting statistics for a single user in a game.
 """
 type BaseballBattingStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8827,7 +8849,10 @@ inningsPitched uses standard baseball notation: 6.1 = 6⅓ innings, 6.2 = 6⅔ i
 """
 type BaseballPitchingStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -8940,7 +8965,10 @@ Baseball fielding statistics for a single user in a game.
 """
 type BaseballFieldingStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -9023,7 +9051,10 @@ Volleyball stats for a single user in a game.
 """
 type VolleyballStats implements Node {
     id: ID!
-    user: User!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!

@@ -12,6 +12,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import { TypographySmall } from "@/components/ui/typography";
 import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { SaveTennisStatsInput } from "@/lib/types/stats/tennis";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
@@ -53,7 +54,7 @@ type StatField = (typeof STAT_FIELDS)[number];
 
 interface TennisStatsFormProps {
   gameId: string;
-  initialData: TennisStatsRowFragment;
+  initialData: UserStatsRow<TennisStatsRowFragment>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

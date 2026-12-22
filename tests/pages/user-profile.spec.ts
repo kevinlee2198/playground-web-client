@@ -1,12 +1,11 @@
 import type { Page } from "@playwright/test";
+import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
-import { answerGraphQL } from "../fixtures/graphql-mock";
-import {
-  mockEmptyGamesResponse,
-  mockGame,
-  mockGamesListResponse,
-  mockRecentDateOnlyGame,
-} from "../fixtures/mock-data/games";
+import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
+import { ErrorClassification } from "@/lib/graphql-error-classification";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answerProfileGames } from "../fixtures/game-list-answers";
+import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
   mockOwnUserResponse,
@@ -16,53 +15,36 @@ import {
 
 const HISTORY_GAME_ID = "profile-history-game";
 
-function gamesOnlyWithAuthHandler() {
-  return answerGraphQL(({ field, headers }) => {
-    if (field === "me") return mockMeResponse();
-    if (field === "user") return mockUserResponse();
-    if (field === "games") {
-      return headers.has("authorization")
-        ? mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })])
-        : mockEmptyGamesResponse();
-    }
-    return { data: {} };
+const historyGames = [mockGameCard({ id: HISTORY_GAME_ID })];
+
+function answerGamesOnlyWithAuth(next: NextFixture) {
+  next.onFetch(
+    answer(ProfileGamesDocument, (_variables, headers) => ({
+      data: { games: mockGameList(headers.has("authorization") ? historyGames : []) },
+    })),
+  );
+}
+
+function hiddenHistoryHandler(userOverrides: Record<string, unknown> = {}) {
+  return withMeGuardMap({
+    user: mockUserResponse({ gameHistoryVisible: false, ...userOverrides }),
   });
 }
 
-function hiddenHistoryHandler(
-  requestedFields: string[],
-  userOverrides: Record<string, unknown> = {},
-) {
-  return answerGraphQL(({ field }) => {
-    if (field) requestedFields.push(field);
-    if (field === "me") return mockMeResponse();
-    if (field === "user") {
-      return mockUserResponse({ gameHistoryVisible: false, ...userOverrides });
-    }
-    if (field === "games") {
-      return mockGamesListResponse([mockGame({ id: HISTORY_GAME_ID })]);
-    }
-    return { data: {} };
-  });
-}
-
-async function expectHiddenGameHistory(page: Page, requestedFields: string[]) {
+async function expectHiddenGameHistory(page: Page) {
   await expect(page.getByRole("heading", { name: "Game History" })).toBeVisible();
   await expect(page.getByText("Game history is hidden")).toBeVisible();
   await expect(
     page.getByText("Other User doesn't show their games on their profile."),
   ).toBeVisible();
-  await expect(
-    page.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
-  ).toHaveCount(0);
-  expect(requestedFields).toContain("user");
-  expect(requestedFields).not.toContain("games");
 }
 
 test.describe("User Profile Page", () => {
   test("[CRITICAL] unauthenticated: public profile renders", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerProfileGames(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByRole("heading", { name: "Other User" })).toBeVisible();
     await expect(unauthenticatedPage.getByText("@otheruser")).toBeVisible();
@@ -79,13 +61,16 @@ test.describe("User Profile Page", () => {
         return { data: {} };
       }),
     );
+    answerProfileGames(next);
     await authenticatedPage.goto("/en/user/testuser");
     await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
   });
 
   test("authenticated other profile: renders", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(authenticatedPage.getByRole("heading", { name: "Other User" })).toBeVisible();
   });
@@ -102,7 +87,8 @@ test.describe("User Profile Page", () => {
     ).toBeVisible();
   });
 
-  test("game history section renders", async ({ unauthenticatedPage }) => {
+  test("game history section renders", async ({ unauthenticatedPage, next }) => {
+    answerProfileGames(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(
       unauthenticatedPage.getByText(/game.*history|recent.*games/i).first(),
@@ -113,7 +99,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(gamesOnlyWithAuthHandler());
+    answerGamesOnlyWithAuth(next);
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(
       authenticatedPage.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
@@ -124,29 +110,78 @@ test.describe("User Profile Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(gamesOnlyWithAuthHandler());
+    answerGamesOnlyWithAuth(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
+  });
+
+  test("a game history that could not be loaded offers to try again, and loads", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    let backendDown = true;
+    next.onFetch(
+      answer(ProfileGamesDocument, () =>
+        backendDown
+          ? { data: null }
+          : { data: { games: mockGameList(historyGames) } },
+      ),
+    );
+    await unauthenticatedPage.goto("/en/user/otheruser");
+    const retry = unauthenticatedPage.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await expect(unauthenticatedPage.getByText("No games yet.")).toHaveCount(0);
+
+    backendDown = false;
+    await retry.click();
+
+    await expect(
+      unauthenticatedPage.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
+    ).toBeVisible();
+    await expect(
+      unauthenticatedPage.getByRole("heading", { name: "Game History" }),
+    ).toBeFocused();
+  });
+
+  test("game history that came with an error is shown", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    next.onFetch(
+      answer(ProfileGamesDocument, () => ({
+        data: { games: mockGameList(historyGames) },
+        errors: [
+          {
+            message: "part of it failed",
+            locations: [],
+            path: ["games", "edges", 0, "node", "location"],
+            extensions: { classification: ErrorClassification.INTERNAL_ERROR },
+          },
+        ],
+      })),
+    );
+    await unauthenticatedPage.goto("/en/user/otheruser");
+    await expect(
+      unauthenticatedPage.locator(`main a[href$='/game/${HISTORY_GAME_ID}']`),
+    ).toBeVisible();
   });
 
   test("hidden game history: signed out sees the hidden state and games is never requested", async ({
     unauthenticatedPage,
     next,
   }) => {
-    const requestedFields: string[] = [];
-    next.onFetch(hiddenHistoryHandler(requestedFields));
+    next.onFetch(hiddenHistoryHandler());
     await unauthenticatedPage.goto("/en/user/otheruser");
-    await expectHiddenGameHistory(unauthenticatedPage, requestedFields);
+    await expectHiddenGameHistory(unauthenticatedPage);
   });
 
   test("hidden game history: signed in as someone else sees the hidden state and games is never requested", async ({
     authenticatedPage,
     next,
   }) => {
-    const requestedFields: string[] = [];
-    next.onFetch(hiddenHistoryHandler(requestedFields));
+    next.onFetch(hiddenHistoryHandler());
     await authenticatedPage.goto("/en/user/otheruser");
-    await expectHiddenGameHistory(authenticatedPage, requestedFields);
+    await expectHiddenGameHistory(authenticatedPage);
   });
 
   test("private-gated profile shows the private notice, not the hidden game history", async ({
@@ -203,7 +238,6 @@ test.describe("User Profile Page", () => {
     next.onFetch(
       answerGraphQL(({ field, query }) => {
         if (field === "me") return mockMeResponse();
-        if (field === "games") return mockEmptyGamesResponse();
         if (field === "user" && /\bfollowers\s*[({]/.test(query)) {
           return { data: { user: { followers: null } } };
         }
@@ -213,6 +247,7 @@ test.describe("User Profile Page", () => {
         return { data: {} };
       }),
     );
+    answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
     await authenticatedPage
       .getByRole("main")
@@ -230,15 +265,14 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const requestedFields: string[] = [];
     next.onFetch(
-      hiddenHistoryHandler(requestedFields, {
+      hiddenHistoryHandler({
         profileVisibility: "PRIVATE",
         viewerFollowsUser: true,
       }),
     );
     await authenticatedPage.goto("/en/user/otheruser");
-    await expectHiddenGameHistory(authenticatedPage, requestedFields);
+    await expectHiddenGameHistory(authenticatedPage);
     await expect(
       authenticatedPage.getByText("This account is private"),
     ).toHaveCount(0);
@@ -249,12 +283,7 @@ test.describe("User Profile Page", () => {
     next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse(),
-        games: mockGamesListResponse([game]),
-      }),
-    );
+    answerProfileGames(next, [game]);
     await authenticatedPage.goto("/en/user/otheruser");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
@@ -276,7 +305,6 @@ test.describe("User Profile Page", () => {
     next.onFetch(
       answerGraphQL(async ({ field, query }) => {
         if (field === "me") return mockMeResponse();
-        if (field === "games") return mockEmptyGamesResponse();
         if (field === "user" && /\bfollowing\s*[({]/.test(query)) {
           return {
             data: {
@@ -330,6 +358,7 @@ test.describe("User Profile Page", () => {
         return { data: {} };
       }),
     );
+    answerProfileGames(next);
     await authenticatedPage.goto("/en/user/testuser");
     await authenticatedPage
       .getByRole("main")

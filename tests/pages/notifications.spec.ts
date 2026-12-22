@@ -1,4 +1,5 @@
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
+import { answerFeed } from "../fixtures/game-list-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { OTHER_USER_ID } from "../fixtures/test-ids";
 
@@ -39,6 +40,7 @@ test.describe("Notifications", () => {
       }),
     );
 
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await authenticatedPage
       .getByRole("button", { name: "Notifications" })

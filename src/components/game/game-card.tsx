@@ -20,34 +20,36 @@ import {
   isKnownSport,
 } from "@/lib/constants";
 import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
-import type { ViewerFollowingUsers } from "@/lib/types/feed";
-import type { GameNode } from "@/lib/types/game";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Calendar, Lock, MapPin } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import type { GameCardFragment } from "./game-card.generated";
 
-function getLocationText(location: {
-  name: string | null;
-  address: { city: string; state: string | null; country: string };
-}): string {
-  const { city, state, country } = location.address;
+function getLocationText({
+  address: { city, state, country },
+}: NonNullable<GameCardFragment["location"]>): string {
   if (city) return state ? `${city}, ${state}` : city;
   if (state) return `${state}, ${country}`;
   return country;
 }
 
 interface GameCardProps {
-  game: GameNode & {
-    viewerFollowingUsers?: ViewerFollowingUsers;
-  };
+  game: GameCardFragment;
   distance?: number | null;
+  showFollowing?: boolean;
+  viewerPlayed?: boolean;
 }
 
 const RECENT_FINAL_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function GameCard({ game, distance }: GameCardProps) {
+export function GameCard({
+  game,
+  distance,
+  showFollowing = false,
+  viewerPlayed = false,
+}: GameCardProps) {
   const t = useTranslations();
   const format = useFormatter();
   const now = useNow();
@@ -146,9 +148,10 @@ export function GameCard({ game, distance }: GameCardProps) {
         />
 
         <div className="relative space-y-3 p-4 sm:p-5">
-          {game.viewerFollowingUsers ? (
+          {showFollowing ? (
             <FollowingAvatars
               followingUsers={game.viewerFollowingUsers}
+              viewerPlayed={viewerPlayed}
             />
           ) : null}
 

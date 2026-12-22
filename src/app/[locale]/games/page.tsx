@@ -14,29 +14,22 @@ import {
 } from "@/components/ui/empty";
 import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link, redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { isGameStatus, isKnownSport } from "@/lib/constants";
-import {
-  gameMetadataFragment,
-  gameRecordingFields,
-  participantNodeFragment,
-  viewerFollowingUsersFragment,
-  viewerInvitationFragment,
-} from "@/lib/graphql-fragments";
-import { authQuery } from "@/lib/graphql-request";
+import { authRequest } from "@/lib/graphql/request";
 import {
   milesToMeters,
   parseLocationParams,
   parseRadiusParam,
 } from "@/lib/location-detection";
-import type { GameFilterParams } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
-import { EnumType } from "json-to-graphql-query";
 import { Gamepad2 } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
+import { DiscoverGamesDocument, FilteredGamesDocument } from "./games-page.generated";
 
 export const metadata: Metadata = {
   title: "Games | Playground",
@@ -84,7 +77,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
     const thirtyDaysOut = new Date();
     thirtyDaysOut.setDate(thirtyDaysOut.getDate() + 30);
 
-    const discoverFilters: GameFilterParams = {
+    const discoverFilters: GameFilterInput = {
       startAfter: discoverStartAfterDate.toISOString(),
       sportType: validSportType,
       gameStatus: validGameStatus,
@@ -108,65 +101,11 @@ export default async function GamesPage({ searchParams }: PageProps) {
       ? SortDirection.ASC
       : SortDirection.DESC;
 
-    const discoverFilterInput: Record<string, unknown> = {};
-    if (discoverFilters.startAfter)
-      discoverFilterInput.startAfter = discoverFilters.startAfter;
-    if (discoverFilters.startBefore)
-      discoverFilterInput.startBefore = discoverFilters.startBefore;
-    if (discoverFilters.sportType)
-      discoverFilterInput.sportType = new EnumType(discoverFilters.sportType);
-    if (discoverFilters.gameStatus)
-      discoverFilterInput.gameStatus = new EnumType(discoverFilters.gameStatus);
-    if (discoverFilters.nearLocation) {
-      discoverFilterInput.nearLocation = {
-        latitude: discoverFilters.nearLocation.latitude,
-        longitude: discoverFilters.nearLocation.longitude,
-        radiusMeters: discoverFilters.nearLocation.radiusMeters,
-      };
-    }
-
-    const discoverResponse = await authQuery({
-      games: {
-        __args: {
-          input: discoverFilterInput,
-          sort: [
-            {
-              field: new EnumType(discoverSortField),
-              direction: new EnumType(discoverSortDirection),
-            },
-          ],
-          first: 20,
-        },
-        edges: {
-          cursor: true,
-          ...(hasNearLocation ? { distance: true } : {}),
-          node: {
-            id: true,
-            startDate: true,
-            ...gameRecordingFields,
-            endDate: true,
-            sportType: true,
-            metadata: gameMetadataFragment,
-            gameStatus: true,
-            viewerGameRole: true,
-            visibility: true,
-            viewerInvitation: viewerInvitationFragment,
-            viewerFollowingUsers: viewerFollowingUsersFragment,
-            location: {
-              name: true,
-              address: { city: true, state: true, country: true },
-            },
-            participants: {
-              __args: { first: 10 },
-              edges: { node: participantNodeFragment },
-            },
-          },
-        },
-        pageInfo: { hasNextPage: true, endCursor: true },
-      },
+    const { data } = await authRequest(DiscoverGamesDocument, {
+      input: discoverFilters,
+      sort: [{ field: discoverSortField, direction: discoverSortDirection }],
     });
-
-    const discoverGames = discoverResponse.data?.games;
+    const discoverGames = data?.games;
 
     if (!discoverGames) {
       return (
@@ -221,19 +160,20 @@ export default async function GamesPage({ searchParams }: PageProps) {
             hasLocation={hasNearLocation}
             distanceMiles={distanceMiles}
             showDistancePresets={true}
+            showFollowing={true}
           />
         </div>
       </main>
     );
   }
 
-  const filters: GameFilterParams = {
+  const filters: GameFilterInput = {
     startAfter:
-      typeof queryParams.startAfter === "string"
+      typeof queryParams.startAfter === "string" && queryParams.startAfter
         ? queryParams.startAfter
         : undefined,
     startBefore:
-      typeof queryParams.startBefore === "string"
+      typeof queryParams.startBefore === "string" && queryParams.startBefore
         ? queryParams.startBefore
         : undefined,
     sportType: validSportType,
@@ -256,73 +196,20 @@ export default async function GamesPage({ searchParams }: PageProps) {
     ? (queryParams.sortDir as SortDirection)
     : SortDirection.DESC;
 
-  const filterInput: Record<string, unknown> = {};
-  if (filters.startAfter) filterInput.startAfter = filters.startAfter;
-  if (filters.startBefore) filterInput.startBefore = filters.startBefore;
-  if (filters.sportType)
-    filterInput.sportType = new EnumType(filters.sportType);
-  if (filters.gameStatus)
-    filterInput.gameStatus = new EnumType(filters.gameStatus);
-  if (filters.myGames) filterInput.myGames = filters.myGames;
-  if (filters.invitedToMe) filterInput.invitedToMe = filters.invitedToMe;
-
+  const input: GameFilterInput = { ...filters };
   if (myGamesFilter === "invited") {
-    filterInput.invitedToMe = true;
-    delete filterInput.myGames;
+    input.invitedToMe = true;
+    delete input.myGames;
   } else if (myGamesFilter === "managing") {
-    filterInput.organizedByMe = true;
-    delete filterInput.myGames;
+    input.organizedByMe = true;
+    delete input.myGames;
   }
 
-  const gamesResponse = await authQuery({
-    games: {
-      __args: {
-        input: filterInput,
-        sort: [
-          {
-            field: new EnumType(sortField),
-            direction: new EnumType(sortDirection),
-          },
-        ],
-        first: 20,
-      },
-      edges: {
-        cursor: true,
-        node: {
-          id: true,
-          startDate: true,
-          ...gameRecordingFields,
-          endDate: true,
-          sportType: true,
-          metadata: gameMetadataFragment,
-          gameStatus: true,
-          viewerGameRole: true,
-          visibility: true,
-          viewerInvitation: viewerInvitationFragment,
-          location: {
-            name: true,
-            address: {
-              city: true,
-              state: true,
-              country: true,
-            },
-          },
-          participants: {
-            __args: { first: 10 },
-            edges: {
-              node: participantNodeFragment,
-            },
-          },
-        },
-      },
-      pageInfo: {
-        hasNextPage: true,
-        endCursor: true,
-      },
-    },
+  const { data } = await authRequest(FilteredGamesDocument, {
+    input,
+    sort: [{ field: sortField, direction: sortDirection }],
   });
-
-  const games = gamesResponse.data?.games;
+  const games = data?.games;
 
   if (!games) {
     return (
@@ -397,7 +284,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
             <GameInfiniteList
               initialEdges={games.edges}
               initialPageInfo={games.pageInfo}
-              filters={filters}
+              filters={input}
               sort={{ field: sortField, direction: sortDirection }}
             />
           )}

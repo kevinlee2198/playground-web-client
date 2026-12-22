@@ -4,12 +4,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
-import type { GameEdgeWithDistance, GameFilterParams } from "@/lib/types/game";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-const { mockLoadMoreGames } = vi.hoisted(() => ({ mockLoadMoreGames: vi.fn() }));
+const { gameCard, mockLoadMoreGames } = vi.hoisted(() => ({
+  gameCard: vi.fn(() => null),
+  mockLoadMoreGames: vi.fn(),
+}));
 
 vi.mock("@/app/[locale]/game/actions", () => ({ loadMoreGames: mockLoadMoreGames }));
-vi.mock("@/components/game/game-card", () => ({ GameCard: () => null }));
+vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: () => null,
 }));
@@ -27,18 +31,13 @@ vi.mock("next/navigation", () => ({
 
 import { DiscoverFeed } from "@/components/game/discover-feed";
 
-const pageInfo = {
-  hasPreviousPage: false,
-  hasNextPage: true,
-  startCursor: "c-1",
-  endCursor: "c-1",
-};
+const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 
 const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };
 
-const edge = { cursor: "c-1", node: { id: "g-1" } } as unknown as GameEdgeWithDistance;
+const edge = { distance: null, node: basketballGameCard() };
 
-function renderFeed(initialEdges = [edge], initialFilters: GameFilterParams = {}) {
+function renderFeed(initialEdges = [edge], initialFilters: GameFilterInput = {}, showFollowing?: boolean) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <DiscoverFeed
@@ -49,6 +48,7 @@ function renderFeed(initialEdges = [edge], initialFilters: GameFilterParams = {}
         locationName={null}
         hasLocation={false}
         distanceMiles={25}
+        showFollowing={showFollowing}
       />
     </NextIntlClientProvider>,
   );
@@ -99,5 +99,18 @@ describe("DiscoverFeed", () => {
     expect(
       within(filter).getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Upcoming", "Live", "Final"]);
+  });
+
+  it.each([
+    [undefined, false],
+    [true, true],
+  ])("with showFollowing %s, passes %s to its cards", (showFollowing, expected) => {
+    stubIntersectionObserver();
+    renderFeed([edge], {}, showFollowing);
+
+    expect(gameCard).toHaveBeenCalledWith(
+      expect.objectContaining({ game: edge.node, showFollowing: expected }),
+      undefined,
+    );
   });
 });

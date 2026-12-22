@@ -60,7 +60,7 @@ import type { PickleballStatsRowFragment } from "@/lib/stats/pickleball.generate
 import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
 import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
 import { isUserRef, type UserRef } from "@/lib/types/game";
-import type { StatsNode } from "@/lib/types/stats/base";
+import type { StatsNode, UserStatsRow } from "@/lib/types/stats/base";
 import { useTranslations } from "next-intl";
 import { type ReactElement, type ReactNode, useId } from "react";
 import type { GameDetailFragment } from "./live/game-detail-client.generated";
@@ -163,10 +163,10 @@ function groupByTeam<T extends StatsNode<GameUserFragment>>(
   allStats: { node: T }[],
   fallbackGroupName: string,
   fallbackTeamName: string,
-): TeamStatsGroup<T & { user: UserRef }>[] {
-  type UserRow = { node: T & { user: UserRef } };
+): TeamStatsGroup<UserStatsRow<T>>[] {
+  type UserRow = { node: UserStatsRow<T> };
 
-  function groupOf(teamName: string, members: GameUserFragment[]): TeamStatsGroup<T & { user: UserRef }> {
+  function groupOf(teamName: string, members: GameUserFragment[]): TeamStatsGroup<UserStatsRow<T>> {
     const users = members.filter(isUserRef);
     const userIds = new Set(users.map((u) => u.id));
     const rows = allStats.filter(
@@ -180,7 +180,7 @@ function groupByTeam<T extends StatsNode<GameUserFragment>>(
     };
   }
 
-  const teams: TeamStatsGroup<T & { user: UserRef }>[] = [];
+  const teams: TeamStatsGroup<UserStatsRow<T>>[] = [];
   for (const edge of game.participants.edges) {
     if (edge.node.__typename === "TeamInstance") {
       const team = edge.node;
@@ -240,7 +240,7 @@ export function GameStats({
     N extends string,
     F extends string,
     S extends StatsNode<GameUserFragment> & Record<N, number | null> & Record<F, boolean | null>,
-  >(allStats: StatsRows<S> | undefined, category: StatsCategory<S & { user: UserRef }, N, F>) {
+  >(allStats: StatsRows<S> | undefined, category: StatsCategory<UserStatsRow<S>, N, F>) {
     if (allStats === null) return <PageLoadError headingId={areaId} />;
 
     return groupByTeam(game, allStats ?? [], fallbackGroupName, fallbackTeamName).map((group) => (

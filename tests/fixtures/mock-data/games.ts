@@ -123,10 +123,6 @@ export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): M
   return { ...game, viewerCan: viewerCan ?? managerCan(game) };
 }
 
-export function calendarDayDaysAgo(days: number): string {
-  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
   return mockGame({
     id: "game-logged-1",
@@ -166,30 +162,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
     ]),
     ...overrides,
   });
-}
-
-export function mockRecentDateOnlyGame() {
-  const day = calendarDayDaysAgo(1);
-  const cardDate = new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
-  const game = mockLoggedGame({ startDay: day, startDate: `${day}T06:00:00Z` });
-  return { day, cardDate, game };
-}
-
-export function mockGamesListResponse(games?: MockGame[]) {
-  return {
-    data: {
-      games: buildConnection(games ?? [mockGame()]),
-    },
-  };
-}
-
-export function mockEmptyGamesResponse() {
-  return { data: { games: emptyConnection() } };
 }
 
 export function mockUserRef(id: string, displayName: string): GameUser_User_Fragment {

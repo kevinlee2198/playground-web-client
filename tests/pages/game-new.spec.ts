@@ -1,9 +1,12 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Create Game Page", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en/game");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });

@@ -1,24 +1,24 @@
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import {
-  mockEmptyGamesResponse,
-  mockGame,
-  mockGamesListResponse,
-  mockRecentDateOnlyGame,
-} from "../fixtures/mock-data/games";
+import { test, expect } from "../fixtures/test-fixtures";
+import { answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { mockGameCard, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
 test.describe("Games List Page", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en/games");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });
 
   test("[CRITICAL] authenticated: renders Games heading", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGames(next);
     await authenticatedPage.goto("/en/games");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Games" }),
@@ -27,7 +27,9 @@ test.describe("Games List Page", () => {
 
   test("authenticated: Create Game button links to /game", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGames(next);
     await authenticatedPage.goto("/en/games");
     const btn = authenticatedPage
       .locator("#main-content")
@@ -38,7 +40,9 @@ test.describe("Games List Page", () => {
 
   test("authenticated: game cards render with mock data", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGames(next);
     await authenticatedPage.goto("/en/games");
     await expect(
       authenticatedPage.getByText("Test City, TS").first(),
@@ -49,7 +53,7 @@ test.describe("Games List Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(mockEmptyGamesResponse));
+    answerGames(next, []);
     await authenticatedPage.goto("/en/games");
     await expect(authenticatedPage.getByText(/no.*game/i)).toBeVisible();
   });
@@ -58,11 +62,7 @@ test.describe("Games List Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGamesListResponse([mockGame({ gameStatus: "CANCELLED" })]),
-      ),
-    );
+    answerGames(next, [mockGameCard({ gameStatus: "CANCELLED" })]);
     await authenticatedPage.goto("/en/games");
     await expect(authenticatedPage.getByLabel("Game cancelled")).toBeVisible();
   });
@@ -72,7 +72,7 @@ test.describe("Games List Page", () => {
     next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
-    next.onFetch(withMeGuard(() => mockGamesListResponse([game])));
+    answerGames(next, [game]);
     await authenticatedPage.goto("/en/games");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);
@@ -84,7 +84,7 @@ test.describe("Games List Page", () => {
     next,
   }) => {
     const { game } = mockRecentDateOnlyGame();
-    next.onFetch(withMeGuard(() => mockGamesListResponse([game])));
+    answerGames(next, [game]);
     await authenticatedPage.goto("/en/games");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card).toContainText("Alice Example vs Bob Example");
@@ -94,18 +94,14 @@ test.describe("Games List Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGamesListResponse([
-          mockGame({
-            id: "game-cricket",
-            sportType: "CRICKET" as SportType,
-            metadata: { __typename: "CricketGameMetadata" } as unknown as GameMetadataFragment,
-          }),
-          mockGame(),
-        ]),
-      ),
-    );
+    answerGames(next, [
+      mockGameCard({
+        id: "game-cricket",
+        sportType: "CRICKET" as SportType,
+        metadata: { __typename: "CricketGameMetadata" } as unknown as GameMetadataFragment,
+      }),
+      mockGameCard(),
+    ]);
     await authenticatedPage.goto("/en/games");
     const unknown = authenticatedPage.locator("main a[href$='/game/game-cricket']");
     await expect(unknown).toContainText("Game Details");
@@ -117,7 +113,9 @@ test.describe("Games List Page", () => {
 
   test("authenticated: sort dropdown is visible", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGames(next);
     await authenticatedPage.goto("/en/games");
     await expect(
       authenticatedPage
@@ -129,7 +127,9 @@ test.describe("Games List Page", () => {
 
   test("authenticated: filter sidebar visible on desktop", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGames(next);
     await authenticatedPage.goto("/en/games");
     await expect(
       authenticatedPage.getByText(/sport type|filter/i).first(),

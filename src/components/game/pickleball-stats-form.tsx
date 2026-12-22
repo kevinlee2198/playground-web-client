@@ -11,6 +11,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import type { PickleballStatsRowFragment } from "@/lib/stats/pickleball.generated";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { SavePickleballStatsInput } from "@/lib/types/stats/pickleball";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
@@ -38,7 +39,7 @@ type StatField = (typeof STAT_FIELDS)[number];
 
 interface PickleballStatsFormProps {
   gameId: string;
-  initialData: PickleballStatsRowFragment;
+  initialData: UserStatsRow<PickleballStatsRowFragment>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

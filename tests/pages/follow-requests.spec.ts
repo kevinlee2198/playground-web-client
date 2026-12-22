@@ -1,4 +1,5 @@
 import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
+import { answerProfileGames } from "../fixtures/game-list-answers";
 import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { mockUserResponse } from "../fixtures/mock-data/user";
@@ -77,6 +78,7 @@ test.describe("Follow Requests", () => {
       }),
     );
 
+    answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
 
     const followBtn = authenticatedPage.getByRole("button", { name: /follow other user/i });
@@ -100,6 +102,7 @@ test.describe("Follow Requests", () => {
       }),
     );
 
+    answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
 
     const requestedBtn = authenticatedPage.getByRole("button", { name: /cancel follow request/i });

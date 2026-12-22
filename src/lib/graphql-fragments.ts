@@ -3,25 +3,6 @@ export const profilePictureThumbnailFragment = {
   __on: [{ __typeName: "ImageResource", thumbnailUrl: true }],
 };
 
-export const userRefFragment = {
-  __typename: true,
-  id: true,
-  displayName: true,
-  username: true,
-  profilePicture: profilePictureThumbnailFragment,
-};
-
-export const gameUserFragment = {
-  __typename: true,
-  __on: [{ __typeName: "User", ...userRefFragment }],
-};
-
-export const guestParticipantFragment = {
-  __typename: true,
-  id: true,
-  displayName: true,
-};
-
 export const resourceFragment = {
   __typename: true,
   id: true,
@@ -150,12 +131,6 @@ export const chatRoomInlineFragments = [
   },
 ];
 
-export const gameRecordingFields = {
-  startDay: true,
-  scoreRecorded: true,
-  shareToken: true,
-};
-
 export const gameMetadataFragment = {
   __typename: true,
   __on: [
@@ -247,45 +222,6 @@ export const participantMetadataFragment = {
   ],
 };
 
-export const participantNodeFragment = {
-  __typename: true,
-  __on: [
-    {
-      __typeName: "TeamInstance",
-      id: true,
-      name: true,
-      roster: gameUserFragment,
-      guests: guestParticipantFragment,
-      metadata: participantMetadataFragment,
-    },
-    {
-      __typeName: "IndividualParticipant",
-      id: true,
-      participant: {
-        __typename: true,
-        __on: [
-          { __typeName: "User", ...userRefFragment },
-          { __typeName: "GuestParticipant", ...guestParticipantFragment },
-        ],
-      },
-      metadata: participantMetadataFragment,
-    },
-  ],
-};
-
-/**
- * Fragment for viewerFollowingUsers on feed game nodes.
- * Server caps `nodes` at 10. There is no `totalCount` — the UI uses the
- * "{names} and others played" copy pattern in place of a count.
- */
-export const viewerFollowingUsersFragment = {
-  nodes: {
-    id: true,
-    displayName: true,
-    profilePicture: profilePictureThumbnailFragment,
-  },
-};
-
 const notificationUserRefFragment = {
   id: true,
   username: true,
@@ -343,12 +279,6 @@ export const gameInvitationFragment = {
   status: true,
   acceptedDate: true,
   createdDate: true,
-};
-
-export const viewerInvitationFragment = {
-  id: true,
-  status: true,
-  inviter: { id: true, displayName: true },
 };
 
 export const followUserStateFragment = {

@@ -5,14 +5,13 @@ import { GameCard } from "@/components/game/game-card";
 import { PullToRefresh } from "@/components/playground/pull-to-refresh";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import type { FeedGameNode } from "@/lib/types/feed";
+import type { GameListFragment } from "@/graphql/game-list.generated";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 interface ActivityFeedProps {
-  initialEdges: Edge<FeedGameNode>[];
-  initialPageInfo: PageInfo;
+  initialEdges: GameListFragment["edges"];
+  initialPageInfo: GameListFragment["pageInfo"];
 }
 
 export function ActivityFeed({
@@ -94,7 +93,12 @@ export function ActivityFeed({
     <PullToRefresh onRefresh={refresh}>
       <div className="space-y-4">
         {edges.map((edge) => (
-          <GameCard key={edge.node.id} game={edge.node} />
+          <GameCard
+            key={edge.node.id}
+            game={edge.node}
+            showFollowing
+            viewerPlayed={edge.node.viewerFollowingUsers.nodes.length === 0}
+          />
         ))}
       </div>
 

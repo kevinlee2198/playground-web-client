@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerProfileGames } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 
 test.describe("Error page", () => {
@@ -13,6 +14,7 @@ test.describe("Error page", () => {
       ),
     );
 
+    answerProfileGames(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(
       unauthenticatedPage.getByRole("heading", { name: "Something went wrong" }),

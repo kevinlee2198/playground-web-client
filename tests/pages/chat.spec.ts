@@ -2,6 +2,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { answerPublicHome } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockMeResponse } from "../fixtures/mock-data/me";
@@ -250,7 +251,9 @@ async function padNewestMessage(viewport: Locator, pixels: number) {
 test.describe("Chat Page", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en/chat");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });

@@ -13,26 +13,21 @@ import {
 } from "@/components/ui/empty";
 import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { isGameStatus, isKnownSport } from "@/lib/constants";
-import {
-  gameMetadataFragment,
-  gameRecordingFields,
-  participantNodeFragment,
-} from "@/lib/graphql-fragments";
-import { query } from "@/lib/graphql-request";
+import { request } from "@/lib/graphql/request";
 import {
   milesToMeters,
   parseLocationParams,
   parseRadiusParam,
 } from "@/lib/location-detection";
-import type { GameFilterParams } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
-import { EnumType } from "json-to-graphql-query";
 import { Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
+import { HomeGamesDocument } from "./home.generated";
 
 interface HomePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -139,7 +134,7 @@ async function PublicHomePage({
   const thirtyDaysOut = new Date();
   thirtyDaysOut.setDate(thirtyDaysOut.getDate() + 30);
 
-  const filters: GameFilterParams = {
+  const filters: GameFilterInput = {
     startAfter: startAfterDate.toISOString(),
     sportType: validSportType,
     gameStatus: validGameStatus,
@@ -163,64 +158,11 @@ async function PublicHomePage({
     ? SortDirection.ASC
     : SortDirection.DESC;
 
-  const filterInput: Record<string, unknown> = {};
-  if (filters.startAfter) filterInput.startAfter = filters.startAfter;
-  if (filters.startBefore) filterInput.startBefore = filters.startBefore;
-  if (filters.sportType)
-    filterInput.sportType = new EnumType(filters.sportType);
-  if (filters.gameStatus)
-    filterInput.gameStatus = new EnumType(filters.gameStatus);
-  if (filters.nearLocation) {
-    filterInput.nearLocation = {
-      latitude: filters.nearLocation.latitude,
-      longitude: filters.nearLocation.longitude,
-      radiusMeters: filters.nearLocation.radiusMeters,
-    };
-  }
-
-  const gamesResponse = await query({
-    games: {
-      __args: {
-        input: filterInput,
-        sort: [
-          {
-            field: new EnumType(sortField),
-            direction: new EnumType(sortDirection),
-          },
-        ],
-        first: 20,
-      },
-      edges: {
-        cursor: true,
-        ...(hasNearLocation ? { distance: true } : {}),
-        node: {
-          id: true,
-          startDate: true,
-          ...gameRecordingFields,
-          endDate: true,
-          sportType: true,
-          metadata: gameMetadataFragment,
-          gameStatus: true,
-          visibility: true,
-          location: {
-            name: true,
-            address: { city: true, state: true, country: true },
-          },
-          participants: {
-            __args: { first: 10 },
-            edges: { node: participantNodeFragment },
-          },
-        },
-      },
-      pageInfo: { hasNextPage: true, endCursor: true },
-    },
+  const { data } = await request(HomeGamesDocument, {
+    input: filters,
+    sort: [{ field: sortField, direction: sortDirection }],
   });
-
-  const games = gamesResponse.data?.games;
-
-  if (gamesResponse.errors?.length > 0) {
-    console.error("Public feed query errors:", gamesResponse.errors);
-  }
+  const games = data?.games;
 
   if (!games) {
     return (

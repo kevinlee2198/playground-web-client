@@ -721,7 +721,6 @@
       "unfinalizeError": "Failed to unfinalize results",
       "participantError": "Failed to update participants",
       "statsError": "Failed to save stats",
-      "loadMoreError": "Failed to load more games",
       "retry": "Retry"
     },
     "endOfList": "You've reached the end",

@@ -12,22 +12,17 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import { auth } from "@/lib/auth";
-import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import {
-  gameMetadataFragment,
-  gameRecordingFields,
-  participantNodeFragment,
-  resourceFragment,
-} from "@/lib/graphql-fragments";
+import { resourceFragment } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
+import { authRequest } from "@/lib/graphql/request";
 import { canSeeFullProfile } from "@/lib/types/follow";
-import { EnumType } from "json-to-graphql-query";
 import { EyeOff, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { cache, Suspense } from "react";
+import { ProfileGamesDocument } from "./profile-games.generated";
 
 interface PageProps {
   params: Promise<{ locale: string; username: string }>;
@@ -79,71 +74,9 @@ function buildUserQuery(username: string) {
   };
 }
 
-function buildGamesQuery(userId: string) {
-  return {
-    games: {
-      __args: {
-        input: { userId: userId },
-        sort: [
-          {
-            field: new EnumType(GameSortField.START_DATE),
-            direction: new EnumType(SortDirection.DESC),
-          },
-        ],
-        first: 5,
-      },
-      edges: {
-        cursor: true,
-        node: {
-          id: true,
-          startDate: true,
-          ...gameRecordingFields,
-          endDate: true,
-          sportType: true,
-          metadata: gameMetadataFragment,
-          gameStatus: true,
-          viewerGameRole: true,
-          visibility: true,
-          location: {
-            name: true,
-            address: {
-              city: true,
-              state: true,
-              country: true,
-            },
-          },
-          participants: {
-            __args: { first: 10 },
-            edges: {
-              cursor: true,
-              node: participantNodeFragment,
-            },
-          },
-        },
-      },
-      pageInfo: {
-        hasNextPage: true,
-      },
-    },
-  };
-}
-
-async function GameHistorySection({
-  userId,
-  isAuthenticated,
-}: {
-  userId: string;
-  isAuthenticated: boolean;
-}) {
-  const gamesResponse = isAuthenticated
-    ? await authQuery(buildGamesQuery(userId))
-    : await query(buildGamesQuery(userId));
-  return (
-    <GameHistory
-      userId={userId}
-      initialGames={gamesResponse.data?.games}
-    />
-  );
+async function GameHistorySection({ userId }: { userId: string }) {
+  const { data } = await authRequest(ProfileGamesDocument, { userId });
+  return <GameHistory games={data?.games ?? null} />;
 }
 
 function GameHistorySkeleton() {
@@ -246,10 +179,7 @@ export default async function UserProfilePage({ params }: PageProps) {
         <HiddenGameHistory displayName={user.displayName} />
       ) : (
         <Suspense fallback={<GameHistorySkeleton />}>
-          <GameHistorySection
-            userId={user.id}
-            isAuthenticated={isAuthenticated}
-          />
+          <GameHistorySection userId={user.id} />
         </Suspense>
       )}
     </main>

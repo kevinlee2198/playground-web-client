@@ -1,18 +1,22 @@
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { mockEmptyFeedResponse, mockFeedResponse } from "../fixtures/mock-data/feed";
-import { mockRecentDateOnlyGame } from "../fixtures/mock-data/games";
+import { test, expect } from "../fixtures/test-fixtures";
+import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
+import { mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
 test.describe("Home / Feed Page", () => {
   test("[CRITICAL] unauthenticated: renders without error", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en");
     await expect(unauthenticatedPage.locator("body")).toBeVisible();
   });
 
   test("[CRITICAL] authenticated: renders feed title", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Activity Feed" }),
@@ -21,7 +25,9 @@ test.describe("Home / Feed Page", () => {
 
   test("authenticated: feed displays game cards", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.getByText("Test City, TS").first(),
@@ -32,7 +38,7 @@ test.describe("Home / Feed Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(mockEmptyFeedResponse));
+    answerFeed(next, []);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.getByRole("link", { name: /create a game/i }),
@@ -44,7 +50,9 @@ test.describe("Home / Feed Page", () => {
 
   test("authenticated: feed game card links to game detail", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     const gameLink = authenticatedPage
       .locator("main a[href*='/game/']")
@@ -58,7 +66,7 @@ test.describe("Home / Feed Page", () => {
     next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
-    next.onFetch(withMeGuard(() => mockFeedResponse([game])));
+    answerFeed(next, [game]);
     await authenticatedPage.goto("/en");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
     await expect(card.locator(`time[datetime="${day}"]`)).toHaveText(cardDate);

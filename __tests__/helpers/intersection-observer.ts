@@ -8,6 +8,23 @@ type IntersectionTriggers = {
   intersectIfObserved: () => void;
 };
 
+export function stubEndOfListInView(): void {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    vi.fn(function (callback: IntersectionCallback) {
+      let timer: ReturnType<typeof setTimeout>;
+      return {
+        observe() {
+          timer = setTimeout(() => callback([{ isIntersecting: true }]));
+        },
+        disconnect() {
+          clearTimeout(timer);
+        },
+      };
+    }),
+  );
+}
+
 export function stubIntersectionObserver(): IntersectionTriggers {
   let onIntersect: IntersectionCallback | null = null;
 

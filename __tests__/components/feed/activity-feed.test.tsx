@@ -3,16 +3,16 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
-import type { Edge } from "@/lib/graphql-connection";
-import type { FeedGameNode } from "@/lib/types/feed";
+import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-const { mockLoadFeedGames, pullToRefresh } = vi.hoisted(() => ({
+const { gameCard, mockLoadFeedGames, pullToRefresh } = vi.hoisted(() => ({
+  gameCard: vi.fn(() => null),
   mockLoadFeedGames: vi.fn(),
   pullToRefresh: { onRefresh: null as null | (() => Promise<void>) },
 }));
 
 vi.mock("@/app/[locale]/feed/actions", () => ({ loadFeedGames: mockLoadFeedGames }));
-vi.mock("@/components/game/game-card", () => ({ GameCard: () => null }));
+vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 vi.mock("@/components/playground/pull-to-refresh", () => ({
   PullToRefresh: ({
     children,
@@ -28,19 +28,14 @@ vi.mock("@/components/playground/pull-to-refresh", () => ({
 
 import { ActivityFeed } from "@/components/feed/activity-feed";
 
-const pageInfo = {
-  hasPreviousPage: false,
-  hasNextPage: true,
-  startCursor: "c-1",
-  endCursor: "c-1",
-};
+const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 
-const edge = { cursor: "c-1", node: { id: "g-1" } } as unknown as Edge<FeedGameNode>;
+const edge = { distance: null, node: basketballGameCard() };
 
-function renderFeed() {
+function renderFeed(initialEdges = [edge]) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <ActivityFeed initialEdges={[edge]} initialPageInfo={pageInfo} />
+      <ActivityFeed initialEdges={initialEdges} initialPageInfo={pageInfo} />
     </NextIntlClientProvider>,
   );
 }
@@ -84,5 +79,26 @@ describe("ActivityFeed", () => {
     await waitFor(() => expect(mockLoadFeedGames).toHaveBeenCalledWith(10));
     expect(status).toBeEmptyDOMElement();
     await act(async () => firstPage.resolve({ edges: [edge], pageInfo }));
+  });
+
+  it("shows who you follow on its cards", () => {
+    stubIntersectionObserver();
+    renderFeed();
+
+    expect(gameCard).toHaveBeenCalledWith(
+      expect.objectContaining({ game: edge.node, showFollowing: true }),
+      undefined,
+    );
+  });
+
+  it.each([
+    [[], true],
+    [[{ id: "7", username: "ann", displayName: "Ann", profilePicture: null }], false],
+  ])("with %j as the people you follow in a game, says that you played: %s", (nodes, viewerPlayed) => {
+    stubIntersectionObserver();
+    const game = basketballGameCard({ viewerFollowingUsers: { nodes } });
+    renderFeed([{ distance: null, node: game }]);
+
+    expect(gameCard).toHaveBeenCalledWith(expect.objectContaining({ game, viewerPlayed }), undefined);
   });
 });

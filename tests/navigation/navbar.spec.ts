@@ -1,9 +1,12 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Navbar", () => {
   test("[CRITICAL] unauthenticated: logo visible and links home", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en");
     const logo = unauthenticatedPage.getByRole("link", {
       name: /playground/i,
@@ -13,7 +16,9 @@ test.describe("Navbar", () => {
 
   test("[CRITICAL] unauthenticated: Sign In button visible", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("button", { name: /sign in/i }),
@@ -22,7 +27,9 @@ test.describe("Navbar", () => {
 
   test("[CRITICAL] unauthenticated: Create Game NOT visible", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("link", { name: "Create Game" }),
@@ -31,7 +38,9 @@ test.describe("Navbar", () => {
 
   test("[CRITICAL] authenticated: user avatar is visible", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage.locator('[data-slot="dropdown-menu-trigger"]'),
@@ -40,7 +49,9 @@ test.describe("Navbar", () => {
 
   test("authenticated: Create Game button visible on desktop", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     await expect(
       authenticatedPage
@@ -49,7 +60,8 @@ test.describe("Navbar", () => {
     ).toBeVisible({ timeout: 10_000 });
   });
 
-  test("desktop: search bar is visible", async ({ unauthenticatedPage }) => {
+  test("desktop: search bar is visible", async ({ unauthenticatedPage, next }) => {
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage
@@ -61,7 +73,9 @@ test.describe("Navbar", () => {
 
   test("authenticated: avatar menu contains Profile, Settings, Sign Out", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerFeed(next);
     await authenticatedPage.goto("/en");
     const avatarButton = authenticatedPage.locator(
       '[data-slot="dropdown-menu-trigger"]',

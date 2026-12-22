@@ -4,6 +4,7 @@ import {
   UserPreferencesDocument,
 } from "@/app/[locale]/settings/settings.generated";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerPublicHome } from "../fixtures/game-list-answers";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
@@ -17,6 +18,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
     next.onFetch(answer(UserPreferencesDocument, () => ({ data: null }), { optional: true }));
     next.onFetch(answer(BlockedUsersDocument, () => ({ data: null }), { optional: true }));
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en/settings/privacy");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });

@@ -11,6 +11,7 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
+import type { UserStatsRow } from "@/lib/types/stats/base";
 import type { SaveVolleyballStatsInput } from "@/lib/types/stats/volleyball";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
@@ -35,7 +36,7 @@ type StatField = (typeof STAT_FIELDS)[number];
 
 interface VolleyballStatsFormProps {
   gameId: string;
-  initialData: VolleyballStatsRowFragment;
+  initialData: UserStatsRow<VolleyballStatsRowFragment>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

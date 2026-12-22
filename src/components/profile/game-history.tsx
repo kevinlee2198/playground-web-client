@@ -1,4 +1,6 @@
+import type { ProfileGamesQuery } from "@/app/[locale]/user/[username]/profile-games.generated";
 import { GameCard } from "@/components/game/game-card";
+import { PageLoadError } from "@/components/playground/page-load-error";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Empty,
@@ -10,32 +12,28 @@ import {
 } from "@/components/ui/empty";
 import { TypographyH2 } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import { GameNode } from "@/lib/types/game";
 import { Gamepad2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 interface GameHistoryProps {
-  userId?: string | null;
-  initialGames?: {
-    edges: Edge<GameNode>[];
-    pageInfo: PageInfo;
-  } | null;
+  games: ProfileGamesQuery["games"] | null;
 }
 
-export async function GameHistory({ userId, initialGames }: GameHistoryProps) {
+export async function GameHistory({ games }: GameHistoryProps) {
   const t = await getTranslations("profile.games");
-
-  const games = initialGames?.edges ?? [];
-  const hasNextPage = initialGames?.pageInfo.hasNextPage ?? false;
 
   return (
     <section>
-      <TypographyH2 className="mb-4 text-xl font-semibold">
+      <TypographyH2
+        id="game-history-heading"
+        className="mb-4 text-xl font-semibold"
+      >
         {t("title")}
       </TypographyH2>
 
-      {!userId || games.length === 0 ? (
+      {games === null ? (
+        <PageLoadError headingId="game-history-heading" />
+      ) : games.edges.length === 0 ? (
         <Empty className="border-none py-12">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -55,12 +53,12 @@ export async function GameHistory({ userId, initialGames }: GameHistoryProps) {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            {games.map((edge) => (
+            {games.edges.map((edge) => (
               <GameCard key={edge.node.id} game={edge.node} />
             ))}
           </div>
 
-          {hasNextPage && (
+          {games.pageInfo.hasNextPage && (
             <div className="mt-6 flex justify-center">
               <Link
                 href="/games"

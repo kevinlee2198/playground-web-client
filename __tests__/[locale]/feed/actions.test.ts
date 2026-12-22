@@ -1,124 +1,60 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockAuthQuery } = vi.hoisted(() => ({
-  mockAuthQuery: vi.fn(),
-}));
+const { authRequest } = vi.hoisted(() => ({ authRequest: vi.fn() }));
 
-vi.mock("@/lib/graphql-request", () => ({
-  authQuery: mockAuthQuery,
-}));
+vi.mock("@/lib/graphql/request", () => ({ authRequest }));
 
-vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
-}));
-
-import { revalidatePath } from "next/cache";
 import { loadFeedGames } from "@/app/[locale]/feed/actions";
-import { gameRecordingFields } from "@/lib/graphql-fragments";
-import { validateOperation } from "../../helpers/schema-contract";
+import { FeedGamesDocument } from "@/app/[locale]/feed/feed.generated";
+import { basketballGameList } from "../../helpers/basketball-game-card";
 
-function mockQuerySuccess(data: Record<string, unknown>) {
-  mockAuthQuery.mockResolvedValueOnce({ data });
-}
+const feed = basketballGameList();
 
-function mockQueryNetworkError() {
-  mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
-}
+beforeEach(() => {
+  authRequest.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
 
 describe("loadFeedGames", () => {
-  const emptyConnection = {
-    edges: [],
-    pageInfo: { hasNextPage: false, endCursor: null },
-  };
+  it("returns the first page of the feed", async () => {
+    authRequest.mockResolvedValue({ data: { followingActivityFeed: feed } });
 
-  it("returns edges and pageInfo on success", async () => {
-    const mockFeed = {
-      edges: [
-        {
-          cursor: "c1",
-          node: {
-            id: "1",
-            startDate: "2025-01-01",
-            endDate: null,
-            sportType: "BASKETBALL",
-            gameStatus: "SCHEDULED",
-            viewerGameRole: "PARTICIPANT",
-            visibility: "PUBLIC",
-            metadata: {},
-            location: null,
-            participants: { edges: [] },
-            viewerFollowingUsers: [],
-          },
-        },
-      ],
-      pageInfo: { hasNextPage: false, endCursor: "c1" },
-    };
-    mockQuerySuccess({ followingActivityFeed: mockFeed });
-
-    const result = await loadFeedGames();
-
-    expect(result).toEqual(mockFeed);
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(await loadFeedGames()).toEqual(feed);
+    expect(authRequest).toHaveBeenCalledExactlyOnceWith(FeedGamesDocument, {
+      first: 10,
+      after: undefined,
+    });
   });
 
-  it("selects the recording fields and validates against the schema", async () => {
-    mockQuerySuccess({ followingActivityFeed: emptyConnection });
-
-    await loadFeedGames();
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const node = (
-      callArg.followingActivityFeed as { edges: { node: Record<string, unknown> } }
-    ).edges.node;
-    expect(node).toMatchObject(gameRecordingFields);
-    expect(validateOperation("query", callArg)).toEqual([]);
-  });
-
-  it("passes pagination cursor when after is provided", async () => {
-    mockQuerySuccess({ followingActivityFeed: emptyConnection });
+  it("asks for the page after a cursor", async () => {
+    authRequest.mockResolvedValue({ data: { followingActivityFeed: feed } });
 
     await loadFeedGames(10, "cursor123");
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const feedArgs = (
-      callArg.followingActivityFeed as { __args: Record<string, unknown> }
-    ).__args;
-    expect(feedArgs).toHaveProperty("after", "cursor123");
-    expect(feedArgs).toHaveProperty("first", 10);
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(authRequest).toHaveBeenCalledExactlyOnceWith(FeedGamesDocument, {
+      first: 10,
+      after: "cursor123",
+    });
   });
 
-  it("omits after from args when not provided", async () => {
-    mockQuerySuccess({ followingActivityFeed: emptyConnection });
-
-    await loadFeedGames(10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const feedArgs = (
-      callArg.followingActivityFeed as { __args: Record<string, unknown> }
-    ).__args;
-    expect(feedArgs).not.toHaveProperty("after");
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns null on top-level graphql errors", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: {},
-      errors: [{ message: "Unauthorized" }],
+  it("returns the games when errors came with them", async () => {
+    authRequest.mockResolvedValue({
+      data: { followingActivityFeed: feed },
+      errors: [{ message: "part of it failed" }],
     });
 
-    const result = await loadFeedGames();
-
-    expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(await loadFeedGames()).toEqual(feed);
   });
 
-  it("returns null on network error", async () => {
-    mockQueryNetworkError();
+  it("returns null when there is no data", async () => {
+    authRequest.mockResolvedValue({ data: null, errors: [{ message: "Unauthorized" }] });
 
-    const result = await loadFeedGames();
+    expect(await loadFeedGames()).toBeNull();
+  });
 
-    expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
+  it("returns null when the request throws", async () => {
+    authRequest.mockRejectedValue(new Error("Network failure"));
+
+    expect(await loadFeedGames()).toBeNull();
   });
 });

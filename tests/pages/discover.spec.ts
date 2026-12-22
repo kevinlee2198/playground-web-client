@@ -1,11 +1,13 @@
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { mockEmptyGamesResponse } from "../fixtures/mock-data/games";
+import { test, expect } from "../fixtures/test-fixtures";
+import { answerDiscover, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Discover Feed", () => {
   test.describe("Public Home Page (unauthenticated)", () => {
     test("[CRITICAL] renders hero tagline heading", async ({
       unauthenticatedPage,
+      next,
     }) => {
+      answerPublicHome(next);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" }),
@@ -14,7 +16,9 @@ test.describe("Discover Feed", () => {
 
     test("renders game cards from public feed", async ({
       unauthenticatedPage,
+      next,
     }) => {
+      answerPublicHome(next);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText("Test City, TS").first(),
@@ -25,14 +29,15 @@ test.describe("Discover Feed", () => {
       unauthenticatedPage,
       next,
     }) => {
-      next.onFetch(withMeGuard(mockEmptyGamesResponse));
+      answerPublicHome(next, []);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText(/no.*game/i),
       ).toBeVisible();
     });
 
-    test("renders location indicator", async ({ unauthenticatedPage }) => {
+    test("renders location indicator", async ({ unauthenticatedPage, next }) => {
+      answerPublicHome(next);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText(/games everywhere|finding your location/i),
@@ -41,7 +46,9 @@ test.describe("Discover Feed", () => {
 
     test("shows location name when lat/lng/loc params provided", async ({
       unauthenticatedPage,
+      next,
     }) => {
+      answerPublicHome(next);
       await unauthenticatedPage.goto("/en?lat=30.27&lng=-97.74&loc=Austin%2C+TX");
       await expect(
         unauthenticatedPage.getByText("Austin, TX"),
@@ -52,7 +59,9 @@ test.describe("Discover Feed", () => {
   test.describe("Games Page Discover Tab (authenticated)", () => {
     test("[CRITICAL] renders Discover tab", async ({
       authenticatedPage,
+      next,
     }) => {
+      answerDiscover(next);
       await authenticatedPage.goto("/en/games?tab=discover");
       await expect(
         authenticatedPage.getByRole("tab", { name: /discover/i }),
@@ -61,7 +70,9 @@ test.describe("Discover Feed", () => {
 
     test("renders game cards on Discover tab", async ({
       authenticatedPage,
+      next,
     }) => {
+      answerDiscover(next);
       await authenticatedPage.goto("/en/games?tab=discover");
       await expect(
         authenticatedPage.getByText("Test City, TS").first(),
@@ -70,7 +81,9 @@ test.describe("Discover Feed", () => {
 
     test("renders location indicator on Discover tab", async ({
       authenticatedPage,
+      next,
     }) => {
+      answerDiscover(next);
       await authenticatedPage.goto("/en/games?tab=discover");
       await expect(
         authenticatedPage.getByText(/games everywhere|finding your location/i),
@@ -79,7 +92,9 @@ test.describe("Discover Feed", () => {
 
     test("My Games tab is also accessible", async ({
       authenticatedPage,
+      next,
     }) => {
+      answerGames(next);
       await authenticatedPage.goto("/en/games?tab=my");
       await expect(
         authenticatedPage.getByRole("tab", { name: /my games/i }).first(),

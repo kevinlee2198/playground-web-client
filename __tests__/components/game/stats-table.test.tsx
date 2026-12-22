@@ -4,13 +4,15 @@ import { basketballStatsDefinition } from "@/lib/stats/basketball";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { FlagStatKey, NumberStatKey } from "@/lib/stats/definition";
 import type { UserRef } from "@/lib/types/game";
-import type { SaveStatsInput } from "@/lib/types/stats/base";
+import type { SaveStatsInput, UserStatsRow } from "@/lib/types/stats/base";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
+
+type BasketballRow = UserStatsRow<BasketballStatsRowFragment>;
 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
@@ -55,8 +57,8 @@ function makeUser(id: string): UserRef {
 
 function makeStats(
   userId: string,
-  overrides: Partial<BasketballStatsRowFragment> = {},
-): { node: BasketballStatsRowFragment } {
+  overrides: Partial<BasketballRow> = {},
+): { node: BasketballRow } {
   return {
     node: {
       id: `stats-${userId}`,
@@ -90,7 +92,7 @@ function makeStats(
 
 const save = vi.fn<(input: SaveStatsInput) => Promise<{ success: boolean; message?: string }>>();
 
-function EditFormStub({ initialData, onOpenChange }: StatsEditFormProps<BasketballStatsRowFragment>) {
+function EditFormStub({ initialData, onOpenChange }: StatsEditFormProps<BasketballRow>) {
   return (
     <div role="dialog" aria-label={`Editing ${initialData.user.displayName}`}>
       <button type="button" onClick={() => onOpenChange(false)}>
@@ -102,9 +104,9 @@ function EditFormStub({ initialData, onOpenChange }: StatsEditFormProps<Basketba
 
 type TableProps = ComponentProps<
   typeof StatsTable<
-    BasketballStatsRowFragment,
-    NumberStatKey<BasketballStatsRowFragment>,
-    FlagStatKey<BasketballStatsRowFragment>
+    BasketballRow,
+    NumberStatKey<BasketballRow>,
+    FlagStatKey<BasketballRow>
   >
 >;
 

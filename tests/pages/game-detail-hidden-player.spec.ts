@@ -1,4 +1,3 @@
-import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 import type { HiddenUser } from "@/lib/types/game";
 import { answerGamePage } from "../fixtures/game-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
@@ -15,7 +14,6 @@ const alice = mockUserRef("user-alice", "Alice Example");
 const bob = mockUserRef("user-bob", "Bob Example");
 const carol = mockUserRef("user-carol", "Carol Hidden");
 const hidden: HiddenUser = { __typename: "HiddenUser" };
-const hiddenStatsUser = hidden as unknown as BasketballStatsRowFragment["user"];
 
 test("team game: a hidden member shows as Hidden player and their stat row is left out", async ({
   authenticatedPage,
@@ -32,7 +30,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
       ]),
     },
     {
-      basketballStats: [alice, bob, carol, hiddenStatsUser].map((user, i) =>
+      basketballStats: [alice, bob, carol, hidden].map((user, i) =>
         mockBasketballStatsRow({ id: String(i + 1), user, points: 10 + i }),
       ),
     },

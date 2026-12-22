@@ -16,8 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import type { GameFilterParams } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
@@ -25,7 +25,7 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 
 interface GameListFiltersProps {
-  currentFilters: GameFilterParams;
+  currentFilters: GameFilterInput;
 }
 
 export function GameListFilters({ currentFilters }: GameListFiltersProps) {
@@ -67,7 +67,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
     currentFilters.sportType ||
     currentFilters.gameStatus;
 
-  const parseDate = (dateString: string | undefined) => {
+  const parseDate = (dateString: string | null | undefined) => {
     if (!dateString) return undefined;
     try {
       return new Date(dateString);

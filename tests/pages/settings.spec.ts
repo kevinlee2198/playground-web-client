@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerPublicHome } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
@@ -8,6 +9,7 @@ test.describe("Settings Pages", () => {
     next,
   }) => {
     next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
+    answerPublicHome(next);
     await unauthenticatedPage.goto("/en/settings/display");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });

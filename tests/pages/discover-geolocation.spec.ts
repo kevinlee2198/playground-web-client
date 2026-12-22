@@ -1,7 +1,8 @@
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockGamesListResponse } from "../fixtures/mock-data/games";
-import { mockMeResponse } from "../fixtures/mock-data/me";
+import { DiscoverGamesDocument } from "@/app/[locale]/games/games-page.generated";
+import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { answer } from "../fixtures/graphql-mock";
+import { mockGameList } from "../fixtures/mock-data/game-cards";
 
 test.describe("Discover Feed — browser geolocation", () => {
   test("browser-detected location updates URL, refetches with nearLocation, and shows 'Games near you'", async ({
@@ -9,21 +10,11 @@ test.describe("Discover Feed — browser geolocation", () => {
     context,
     next,
   }) => {
-    const capturedInputs: string[] = [];
-
+    const inputs: GameFilterInput[] = [];
     next.onFetch(
-      answerGraphQL(({ query }) => {
-        if (/\bme\s*\{/.test(query)) {
-          return mockMeResponse();
-        }
-        if (/\bgames\s*[\(\{]/.test(query)) {
-          const inputMatch = query.match(
-            /games\s*\(\s*input:\s*(\{[^]*?\})\s*,/,
-          );
-          if (inputMatch) capturedInputs.push(inputMatch[1]);
-          return mockGamesListResponse();
-        }
-        return { data: {} };
+      answer(DiscoverGamesDocument, ({ input }) => {
+        inputs.push(input);
+        return { data: { games: mockGameList() } };
       }),
     );
 
@@ -39,10 +30,11 @@ test.describe("Discover Feed — browser geolocation", () => {
     expect(authenticatedPage.url()).toMatch(/lng=-97\./);
     expect(authenticatedPage.url()).not.toMatch(/[?&]loc=/);
 
-    const lastInput = capturedInputs[capturedInputs.length - 1] ?? "";
-    expect(lastInput).toContain("nearLocation");
-    expect(lastInput).toContain("latitude: 30.2672");
-    expect(lastInput).toContain("longitude: -97.7431");
+    expect(inputs.at(-1)?.nearLocation).toEqual({
+      latitude: 30.2672,
+      longitude: -97.7431,
+      radiusMeters: 25 * 1609.344,
+    });
 
     const indicator = authenticatedPage
       .locator("text=/Games (everywhere|near)/")

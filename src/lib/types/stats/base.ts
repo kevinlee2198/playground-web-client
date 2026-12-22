@@ -6,6 +6,8 @@ export interface StatsNode<U extends GameUserFragment = UserRef> {
   user: U;
 }
 
+export type UserStatsRow<T extends StatsNode<GameUserFragment>> = T & { user: UserRef };
+
 export interface SaveStatsInput {
   userId: string;
   gameId: string;

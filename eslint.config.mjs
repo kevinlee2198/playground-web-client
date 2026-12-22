@@ -8,7 +8,6 @@ const USE_TYPED_OPERATIONS =
 
 const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/[locale]/chat/actions.test.ts",
-  "__tests__/[locale]/feed/actions.test.ts",
   "__tests__/[locale]/game/actions.test.ts",
   "__tests__/[locale]/game/participant-actions.test.ts",
   "__tests__/[locale]/game/stats-save-selections.test.ts",
@@ -19,7 +18,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/lib/graphql-request.test.ts",
   "src/app/[locale]/chat/actions.ts",
   "src/app/[locale]/chat/page.tsx",
-  "src/app/[locale]/feed/actions.ts",
   "src/app/[locale]/game/actions.ts",
   "src/app/[locale]/game/baseball-stats-actions.ts",
   "src/app/[locale]/game/basketball-stats-actions.ts",
@@ -30,8 +28,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "src/app/[locale]/game/pickleball-stats-actions.ts",
   "src/app/[locale]/game/tennis-stats-actions.ts",
   "src/app/[locale]/game/volleyball-stats-actions.ts",
-  "src/app/[locale]/games/page.tsx",
-  "src/app/[locale]/page.tsx",
   "src/app/[locale]/upload/actions.ts",
   "src/app/[locale]/user/[username]/actions.ts",
   "src/app/[locale]/user/[username]/page.tsx",
@@ -119,6 +115,7 @@ const eslintConfig = defineConfig([
     rules: {
       ...graphql.configs["flat/operations-recommended"].rules,
       "@graphql-eslint/require-selections": "off",
+      "@graphql-eslint/selection-set-depth": ["error", { maxDepth: 8 }],
     },
   },
 ]);

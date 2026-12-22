@@ -16,6 +16,7 @@ import type { GameDetailFragment } from "@/components/game/live/game-detail-clie
 import type { GameLiveFragment, GameParticipantFragment, GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
 import type { GameEvent } from "@/hooks/use-game-subscription";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { HiddenUser } from "@/lib/types/game";
 import { gameViewerCan } from "../../../helpers/game-viewer-can";
 import { plannedGameFields } from "../../../helpers/planned-game-fields";
 
@@ -24,9 +25,7 @@ type EventOf<TName extends GameEvent["__typename"]> = Extract<
   { __typename: TName }
 >;
 
-const hiddenUser = {
-  __typename: "HiddenUser",
-} as unknown as BasketballStatsRowFragment["user"];
+const hiddenUser: HiddenUser = { __typename: "HiddenUser" };
 
 function makeEventGame(overrides: Partial<GameLiveFragment> = {}): GameLiveFragment {
   return {

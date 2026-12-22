@@ -1,0 +1,11 @@
+query DiscoverGames($input: GameFilterInput!, $sort: [GameSortInput!]!) {
+  games(input: $input, sort: $sort, first: 20) {
+    ...GameList
+  }
+}
+
+query FilteredGames($input: GameFilterInput!, $sort: [GameSortInput!]!) {
+  games(input: $input, sort: $sort, first: 20) {
+    ...GameList
+  }
+}

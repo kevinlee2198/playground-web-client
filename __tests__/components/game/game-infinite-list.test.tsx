@@ -4,25 +4,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import type { GameEdgeWithDistance } from "@/lib/types/game";
+import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-const { mockLoadMoreGames } = vi.hoisted(() => ({ mockLoadMoreGames: vi.fn() }));
+const { gameCard, mockLoadMoreGames } = vi.hoisted(() => ({
+  gameCard: vi.fn(() => null),
+  mockLoadMoreGames: vi.fn(),
+}));
 
 vi.mock("@/app/[locale]/game/actions", () => ({ loadMoreGames: mockLoadMoreGames }));
-vi.mock("@/components/game/game-card", () => ({ GameCard: () => null }));
+vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 
 import { GameInfiniteList } from "@/components/game/game-infinite-list";
 
-const pageInfo = {
-  hasPreviousPage: false,
-  hasNextPage: true,
-  startCursor: "c-1",
-  endCursor: "c-1",
-};
+const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 
 const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };
 
-const edge = { cursor: "c-1", node: { id: "g-1" } } as unknown as GameEdgeWithDistance;
+const edge = { distance: null, node: basketballGameCard() };
 
 function renderList() {
   return render(
@@ -62,5 +60,19 @@ describe("GameInfiniteList", () => {
     );
 
     await waitFor(() => expect(status).toBeEmptyDOMElement());
+  });
+
+  it("does not name who you follow on its cards", () => {
+    stubIntersectionObserver();
+    renderList();
+
+    expect(gameCard).toHaveBeenCalledWith(
+      expect.objectContaining({ game: edge.node }),
+      undefined,
+    );
+    expect(gameCard).not.toHaveBeenCalledWith(
+      expect.objectContaining({ showFollowing: true }),
+      undefined,
+    );
   });
 });

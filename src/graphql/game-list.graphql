@@ -1,0 +1,12 @@
+fragment GameList on GameConnection {
+  edges {
+    distance
+    node {
+      ...GameCard
+    }
+  }
+  pageInfo {
+    hasNextPage
+    endCursor
+  }
+}

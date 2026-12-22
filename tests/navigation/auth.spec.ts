@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
 import { KEYCLOAK_STUB_PORT } from "../fixtures/keycloak-stub";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 
 const avatarMenu = '[data-slot="dropdown-menu-trigger"]';
 
@@ -24,7 +25,10 @@ test.describe("Signing in and out with Keycloak", () => {
 
   test("[CRITICAL] signing in comes back through /api/auth/callback/keycloak to the same page", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerPublicHome(next);
+    answerFeed(next);
     await unauthenticatedPage.goto("/en");
 
     await signIn(unauthenticatedPage);
@@ -32,7 +36,9 @@ test.describe("Signing in and out with Keycloak", () => {
     await expect(unauthenticatedPage).toHaveURL(/\/en$/);
   });
 
-  test("signing out and signing in again right away", async ({ unauthenticatedPage }) => {
+  test("signing out and signing in again right away", async ({ unauthenticatedPage, next }) => {
+    answerPublicHome(next);
+    answerFeed(next);
     await unauthenticatedPage.goto("/en");
     await signIn(unauthenticatedPage);
 
@@ -49,7 +55,10 @@ test.describe("Signing in and out with Keycloak", () => {
 test("a soft navigation renews a session that is about to lapse", async ({
   authenticatedPage,
   context,
+  next,
 }) => {
+  answerFeed(next);
+  answerGames(next);
   await authenticatedPage.goto("/en");
   await expect(authenticatedPage.getByRole("link", { name: "Games" })).toBeVisible();
   await authenticatedPage.waitForLoadState("networkidle");
@@ -68,6 +77,7 @@ test("a soft navigation renews a session that is about to lapse", async ({
   );
   await authenticatedPage.getByRole("link", { name: "Games" }).click();
   const setCookie = (await (await navigation).headerValue("set-cookie")) ?? "";
+  await expect(authenticatedPage.getByRole("heading", { name: "Games", exact: true })).toBeVisible();
 
   expect(/better-auth\.session_data=[^;]+;[^\n]*Max-Age=3600/i.test(setCookie)).toBe(true);
   const sessionData = (await context.cookies()).find(
