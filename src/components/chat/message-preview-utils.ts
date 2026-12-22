@@ -10,7 +10,7 @@ export function getMessagePreviewContent(
     return message.content ?? t("deleted");
   }
 
-  if (message.resource.__typename === "ImageResource") {
+  if (message.resource?.__typename === "ImageResource") {
     return message.caption ?? t("imageAttachment");
   }
   return message.caption ?? t("fileAttachment");
@@ -29,7 +29,7 @@ export function getReplyPreviewContent(
   }
   return (
     replyTo.caption ??
-    (replyTo.resource.__typename === "ImageResource"
+    (replyTo.resource?.__typename === "ImageResource"
       ? t("imageAttachment")
       : t("fileAttachment"))
   );

@@ -26,7 +26,7 @@ export interface TextChatMessageNode extends UserChatMessageBase {
 
 export interface MediaChatMessageNode extends UserChatMessageBase {
   __typename: "MediaChatMessage";
-  resource: Resource;
+  resource: Resource | null;
   caption: string | null;
 }
 
@@ -62,7 +62,7 @@ export interface TextChatMessageReplyTo extends ChatMessageReplyToBase {
 export interface MediaChatMessageReplyTo extends ChatMessageReplyToBase {
   __typename: "MediaChatMessage";
   caption: string | null;
-  resource: Resource;
+  resource: Resource | null;
 }
 
 export type ChatMessageReplyTo =
