@@ -56,10 +56,15 @@ describe("VolleyballScore", () => {
       { pointsScored: 18 },
     ]);
 
-    render(<VolleyballScore participantA={a} participantB={b} />);
+    const { container } = render(
+      <VolleyballScore participantA={a} participantB={b} />,
+    );
 
-    expect(screen.getByText("25-20")).toBeInTheDocument();
-    expect(screen.getByText("25-18")).toBeInTheDocument();
+    const pills = Array.from(
+      container.querySelectorAll(".rounded-full"),
+      (pill) => pill.textContent,
+    );
+    expect(pills).toEqual(["25-20", "25-18"]);
   });
 
   it("does not render set pills when no sets exist", () => {

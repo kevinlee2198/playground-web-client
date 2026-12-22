@@ -1,6 +1,7 @@
 import { AnimatedScore } from "@/components/game/score/animated-score";
 import { ParticipantName } from "@/components/game/score/participant-name";
 import { getParticipantName } from "@/components/game/score/participant-utils";
+import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import type {
   GameParticipant,
@@ -47,7 +48,7 @@ export function PickleballScore({
     metaA && metaB && metaA.games.length > 0
       ? metaA.games.map((gameA, i) => {
           const gameB = metaB.games[i];
-          return `${gameA.pointsScored}-${gameB ? gameB.pointsScored : 0}`;
+          return { a: gameA.pointsScored, b: gameB ? gameB.pointsScored : 0 };
         })
       : null;
 
@@ -99,7 +100,9 @@ export function PickleballScore({
                 pillClass,
               )}
             >
-              {score}
+              <RollingScore value={score.a} />
+              {"-"}
+              <RollingScore value={score.b} />
             </span>
           ))}
         </div>
