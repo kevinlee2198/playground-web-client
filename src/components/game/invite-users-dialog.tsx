@@ -38,7 +38,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface InviteUsersDialogProps {
-  gameId: number;
+  gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -66,7 +66,7 @@ function InviteUsersPanel({
   gameId,
   onDone,
 }: {
-  gameId: number;
+  gameId: string;
   onDone: () => void;
 }) {
   const t = useTranslations("game.invitations");
@@ -145,7 +145,7 @@ function InviteUsersPanel({
     setSearchResults([]);
   }
 
-  function handleRemoveStaged(userId: number): void {
+  function handleRemoveStaged(userId: string): void {
     setStagedUsers((prev) => prev.filter((u) => u.id !== userId));
   }
 
@@ -192,9 +192,7 @@ function InviteUsersPanel({
         <div className="space-y-2">
           {results.map((result) => {
             const staged = stagedUsers.find((u) => u.id === result.userId);
-            const displayName = staged
-              ? getFullName(staged)
-              : String(result.userId);
+            const displayName = staged ? getFullName(staged) : result.userId;
             const isSuccess =
               result.invitation !== null && result.error === null;
 

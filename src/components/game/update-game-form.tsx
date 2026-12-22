@@ -45,7 +45,7 @@ function validateUpdateGameForm({ value }: { value: unknown }) {
 }
 
 interface UpdateGameFormProps {
-  gameId: number;
+  gameId: string;
   currentStartDate: string;
   metadata: GameMetadata;
   sportType: SportType;

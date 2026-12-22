@@ -19,10 +19,10 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 interface MutualFollowSelectorProps {
-  selectedIds: number[];
-  onSelectionChange: (ids: number[]) => void;
-  excludeUserIds?: number[];
-  currentUserId: number;
+  selectedIds: string[];
+  onSelectionChange: (ids: string[]) => void;
+  excludeUserIds?: string[];
+  currentUserId: string;
 }
 
 export function MutualFollowSelector({
@@ -138,7 +138,7 @@ export function MutualFollowSelector({
   );
 
   const handleToggle = useCallback(
-    (userId: number) => {
+    (userId: string) => {
       if (selectedIds.includes(userId)) {
         onSelectionChange(selectedIds.filter((id) => id !== userId));
       } else {
@@ -233,7 +233,7 @@ export function MutualFollowSelector({
 interface MutualFollowItemProps {
   user: MutualFollowUser;
   isSelected: boolean;
-  onToggle: (userId: number) => void;
+  onToggle: (userId: string) => void;
 }
 
 function MutualFollowItem({ user, isSelected, onToggle }: MutualFollowItemProps) {

@@ -15,7 +15,7 @@ import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { useEffect, useMemo, useRef } from "react";
 
 interface UseGameSubscriptionOptions {
-  gameId: number;
+  gameId: string;
   enabled: boolean;
   onEvent: (event: GameEvent) => void;
   onConnectionLost?: () => void;
@@ -44,7 +44,7 @@ export function useGameSubscription({
       jsonToGraphQLQuery({
         subscription: {
           gameEvents: {
-            __args: { gameId: String(gameId) },
+            __args: { gameId },
             __typename: true,
             occurredAt: true,
             game: {

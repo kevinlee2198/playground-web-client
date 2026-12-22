@@ -24,7 +24,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { InviteUsersDialog } from "@/components/game/invite-users-dialog";
 
-function user(id: number, displayName: string): UserSearchNode {
+function user(id: string, displayName: string): UserSearchNode {
   return {
     id,
     username: displayName.toLowerCase().replace(" ", ""),
@@ -39,7 +39,7 @@ function user(id: number, displayName: string): UserSearchNode {
 function invitation(id: string, invitee: UserSearchNode, status: string): GameInvitation {
   return {
     id,
-    inviter: { id: 1, username: "me", displayName: "Me" },
+    inviter: { id: "1", username: "me", displayName: "Me" },
     invitee: {
       __typename: "User",
       id: invitee.id,
@@ -61,14 +61,14 @@ const hiddenInvitation: GameInvitation = {
   createdDate: "2026-01-01T00:00:00Z",
 };
 
-const alice = user(10, "Alice Smith");
-const bob = user(11, "Bob Jones");
-const carol = user(12, "Carol King");
+const alice = user("10", "Alice Smith");
+const bob = user("11", "Bob Jones");
+const carol = user("12", "Carol King");
 
 function dialog(open: boolean) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      <InviteUsersDialog gameId={7} open={open} onOpenChange={vi.fn()} />
+      <InviteUsersDialog gameId="7" open={open} onOpenChange={vi.fn()} />
     </NextIntlClientProvider>
   );
 }
@@ -89,7 +89,7 @@ beforeEach(() => {
   mockLoadInvitations.mockResolvedValue({
     edges: [
       { node: invitation("inv-1", carol, "PENDING") },
-      { node: invitation("inv-2", user(13, "Dan Gone"), "CANCELLED") },
+      { node: invitation("inv-2", user("13", "Dan Gone"), "CANCELLED") },
     ],
   });
   mockSearchUsers.mockResolvedValue({
@@ -110,7 +110,7 @@ describe("InviteUsersDialog", () => {
     expect(await screen.findByText("Carol King")).toBeInTheDocument();
     expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.queryByText("Dan Gone")).not.toBeInTheDocument();
-    expect(mockLoadInvitations).toHaveBeenCalledWith(7);
+    expect(mockLoadInvitations).toHaveBeenCalledWith("7");
   });
 
   it("names an accepted invitation Accepted, and a pending or unknown one Pending", async () => {
@@ -214,7 +214,7 @@ describe("InviteUsersDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
 
     expect(await screen.findByText("Invited")).toBeInTheDocument();
-    expect(mockSendInvitations).toHaveBeenCalledWith(7, [alice.id]);
+    expect(mockSendInvitations).toHaveBeenCalledWith("7", [alice.id]);
 
     fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
 

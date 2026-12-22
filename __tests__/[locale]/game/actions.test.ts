@@ -91,7 +91,7 @@ function getMutationInput(key: string): Record<string, unknown> {
 describe("createGame", () => {
   it("returns success with gameId on basketball game creation", async () => {
     mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: 42, sportType: "BASKETBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-01-01" },
+      game: { id: "42", sportType: "BASKETBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-01-01" },
     });
 
     const result = await createGame({
@@ -100,13 +100,13 @@ describe("createGame", () => {
       metadata: { format: SportFormat.FIVE_ON_FIVE, periods: 4 },
     });
 
-    expect(result).toEqual({ success: true, gameId: 42 });
+    expect(result).toEqual({ success: true, gameId: "42" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
   });
 
   it("uses lowercase sport type as @oneOf key", async () => {
     mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: 10, sportType: "TENNIS", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-06-01" },
+      game: { id: "10", sportType: "TENNIS", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-06-01" },
     });
 
     await createGame({
@@ -122,7 +122,7 @@ describe("createGame", () => {
 
   it("includes location with coordinates when provided", async () => {
     mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: 5, sportType: "FOOTBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-03-01" },
+      game: { id: "5", sportType: "FOOTBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-03-01" },
     });
 
     await createGame({
@@ -148,7 +148,7 @@ describe("createGame", () => {
 
   it("omits coordinates key when not provided", async () => {
     mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: 6, sportType: "FOOTBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-03-01" },
+      game: { id: "6", sportType: "FOOTBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-03-01" },
     });
 
     await createGame({
@@ -219,24 +219,24 @@ describe("createGame", () => {
 describe("updateGame", () => {
   it("returns success with gameId on update", async () => {
     mockMutateSuccess("updateGame", "UpdateGameResponse", {
-      game: { id: 7, startDate: "2025-02-01", metadata: {} },
+      game: { id: "7", startDate: "2025-02-01", metadata: {} },
     });
 
-    const result = await updateGame({ id: 7, startDate: "2025-02-01" });
+    const result = await updateGame({ id: "7", startDate: "2025-02-01" });
 
-    expect(result).toEqual({ success: true, gameId: 7 });
+    expect(result).toEqual({ success: true, gameId: "7" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("only sends provided fields (PATCH semantics)", async () => {
     mockMutateSuccess("updateGame", "UpdateGameResponse", {
-      game: { id: 8, startDate: "2025-03-01", metadata: {} },
+      game: { id: "8", startDate: "2025-03-01", metadata: {} },
     });
 
-    await updateGame({ id: 8, startDate: "2025-03-01" });
+    await updateGame({ id: "8", startDate: "2025-03-01" });
 
     const mutInput = getMutationInput("updateGame");
-    expect(mutInput).toHaveProperty("id", 8);
+    expect(mutInput).toHaveProperty("id", "8");
     expect(mutInput).toHaveProperty("startDate", "2025-03-01");
     expect(mutInput).not.toHaveProperty("description");
     expect(mutInput).not.toHaveProperty("metadata");
@@ -246,11 +246,11 @@ describe("updateGame", () => {
 
   it("sends metadata with basketball format when basketball metadata provided", async () => {
     mockMutateSuccess("updateGame", "UpdateGameResponse", {
-      game: { id: 9, startDate: "2025-04-01", metadata: {} },
+      game: { id: "9", startDate: "2025-04-01", metadata: {} },
     });
 
     await updateGame({
-      id: 9,
+      id: "9",
       metadata: { basketball: { format: SportFormat.THREE_ON_THREE, periods: 2 } },
     });
 
@@ -263,7 +263,7 @@ describe("updateGame", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Not authorized");
 
-    const result = await updateGame({ id: 1, startDate: "2025-01-01" });
+    const result = await updateGame({ id: "1", startDate: "2025-01-01" });
 
     expect(result).toEqual({
       success: false,
@@ -276,7 +276,7 @@ describe("updateGame", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("updateGame", "GameNotFoundError", "Game not found");
 
-    const result = await updateGame({ id: 1, startDate: "2025-01-01" });
+    const result = await updateGame({ id: "1", startDate: "2025-01-01" });
 
     expect(result).toEqual(mutationErrorShape("GameNotFoundError", "Game not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -285,7 +285,7 @@ describe("updateGame", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await updateGame({ id: 1 });
+    const result = await updateGame({ id: "1" });
 
     expect(result).toEqual({
       success: false,
@@ -298,9 +298,9 @@ describe("updateGame", () => {
 
 describe("deleteGame", () => {
   it("returns success on deletion", async () => {
-    mockMutateSuccess("deleteGame", "DeleteGameResponse", { id: 99 });
+    mockMutateSuccess("deleteGame", "DeleteGameResponse", { id: "99" });
 
-    const result = await deleteGame(99);
+    const result = await deleteGame("99");
 
     expect(result).toEqual({ success: true });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
@@ -309,7 +309,7 @@ describe("deleteGame", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Forbidden");
 
-    const result = await deleteGame(99);
+    const result = await deleteGame("99");
 
     expect(result).toEqual({
       success: false,
@@ -322,7 +322,7 @@ describe("deleteGame", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("deleteGame", "GameNotFoundError", "Game not found");
 
-    const result = await deleteGame(99);
+    const result = await deleteGame("99");
 
     expect(result).toEqual(mutationErrorShape("GameNotFoundError", "Game not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -331,7 +331,7 @@ describe("deleteGame", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await deleteGame(99);
+    const result = await deleteGame("99");
 
     expect(result).toEqual({
       success: false,
@@ -345,21 +345,21 @@ describe("deleteGame", () => {
 describe("startGame", () => {
   it("returns success with gameId", async () => {
     mockMutateSuccess("startGame", "StartGameResponse", {
-      game: { id: 11, gameStatus: "IN_PROGRESS", startDate: "2025-01-10" },
+      game: { id: "11", gameStatus: "IN_PROGRESS", startDate: "2025-01-10" },
     });
 
-    const result = await startGame(11);
+    const result = await startGame("11");
 
-    expect(result).toEqual({ success: true, gameId: 11 });
+    expect(result).toEqual({ success: true, gameId: "11" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("includes startDate in mutation input when provided", async () => {
     mockMutateSuccess("startGame", "StartGameResponse", {
-      game: { id: 12, gameStatus: "IN_PROGRESS", startDate: "2025-01-15" },
+      game: { id: "12", gameStatus: "IN_PROGRESS", startDate: "2025-01-15" },
     });
 
-    await startGame(12, "2025-01-15");
+    await startGame("12", "2025-01-15");
 
     const mutInput = getMutationInput("startGame");
     expect(mutInput).toHaveProperty("startDate", "2025-01-15");
@@ -368,10 +368,10 @@ describe("startGame", () => {
 
   it("omits startDate from mutation input when not provided", async () => {
     mockMutateSuccess("startGame", "StartGameResponse", {
-      game: { id: 13, gameStatus: "IN_PROGRESS", startDate: "2025-01-20" },
+      game: { id: "13", gameStatus: "IN_PROGRESS", startDate: "2025-01-20" },
     });
 
-    await startGame(13);
+    await startGame("13");
 
     const mutInput = getMutationInput("startGame");
     expect(mutInput).not.toHaveProperty("startDate");
@@ -381,7 +381,7 @@ describe("startGame", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Game already started");
 
-    const result = await startGame(11);
+    const result = await startGame("11");
 
     expect(result).toEqual({
       success: false,
@@ -394,7 +394,7 @@ describe("startGame", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("startGame", "InvalidGameStatusError", "Cannot start a completed game");
 
-    const result = await startGame(11);
+    const result = await startGame("11");
 
     expect(result).toEqual(mutationErrorShape("InvalidGameStatusError", "Cannot start a completed game"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -403,7 +403,7 @@ describe("startGame", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await startGame(11);
+    const result = await startGame("11");
 
     expect(result).toEqual({
       success: false,
@@ -417,21 +417,21 @@ describe("startGame", () => {
 describe("endGame", () => {
   it("returns success with gameId", async () => {
     mockMutateSuccess("endGame", "EndGameResponse", {
-      game: { id: 20, gameStatus: "COMPLETE", endDate: "2025-01-10" },
+      game: { id: "20", gameStatus: "COMPLETE", endDate: "2025-01-10" },
     });
 
-    const result = await endGame(20);
+    const result = await endGame("20");
 
-    expect(result).toEqual({ success: true, gameId: 20 });
+    expect(result).toEqual({ success: true, gameId: "20" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("includes endDate when provided", async () => {
     mockMutateSuccess("endGame", "EndGameResponse", {
-      game: { id: 21, gameStatus: "COMPLETE", endDate: "2025-01-11" },
+      game: { id: "21", gameStatus: "COMPLETE", endDate: "2025-01-11" },
     });
 
-    await endGame(21, "2025-01-11");
+    await endGame("21", "2025-01-11");
 
     const mutInput = getMutationInput("endGame");
     expect(mutInput).toHaveProperty("endDate", "2025-01-11");
@@ -441,7 +441,7 @@ describe("endGame", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Game not in progress");
 
-    const result = await endGame(20);
+    const result = await endGame("20");
 
     expect(result).toEqual({
       success: false,
@@ -454,7 +454,7 @@ describe("endGame", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("endGame", "InvalidGameStatusError", "Cannot end a scheduled game");
 
-    const result = await endGame(20);
+    const result = await endGame("20");
 
     expect(result).toEqual(mutationErrorShape("InvalidGameStatusError", "Cannot end a scheduled game"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -463,7 +463,7 @@ describe("endGame", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await endGame(20);
+    const result = await endGame("20");
 
     expect(result).toEqual({
       success: false,
@@ -522,7 +522,7 @@ describe("loadMoreGames", () => {
 
   it("returns games connection on success", async () => {
     const mockGames = {
-      edges: [{ cursor: "c1", node: { id: 1 } }],
+      edges: [{ cursor: "c1", node: { id: "1" } }],
       pageInfo: { hasNextPage: false, endCursor: "c1" },
     };
     mockQuerySuccess({ games: mockGames });
@@ -556,10 +556,10 @@ describe("loadMoreGames", () => {
   it("includes userId filter when provided", async () => {
     mockQuerySuccess({ games: emptyConnection });
 
-    await loadMoreGames({ userId: 5 }, defaultSort, "");
+    await loadMoreGames({ userId: "5" }, defaultSort, "");
 
     const gamesArgs = getQueryInput();
-    expect(gamesArgs).toHaveProperty("userId", 5);
+    expect(gamesArgs).toHaveProperty("userId", "5");
   });
 
   it("includes organizedByMe filter when provided", async () => {
@@ -712,7 +712,7 @@ describe("loadGameMembers", () => {
       cursor: "c1",
       node: {
         id: "m1",
-        user: { id: 1, firstName: "Alice", lastName: "Smith", username: "alice" },
+        user: { id: "1", firstName: "Alice", lastName: "Smith", username: "alice" },
         role: "OWNER",
       },
     },
@@ -723,7 +723,7 @@ describe("loadGameMembers", () => {
       data: { game: { members: { edges: mockEdges } } },
     });
 
-    const result = await loadGameMembers(1);
+    const result = await loadGameMembers("1");
 
     expect(result).toEqual({ members: mockEdges });
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -734,7 +734,7 @@ describe("loadGameMembers", () => {
       data: { game: { members: { edges: null } } },
     });
 
-    const result = await loadGameMembers(1);
+    const result = await loadGameMembers("1");
 
     expect(result).toEqual({ members: [] });
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -743,7 +743,7 @@ describe("loadGameMembers", () => {
   it("returns null on network failure", async () => {
     mockAuthQuery.mockRejectedValueOnce(new Error("Network error"));
 
-    const result = await loadGameMembers(1);
+    const result = await loadGameMembers("1");
 
     expect(result).toBeNull();
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -752,7 +752,7 @@ describe("loadGameMembers", () => {
   it("selects the member's user through ... on User and validates", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { game: { members: { edges: [] } } } });
 
-    await loadGameMembers(1);
+    await loadGameMembers("1");
 
     const sent = mockAuthQuery.mock.calls[0][0];
     expect(jsonToGraphQLQuery({ query: sent })).toContain(memberUser);
@@ -763,7 +763,7 @@ describe("loadGameMembers", () => {
 describe("addGameEditor", () => {
   const mockMember = {
     id: "m1",
-    user: { id: 10, firstName: "Bob", lastName: "Jones", username: "bob" },
+    user: { id: "10", firstName: "Bob", lastName: "Jones", username: "bob" },
     role: "EDITOR",
   };
 
@@ -772,7 +772,7 @@ describe("addGameEditor", () => {
       gameMember: mockMember,
     });
 
-    const result = await addGameEditor(1, 10);
+    const result = await addGameEditor("1", "10");
 
     expect(result).toEqual({ success: true, gameMember: mockMember });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
@@ -781,7 +781,7 @@ describe("addGameEditor", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("User not found");
 
-    const result = await addGameEditor(1, 10);
+    const result = await addGameEditor("1", "10");
 
     expect(result).toEqual({
       success: false,
@@ -794,7 +794,7 @@ describe("addGameEditor", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("addGameEditor", "UserAlreadyEditorError", "User is already an editor");
 
-    const result = await addGameEditor(1, 10);
+    const result = await addGameEditor("1", "10");
 
     expect(result).toEqual(mutationErrorShape("UserAlreadyEditorError", "User is already an editor"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -803,7 +803,7 @@ describe("addGameEditor", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await addGameEditor(1, 10);
+    const result = await addGameEditor("1", "10");
 
     expect(result).toEqual({
       success: false,
@@ -816,7 +816,7 @@ describe("addGameEditor", () => {
   it("selects the member's user through ... on User and validates", async () => {
     mockAuthMutate.mockResolvedValueOnce({ data: null, errors: [{ message: "stop" }] });
 
-    await addGameEditor(1, 2);
+    await addGameEditor("1", "2");
 
     const sent = mockAuthMutate.mock.calls[0][0];
     expect(jsonToGraphQLQuery({ mutation: sent })).toContain(memberUser);
@@ -828,7 +828,7 @@ describe("removeGameEditor", () => {
   it("returns success on removal", async () => {
     mockMutateSuccess("removeGameEditor", "RemoveGameEditorResponse", { id: "m1" });
 
-    const result = await removeGameEditor(1, 10);
+    const result = await removeGameEditor("1", "10");
 
     expect(result).toEqual({ success: true });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
@@ -837,7 +837,7 @@ describe("removeGameEditor", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Member not found");
 
-    const result = await removeGameEditor(1, 10);
+    const result = await removeGameEditor("1", "10");
 
     expect(result).toEqual({
       success: false,
@@ -850,7 +850,7 @@ describe("removeGameEditor", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("removeGameEditor", "GameMemberNotFoundError", "Editor not found");
 
-    const result = await removeGameEditor(1, 10);
+    const result = await removeGameEditor("1", "10");
 
     expect(result).toEqual(mutationErrorShape("GameMemberNotFoundError", "Editor not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -859,7 +859,7 @@ describe("removeGameEditor", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await removeGameEditor(1, 10);
+    const result = await removeGameEditor("1", "10");
 
     expect(result).toEqual({
       success: false,
@@ -873,7 +873,7 @@ describe("removeGameEditor", () => {
 describe("transferGameOwnership", () => {
   const mockMember = {
     id: "m2",
-    user: { id: 20, firstName: "Carol", lastName: "White", username: "carol" },
+    user: { id: "20", firstName: "Carol", lastName: "White", username: "carol" },
     role: "OWNER",
   };
 
@@ -882,7 +882,7 @@ describe("transferGameOwnership", () => {
       gameMember: mockMember,
     });
 
-    const result = await transferGameOwnership(1, 20);
+    const result = await transferGameOwnership("1", "20");
 
     expect(result).toEqual({ success: true, gameMember: mockMember });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
@@ -891,7 +891,7 @@ describe("transferGameOwnership", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Target user not found");
 
-    const result = await transferGameOwnership(1, 20);
+    const result = await transferGameOwnership("1", "20");
 
     expect(result).toEqual({
       success: false,
@@ -904,7 +904,7 @@ describe("transferGameOwnership", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("transferGameOwnership", "UserNotGameMemberError", "User is not a member");
 
-    const result = await transferGameOwnership(1, 20);
+    const result = await transferGameOwnership("1", "20");
 
     expect(result).toEqual(mutationErrorShape("UserNotGameMemberError", "User is not a member"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -913,7 +913,7 @@ describe("transferGameOwnership", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await transferGameOwnership(1, 20);
+    const result = await transferGameOwnership("1", "20");
 
     expect(result).toEqual({
       success: false,
@@ -926,7 +926,7 @@ describe("transferGameOwnership", () => {
   it("selects the member's user through ... on User and validates", async () => {
     mockAuthMutate.mockResolvedValueOnce({ data: null, errors: [{ message: "stop" }] });
 
-    await transferGameOwnership(1, 2);
+    await transferGameOwnership("1", "2");
 
     const sent = mockAuthMutate.mock.calls[0][0];
     expect(jsonToGraphQLQuery({ mutation: sent })).toContain(memberUser);
@@ -961,7 +961,7 @@ describe("loadGameMedia", () => {
       data: { game: { media: mockMedia } },
     });
 
-    const result = await loadGameMedia(1, 10);
+    const result = await loadGameMedia("1", 10);
 
     expect(result).toEqual(mockMedia);
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -972,7 +972,7 @@ describe("loadGameMedia", () => {
       data: { game: { media: mockMedia } },
     });
 
-    await loadGameMedia(1, 10, "cursor123");
+    await loadGameMedia("1", 10, "cursor123");
 
     const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
     const mediaArgs = (
@@ -987,7 +987,7 @@ describe("loadGameMedia", () => {
       data: { game: { media: mockMedia } },
     });
 
-    await loadGameMedia(1, 10);
+    await loadGameMedia("1", 10);
 
     const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
     const mediaArgs = (
@@ -1003,7 +1003,7 @@ describe("loadGameMedia", () => {
       errors: [{ message: "Not found" }],
     });
 
-    const result = await loadGameMedia(1, 10);
+    const result = await loadGameMedia("1", 10);
 
     expect(result).toBeNull();
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -1014,7 +1014,7 @@ describe("loadGameMedia", () => {
       data: { game: { media: null } },
     });
 
-    const result = await loadGameMedia(1, 10);
+    const result = await loadGameMedia("1", 10);
 
     expect(result).toBeNull();
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -1023,7 +1023,7 @@ describe("loadGameMedia", () => {
   it("returns null on network failure", async () => {
     mockAuthQuery.mockRejectedValueOnce(new Error("Timeout"));
 
-    const result = await loadGameMedia(1, 10);
+    const result = await loadGameMedia("1", 10);
 
     expect(result).toBeNull();
     expect(revalidatePath).not.toHaveBeenCalled();

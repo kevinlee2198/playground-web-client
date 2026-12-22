@@ -119,8 +119,8 @@ describe("saveBasketballStats", () => {
     mockMutateSuccess("saveBasketballStats", "SaveBasketballStatsResponse", makeStatsFields("abc-123"));
 
     const input: SaveBasketballStatsInput = {
-      userId: 10,
-      gameId: 1,
+      userId: "10",
+      gameId: "1",
       assists: 5,
       steals: 2,
     };
@@ -135,8 +135,8 @@ describe("saveBasketballStats", () => {
     mockMutateSuccess("saveBasketballStats", "SaveBasketballStatsResponse", makeStatsFields("def-456"));
 
     const input: SaveBasketballStatsInput = {
-      userId: 10,
-      gameId: 1,
+      userId: "10",
+      gameId: "1",
       assists: 7,
       blocks: 3,
     };
@@ -145,8 +145,8 @@ describe("saveBasketballStats", () => {
 
     const mutationInput = getMutationInput("saveBasketballStats");
 
-    expect(mutationInput.userId).toBe(10);
-    expect(mutationInput.gameId).toBe(1);
+    expect(mutationInput.userId).toBe("10");
+    expect(mutationInput.gameId).toBe("1");
     expect(mutationInput.assists).toBe(7);
     expect(mutationInput.blocks).toBe(3);
 
@@ -166,8 +166,8 @@ describe("saveBasketballStats", () => {
     mockMutateSuccess("saveBasketballStats", "SaveBasketballStatsResponse", makeStatsFields("ghi-789"));
 
     const input: SaveBasketballStatsInput = {
-      userId: 10,
-      gameId: 1,
+      userId: "10",
+      gameId: "1",
       assists: null,
     };
 
@@ -181,7 +181,7 @@ describe("saveBasketballStats", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const input: SaveBasketballStatsInput = { userId: 10, gameId: 1 };
+    const input: SaveBasketballStatsInput = { userId: "10", gameId: "1" };
     const result = await saveBasketballStats(input);
 
     expect(result).toEqual({
@@ -195,7 +195,7 @@ describe("saveBasketballStats", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("saveBasketballStats", "BasketballStatsNotFoundError", "Stats not found");
 
-    const input: SaveBasketballStatsInput = { userId: 10, gameId: 1 };
+    const input: SaveBasketballStatsInput = { userId: "10", gameId: "1" };
     const result = await saveBasketballStats(input);
 
     expect(result).toEqual(mutationErrorShape("BasketballStatsNotFoundError", "Stats not found"));
@@ -205,7 +205,7 @@ describe("saveBasketballStats", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const input: SaveBasketballStatsInput = { userId: 10, gameId: 1 };
+    const input: SaveBasketballStatsInput = { userId: "10", gameId: "1" };
     const result = await saveBasketballStats(input);
 
     expect(result).toEqual({
@@ -222,18 +222,18 @@ describe("saveBasketballStatsBulk", () => {
     mockMutateSuccess("saveBasketballStatsBulk", "SaveBasketballStatsBulkResponse", makeStatsBulkFields(["id-1", "id-2"]));
 
     const scores: SaveBasketballStatsData[] = [
-      { userId: 10, assists: 5 },
-      { userId: 11, steals: 3 },
+      { userId: "10", assists: 5 },
+      { userId: "11", steals: 3 },
     ];
 
-    const result = await saveBasketballStatsBulk(1, scores);
+    const result = await saveBasketballStatsBulk("1", scores);
 
     expect(result).toEqual({ success: true, statsIds: ["id-1", "id-2"] });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("returns VALIDATION_ERROR for an empty scores array without calling authMutate", async () => {
-    const result = await saveBasketballStatsBulk(1, []);
+    const result = await saveBasketballStatsBulk("1", []);
 
     expect(mockAuthMutate).not.toHaveBeenCalled();
     expect(result).toEqual({
@@ -248,17 +248,17 @@ describe("saveBasketballStatsBulk", () => {
     mockMutateSuccess("saveBasketballStatsBulk", "SaveBasketballStatsBulkResponse", makeStatsBulkFields(["id-1"]));
 
     const scores: SaveBasketballStatsData[] = [
-      { userId: 10, assists: 4, blocks: 2 },
+      { userId: "10", assists: 4, blocks: 2 },
     ];
 
-    await saveBasketballStatsBulk(42, scores);
+    await saveBasketballStatsBulk("42", scores);
 
     const mutationInput = getMutationInput("saveBasketballStatsBulk");
-    expect(mutationInput.gameId).toBe(42);
+    expect(mutationInput.gameId).toBe("42");
 
     const stats = mutationInput.stats as Record<string, unknown>[];
     expect(stats).toHaveLength(1);
-    expect(stats[0].userId).toBe(10);
+    expect(stats[0].userId).toBe("10");
     expect(stats[0].assists).toBe(4);
     expect(stats[0].blocks).toBe(2);
     expect("steals" in stats[0]).toBe(false);
@@ -267,8 +267,8 @@ describe("saveBasketballStatsBulk", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Server error");
 
-    const scores: SaveBasketballStatsData[] = [{ userId: 10 }];
-    const result = await saveBasketballStatsBulk(1, scores);
+    const scores: SaveBasketballStatsData[] = [{ userId: "10" }];
+    const result = await saveBasketballStatsBulk("1", scores);
 
     expect(result).toEqual({
       success: false,
@@ -281,8 +281,8 @@ describe("saveBasketballStatsBulk", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const scores: SaveBasketballStatsData[] = [{ userId: 10 }];
-    const result = await saveBasketballStatsBulk(1, scores);
+    const scores: SaveBasketballStatsData[] = [{ userId: "10" }];
+    const result = await saveBasketballStatsBulk("1", scores);
 
     expect(result).toEqual({
       success: false,

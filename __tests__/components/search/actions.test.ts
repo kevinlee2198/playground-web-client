@@ -45,7 +45,7 @@ const mockSearchData = {
       {
         cursor: "c1",
         node: {
-          id: 1,
+          id: "1",
           username: "alice",
           firstName: "Alice",
           lastName: "Smith",

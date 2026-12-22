@@ -17,7 +17,7 @@ import { AddTeamForm } from "@/components/game/add-team-form";
 function renderForm() {
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <AddTeamForm gameId={7} />
+      <AddTeamForm gameId="7" />
     </NextIntlClientProvider>,
   );
   return {
@@ -49,7 +49,7 @@ describe("AddTeamForm", () => {
 
     await waitFor(() =>
       expect(addTeamParticipant).toHaveBeenCalledWith({
-        gameId: 7,
+        gameId: "7",
         name: "Reds",
         description: undefined,
       }),

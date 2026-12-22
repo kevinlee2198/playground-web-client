@@ -34,7 +34,7 @@ describe("InvitationActionCard", () => {
     renderCard({
       id: "i1",
       status: GameInvitationStatus.PENDING,
-      inviter: { id: 1, displayName: "Olive" },
+      inviter: { id: "1", displayName: "Olive" },
     });
 
     expect(screen.getByText("Invited by Olive")).toBeInTheDocument();

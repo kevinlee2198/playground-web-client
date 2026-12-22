@@ -4,7 +4,7 @@ import type { GameMetadata, GameParticipant } from "@/lib/types/game";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
 
 export interface FeedUser {
-  id: number;
+  id: string;
   displayName: string;
   profilePicture: FeedProfilePicture | null;
 }
@@ -31,7 +31,7 @@ export interface FeedLocation {
 }
 
 export interface FeedGameNode {
-  id: number;
+  id: string;
   description: string | null;
   startDate: string;
   startDay: string | null;

@@ -45,7 +45,7 @@ const BORDER_COLORS = [
 interface TeamCardProps {
   team: TeamInstanceDetail;
   gameStatus: GameStatus;
-  currentUserId: number;
+  currentUserId: string;
   isUserOnAnyTeam: boolean;
   canJoin: boolean;
   canLeave: boolean;
@@ -95,7 +95,7 @@ export function TeamCard({
     });
   }
 
-  function handleRemoveUserFromTeam(userId: number): void {
+  function handleRemoveUserFromTeam(userId: string): void {
     startTransition(async () => {
       const result = await leaveTeam({
         teamInstanceId: team.id,

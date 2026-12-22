@@ -17,7 +17,7 @@ function textMessage(id: string, content: string): UserChatMessageNode {
     deletedDate: null,
     replyTo: null,
     content,
-    user: { id: 2, displayName: "Other Person" },
+    user: { id: "2", displayName: "Other Person" },
   } as unknown as UserChatMessageNode;
 }
 

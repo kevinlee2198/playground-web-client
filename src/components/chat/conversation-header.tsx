@@ -9,7 +9,7 @@ import { getChatRoomDisplayName } from "./chat-utils";
 
 interface ConversationHeaderProps {
   room: ChatRoomDetailNode;
-  currentUserId: number;
+  currentUserId: string;
   onToggleMembers: () => void;
   onBack: () => void;
 }

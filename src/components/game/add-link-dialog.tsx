@@ -30,7 +30,7 @@ import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
 interface AddLinkDialogProps {
-  gameId: number;
+  gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onMediaAdded: (media: GameMediaNode) => void;

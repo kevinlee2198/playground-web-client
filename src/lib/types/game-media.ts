@@ -24,7 +24,7 @@ interface GameMediaBase {
   thumbnailUrl: string | null;
   title: string | null;
   addedBy: {
-    id: number;
+    id: string;
     displayName: string;
     username: string;
   };

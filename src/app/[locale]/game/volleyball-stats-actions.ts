@@ -95,7 +95,7 @@ export async function saveVolleyballStats(
 }
 
 export async function saveVolleyballStatsBulk(
-  gameId: number,
+  gameId: string,
   stats: SaveVolleyballStatsData[],
 ): Promise<VolleyballStatsActionResult> {
   try {

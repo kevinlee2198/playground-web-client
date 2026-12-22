@@ -13,7 +13,7 @@ const FollowListDialog = dynamic(
 );
 
 interface FollowCountsProps {
-  userId: number;
+  userId: string;
   followerCount: number;
   followingCount: number;
   isOwnProfile: boolean;

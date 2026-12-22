@@ -14,14 +14,14 @@ import type {
   TextChatMessageNode,
 } from "@/lib/types/chat";
 
-function user(id: number): ChatUser {
+function user(id: string): ChatUser {
   return { id, firstName: null, lastName: null, displayName: `User ${id}` };
 }
 
 function textMessage(
   id: string,
   createdDate: string,
-  userId: number,
+  userId: string,
   content = "hello",
 ): TextChatMessageNode {
   return {
@@ -39,7 +39,7 @@ function textMessage(
 function memberJoined(
   id: string,
   createdDate: string,
-  userId: number,
+  userId: string,
 ): MemberJoinedChatMessageNode {
   return {
     __typename: "MemberJoinedChatMessage",
@@ -117,9 +117,9 @@ describe("classifyDayLabel", () => {
 describe("buildThreadItems", () => {
   it("flags only the first message of a single day as isDayStart", () => {
     const messages = [
-      textMessage("m1", "2025-06-15T14:00:00Z", 1),
-      textMessage("m2", "2025-06-15T14:01:00Z", 1),
-      textMessage("m3", "2025-06-15T14:02:00Z", 2),
+      textMessage("m1", "2025-06-15T14:00:00Z", "1"),
+      textMessage("m2", "2025-06-15T14:01:00Z", "1"),
+      textMessage("m3", "2025-06-15T14:02:00Z", "2"),
     ];
 
     const items = buildThreadItems(messages);
@@ -131,9 +131,9 @@ describe("buildThreadItems", () => {
 
   it("marks the first item of a second day as both isDayStart and isGroupStart", () => {
     const messages = [
-      textMessage("m1", "2025-06-15T14:00:00Z", 1),
-      textMessage("m2", "2025-06-15T14:01:00Z", 1),
-      textMessage("m3", "2025-06-16T14:00:00Z", 1),
+      textMessage("m1", "2025-06-15T14:00:00Z", "1"),
+      textMessage("m2", "2025-06-15T14:01:00Z", "1"),
+      textMessage("m3", "2025-06-16T14:00:00Z", "1"),
     ];
 
     const items = buildThreadItems(messages);
@@ -144,8 +144,8 @@ describe("buildThreadItems", () => {
 
   it("breaks a same-sender run at midnight even within the 5-minute grouping window", () => {
     const messages = [
-      textMessage("m1", "2025-06-11T03:59:00Z", 1),
-      textMessage("m2", "2025-06-11T04:01:00Z", 1),
+      textMessage("m1", "2025-06-11T03:59:00Z", "1"),
+      textMessage("m2", "2025-06-11T04:01:00Z", "1"),
     ];
 
     const items = buildThreadItems(messages);
@@ -157,8 +157,8 @@ describe("buildThreadItems", () => {
 
   it("buckets a message by local day even when its UTC day differs", () => {
     const messages = [
-      textMessage("m1", "2025-03-02T12:00:00Z", 1),
-      textMessage("m2", "2025-03-03T04:30:00Z", 1),
+      textMessage("m1", "2025-03-02T12:00:00Z", "1"),
+      textMessage("m2", "2025-03-03T04:30:00Z", "1"),
     ];
 
     const items = buildThreadItems(messages);
@@ -169,9 +169,9 @@ describe("buildThreadItems", () => {
 
   it("lets a system notice break the run without giving it its own separator", () => {
     const messages: ChatMessageNode[] = [
-      textMessage("m1", "2025-06-15T14:00:00Z", 1),
-      memberJoined("m2", "2025-06-15T14:01:00Z", 2),
-      textMessage("m3", "2025-06-15T14:02:00Z", 1),
+      textMessage("m1", "2025-06-15T14:00:00Z", "1"),
+      memberJoined("m2", "2025-06-15T14:01:00Z", "2"),
+      textMessage("m3", "2025-06-15T14:02:00Z", "1"),
     ];
 
     const items = buildThreadItems(messages);
@@ -182,15 +182,15 @@ describe("buildThreadItems", () => {
 
   it("recomputes isDayStart correctly across the full array when older history is prepended", () => {
     const day2Only = [
-      textMessage("m3", "2025-06-16T14:00:00Z", 1),
-      textMessage("m4", "2025-06-16T14:01:00Z", 1),
+      textMessage("m3", "2025-06-16T14:00:00Z", "1"),
+      textMessage("m4", "2025-06-16T14:01:00Z", "1"),
     ];
     const itemsBefore = buildThreadItems(day2Only);
     expect(itemsBefore[0].isDayStart).toBe(true);
 
     const withOlderDayPrepended = [
-      textMessage("m1", "2025-06-15T14:00:00Z", 1),
-      textMessage("m2", "2025-06-15T14:01:00Z", 1),
+      textMessage("m1", "2025-06-15T14:00:00Z", "1"),
+      textMessage("m2", "2025-06-15T14:01:00Z", "1"),
       ...day2Only,
     ];
     const itemsAfter = buildThreadItems(withOlderDayPrepended);
@@ -203,10 +203,10 @@ describe("buildThreadItems", () => {
 describe("reconcileMessages", () => {
   it("upserts a changed node (edit/delete) in place", () => {
     const prev = [
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", 1, "original")),
-      edge(textMessage("m2", "2025-06-15T14:01:00Z", 1, "second")),
+      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1", "original")),
+      edge(textMessage("m2", "2025-06-15T14:01:00Z", "1", "second")),
     ];
-    const editedM1 = textMessage("m1", "2025-06-15T14:00:00Z", 1, "edited");
+    const editedM1 = textMessage("m1", "2025-06-15T14:00:00Z", "1", "edited");
     const incoming = [edge(editedM1)];
 
     const result = reconcileMessages(prev, incoming);
@@ -218,12 +218,12 @@ describe("reconcileMessages", () => {
 
   it("inserts a new tail message in sorted position", () => {
     const prev = [
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", 1)),
-      edge(textMessage("m2", "2025-06-15T14:01:00Z", 1)),
+      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1")),
+      edge(textMessage("m2", "2025-06-15T14:01:00Z", "1")),
     ];
     const incoming = [
-      edge(textMessage("m2", "2025-06-15T14:01:00Z", 1)),
-      edge(textMessage("m3", "2025-06-15T14:02:00Z", 1)),
+      edge(textMessage("m2", "2025-06-15T14:01:00Z", "1")),
+      edge(textMessage("m3", "2025-06-15T14:02:00Z", "1")),
     ];
 
     const result = reconcileMessages(prev, incoming);
@@ -233,10 +233,10 @@ describe("reconcileMessages", () => {
 
   it("retains older loaded history not present in the incoming window", () => {
     const prev = [
-      edge(textMessage("m0", "2025-06-14T14:00:00Z", 1)),
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", 1)),
+      edge(textMessage("m0", "2025-06-14T14:00:00Z", "1")),
+      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1")),
     ];
-    const incoming = [edge(textMessage("m1", "2025-06-15T14:00:00Z", 1))];
+    const incoming = [edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"))];
 
     const result = reconcileMessages(prev, incoming);
 
@@ -244,7 +244,7 @@ describe("reconcileMessages", () => {
   });
 
   it("dedups by id when the same message appears in both prev and incoming", () => {
-    const m1 = textMessage("m1", "2025-06-15T14:00:00Z", 1);
+    const m1 = textMessage("m1", "2025-06-15T14:00:00Z", "1");
     const result = reconcileMessages([edge(m1)], [edge(m1)]);
 
     expect(result).toHaveLength(1);
@@ -253,24 +253,24 @@ describe("reconcileMessages", () => {
 
 describe("hasReconnectGap", () => {
   it("is false when there is no prior or no incoming history", () => {
-    const someEdge = edge(textMessage("m1", "2025-06-15T14:00:00Z", 1));
+    const someEdge = edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"));
     expect(hasReconnectGap([], [someEdge])).toBe(false);
     expect(hasReconnectGap([someEdge], [])).toBe(false);
   });
 
   it("is false when the incoming window overlaps the retained tail", () => {
-    const prev = [edge(textMessage("m1", "2025-06-15T14:00:00Z", 1))];
+    const prev = [edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"))];
     const incoming = [
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", 1)),
-      edge(textMessage("m2", "2025-06-15T14:05:00Z", 1)),
+      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1")),
+      edge(textMessage("m2", "2025-06-15T14:05:00Z", "1")),
     ];
 
     expect(hasReconnectGap(prev, incoming)).toBe(false);
   });
 
   it("is true when the incoming window's oldest message is strictly newer than the retained tail's newest", () => {
-    const prev = [edge(textMessage("m1", "2025-06-15T14:00:00Z", 1))];
-    const incoming = [edge(textMessage("m2", "2025-06-15T15:00:00Z", 1))];
+    const prev = [edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"))];
+    const incoming = [edge(textMessage("m2", "2025-06-15T15:00:00Z", "1"))];
 
     expect(hasReconnectGap(prev, incoming)).toBe(true);
   });

@@ -44,30 +44,30 @@ import {
 } from "@/app/[locale]/game/volleyball-stats-actions";
 import { validateOperation } from "../../helpers/schema-contract";
 
-const single = { userId: 2, gameId: 1 };
-const bulk = [{ userId: 2 }];
+const single = { userId: "2", gameId: "1" };
+const bulk = [{ userId: "2" }];
 
 const rows: [string, () => Promise<unknown>][] = [
   ["saveBasketballStats", () => saveBasketballStats(single)],
-  ["saveBasketballStatsBulk", () => saveBasketballStatsBulk(1, bulk)],
+  ["saveBasketballStatsBulk", () => saveBasketballStatsBulk("1", bulk)],
   ["savePickleballStats", () => savePickleballStats(single)],
-  ["savePickleballStatsBulk", () => savePickleballStatsBulk(1, bulk)],
+  ["savePickleballStatsBulk", () => savePickleballStatsBulk("1", bulk)],
   ["saveVolleyballStats", () => saveVolleyballStats(single)],
-  ["saveVolleyballStatsBulk", () => saveVolleyballStatsBulk(1, bulk)],
+  ["saveVolleyballStatsBulk", () => saveVolleyballStatsBulk("1", bulk)],
   ["saveTennisStats", () => saveTennisStats(single)],
-  ["saveTennisStatsBulk", () => saveTennisStatsBulk(1, bulk)],
+  ["saveTennisStatsBulk", () => saveTennisStatsBulk("1", bulk)],
   ["saveFootballOffensiveStats", () => saveFootballOffensiveStats(single)],
-  ["saveFootballOffensiveStatsBulk", () => saveFootballOffensiveStatsBulk(1, bulk)],
+  ["saveFootballOffensiveStatsBulk", () => saveFootballOffensiveStatsBulk("1", bulk)],
   ["saveFootballDefensiveStats", () => saveFootballDefensiveStats(single)],
-  ["saveFootballDefensiveStatsBulk", () => saveFootballDefensiveStatsBulk(1, bulk)],
+  ["saveFootballDefensiveStatsBulk", () => saveFootballDefensiveStatsBulk("1", bulk)],
   ["saveFootballSpecialTeamsStats", () => saveFootballSpecialTeamsStats(single)],
-  ["saveFootballSpecialTeamsStatsBulk", () => saveFootballSpecialTeamsStatsBulk(1, bulk)],
+  ["saveFootballSpecialTeamsStatsBulk", () => saveFootballSpecialTeamsStatsBulk("1", bulk)],
   ["saveBaseballBattingStats", () => saveBaseballBattingStats(single)],
-  ["saveBaseballBattingStatsBulk", () => saveBaseballBattingStatsBulk(1, bulk)],
+  ["saveBaseballBattingStatsBulk", () => saveBaseballBattingStatsBulk("1", bulk)],
   ["saveBaseballPitchingStats", () => saveBaseballPitchingStats(single)],
-  ["saveBaseballPitchingStatsBulk", () => saveBaseballPitchingStatsBulk(1, bulk)],
+  ["saveBaseballPitchingStatsBulk", () => saveBaseballPitchingStatsBulk("1", bulk)],
   ["saveBaseballFieldingStats", () => saveBaseballFieldingStats(single)],
-  ["saveBaseballFieldingStatsBulk", () => saveBaseballFieldingStatsBulk(1, bulk)],
+  ["saveBaseballFieldingStatsBulk", () => saveBaseballFieldingStatsBulk("1", bulk)],
 ];
 
 describe("stats save selections", () => {

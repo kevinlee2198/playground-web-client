@@ -62,7 +62,7 @@ const recording: GameRecording = {
   recordedAt: "2026-11-23T02:00:00Z",
   recordedBy: {
     __typename: "User",
-    id: 9,
+    id: "9",
     username: "dev",
     displayName: "Dev",
     profilePicture: null,

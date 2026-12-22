@@ -88,7 +88,7 @@ describe("loadBlockedUsers", () => {
         {
           cursor: "c1",
           node: {
-            id: 2,
+            id: "2",
             displayName: "Bob Jones",
             username: "bob",
           },

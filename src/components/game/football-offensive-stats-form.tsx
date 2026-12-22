@@ -67,7 +67,7 @@ const RECEIVING_FIELDS = [
 ] as const satisfies readonly StatField[];
 
 interface FootballOffensiveStatsFormProps {
-  gameId: number;
+  gameId: string;
   initialData: FootballOffensiveStatsNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -85,8 +85,8 @@ function buildDefaultValues(
 
 function buildInput(
   value: Record<StatField, number | undefined>,
-  userId: number,
-  gameId: number,
+  userId: string,
+  gameId: string,
 ): SaveFootballOffensiveStatsInput {
   const input: SaveFootballOffensiveStatsInput = { userId, gameId };
   for (const field of STAT_FIELDS) {

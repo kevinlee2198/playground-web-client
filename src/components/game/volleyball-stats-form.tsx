@@ -36,7 +36,7 @@ const STAT_FIELDS = [
 type StatField = (typeof STAT_FIELDS)[number];
 
 interface VolleyballStatsFormProps {
-  gameId: number;
+  gameId: string;
   initialData: VolleyballStatsNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,8 +54,8 @@ function buildDefaultValues(
 
 function buildInput(
   value: Record<StatField, number | undefined>,
-  userId: number,
-  gameId: number,
+  userId: string,
+  gameId: string,
 ): SaveVolleyballStatsInput {
   const input: SaveVolleyballStatsInput = { userId, gameId };
   for (const field of STAT_FIELDS) {

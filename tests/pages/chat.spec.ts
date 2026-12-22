@@ -190,7 +190,7 @@ async function serveChatEvents(page: Page) {
     });
   });
   return {
-    async memberRemoved(chatRoomId: string, userId: number) {
+    async memberRemoved(chatRoomId: string, userId: string) {
       const sendEvent = await subscribed.promise;
       sendEvent({
         __typename: "ChatRoomMemberRemovedEvent",
@@ -1056,7 +1056,7 @@ test.describe("Chat Page", () => {
       id: "room-fast",
       name: "Fast Group",
     });
-    const fastFriend = { ...CHAT_OTHER_USER, id: 4242, displayName: "Fast Friend" };
+    const fastFriend = { ...CHAT_OTHER_USER, id: "4242", displayName: "Fast Friend" };
     const slowRoom = mockChatRoomDetail({
       __typename: "GroupChatRoom",
       id: "room-slow",

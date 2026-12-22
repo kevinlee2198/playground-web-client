@@ -43,7 +43,7 @@ vi.mock("@/components/ui/select", () => ({
   ),
 }));
 
-function makeUser(id: number): UserRef {
+function makeUser(id: string): UserRef {
   return {
     __typename: "User",
     id,
@@ -54,12 +54,12 @@ function makeUser(id: number): UserRef {
 }
 
 function makeStats(
-  userId: number,
+  userId: string,
   overrides: Partial<BasketballStatsNode> = {},
 ): { node: BasketballStatsNode } {
   return {
     node: {
-      id: userId * 100,
+      id: `stats-${userId}`,
       user: makeUser(userId),
       points: 10,
       assists: 1,
@@ -112,14 +112,14 @@ function renderTable(props: Partial<TableProps> = {}) {
     <NextIntlClientProvider locale="en" messages={messages}>
       <StatsTable
         category={{ definition: basketballStatsDefinition, save, EditForm: EditFormStub }}
-        gameId={1}
+        gameId="1"
         teamName="Team"
-        stats={[makeStats(7), makeStats(8)]}
+        stats={[makeStats("7"), makeStats("8")]}
         gameStatus={GameStatus.IN_PROGRESS}
-        availableUsers={[makeUser(7), makeUser(8), makeUser(9), makeUser(10)]}
+        availableUsers={[makeUser("7"), makeUser("8"), makeUser("9"), makeUser("10")]}
         canEnterStats={false}
         canEnterOwnStats={false}
-        currentUserId={7}
+        currentUserId="7"
         {...props}
       />
     </NextIntlClientProvider>,
@@ -155,8 +155,8 @@ describe("StatsTable permissions", () => {
   it("SELF_REPORT participant sees edit only on their own row", () => {
     renderTable({
       canEnterOwnStats: true,
-      stats: [makeStats(7), makeStats(8)],
-      availableUsers: [makeUser(8), makeUser(9)],
+      stats: [makeStats("7"), makeStats("8")],
+      availableUsers: [makeUser("8"), makeUser("9")],
     });
 
     expect(editButtons()).toHaveLength(1);
@@ -167,8 +167,8 @@ describe("StatsTable permissions", () => {
   it("offers only the viewer in the picker when only canEnterOwnStats", () => {
     renderTable({
       canEnterOwnStats: true,
-      stats: [makeStats(8)],
-      availableUsers: [makeUser(7), makeUser(8), makeUser(9)],
+      stats: [makeStats("8")],
+      availableUsers: [makeUser("7"), makeUser("8"), makeUser("9")],
     });
 
     const options = screen.getAllByTestId("picker-option");
@@ -226,7 +226,7 @@ describe("StatsTable adding a stats row", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add Stats Row" }));
     });
 
-    expect(save).toHaveBeenCalledWith({ userId: 9, gameId: 1 });
+    expect(save).toHaveBeenCalledWith({ userId: "9", gameId: "1" });
     expect(toast.add).toHaveBeenCalledWith({ title: "Stats row added", type: "success" });
   });
 
@@ -292,9 +292,9 @@ describe("StatsTable empty state", () => {
 
 describe("StatsTable sorting", () => {
   const unsorted = [
-    makeStats(1, { points: 10, assists: 4 }),
-    makeStats(2, { points: 30, assists: 2 }),
-    makeStats(3, { points: 20, assists: 9 }),
+    makeStats("1", { points: 10, assists: 4 }),
+    makeStats("2", { points: 30, assists: 2 }),
+    makeStats("3", { points: 20, assists: 9 }),
   ];
 
   it("starts sorted by the definition's default stat, descending", () => {
@@ -342,11 +342,11 @@ describe("StatsTable sorting", () => {
   it("puts rows without a value last in both directions", () => {
     renderTable({
       stats: [
-        makeStats(1, { points: 5 }),
-        makeStats(2, { points: null }),
-        makeStats(3, { points: 9 }),
-        makeStats(4, { points: 0 }),
-        makeStats(5, { points: null }),
+        makeStats("1", { points: 5 }),
+        makeStats("2", { points: null }),
+        makeStats("3", { points: 9 }),
+        makeStats("4", { points: 0 }),
+        makeStats("5", { points: null }),
       ],
     });
 
@@ -359,10 +359,10 @@ describe("StatsTable sorting", () => {
   it("keeps the incoming order of rows with equal values in both directions", () => {
     renderTable({
       stats: [
-        makeStats(1, { points: 7 }),
-        makeStats(2, { points: 3 }),
-        makeStats(3, { points: 7 }),
-        makeStats(4, { points: 3 }),
+        makeStats("1", { points: 7 }),
+        makeStats("2", { points: 3 }),
+        makeStats("3", { points: 7 }),
+        makeStats("4", { points: 3 }),
       ],
     });
 
@@ -428,7 +428,7 @@ describe("StatsTable highlight", () => {
   }
 
   it("highlights the column's best value when there are two or more rows", () => {
-    renderTable({ stats: [makeStats(1, { points: 12 }), makeStats(2, { points: 8 })] });
+    renderTable({ stats: [makeStats("1", { points: 12 }), makeStats("2", { points: 8 })] });
 
     expect(pointsCell("User 1")).toHaveClass("font-semibold", "text-primary");
     expect(pointsCell("User 2")).not.toHaveClass("font-semibold");
@@ -436,7 +436,7 @@ describe("StatsTable highlight", () => {
 
   it("highlights every row that ties for the best value", () => {
     renderTable({
-      stats: [makeStats(1, { points: 12 }), makeStats(2, { points: 12 }), makeStats(3, { points: 4 })],
+      stats: [makeStats("1", { points: 12 }), makeStats("2", { points: 12 }), makeStats("3", { points: 4 })],
     });
 
     expect(pointsCell("User 1")).toHaveClass("font-semibold");
@@ -445,20 +445,20 @@ describe("StatsTable highlight", () => {
   });
 
   it("highlights nothing with a single row", () => {
-    renderTable({ stats: [makeStats(1, { points: 12 })] });
+    renderTable({ stats: [makeStats("1", { points: 12 })] });
 
     expect(pointsCell("User 1")).not.toHaveClass("font-semibold");
   });
 
   it("never highlights a missing value", () => {
-    renderTable({ stats: [makeStats(1, { points: null }), makeStats(2, { points: null })] });
+    renderTable({ stats: [makeStats("1", { points: null }), makeStats("2", { points: null })] });
 
     expect(pointsCell("User 1")).toHaveTextContent("-");
     expect(pointsCell("User 1")).not.toHaveClass("font-semibold");
   });
 
   it("never highlights a stat that is not a highlighted stat", () => {
-    renderTable({ stats: [makeStats(1, { turnovers: 5 }), makeStats(2, { turnovers: 1 })] });
+    renderTable({ stats: [makeStats("1", { turnovers: 5 }), makeStats("2", { turnovers: 1 })] });
 
     const turnovers = screen.getAllByText("5");
     expect(turnovers.some((cell) => cell.classList.contains("font-semibold"))).toBe(false);

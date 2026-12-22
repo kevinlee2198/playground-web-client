@@ -24,7 +24,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() 
 
 import { MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
 
-function mutual(id: number, displayName: string): MutualFollowUser {
+function mutual(id: string, displayName: string): MutualFollowUser {
   return {
     id,
     displayName,
@@ -33,7 +33,7 @@ function mutual(id: number, displayName: string): MutualFollowUser {
   } as unknown as MutualFollowUser;
 }
 
-function searched(id: number, displayName: string): UserSearchNode {
+function searched(id: string, displayName: string): UserSearchNode {
   return {
     id,
     username: displayName.toLowerCase().replace(" ", ""),
@@ -45,13 +45,13 @@ function searched(id: number, displayName: string): UserSearchNode {
   };
 }
 
-const me = mutual(1, "Me Myself");
-const anna = mutual(2, "Anna Banks");
-const ben = mutual(3, "Ben Cole");
-const zed = searched(9, "Zed Quill");
+const me = mutual("1", "Me Myself");
+const anna = mutual("2", "Anna Banks");
+const ben = mutual("3", "Ben Cole");
+const zed = searched("9", "Zed Quill");
 
 function connection(users: MutualFollowUser[]) {
-  return { edges: users.map((node) => ({ cursor: String(node.id), node })) };
+  return { edges: users.map((node) => ({ cursor: node.id, node })) };
 }
 
 function renderSelector() {

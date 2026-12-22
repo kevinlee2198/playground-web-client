@@ -151,7 +151,7 @@ function makeGameWithFewParticipants(): GameDetail {
           cursor: "c1",
           node: {
             __typename: "TeamInstance",
-            id: 10,
+            id: "10",
             name: "Team Alpha",
             description: null,
             roster: [], guests: [],
@@ -179,7 +179,7 @@ function individualSides(
         cursor: "c1",
         node: {
           __typename: "IndividualParticipant",
-          id: 20,
+          id: "20",
           participant: null,
           metadata: metadataA,
         },
@@ -188,7 +188,7 @@ function individualSides(
         cursor: "c2",
         node: {
           __typename: "IndividualParticipant",
-          id: 21,
+          id: "21",
           participant: null,
           metadata: metadataB,
         },
@@ -511,7 +511,7 @@ describe("GameScoreBlock", () => {
                 cursor: "c1",
                 node: {
                   __typename: "TeamInstance",
-                  id: 10,
+                  id: "10",
                   name: "Team Alpha",
                   description: null,
                   roster: [], guests: [],
@@ -526,7 +526,7 @@ describe("GameScoreBlock", () => {
                 cursor: "c2",
                 node: {
                   __typename: "TeamInstance",
-                  id: 11,
+                  id: "11",
                   name: "Team Beta",
                   description: null,
                   roster: [], guests: [],

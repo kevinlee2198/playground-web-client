@@ -266,7 +266,7 @@ test.describe("User Profile Page", () => {
     next,
   }) => {
     const followState = (viewerFollowsUser: boolean) => ({
-      id: 11,
+      id: "11",
       viewerFollowsUser,
       userFollowsViewer: false,
       viewerSentFollowRequest: null,
@@ -287,7 +287,7 @@ test.describe("User Profile Page", () => {
                       node: {
                         id: "f-ada",
                         following: {
-                          id: 11,
+                          id: "11",
                           username: "ada",
                           displayName: "Ada",
                           profilePicture: null,

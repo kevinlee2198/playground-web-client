@@ -30,7 +30,7 @@ export interface SaveVolleyballStatsInput extends SaveStatsInput {
 }
 
 export interface SaveVolleyballStatsData {
-  userId: number;
+  userId: string;
   kills?: number | null;
   attackErrors?: number | null;
   attackAttempts?: number | null;

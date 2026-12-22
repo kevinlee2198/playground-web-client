@@ -11,10 +11,10 @@ const formatter: NumberFormatter = {
 };
 
 const row = {
-  id: 1,
+  id: "1",
   user: {
     __typename: "User" as const,
-    id: 7,
+    id: "7",
     displayName: "Alice",
     username: "alice",
     profilePicture: null,

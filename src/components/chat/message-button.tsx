@@ -10,7 +10,7 @@ import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface MessageButtonProps {
-  userId: number;
+  userId: string;
 }
 
 export function MessageButton({ userId }: MessageButtonProps) {

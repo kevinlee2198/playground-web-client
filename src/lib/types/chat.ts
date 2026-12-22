@@ -2,7 +2,7 @@ import type { ChatRoomRole } from "@/lib/constants";
 import type { Resource } from "@/lib/types/resource";
 
 export interface ChatUser {
-  id: number;
+  id: string;
   firstName: string | null;
   lastName: string | null;
   displayName: string;
@@ -136,7 +136,7 @@ export type ChatRoomDetailNode =
   | GroupChatRoomDetailNode;
 
 export interface MutualFollowUser {
-  id: number;
+  id: string;
   displayName: string;
   username: string;
   profilePicture: {

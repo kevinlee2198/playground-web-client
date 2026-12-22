@@ -40,12 +40,12 @@ const sendMediaMessageSchema = z.object({
 });
 
 const createDirectMessageSchema = z.object({
-  userId: z.number().int().positive(),
+  userId: z.string().min(1),
 });
 
 const createGroupChatSchema = z.object({
   name: z.string().min(1).max(100),
-  userIds: z.array(z.number().int().positive()).min(1),
+  userIds: z.array(z.string().min(1)).min(1),
 });
 
 const chatRoomListNodeSelection = {
@@ -224,7 +224,7 @@ export async function loadMutualFollows(first: number, after?: string) {
 }
 
 export async function findDirectMessageRoom(
-  userId: number,
+  userId: string,
 ): Promise<ChatRoomListNode | null> {
   try {
     const response = await authQuery({
@@ -249,7 +249,7 @@ export async function findDirectMessageRoom(
  * Create a direct message conversation with another user.
  * Idempotent: returns the existing DM if one already exists.
  */
-export async function createDirectMessage(userId: number): Promise<{
+export async function createDirectMessage(userId: string): Promise<{
   success: boolean;
   chatRoom?: ChatRoomListNode;
   errorType?: string;
@@ -290,7 +290,7 @@ export async function createDirectMessage(userId: number): Promise<{
 
 export async function createGroupChat(
   name: string,
-  userIds: number[],
+  userIds: string[],
 ): Promise<{
   success: boolean;
   chatRoom?: ChatRoomListNode;
@@ -530,7 +530,7 @@ export async function deleteMessage(id: string): Promise<{
   }
 }
 
-export async function addMember(chatRoomId: string, userId: number): Promise<{
+export async function addMember(chatRoomId: string, userId: string): Promise<{
   success: boolean;
   member?: ChatRoomMemberNode;
   errorType?: string;
@@ -574,7 +574,7 @@ export async function addMember(chatRoomId: string, userId: number): Promise<{
 
 export async function updateMemberRole(
   chatRoomId: string,
-  userId: number,
+  userId: string,
   role: ChatRoomRole,
 ): Promise<{ success: boolean; errorType?: string; message?: string }> {
   try {
@@ -637,7 +637,7 @@ export async function leaveChat(
   }
 }
 
-export async function removeMember(chatRoomId: string, userId: number): Promise<{
+export async function removeMember(chatRoomId: string, userId: string): Promise<{
   success: boolean;
   errorType?: string;
   message?: string;

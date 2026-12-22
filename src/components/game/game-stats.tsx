@@ -143,7 +143,7 @@ interface GameStatsProps {
   baseballPitchingStats?: { node: BaseballPitchingStatsNode<GameUser> }[];
   baseballFieldingStats?: { node: BaseballFieldingStatsNode<GameUser> }[];
   volleyballStats?: { node: VolleyballStatsNode<GameUser> }[];
-  currentUserId: number | null;
+  currentUserId: string | null;
 }
 
 interface TeamStatsGroup<T extends StatsNode> {

@@ -39,7 +39,7 @@ export interface SaveTennisStatsInput extends SaveStatsInput {
 }
 
 export interface SaveTennisStatsData {
-  userId: number;
+  userId: string;
   aces?: number | null;
   doubleFaults?: number | null;
   firstServesIn?: number | null;

@@ -43,7 +43,7 @@ const allFalse: ChatRoomViewerCan = {
   updateMemberRole: false,
 };
 
-function member(id: number, role: ChatRoomRole) {
+function member(id: string, role: ChatRoomRole) {
   return {
     cursor: `c${id}`,
     node: {
@@ -58,7 +58,7 @@ function member(id: number, role: ChatRoomRole) {
 function renderPanel(
   viewerCan: ChatRoomViewerCan,
   currentUserRole: ChatRoomRole,
-  members = [member(1, currentUserRole), member(2, ChatRoomRole.MEMBER), member(3, ChatRoomRole.ADMIN)],
+  members = [member("1", currentUserRole), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)],
   onRoomRefresh = vi.fn(),
 ) {
   renderWithMessages(
@@ -67,7 +67,7 @@ function renderPanel(
       onOpenChange={vi.fn()}
       roomId="room1"
       members={members}
-      currentUserId={1}
+      currentUserId="1"
       isDirectMessage={false}
       onMembersChange={vi.fn()}
       currentUserRole={currentUserRole}
@@ -89,7 +89,7 @@ describe("MemberListPanel viewerCan gating", () => {
   });
 
   it("shows no role badge for a role it does not know", () => {
-    renderPanel(allFalse, ChatRoomRole.OWNER, [member(1, ChatRoomRole.OWNER), member(2, "GUEST" as ChatRoomRole)]);
+    renderPanel(allFalse, ChatRoomRole.OWNER, [member("1", ChatRoomRole.OWNER), member("2", "GUEST" as ChatRoomRole)]);
     expect(screen.getByText("User 2")).toBeInTheDocument();
     expect(screen.queryByText(/GUEST/)).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);

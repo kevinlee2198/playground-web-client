@@ -9,7 +9,7 @@ import { VolleyballScore } from "@/components/game/score/volleyball-score";
 import type { GameParticipant } from "@/lib/types/game";
 
 function makeParticipant(
-  id: number,
+  id: string,
   name: string,
   setsWon: number,
   sets: { pointsScored: number }[],
@@ -29,12 +29,12 @@ function makeParticipant(
 
 describe("VolleyballScore", () => {
   it("renders sets won for both teams", () => {
-    const a = makeParticipant(1, "Team A", 3, [
+    const a = makeParticipant("1", "Team A", 3, [
       { pointsScored: 25 },
       { pointsScored: 23 },
       { pointsScored: 25 },
     ]);
-    const b = makeParticipant(2, "Team B", 0, [
+    const b = makeParticipant("2", "Team B", 0, [
       { pointsScored: 20 },
       { pointsScored: 25 },
       { pointsScored: 18 },
@@ -47,11 +47,11 @@ describe("VolleyballScore", () => {
   });
 
   it("renders per-set scores as pills", () => {
-    const a = makeParticipant(1, "Team A", 2, [
+    const a = makeParticipant("1", "Team A", 2, [
       { pointsScored: 25 },
       { pointsScored: 25 },
     ]);
-    const b = makeParticipant(2, "Team B", 0, [
+    const b = makeParticipant("2", "Team B", 0, [
       { pointsScored: 20 },
       { pointsScored: 18 },
     ]);
@@ -68,8 +68,8 @@ describe("VolleyballScore", () => {
   });
 
   it("does not render set pills when no sets exist", () => {
-    const a = makeParticipant(1, "Team A", 0, []);
-    const b = makeParticipant(2, "Team B", 0, []);
+    const a = makeParticipant("1", "Team A", 0, []);
+    const b = makeParticipant("2", "Team B", 0, []);
 
     const { container } = render(
       <VolleyballScore participantA={a} participantB={b} />,
@@ -82,14 +82,14 @@ describe("VolleyballScore", () => {
   it("renders nothing when both participants have no metadata", () => {
     const a: GameParticipant = {
       __typename: "TeamInstance",
-      id: 1,
+      id: "1",
       name: "Team A",
       roster: [], guests: [],
       metadata: null,
     };
     const b: GameParticipant = {
       __typename: "TeamInstance",
-      id: 2,
+      id: "2",
       name: "Team B",
       roster: [], guests: [],
       metadata: null,
@@ -102,8 +102,8 @@ describe("VolleyballScore", () => {
   });
 
   it("renders status pill when provided", () => {
-    const a = makeParticipant(1, "Team A", 1, [{ pointsScored: 25 }]);
-    const b = makeParticipant(2, "Team B", 0, [{ pointsScored: 20 }]);
+    const a = makeParticipant("1", "Team A", 1, [{ pointsScored: 25 }]);
+    const b = makeParticipant("2", "Team B", 0, [{ pointsScored: 20 }]);
 
     render(
       <VolleyballScore

@@ -12,7 +12,7 @@ describe("SystemMessageBubble", () => {
           __typename: "MemberJoinedChatMessage",
           id: "1",
           createdDate: "2026-01-01T00:00:00Z",
-          member: { id: 7, firstName: null, lastName: null, displayName: "Ada" },
+          member: { id: "7", firstName: null, lastName: null, displayName: "Ada" },
         }}
       />,
     );

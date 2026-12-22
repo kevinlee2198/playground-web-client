@@ -82,7 +82,7 @@ function buildUserQuery(username: string) {
   };
 }
 
-function buildGamesQuery(userId: number) {
+function buildGamesQuery(userId: string) {
   return {
     games: {
       __args: {
@@ -135,7 +135,7 @@ async function GameHistorySection({
   userId,
   isAuthenticated,
 }: {
-  userId: number;
+  userId: string;
   isAuthenticated: boolean;
 }) {
   const gamesResponse = isAuthenticated
@@ -143,7 +143,7 @@ async function GameHistorySection({
     : await query(buildGamesQuery(userId));
   return (
     <GameHistory
-      userId={String(userId)}
+      userId={userId}
       initialGames={gamesResponse.data?.games}
     />
   );

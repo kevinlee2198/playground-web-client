@@ -17,8 +17,8 @@ import { EnumType } from "json-to-graphql-query";
 import { revalidatePath } from "next/cache";
 
 export async function sendGameInvitation(
-  gameId: number,
-  userId: number,
+  gameId: string,
+  userId: string,
 ): Promise<SendInvitationResult> {
   try {
     const response = await authMutate({
@@ -51,8 +51,8 @@ export async function sendGameInvitation(
 }
 
 export async function sendGameInvitations(
-  gameId: number,
-  userIds: number[],
+  gameId: string,
+  userIds: string[],
 ): Promise<SendInvitationsResult> {
   try {
     const response = await authMutate({
@@ -192,7 +192,7 @@ export async function cancelGameInvitation(
  * Only managers (owner/editor) see results; non-managers get an empty connection.
  */
 export async function loadGameInvitations(
-  gameId: number,
+  gameId: string,
   status?: string,
   first = 50,
   after?: string,

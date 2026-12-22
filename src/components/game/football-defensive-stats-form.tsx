@@ -39,7 +39,7 @@ const STAT_FIELDS = [
 type StatField = (typeof STAT_FIELDS)[number];
 
 interface FootballDefensiveStatsFormProps {
-  gameId: number;
+  gameId: string;
   initialData: FootballDefensiveStatsNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -57,8 +57,8 @@ function buildDefaultValues(
 
 function buildInput(
   value: Record<StatField, number | undefined>,
-  userId: number,
-  gameId: number,
+  userId: string,
+  gameId: string,
 ): SaveFootballDefensiveStatsInput {
   const input: SaveFootballDefensiveStatsInput = { userId, gameId };
   for (const field of STAT_FIELDS) {

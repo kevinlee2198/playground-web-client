@@ -14,11 +14,11 @@ import { GameMediaGallery } from "./game-media-gallery";
 import { LiveStreamSection } from "./live-stream-section";
 
 interface GameMediaSectionProps {
-  gameId: number;
+  gameId: string;
   initialMedia: Edge<GameMediaNode>[];
   initialPageInfo: PageInfo;
   canContribute: boolean;
-  currentUserId: number | null;
+  currentUserId: string | null;
   canModerateMedia: boolean;
   gameVisibility: GameVisibility;
 }

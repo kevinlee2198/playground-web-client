@@ -74,7 +74,7 @@ const STAT_FIELDS = [
 const nulls = Object.fromEntries(STAT_FIELDS.map((field) => [field, null]));
 
 function statsNode(
-  id: number,
+  id: string,
   user: typeof alice | typeof hidden,
   extra: Partial<Record<(typeof STAT_FIELDS)[number], number>>,
 ) {
@@ -100,7 +100,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
         data: {
           basketballStats: {
             edges: [alice, bob, carol, hidden].map((user, i) => ({
-              node: statsNode(i + 1, user, { points: 10 + i }),
+              node: statsNode(String(i + 1), user, { points: 10 + i }),
             })),
           },
         },
@@ -150,7 +150,7 @@ test("singles game: a hidden side keeps its remove control and the stats show on
         data: {
           tennisStats: {
             edges: [alice, carol].map((user, i) => ({
-              node: statsNode(i + 1, user, { aces: 3 }),
+              node: statsNode(String(i + 1), user, { aces: 3 }),
             })),
           },
         },

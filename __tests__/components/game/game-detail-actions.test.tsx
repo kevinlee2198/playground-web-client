@@ -66,7 +66,7 @@ import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
   return {
-    id: 1,
+    id: "1",
     description: null,
     startDate: "2026-03-10T19:00:00Z",
     endDate: null,
@@ -356,7 +356,7 @@ describe("GameDetailActions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Start Game/i }));
 
     await waitFor(() => {
-      expect(startGame).toHaveBeenCalledWith(1);
+      expect(startGame).toHaveBeenCalledWith("1");
       expect(toast.add).toHaveBeenCalledWith({ title: "Game started", type: "success" });
     });
   });
@@ -376,7 +376,7 @@ describe("GameDetailActions", () => {
     fireEvent.click(screen.getByRole("button", { name: /End Game/i }));
 
     await waitFor(() => {
-      expect(endGame).toHaveBeenCalledWith(1);
+      expect(endGame).toHaveBeenCalledWith("1");
       expect(toast.add).toHaveBeenCalledWith({ title: "Game ended", type: "success" });
     });
   });

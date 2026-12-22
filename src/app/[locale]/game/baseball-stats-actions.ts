@@ -111,7 +111,7 @@ export async function saveBaseballBattingStats(
 }
 
 export async function saveBaseballBattingStatsBulk(
-  gameId: number,
+  gameId: string,
   battingStats: SaveBaseballBattingStatsData[],
 ): Promise<BaseballStatsActionResult> {
   try {
@@ -250,7 +250,7 @@ export async function saveBaseballPitchingStats(
 }
 
 export async function saveBaseballPitchingStatsBulk(
-  gameId: number,
+  gameId: string,
   pitchingStats: SaveBaseballPitchingStatsData[],
 ): Promise<BaseballStatsActionResult> {
   try {
@@ -369,7 +369,7 @@ export async function saveBaseballFieldingStats(
 }
 
 export async function saveBaseballFieldingStatsBulk(
-  gameId: number,
+  gameId: string,
   fieldingStats: SaveBaseballFieldingStatsData[],
 ): Promise<BaseballStatsActionResult> {
   try {

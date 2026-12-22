@@ -41,7 +41,7 @@ export interface SaveFootballOffensiveStatsInput extends SaveStatsInput {
 }
 
 export interface SaveFootballOffensiveStatsData {
-  userId: number;
+  userId: string;
   completions?: number | null;
   passAttempts?: number | null;
   passingYards?: number | null;
@@ -94,7 +94,7 @@ export interface SaveFootballDefensiveStatsInput extends SaveStatsInput {
 }
 
 export interface SaveFootballDefensiveStatsData {
-  userId: number;
+  userId: string;
   soloTackles?: number | null;
   assistedTackles?: number | null;
   sacks?: number | null;
@@ -146,7 +146,7 @@ export interface SaveFootballSpecialTeamsStatsInput extends SaveStatsInput {
 }
 
 export interface SaveFootballSpecialTeamsStatsData {
-  userId: number;
+  userId: string;
   fieldGoalsMade?: number | null;
   fieldGoalsAttempted?: number | null;
   longestFieldGoal?: number | null;

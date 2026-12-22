@@ -29,7 +29,7 @@ export function canSeeFullProfile(
 }
 
 export interface FollowListUser {
-  id: number;
+  id: string;
   username: string;
   displayName: string;
   profilePicture: { __typename: string; thumbnailUrl?: string | null } | null;

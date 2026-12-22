@@ -25,7 +25,7 @@ import { TeamCard } from "./team-card";
 
 interface GameParticipantsProps {
   game: GameDetail;
-  currentUserId: number;
+  currentUserId: string;
 }
 
 export function GameParticipants({

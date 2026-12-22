@@ -31,7 +31,7 @@ export type GameEdgeWithDistance = Edge<GameNode> & {
 
 export interface UserRef {
   __typename: "User";
-  id: number;
+  id: string;
   displayName: string;
   username: string;
   profilePicture: {
@@ -166,7 +166,7 @@ export type ParticipantMetadata =
 
 export interface TeamInstanceNode {
   __typename: "TeamInstance";
-  id: number;
+  id: string;
   name: string | null;
   roster: GameUser[];
   guests: GuestParticipant[];
@@ -175,7 +175,7 @@ export interface TeamInstanceNode {
 
 export interface TeamInstanceDetail {
   __typename: "TeamInstance";
-  id: number;
+  id: string;
   name: string | null;
   description: string | null;
   roster: GameUser[];
@@ -185,7 +185,7 @@ export interface TeamInstanceDetail {
 
 export interface IndividualParticipantNode {
   __typename: "IndividualParticipant";
-  id: number;
+  id: string;
   participant: IndividualParticipantWho | null;
   metadata: ParticipantMetadata | null;
 }
@@ -198,7 +198,7 @@ export type GameParticipantDetail =
 
 export interface GameMemberUser {
   __typename: "User";
-  id: number;
+  id: string;
   firstName: string | null;
   lastName: string | null;
   displayName: string;
@@ -212,7 +212,7 @@ export interface GameMember {
 }
 
 export interface GameNode {
-  id: number;
+  id: string;
   description: string | null;
   startDate: string;
   startDay: string | null;
@@ -270,7 +270,7 @@ export interface GameRecording {
 }
 
 export interface GameDetail {
-  id: number;
+  id: string;
   description: string | null;
   startDate: string;
   startDay: string | null;
@@ -463,7 +463,7 @@ export type CreateGameInput =
   | CreateVolleyballGameInput;
 
 export interface UpdateGameInput {
-  id: number;
+  id: string;
   description?: string | null;
   startDate?: string;
   location?: {
@@ -516,15 +516,15 @@ export interface UpdateGameInput {
 }
 
 export interface AddTeamInput {
-  gameId: number;
+  gameId: string;
   name: string;
   description?: string;
-  userIds?: number[];
+  userIds?: string[];
 }
 
 export interface AddIndividualParticipantInput {
-  gameId: number;
-  userId: number;
+  gameId: string;
+  userId: string;
 }
 
 // ---------- Participant Metadata Input (@oneOf -- exactly one key) ----------
@@ -548,40 +548,40 @@ export interface ParticipantMetadataInput {
 }
 
 export interface UpdateTeamParticipantInput {
-  teamInstanceId: number;
+  teamInstanceId: string;
   name?: string;
   description?: string;
-  userIds?: number[];
+  userIds?: string[];
   metadata?: ParticipantMetadataInput;
 }
 
 export interface UpdateParticipantScoreEntry {
-  id: number;
+  id: string;
   isTeam: boolean;
   metadata: ParticipantMetadataInput;
 }
 
 export interface RemoveTeamInstanceInput {
-  teamInstanceId: number;
+  teamInstanceId: string;
 }
 
 export interface RemoveIndividualParticipantInput {
-  id: number;
+  id: string;
 }
 
 export interface JoinTeamInput {
-  teamInstanceId: number;
-  userId: number;
+  teamInstanceId: string;
+  userId: string;
 }
 
 export interface LeaveTeamInput {
-  teamInstanceId: number;
-  userId: number;
+  teamInstanceId: string;
+  userId: string;
 }
 
 export interface ParticipantActionResult {
   success: boolean;
-  participantId?: number;
+  participantId?: string;
   errorType?: string;
   message?: string;
 }
@@ -590,7 +590,7 @@ export interface GameFilterParams {
   startAfter?: string;
   startBefore?: string;
   sportType?: SportType;
-  userId?: number;
+  userId?: string;
   gameStatus?: GameStatus;
   organizedByMe?: boolean;
   invitedToMe?: boolean;

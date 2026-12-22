@@ -2,7 +2,7 @@ import type { GameInvitationStatus } from "@/lib/constants";
 import type { HiddenUser } from "@/lib/types/game";
 
 export interface InvitationUserRef {
-  id: number;
+  id: string;
   displayName: string;
   username: string;
 }
@@ -20,7 +20,7 @@ export interface ViewerGameInvitation {
   id: string;
   status: GameInvitationStatus;
   inviter: {
-    id: number;
+    id: string;
     displayName: string;
   } | null;
 }
@@ -33,7 +33,7 @@ export interface SendInvitationResult {
 }
 
 export interface GameInvitationBulkItemResult {
-  userId: number;
+  userId: string;
   invitation: { id: string; status: GameInvitationStatus } | null;
   error: { message: string } | null;
 }

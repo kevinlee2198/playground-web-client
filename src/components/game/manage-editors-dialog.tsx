@@ -40,7 +40,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface ManageEditorsDialogProps {
-  gameId: number;
+  gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

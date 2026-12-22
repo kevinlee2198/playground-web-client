@@ -14,7 +14,7 @@ import { useLocale, useTranslations } from "next-intl";
 interface ChatRoomListItemProps {
   room: ChatRoomListNode;
   isSelected: boolean;
-  currentUserId: number;
+  currentUserId: string;
   onClick: () => void;
   hasUnread: boolean;
 }

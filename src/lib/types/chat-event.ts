@@ -32,7 +32,7 @@ export interface ChatRoomMemberAddedEvent extends ChatEventBase {
 
 export interface ChatRoomMemberRemovedEvent extends ChatEventBase {
   __typename: "ChatRoomMemberRemovedEvent";
-  userId: number;
+  userId: string;
 }
 
 export type ChatEvent =

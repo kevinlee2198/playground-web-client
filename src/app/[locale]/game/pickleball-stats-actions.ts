@@ -100,7 +100,7 @@ export async function savePickleballStats(
 }
 
 export async function savePickleballStatsBulk(
-  gameId: number,
+  gameId: string,
   stats: SavePickleballStatsData[],
 ): Promise<PickleballStatsActionResult> {
   try {

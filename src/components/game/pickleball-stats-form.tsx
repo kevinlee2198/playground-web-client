@@ -39,7 +39,7 @@ const STAT_FIELDS = [
 type StatField = (typeof STAT_FIELDS)[number];
 
 interface PickleballStatsFormProps {
-  gameId: number;
+  gameId: string;
   initialData: PickleballStatsNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -57,8 +57,8 @@ function buildDefaultValues(
 
 function buildInput(
   value: Record<StatField, number | undefined>,
-  userId: number,
-  gameId: number,
+  userId: string,
+  gameId: string,
 ): SavePickleballStatsInput {
   const input: SavePickleballStatsInput = { userId, gameId };
   for (const field of STAT_FIELDS) {

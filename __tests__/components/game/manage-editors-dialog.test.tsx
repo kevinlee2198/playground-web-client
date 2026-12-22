@@ -26,7 +26,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { ManageEditorsDialog } from "@/components/game/manage-editors-dialog";
 
-function user(id: number, displayName: string): UserSearchNode {
+function user(id: string, displayName: string): UserSearchNode {
   return {
     id,
     username: displayName.toLowerCase().replace(" ", ""),
@@ -43,9 +43,9 @@ function member(id: string, u: UserSearchNode, role: `${GameRole}`) {
   return { cursor: id, node };
 }
 
-const owner = user(1, "Olivia Owner");
-const erin = user(2, "Erin Editor");
-const sam = user(3, "Sam Searched");
+const owner = user("1", "Olivia Owner");
+const erin = user("2", "Erin Editor");
+const sam = user("3", "Sam Searched");
 
 const hiddenEditor: Edge<GameMember> = {
   cursor: "gm-9",
@@ -53,7 +53,7 @@ const hiddenEditor: Edge<GameMember> = {
 };
 
 function dialog(open: boolean) {
-  return <ManageEditorsDialog gameId={7} open={open} onOpenChange={vi.fn()} />;
+  return <ManageEditorsDialog gameId="7" open={open} onOpenChange={vi.fn()} />;
 }
 
 async function openDialog() {
@@ -90,7 +90,7 @@ describe("ManageEditorsDialog", () => {
 
     expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
     expect(screen.getByText("Olivia Owner")).toBeInTheDocument();
-    expect(mockLoadMembers).toHaveBeenCalledWith(7);
+    expect(mockLoadMembers).toHaveBeenCalledWith("7");
   });
 
   it("shows no role badge for a role it does not know", async () => {
@@ -181,7 +181,7 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() =>
       expect(screen.getByPlaceholderText("Search users...")).toHaveValue(""),
     );
-    expect(mockAddEditor).toHaveBeenCalledWith(7, sam.id);
+    expect(mockAddEditor).toHaveBeenCalledWith("7", sam.id);
     expect(screen.getByText("Sam Searched")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Remove Editor" })).toHaveLength(2);
   });
@@ -221,7 +221,7 @@ describe("ManageEditorsDialog", () => {
     );
 
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
-    expect(mockTransfer).toHaveBeenCalledWith(7, erin.id);
+    expect(mockTransfer).toHaveBeenCalledWith("7", erin.id);
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: "Transfer Ownership" })).toHaveLength(1),
     );
@@ -345,7 +345,7 @@ describe("ManageEditorsDialog", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
 
-      await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith(7, erin.id));
+      await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith("7", erin.id));
     });
   });
 });

@@ -45,7 +45,7 @@ function renderAvatar() {
   const { container } = renderWithMessages(
     <ProfileAvatar
       user={{
-        id: 1,
+        id: "1",
         firstName: "Ada",
         lastName: "Lovelace",
         displayName: "Ada",

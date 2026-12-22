@@ -14,7 +14,7 @@ import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 
 interface BlockedUserEdge {
   node: {
-    id: number;
+    id: string;
     displayName: string;
     username: string;
   };

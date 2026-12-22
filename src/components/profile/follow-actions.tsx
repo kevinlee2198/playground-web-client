@@ -39,7 +39,7 @@ import { FollowButton } from "./follow-button";
 import { FollowsYouBadge } from "./follows-you-badge";
 
 interface FollowActionsProps {
-  userId: number;
+  userId: string;
   displayName: string;
   viewerFollowsUser: boolean;
   userFollowsViewer: boolean;

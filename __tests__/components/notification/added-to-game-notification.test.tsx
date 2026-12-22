@@ -43,12 +43,12 @@ function renderItem(
     isRead: false,
     createdDate: new Date().toISOString(),
     game: {
-      id: 42,
+      id: "42",
       sportType: SportType.TENNIS,
       startDate: "2026-11-21T11:00:00Z",
       startDay: "2026-11-22",
     },
-    addedBy: { id: 7, username: "alice", displayName: "Alice" },
+    addedBy: { id: "7", username: "alice", displayName: "Alice" },
     ...overrides,
   };
   return render(
@@ -79,7 +79,7 @@ describe("AddedToGameNotification", () => {
     renderItem(
       {
         game: {
-          id: 42,
+          id: "42",
           sportType: SportType.TENNIS,
           startDate: "2026-11-23T05:00:00Z",
           startDay: null,

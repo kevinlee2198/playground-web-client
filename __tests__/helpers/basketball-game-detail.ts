@@ -12,7 +12,7 @@ import { plannedGameFields } from "./planned-game-fields";
 
 export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameDetail {
   return {
-    id: 1,
+    id: "1",
     description: null,
     startDate: "2026-03-10T19:00:00Z",
     endDate: "2026-03-10T21:00:00Z",
@@ -35,7 +35,7 @@ export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameD
           cursor: "c1",
           node: {
             __typename: "TeamInstance",
-            id: 10,
+            id: "10",
             name: "Team Alpha",
             description: null,
             roster: [],
@@ -50,7 +50,7 @@ export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameD
           cursor: "c2",
           node: {
             __typename: "TeamInstance",
-            id: 11,
+            id: "11",
             name: "Team Beta",
             description: null,
             roster: [],

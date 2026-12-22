@@ -17,7 +17,7 @@ import { useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface DeleteGameDialogProps {
-  gameId: number;
+  gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

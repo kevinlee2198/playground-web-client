@@ -50,7 +50,7 @@ function makeGameMedia(overrides: Partial<GameMediaNode> = {}): GameMediaNode {
     embedWidth: 560,
     embedHeight: 315,
     addedBy: {
-      id: 1,
+      id: "1",
       displayName: "Alice",
       username: "alice",
     },
@@ -74,7 +74,7 @@ function renderDialog(props: RenderProps = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <AddLinkDialog
-        gameId={42}
+        gameId="42"
         open={open}
         onOpenChange={onOpenChange}
         onMediaAdded={onMediaAdded}
@@ -87,7 +87,7 @@ function renderProfiledDialog(onRender: () => void) {
   return render(
     <Profiler id="add-link" onRender={onRender}>
       <NextIntlClientProvider locale="en" messages={messages}>
-        <AddLinkDialog gameId={42} open onOpenChange={vi.fn()} onMediaAdded={vi.fn()} />
+        <AddLinkDialog gameId="42" open onOpenChange={vi.fn()} onMediaAdded={vi.fn()} />
       </NextIntlClientProvider>
     </Profiler>,
   );
@@ -138,7 +138,7 @@ describe("AddLinkDialog", () => {
     await waitFor(() => {
       expect(resolveUrl).toHaveBeenCalledWith(
         "https://youtube.com/watch?v=abc123",
-        42,
+        "42",
       );
     });
   });
@@ -269,7 +269,7 @@ describe("AddLinkDialog", () => {
     await waitFor(() => {
       expect(addGameMediaLink).toHaveBeenCalledWith(
         "https://youtube.com/watch?v=abc123",
-        42,
+        "42",
       );
     });
   });
@@ -435,7 +435,7 @@ describe("AddLinkDialog", () => {
     rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
         <AddLinkDialog
-          gameId={42}
+          gameId="42"
           open={false}
           onOpenChange={onOpenChange}
           onMediaAdded={vi.fn()}
@@ -446,7 +446,7 @@ describe("AddLinkDialog", () => {
     rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
         <AddLinkDialog
-          gameId={42}
+          gameId="42"
           open={true}
           onOpenChange={onOpenChange}
           onMediaAdded={vi.fn()}

@@ -80,7 +80,7 @@ export default async function GameDetailPage({ params }: PageProps) {
   const session = await auth.api.getSession({ headers: await headers() });
 
   let game: GameDetail | null;
-  let currentUserId: number | null = null;
+  let currentUserId: string | null = null;
   if (session?.user) {
     const meResponse = await authQuery({
       me: {

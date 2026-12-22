@@ -157,8 +157,8 @@ vi.mock("@/components/chat/message-list", () => ({
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { ConversationView } from "@/components/chat/conversation-view";
 
-const me: ChatUser = { id: 1, displayName: "Me" } as ChatUser;
-const other: ChatUser = { id: 2, displayName: "Other" } as ChatUser;
+const me: ChatUser = { id: "1", displayName: "Me" } as ChatUser;
+const other: ChatUser = { id: "2", displayName: "Other" } as ChatUser;
 
 function text(id: string, content: string, minutesAgo = 5): ChatMessageNode {
   return {
@@ -567,8 +567,8 @@ describe("ChatLayout conversation", () => {
 });
 
 describe("ChatLayout member panel", () => {
-  const alice = { id: 3, displayName: "Alice" } as ChatUser;
-  const bob = { id: 4, displayName: "Bob" } as ChatUser;
+  const alice = { id: "3", displayName: "Alice" } as ChatUser;
+  const bob = { id: "4", displayName: "Bob" } as ChatUser;
 
   function withGuest(room: ChatRoomDetailNode, guest: ChatUser): ChatRoomDetailNode {
     return {

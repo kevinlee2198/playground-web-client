@@ -53,7 +53,7 @@ function gameStarted(
     id: "notif-1",
     isRead: false,
     createdDate: new Date().toISOString(),
-    game: { id: 42, sportType: SportType.BASKETBALL },
+    game: { id: "42", sportType: SportType.BASKETBALL },
     ...overrides,
   };
 }
@@ -66,8 +66,8 @@ function invitationReceived(
     id: "notif-2",
     isRead: false,
     createdDate: new Date().toISOString(),
-    inviter: { id: 7, username: "alice", displayName: "Alice" },
-    game: { id: 42, sportType: SportType.TENNIS },
+    inviter: { id: "7", username: "alice", displayName: "Alice" },
+    game: { id: "42", sportType: SportType.TENNIS },
     invitation: { id: "inv-1" },
     ...overrides,
   };

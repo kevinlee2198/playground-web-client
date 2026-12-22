@@ -46,7 +46,7 @@ import { FollowsYouBadge } from "./follows-you-badge";
 interface FollowListDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  userId: number;
+  userId: string;
   type: "followers" | "following";
   isOwnProfile: boolean;
 }
@@ -86,7 +86,7 @@ export function FollowListDialog({
 }
 
 interface FollowListProps {
-  userId: number;
+  userId: string;
   type: "followers" | "following";
   isOwnProfile: boolean;
   titleRef: RefObject<HTMLHeadingElement | null>;
@@ -195,7 +195,7 @@ function FollowList({
     loadMore(after);
   }
 
-  function handleRemoveFollower(targetUserId: number, index: number) {
+  function handleRemoveFollower(targetUserId: string, index: number) {
     startTransition(async () => {
       const result = await removeFollower(targetUserId);
       if (result.success) {
@@ -213,7 +213,7 @@ function FollowList({
     });
   }
 
-  function handleFollowChange(itemUserId: number, change: FollowStateChange) {
+  function handleFollowChange(itemUserId: string, change: FollowStateChange) {
     if (change.type !== "followed" && change.type !== "unfollowed") return;
 
     const nowFollowing = change.type === "followed";

@@ -52,7 +52,7 @@ vi.mock("@/components/game/stats-table", () => ({
   StatsTable: StubTable,
 }));
 
-function user(id: number, displayName: string): UserRef {
+function user(id: string, displayName: string): UserRef {
   return {
     __typename: "User",
     id,
@@ -64,11 +64,11 @@ function user(id: number, displayName: string): UserRef {
 
 const hidden: HiddenUser = { __typename: "HiddenUser" };
 
-function tennisRow(id: number, u: GameUser) {
+function tennisRow(id: string, u: GameUser) {
   return { node: { id, user: u } } as { node: TennisStatsNode<GameUser> };
 }
 
-function basketballRow(id: number, u: GameUser) {
+function basketballRow(id: string, u: GameUser) {
   return { node: { id, user: u } } as { node: BasketballStatsNode<GameUser> };
 }
 
@@ -82,7 +82,7 @@ describe("GameStats", () => {
       participants: { edges: [] },
     } as unknown as GameDetail;
 
-    const { container } = render(<GameStats game={game} currentUserId={7} />);
+    const { container } = render(<GameStats game={game} currentUserId="7" />);
 
     expect(container.firstChild).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("GameStats", () => {
   describe("default open state", () => {
     function renderComplete(viewerCan: ReturnType<typeof gameViewerCan>) {
       const game = {
-        id: 1,
+        id: "1",
         sportType: SportType.BASKETBALL,
         gameStatus: GameStatus.COMPLETE,
         viewerGameRole: null,
@@ -100,7 +100,7 @@ describe("GameStats", () => {
             {
               node: {
                 __typename: "TeamInstance",
-                id: 10,
+                id: "10",
                 name: "Team Alpha",
                 roster: [],
               },
@@ -110,7 +110,7 @@ describe("GameStats", () => {
       } as unknown as GameDetail;
 
       return render(
-        <GameStats game={game} basketballStats={[]} currentUserId={7} />,
+        <GameStats game={game} basketballStats={[]} currentUserId="7" />,
       );
     }
 
@@ -130,7 +130,7 @@ describe("GameStats", () => {
 
   it("groups a singles game's player without failing on a former-player side", () => {
     const game = {
-      id: 1,
+      id: "1",
       sportType: SportType.TENNIS,
       gameStatus: GameStatus.COMPLETE,
       viewerGameRole: null,
@@ -140,10 +140,10 @@ describe("GameStats", () => {
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 10,
+              id: "10",
               participant: {
                 __typename: "User",
-                id: 7,
+                id: "7",
                 displayName: "Alice",
                 username: "alice",
                 profilePicture: null,
@@ -154,7 +154,7 @@ describe("GameStats", () => {
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 11,
+              id: "11",
               participant: null,
               metadata: null,
             },
@@ -163,7 +163,7 @@ describe("GameStats", () => {
       },
     } as unknown as GameDetail;
 
-    render(<GameStats game={game} tennisStats={[]} currentUserId={7} />);
+    render(<GameStats game={game} tennisStats={[]} currentUserId="7" />);
 
     expect(
       screen.getByRole("button", { name: /game\.stats\.title/ }),
@@ -172,7 +172,7 @@ describe("GameStats", () => {
 
   it("keeps only the rows of a singles game's User sides", () => {
     const game = {
-      id: 1,
+      id: "1",
       sportType: SportType.TENNIS,
       gameStatus: GameStatus.COMPLETE,
       viewerGameRole: null,
@@ -182,15 +182,15 @@ describe("GameStats", () => {
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 10,
-              participant: user(7, "Alice"),
+              id: "10",
+              participant: user("7", "Alice"),
               metadata: null,
             },
           },
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 11,
+              id: "11",
               participant: hidden,
               metadata: null,
             },
@@ -198,7 +198,7 @@ describe("GameStats", () => {
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 12,
+              id: "12",
               participant: null,
               metadata: null,
             },
@@ -211,11 +211,11 @@ describe("GameStats", () => {
       <GameStats
         game={game}
         tennisStats={[
-          tennisRow(1, user(7, "Alice")),
-          tennisRow(2, user(9, "Carol")),
-          tennisRow(3, hidden),
+          tennisRow("1", user("7", "Alice")),
+          tennisRow("2", user("9", "Carol")),
+          tennisRow("3", hidden),
         ]}
-        currentUserId={7}
+        currentUserId="7"
       />,
     );
 
@@ -229,12 +229,12 @@ describe("GameStats", () => {
       <GameStats
         game={homeAwayGame()}
         basketballStats={[
-          basketballRow(101, user(1, "Alice")),
-          basketballRow(102, user(2, "Bob")),
-          basketballRow(103, user(3, "Carol")),
-          basketballRow(104, hidden),
+          basketballRow("101", user("1", "Alice")),
+          basketballRow("102", user("2", "Bob")),
+          basketballRow("103", user("3", "Carol")),
+          basketballRow("104", hidden),
         ]}
-        currentUserId={7}
+        currentUserId="7"
       />,
     );
 
@@ -245,10 +245,10 @@ describe("GameStats", () => {
   });
 
   it("passes a singles game's rows on unchanged when none is dropped", () => {
-    const game = singlesGame([user(7, "Alice"), user(8, "Bob")]);
-    const tennisStats = [tennisRow(1, user(7, "Alice")), tennisRow(2, user(8, "Bob"))];
+    const game = singlesGame([user("7", "Alice"), user("8", "Bob")]);
+    const tennisStats = [tennisRow("1", user("7", "Alice")), tennisRow("2", user("8", "Bob"))];
 
-    render(<GameStats game={game} tennisStats={tennisStats} currentUserId={7} />);
+    render(<GameStats game={game} tennisStats={tennisStats} currentUserId="7" />);
 
     expect(receivedStats.at(-1)).toBe(tennisStats);
   });
@@ -257,8 +257,8 @@ describe("GameStats", () => {
     render(
       <GameStats
         game={homeAwayGame()}
-        basketballStats={[basketballRow(101, user(1, "Alice")), basketballRow(102, user(2, "Bob"))]}
-        currentUserId={7}
+        basketballStats={[basketballRow("101", user("1", "Alice")), basketballRow("102", user("2", "Bob"))]}
+        currentUserId="7"
       />,
     );
 
@@ -267,10 +267,10 @@ describe("GameStats", () => {
   });
 
   it("counts a hidden side in a singles game's stats header", () => {
-    const game = singlesGame([user(7, "Alice"), hidden]);
+    const game = singlesGame([user("7", "Alice"), hidden]);
 
     render(
-      <GameStats game={game} tennisStats={[tennisRow(1, user(7, "Alice"))]} currentUserId={7} />,
+      <GameStats game={game} tennisStats={[tennisRow("1", user("7", "Alice"))]} currentUserId="7" />,
     );
 
     expect(screen.getByText("game.stats.title").closest("button")).toHaveTextContent(
@@ -280,7 +280,7 @@ describe("GameStats", () => {
 
   it("shows no stats group for a singles game whose sides are all hidden", () => {
     render(
-      <GameStats game={singlesGame([hidden, hidden])} tennisStats={[]} currentUserId={7} />,
+      <GameStats game={singlesGame([hidden, hidden])} tennisStats={[]} currentUserId="7" />,
     );
 
     expect(screen.queryByTestId(/^table-/)).toBeNull();
@@ -290,7 +290,7 @@ describe("GameStats", () => {
 
 describe("GameStats sport tables", () => {
   function oneRow<T extends StatsNode<GameUser>>(): { node: T }[] {
-    return [{ node: { id: 1, user: user(1, "Alice") } as T }];
+    return [{ node: { id: "1", user: user("1", "Alice") } as T }];
   }
 
   function renderSport(sportType: SportType, overrides: Partial<ComponentProps<typeof GameStats>> = {}) {
@@ -307,7 +307,7 @@ describe("GameStats sport tables", () => {
         footballOffensiveStats={oneRow()}
         footballDefensiveStats={oneRow()}
         footballSpecialTeamsStats={oneRow()}
-        currentUserId={7}
+        currentUserId="7"
         {...overrides}
       />,
     );
@@ -371,14 +371,14 @@ describe("GameStats sport tables", () => {
 
 function singlesGame(sides: GameUser[]): GameDetail {
   return {
-    id: 1,
+    id: "1",
     sportType: SportType.TENNIS,
     gameStatus: GameStatus.COMPLETE,
     viewerGameRole: null,
     viewerCan: gameViewerCan({ enterStats: true }),
     participants: {
       edges: sides.map((participant, index) => ({
-        node: { __typename: "IndividualParticipant", id: 10 + index, participant, metadata: null },
+        node: { __typename: "IndividualParticipant", id: String(10 + index), participant, metadata: null },
       })),
     },
   } as unknown as GameDetail;
@@ -386,15 +386,15 @@ function singlesGame(sides: GameUser[]): GameDetail {
 
 function homeAwayGame(): GameDetail {
   return {
-    id: 1,
+    id: "1",
     sportType: SportType.BASKETBALL,
     gameStatus: GameStatus.COMPLETE,
     viewerGameRole: null,
     viewerCan: gameViewerCan({ enterStats: true }),
     participants: {
       edges: [
-        { node: { __typename: "TeamInstance", id: 10, name: "Home", roster: [user(1, "Alice"), hidden] } },
-        { node: { __typename: "TeamInstance", id: 11, name: "Away", roster: [user(2, "Bob")] } },
+        { node: { __typename: "TeamInstance", id: "10", name: "Home", roster: [user("1", "Alice"), hidden] } },
+        { node: { __typename: "TeamInstance", id: "11", name: "Away", roster: [user("2", "Bob")] } },
       ],
     },
   } as unknown as GameDetail;

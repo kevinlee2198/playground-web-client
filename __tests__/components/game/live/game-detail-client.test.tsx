@@ -28,7 +28,7 @@ import type { GameDetail, IndividualParticipantWho } from "@/lib/types/game";
 
 const alice: IndividualParticipantWho = {
   __typename: "User",
-  id: 7,
+  id: "7",
   displayName: "Alice",
   username: "alice",
   profilePicture: null,
@@ -36,7 +36,7 @@ const alice: IndividualParticipantWho = {
 
 function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
   return {
-    id: 1,
+    id: "1",
     sportType: "TENNIS",
     metadata: {
       __typename: "TennisGameMetadata",
@@ -55,8 +55,8 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
           cursor: "c1",
           node: {
             __typename: "IndividualParticipant",
-            id: 1,
-            participant: { ...alice, id: 8, displayName: "Bea", username: "bea" },
+            id: "1",
+            participant: { ...alice, id: "8", displayName: "Bea", username: "bea" },
             metadata: null,
           },
         },
@@ -64,7 +64,7 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
           cursor: "c2",
           node: {
             __typename: "IndividualParticipant",
-            id: 2,
+            id: "2",
             participant: secondSide,
             metadata: null,
           },
@@ -76,7 +76,7 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
 
 function client(game: GameDetail) {
   return (
-    <GameDetailClient game={game} initialBasketballStats={[]} currentUserId={7}>
+    <GameDetailClient game={game} initialBasketballStats={[]} currentUserId="7">
       {null}
     </GameDetailClient>
   );

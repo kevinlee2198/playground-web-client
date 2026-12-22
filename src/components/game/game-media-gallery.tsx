@@ -35,11 +35,11 @@ import { GameMediaItem } from "./game-media-item";
 import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
 
 interface GameMediaGalleryProps {
-  gameId: number;
+  gameId: string;
   media: Edge<GameMediaNode>[];
   pageInfo: PageInfo;
   canContribute: boolean;
-  currentUserId: number | null;
+  currentUserId: string | null;
   canModerateMedia: boolean;
   gameVisibility: GameVisibility;
   onFileInputReady?: (click: () => void) => void;

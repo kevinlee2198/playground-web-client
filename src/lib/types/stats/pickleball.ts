@@ -35,7 +35,7 @@ export interface SavePickleballStatsInput extends SaveStatsInput {
 }
 
 export interface SavePickleballStatsData {
-  userId: number;
+  userId: string;
   aces?: number | null;
   faults?: number | null;
   doubleFaults?: number | null;

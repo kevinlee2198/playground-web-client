@@ -43,7 +43,7 @@ export interface SaveBasketballStatsInput extends SaveStatsInput {
 }
 
 export interface SaveBasketballStatsData {
-  userId: number;
+  userId: string;
   assists?: number | null;
   steals?: number | null;
   blocks?: number | null;

@@ -10,7 +10,7 @@ import type {
 import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
 
 export interface GameEventGame {
-  id: number;
+  id: string;
   gameStatus: GameStatus;
   viewerGameRole: GameRole | null;
   viewerCan: GameViewerCan;
@@ -64,7 +64,7 @@ export interface GameParticipantAddedEvent extends GameEventBase {
 
 export interface GameParticipantRemovedEvent extends GameEventBase {
   __typename: "GameParticipantRemovedEvent";
-  participantId: number;
+  participantId: string;
 }
 
 export interface TeamRosterUpdatedEvent extends GameEventBase {

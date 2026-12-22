@@ -22,7 +22,7 @@ const addTeamSchema = z.object({
 });
 
 interface AddTeamFormProps {
-  gameId: number;
+  gameId: string;
   onSuccess?: () => void;
 }
 

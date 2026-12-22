@@ -35,7 +35,7 @@ import { GameVisibility } from "@/lib/constants";
 import type { ImageMediaNode } from "@/lib/types/game-media";
 import type { UploadRejectionReason } from "@/lib/upload-errors";
 
-function edge(id: string, addedById: number) {
+function edge(id: string, addedById: string) {
   const node: ImageMediaNode = {
     __typename: "ImageMedia",
     id,
@@ -53,8 +53,8 @@ function edge(id: string, addedById: number) {
 function renderGallery(canModerateMedia: boolean, canContribute = false) {
   renderWithMessages(
     <GameMediaGallery
-      gameId={1}
-      media={[edge("own", 7), edge("other", 8)]}
+      gameId="1"
+      media={[edge("own", "7"), edge("other", "8")]}
       pageInfo={{
         hasPreviousPage: false,
         hasNextPage: false,
@@ -62,7 +62,7 @@ function renderGallery(canModerateMedia: boolean, canContribute = false) {
         endCursor: null,
       }}
       canContribute={canContribute}
-      currentUserId={7}
+      currentUserId="7"
       canModerateMedia={canModerateMedia}
       gameVisibility={GameVisibility.PUBLIC}
       onMediaAdded={vi.fn()}

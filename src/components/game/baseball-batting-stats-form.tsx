@@ -21,7 +21,7 @@ import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface BaseballBattingStatsFormProps {
-  gameId: number;
+  gameId: string;
   initialData: BaseballBattingStatsNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;

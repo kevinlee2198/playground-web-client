@@ -49,7 +49,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const hasControls = viewerCan.start || viewerCan.end || hasMenuItem;
 
   function handleGameAction(
-    action: (id: number) => Promise<{ success: boolean; message?: string }>,
+    action: (id: string) => Promise<{ success: boolean; message?: string }>,
     successKey:
       | "game.success.started"
       | "game.success.ended"

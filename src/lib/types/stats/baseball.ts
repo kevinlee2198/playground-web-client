@@ -36,7 +36,7 @@ export interface SaveBaseballBattingStatsInput extends SaveStatsInput {
 }
 
 export interface SaveBaseballBattingStatsData {
-  userId: number;
+  userId: string;
   atBats?: number | null;
   runs?: number | null;
   hits?: number | null;
@@ -87,7 +87,7 @@ export interface SaveBaseballPitchingStatsInput extends SaveStatsInput {
 }
 
 export interface SaveBaseballPitchingStatsData {
-  userId: number;
+  userId: string;
   inningsPitched?: number | null;
   hitsAllowed?: number | null;
   runsAllowed?: number | null;
@@ -118,7 +118,7 @@ export interface SaveBaseballFieldingStatsInput extends SaveStatsInput {
 }
 
 export interface SaveBaseballFieldingStatsData {
-  userId: number;
+  userId: string;
   putouts?: number | null;
   assists?: number | null;
   errors?: number | null;

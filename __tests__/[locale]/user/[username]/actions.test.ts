@@ -67,7 +67,7 @@ function getMutationInput(key: string): Record<string, unknown> {
 }
 
 const mockUserFollowData = {
-  id: 2,
+  id: "2",
   viewerFollowsUser: true,
   userFollowsViewer: false,
   followerCount: 42,
@@ -80,7 +80,7 @@ describe("followUser", () => {
       user: mockUserFollowData,
     });
 
-    const result = await followUser(2);
+    const result = await followUser("2");
 
     expect(result).toEqual({ success: true, type: "followed", user: mockUserFollowData });
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -91,16 +91,16 @@ describe("followUser", () => {
       user: mockUserFollowData,
     });
 
-    await followUser(123);
+    await followUser("123");
 
     const mutInput = getMutationInput("followUser");
-    expect(mutInput).toEqual({ userId: 123 });
+    expect(mutInput).toEqual({ userId: "123" });
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const result = await followUser(2);
+    const result = await followUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -112,7 +112,7 @@ describe("followUser", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("followUser", "CannotFollowSelfError", "Cannot follow yourself");
 
-    const result = await followUser(2);
+    const result = await followUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -124,7 +124,7 @@ describe("followUser", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await followUser(2);
+    const result = await followUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -147,7 +147,7 @@ describe("unfollowUser", () => {
       wasMutualFollow: true,
     });
 
-    const result = await unfollowUser(2);
+    const result = await unfollowUser("2");
 
     expect(result).toEqual({ success: true, user: unfollowUserData, wasMutualFollow: true });
   });
@@ -158,16 +158,16 @@ describe("unfollowUser", () => {
       wasMutualFollow: false,
     });
 
-    await unfollowUser(456);
+    await unfollowUser("456");
 
     const mutInput = getMutationInput("unfollowUser");
-    expect(mutInput).toEqual({ userId: 456 });
+    expect(mutInput).toEqual({ userId: "456" });
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Not following");
 
-    const result = await unfollowUser(2);
+    const result = await unfollowUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -179,7 +179,7 @@ describe("unfollowUser", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("unfollowUser", "NotFollowingError", "You are not following this user");
 
-    const result = await unfollowUser(2);
+    const result = await unfollowUser("2");
 
     expect(result).toEqual(mutationErrorShape("NotFollowingError", "You are not following this user"));
   });
@@ -187,7 +187,7 @@ describe("unfollowUser", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await unfollowUser(2);
+    const result = await unfollowUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -200,29 +200,29 @@ describe("unfollowUser", () => {
 describe("removeFollower", () => {
   it("returns success with userId on success", async () => {
     mockMutateSuccess("removeFollower", "RemoveFollowerResponse", {
-      userId: 3,
+      userId: "3",
     });
 
-    const result = await removeFollower(3);
+    const result = await removeFollower("3");
 
-    expect(result).toEqual({ success: true, userId: 3 });
+    expect(result).toEqual({ success: true, userId: "3" });
   });
 
   it("passes userId in mutation input", async () => {
     mockMutateSuccess("removeFollower", "RemoveFollowerResponse", {
-      userId: 789,
+      userId: "789",
     });
 
-    await removeFollower(789);
+    await removeFollower("789");
 
     const mutInput = getMutationInput("removeFollower");
-    expect(mutInput).toEqual({ userId: 789 });
+    expect(mutInput).toEqual({ userId: "789" });
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("User not found");
 
-    const result = await removeFollower(3);
+    const result = await removeFollower("3");
 
     expect(result).toEqual({
       success: false,
@@ -234,7 +234,7 @@ describe("removeFollower", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("removeFollower", "NotFollowerError", "User is not a follower");
 
-    const result = await removeFollower(3);
+    const result = await removeFollower("3");
 
     expect(result).toEqual(mutationErrorShape("NotFollowerError", "User is not a follower"));
   });
@@ -242,7 +242,7 @@ describe("removeFollower", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await removeFollower(3);
+    const result = await removeFollower("3");
 
     expect(result).toEqual({
       success: false,
@@ -255,30 +255,30 @@ describe("removeFollower", () => {
 describe("blockUser", () => {
   it("returns success with userId on success", async () => {
     mockMutateSuccess("blockUser", "BlockUserResponse", {
-      userId: 2,
+      userId: "2",
     });
 
-    const result = await blockUser(2);
+    const result = await blockUser("2");
 
-    expect(result).toEqual({ success: true, userId: 2 });
+    expect(result).toEqual({ success: true, userId: "2" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("passes userId in mutation input", async () => {
     mockMutateSuccess("blockUser", "BlockUserResponse", {
-      userId: 789,
+      userId: "789",
     });
 
-    await blockUser(789);
+    await blockUser("789");
 
     const mutInput = getMutationInput("blockUser");
-    expect(mutInput).toEqual({ userId: 789 });
+    expect(mutInput).toEqual({ userId: "789" });
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("User not found");
 
-    const result = await blockUser(2);
+    const result = await blockUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -291,7 +291,7 @@ describe("blockUser", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("blockUser", "CannotBlockSelfError", "Cannot block yourself");
 
-    const result = await blockUser(2);
+    const result = await blockUser("2");
 
     expect(result).toEqual(mutationErrorShape("CannotBlockSelfError", "Cannot block yourself"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -300,7 +300,7 @@ describe("blockUser", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await blockUser(2);
+    const result = await blockUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -314,30 +314,30 @@ describe("blockUser", () => {
 describe("unblockUser", () => {
   it("returns success with userId on success", async () => {
     mockMutateSuccess("unblockUser", "UnblockUserResponse", {
-      userId: 2,
+      userId: "2",
     });
 
-    const result = await unblockUser(2);
+    const result = await unblockUser("2");
 
-    expect(result).toEqual({ success: true, userId: 2 });
+    expect(result).toEqual({ success: true, userId: "2" });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("passes userId in mutation input", async () => {
     mockMutateSuccess("unblockUser", "UnblockUserResponse", {
-      userId: 999,
+      userId: "999",
     });
 
-    await unblockUser(999);
+    await unblockUser("999");
 
     const mutInput = getMutationInput("unblockUser");
-    expect(mutInput).toEqual({ userId: 999 });
+    expect(mutInput).toEqual({ userId: "999" });
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("User not found");
 
-    const result = await unblockUser(2);
+    const result = await unblockUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -350,7 +350,7 @@ describe("unblockUser", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("unblockUser", "UserNotBlockedError", "User is not blocked");
 
-    const result = await unblockUser(2);
+    const result = await unblockUser("2");
 
     expect(result).toEqual(mutationErrorShape("UserNotBlockedError", "User is not blocked"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -359,7 +359,7 @@ describe("unblockUser", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await unblockUser(2);
+    const result = await unblockUser("2");
 
     expect(result).toEqual({
       success: false,
@@ -371,7 +371,7 @@ describe("unblockUser", () => {
 });
 
 const followListUser = {
-  id: 10,
+  id: "10",
   username: "followeruser",
   displayName: "Follower",
   profilePicture: null,
@@ -393,7 +393,7 @@ describe("loadFollowers", () => {
       },
     });
 
-    const result = await loadFollowers(100);
+    const result = await loadFollowers("100");
 
     expect(result).toEqual({
       status: "loaded",
@@ -405,7 +405,7 @@ describe("loadFollowers", () => {
   it("returns private when the list is hidden from the viewer", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: { followers: null } } });
 
-    const result = await loadFollowers(100);
+    const result = await loadFollowers("100");
 
     expect(result).toEqual({ status: "private" });
   });
@@ -413,15 +413,14 @@ describe("loadFollowers", () => {
   it("returns unavailable when the user is gone", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: null } });
 
-    const result = await loadFollowers(100);
+    const result = await loadFollowers("100");
 
     expect(result).toEqual({ status: "unavailable" });
   });
 
   it.each([
-    ["a user id that is not a positive whole number", 0, undefined],
-    ["a fractional user id", 1.5, undefined],
-    ["an empty cursor", 100, ""],
+    ["an empty user id", "", undefined],
+    ["an empty cursor", "100", ""],
   ])("returns an error without asking the server for %s", async (_, userId, after) => {
     const result = await loadFollowers(userId, after);
 
@@ -435,7 +434,7 @@ describe("loadFollowers", () => {
       errors: [{ message: "User not found", extensions: { classification: "NOT_FOUND" } }],
     });
 
-    const result = await loadFollowers(100);
+    const result = await loadFollowers("100");
 
     expect(result).toEqual({ status: "unavailable" });
   });
@@ -446,7 +445,7 @@ describe("loadFollowers", () => {
       errors: [{ message: "Unauthorized" }],
     });
 
-    const result = await loadFollowers(100);
+    const result = await loadFollowers("100");
 
     expect(result).toEqual({ status: "error" });
   });
@@ -454,7 +453,7 @@ describe("loadFollowers", () => {
   it("returns an error on a network error", async () => {
     mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 
-    const result = await loadFollowers(100);
+    const result = await loadFollowers("100");
 
     expect(result).toEqual({ status: "error" });
   });
@@ -462,14 +461,14 @@ describe("loadFollowers", () => {
   it("asks for the user by id, with the cursor when given, in a query the schema accepts", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: { followers: null } } });
 
-    await loadFollowers(100, "some-cursor");
+    await loadFollowers("100", "some-cursor");
 
     const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
     const userQuery = callArg.user as {
-      __args: { input: { id: number } };
+      __args: { input: { id: string } };
       followers: { __args: Record<string, unknown> };
     };
-    expect(userQuery.__args.input).toEqual({ id: 100 });
+    expect(userQuery.__args.input).toEqual({ id: "100" });
     expect(userQuery.followers.__args).toEqual({ first: 20, after: "some-cursor" });
     expect(validateOperation("query", callArg)).toEqual([]);
   });
@@ -477,7 +476,7 @@ describe("loadFollowers", () => {
   it("omits the cursor when not given", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: { followers: null } } });
 
-    await loadFollowers(100);
+    await loadFollowers("100");
 
     const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
     const userQuery = callArg.user as { followers: { __args: Record<string, unknown> } };
@@ -498,7 +497,7 @@ describe("loadFollowing", () => {
       },
     });
 
-    const result = await loadFollowing(200);
+    const result = await loadFollowing("200");
 
     expect(result).toEqual({
       status: "loaded",
@@ -510,7 +509,7 @@ describe("loadFollowing", () => {
   it("returns private when the list is hidden from the viewer", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: { following: null } } });
 
-    const result = await loadFollowing(200);
+    const result = await loadFollowing("200");
 
     expect(result).toEqual({ status: "private" });
   });
@@ -518,13 +517,13 @@ describe("loadFollowing", () => {
   it("returns unavailable when the user is gone", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: null } });
 
-    const result = await loadFollowing(200);
+    const result = await loadFollowing("200");
 
     expect(result).toEqual({ status: "unavailable" });
   });
 
-  it("returns an error without asking the server for an invalid user id", async () => {
-    const result = await loadFollowing(-1);
+  it("returns an error without asking the server for an empty user id", async () => {
+    const result = await loadFollowing("");
 
     expect(result).toEqual({ status: "error" });
     expect(mockAuthQuery).not.toHaveBeenCalled();
@@ -536,7 +535,7 @@ describe("loadFollowing", () => {
       errors: [{ message: "Forbidden" }],
     });
 
-    const result = await loadFollowing(200);
+    const result = await loadFollowing("200");
 
     expect(result).toEqual({ status: "error" });
   });
@@ -544,7 +543,7 @@ describe("loadFollowing", () => {
   it("returns an error on a network error", async () => {
     mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 
-    const result = await loadFollowing(200);
+    const result = await loadFollowing("200");
 
     expect(result).toEqual({ status: "error" });
   });
@@ -552,21 +551,21 @@ describe("loadFollowing", () => {
   it("asks for the user by id in a query the schema accepts", async () => {
     mockAuthQuery.mockResolvedValueOnce({ data: { user: { following: null } } });
 
-    await loadFollowing(200, "page-cursor");
+    await loadFollowing("200", "page-cursor");
 
     const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
     const userQuery = callArg.user as {
-      __args: { input: { id: number } };
+      __args: { input: { id: string } };
       following: { __args: Record<string, unknown> };
     };
-    expect(userQuery.__args.input).toEqual({ id: 200 });
+    expect(userQuery.__args.input).toEqual({ id: "200" });
     expect(userQuery.following.__args).toEqual({ first: 20, after: "page-cursor" });
     expect(validateOperation("query", callArg)).toEqual([]);
   });
 });
 
 describe("updateUser", () => {
-  const mockUser = { id: 1, displayName: "Alice", biography: "Hello" };
+  const mockUser = { id: "1", displayName: "Alice", biography: "Hello" };
 
   it("returns success with user data on success", async () => {
     mockMutateSuccess("updateUser", "UpdateUserResponse", {

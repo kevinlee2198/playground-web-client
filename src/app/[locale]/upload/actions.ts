@@ -144,7 +144,7 @@ export async function requestGameMediaUpload(
   filename: string,
   mimeType: string,
   size: number,
-  gameId: number,
+  gameId: string,
 ): Promise<RequestUploadResult> {
   return requestUpload(filename, mimeType, size, { gameMedia: { gameId } });
 }

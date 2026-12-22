@@ -25,7 +25,7 @@ interface ChatRoomListProps {
   isLoadingMore: boolean;
   onLoadMore: () => void;
   selectedRoomId: string | null;
-  currentUserId: number;
+  currentUserId: string;
   onSelectRoom: (roomId: string) => void;
   onNewChatClick: () => void;
   unreadRoomIds: Set<string>;

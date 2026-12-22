@@ -116,7 +116,7 @@ export async function saveFootballOffensiveStats(
 }
 
 export async function saveFootballOffensiveStatsBulk(
-  gameId: number,
+  gameId: string,
   offensiveStats: SaveFootballOffensiveStatsData[],
 ): Promise<FootballStatsActionResult> {
   try {
@@ -254,7 +254,7 @@ export async function saveFootballDefensiveStats(
 }
 
 export async function saveFootballDefensiveStatsBulk(
-  gameId: number,
+  gameId: string,
   defensiveStats: SaveFootballDefensiveStatsData[],
 ): Promise<FootballStatsActionResult> {
   try {
@@ -394,7 +394,7 @@ export async function saveFootballSpecialTeamsStats(
 }
 
 export async function saveFootballSpecialTeamsStatsBulk(
-  gameId: number,
+  gameId: string,
   specialTeamsStats: SaveFootballSpecialTeamsStatsData[],
 ): Promise<FootballStatsActionResult> {
   try {

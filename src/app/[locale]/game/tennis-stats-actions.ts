@@ -104,7 +104,7 @@ export async function saveTennisStats(
 }
 
 export async function saveTennisStatsBulk(
-  gameId: number,
+  gameId: string,
   stats: SaveTennisStatsData[],
 ): Promise<TennisStatsActionResult> {
   try {

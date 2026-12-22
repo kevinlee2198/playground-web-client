@@ -246,7 +246,7 @@ describe("requestGameMediaUpload", () => {
       resourceId: "res-game-1",
     });
 
-    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, 42);
+    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, "42");
 
     expect(result).toEqual({
       success: true,
@@ -262,7 +262,7 @@ describe("requestGameMediaUpload", () => {
       resourceId: "res-game-2",
     });
 
-    await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, 99);
+    await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, "99");
 
     const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
     const input = (
@@ -271,14 +271,14 @@ describe("requestGameMediaUpload", () => {
     expect((input.context as Record<string, unknown>)).toHaveProperty("gameMedia");
     expect(
       ((input.context as Record<string, unknown>).gameMedia as Record<string, unknown>)
-    ).toHaveProperty("gameId", 99);
+    ).toHaveProperty("gameId", "99");
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Forbidden");
 
-    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, 42);
+    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, "42");
 
     expect(result).toEqual({
       success: false,
@@ -294,7 +294,7 @@ describe("requestGameMediaUpload", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("requestUpload", "UnsupportedFileTypeError", "File type not allowed");
 
-    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, 42);
+    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, "42");
 
     expect(result).toEqual({
       success: false,
@@ -310,7 +310,7 @@ describe("requestGameMediaUpload", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, 42);
+    const result = await requestGameMediaUpload("photo.jpg", "image/jpeg", 4096, "42");
 
     expect(result).toEqual({
       success: false,
@@ -481,7 +481,7 @@ describe("confirmUpload", () => {
 describe("confirmGameMediaUpload", () => {
   const mockGameMedia = {
     id: "gm-1",
-    game: { id: 42 },
+    game: { id: "42" },
     resource: {
       __typename: "ImageResource",
       id: "res-gm-1",
@@ -495,7 +495,7 @@ describe("confirmGameMediaUpload", () => {
       thumbnailUrl: "https://storage.example.com/game-thumb.jpg",
     },
     createdDate: "2025-01-01",
-    uploader: { id: 1 },
+    uploader: { id: "1" },
   };
 
   it("returns success with gameMedia on confirmation", async () => {

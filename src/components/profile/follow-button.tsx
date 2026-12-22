@@ -18,7 +18,7 @@ type FollowButtonState =
   | { type: "following" };
 
 interface FollowButtonProps {
-  userId: number;
+  userId: string;
   displayName: string;
   initialViewerFollowsUser: boolean;
   initialViewerSentFollowRequest?: { id: string } | null;

@@ -10,7 +10,7 @@ import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 export interface BlockedUserEntry {
-  userId: number;
+  userId: string;
   displayName: string;
   username: string;
 }

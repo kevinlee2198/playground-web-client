@@ -199,7 +199,7 @@ The instructions below use `{Category}` as a placeholder. For single-category sp
 Follow existing patterns in `src/lib/types/stats/`. For each stat category, create 3 interfaces:
 - [ ] `*Node extends StatsNode` — response type, stat fields `number | null`
 - [ ] `Save*Input extends SaveStatsInput` — single-save, stat fields `number | null` optional
-- [ ] `Save*Data` — bulk-save data with `userId: number`, stat fields `number | null` optional
+- [ ] `Save*Data` — bulk-save data with `userId: string`, stat fields `number | null` optional
 
 ### 13b. Server Actions — `src/app/[locale]/game/{sport}-stats-actions.ts`
 

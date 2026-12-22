@@ -37,7 +37,7 @@ describe("loadFeedGames", () => {
         {
           cursor: "c1",
           node: {
-            id: 1,
+            id: "1",
             startDate: "2025-01-01",
             endDate: null,
             sportType: "BASKETBALL",

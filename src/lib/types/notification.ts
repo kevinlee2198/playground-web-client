@@ -7,13 +7,13 @@ interface BaseNotification {
 }
 
 export interface NotificationUser {
-  id: number;
+  id: string;
   username: string;
   displayName: string;
 }
 
 export interface NotificationGame {
-  id: number;
+  id: string;
   sportType: SportType;
 }
 

@@ -80,7 +80,7 @@ describe("useGameSubscription", () => {
 
   it("does not subscribe when disabled", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: false, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: false, onEvent: vi.fn() }),
     );
     expect(getGraphQLWsClient).not.toHaveBeenCalled();
     expect(mockSubscribe).not.toHaveBeenCalled();
@@ -88,7 +88,7 @@ describe("useGameSubscription", () => {
 
   it("subscribes when enabled", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     expect(getGraphQLWsClient).toHaveBeenCalled();
     expect(mockSubscribe).toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe("useGameSubscription", () => {
 
   it("unsubscribes on unmount", () => {
     const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     unmount();
     expect(mockUnsubscribe).toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe("useGameSubscription", () => {
 
   it("passes a query payload containing the gameId", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 42, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "42", enabled: true, onEvent: vi.fn() }),
     );
     const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
     expect(typeof payload.query).toBe("string");
@@ -113,7 +113,7 @@ describe("useGameSubscription", () => {
 
   it("subscribes with the full viewerCan selection and the new event arms", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
     expect(validateDocument(payload.query)).toEqual([]);
@@ -128,7 +128,7 @@ describe("useGameSubscription", () => {
 
   it("selects scoreRecorded and shareToken on the event's game", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
     expect(payload.query).toContain("scoreRecorded");
@@ -138,7 +138,7 @@ describe("useGameSubscription", () => {
 
   it("selects every roster and the stats row's user through ... on User", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
     const rosters = payload.query.split("roster { ").slice(1);
@@ -156,7 +156,7 @@ describe("useGameSubscription", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     const mockEvent = {
       __typename: "GameStartedEvent",
@@ -174,7 +174,7 @@ describe("useGameSubscription", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     capturedState.sink?.next({
       data: { gameEvents: { occurredAt: "2024-01-01T00:00:00Z" } },
@@ -187,7 +187,7 @@ describe("useGameSubscription", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     capturedState.sink?.next({ data: { gameEvents: null } });
     act(() => vi.advanceTimersByTime(300));
@@ -198,7 +198,7 @@ describe("useGameSubscription", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     const firstEvent = { __typename: "GameStartedEvent", occurredAt: "t1", game: {} };
     const secondEvent = { __typename: "GameEndedEvent", occurredAt: "t2", game: {} };
@@ -213,7 +213,7 @@ describe("useGameSubscription", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();
     const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     capturedState.sink?.next({
       data: { gameEvents: { __typename: "GameStartedEvent", occurredAt: "t1", game: {} } },
@@ -225,7 +225,7 @@ describe("useGameSubscription", () => {
 
   it("registers connected and closed event listeners", () => {
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     expect(capturedState.connectedHandler).toBeDefined();
     expect(capturedState.closedHandler).toBeDefined();
@@ -233,7 +233,7 @@ describe("useGameSubscription", () => {
 
   it("cleans up connection listeners on unmount", () => {
     const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     unmount();
     expect(mockOnCleanup).toHaveBeenCalledTimes(2);
@@ -242,7 +242,7 @@ describe("useGameSubscription", () => {
   it("calls onReconnect on subsequent connections, not the first", () => {
     const onReconnect = vi.fn();
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn(), onReconnect }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn(), onReconnect }),
     );
     act(() => capturedState.connectedHandler?.());
     expect(onReconnect).not.toHaveBeenCalled();
@@ -255,7 +255,7 @@ describe("useGameSubscription", () => {
     const onConnectionLost = vi.fn();
     renderHook(() =>
       useGameSubscription({
-        gameId: 1,
+        gameId: "1",
         enabled: true,
         onEvent: vi.fn(),
         onConnectionLost,
@@ -270,7 +270,7 @@ describe("useGameSubscription", () => {
     const onConnectionLost = vi.fn();
     renderHook(() =>
       useGameSubscription({
-        gameId: 1,
+        gameId: "1",
         enabled: true,
         onEvent: vi.fn(),
         onConnectionLost,
@@ -288,7 +288,7 @@ describe("useGameSubscription", () => {
     const onConnectionLost = vi.fn();
     renderHook(() =>
       useGameSubscription({
-        gameId: 1,
+        gameId: "1",
         enabled: true,
         onEvent: vi.fn(),
         onConnectionLost,
@@ -306,7 +306,7 @@ describe("useGameSubscription", () => {
     const onConnectionLost = vi.fn();
     renderHook(() =>
       useGameSubscription({
-        gameId: 1,
+        gameId: "1",
         enabled: true,
         onEvent: vi.fn(),
         onConnectionLost,
@@ -320,7 +320,7 @@ describe("useGameSubscription", () => {
     const onConnectionLost = vi.fn();
     const { unmount } = renderHook(() =>
       useGameSubscription({
-        gameId: 1,
+        gameId: "1",
         enabled: true,
         onEvent: vi.fn(),
         onConnectionLost,
@@ -336,7 +336,7 @@ describe("useGameSubscription", () => {
     vi.useFakeTimers();
     const onEvent = vi.fn();
     renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -356,7 +356,7 @@ describe("useGameSubscription", () => {
   it("removes visibilitychange listener on unmount", () => {
     const removeSpy = vi.spyOn(document, "removeEventListener");
     const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: 1, enabled: true, onEvent: vi.fn() }),
+      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
     );
     unmount();
     expect(removeSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
@@ -365,7 +365,7 @@ describe("useGameSubscription", () => {
   it("does not subscribe when transitioning from enabled to disabled", () => {
     const { rerender } = renderHook(
       ({ enabled }: { enabled: boolean }) =>
-        useGameSubscription({ gameId: 1, enabled, onEvent: vi.fn() }),
+        useGameSubscription({ gameId: "1", enabled, onEvent: vi.fn() }),
       { initialProps: { enabled: true } },
     );
     expect(mockSubscribe).toHaveBeenCalledTimes(1);

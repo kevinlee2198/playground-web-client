@@ -41,7 +41,7 @@ export interface MessageListHandle {
 interface MessageListProps {
   ref?: React.Ref<MessageListHandle>;
   messages: Edge<ChatMessageNode>[];
-  currentUserId: number;
+  currentUserId: string;
   currentUserRole: ChatRoomRole | null;
   deletedMessageIds: ReadonlySet<string>;
   onReply: (message: UserChatMessageNode) => void;

@@ -55,7 +55,7 @@ async function sendRejectedPhoto(rejection: {
   renderWithMessages(
     <ConversationView
       roomId="1"
-      currentUser={{ id: 7, firstName: null, lastName: null, displayName: "Ada" }}
+      currentUser={{ id: "7", firstName: null, lastName: null, displayName: "Ada" }}
       onBack={vi.fn()}
       onLastMessageUpdate={vi.fn()}
       subscribeToEvents={() => () => {}}

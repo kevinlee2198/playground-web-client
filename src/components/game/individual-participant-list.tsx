@@ -24,8 +24,8 @@ import { toast } from "@/components/ui/toast";
 
 interface IndividualParticipantListProps {
   participants: GameParticipantDetail[];
-  gameId: number;
-  currentUserId: number;
+  gameId: string;
+  currentUserId: string;
   atParticipantLimit: boolean;
   canJoin: boolean;
   canLeave: boolean;
@@ -76,7 +76,7 @@ export function IndividualParticipantList({
     });
   }
 
-  function handleRemoveParticipant(participantId: number): void {
+  function handleRemoveParticipant(participantId: string): void {
     startTransition(async () => {
       const result = await removeIndividualParticipant({
         id: participantId,

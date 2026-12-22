@@ -63,7 +63,7 @@ const RETURNS_FIELDS = [
 ] as const satisfies readonly StatField[];
 
 interface FootballSpecialTeamsStatsFormProps {
-  gameId: number;
+  gameId: string;
   initialData: FootballSpecialTeamsStatsNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -81,8 +81,8 @@ function buildDefaultValues(
 
 function buildInput(
   value: Record<StatField, number | undefined>,
-  userId: number,
-  gameId: number,
+  userId: string,
+  gameId: string,
 ): SaveFootballSpecialTeamsStatsInput {
   const input: SaveFootballSpecialTeamsStatsInput = { userId, gameId };
   for (const field of STAT_FIELDS) {

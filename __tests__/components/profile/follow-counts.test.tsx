@@ -66,7 +66,7 @@ function section(props: {
 }) {
   return withIntl(
     <ProfileInteractiveSection
-      userId={7}
+      userId="7"
       displayName="Ada"
       initialFollowerCount={3}
       initialFollowingCount={5}
@@ -84,7 +84,7 @@ describe("FollowCounts", () => {
     render(
       withIntl(
         <FollowCounts
-          userId={7}
+          userId="7"
           followerCount={3}
           followingCount={5}
           isOwnProfile={false}
@@ -101,7 +101,7 @@ describe("FollowCounts", () => {
     render(
       withIntl(
         <FollowCounts
-          userId={7}
+          userId="7"
           followerCount={3}
           followingCount={5}
           isOwnProfile={false}
@@ -156,7 +156,7 @@ describe("ProfileHeader counts", () => {
     return withIntl(
       await ProfileHeader({
         user: {
-          id: 7,
+          id: "7",
           username: "ada",
           firstName: null,
           lastName: null,

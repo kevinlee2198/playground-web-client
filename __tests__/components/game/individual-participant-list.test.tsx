@@ -39,10 +39,10 @@ import type { GameParticipantDetail } from "@/lib/types/game";
 
 const otherParticipant = {
   __typename: "IndividualParticipant",
-  id: 11,
+  id: "11",
   participant: {
     __typename: "User",
-    id: 2,
+    id: "2",
     username: "bob",
     displayName: "Bob",
     avatarUrl: null,
@@ -51,30 +51,30 @@ const otherParticipant = {
 
 const mine = {
   ...otherParticipant,
-  id: 12,
+  id: "12",
   participant: {
     ...(otherParticipant as never as { participant: object }).participant,
-    id: 1,
+    id: "1",
   },
 } as unknown as GameParticipantDetail;
 
 const formerPlayerSide: GameParticipantDetail = {
   __typename: "IndividualParticipant",
-  id: 13,
+  id: "13",
   participant: null,
   metadata: null,
 };
 
 const hiddenSide: GameParticipantDetail = {
   __typename: "IndividualParticipant",
-  id: 14,
+  id: "14",
   participant: { __typename: "HiddenUser" },
   metadata: null,
 };
 
 const guestSide: GameParticipantDetail = {
   __typename: "IndividualParticipant",
-  id: 16,
+  id: "16",
   participant: { __typename: "GuestParticipant", id: "guest-1", displayName: "Gus" },
   metadata: null,
 };
@@ -84,8 +84,8 @@ type Props = Parameters<typeof IndividualParticipantList>[0];
 function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
     participants: [otherParticipant],
-    gameId: 1,
-    currentUserId: 1,
+    gameId: "1",
+    currentUserId: "1",
     atParticipantLimit: false,
     canJoin: false,
     canLeave: false,
@@ -102,8 +102,8 @@ describe("IndividualParticipantList", () => {
     rerender(
       <IndividualParticipantList
         participants={[otherParticipant]}
-        gameId={1}
-        currentUserId={1}
+        gameId="1"
+        currentUserId="1"
         atParticipantLimit={false}
         canJoin={false}
         canLeave={false}
@@ -134,8 +134,8 @@ describe("IndividualParticipantList", () => {
   it("hides Join when the cancelled-game flags arrive", () => {
     const base = {
       participants: [otherParticipant],
-      gameId: 1,
-      currentUserId: 1,
+      gameId: "1",
+      currentUserId: "1",
       atParticipantLimit: false,
       canLeave: false,
       canManageParticipants: false,
@@ -203,7 +203,7 @@ describe("IndividualParticipantList", () => {
     });
     fireEvent.click(screen.getByLabelText("Remove member Hidden player"));
     await waitFor(() =>
-      expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: 14 }),
+      expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: "14" }),
     );
   });
 
@@ -219,7 +219,7 @@ describe("IndividualParticipantList", () => {
 
   it("tells two hidden sides' remove buttons apart by position and removes the one chosen", async () => {
     renderList({
-      participants: [guestSide, hiddenSide, { ...hiddenSide, id: 15 }],
+      participants: [guestSide, hiddenSide, { ...hiddenSide, id: "15" }],
       canManageParticipants: true,
     });
 
@@ -228,6 +228,6 @@ describe("IndividualParticipantList", () => {
     ).toEqual(["Remove member Hidden player (1 of 2)", "Remove member Hidden player (2 of 2)"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove member Hidden player (2 of 2)" }));
-    await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: 15 }));
+    await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: "15" }));
   });
 });

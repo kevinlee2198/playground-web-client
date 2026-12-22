@@ -15,7 +15,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 interface FollowUserState {
-  id: number;
+  id: string;
   viewerFollowsUser: boolean;
   userFollowsViewer: boolean;
   viewerSentFollowRequest: { id: string } | null;
@@ -28,7 +28,7 @@ export type FollowUserResult =
   | { success: true; type: "requested"; requestId: string }
   | { success: false; errorType: string; message: string };
 
-export async function followUser(userId: number): Promise<FollowUserResult> {
+export async function followUser(userId: string): Promise<FollowUserResult> {
   try {
     const response = await authMutate({
       followUser: {
@@ -77,7 +77,7 @@ export async function followUser(userId: number): Promise<FollowUserResult> {
   }
 }
 
-export async function unfollowUser(userId: number) {
+export async function unfollowUser(userId: string) {
   try {
     const response = await authMutate({
       unfollowUser: {
@@ -107,7 +107,7 @@ export async function unfollowUser(userId: number) {
   }
 }
 
-export async function removeFollower(userId: number) {
+export async function removeFollower(userId: string) {
   try {
     const response = await authMutate({
       removeFollower: {
@@ -136,7 +136,7 @@ export async function removeFollower(userId: number) {
   }
 }
 
-export async function blockUser(userId: number) {
+export async function blockUser(userId: string) {
   try {
     const response = await authMutate({
       blockUser: {
@@ -165,7 +165,7 @@ export async function blockUser(userId: number) {
   }
 }
 
-export async function unblockUser(userId: number) {
+export async function unblockUser(userId: string) {
   try {
     const response = await authMutate({
       unblockUser: {
@@ -202,12 +202,12 @@ interface FollowConnectionResponse<Side extends string> {
 const FOLLOW_LIST_PAGE_SIZE = 20;
 
 const followListPageSchema = z.object({
-  userId: z.number().int().positive(),
+  userId: z.string().min(1),
   after: z.string().min(1).optional(),
 });
 
 async function loadFollowList<Side extends "follower" | "following">(
-  userId: number,
+  userId: string,
   field: "followers" | "following",
   side: Side,
   after?: string,
@@ -263,14 +263,14 @@ async function loadFollowList<Side extends "follower" | "following">(
 }
 
 export async function loadFollowers(
-  userId: number,
+  userId: string,
   after?: string,
 ): Promise<FollowListResult> {
   return loadFollowList(userId, "followers", "follower", after);
 }
 
 export async function loadFollowing(
-  userId: number,
+  userId: string,
   after?: string,
 ): Promise<FollowListResult> {
   return loadFollowList(userId, "following", "following", after);
@@ -278,7 +278,7 @@ export async function loadFollowing(
 
 interface UpdateUserResult {
   success: boolean;
-  user?: { id: number; displayName: string; biography: string | null };
+  user?: { id: string; displayName: string; biography: string | null };
   errorType?: string;
   message?: string;
 }

@@ -78,7 +78,7 @@ describe("fetchNotifications", () => {
         id: "n1",
         isRead: false,
         createdDate: "2025-01-01",
-        follower: { id: 1, username: "alice", displayName: "Alice" },
+        follower: { id: "1", username: "alice", displayName: "Alice" },
       },
     },
     {
@@ -89,7 +89,7 @@ describe("fetchNotifications", () => {
         isRead: false,
         createdDate: "2025-01-02",
         game: {
-          id: 3,
+          id: "3",
           sportType: "TENNIS",
           startDate: "2025-01-02T15:00:00Z",
           startDay: null,
@@ -224,14 +224,14 @@ describe("markNotificationsAsRead", () => {
       id: "n1",
       isRead: true,
       createdDate: "2025-01-01",
-      follower: { id: 1, username: "alice", displayName: "Alice" },
+      follower: { id: "1", username: "alice", displayName: "Alice" },
     },
     {
       __typename: "GameStartedNotification",
       id: "n2",
       isRead: true,
       createdDate: "2025-01-02",
-      game: { id: 1, sportType: "BASKETBALL" },
+      game: { id: "1", sportType: "BASKETBALL" },
     },
     {
       __typename: "AddedToGameNotification",
@@ -239,7 +239,7 @@ describe("markNotificationsAsRead", () => {
       isRead: true,
       createdDate: "2025-01-03",
       game: null,
-      addedBy: { id: 2, username: "bob", displayName: "Bob" },
+      addedBy: { id: "2", username: "bob", displayName: "Bob" },
     },
   ];
 

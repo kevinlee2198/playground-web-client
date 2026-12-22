@@ -19,7 +19,7 @@ const t = createTranslator({
 });
 
 const user: ChatUser = {
-  id: 1,
+  id: "1",
   firstName: null,
   lastName: null,
   displayName: "User 1",

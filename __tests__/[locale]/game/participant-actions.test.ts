@@ -64,7 +64,7 @@ describe("addTeamParticipant", () => {
     mockMutateSuccess("addGameParticipant", "AddGameParticipantResponse", {
       participant: {
         __typename: "TeamInstance",
-        id: 42,
+        id: "42",
         name: "Team A",
         description: null,
         roster: [],
@@ -72,9 +72,9 @@ describe("addTeamParticipant", () => {
       },
     });
 
-    const result = await addTeamParticipant({ gameId: 1, name: "Team A" });
+    const result = await addTeamParticipant({ gameId: "1", name: "Team A" });
 
-    expect(result).toEqual({ success: true, participantId: 42 });
+    expect(result).toEqual({ success: true, participantId: "42" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
@@ -82,7 +82,7 @@ describe("addTeamParticipant", () => {
     mockMutateSuccess("addGameParticipant", "AddGameParticipantResponse", {
       participant: {
         __typename: "TeamInstance",
-        id: 7,
+        id: "7",
         name: "Team B",
         description: "A great team",
         roster: [],
@@ -91,22 +91,22 @@ describe("addTeamParticipant", () => {
     });
 
     await addTeamParticipant({
-      gameId: 1,
+      gameId: "1",
       name: "Team B",
       description: "A great team",
-      userIds: [10, 11],
+      userIds: ["10", "11"],
     });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const teamInput = callArg.addGameParticipant.__args.input.teamInstance;
     expect(teamInput.description).toBe("A great team");
-    expect(teamInput.userIds).toEqual([10, 11]);
+    expect(teamInput.userIds).toEqual(["10", "11"]);
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("addGameParticipant", "GameNotFoundError", "Game not found");
 
-    const result = await addTeamParticipant({ gameId: 99, name: "Team X" });
+    const result = await addTeamParticipant({ gameId: "99", name: "Team X" });
 
     expect(result).toEqual(mutationErrorShape("GameNotFoundError", "Game not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -115,7 +115,7 @@ describe("addTeamParticipant", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const result = await addTeamParticipant({ gameId: 1, name: "Team A" });
+    const result = await addTeamParticipant({ gameId: "1", name: "Team A" });
 
     expect(result).toEqual({
       success: false,
@@ -127,7 +127,7 @@ describe("addTeamParticipant", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await addTeamParticipant({ gameId: 1, name: "Team A" });
+    const result = await addTeamParticipant({ gameId: "1", name: "Team A" });
 
     expect(result).toEqual({
       success: false,
@@ -142,22 +142,22 @@ describe("addIndividualParticipant", () => {
     mockMutateSuccess("addGameParticipant", "AddGameParticipantResponse", {
       participant: {
         __typename: "IndividualParticipant",
-        id: 55,
-        participant: { __typename: "User", id: 10, displayName: "Alice" },
+        id: "55",
+        participant: { __typename: "User", id: "10", displayName: "Alice" },
         metadata: null,
       },
     });
 
-    const result = await addIndividualParticipant({ gameId: 1, userId: 10 });
+    const result = await addIndividualParticipant({ gameId: "1", userId: "10" });
 
-    expect(result).toEqual({ success: true, participantId: 55 });
+    expect(result).toEqual({ success: true, participantId: "55" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("addGameParticipant", "UserAlreadyParticipatingError", "User is already participating");
 
-    const result = await addIndividualParticipant({ gameId: 1, userId: 10 });
+    const result = await addIndividualParticipant({ gameId: "1", userId: "10" });
 
     expect(result).toEqual(mutationErrorShape("UserAlreadyParticipatingError", "User is already participating"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -166,7 +166,7 @@ describe("addIndividualParticipant", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const result = await addIndividualParticipant({ gameId: 1, userId: 10 });
+    const result = await addIndividualParticipant({ gameId: "1", userId: "10" });
 
     expect(result).toEqual({
       success: false,
@@ -178,7 +178,7 @@ describe("addIndividualParticipant", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await addIndividualParticipant({ gameId: 1, userId: 10 });
+    const result = await addIndividualParticipant({ gameId: "1", userId: "10" });
 
     expect(result).toEqual({
       success: false,
@@ -193,7 +193,7 @@ describe("updateTeamParticipant", () => {
     mockMutateSuccess("updateGameParticipant", "UpdateGameParticipantResponse", {
       participant: {
         __typename: "TeamInstance",
-        id: 42,
+        id: "42",
         name: "Updated Team",
         description: null,
         roster: [],
@@ -202,11 +202,11 @@ describe("updateTeamParticipant", () => {
     });
 
     const result = await updateTeamParticipant({
-      teamInstanceId: 42,
+      teamInstanceId: "42",
       name: "Updated Team",
     });
 
-    expect(result).toEqual({ success: true, participantId: 42 });
+    expect(result).toEqual({ success: true, participantId: "42" });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
@@ -214,7 +214,7 @@ describe("updateTeamParticipant", () => {
     mockMutateSuccess("updateGameParticipant", "UpdateGameParticipantResponse", {
       participant: {
         __typename: "TeamInstance",
-        id: 7,
+        id: "7",
         name: "Team",
         description: null,
         roster: [],
@@ -222,18 +222,18 @@ describe("updateTeamParticipant", () => {
       },
     });
 
-    await updateTeamParticipant({ teamInstanceId: 7 });
+    await updateTeamParticipant({ teamInstanceId: "7" });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const teamInput = callArg.updateGameParticipant.__args.input.teamInstance;
-    expect(teamInput.id).toBe(7);
+    expect(teamInput.id).toBe("7");
   });
 
   it("includes optional fields when provided", async () => {
     mockMutateSuccess("updateGameParticipant", "UpdateGameParticipantResponse", {
       participant: {
         __typename: "TeamInstance",
-        id: 7,
+        id: "7",
         name: "Team",
         description: "New desc",
         roster: [],
@@ -242,23 +242,23 @@ describe("updateTeamParticipant", () => {
     });
 
     await updateTeamParticipant({
-      teamInstanceId: 7,
+      teamInstanceId: "7",
       name: "Team",
       description: "New desc",
-      userIds: [1, 2],
+      userIds: ["1", "2"],
     });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const teamInput = callArg.updateGameParticipant.__args.input.teamInstance;
     expect(teamInput.name).toBe("Team");
     expect(teamInput.description).toBe("New desc");
-    expect(teamInput.userIds).toEqual([1, 2]);
+    expect(teamInput.userIds).toEqual(["1", "2"]);
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("updateGameParticipant", "TeamInstanceNotFoundError", "Team instance not found");
 
-    const result = await updateTeamParticipant({ teamInstanceId: 99 });
+    const result = await updateTeamParticipant({ teamInstanceId: "99" });
 
     expect(result).toEqual(mutationErrorShape("TeamInstanceNotFoundError", "Team instance not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -267,7 +267,7 @@ describe("updateTeamParticipant", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Forbidden");
 
-    const result = await updateTeamParticipant({ teamInstanceId: 42 });
+    const result = await updateTeamParticipant({ teamInstanceId: "42" });
 
     expect(result).toEqual({
       success: false,
@@ -279,7 +279,7 @@ describe("updateTeamParticipant", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await updateTeamParticipant({ teamInstanceId: 42 });
+    const result = await updateTeamParticipant({ teamInstanceId: "42" });
 
     expect(result).toEqual({
       success: false,
@@ -293,13 +293,13 @@ describe("joinTeam", () => {
   it("returns success when mutation succeeds", async () => {
     mockMutateSuccess("addUserToTeamInstance", "AddUserToTeamInstanceResponse", {
       teamInstance: {
-        id: 42,
+        id: "42",
         name: "Team A",
-        roster: [{ id: 10, displayName: "Alice" }],
+        roster: [{ id: "10", displayName: "Alice" }],
       },
     });
 
-    const result = await joinTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await joinTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual({ success: true });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
@@ -307,21 +307,21 @@ describe("joinTeam", () => {
 
   it("passes teamInstanceId and userId in mutation input", async () => {
     mockMutateSuccess("addUserToTeamInstance", "AddUserToTeamInstanceResponse", {
-      teamInstance: { id: 42, name: "Team A", roster: [] },
+      teamInstance: { id: "42", name: "Team A", roster: [] },
     });
 
-    await joinTeam({ teamInstanceId: 42, userId: 10 });
+    await joinTeam({ teamInstanceId: "42", userId: "10" });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const input = callArg.addUserToTeamInstance.__args.input;
-    expect(input.teamInstanceId).toBe(42);
-    expect(input.userId).toBe(10);
+    expect(input.teamInstanceId).toBe("42");
+    expect(input.userId).toBe("10");
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("addUserToTeamInstance", "UserAlreadyOnTeamError", "User is already on this team");
 
-    const result = await joinTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await joinTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual(mutationErrorShape("UserAlreadyOnTeamError", "User is already on this team"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -330,7 +330,7 @@ describe("joinTeam", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const result = await joinTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await joinTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual({
       success: false,
@@ -342,7 +342,7 @@ describe("joinTeam", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await joinTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await joinTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual({
       success: false,
@@ -355,10 +355,10 @@ describe("joinTeam", () => {
 describe("leaveTeam", () => {
   it("returns success when mutation succeeds", async () => {
     mockMutateSuccess("removeUserFromTeamInstance", "RemoveUserFromTeamInstanceResponse", {
-      teamInstance: { id: 42, name: "Team A", roster: [] },
+      teamInstance: { id: "42", name: "Team A", roster: [] },
     });
 
-    const result = await leaveTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await leaveTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual({ success: true });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
@@ -366,21 +366,21 @@ describe("leaveTeam", () => {
 
   it("passes teamInstanceId and userId in mutation input", async () => {
     mockMutateSuccess("removeUserFromTeamInstance", "RemoveUserFromTeamInstanceResponse", {
-      teamInstance: { id: 42, name: "Team A", roster: [] },
+      teamInstance: { id: "42", name: "Team A", roster: [] },
     });
 
-    await leaveTeam({ teamInstanceId: 42, userId: 10 });
+    await leaveTeam({ teamInstanceId: "42", userId: "10" });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const input = callArg.removeUserFromTeamInstance.__args.input;
-    expect(input.teamInstanceId).toBe(42);
-    expect(input.userId).toBe(10);
+    expect(input.teamInstanceId).toBe("42");
+    expect(input.userId).toBe("10");
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("removeUserFromTeamInstance", "UserNotOnTeamError", "User is not on this team");
 
-    const result = await leaveTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await leaveTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual(mutationErrorShape("UserNotOnTeamError", "User is not on this team"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -389,7 +389,7 @@ describe("leaveTeam", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const result = await leaveTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await leaveTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual({
       success: false,
@@ -401,7 +401,7 @@ describe("leaveTeam", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await leaveTeam({ teamInstanceId: 42, userId: 10 });
+    const result = await leaveTeam({ teamInstanceId: "42", userId: "10" });
 
     expect(result).toEqual({
       success: false,
@@ -413,28 +413,28 @@ describe("leaveTeam", () => {
 
 describe("removeTeamParticipant", () => {
   it("returns success when mutation succeeds", async () => {
-    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: 42 });
+    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: "42" });
 
-    const result = await removeTeamParticipant({ teamInstanceId: 42 });
+    const result = await removeTeamParticipant({ teamInstanceId: "42" });
 
     expect(result).toEqual({ success: true });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("passes teamInstanceId as id in mutation input", async () => {
-    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: 42 });
+    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: "42" });
 
-    await removeTeamParticipant({ teamInstanceId: 42 });
+    await removeTeamParticipant({ teamInstanceId: "42" });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const input = callArg.removeGameParticipant.__args.input;
-    expect(input.teamInstance.id).toBe(42);
+    expect(input.teamInstance.id).toBe("42");
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("removeGameParticipant", "TeamInstanceNotFoundError", "Team instance not found");
 
-    const result = await removeTeamParticipant({ teamInstanceId: 99 });
+    const result = await removeTeamParticipant({ teamInstanceId: "99" });
 
     expect(result).toEqual(mutationErrorShape("TeamInstanceNotFoundError", "Team instance not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -443,7 +443,7 @@ describe("removeTeamParticipant", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Forbidden");
 
-    const result = await removeTeamParticipant({ teamInstanceId: 42 });
+    const result = await removeTeamParticipant({ teamInstanceId: "42" });
 
     expect(result).toEqual({
       success: false,
@@ -455,7 +455,7 @@ describe("removeTeamParticipant", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await removeTeamParticipant({ teamInstanceId: 42 });
+    const result = await removeTeamParticipant({ teamInstanceId: "42" });
 
     expect(result).toEqual({
       success: false,
@@ -467,28 +467,28 @@ describe("removeTeamParticipant", () => {
 
 describe("removeIndividualParticipant", () => {
   it("returns success when mutation succeeds", async () => {
-    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: 55 });
+    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: "55" });
 
-    const result = await removeIndividualParticipant({ id: 55 });
+    const result = await removeIndividualParticipant({ id: "55" });
 
     expect(result).toEqual({ success: true });
     expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
   });
 
   it("passes id in individual input", async () => {
-    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: 55 });
+    mockMutateSuccess("removeGameParticipant", "RemoveGameParticipantResponse", { id: "55" });
 
-    await removeIndividualParticipant({ id: 55 });
+    await removeIndividualParticipant({ id: "55" });
 
     const callArg = mockAuthMutate.mock.calls[0][0];
     const input = callArg.removeGameParticipant.__args.input;
-    expect(input.individual.id).toBe(55);
+    expect(input.individual.id).toBe("55");
   });
 
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("removeGameParticipant", "ParticipantNotFoundError", "Participant not found");
 
-    const result = await removeIndividualParticipant({ id: 99 });
+    const result = await removeIndividualParticipant({ id: "99" });
 
     expect(result).toEqual(mutationErrorShape("ParticipantNotFoundError", "Participant not found"));
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -497,7 +497,7 @@ describe("removeIndividualParticipant", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Forbidden");
 
-    const result = await removeIndividualParticipant({ id: 55 });
+    const result = await removeIndividualParticipant({ id: "55" });
 
     expect(result).toEqual({
       success: false,
@@ -509,7 +509,7 @@ describe("removeIndividualParticipant", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await removeIndividualParticipant({ id: 55 });
+    const result = await removeIndividualParticipant({ id: "55" });
 
     expect(result).toEqual({
       success: false,
@@ -524,8 +524,8 @@ describe("updateParticipantScores", () => {
     mockMutateSuccess("updateGameParticipants", "UpdateGameParticipantsResponse", { participants: [] });
 
     await updateParticipantScores([
-      { id: 1, isTeam: true, metadata: { basketball: { score: 10 } } },
-      { id: 2, isTeam: true, metadata: { basketball: { score: 20 } } },
+      { id: "1", isTeam: true, metadata: { basketball: { score: 10 } } },
+      { id: "2", isTeam: true, metadata: { basketball: { score: 20 } } },
     ]);
 
     const callArg = mockAuthMutate.mock.calls[0][0];
@@ -533,8 +533,8 @@ describe("updateParticipantScores", () => {
     expect(input.teamInstances).toBeDefined();
     expect(input.individuals).toBeUndefined();
     expect(input.teamInstances.teamInstances).toEqual([
-      { id: 1, metadata: { basketball: { score: 10 } } },
-      { id: 2, metadata: { basketball: { score: 20 } } },
+      { id: "1", metadata: { basketball: { score: 10 } } },
+      { id: "2", metadata: { basketball: { score: 20 } } },
     ]);
   });
 
@@ -543,7 +543,7 @@ describe("updateParticipantScores", () => {
 
     await updateParticipantScores([
       {
-        id: 10,
+        id: "10",
         isTeam: false,
         metadata: { tennis: { setsWon: 2, sets: [{ gamesWon: 6, tiebreakPoints: null }] } },
       },
@@ -555,7 +555,7 @@ describe("updateParticipantScores", () => {
     expect(input.teamInstances).toBeUndefined();
     expect(input.individuals.individuals).toEqual([
       {
-        id: 10,
+        id: "10",
         metadata: {
           tennis: {
             setsWon: 2,
@@ -581,7 +581,7 @@ describe("updateParticipantScores", () => {
     mockMutateSuccess("updateGameParticipants", "UpdateGameParticipantsResponse", { participants: [] });
 
     const result = await updateParticipantScores([
-      { id: 1, isTeam: true, metadata: { basketball: { score: 5 } } },
+      { id: "1", isTeam: true, metadata: { basketball: { score: 5 } } },
     ]);
 
     expect(result).toEqual({ success: true });
@@ -592,7 +592,7 @@ describe("updateParticipantScores", () => {
     mockMutateUnionError("updateGameParticipants", "InvalidMetadataError", "Invalid metadata");
 
     const result = await updateParticipantScores([
-      { id: 1, isTeam: true, metadata: { basketball: { score: 5 } } },
+      { id: "1", isTeam: true, metadata: { basketball: { score: 5 } } },
     ]);
 
     expect(result).toEqual(mutationErrorShape("InvalidMetadataError", "Invalid metadata"));
@@ -603,7 +603,7 @@ describe("updateParticipantScores", () => {
     mockMutateGraphqlError("Unauthorized");
 
     const result = await updateParticipantScores([
-      { id: 1, isTeam: true, metadata: { basketball: { score: 5 } } },
+      { id: "1", isTeam: true, metadata: { basketball: { score: 5 } } },
     ]);
 
     expect(result).toEqual({
@@ -617,7 +617,7 @@ describe("updateParticipantScores", () => {
     mockMutateNetworkError();
 
     const result = await updateParticipantScores([
-      { id: 1, isTeam: true, metadata: { basketball: { score: 5 } } },
+      { id: "1", isTeam: true, metadata: { basketball: { score: 5 } } },
     ]);
 
     expect(result).toEqual({
@@ -639,13 +639,13 @@ describe("selections", () => {
   const roster = "roster { __typename ... on User { id displayName } }";
 
   it.each([
-    ["addTeamParticipant", () => addTeamParticipant({ gameId: 1, name: "A", userIds: [2] }), roster],
-    ["updateTeamParticipant", () => updateTeamParticipant({ teamInstanceId: 1, name: "B" }), roster],
-    ["joinTeam", () => joinTeam({ teamInstanceId: 1, userId: 2 }), roster],
-    ["leaveTeam", () => leaveTeam({ teamInstanceId: 1, userId: 2 }), roster],
+    ["addTeamParticipant", () => addTeamParticipant({ gameId: "1", name: "A", userIds: ["2"] }), roster],
+    ["updateTeamParticipant", () => updateTeamParticipant({ teamInstanceId: "1", name: "B" }), roster],
+    ["joinTeam", () => joinTeam({ teamInstanceId: "1", userId: "2" }), roster],
+    ["leaveTeam", () => leaveTeam({ teamInstanceId: "1", userId: "2" }), roster],
     [
       "addIndividualParticipant",
-      () => addIndividualParticipant({ gameId: 1, userId: 2 }),
+      () => addIndividualParticipant({ gameId: "1", userId: "2" }),
       "participant { __typename ... on User { id displayName } ... on GuestParticipant { id displayName } }",
     ],
   ])("%s selects its users through inline fragments and validates", async (_name, call, expected) => {

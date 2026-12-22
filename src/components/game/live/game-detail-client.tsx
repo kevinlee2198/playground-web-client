@@ -62,7 +62,7 @@ interface GameDetailClientProps {
   initialBaseballPitchingStats?: { node: BaseballPitchingStatsNode<GameUser> }[];
   initialBaseballFieldingStats?: { node: BaseballFieldingStatsNode<GameUser> }[];
   initialVolleyballStats?: { node: VolleyballStatsNode<GameUser> }[];
-  currentUserId: number | null;
+  currentUserId: string | null;
   children: ReactNode;
 }
 

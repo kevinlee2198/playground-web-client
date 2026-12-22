@@ -72,7 +72,7 @@ function page(
     items: names.map((name, i) => ({
       id: `follow-${name}`,
       user: {
-        id: i + 1,
+        id: String(i + 1),
         username: name.toLowerCase(),
         displayName: name,
         profilePicture: null,
@@ -88,14 +88,14 @@ function page(
 interface DialogProps {
   open?: boolean;
   type?: "followers" | "following";
-  userId?: number;
+  userId?: string;
   isOwnProfile?: boolean;
 }
 
 function dialog({
   open = true,
   type = "followers",
-  userId = 7,
+  userId = "7",
   isOwnProfile = false,
 }: DialogProps = {}) {
   return (
@@ -173,7 +173,7 @@ function unfollowed(wasMutualFollow: boolean) {
   return {
     success: true,
     user: {
-      id: 1,
+      id: "1",
       viewerFollowsUser: false,
       userFollowsViewer: wasMutualFollow,
       viewerSentFollowRequest: null,
@@ -207,7 +207,7 @@ describe("FollowListDialog", () => {
 
     expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
-    expect(mockLoadFollowers).toHaveBeenCalledWith(7, undefined);
+    expect(mockLoadFollowers).toHaveBeenCalledWith("7", undefined);
   });
 
   it("says the account is private, and that following it shows the list, with no retry", async () => {
@@ -250,7 +250,7 @@ describe("FollowListDialog", () => {
 
     await intersect();
 
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c1");
     expect(await screen.findByText("This account is private")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Followers" })).toHaveFocus();
@@ -293,7 +293,7 @@ describe("FollowListDialog", () => {
     await intersect();
 
     expect(mockLoadFollowers).toHaveBeenCalledTimes(2);
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c1");
 
     await act(async () => nextPage.resolve(page(["Grace"])));
 
@@ -345,7 +345,7 @@ describe("FollowListDialog", () => {
 
     expect(screen.getByRole("button", { name: "Follow Ada" })).toHaveFocus();
     expect(mockLoadFollowers).toHaveBeenCalledTimes(3);
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c1");
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c1");
 
     await act(async () => retry.resolve(page(["Grace"])));
 
@@ -371,7 +371,7 @@ describe("FollowListDialog", () => {
     await screen.findByRole("link", { name: "Grace" });
     await intersect();
 
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith(7, "c2");
+    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c2");
     expect(await screen.findByRole("link", { name: "Linus" })).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
   });
@@ -506,8 +506,8 @@ describe("FollowListDialog", () => {
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
 
-    const { rerender } = await renderDialog({ userId: 1 });
-    rerender(dialog({ userId: 2 }));
+    const { rerender } = await renderDialog({ userId: "1" });
+    rerender(dialog({ userId: "2" }));
 
     await act(async () => second.resolve({ status: "private" }));
     await act(async () => first.resolve(page(["Ada"])));
@@ -539,7 +539,7 @@ describe("FollowListDialog", () => {
       success: true,
       type: "followed",
       user: {
-        id: 1,
+        id: "1",
         viewerFollowsUser: true,
         userFollowsViewer: true,
         viewerSentFollowRequest: null,

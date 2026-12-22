@@ -1,5 +1,5 @@
 export interface UserSearchNode {
-  id: number;
+  id: string;
   username: string;
   firstName: string | null;
   lastName: string | null;

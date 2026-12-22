@@ -45,7 +45,7 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 function makeGame(overrides: Partial<GameNode> = {}): GameNode {
   return {
-    id: 1,
+    id: "1",
     description: null,
     startDate: "2026-03-10T19:00:00Z",
     endDate: "2026-03-10T21:00:00Z",
@@ -69,7 +69,7 @@ function makeGame(overrides: Partial<GameNode> = {}): GameNode {
         {
           node: {
             __typename: "TeamInstance",
-            id: 1,
+            id: "1",
             name: "Team Alpha",
             roster: [], guests: [],
             metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
@@ -79,7 +79,7 @@ function makeGame(overrides: Partial<GameNode> = {}): GameNode {
         {
           node: {
             __typename: "TeamInstance",
-            id: 2,
+            id: "2",
             name: "Team Beta",
             roster: [], guests: [],
             metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
@@ -191,7 +191,7 @@ describe("GameCard", () => {
           {
             node: {
               __typename: "TeamInstance",
-              id: 1,
+              id: "1",
               name: "Team Alpha",
               roster: [], guests: [],
               metadata: null,
@@ -201,7 +201,7 @@ describe("GameCard", () => {
           {
             node: {
               __typename: "TeamInstance",
-              id: 2,
+              id: "2",
               name: "Team Beta",
               roster: [], guests: [],
               metadata: null,
@@ -271,10 +271,10 @@ describe("GameCard", () => {
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 1,
+              id: "1",
               participant: {
                 __typename: "User",
-                id: 7,
+                id: "7",
                 displayName: "Alice",
                 username: "alice",
                 profilePicture: null,
@@ -286,7 +286,7 @@ describe("GameCard", () => {
           {
             node: {
               __typename: "IndividualParticipant",
-              id: 2,
+              id: "2",
               participant: null,
               metadata: null,
             },

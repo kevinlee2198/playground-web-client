@@ -28,7 +28,7 @@ import { revalidatePath } from "next/cache";
 
 interface GameActionResult {
   success: boolean;
-  gameId?: number;
+  gameId?: string;
   errorType?: string;
   message?: string;
 }
@@ -284,7 +284,7 @@ export async function updateGame(
   }
 }
 
-export async function deleteGame(gameId: number): Promise<GameActionResult> {
+export async function deleteGame(gameId: string): Promise<GameActionResult> {
   try {
     const response = await authMutate({
       deleteGame: {
@@ -313,7 +313,7 @@ export async function deleteGame(gameId: number): Promise<GameActionResult> {
 }
 
 export async function startGame(
-  gameId: number,
+  gameId: string,
   startDate?: string,
 ): Promise<GameActionResult> {
   try {
@@ -354,7 +354,7 @@ export async function startGame(
 }
 
 export async function endGame(
-  gameId: number,
+  gameId: string,
   endDate?: string,
 ): Promise<GameActionResult> {
   try {
@@ -395,7 +395,7 @@ export async function endGame(
 }
 
 export async function finalizeGameResults(
-  gameId: number,
+  gameId: string,
 ): Promise<GameActionResult> {
   try {
     const response = await authMutate({
@@ -428,7 +428,7 @@ export async function finalizeGameResults(
 }
 
 export async function unfinalizeGameResults(
-  gameId: number,
+  gameId: string,
 ): Promise<GameActionResult> {
   try {
     const response = await authMutate({
@@ -552,7 +552,7 @@ export async function loadMoreGames(
   }
 }
 
-export async function loadGameMembers(gameId: number): Promise<{
+export async function loadGameMembers(gameId: string): Promise<{
   members: Edge<GameMember>[];
 } | null> {
   try {
@@ -577,8 +577,8 @@ export async function loadGameMembers(gameId: number): Promise<{
 }
 
 export async function addGameEditor(
-  gameId: number,
-  userId: number,
+  gameId: string,
+  userId: string,
 ): Promise<GameMemberActionResult> {
   try {
     const response = await authMutate({
@@ -611,8 +611,8 @@ export async function addGameEditor(
 }
 
 export async function removeGameEditor(
-  gameId: number,
-  userId: number,
+  gameId: string,
+  userId: string,
 ): Promise<GameActionResult> {
   try {
     const response = await authMutate({
@@ -642,8 +642,8 @@ export async function removeGameEditor(
 }
 
 export async function transferGameOwnership(
-  gameId: number,
-  userId: number,
+  gameId: string,
+  userId: string,
 ): Promise<GameMemberActionResult> {
   try {
     const response = await authMutate({
@@ -676,7 +676,7 @@ export async function transferGameOwnership(
 }
 
 export async function loadGameMedia(
-  gameId: number,
+  gameId: string,
   first: number,
   after?: string,
 ): Promise<{ edges: Edge<GameMediaNode>[]; pageInfo: PageInfo } | null> {

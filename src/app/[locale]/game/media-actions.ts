@@ -11,7 +11,7 @@ import type {
 
 export async function resolveUrl(
   url: string,
-  gameId: number,
+  gameId: string,
 ): Promise<ResolveUrlActionResult> {
   try {
     const response = await authQuery({
@@ -128,7 +128,7 @@ export async function resolveUrl(
 
 export async function addGameMediaLink(
   url: string,
-  gameId: number,
+  gameId: string,
 ): Promise<AddGameMediaLinkActionResult> {
   try {
     const response = await authMutate({

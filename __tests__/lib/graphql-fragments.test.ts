@@ -158,7 +158,7 @@ describe("gameUserFragment", () => {
     expect(
       validateOperation("query", {
         [root]: {
-          __args: { input: { gameIds: [1] }, first: 1 },
+          __args: { input: { gameIds: ["1"] }, first: 1 },
           edges: { node: { id: true, user: gameUserFragment } },
         },
       }),

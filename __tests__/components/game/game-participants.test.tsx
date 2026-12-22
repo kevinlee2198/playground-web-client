@@ -52,13 +52,13 @@ import type {
 
 const myTeam: TeamInstanceDetail = {
   __typename: "TeamInstance",
-  id: 7,
+  id: "7",
   name: "Hawks",
   description: null,
   roster: [
     {
       __typename: "User",
-      id: 1,
+      id: "1",
       displayName: "Me",
       username: "me",
       profilePicture: null,
@@ -78,7 +78,7 @@ function renderParticipants(
   teams: TeamInstanceDetail[] = [],
 ) {
   const game = {
-    id: 1,
+    id: "1",
     sportType: "BASEBALL",
     metadata: { __typename: "BaseballGameMetadata" },
     gameStatus: "SCHEDULED",
@@ -88,7 +88,7 @@ function renderParticipants(
     participants: { edges: teams.map((node) => ({ node })) },
     viewerCan: gameViewerCan(viewerCan),
   } as unknown as GameDetail;
-  return render(<GameParticipants game={game} currentUserId={1} />);
+  return render(<GameParticipants game={game} currentUserId="1" />);
 }
 
 describe("GameParticipants Add Team", () => {

@@ -56,7 +56,7 @@ interface MemberListPanelProps {
   onOpenChange: (open: boolean) => void;
   roomId: string;
   members: Edge<ChatRoomMemberNode>[];
-  currentUserId: number;
+  currentUserId: string;
   isDirectMessage: boolean;
   onMembersChange: (members: Edge<ChatRoomMemberNode>[]) => void;
   currentUserRole: ChatRoomRole | null;
@@ -81,17 +81,17 @@ export function MemberListPanel({
   const tChat = useTranslations("chat");
   const format = useFormatter();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>([]);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<{
-    userId: number;
+    userId: string;
     name: string;
   } | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
 
-  const [transferTarget, setTransferTarget] = useState<{ userId: number; name: string } | null>(null);
+  const [transferTarget, setTransferTarget] = useState<{ userId: string; name: string } | null>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
 
   const memberUserIds = members.map((edge) => edge.node.user.id);
@@ -144,7 +144,7 @@ export function MemberListPanel({
     });
   };
 
-  const handleRemoveClick = (userId: number, name: string) => {
+  const handleRemoveClick = (userId: string, name: string) => {
     setMemberToRemove({ userId, name });
     setRemoveDialogOpen(true);
   };
@@ -185,7 +185,7 @@ export function MemberListPanel({
       ? tChat("errors.managedRoom")
       : result.message || tChat(`errors.${fallbackKey}`);
 
-  const handleRoleChange = (userId: number, name: string, newRole: ChatRoomRole, successKey: "promoteSuccess" | "demoteSuccess") => {
+  const handleRoleChange = (userId: string, name: string, newRole: ChatRoomRole, successKey: "promoteSuccess" | "demoteSuccess") => {
     startTransition(async () => {
       const result = await updateMemberRole(roomId, userId, newRole);
       if (result.success) {

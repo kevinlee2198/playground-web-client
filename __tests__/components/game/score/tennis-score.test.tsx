@@ -8,7 +8,7 @@ vi.mock("next-intl", () => ({
 import { TennisScore } from "@/components/game/score/tennis-score";
 import type { GameParticipant, TennisSetScore } from "@/lib/types/game";
 
-function makeParticipant(id: number, name: string, setsWon: number, sets: TennisSetScore[]): GameParticipant {
+function makeParticipant(id: string, name: string, setsWon: number, sets: TennisSetScore[]): GameParticipant {
   return {
     __typename: "TeamInstance",
     id,
@@ -21,13 +21,13 @@ function makeParticipant(id: number, name: string, setsWon: number, sets: Tennis
 
 describe("TennisScore", () => {
   it("shows each set's games, with the loser's tiebreak points after a 7-6 set", () => {
-    const a = makeParticipant(1, "Team A", 1, [
+    const a = makeParticipant("1", "Team A", 1, [
       { gamesWon: 7, tiebreakPoints: null },
       { gamesWon: 6, tiebreakPoints: 4 },
       { gamesWon: 6, tiebreakPoints: null },
       { gamesWon: 2, tiebreakPoints: null },
     ]);
-    const b = makeParticipant(2, "Team B", 1, [
+    const b = makeParticipant("2", "Team B", 1, [
       { gamesWon: 6, tiebreakPoints: 5 },
       { gamesWon: 7, tiebreakPoints: null },
       { gamesWon: 3, tiebreakPoints: null },

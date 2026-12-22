@@ -41,7 +41,7 @@ const STICKY_FIRST_COL =
 const MISSING = "-";
 
 export interface StatsEditFormProps<T> {
-  gameId: number;
+  gameId: string;
   initialData: T;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -60,14 +60,14 @@ export interface StatsCategory<T, N extends string, F extends string> {
 
 interface StatsTableProps<T, N extends string, F extends string> {
   category: StatsCategory<T, N, F>;
-  gameId: number;
+  gameId: string;
   teamName: string;
   stats: { node: T }[];
   gameStatus: GameStatus;
   availableUsers: UserRef[];
   canEnterStats: boolean;
   canEnterOwnStats: boolean;
-  currentUserId: number | null;
+  currentUserId: string | null;
 }
 
 type SortDirection = "ascending" | "descending";
@@ -186,7 +186,7 @@ export function StatsTable<
   function handleAddStats() {
     if (!selectedUserId) return;
     startTransition(async () => {
-      const result = await save({ userId: Number(selectedUserId), gameId });
+      const result = await save({ userId: selectedUserId, gameId });
       if (result.success) {
         toast.add({ title: statsT("statsAddedForUser"), type: "success" });
         setSelectedUserId("");
@@ -244,7 +244,7 @@ export function StatsTable<
         value={selectedUserId || null}
         onValueChange={(value) => setSelectedUserId(value ?? "")}
         items={usersWithoutStats.map((user) => ({
-          value: String(user.id),
+          value: user.id,
           label: user.displayName,
         }))}
       >
@@ -253,7 +253,7 @@ export function StatsTable<
         </SelectTrigger>
         <SelectContent>
           {usersWithoutStats.map((user) => (
-            <SelectItem key={user.id} value={String(user.id)}>
+            <SelectItem key={user.id} value={user.id}>
               {user.displayName}
             </SelectItem>
           ))}
