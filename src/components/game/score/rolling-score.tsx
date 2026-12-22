@@ -10,7 +10,7 @@ interface RollingScoreProps {
 
 export function RollingScore({ value, className }: RollingScoreProps) {
   const [counted, setCounted] = useState({ value, rollKey: 0 });
-  if (counted.value !== value) {
+  if (!Object.is(counted.value, value)) {
     setCounted({ value, rollKey: counted.rollKey + 1 });
   }
 

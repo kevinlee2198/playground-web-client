@@ -97,7 +97,7 @@ export function RollingNumber({ value, text, rollKey, className }: RollingNumber
   if (shown.text !== text) {
     const rolls = shown.rollKey !== rollKey && !reducedMotion;
     setShown({ value, text, rollKey, roll: rolls ? nextRoll(shown, value, text) : null });
-  } else if (shown.value !== value || shown.rollKey !== rollKey || (reducedMotion && shown.roll)) {
+  } else if (!Object.is(shown.value, value) || shown.rollKey !== rollKey || (reducedMotion && shown.roll)) {
     setShown({ value, text, rollKey, roll: reducedMotion ? null : shown.roll });
   }
 
@@ -119,10 +119,9 @@ export function RollingNumber({ value, text, rollKey, className }: RollingNumber
       for (const animation of animations) animation.finish();
     }
 
-    Promise.all(animations.map((animation) => animation.finished)).then(
-      () => setShown((current) => (current.roll === roll ? { ...current, roll: null } : current)),
-      () => {},
-    );
+    const settle = () =>
+      setShown((current) => (current.roll === roll ? { ...current, roll: null } : current));
+    Promise.all(animations.map((animation) => animation.finished)).then(settle, settle);
     return () => {
       for (const animation of animations) animation.cancel();
     };
@@ -143,7 +142,7 @@ export function RollingNumber({ value, text, rollKey, className }: RollingNumber
       {rolling ? (
         <span
           aria-hidden="true"
-          className="absolute top-0 inline-flex -translate-x-full overflow-y-clip whitespace-nowrap [-webkit-text-fill-color:currentcolor]"
+          className="absolute top-0 inline-flex -translate-x-full overflow-y-clip whitespace-nowrap select-none [-webkit-text-fill-color:currentcolor]"
         >
           {roll.cells.map((cell, index) => (
             <RollingCell key={index} cell={cell} />
