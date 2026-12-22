@@ -25,7 +25,7 @@ npx playwright test --project=chromium tests/pages/about.spec.ts   # Run a singl
 **Important**: Always capture test output to a file (e.g., `2>&1 | tee /tmp/pw-results.txt`), then read the file for analysis. Never re-run tests just to grep for a different part of the output — tests are expensive.
 
 **`--project=chromium` is a deliberate subset, not the whole suite.** CI runs bare
-`npx playwright test`, which is **546 tests across chromium + firefox + webkit** — the
+`npx playwright test`, which is **564 tests across chromium + firefox + webkit** — the
 config's `projects: [chromium]` customizes the chromium project rather than restricting
 the set, because `defineConfig` from `next/experimental/testmode/playwright` merges
 Next's own 3-project default and Playwright merges projects *by name*. Chromium-only is
@@ -89,8 +89,9 @@ For comments, see the `no-comments` skill (`/no-comments`); what may stay is lis
 
 - **/vercel-react-best-practices** — Must be invoked before writing or reviewing React/Next.js code. Covers server/client boundaries, parallel data fetching, serialization, stable callbacks, input validation in server actions, and performance patterns.
 - **/web-design-guidelines** — Must be invoked when writing or reviewing UI components. Covers accessibility (ARIA, keyboard, focus, semantics), heading hierarchy, form patterns, animation (`prefers-reduced-motion`), and typography.
+- **/frontend-design:frontend-design** — Anthropic's official `frontend-design` plugin (enabled in `.claude/settings.json`). Must be invoked when designing a new screen or component, or reshaping how an existing one looks. Covers visual direction: layout, hierarchy, typography, spacing and motion choices that don't read as templated defaults. Apply it inside this app's design system (shadcn `base-vega`, the Typography components, the Tailwind theme variables); it does not license a new look per feature. Not needed for logic-only changes or refactors that leave the UI as it is.
 
-Review subagents should use them as part of their review criteria. The `implementation` and `qa` agents have no Skill tool, so give them the paths of the relevant `SKILL.md` files in the brief and have them read those first.
+Review subagents should use them as part of their review criteria. The `implementation` and `qa` agents have no Skill tool, so give them the paths of the relevant `SKILL.md` files in the brief and have them read those first. The `frontend-design` skill is not a file in this repo: the session that dispatches the work invokes it and writes the resulting direction into the design document or the brief.
 
 **Specifications directory:** `.claudedoc/<feature-name>/`
 
