@@ -133,7 +133,7 @@ This feature does not change the game lifecycle. Reporting, confirming, disputin
 
 | Role (Cerbos derived role) | SCHEDULED, no result | SCHEDULED, result reported | IN_PROGRESS | COMPLETE | FINALIZED | CANCELLED | FORFEITED |
 |---|---|---|---|---|---|---|---|
-| Runs the game: owner, editor, group admin, league admin | no | yes | yes | yes | **yes** (provisional, **owner to confirm**) | no | no |
+| Runs the game: owner, editor, group admin, league admin | no | yes | yes | yes | **yes** (decided by the owner) | no | no |
 | Participant, OPEN mode | no | yes | yes | yes | no | no | no |
 | Participant, SELF_REPORT, own row | no | yes | yes | yes | no | no | no |
 | Anyone else | no | no | no | no | no | no | no |
@@ -155,7 +155,7 @@ This feature does not change the game lifecycle. Reporting, confirming, disputin
     || (request.resource.attr.game_status == "SCHEDULED" && request.resource.attr.game_result_reported)
   ```
 
-  The ten `*_stats.yaml` policies import it: `V.staff_may_enter` on the staff rule, `V.player_may_enter` on both participant rules. The owner's after-final answer changes one list. Validate with `cerbos compile` on 0.50.
+  The ten `*_stats.yaml` policies import it: `V.staff_may_enter` on the staff rule, `V.player_may_enter` on both participant rules. Validate with `cerbos compile` on 0.50.
 - **The attribute.** `game_result_reported: bool` is added to `ResourceAttributeEnrichers.statisticContext` (a new `RESULT_REPORTED` constant).
 - **Where the fact comes from.**
   - A port in core: `core.service.GameResultPresence` with `Set<Long> gameIdsWithResult(Collection<Long> gameIds)`.
@@ -203,19 +203,13 @@ This feature does not change the game lifecycle. Reporting, confirming, disputin
 - **`ConfirmFinalizesIntegrationTest.afterConfirm_participantPerPlayerStatCreateDenied_ownerAllowed`** stays true. Moved to the bulk helper.
 - **Not changed:** `GameResultServiceImplTest` and the league integration tests, because the lifecycle is untouched.
 
-### 2.6 Requirement wording each answer needs
+### 2.6 After a result is final (decided)
 
-| | Provisional answer (staff correct after final) | Read-only for everyone after final |
-|---|---|---|
-| R3, first bullet | "the game is in progress or complete; or it is scheduled and a result has been reported for it; or it is finalized and the person runs the game (owner, editor, group or league admin)" | "the game is in progress or complete, or it is scheduled and a result has been reported for it" |
-| R71 | "A finalized game shows every grid read-only to everyone except the people who run the game, who can still correct stat lines without reopening the result. Players' own reports and open entry close when the result is final." | unchanged |
-| R73 | "A game shows its stats section when it has stats or when the viewer may enter stats. Stats that exist are always shown, read-only where they can't be changed, whatever the game's status (scheduled, cancelled or forfeited included). A game with no stats and no way to enter them shows no stats section." | same |
-| R74 | add "for those who lose the right to edit", and add "a reported result is disputed" to the list of causes | add "a reported result is disputed" |
+The owner decided that the people who run the game (owner, editors, group or league admins) can still correct stat lines on a finalized game without reopening the result. Players' own reports and open entry close when the result is final. This is what the backend already does, and requirements R3, R71 and R74 say so.
 
-**If the owner chooses read-only after final:**
-- `staff_may_enter` drops `FINALIZED`, and the `ConfirmFinalizes` owner assertion flips.
-- The 0104 decision record gets a superseding note.
-- Corrections need `unfinalizeResults`, which the access notice offers as **Reopen Results**.
+- The result itself and the standings are untouched by a stat correction.
+- R73: a game shows its stats section when it has stats or when the viewer may enter stats. Stats that exist are always shown, read-only where they can't be changed, whatever the game's status.
+- Nothing on the page marks a stat line as corrected after final. If that is wanted later, it is its own piece.
 
 ---
 
@@ -1103,7 +1097,7 @@ Every PR is green on its own CI. Client CI mocks the backend and validates again
 | 10 | Per-event block re-read cost | Fine at current scale; cache with invalidation if it grows. |
 | 11 | Ids across re-creation assume one instance | Revision gate and roster removal cover removals. |
 | 12 | Stats entered after a report and then disputed stay visible on a SCHEDULED game and become editable only once the game is started or reported again | Intended by the ruling; R73's new wording covers it. |
-| 13 | After-final staff entry needs the owner | §2.6 shows both outcomes. |
+| 13 | After-final staff entry | Decided by the owner: the people who run the game may still correct stat lines (§2.6). |
 
 ---
 

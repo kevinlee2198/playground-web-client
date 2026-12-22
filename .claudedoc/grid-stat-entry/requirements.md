@@ -57,7 +57,7 @@ Basketball; pickleball; tennis; volleyball; baseball batting, pitching and field
 - **R1.** The grid replaces today's stats table on the game page. There is one grid per team. In singles and other games without teams, there is one grid for everyone, as today.
 - **R2.** There is no separate "edit mode" to switch on. For a person who may enter stats, the cells they may change are editable directly. For everyone else, the same grid is read-only.
 - **R3.** A row is editable for a person only when all of these are true:
-  - the game is in progress or complete, or it is scheduled and a result has been reported for it (not finalized, cancelled or forfeited);
+  - the game is in progress or complete; or it is scheduled and a result has been reported for it; or it is finalized and the person runs the game (owner, editor, group or league admin). A cancelled or forfeited game is never editable;
   - the game's league or group is not archived;
   - the person may enter stats for anyone in this game (the game's owner and editors, group or league admins, and, in an "open" stat entry game, every player), **or** the row is the person's own and the game lets players report their own stats.
 - **R4.** The page never offers to edit a cell that the server would refuse to save. Editability follows the same rules the server applies.
@@ -239,10 +239,10 @@ A cell is either **not focused**, **focused** (outlined, ready: typing replaces 
 
 ## 10. Read-only games
 
-- **R71.** A game that is finalized shows every grid read-only to everyone. Editing comes back if the results are unfinalized.
+- **R71.** A finalized game shows every grid read-only to everyone except the people who run the game (owner, editors, group or league admins), who can still correct stat lines without reopening the result. Players' own reports and open entry close when the result is final, and come back if the results are unfinalized.
 - **R72.** A game whose league or group is archived shows every grid read-only to everyone, with today's archived notice.
 - **R73.** A game shows its stats section when it has stats or when the viewer may enter stats. Stats that exist are always shown, read-only where they can't be changed, whatever the game's status (scheduled, cancelled or forfeited included). A game with no stats and no way to enter them shows no stats section.
-- **R74.** When a game becomes read-only while people have the page open (finalized, cancelled, archived, or its reported result is disputed), every grid turns read-only at once for everyone, with the handling in R56 for anyone who was typing.
+- **R74.** When a game becomes read-only while people have the page open (finalized, cancelled, archived, or its reported result is disputed), every grid turns read-only at once for those who lose the right to edit, with the handling in R56 for anyone who was typing.
 
 ---
 
