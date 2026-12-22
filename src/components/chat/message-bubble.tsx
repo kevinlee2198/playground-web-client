@@ -202,7 +202,7 @@ export function MessageBubble({
 
     return (
       <div className="space-y-2">
-        <MediaContent resource={message.resource} />
+        {message.resource && <MediaContent resource={message.resource} />}
         {message.caption && (
           <div className="whitespace-pre-wrap break-words">
             {message.caption}

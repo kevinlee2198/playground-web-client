@@ -63,7 +63,7 @@ export function ChatRoomListItem({
             content.length > 50 ? `${content.substring(0, 50)}…` : content;
         }
       } else if (lastMessage.__typename === "MediaChatMessage") {
-        if (lastMessage.resource.__typename === "ImageResource") {
+        if (lastMessage.resource?.__typename === "ImageResource") {
           lastMessagePreview = t("message.imageAttachment");
         } else {
           lastMessagePreview = t("message.fileAttachment");
