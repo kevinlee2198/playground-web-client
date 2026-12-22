@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { FormSelectField } from "@/components/ui/form-field";
 import { Toggle } from "@/components/ui/toggle";
-import { MeasurementUnit, SportType } from "@/lib/constants";
+import { MeasurementUnit, SportType } from "@/graphql/enums.generated";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -17,7 +17,7 @@ const sportTypes = Object.values(SportType);
 
 interface GamesSettingsFormProps {
   measurementUnit: MeasurementUnit;
-  preferredSports: string[];
+  preferredSports: SportType[];
 }
 
 export function GamesSettingsForm({
@@ -89,7 +89,7 @@ export function GamesSettingsForm({
       <form.Field name="preferredSports">
         {(field) => {
           const selected = field.state.value;
-          const toggle = (sport: string) => {
+          const toggle = (sport: SportType) => {
             const next = selected.includes(sport)
               ? selected.filter((s) => s !== sport)
               : [...selected, sport];

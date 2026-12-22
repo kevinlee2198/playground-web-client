@@ -18,14 +18,20 @@ npm run dev      # Start development server at localhost:3000
 npm run build    # Production build
 npm run lint     # Run ESLint
 npm test         # Run Vitest tests
+npm run generate   # Write the *.generated.ts files from the .graphql files
+npm run typecheck  # Generate, next typegen, tsc
+npm run schema:sync [-- <ref>]   # Update schema.graphqls from the backend (default origin/main)
+npm run schema:check [-- <ref>]  # Generate and type-check the app against the backend's schema
 npx playwright test --project=chromium                             # Run all Playwright integration tests (chromium only)
 npx playwright test --project=chromium tests/pages/about.spec.ts   # Run a single spec file
 ```
 
 **Important**: Always capture test output to a file (e.g., `2>&1 | tee /tmp/pw-results.txt`), then read the file for analysis. Never re-run tests just to grep for a different part of the output — tests are expensive.
 
+`dev`, `build`, `test`, `lint` and `typecheck` run `generate` themselves. A direct `npx vitest`, `npx tsc` or `npx playwright` uses the files of the last generation, so a fresh checkout needs `npm run generate` first.
+
 **`--project=chromium` is a deliberate subset, not the whole suite.** CI runs bare
-`npx playwright test`, which is **564 tests across chromium + firefox + webkit** — the
+`npx playwright test`, which is the same tests in **chromium, firefox and webkit** — the
 config's `projects: [chromium]` customizes the chromium project rather than restricting
 the set, because `defineConfig` from `next/experimental/testmode/playwright` merges
 Next's own 3-project default and Playwright merges projects *by name*. Chromium-only is
@@ -49,10 +55,10 @@ End-to-end tests use Playwright with Next.js experimental `testProxy` mode (`nex
 - **Test files**: `tests/**/*.spec.ts`
 - **Fixtures**: `tests/fixtures/` — auth cookie forging, the default backend answers, mock data factories
 - **Auth mocking**: Forges real Better Auth JWE cookies so server components authenticate correctly
-- **Default answers**: `tests/fixtures/graphql-handlers.ts` routes GraphQL operations by field name to mock responses and lets every other request through. `tests/fixtures/test-fixtures.ts` registers it for every test automatically
-- **`answerGraphQL()`** (`tests/fixtures/graphql-mock.ts`): the only place that reads a GraphQL request. It turns a resolver `({ field, query, variables, headers }) => body | Response | undefined` into a `next.onFetch` handler; a resolver that throws answers with a 500. Never parse `request.json()` or match the `/graphql` URL in a spec
-- **Per-test overrides**: `next.onFetch(answerGraphQL(...))` in the test or a `beforeEach`. Handlers are tried newest first; one that returns `undefined` lets the earlier ones (and finally the defaults) answer
-- **`withMeGuard()` / `withMeGuardMap()`**: build an override that still answers the `me` query, e.g. `next.onFetch(withMeGuard(() => response))`
+- **Typed requests are strict**: answer each one with `next.onFetch(answer(SomeDocument, (variables) => ({ data })))` (`tests/fixtures/graphql-mock.ts`). It matches on the operation name; the variables and the data are typed. There are no default answers for typed requests. The test fails at the end when a typed request had no answer, when an `answer` was never used, or when its resolver threw; pass `{ optional: true }` as the third argument when a request may or may not happen. The newest answer for an operation wins. Return a `Response` to answer with another status
+- **Mock factories** for typed requests return fragment types and take `Partial<Fragment>` overrides
+- **Requests not yet converted** keep the older helpers, which are being removed: `answerGraphQL(({ field, query }) => body)` for one test, `withMeGuard()` / `withMeGuardMap()` to keep answering `me`, and the defaults in `tests/fixtures/graphql-handlers.ts`, chosen by field name. Handlers are tried newest first; one that returns `undefined` lets the earlier ones answer. None of them ever answers a typed request
+- **Never parse `request.json()` or match the `/graphql` URL in a spec**; `graphql-mock.ts` is the only place that reads a GraphQL request
 - **`"continue"`**: a handler may return `"continue"` to let the real request through (the defaults do this for everything that is not GraphQL). It fails for a server-side request with a body, such as a POST: Next's test mode has already read the body and cannot send it again. Forward such a request with `fetch(request)` from the handler instead (see `tests/navigation/auth.spec.ts`)
 
 **How testProxy works**: When a test runs, the Playwright fixture injects `Next-Test-Proxy-Port` headers into browser requests. Next.js sees these headers and routes its server-side fetches through a proxy where the test's `next.onFetch` handlers answer them. The same handlers also answer the browser's cross-origin `fetch()` calls (for example a client-side GraphQL request); navigations, same-origin requests and other resource types go straight through.
@@ -126,14 +132,19 @@ This is a Next.js 16 application using the App Router with TypeScript strict mod
 - **Session and token refresh**: an hour without activity signs a person out. On every page request, soft navigations included, `src/proxy.ts` renews the session cookies, refreshes an expired access token and hands the new cookies to that request's render; `getKeycloakTokens()` refreshes where the proxy did not (server actions). Token calls to Keycloak time out after 5 seconds with `KEYCLOAK_TIMEOUT` (the sign-in code exchange has no timeout).
 - Sign-in: `signInWithKeycloak()` from `@/lib/auth-client`; Keycloak redirects back to `/api/auth/callback/keycloak`.
 
-**GraphQL Client** (`src/lib/graphql-request.ts`):
+**GraphQL** (`src/lib/graphql/`): operations are `.graphql` files. GraphQL Code Generator (`codegen.ts`) turns each `x.graphql` into a git-ignored `x.generated.ts` beside it, with the types and one plain string per operation. Queries are sent to a spring-boot graphql server.
 
-- `query(q)` / `mutate(m)` - Unauthenticated requests
-- `authQuery(q)` / `authMutate(m)` - Automatically injects Bearer token from session
-- If authenticated - use the auth versions
-- Uses `json-to-graphql-query` to build queries from objects. Do not use plain strings
+To add an operation:
+
+1. Write it in a `.graphql` file beside its only caller, with a unique PascalCase name and a variable for every value that can vary. Put a fragment beside the component that renders it; `src/graphql/` is only for fragments without a single owner (`UserRef`, `ErrorFields`). Select `__typename` on every union and interface.
+2. Run `npm run generate` (`npm run dev` watches). A misspelt field stops it with the file and line.
+3. Send it: `authRequest(SomeDocument, variables, options)` adds the Bearer token when there is a session; `request(...)` never reads cookies. Import documents and types straight from `./x.generated`, enums from `@/graphql/enums.generated`.
+4. Mutations: `mutationResult(response, field, successType)` for a union with one success, `mutationUnion(response, field)` for a `switch` over several outcomes. Spread `ErrorFields` on `Error`, and `AuthorizationErrorFields` on `AuthorizationError` when the union has one; `mutationResult` does not compile without them. Do not return the failure's `error` member to the browser; pick the fields the caller needs.
+5. Reads: if the requested field is null, the read failed. If there is data as well as errors, show the data; `request` has already logged the errors with the operation name.
+
 - Error format follows Spring GraphQL convention (`extensions.classification`)
-- Queries are sent to a spring-boot graphql server
+- **`schema.graphqls`** is a copy of the backend's schema, never edited by hand; its first line names the source commit. `schema:sync` and `schema:check` fetch first and read a git revision, never the backend's working tree. `schema:check` works in a temporary copy of the app, so it never touches your generated files. The backend folder is `BACKEND_PATH` (default `../playground-backend`). Pass a ref such as `-- origin/some-branch` when both repositories change together
+- **The old way is being removed**: `src/lib/graphql-request.ts` (`query`, `mutate`, `authQuery`, `authMutate`), `src/lib/graphql-fragments.ts` and `json-to-graphql-query`. ESLint refuses them outside the list in `eslint.config.mjs`; take a file off that list when you convert it, and never add one
 
 **i18n** (`src/i18n/`): Type-safe translation with dot-notation paths (e.g., `t("footer.about")`). Uses the `next-intl` library. The compiler checks message keys and the values passed to them, using `messages/en.d.json.ts`: a git-ignored file that `next dev`, `next build` and `npx next typegen` write from `messages/en.json`. After editing messages without a dev server running, run `npx next typegen` before `npx tsc --noEmit`.
 

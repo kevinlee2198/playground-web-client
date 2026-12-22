@@ -1,0 +1,41 @@
+name: Backend Schema
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 14 * * *"
+permissions:
+  contents: read
+jobs:
+  token:
+    name: Look for the Backend Token
+    if: vars.BACKEND_SCHEMA_CHECK == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.look.outputs.present }}
+    steps:
+      - id: look
+        run: echo "present=${{ secrets.BACKEND_READ_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+  schema:
+    name: Fits the Backend Schema
+    needs: token
+    if: needs.token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: kevinlee2198/playground-backend
+          token: ${{ secrets.BACKEND_READ_TOKEN }}
+          path: .backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: npm ci
+      - name: Check against the backend's main
+        run: npm run schema:check
+        env:
+          BACKEND_PATH: .backend

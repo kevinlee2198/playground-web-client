@@ -1,33 +1,11 @@
 "use server";
 
-import { followRequestFragment } from "@/lib/graphql-fragments";
-import { authQuery } from "@/lib/graphql-request";
-import { EnumType } from "json-to-graphql-query";
+import { authRequest } from "@/lib/graphql/request";
+import { FollowRequestsDocument } from "./follow-requests.generated";
 
 export async function loadFollowRequests(first: number, after?: string) {
   try {
-    const response = await authQuery({
-      followRequests: {
-        __args: {
-          direction: new EnumType("INCOMING"),
-          first,
-          ...(after ? { after } : {}),
-        },
-        edges: {
-          cursor: true,
-          node: followRequestFragment,
-        },
-        pageInfo: {
-          hasNextPage: true,
-          endCursor: true,
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
+    const response = await authRequest(FollowRequestsDocument, { first, after });
     return response.data?.followRequests ?? null;
   } catch (error) {
     console.error("Failed to load follow requests:", error);

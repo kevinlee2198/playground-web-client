@@ -1,5 +1,6 @@
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGraphQL } from "../fixtures/graphql-mock";
+import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings Pages", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
@@ -53,7 +54,9 @@ test.describe("Settings Pages", () => {
 
   test("games page renders measurement units and preferred sports", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPreferences(next);
     await authenticatedPage.goto("/en/settings/games");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Games" }),
@@ -64,7 +67,9 @@ test.describe("Settings Pages", () => {
 
   test("notifications page renders toggle and email digest", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPreferences(next);
     await authenticatedPage.goto("/en/settings/notifications");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Notifications" }),
@@ -75,7 +80,9 @@ test.describe("Settings Pages", () => {
 
   test("privacy page renders all three sections", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPrivacyPage(next);
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Privacy" }),

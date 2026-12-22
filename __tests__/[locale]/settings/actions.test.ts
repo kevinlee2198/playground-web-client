@@ -1,21 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockAuthQuery, mockAuthMutate } = vi.hoisted(() => ({
-  mockAuthQuery: vi.fn(),
-  mockAuthMutate: vi.fn(),
+const { mockAuthRequest, mockGetSession } = vi.hoisted(() => ({
+  mockAuthRequest: vi.fn(),
+  mockGetSession: vi.fn(),
 }));
 
-vi.mock("@/lib/graphql-request", () => ({
-  authQuery: mockAuthQuery,
-  authMutate: mockAuthMutate,
-}));
+vi.mock("@/lib/graphql/request", () => ({ authRequest: mockAuthRequest }));
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
-}));
-
-const { mockGetSession } = vi.hoisted(() => ({
-  mockGetSession: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -32,37 +25,32 @@ import {
   loadUserPreferences,
   updatePreferences,
 } from "@/app/[locale]/settings/actions";
-import { MeasurementUnit } from "@/lib/constants";
+import {
+  BlockedUsersDocument,
+  UpdateUserPreferencesDocument,
+  UserPreferencesDocument,
+} from "@/app/[locale]/settings/settings.generated";
 import { MutationErrorType } from "@/lib/graphql-result";
-import { validateOperation } from "../../helpers/schema-contract";
-import { EnumType, jsonToGraphQLQuery } from "json-to-graphql-query";
 
-function mockQuerySuccess(data: Record<string, unknown>) {
-  mockAuthQuery.mockResolvedValueOnce({ data });
+function mockSuccess(data: Record<string, unknown>) {
+  mockAuthRequest.mockResolvedValueOnce({ data });
 }
 
-function mockQueryNetworkError() {
-  mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
+function mockGraphQLError(error: Record<string, unknown>) {
+  mockAuthRequest.mockResolvedValueOnce({ data: null, errors: [error] });
 }
 
-function mockMutateSuccess(data: Record<string, unknown>) {
-  mockAuthMutate.mockResolvedValueOnce({ data });
+function mockNetworkError() {
+  mockAuthRequest.mockRejectedValueOnce(new Error("Network failure"));
 }
 
 function mockUpdatePreferencesSuccess() {
-  mockMutateSuccess({
+  mockSuccess({
     updateUserPreferences: {
       __typename: "UpdateUserPreferencesResponse",
       preferences: mockPreferences,
     },
   });
-}
-
-function getLastMutateInput(): Record<string, unknown> {
-  const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
-  return (
-    callArg.updateUserPreferences as { __args: { input: Record<string, unknown> } }
-  ).__args.input;
 }
 
 const mockPreferences = {
@@ -75,6 +63,10 @@ const mockPreferences = {
   showStatistics: true,
   preferredSports: ["BASKETBALL"],
 };
+
+beforeEach(() => {
+  mockAuthRequest.mockReset();
+});
 
 describe("loadBlockedUsers", () => {
   const emptyConnection = {
@@ -96,7 +88,7 @@ describe("loadBlockedUsers", () => {
       ],
       pageInfo: { hasNextPage: false, endCursor: "c1" },
     };
-    mockQuerySuccess({ blockedUsers: mockBlockedUsers });
+    mockSuccess({ blockedUsers: mockBlockedUsers });
 
     const result = await loadBlockedUsers(10);
 
@@ -105,37 +97,19 @@ describe("loadBlockedUsers", () => {
   });
 
   it("passes pagination cursor when after is provided", async () => {
-    mockQuerySuccess({ blockedUsers: emptyConnection });
+    mockSuccess({ blockedUsers: emptyConnection });
 
     await loadBlockedUsers(10, "cursor456");
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const blockedUsersArgs = (
-      callArg.blockedUsers as { __args: Record<string, unknown> }
-    ).__args;
-    expect(blockedUsersArgs).toHaveProperty("after", "cursor456");
-    expect(blockedUsersArgs).toHaveProperty("first", 10);
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("omits after from args when not provided", async () => {
-    mockQuerySuccess({ blockedUsers: emptyConnection });
-
-    await loadBlockedUsers(10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const blockedUsersArgs = (
-      callArg.blockedUsers as { __args: Record<string, unknown> }
-    ).__args;
-    expect(blockedUsersArgs).not.toHaveProperty("after");
+    expect(mockAuthRequest).toHaveBeenCalledWith(BlockedUsersDocument, {
+      first: 10,
+      after: "cursor456",
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("returns null on top-level graphql errors", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: {},
-      errors: [{ message: "Unauthorized" }],
-    });
+    mockGraphQLError({ message: "Unauthorized" });
 
     const result = await loadBlockedUsers(10);
 
@@ -144,7 +118,7 @@ describe("loadBlockedUsers", () => {
   });
 
   it("returns null on network error", async () => {
-    mockQueryNetworkError();
+    mockNetworkError();
 
     const result = await loadBlockedUsers(10);
 
@@ -155,18 +129,16 @@ describe("loadBlockedUsers", () => {
 
 describe("loadUserPreferences", () => {
   it("returns preferences on success", async () => {
-    mockQuerySuccess({ me: { preferences: mockPreferences } });
+    mockSuccess({ me: { preferences: mockPreferences } });
 
     const result = await loadUserPreferences();
 
     expect(result).toEqual(mockPreferences);
+    expect(mockAuthRequest).toHaveBeenCalledWith(UserPreferencesDocument);
   });
 
   it("returns null on GraphQL errors", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: {},
-      errors: [{ message: "Unauthorized" }],
-    });
+    mockGraphQLError({ message: "Unauthorized" });
 
     const result = await loadUserPreferences();
 
@@ -174,7 +146,7 @@ describe("loadUserPreferences", () => {
   });
 
   it("returns null on network error", async () => {
-    mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
+    mockNetworkError();
 
     const result = await loadUserPreferences();
 
@@ -192,10 +164,12 @@ describe("updatePreferences", () => {
 
     const result = await updatePreferences({ notificationsEnabled: false });
 
-    expect(result.success).toBe(false);
-    expect(result.errorType).toBe(MutationErrorType.UNEXPECTED_ERROR);
-    expect(result.message).toBe("Not authenticated");
-    expect(mockAuthMutate).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      success: false,
+      errorType: MutationErrorType.UNEXPECTED_ERROR,
+      message: "Not authenticated",
+    });
+    expect(mockAuthRequest).not.toHaveBeenCalled();
   });
 
   it("returns success with preferences on successful mutation", async () => {
@@ -203,18 +177,7 @@ describe("updatePreferences", () => {
 
     const result = await updatePreferences({ notificationsEnabled: true });
 
-    expect(result.success).toBe(true);
-    expect(result.preferences).toEqual(mockPreferences);
-  });
-
-  it("sends a mutation that validates against the schema", async () => {
-    mockUpdatePreferencesSuccess();
-
-    await updatePreferences({ showStatistics: true });
-
-    expect(
-      validateOperation("mutation", mockAuthMutate.mock.calls[0][0]),
-    ).toEqual([]);
+    expect(result).toEqual({ success: true, preferences: mockPreferences });
   });
 
   it("accepts VOLLEYBALL in preferredSports", async () => {
@@ -223,39 +186,25 @@ describe("updatePreferences", () => {
     const result = await updatePreferences({ preferredSports: ["VOLLEYBALL"] });
 
     expect(result.success).toBe(true);
-    const sport = (getLastMutateInput().preferredSports as unknown[])[0];
-    expect(sport).toBeInstanceOf(EnumType);
-    expect((sport as EnumType).value).toBe("VOLLEYBALL");
+    expect(mockAuthRequest).toHaveBeenCalledWith(UpdateUserPreferencesDocument, {
+      input: { preferredSports: ["VOLLEYBALL"] },
+    });
   });
 
   it("returns GraphQL error on mutation errors", async () => {
-    mockAuthMutate.mockResolvedValueOnce({
-      data: {},
-      errors: [{ message: "Permission denied" }],
-    });
+    mockGraphQLError({ message: "Permission denied" });
 
     const result = await updatePreferences({ notificationsEnabled: true });
 
-    expect(result.success).toBe(false);
-    expect(result.errorType).toBe(MutationErrorType.GRAPHQL_ERROR);
-    expect(result.message).toBe("Permission denied");
-  });
-
-  it("selects Error and InvalidInputError on the preferences result", async () => {
-    mockUpdatePreferencesSuccess();
-
-    await updatePreferences({ showStatistics: true });
-
-    const captured = mockAuthMutate.mock.calls[0][0];
-    expect(validateOperation("mutation", captured)).toEqual([]);
-    const text = jsonToGraphQLQuery({ mutation: captured });
-    expect(text).toContain("... on Error { message }");
-    expect(text).toContain("... on InvalidInputError { field code }");
-    expect(text).not.toContain("AuthorizationError");
+    expect(result).toMatchObject({
+      success: false,
+      errorType: MutationErrorType.GRAPHQL_ERROR,
+      message: "Permission denied",
+    });
   });
 
   it("returns field and code from InvalidInputError", async () => {
-    mockMutateSuccess({
+    mockSuccess({
       updateUserPreferences: {
         __typename: "InvalidInputError",
         message: "m",
@@ -266,20 +215,20 @@ describe("updatePreferences", () => {
 
     const result = await updatePreferences({ notificationsEnabled: true });
 
-    expect(result).toMatchObject({
+    expect(result).toEqual({
       success: false,
       errorType: "InvalidInputError",
+      message: "m",
+      isAuthorizationError: false,
       field: "measurementUnit",
       code: "NULL_NOT_ALLOWED",
     });
   });
 
   it("marks top-level FORBIDDEN as an authorization error", async () => {
-    mockAuthMutate.mockResolvedValueOnce({
-      data: {},
-      errors: [
-        { message: "Forbidden", extensions: { classification: "FORBIDDEN" } },
-      ],
+    mockGraphQLError({
+      message: "Forbidden",
+      extensions: { classification: "FORBIDDEN" },
     });
 
     const result = await updatePreferences({ notificationsEnabled: true });
@@ -292,7 +241,7 @@ describe("updatePreferences", () => {
   });
 
   it("surfaces error type from non-matching typename", async () => {
-    mockMutateSuccess({
+    mockSuccess({
       updateUserPreferences: {
         __typename: "SomeErrorType",
         message: "Not allowed",
@@ -301,42 +250,47 @@ describe("updatePreferences", () => {
 
     const result = await updatePreferences({ notificationsEnabled: true });
 
-    expect(result.success).toBe(false);
-    expect(result.errorType).toBe("SomeErrorType");
-    expect(result.message).toBe("Not allowed");
+    expect(result).toMatchObject({
+      success: false,
+      errorType: "SomeErrorType",
+      message: "Not allowed",
+    });
   });
 
   it("returns unexpected error on thrown exception", async () => {
-    mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
+    mockNetworkError();
 
     const result = await updatePreferences({ notificationsEnabled: true });
 
-    expect(result.success).toBe(false);
-    expect(result.errorType).toBe(MutationErrorType.UNEXPECTED_ERROR);
-    expect(result.message).toBe("Failed to update preferences");
+    expect(result).toMatchObject({
+      success: false,
+      errorType: MutationErrorType.UNEXPECTED_ERROR,
+      message: "Failed to update preferences",
+    });
   });
 
-  it("only sends changed fields in the gqlInput", async () => {
-    mockUpdatePreferencesSuccess();
-
-    await updatePreferences({ notificationsEnabled: false });
-
-    const input = getLastMutateInput();
-    expect(Object.keys(input)).toEqual(["notificationsEnabled"]);
-    expect(input.notificationsEnabled).toBe(false);
-  });
-
-  it("omits undefined fields from gqlInput", async () => {
+  it("sends only the fields it was given", async () => {
     mockUpdatePreferencesSuccess();
 
     await updatePreferences({
-      notificationsEnabled: true,
-      measurementUnit: MeasurementUnit.IMPERIAL,
+      notificationsEnabled: false,
+      measurementUnit: "IMPERIAL",
     });
 
-    const input = getLastMutateInput();
-    expect(Object.keys(input)).toHaveLength(2);
-    expect(input).toHaveProperty("notificationsEnabled", true);
-    expect(input).toHaveProperty("measurementUnit");
+    expect(mockAuthRequest.mock.calls).toEqual([
+      [
+        UpdateUserPreferencesDocument,
+        { input: { notificationsEnabled: false, measurementUnit: "IMPERIAL" } },
+      ],
+    ]);
+  });
+
+  it("refuses null, which the server does not allow, without asking it", async () => {
+    const result = await updatePreferences({
+      notificationsEnabled: null,
+    } as never);
+
+    expect(result.success).toBe(false);
+    expect(mockAuthRequest).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,9 @@
-import { isAPIError } from "better-auth/api";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
-import { headers } from "next/headers";
-import { auth, getKeycloakTokens, KEYCLOAK_UNAVAILABLE } from "./auth";
 import { env } from "./env";
 import { GRAPHQL_PATH } from "./graphql-config";
 import { ErrorClassification } from "./graphql-error-classification";
+import { getAuthHeaders } from "./graphql/auth-headers";
+import type { GraphQLError } from "./graphql/request";
 
 function buildRequestObject(
   data: BodyInit,
@@ -59,37 +58,6 @@ async function mutate(
   return fetchData(body, headers, options);
 }
 
-async function getAuthHeaders() {
-  const reqHeaders = await headers();
-  const session = await auth.api.getSession({ headers: reqHeaders });
-
-  if (!session?.user?.id) {
-    return {};
-  }
-
-  try {
-    const tokenResponse = await getKeycloakTokens(reqHeaders);
-
-    if (!tokenResponse?.accessToken) {
-      console.warn(
-        "[getAuthHeaders] Token empty despite valid session — stale session",
-      );
-      return {};
-    }
-
-    return { Authorization: `Bearer ${tokenResponse.accessToken}` };
-  } catch (error) {
-    if (isAPIError(error) && KEYCLOAK_UNAVAILABLE.has(error.body?.code ?? "")) {
-      throw error;
-    }
-    console.warn(
-      "[getAuthHeaders] Token fetch failed:",
-      error instanceof Error ? error.message : String(error),
-    );
-    return {};
-  }
-}
-
 async function authQuery(q: object, options?: NextFetchOptions) {
   const h = await getAuthHeaders();
   return query(q, h, options);
@@ -114,18 +82,6 @@ interface GraphQLResponse {
   errors: GraphQLError[];
 }
 
-interface GraphQLError {
-  message: string;
-  locations: { line: number; column: number }[];
-  path: (string | number)[];
-  extensions: GraphQLErrorExtensions;
-}
-
-interface GraphQLErrorExtensions {
-  classification: ErrorClassification;
-  [key: string]: unknown;
-}
-
 function hasUnauthorizedError(response: GraphQLResponse): boolean {
   return (
     response.errors?.some(
@@ -135,4 +91,4 @@ function hasUnauthorizedError(response: GraphQLResponse): boolean {
 }
 
 export { authMutate, authQuery, ErrorClassification, hasUnauthorizedError, mutate, query };
-export type { GraphQLError, GraphQLErrorExtensions, GraphQLResponse, NextFetchOptions };
+export type { GraphQLResponse, NextFetchOptions };

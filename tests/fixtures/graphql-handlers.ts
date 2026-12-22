@@ -8,9 +8,7 @@ import {
 import { mockFeedResponse } from "./mock-data/feed";
 import { mockChatRoomsResponse, mockSendChatMessageResponse } from "./mock-data/chat";
 import { mockSearchUsersResponse } from "./mock-data/search";
-import { mockEmptyBlockedResponse } from "./mock-data/blocked-users";
 import { mockUserResponse } from "./mock-data/user";
-import { mockEmptyFollowRequestsResponse } from "./mock-data/follow-requests";
 
 const EMPTY_STAT_FIELDS = [
   "pickleballStats",
@@ -36,8 +34,6 @@ const defaultResponses: Record<string, unknown> = {
   chatRooms: mockChatRoomsResponse(),
   searchUsers: mockSearchUsersResponse(),
   user: mockUserResponse(),
-  blockedUsers: mockEmptyBlockedResponse(),
-  followRequests: mockEmptyFollowRequestsResponse(),
   basketballStats: mockBasketballStatsResponse(),
   ...emptyStatResponses,
 };

@@ -1,0 +1,7 @@
+fragment FollowRequestItem on FollowRequest {
+  id
+  requester {
+    ...UserRef
+  }
+  createdDate
+}

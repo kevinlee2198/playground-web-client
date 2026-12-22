@@ -12,18 +12,11 @@ import { loadBlockedUsers, loadUserPreferences } from "../actions";
 import { PrivacySettingsForm } from "./privacy-settings-form";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 
-interface BlockedUserEdge {
-  node: {
-    id: string;
-    displayName: string;
-    username: string;
-  };
-}
-
 export default async function PrivacySettingsPage() {
-  const [locale, t, preferences, blockedUsers] = await Promise.all([
+  const [locale, t, tFollow, preferences, blockedUsers] = await Promise.all([
     getLocale(),
     getTranslations("settings"),
+    getTranslations("profile.follow"),
     loadUserPreferences(),
     loadBlockedUsers(50),
   ]);
@@ -33,12 +26,12 @@ export default async function PrivacySettingsPage() {
     return;
   }
 
-  const blockedEntries: BlockedUserEntry[] =
-    (blockedUsers?.edges as BlockedUserEdge[] | undefined)?.map((edge) => ({
+  const blockedEntries: BlockedUserEntry[] | undefined =
+    blockedUsers?.edges.map((edge) => ({
       userId: edge.node.id,
       displayName: edge.node.displayName,
       username: edge.node.username,
-    })) ?? [];
+    }));
 
   return (
     <div>
@@ -61,7 +54,11 @@ export default async function PrivacySettingsPage() {
           <TypographyH3>{t("privacy.blockedUsers")}</TypographyH3>
           <TypographyMuted>{t("blocked.description")}</TypographyMuted>
         </div>
-        <BlockedUsersList entries={blockedEntries} />
+        {blockedEntries ? (
+          <BlockedUsersList entries={blockedEntries} />
+        ) : (
+          <TypographyMuted>{tFollow("loadError")}</TypographyMuted>
+        )}
       </div>
 
       <Separator className="my-6" />

@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FormSelectField, FormSwitchField } from "@/components/ui/form-field";
 import { Separator } from "@/components/ui/separator";
 import { TypographySmall } from "@/components/ui/typography";
-import { EmailDigestFrequency } from "@/lib/constants";
+import { EmailDigestFrequency } from "@/graphql/enums.generated";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";

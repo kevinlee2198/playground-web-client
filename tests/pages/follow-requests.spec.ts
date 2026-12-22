@@ -1,5 +1,6 @@
 import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
+import { answer } from "../fixtures/graphql-mock";
 import { mockUserResponse } from "../fixtures/mock-data/user";
 import {
   mockFollowRequest,
@@ -10,6 +11,10 @@ import {
   mockDeclineFollowRequestResponse,
   mockCancelFollowRequestResponse,
 } from "../fixtures/mock-data/follow-requests";
+import { answerPrivacyPage } from "../fixtures/settings-answers";
+
+const answerOneRequest = () =>
+  answer(FollowRequestsDocument, () => mockFollowRequestsResponse([mockFollowRequest()]));
 
 test.describe("Follow Requests", () => {
 
@@ -125,9 +130,8 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() => mockFollowRequestsResponse()),
-    );
+    answerPrivacyPage(next);
+    next.onFetch(answerOneRequest());
 
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByRole("heading", { name: /follow requests/i })).toBeVisible();
@@ -138,7 +142,9 @@ test.describe("Follow Requests", () => {
 
   test("settings: empty follow requests shows empty state", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPrivacyPage(next);
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByText(/no pending follow requests/i)).toBeVisible({ timeout: 10000 });
   });
@@ -147,12 +153,9 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        followRequests: mockFollowRequestsResponse(),
-        approveFollowRequest: mockApproveFollowRequestResponse(),
-      }),
-    );
+    answerPrivacyPage(next);
+    next.onFetch(answerOneRequest());
+    next.onFetch(withMeGuardMap({ approveFollowRequest: mockApproveFollowRequestResponse() }));
 
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByText("Requester User")).toBeVisible({ timeout: 10000 });
@@ -166,12 +169,9 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        followRequests: mockFollowRequestsResponse(),
-        declineFollowRequest: mockDeclineFollowRequestResponse(),
-      }),
-    );
+    answerPrivacyPage(next);
+    next.onFetch(answerOneRequest());
+    next.onFetch(withMeGuardMap({ declineFollowRequest: mockDeclineFollowRequestResponse() }));
 
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByText("Requester User")).toBeVisible({ timeout: 10000 });
@@ -189,10 +189,10 @@ test.describe("Follow Requests", () => {
       next,
     }) => {
       const askedAfter: (string | null)[] = [];
+      answerPrivacyPage(next);
       next.onFetch(
-        answerGraphQL(({ query }) => {
-          if (!/\bfollowRequests\s*\(/.test(query)) return undefined;
-          const after = /after:\s*"([^"]+)"/.exec(query)?.[1] ?? null;
+        answer(FollowRequestsDocument, (variables) => {
+          const after = variables.after ?? null;
           askedAfter.push(after);
           const page = after ? Number(after.slice("page-".length)) + 1 : 0;
           const isLast = page === 2;

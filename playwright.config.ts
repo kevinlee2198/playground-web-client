@@ -37,7 +37,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: "npm run dev",
+      command: "npm run generate && npx next dev",
       url: "http://localhost:3000/api/health",
       reuseExistingServer: !process.env.CI,
       env: {

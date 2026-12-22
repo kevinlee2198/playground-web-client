@@ -1,0 +1,11 @@
+fragment UserRef on User {
+  id
+  username
+  displayName
+  profilePicture {
+    __typename
+    ... on ImageResource {
+      thumbnailUrl
+    }
+  }
+}

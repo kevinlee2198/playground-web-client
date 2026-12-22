@@ -1,0 +1,14 @@
+query FollowRequests($first: Int!, $after: String) {
+  followRequests(direction: INCOMING, first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        ...FollowRequestItem
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

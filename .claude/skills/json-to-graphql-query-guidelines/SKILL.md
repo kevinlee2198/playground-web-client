@@ -1,11 +1,13 @@
 ---
 name: json-to-graphql-query-guidelines
-description: How to build GraphQL queries and mutations in this project using json-to-graphql-query. Use whenever writing, modifying, or reviewing GraphQL query/mutation objects, or when working with graphql-request.ts or graphql-fragments.ts.
+description: How the files not yet converted to .graphql operations build GraphQL queries with json-to-graphql-query. Use only when changing or reviewing a file that still imports graphql-request.ts, graphql-fragments.ts or json-to-graphql-query. New operations are .graphql files; see the GraphQL section of CLAUDE.md.
 ---
 
 # json-to-graphql-query in This Project
 
-This project builds GraphQL queries as plain JavaScript objects and converts them with `jsonToGraphQLQuery`. Queries are never written as raw strings.
+**This applies only to files not yet converted.** They are listed in `eslint.config.mjs`, and the list only gets shorter. Write every new operation in a `.graphql` file, as the GraphQL section of `CLAUDE.md` describes.
+
+The files on that list build GraphQL queries as plain JavaScript objects and convert them with `jsonToGraphQLQuery`.
 
 ## How Queries Are Sent
 

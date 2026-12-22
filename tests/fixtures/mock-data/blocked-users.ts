@@ -1,20 +1,18 @@
+import type { BlockedUsersQuery } from "@/app/[locale]/settings/settings.generated";
 import { BLOCKED_USER_ID } from "../test-ids";
-import { buildConnection, emptyConnection } from "./connection";
+import { buildConnection } from "./connection";
 
-const defaultBlockedUser = {
-  id: BLOCKED_USER_ID,
-  displayName: "Blocked User",
-  username: "blockeduser",
-};
+type BlockedUser = BlockedUsersQuery["blockedUsers"]["edges"][number]["node"];
 
-export function mockBlockedUsersResponse(users?: Record<string, unknown>[]) {
+export function mockBlockedUser(overrides?: Partial<BlockedUser>): BlockedUser {
   return {
-    data: {
-      blockedUsers: buildConnection(users ?? [defaultBlockedUser]),
-    },
+    id: BLOCKED_USER_ID,
+    displayName: "Blocked User",
+    username: "blockeduser",
+    ...overrides,
   };
 }
 
-export function mockEmptyBlockedResponse() {
-  return { data: { blockedUsers: emptyConnection() } };
+export function mockBlockedUsersResponse(users: BlockedUser[] = []) {
+  return { data: { blockedUsers: buildConnection(users) } };
 }

@@ -6,13 +6,20 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "next dev",
+    "generate": "node codegen/remove-orphans.mts && graphql-codegen",
+    "predev": "npm run generate",
+    "dev": "concurrently --passthrough-arguments --kill-others --names graphql,next \"graphql-codegen --watch\" \"next dev {@}\" --",
+    "prebuild": "npm run generate",
     "build": "next build",
     "start": "next start",
+    "prelint": "npm run generate",
     "lint": "eslint",
+    "pretest": "npm run generate",
     "test": "vitest",
-    "postinstall": "patch-package --error-on-fail --error-on-warn",
-    "schema:sync": "BK=\"${BACKEND_PATH:-../playground-backend}\"; REV=$(git -C \"$BK\" rev-parse --verify \"${BACKEND_REV:-origin/main}\") && git -C \"$BK\" archive $REV src/main/resources/graphql | tar -xO > node_modules/.schema.graphqls && test -s node_modules/.schema.graphqls && mv node_modules/.schema.graphqls schema.graphqls && npx -y prettier@3.5.3 --parser graphql --write schema.graphqls"
+    "typecheck": "npm run generate && next typegen && tsc --noEmit",
+    "schema:sync": "node codegen/schema.mts sync",
+    "schema:check": "node codegen/schema.mts check",
+    "postinstall": "patch-package --error-on-fail --error-on-warn"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -39,6 +46,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@graphql-codegen/cli": "8.0.0",
+    "@graphql-codegen/near-operation-file-preset": "6.0.2",
+    "@graphql-codegen/plugin-helpers": "8.0.0",
+    "@graphql-codegen/typescript": "7.0.2",
+    "@graphql-codegen/typescript-operations": "7.0.5",
+    "@graphql-eslint/eslint-plugin": "5.0.0",
+    "@parcel/watcher": "2.6.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
@@ -47,6 +61,7 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "concurrently": "10.1.0",
     "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",

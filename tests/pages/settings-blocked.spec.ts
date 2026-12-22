@@ -1,6 +1,13 @@
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
+import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
+import {
+  BlockedUsersDocument,
+  UserPreferencesDocument,
+} from "@/app/[locale]/settings/settings.generated";
+import { test, expect } from "../fixtures/test-fixtures";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { mockBlockedUser } from "../fixtures/mock-data/blocked-users";
+import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
+import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings: Privacy & Blocked Users", () => {
   test("[CRITICAL] unauthenticated: redirects to /", async ({
@@ -8,13 +15,17 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     next,
   }) => {
     next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
+    next.onFetch(answer(UserPreferencesDocument, () => ({ data: null }), { optional: true }));
+    next.onFetch(answer(BlockedUsersDocument, () => ({ data: null }), { optional: true }));
     await unauthenticatedPage.goto("/en/settings/privacy");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });
 
   test("[CRITICAL] authenticated: renders privacy heading", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPrivacyPage(next);
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Privacy" }),
@@ -23,7 +34,9 @@ test.describe("Settings: Privacy & Blocked Users", () => {
 
   test("authenticated: renders blocked users section", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPrivacyPage(next);
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Blocked users" }),
@@ -35,22 +48,38 @@ test.describe("Settings: Privacy & Blocked Users", () => {
 
   test("authenticated: empty blocked users list", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerPrivacyPage(next);
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(
       authenticatedPage.getByText(/haven't blocked anyone/i),
     ).toBeVisible();
   });
 
-  test.skip("authenticated: blocked users list renders with unblock buttons", async ({
+  test("authenticated: blocked users list renders with unblock buttons", async ({
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(mockBlockedUsersResponse));
+    answerPrivacyPage(next, [mockBlockedUser()]);
     await authenticatedPage.goto("/en/settings/privacy");
-    await expect(authenticatedPage.getByText("Blocked User")).toBeVisible();
+    await expect(authenticatedPage.getByText("Blocked User", { exact: true })).toBeVisible();
     await expect(
       authenticatedPage.getByRole("button", { name: /unblock/i }),
     ).toBeVisible();
+  });
+
+  test("authenticated: says so when blocked users fail to load", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerPreferences(next);
+    next.onFetch(answer(BlockedUsersDocument, () => ({ data: null })));
+    next.onFetch(
+      answer(FollowRequestsDocument, () => mockFollowRequestsResponse(), { optional: true }),
+    );
+    await authenticatedPage.goto("/en/settings/privacy");
+    await expect(authenticatedPage.getByText("Something went wrong")).toBeVisible();
+    await expect(authenticatedPage.getByText(/haven't blocked anyone/i)).toHaveCount(0);
   });
 });

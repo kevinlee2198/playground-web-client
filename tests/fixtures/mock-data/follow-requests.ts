@@ -1,7 +1,10 @@
+import type { FollowRequestItemFragment } from "@/components/profile/follow-requests-list.generated";
 import { FOLLOW_REQUESTER_USER_ID, OTHER_USER_ID } from "../test-ids";
-import { buildConnection, emptyConnection } from "./connection";
+import { buildConnection } from "./connection";
 
-export function mockFollowRequest(overrides?: Record<string, unknown>) {
+export function mockFollowRequest(
+  overrides?: Partial<FollowRequestItemFragment>,
+): FollowRequestItemFragment {
   return {
     id: "follow-req-1",
     requester: {
@@ -15,13 +18,8 @@ export function mockFollowRequest(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockFollowRequestsResponse(requests?: Record<string, unknown>[]) {
-  const nodes = requests ?? [mockFollowRequest()];
-  return { data: { followRequests: buildConnection(nodes) } };
-}
-
-export function mockEmptyFollowRequestsResponse() {
-  return { data: { followRequests: emptyConnection() } };
+export function mockFollowRequestsResponse(requests: FollowRequestItemFragment[] = []) {
+  return { data: { followRequests: buildConnection(requests) } };
 }
 
 export function mockFollowUserResponse() {

@@ -29,6 +29,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /messages/*.d.json.ts
+*.generated.ts
 
 node_modules/
 /test-results/

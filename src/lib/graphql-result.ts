@@ -1,5 +1,5 @@
 import { ErrorClassification } from "./graphql-error-classification";
-import type { GraphQLError } from "./graphql-request";
+import type { GraphQLError } from "./graphql/request";
 
 export enum MutationErrorType {
   GRAPHQL_ERROR = "GRAPHQL_ERROR",

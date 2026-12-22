@@ -1,0 +1,50 @@
+import { expect, it } from "vitest";
+import { compareSelections } from "./selection-comparison";
+
+it("finds no difference in the fields when inline selections move to fragments, and shows the argument that became a variable", () => {
+  const { same, lost, added } = compareSelections(
+    '{ user(input: { username: "jo" }) { profilePicture { __typename ... on ImageResource { thumbnailUrl } } id } }',
+    `query User($input: UserInput!) { user(input: $input) { ...Ref } }
+     fragment Ref on User { id profilePicture { __typename ...Thumbnail } }
+     fragment Thumbnail on ImageResource { thumbnailUrl }`,
+  );
+
+  expect({ lost, added }).toEqual({
+    lost: ['/Query.user(input: { username: "jo" })'],
+    added: ["/Query.user(input: $input)"],
+  });
+  expect(same.toSorted()).toEqual([
+    "/Query.user/User.id",
+    "/Query.user/User.profilePicture/FileResource.__typename",
+    "/Query.user/User.profilePicture/ImageResource.__typename",
+    "/Query.user/User.profilePicture/ImageResource.thumbnailUrl",
+  ]);
+});
+
+it("names each field that was lost or added, for the type it was selected on", () => {
+  expect(
+    compareSelections(
+      "{ me { id preferences { measurementUnit } } }",
+      "query Me { me { userId: id preferences { measurementUnit showStatistics } } }",
+    ),
+  ).toEqual({
+    same: ["/Query.me/CurrentUser.preferences/UserPreferences.measurementUnit"],
+    lost: ["/Query.me/CurrentUser.id"],
+    added: [
+      "/Query.me/CurrentUser.userId:id",
+      "/Query.me/CurrentUser.preferences/UserPreferences.showStatistics",
+    ],
+  });
+});
+
+it("names an argument that was lost, without touching the fields below it", () => {
+  const { lost, added } = compareSelections(
+    "{ followRequests(direction: INCOMING, first: 20) { edges { cursor } } }",
+    "{ followRequests(direction: OUTGOING, first: 20) { edges { cursor } } }",
+  );
+
+  expect({ lost, added }).toEqual({
+    lost: ["/Query.followRequests(direction: INCOMING)"],
+    added: ["/Query.followRequests(direction: OUTGOING)"],
+  });
+});

@@ -3,7 +3,7 @@ import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
 import { setAuthCookies } from "./auth.fixture";
 import { defaultFetchHandler } from "./graphql-handlers";
-import { answerGraphQL } from "./graphql-mock";
+import { answerGraphQL, trackAnswers } from "./graphql-mock";
 import { mockMeResponse } from "./mock-data/me";
 
 type TestFixtures = {
@@ -13,9 +13,24 @@ type TestFixtures = {
 };
 
 export const test = base.extend<TestFixtures>({
+  next: async ({ next }, use, testInfo) => {
+    const answers = trackAnswers();
+    next.onFetch(defaultFetchHandler);
+    next.onFetch(answers.refuseUnanswered);
+
+    await use({
+      onFetch(handler) {
+        answers.track(handler);
+        next.onFetch(handler);
+      },
+    });
+
+    const problems = answers.problems({ ignoreUnused: testInfo.errors.length > 0 });
+    if (problems.length > 0) throw new Error(problems.join("\n"));
+  },
+
   defaultBackend: [
-    async ({ next }, use) => {
-      next.onFetch(defaultFetchHandler);
+    async ({ next: _next }, use) => {
       await use();
     },
     { auto: true },

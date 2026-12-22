@@ -8,7 +8,7 @@ import {
   TypographyH3,
   TypographySmall,
 } from "@/components/ui/typography";
-import { ProfileVisibility } from "@/lib/constants";
+import { ProfileVisibility } from "@/graphql/enums.generated";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";

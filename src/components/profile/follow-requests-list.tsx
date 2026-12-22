@@ -16,29 +16,23 @@ import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
-
-interface FollowRequestEntry {
-  id: string;
-  cursor: string;
-  requester: {
-    id: string;
-    username: string;
-    displayName: string;
-    profilePicture: { __typename: string; thumbnailUrl?: string } | null;
-  };
-  createdDate: string;
-}
+import type { FollowRequestItemFragment } from "./follow-requests-list.generated";
 
 const PAGE_SIZE = 20;
 
 interface FollowRequestItemProps {
-  item: FollowRequestEntry;
+  item: FollowRequestItemFragment;
   onRemove: (id: string) => void;
 }
 
 function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
   const t = useTranslations("profile.follow");
   const [isPending, startTransition] = useTransition();
+  const { profilePicture } = item.requester;
+  const thumbnailUrl =
+    profilePicture?.__typename === "ImageResource"
+      ? profilePicture.thumbnailUrl
+      : null;
 
   function handleApprove() {
     startTransition(async () => {
@@ -68,11 +62,8 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
     <li className="flex min-h-[44px] items-center gap-3 rounded-lg border px-4 py-3">
       <Link href={`/user/${item.requester.username}`} className="shrink-0">
         <Avatar>
-          {item.requester.profilePicture?.thumbnailUrl ? (
-            <AvatarImage
-              src={item.requester.profilePicture.thumbnailUrl}
-              alt={item.requester.displayName}
-            />
+          {thumbnailUrl ? (
+            <AvatarImage src={thumbnailUrl} alt={item.requester.displayName} />
           ) : null}
           <AvatarFallback>
             {getInitials(item.requester.displayName)}
@@ -124,7 +115,7 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
 export function FollowRequestsList() {
   const tSettings = useTranslations("settings.followRequests");
   const t = useTranslations("profile.follow");
-  const [items, setItems] = useState<FollowRequestEntry[]>([]);
+  const [items, setItems] = useState<FollowRequestItemFragment[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
@@ -144,12 +135,7 @@ export function FollowRequestsList() {
         startPageTransition(() => {
           if (result) {
             setHasError(false);
-            const newItems: FollowRequestEntry[] = result.edges.map(
-              (edge: { cursor: string; node: Omit<FollowRequestEntry, "cursor"> }) => ({
-                ...edge.node,
-                cursor: edge.cursor,
-              }),
-            );
+            const newItems = result.edges.map((edge) => edge.node);
             setItems((prev) => (after ? [...prev, ...newItems] : newItems));
             setHasNextPage(result.pageInfo.hasNextPage);
             setEndCursor(result.pageInfo.endCursor ?? undefined);

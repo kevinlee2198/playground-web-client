@@ -1,0 +1,52 @@
+fragment PreferencesFields on UserPreferences {
+  measurementUnit
+  notificationsEnabled
+  emailDigestFrequency
+  profileVisibility
+  showOnlineStatus
+  showGameHistory
+  showStatistics
+  preferredSports
+}
+
+query UserPreferences {
+  me {
+    preferences {
+      ...PreferencesFields
+    }
+  }
+}
+
+mutation UpdateUserPreferences($input: UpdateUserPreferencesInput!) {
+  updateUserPreferences(input: $input) {
+    __typename
+    ... on UpdateUserPreferencesResponse {
+      preferences {
+        ...PreferencesFields
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+    ... on InvalidInputError {
+      ...InvalidInputErrorFields
+    }
+  }
+}
+
+query BlockedUsers($first: Int!, $after: String) {
+  blockedUsers(first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        id
+        displayName
+        username
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

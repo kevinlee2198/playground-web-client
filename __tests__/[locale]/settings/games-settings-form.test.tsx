@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithMessages } from "../../helpers/render-with-messages";
-import { MeasurementUnit } from "@/lib/constants";
+import { MeasurementUnit } from "@/graphql/enums.generated";
 
 const { mockUpdatePreferences, mockToastAdd } = vi.hoisted(() => ({
   mockUpdatePreferences: vi.fn(),

@@ -438,17 +438,6 @@ export const followUserRefFragment = {
   viewerSentFollowRequest: { id: true },
 };
 
-export const followRequestFragment = {
-  id: true,
-  requester: {
-    id: true,
-    username: true,
-    displayName: true,
-    profilePicture: profilePictureThumbnailFragment,
-  },
-  createdDate: true,
-};
-
 export const forwardPageInfoFragment = {
   hasNextPage: true,
   endCursor: true,
