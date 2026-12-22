@@ -4,12 +4,13 @@ import { getParticipantName } from "@/components/game/score/participant-utils";
 import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import type {
-  GameParticipant,
-  TennisParticipantMetadata,
-  TennisSetScore,
-} from "@/lib/types/game";
+  GameParticipantFragment,
+  ParticipantMetadata_TennisParticipantMetadata_Fragment,
+} from "@/graphql/game.generated";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+
+type TennisSet = ParticipantMetadata_TennisParticipantMetadata_Fragment["sets"][number];
 
 interface SetScore {
   gamesA: number;
@@ -19,8 +20,8 @@ interface SetScore {
 }
 
 function toSetScore(
-  sideASet: TennisSetScore,
-  sideBSet: TennisSetScore | undefined,
+  sideASet: TennisSet,
+  sideBSet: TennisSet | undefined,
 ): SetScore {
   const a = sideASet.gamesWon;
   if (!sideBSet) return { gamesA: a, gamesB: 0, tiebreakA: null, tiebreakB: null };
@@ -46,15 +47,15 @@ function Tiebreak({ points }: { points: number | null }) {
 }
 
 function getTennisMeta(
-  participant: GameParticipant,
-): TennisParticipantMetadata | null {
+  participant: GameParticipantFragment,
+): ParticipantMetadata_TennisParticipantMetadata_Fragment | null {
   const meta = participant.metadata;
   return meta?.__typename === "TennisParticipantMetadata" ? meta : null;
 }
 
 interface TennisScoreProps {
-  participantA: GameParticipant;
-  participantB: GameParticipant;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showWinner?: boolean;

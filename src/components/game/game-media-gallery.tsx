@@ -15,7 +15,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
+import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { GameMediaNode } from "@/lib/types/game-media";
@@ -37,7 +37,7 @@ import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
 interface GameMediaGalleryProps {
   gameId: string;
   media: Edge<GameMediaNode>[];
-  pageInfo: PageInfo;
+  pageInfo: ForwardPageInfo;
   canContribute: boolean;
   currentUserId: string | null;
   canModerateMedia: boolean;
@@ -47,7 +47,7 @@ interface GameMediaGalleryProps {
   onMediaDeleted: (mediaId: string) => void;
   onMediaLoaded: (
     newEdges: Edge<GameMediaNode>[],
-    newPageInfo: PageInfo,
+    newPageInfo: ForwardPageInfo,
   ) => void;
 }
 

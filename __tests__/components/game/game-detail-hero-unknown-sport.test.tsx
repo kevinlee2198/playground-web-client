@@ -23,13 +23,13 @@ vi.mock("@/app/[locale]/game/participant-actions", () => ({
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameStatus } from "@/graphql/enums.generated";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
 
-async function renderHero(overrides: Partial<GameDetail>) {
+async function renderHero(overrides: Partial<GameDetailFragment>) {
   return renderWithMessages(
     await GameDetailHero({
       game: basketballGameDetail({

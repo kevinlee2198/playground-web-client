@@ -1,32 +1,51 @@
-import type { KnownGameEvent } from "@/lib/types/game-event";
-import {
-  isUserRef,
-  type GameDetail,
-  type GameUser,
-  type UserRef,
-} from "@/lib/types/game";
-import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
+import type { StatsRows } from "@/components/game/game-stats";
+import type { GameLiveFragment } from "@/graphql/game.generated";
+import type { GameEvent } from "@/hooks/use-game-subscription";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import { isUserRef, type UserRef } from "@/lib/types/game";
+import type { GameDetailFragment } from "./game-detail-client.generated";
+
+type BasketballStats = StatsRows<BasketballStatsRowFragment>;
 
 export interface LiveGameState {
-  game: GameDetail;
-  basketballStats: { node: BasketballStatsNode<GameUser> }[];
+  game: GameDetailFragment;
+  basketballStats: BasketballStats;
   isConnected: boolean;
 }
 
 export type LiveGameAction =
-  | { type: "GAME_EVENT"; event: KnownGameEvent }
+  | { type: "GAME_EVENT"; event: GameEvent }
   | { type: "CONNECTION_LOST" }
   | { type: "RECONNECTED" }
-  | { type: "SYNC_FROM_SERVER"; game: GameDetail; basketballStats: { node: BasketballStatsNode<GameUser> }[] };
+  | { type: "SYNC_FROM_SERVER"; game: GameDetailFragment; basketballStats: BasketballStats };
 
 export function createInitialState(
-  game: GameDetail,
-  basketballStats: { node: BasketballStatsNode<GameUser> }[]
+  game: GameDetailFragment,
+  basketballStats: BasketballStats
 ): LiveGameState {
   return {
     game,
     basketballStats,
     isConnected: true,
+  };
+}
+
+function withLiveGame(
+  game: GameDetailFragment,
+  live: GameLiveFragment | null
+): GameDetailFragment {
+  if (!live) return game;
+
+  return {
+    ...game,
+    ...live,
+    id: live.id ?? game.id,
+    gameStatus: live.gameStatus ?? game.gameStatus,
+    visibility: live.visibility ?? game.visibility,
+    viewerCan: live.viewerCan ?? game.viewerCan,
+    scoreRecorded: live.scoreRecorded ?? game.scoreRecorded,
+    metadata: live.metadata ?? game.metadata,
+    participants: live.participants ?? game.participants,
   };
 }
 
@@ -38,25 +57,15 @@ export function gameLiveReducer(
     case "GAME_EVENT": {
       const { event } = action;
 
-      const mergedGame: GameDetail = {
-        ...state.game,
-        gameStatus: event.game.gameStatus,
-        viewerGameRole: event.game.viewerGameRole,
-        viewerCan: event.game.viewerCan,
-        visibility: event.game.visibility,
-        scoreRecorded: event.game.scoreRecorded,
-        shareToken: event.game.shareToken,
-        participants: {
-          ...state.game.participants,
-          edges: event.game.participants.edges,
-        },
-        metadata: event.game.metadata,
-      };
+      const game = withLiveGame(state.game, event.game);
 
-      if (event.__typename === "BasketballStatsSavedEvent") {
-        const incoming = event.basketballStats.filter(
-          (bs): bs is BasketballStatsNode<GameUser> & { user: UserRef } =>
-            isUserRef(bs.user)
+      if (
+        event.__typename === "BasketballStatsSavedEvent" &&
+        state.basketballStats
+      ) {
+        const incoming = (event.basketballStats ?? []).filter(
+          (bs): bs is BasketballStatsRowFragment & { user: UserRef } =>
+            bs !== null && isUserRef(bs.user),
         );
         const incomingByUserId = new Map(incoming.map((bs) => [bs.user.id, bs]));
 
@@ -78,12 +87,12 @@ export function gameLiveReducer(
 
         return {
           ...state,
-          game: mergedGame,
+          game,
           basketballStats: [...updated, ...appended],
         };
       }
 
-      return { ...state, game: mergedGame };
+      return { ...state, game };
     }
 
     case "CONNECTION_LOST":

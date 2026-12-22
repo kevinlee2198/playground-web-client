@@ -1,34 +1,21 @@
 "use client";
 
-import { GameStats } from "@/components/game/game-stats";
+import { GameStats, type GameStatsRows } from "@/components/game/game-stats";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
 import { GameMediaSection } from "@/components/game/game-media-section";
 import { GameParticipants } from "@/components/game/game-participants";
 import { InvitationActionCard } from "@/components/game/invitation-action-card";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { useGameSubscription } from "@/hooks/use-game-subscription";
-import { isKnownGameEventType } from "@/lib/types/game-event";
-import { isUserRef, type GameDetail, type GameUser } from "@/lib/types/game";
+import { isUserRef } from "@/lib/types/game";
 import {
   getSportParticipationType,
   isKnownSport,
   getFormatFromMetadata,
   ParticipationType,
 } from "@/lib/constants";
-import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
-import type {
-  FootballDefensiveStatsNode,
-  FootballOffensiveStatsNode,
-  FootballSpecialTeamsStatsNode,
-} from "@/lib/types/stats/football";
-import type { PickleballStatsNode } from "@/lib/types/stats/pickleball";
-import type { TennisStatsNode } from "@/lib/types/stats/tennis";
-import type {
-  BaseballBattingStatsNode,
-  BaseballPitchingStatsNode,
-  BaseballFieldingStatsNode,
-} from "@/lib/types/stats/baseball";
-import type { VolleyballStatsNode } from "@/lib/types/stats/volleyball";
+import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
+import type { GameMediaNode } from "@/lib/types/game-media";
 import { WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -39,6 +26,7 @@ import {
   useReducer,
   useRef,
 } from "react";
+import type { GameDetailFragment } from "./game-detail-client.generated";
 import {
   createInitialState,
   gameLiveReducer,
@@ -52,36 +40,23 @@ export function useGameLiveContext(): LiveGameState | null {
 }
 
 interface GameDetailClientProps {
-  game: GameDetail;
-  initialBasketballStats: { node: BasketballStatsNode<GameUser> }[];
-  initialPickleballStats?: { node: PickleballStatsNode<GameUser> }[];
-  initialFootballOffensiveStats?: { node: FootballOffensiveStatsNode<GameUser> }[];
-  initialFootballDefensiveStats?: { node: FootballDefensiveStatsNode<GameUser> }[];
-  initialFootballSpecialTeamsStats?: { node: FootballSpecialTeamsStatsNode<GameUser> }[];
-  initialTennisStats?: { node: TennisStatsNode<GameUser> }[];
-  initialBaseballBattingStats?: { node: BaseballBattingStatsNode<GameUser> }[];
-  initialBaseballPitchingStats?: { node: BaseballPitchingStatsNode<GameUser> }[];
-  initialBaseballFieldingStats?: { node: BaseballFieldingStatsNode<GameUser> }[];
-  initialVolleyballStats?: { node: VolleyballStatsNode<GameUser> }[];
+  game: GameDetailFragment;
+  initialMedia: Edge<GameMediaNode>[];
+  initialMediaPageInfo: ForwardPageInfo;
+  initialStats: GameStatsRows;
   currentUserId: string | null;
   children: ReactNode;
 }
 
 export function GameDetailClient({
   game,
-  initialBasketballStats,
-  initialPickleballStats,
-  initialFootballOffensiveStats,
-  initialFootballDefensiveStats,
-  initialFootballSpecialTeamsStats,
-  initialTennisStats,
-  initialBaseballBattingStats,
-  initialBaseballPitchingStats,
-  initialBaseballFieldingStats,
-  initialVolleyballStats,
+  initialMedia,
+  initialMediaPageInfo,
+  initialStats,
   currentUserId,
   children,
 }: GameDetailClientProps) {
+  const { basketballStats: initialBasketballStats = [] } = initialStats;
   const t = useTranslations();
   const [state, dispatch] = useReducer(
     gameLiveReducer,
@@ -169,11 +144,7 @@ export function GameDetailClient({
   useGameSubscription({
     gameId: game.id,
     enabled: true,
-    onEvent: (event) => {
-      if (isKnownGameEventType(event)) {
-        dispatch({ type: "GAME_EVENT", event });
-      }
-    },
+    onEvent: (event) => dispatch({ type: "GAME_EVENT", event }),
     onConnectionLost: () => dispatch({ type: "CONNECTION_LOST" }),
     onReconnect: () => dispatch({ type: "RECONNECTED" }),
   });
@@ -235,8 +206,8 @@ export function GameDetailClient({
       <section className="mt-8">
         <GameMediaSection
           gameId={state.game.id}
-          initialMedia={game.media.edges}
-          initialPageInfo={game.media.pageInfo}
+          initialMedia={initialMedia}
+          initialPageInfo={initialMediaPageInfo}
           canContribute={canContribute}
           currentUserId={currentUserId}
           canModerateMedia={state.game.viewerCan.moderateMedia}
@@ -246,17 +217,9 @@ export function GameDetailClient({
 
       <section className="mt-8">
         <GameStats
+          {...initialStats}
           game={state.game}
           basketballStats={state.basketballStats}
-          pickleballStats={initialPickleballStats}
-          footballOffensiveStats={initialFootballOffensiveStats}
-          footballDefensiveStats={initialFootballDefensiveStats}
-          footballSpecialTeamsStats={initialFootballSpecialTeamsStats}
-          tennisStats={initialTennisStats}
-          baseballBattingStats={initialBaseballBattingStats}
-          baseballPitchingStats={initialBaseballPitchingStats}
-          baseballFieldingStats={initialBaseballFieldingStats}
-          volleyballStats={initialVolleyballStats}
           currentUserId={currentUserId}
         />
       </section>

@@ -25,6 +25,7 @@ import { FootballSpecialTeamsStatsForm } from "@/components/game/football-specia
 import { PickleballStatsForm } from "@/components/game/pickleball-stats-form";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
 import { StatsTable, type StatsCategory } from "@/components/game/stats-table";
+import { PageLoadError } from "@/components/playground/page-load-error";
 import { TennisStatsForm } from "@/components/game/tennis-stats-form";
 import { VolleyballStatsForm } from "@/components/game/volleyball-stats-form";
 import { TypographyH4 } from "@/components/ui/typography";
@@ -43,31 +44,26 @@ import {
 import { pickleballStatsDefinition } from "@/lib/stats/pickleball";
 import { tennisStatsDefinition } from "@/lib/stats/tennis";
 import { volleyballStatsDefinition } from "@/lib/stats/volleyball";
-import {
-  isUserRef,
-  type GameDetail,
-  type GameUser,
-  type IndividualParticipantNode,
-  type TeamInstanceDetail,
-  type UserRef,
-} from "@/lib/types/game";
-import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
+import type { GameUserFragment } from "@/graphql/game.generated";
+import type {
+  BaseballBattingStatsRowFragment,
+  BaseballFieldingStatsRowFragment,
+  BaseballPitchingStatsRowFragment,
+} from "@/lib/stats/baseball.generated";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type {
+  FootballDefensiveStatsRowFragment,
+  FootballOffensiveStatsRowFragment,
+  FootballSpecialTeamsStatsRowFragment,
+} from "@/lib/stats/football.generated";
+import type { PickleballStatsRowFragment } from "@/lib/stats/pickleball.generated";
+import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
+import { isUserRef, type UserRef } from "@/lib/types/game";
 import type { StatsNode } from "@/lib/types/stats/base";
-import type { PickleballStatsNode } from "@/lib/types/stats/pickleball";
-import type { TennisStatsNode } from "@/lib/types/stats/tennis";
-import type {
-  FootballDefensiveStatsNode,
-  FootballOffensiveStatsNode,
-  FootballSpecialTeamsStatsNode,
-} from "@/lib/types/stats/football";
-import type {
-  BaseballBattingStatsNode,
-  BaseballPitchingStatsNode,
-  BaseballFieldingStatsNode,
-} from "@/lib/types/stats/baseball";
-import type { VolleyballStatsNode } from "@/lib/types/stats/volleyball";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactElement, type ReactNode, useId } from "react";
+import type { GameDetailFragment } from "./live/game-detail-client.generated";
 
 const BASKETBALL = {
   definition: basketballStatsDefinition,
@@ -131,19 +127,28 @@ function StatsSection({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-interface GameStatsProps {
-  game: GameDetail;
-  basketballStats?: { node: BasketballStatsNode<GameUser> }[];
-  pickleballStats?: { node: PickleballStatsNode<GameUser> }[];
-  tennisStats?: { node: TennisStatsNode<GameUser> }[];
-  footballOffensiveStats?: { node: FootballOffensiveStatsNode<GameUser> }[];
-  footballDefensiveStats?: { node: FootballDefensiveStatsNode<GameUser> }[];
-  footballSpecialTeamsStats?: { node: FootballSpecialTeamsStatsNode<GameUser> }[];
-  baseballBattingStats?: { node: BaseballBattingStatsNode<GameUser> }[];
-  baseballPitchingStats?: { node: BaseballPitchingStatsNode<GameUser> }[];
-  baseballFieldingStats?: { node: BaseballFieldingStatsNode<GameUser> }[];
-  volleyballStats?: { node: VolleyballStatsNode<GameUser> }[];
+export type StatsRows<T> = { node: T }[] | null;
+
+export interface GameStatsRows {
+  basketballStats?: StatsRows<BasketballStatsRowFragment>;
+  pickleballStats?: StatsRows<PickleballStatsRowFragment>;
+  tennisStats?: StatsRows<TennisStatsRowFragment>;
+  footballOffensiveStats?: StatsRows<FootballOffensiveStatsRowFragment>;
+  footballDefensiveStats?: StatsRows<FootballDefensiveStatsRowFragment>;
+  footballSpecialTeamsStats?: StatsRows<FootballSpecialTeamsStatsRowFragment>;
+  baseballBattingStats?: StatsRows<BaseballBattingStatsRowFragment>;
+  baseballPitchingStats?: StatsRows<BaseballPitchingStatsRowFragment>;
+  baseballFieldingStats?: StatsRows<BaseballFieldingStatsRowFragment>;
+  volleyballStats?: StatsRows<VolleyballStatsRowFragment>;
+}
+
+interface GameStatsProps extends GameStatsRows {
+  game: GameDetailFragment;
   currentUserId: string | null;
+}
+
+function hasSection(allStats: unknown[] | null | undefined): boolean {
+  return allStats === null || Boolean(allStats?.length);
 }
 
 interface TeamStatsGroup<T extends StatsNode> {
@@ -153,15 +158,15 @@ interface TeamStatsGroup<T extends StatsNode> {
   stats: { node: T }[];
 }
 
-function groupByTeam<T extends StatsNode<GameUser>>(
-  game: GameDetail,
+function groupByTeam<T extends StatsNode<GameUserFragment>>(
+  game: GameDetailFragment,
   allStats: { node: T }[],
   fallbackGroupName: string,
   fallbackTeamName: string,
 ): TeamStatsGroup<T & { user: UserRef }>[] {
   type UserRow = { node: T & { user: UserRef } };
 
-  function groupOf(teamName: string, members: GameUser[]): TeamStatsGroup<T & { user: UserRef }> {
+  function groupOf(teamName: string, members: GameUserFragment[]): TeamStatsGroup<T & { user: UserRef }> {
     const users = members.filter(isUserRef);
     const userIds = new Set(users.map((u) => u.id));
     const rows = allStats.filter(
@@ -178,17 +183,16 @@ function groupByTeam<T extends StatsNode<GameUser>>(
   const teams: TeamStatsGroup<T & { user: UserRef }>[] = [];
   for (const edge of game.participants.edges) {
     if (edge.node.__typename === "TeamInstance") {
-      const team = edge.node as TeamInstanceDetail;
+      const team = edge.node;
       teams.push(groupOf(deriveTeamName(team, fallbackTeamName), team.roster));
     }
   }
 
   if (teams.length === 0) {
-    const sides: GameUser[] = [];
+    const sides: GameUserFragment[] = [];
     for (const edge of game.participants.edges) {
       if (edge.node.__typename === "IndividualParticipant") {
-        const participant = (edge.node as IndividualParticipantNode)
-          .participant;
+        const { participant } = edge.node;
         if (participant !== null && participant.__typename !== "GuestParticipant") {
           sides.push(participant);
         }
@@ -217,6 +221,7 @@ export function GameStats({
   currentUserId,
 }: GameStatsProps) {
   const t = useTranslations();
+  const areaId = useId();
 
   if (
     game.gameStatus === GameStatus.SCHEDULED ||
@@ -234,9 +239,11 @@ export function GameStats({
   function teamTables<
     N extends string,
     F extends string,
-    S extends StatsNode<GameUser> & Record<N, number | null> & Record<F, boolean | null>,
-  >(allStats: { node: S }[], category: StatsCategory<S & { user: UserRef }, N, F>) {
-    return groupByTeam(game, allStats, fallbackGroupName, fallbackTeamName).map((group) => (
+    S extends StatsNode<GameUserFragment> & Record<N, number | null> & Record<F, boolean | null>,
+  >(allStats: StatsRows<S> | undefined, category: StatsCategory<S & { user: UserRef }, N, F>) {
+    if (allStats === null) return <PageLoadError headingId={areaId} />;
+
+    return groupByTeam(game, allStats ?? [], fallbackGroupName, fallbackTeamName).map((group) => (
       <CollapsibleStats
         key={group.teamName}
         teamName={group.teamName}
@@ -258,54 +265,82 @@ export function GameStats({
     ));
   }
 
+  function statsArea(className: string, children: ReactNode) {
+    return (
+      <div id={areaId} role="group" aria-label={fallbackGroupName} className={className}>
+        {children}
+      </div>
+    );
+  }
+
+  function singleCategory(allStats: unknown[] | null | undefined, tables: ReactElement | ReactElement[]) {
+    if (Array.isArray(tables) && tables.length === 0) return null;
+
+    return statsArea(
+      TEAM_TABLES,
+      <>
+        {allStats === null ? <TypographyH4>{fallbackGroupName}</TypographyH4> : null}
+        {tables}
+      </>,
+    );
+  }
+
   switch (game.sportType) {
     case SportType.BASKETBALL:
-      return <div className={TEAM_TABLES}>{teamTables(basketballStats ?? [], BASKETBALL)}</div>;
+      return singleCategory(basketballStats, teamTables(basketballStats, BASKETBALL));
     case SportType.PICKLEBALL:
-      return <div className={TEAM_TABLES}>{teamTables(pickleballStats ?? [], PICKLEBALL)}</div>;
+      return singleCategory(pickleballStats, teamTables(pickleballStats, PICKLEBALL));
     case SportType.TENNIS:
-      return <div className={TEAM_TABLES}>{teamTables(tennisStats ?? [], TENNIS)}</div>;
+      return singleCategory(tennisStats, teamTables(tennisStats, TENNIS));
     case SportType.VOLLEYBALL:
-      return <div className={TEAM_TABLES}>{teamTables(volleyballStats ?? [], VOLLEYBALL)}</div>;
+      return singleCategory(volleyballStats, teamTables(volleyballStats, VOLLEYBALL));
     case SportType.BASEBALL:
-      return (
-        <div className="space-y-6">
-          {baseballBattingStats?.length ? (
+      if (![baseballBattingStats, baseballPitchingStats, baseballFieldingStats].some(hasSection)) {
+        return null;
+      }
+      return statsArea(
+        "space-y-6",
+        <>
+          {hasSection(baseballBattingStats) ? (
             <StatsSection title={t("game.stats.baseball.sections.batting")}>
               {teamTables(baseballBattingStats, BASEBALL_BATTING)}
             </StatsSection>
           ) : null}
-          {baseballPitchingStats?.length ? (
+          {hasSection(baseballPitchingStats) ? (
             <StatsSection title={t("game.stats.baseball.sections.pitching")}>
               {teamTables(baseballPitchingStats, BASEBALL_PITCHING)}
             </StatsSection>
           ) : null}
-          {baseballFieldingStats?.length ? (
+          {hasSection(baseballFieldingStats) ? (
             <StatsSection title={t("game.stats.baseball.sections.fielding")}>
               {teamTables(baseballFieldingStats, BASEBALL_FIELDING)}
             </StatsSection>
           ) : null}
-        </div>
+        </>,
       );
     case SportType.FOOTBALL:
-      return (
-        <div className="space-y-6">
-          {footballOffensiveStats?.length ? (
+      if (![footballOffensiveStats, footballDefensiveStats, footballSpecialTeamsStats].some(hasSection)) {
+        return null;
+      }
+      return statsArea(
+        "space-y-6",
+        <>
+          {hasSection(footballOffensiveStats) ? (
             <StatsSection title={t("game.stats.football.sections.offensive")}>
               {teamTables(footballOffensiveStats, FOOTBALL_OFFENSIVE)}
             </StatsSection>
           ) : null}
-          {footballDefensiveStats?.length ? (
+          {hasSection(footballDefensiveStats) ? (
             <StatsSection title={t("game.stats.football.sections.defensive")}>
               {teamTables(footballDefensiveStats, FOOTBALL_DEFENSIVE)}
             </StatsSection>
           ) : null}
-          {footballSpecialTeamsStats?.length ? (
+          {hasSection(footballSpecialTeamsStats) ? (
             <StatsSection title={t("game.stats.football.sections.specialTeams")}>
               {teamTables(footballSpecialTeamsStats, FOOTBALL_SPECIAL_TEAMS)}
             </StatsSection>
           ) : null}
-        </div>
+        </>,
       );
     default:
       game.sportType satisfies never;

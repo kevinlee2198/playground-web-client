@@ -10,10 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
-import type {
-  FootballDefensiveStatsNode,
-  SaveFootballDefensiveStatsInput,
-} from "@/lib/types/stats/football";
+import type { FootballDefensiveStatsRowFragment } from "@/lib/stats/football.generated";
+import type { SaveFootballDefensiveStatsInput } from "@/lib/types/stats/football";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -40,13 +38,13 @@ type StatField = (typeof STAT_FIELDS)[number];
 
 interface FootballDefensiveStatsFormProps {
   gameId: string;
-  initialData: FootballDefensiveStatsNode;
+  initialData: FootballDefensiveStatsRowFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 function buildDefaultValues(
-  data: FootballDefensiveStatsNode,
+  data: FootballDefensiveStatsRowFragment,
 ): Record<StatField, number | undefined> {
   const result = {} as Record<StatField, number | undefined>;
   for (const field of STAT_FIELDS) {

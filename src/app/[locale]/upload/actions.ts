@@ -1,12 +1,12 @@
 "use server";
 
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
+import { normalizeGameMedia } from "@/lib/game-media";
 import {
   authorizationErrorFragment,
   errorFragment,
   gameMediaFragment,
   invalidInputErrorFragment,
-  normalizeGameMedia,
   resourceFragment,
 } from "@/lib/graphql-fragments";
 import { authMutate } from "@/lib/graphql-request";

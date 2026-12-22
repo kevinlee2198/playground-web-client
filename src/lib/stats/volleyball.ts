@@ -1,7 +1,7 @@
 import { ratio, type StatsDefinition } from "@/lib/stats/definition";
-import type { VolleyballStatsNode } from "@/lib/types/stats/volleyball";
+import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
 
-export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsNode> = {
+export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsRowFragment> = {
   namespace: "game.stats.volleyball",
   defaultSort: "points",
   columns: [

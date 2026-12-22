@@ -13,13 +13,13 @@ import {
   getSportWashClass,
 } from "@/lib/constants";
 import { formatGameDate, gameDateTimeAttr } from "@/lib/game-date";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { cn } from "@/lib/utils";
 import { Calendar, Lock, MapPin } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 
 interface GameDetailHeroProps {
-  game: GameDetail;
+  game: GameDetailFragment;
   locationText: string | null;
 }
 

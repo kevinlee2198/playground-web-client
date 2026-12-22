@@ -30,7 +30,10 @@ export function UserAvatar({
   size = "default",
   loading = "eager",
 }: UserAvatarProps) {
-  const thumbnailUrl = user.profilePicture?.thumbnailUrl;
+  const thumbnailUrl =
+    user.profilePicture?.__typename === "ImageResource"
+      ? user.profilePicture.thumbnailUrl
+      : null;
 
   return (
     <Avatar size={size}>

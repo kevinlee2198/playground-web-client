@@ -1,0 +1,18 @@
+fragment VolleyballStatsRow on VolleyballStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  kills
+  attackErrors
+  attackAttempts
+  aces
+  serviceErrors
+  blocks
+  blockErrors
+  digs
+  receptionErrors
+  assists
+  points
+}

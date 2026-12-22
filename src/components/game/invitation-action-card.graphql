@@ -1,0 +1,8 @@
+fragment InvitationActionCard on GameInvitation {
+  id
+  status
+  inviter {
+    id
+    displayName
+  }
+}

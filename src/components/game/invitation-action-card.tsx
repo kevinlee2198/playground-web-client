@@ -7,14 +7,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
 import { CheckCircle, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { toast } from "@/components/ui/toast";
+import type { InvitationActionCardFragment } from "./invitation-action-card.generated";
 
 interface InvitationActionCardProps {
-  invitation: ViewerGameInvitation;
+  invitation: InvitationActionCardFragment;
   isParticipant: boolean;
   isTeamBased: boolean | null;
 }

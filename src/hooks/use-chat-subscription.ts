@@ -6,7 +6,7 @@ import {
   chatRoomInlineFragments,
   chatUserFragment,
 } from "@/lib/graphql-fragments";
-import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
+import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { useEffect, useRef } from "react";

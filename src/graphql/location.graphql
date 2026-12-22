@@ -1,0 +1,15 @@
+fragment LocationFields on Location {
+  id
+  name
+  address {
+    street
+    city
+    state
+    postalCode
+    country
+  }
+  coordinates {
+    latitude
+    longitude
+  }
+}

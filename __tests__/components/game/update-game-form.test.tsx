@@ -6,7 +6,7 @@ import {
   SportType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
-import type { GameMetadata } from "@/lib/types/game";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
 
@@ -20,13 +20,13 @@ vi.mock("@/components/location/location-autocomplete", () => ({
 
 import { UpdateGameForm } from "@/components/game/update-game-form";
 
-const basketball: GameMetadata = {
+const basketball: GameMetadataFragment = {
   __typename: "BasketballGameMetadata",
   basketballFormat: "FIVE_ON_FIVE",
   periods: 4,
 };
 
-function pickleball(scoringType: string): GameMetadata {
+function pickleball(scoringType: string): GameMetadataFragment {
   return {
     __typename: "PickleballGameMetadata",
     pickleballFormat: "SINGLES",

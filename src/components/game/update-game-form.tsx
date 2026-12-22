@@ -31,8 +31,10 @@ import {
   SportType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
-import type { GameMetadata, UpdateGameInput } from "@/lib/types/game";
-import type { Location, LocationValue } from "@/lib/types/location";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
+import type { LocationFieldsFragment } from "@/graphql/location.generated";
+import type { UpdateGameInput } from "@/lib/types/game";
+import type { LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -54,9 +56,9 @@ function validateUpdateGameForm({ value }: { value: unknown }) {
 interface UpdateGameFormProps {
   gameId: string;
   currentStartDate: string;
-  metadata: GameMetadata;
+  metadata: GameMetadataFragment;
   sportType: SportType;
-  currentLocation?: Location | null;
+  currentLocation?: LocationFieldsFragment | null;
   currentVisibility: GameVisibility;
   currentStatEntryMode: StatEntryMode;
   onSuccess?: () => void;
@@ -64,10 +66,10 @@ interface UpdateGameFormProps {
 
 function buildDefaultValues(
   currentStartDate: string,
-  metadata: GameMetadata,
+  metadata: GameMetadataFragment,
   currentVisibility: GameVisibility,
   currentStatEntryMode: StatEntryMode,
-  currentLocation?: Location | null,
+  currentLocation?: LocationFieldsFragment | null,
 ) {
   const isBaseball = metadata.__typename === "BaseballGameMetadata";
   const hasPeriods =

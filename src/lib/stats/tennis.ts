@@ -1,9 +1,9 @@
 import { ratioColumn, type StatsDefinition } from "@/lib/stats/definition";
-import type { TennisStatsNode } from "@/lib/types/stats/tennis";
+import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
 
 const PERCENT = { style: "percent" } as const;
 
-export const tennisStatsDefinition: StatsDefinition<TennisStatsNode> = {
+export const tennisStatsDefinition: StatsDefinition<TennisStatsRowFragment> = {
   namespace: "game.stats.tennis",
   defaultSort: "totalPointsWon",
   columns: [

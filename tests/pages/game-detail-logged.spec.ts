@@ -1,10 +1,12 @@
 import type { Locator } from "@playwright/test";
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { test, expect } from "../fixtures/test-fixtures";
+import { answerGamePage } from "../fixtures/game-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import {
   mockGameViewerCan,
+  mockIndividual,
   mockLoggedGame,
-  mockParticipant,
+  mockUserRef,
 } from "../fixtures/mock-data/games";
 
 async function box(locator: Locator) {
@@ -21,7 +23,7 @@ for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
       authenticatedPage,
       next,
     }) => {
-      next.onFetch(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
+      answerGamePage(next, mockLoggedGame());
       await authenticatedPage.goto("/en/game/game-logged-1");
 
       await expect(
@@ -44,7 +46,7 @@ test("owner sees the matchup and No score recorded, with no Edit Score", async (
   authenticatedPage,
   next,
 }) => {
-  next.onFetch(withMeGuard(() => ({ data: { game: mockLoggedGame() } })));
+  answerGamePage(next, mockLoggedGame());
   await authenticatedPage.goto("/en/game/game-logged-1");
 
   await expect(
@@ -60,15 +62,9 @@ test("a non-member sees No score recorded", async ({
   authenticatedPage,
   next,
 }) => {
-  next.onFetch(
-    withMeGuard(() => ({
-      data: {
-        game: mockLoggedGame({
-          viewerGameRole: null,
-          viewerCan: mockGameViewerCan(),
-        }),
-      },
-    })),
+  answerGamePage(
+    next,
+    mockLoggedGame({ viewerGameRole: null, viewerCan: mockGameViewerCan() }),
   );
   await authenticatedPage.goto("/en/game/game-logged-1");
 
@@ -84,47 +80,29 @@ test.describe("logged game page on a 320px-wide phone", () => {
   }) => {
     const username = "u".repeat(255);
     const longName = "Bartholomew".repeat(6);
-    next.onFetch(
-      withMeGuard(() => ({
-        data: {
-          game: mockLoggedGame({
-            recording: {
-              recordedAt: "2026-11-23T02:00:00Z",
-              recordedBy: {
-                __typename: "User",
-                id: "user-dev",
-                username,
-                displayName: "Dev",
-                profilePicture: null,
-              },
-            },
-            participants: buildConnection([
-              mockParticipant({
-                __typename: "IndividualParticipant",
-                id: "participant-long",
-                participant: {
-                  __typename: "User",
-                  id: "user-long",
-                  displayName: longName,
-                  username: "long",
-                  profilePicture: null,
-                },
-              }),
-              mockParticipant({
-                __typename: "IndividualParticipant",
-                id: "participant-bob",
-                participant: {
-                  __typename: "User",
-                  id: "user-bob",
-                  displayName: "Bob Example",
-                  username: "bob",
-                  profilePicture: null,
-                },
-              }),
-            ]),
-          }),
+    answerGamePage(
+      next,
+      mockLoggedGame({
+        recording: {
+          recordedAt: "2026-11-23T02:00:00Z",
+          recordedBy: {
+            id: "user-dev",
+            username,
+            displayName: "Dev",
+            profilePicture: null,
+          },
         },
-      })),
+        participants: buildConnection([
+          mockIndividual({
+            id: "participant-long",
+            participant: mockUserRef("user-long", longName),
+          }),
+          mockIndividual({
+            id: "participant-bob",
+            participant: mockUserRef("user-bob", "Bob Example"),
+          }),
+        ]),
+      }),
     );
     await authenticatedPage.goto("/en/game/game-logged-1");
 

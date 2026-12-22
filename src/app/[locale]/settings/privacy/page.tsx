@@ -6,7 +6,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { redirect } from "@/i18n/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { BlockedUsersError } from "../blocked/blocked-users-error";
+import { PageLoadError } from "@/components/playground/page-load-error";
 import type { BlockedUserEntry } from "../blocked/blocked-users-list";
 import { BlockedUsersList } from "../blocked/blocked-users-list";
 import { loadBlockedUsers, loadUserPreferences } from "../actions";
@@ -57,7 +57,7 @@ export default async function PrivacySettingsPage() {
         {blockedEntries ? (
           <BlockedUsersList entries={blockedEntries} />
         ) : (
-          <BlockedUsersError headingId="blocked-users-heading" />
+          <PageLoadError headingId="blocked-users-heading" />
         )}
       </div>
 

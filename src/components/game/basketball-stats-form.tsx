@@ -10,10 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
-import type {
-  BasketballStatsNode,
-  SaveBasketballStatsInput,
-} from "@/lib/types/stats/basketball";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { SaveBasketballStatsInput } from "@/lib/types/stats/basketball";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -22,7 +20,7 @@ import { toast } from "@/components/ui/toast";
 
 interface BasketballStatsFormProps {
   gameId: string;
-  initialData: BasketballStatsNode;
+  initialData: BasketballStatsRowFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

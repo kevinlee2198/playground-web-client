@@ -6,11 +6,11 @@ import {
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { gameViewerCan } from "./game-viewer-can";
 import { plannedGameFields } from "./planned-game-fields";
 
-export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameDetail {
+export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return {
     id: "1",
     description: null,
@@ -32,12 +32,10 @@ export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameD
     participants: {
       edges: [
         {
-          cursor: "c1",
           node: {
             __typename: "TeamInstance",
             id: "10",
             name: "Team Alpha",
-            description: null,
             roster: [],
             guests: [],
             metadata: {
@@ -47,12 +45,10 @@ export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameD
           },
         },
         {
-          cursor: "c2",
           node: {
             __typename: "TeamInstance",
             id: "11",
             name: "Team Beta",
-            description: null,
             roster: [],
             guests: [],
             metadata: {
@@ -62,21 +58,6 @@ export function basketballGameDetail(overrides: Partial<GameDetail> = {}): GameD
           },
         },
       ],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: "c1",
-        endCursor: "c2",
-      },
-    },
-    media: {
-      edges: [],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: null,
-        endCursor: null,
-      },
     },
     ...plannedGameFields,
     ...overrides,

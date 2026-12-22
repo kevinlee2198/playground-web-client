@@ -1,4 +1,6 @@
-import type { GameViewerCan } from "@/lib/types/game";
+import type { GameLiveFragment } from "@/graphql/game.generated";
+
+type GameViewerCan = GameLiveFragment["viewerCan"];
 
 /** A viewerCan object with every capability false, plus overrides. */
 export function gameViewerCan(overrides: Partial<GameViewerCan> = {}): GameViewerCan {

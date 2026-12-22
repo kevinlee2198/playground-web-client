@@ -5,7 +5,7 @@ import { notificationInlineFragments } from "@/lib/graphql-fragments";
 import {
   disposeGraphQLWsClient,
   getGraphQLWsClient,
-} from "@/lib/graphql-ws-client";
+} from "@/lib/graphql/ws-client";
 import type { Notification, NotificationEvent } from "@/lib/types/notification";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { useEffect, useRef } from "react";

@@ -1,0 +1,66 @@
+fragment FootballOffensiveStatsRow on FootballOffensiveStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  completions
+  passAttempts
+  passingYards
+  passingTouchdowns
+  interceptionsThrown
+  sacksTaken
+  sackYardsLost
+  rushAttempts
+  rushingYards
+  rushingTouchdowns
+  fumbles
+  fumblesLost
+  receptions
+  targets
+  receivingYards
+  receivingTouchdowns
+}
+
+fragment FootballDefensiveStatsRow on FootballDefensiveStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  soloTackles
+  assistedTackles
+  sacks
+  tacklesForLoss
+  passesDefended
+  interceptions
+  interceptionReturnYards
+  interceptionReturnTouchdowns
+  forcedFumbles
+  fumbleRecoveries
+  fumbleReturnYards
+  fumbleReturnTouchdowns
+  safeties
+}
+
+fragment FootballSpecialTeamsStatsRow on FootballSpecialTeamsStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  fieldGoalsMade
+  fieldGoalsAttempted
+  longestFieldGoal
+  extraPointsMade
+  extraPointsAttempted
+  punts
+  puntYards
+  longestPunt
+  puntReturns
+  puntReturnYards
+  puntReturnTouchdowns
+  kickReturns
+  kickReturnYards
+  kickReturnTouchdowns
+}

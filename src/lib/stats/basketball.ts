@@ -1,7 +1,7 @@
 import type { StatsDefinition } from "@/lib/stats/definition";
-import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 
-export const basketballStatsDefinition: StatsDefinition<BasketballStatsNode> = {
+export const basketballStatsDefinition: StatsDefinition<BasketballStatsRowFragment> = {
   namespace: "game.stats.basketball",
   defaultSort: "points",
   columns: [

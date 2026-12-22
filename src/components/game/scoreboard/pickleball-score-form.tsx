@@ -13,10 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type {
-  GameParticipantDetail,
-  UpdateParticipantScoreEntry,
-} from "@/lib/types/game";
+import type { GameParticipantFragment } from "@/graphql/game.generated";
+import type { UpdateParticipantScoreEntry } from "@/lib/types/game";
 import { useForm } from "@tanstack/react-form";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -25,8 +23,8 @@ import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
 interface PickleballScoreFormProps {
-  participantA: GameParticipantDetail;
-  participantB: GameParticipantDetail;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   nameA: string;
   nameB: string;
   bestOf: number;
@@ -59,8 +57,8 @@ interface PickleballGame {
 }
 
 function extractGames(
-  participantA: GameParticipantDetail,
-  participantB: GameParticipantDetail,
+  participantA: GameParticipantFragment,
+  participantB: GameParticipantFragment,
 ): PickleballGame[] {
   const metaA = participantA.metadata;
   const metaB = participantB.metadata;

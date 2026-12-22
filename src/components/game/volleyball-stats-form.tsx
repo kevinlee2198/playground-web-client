@@ -10,10 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
-import type {
-  VolleyballStatsNode,
-  SaveVolleyballStatsInput,
-} from "@/lib/types/stats/volleyball";
+import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
+import type { SaveVolleyballStatsInput } from "@/lib/types/stats/volleyball";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -37,13 +35,13 @@ type StatField = (typeof STAT_FIELDS)[number];
 
 interface VolleyballStatsFormProps {
   gameId: string;
-  initialData: VolleyballStatsNode;
+  initialData: VolleyballStatsRowFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 function buildDefaultValues(
-  data: VolleyballStatsNode,
+  data: VolleyballStatsRowFragment,
 ): Record<StatField, number | undefined> {
   const result = {} as Record<StatField, number | undefined>;
   for (const field of STAT_FIELDS) {

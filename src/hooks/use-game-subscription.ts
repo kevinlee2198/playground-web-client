@@ -1,18 +1,16 @@
 "use client";
 
 import { getAccessToken } from "@/components/auth/actions";
-import {
-  gameMetadataFragment,
-  gameUserFragment,
-  gameViewerCanFragment,
-  participantDetailNodeFragment,
-  participantMetadataFragment,
-} from "@/lib/graphql-fragments";
-import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
-import type { GameEvent } from "@/lib/types/game-event";
+import { subscribe } from "@/lib/graphql/subscribe";
+import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { CloseCode } from "graphql-ws";
-import { jsonToGraphQLQuery } from "json-to-graphql-query";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
+import {
+  GameEventsDocument,
+  type GameEventsSubscription,
+} from "./game-events.generated";
+
+export type GameEvent = GameEventsSubscription["gameEvents"];
 
 interface UseGameSubscriptionOptions {
   gameId: string;
@@ -38,95 +36,6 @@ export function useGameSubscription({
     onConnectionLostRef.current = onConnectionLost;
     onReconnectRef.current = onReconnect;
   });
-
-  const subscriptionQuery = useMemo(
-    () =>
-      jsonToGraphQLQuery({
-        subscription: {
-          gameEvents: {
-            __args: { gameId },
-            __typename: true,
-            occurredAt: true,
-            game: {
-              id: true,
-              gameStatus: true,
-              viewerGameRole: true,
-              viewerCan: gameViewerCanFragment,
-              visibility: true,
-              scoreRecorded: true,
-              shareToken: true,
-              metadata: gameMetadataFragment,
-              participants: {
-                __args: { first: 50 },
-                edges: {
-                  node: participantDetailNodeFragment,
-                },
-              },
-            },
-            __on: [
-              { __typeName: "GameStartedEvent" },
-              { __typeName: "GameEndedEvent" },
-              { __typeName: "GameResultsFinalizedEvent" },
-              { __typeName: "GameResultsUnfinalizedEvent" },
-              { __typeName: "GameCancelledEvent", occurredAt: true },
-              { __typeName: "GameResultChangedEvent", occurredAt: true },
-              {
-                __typeName: "GameScoreUpdatedEvent",
-                participant: participantDetailNodeFragment,
-              },
-              {
-                __typeName: "GameParticipantAddedEvent",
-                participant: participantDetailNodeFragment,
-              },
-              {
-                __typeName: "GameParticipantRemovedEvent",
-                participantId: true,
-              },
-              {
-                __typeName: "TeamRosterUpdatedEvent",
-                teamInstance: {
-                  id: true,
-                  name: true,
-                  description: true,
-                  roster: gameUserFragment,
-                  guests: { __typename: true, id: true, displayName: true },
-                  metadata: participantMetadataFragment,
-                },
-              },
-              {
-                __typeName: "BasketballStatsSavedEvent",
-                basketballStats: {
-                  id: true,
-                  user: gameUserFragment,
-                  points: true,
-                  assists: true,
-                  totalRebounds: true,
-                  offensiveRebounds: true,
-                  defensiveRebounds: true,
-                  steals: true,
-                  blocks: true,
-                  turnovers: true,
-                  personalFouls: true,
-                  fieldGoalsMade: true,
-                  fieldGoalsAttempted: true,
-                  fieldGoalPercentage: true,
-                  threePointersMade: true,
-                  threePointersAttempted: true,
-                  threePointerPercentage: true,
-                  twoPointersMade: true,
-                  twoPointersAttempted: true,
-                  twoPointerPercentage: true,
-                  freeThrowsMade: true,
-                  freeThrowsAttempted: true,
-                  freeThrowPercentage: true,
-                },
-              },
-            ],
-          },
-        },
-      }),
-    [gameId],
-  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -180,17 +89,17 @@ export function useGameSubscription({
       }
     });
 
-    const unsubscribe = client.subscribe<{
-      gameEvents: GameEvent;
-    }>(
-      { query: subscriptionQuery },
+    const unsubscribe = subscribe(
+      client,
+      GameEventsDocument,
+      { gameId },
       {
         next: (result) => {
           const event = result.data?.gameEvents;
           if (!event || !event.__typename) {
             console.warn(
               "[useGameSubscription] Malformed event received:",
-              result.data,
+              result,
             );
             return;
           }
@@ -222,5 +131,5 @@ export function useGameSubscription({
       if (throttleTimer) clearTimeout(throttleTimer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [enabled, subscriptionQuery]);
+  }, [enabled, gameId]);
 }

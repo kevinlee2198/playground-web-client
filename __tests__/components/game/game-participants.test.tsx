@@ -44,17 +44,13 @@ vi.mock("@/components/game/individual-participant-list", () => ({
 }));
 
 import { GameParticipants } from "@/components/game/game-participants";
-import type {
-  GameDetail,
-  GameViewerCan,
-  TeamInstanceDetail,
-} from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
 
-const myTeam: TeamInstanceDetail = {
+const myTeam: GameParticipant_TeamInstance_Fragment = {
   __typename: "TeamInstance",
   id: "7",
   name: "Hawks",
-  description: null,
   roster: [
     {
       __typename: "User",
@@ -68,14 +64,14 @@ const myTeam: TeamInstanceDetail = {
   metadata: null,
 };
 
-const teamWithHidden: TeamInstanceDetail = {
+const teamWithHidden: GameParticipant_TeamInstance_Fragment = {
   ...myTeam,
   roster: [...myTeam.roster, { __typename: "HiddenUser" }],
 };
 
 function renderParticipants(
-  viewerCan: Partial<GameViewerCan>,
-  teams: TeamInstanceDetail[] = [],
+  viewerCan: Partial<GameDetailFragment["viewerCan"]>,
+  teams: GameParticipant_TeamInstance_Fragment[] = [],
 ) {
   const game = {
     id: "1",
@@ -87,7 +83,7 @@ function renderParticipants(
     viewerInvitation: null,
     participants: { edges: teams.map((node) => ({ node })) },
     viewerCan: gameViewerCan(viewerCan),
-  } as unknown as GameDetail;
+  } as unknown as GameDetailFragment;
   return render(<GameParticipants game={game} currentUserId="1" />);
 }
 

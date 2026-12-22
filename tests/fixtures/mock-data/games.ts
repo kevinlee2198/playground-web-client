@@ -1,33 +1,40 @@
+import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated";
+import type {
+  GameParticipant_IndividualParticipant_Fragment,
+  GameParticipant_TeamInstance_Fragment,
+  GameParticipantFragment,
+  GameUser_User_Fragment,
+} from "@/graphql/game.generated";
 import { buildConnection, emptyConnection } from "./connection";
 
-const GAME_VIEWER_CAN_FLAGS = [
-  "update",
-  "delete",
-  "start",
-  "end",
-  "cancel",
-  "finalizeResults",
-  "unfinalizeResults",
-  "manageEditors",
-  "invite",
-  "enterStats",
-  "enterOwnStats",
-  "join",
-  "leave",
-  "addParticipants",
-  "addMedia",
-  "moderateMedia",
-  "reportResult",
-  "confirmResult",
-  "disputeResult",
-  "voidResult",
-  "reschedule",
-  "forfeit",
-] as const;
+export type MockGame = NonNullable<GamePageQuery["game"]>;
 
-export function mockGameViewerCan(overrides?: Record<string, boolean>) {
+export function mockGameViewerCan(
+  overrides?: Partial<MockGame["viewerCan"]>,
+): MockGame["viewerCan"] {
   return {
-    ...Object.fromEntries(GAME_VIEWER_CAN_FLAGS.map((flag) => [flag, false])),
+    update: false,
+    delete: false,
+    start: false,
+    end: false,
+    cancel: false,
+    finalizeResults: false,
+    unfinalizeResults: false,
+    manageEditors: false,
+    invite: false,
+    enterStats: false,
+    enterOwnStats: false,
+    join: false,
+    leave: false,
+    addParticipants: false,
+    addMedia: false,
+    moderateMedia: false,
+    reportResult: false,
+    confirmResult: false,
+    disputeResult: false,
+    voidResult: false,
+    reschedule: false,
+    forfeit: false,
     ...overrides,
   };
 }
@@ -38,13 +45,7 @@ function managerCan({
   origin,
   metadata,
   participants,
-}: {
-  viewerGameRole: string | null;
-  gameStatus: string;
-  origin: string;
-  metadata: Record<string, unknown> | null;
-  participants: { edges: unknown[] };
-}) {
+}: Omit<MockGame, "viewerCan">): MockGame["viewerCan"] {
   if (viewerGameRole === null) {
     throw new Error(
       "mockGame: pass viewerCan for a viewer without a game role; the role alone does not decide it",
@@ -58,7 +59,7 @@ function managerCan({
   const isComplete = gameStatus === "COMPLETE";
   const isFinalized = gameStatus === "FINALIZED";
   const hasStarted = isInProgress || isComplete || isFinalized;
-  const isSingles = Object.values(metadata ?? {}).includes("SINGLES");
+  const isSingles = (Object.values(metadata) as unknown[]).includes("SINGLES");
   return mockGameViewerCan({
     update: !isOff,
     delete: isOwner && !isOff,
@@ -81,8 +82,8 @@ function managerCan({
   });
 }
 
-export function mockGame(overrides?: Record<string, unknown>) {
-  const game = {
+export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): MockGame {
+  const game: Omit<MockGame, "viewerCan"> = {
     id: "game-1",
     startDate: new Date().toISOString(),
     endDate: null,
@@ -104,21 +105,29 @@ export function mockGame(overrides?: Record<string, unknown>) {
     statEntryMode: "OPEN",
     viewerInvitation: null,
     location: {
+      id: "location-1",
       name: "Test Court",
-      address: { city: "Test City", state: "TS", country: "US" },
+      address: {
+        street: null,
+        city: "Test City",
+        state: "TS",
+        postalCode: null,
+        country: "US",
+      },
+      coordinates: null,
     },
     participants: emptyConnection(),
     media: emptyConnection(),
     ...overrides,
   };
-  return "viewerCan" in game ? game : { viewerCan: managerCan(game), ...game };
+  return { ...game, viewerCan: viewerCan ?? managerCan(game) };
 }
 
 export function calendarDayDaysAgo(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-export function mockLoggedGame(overrides?: Record<string, unknown>) {
+export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
   return mockGame({
     id: "game-logged-1",
     sportType: "TENNIS",
@@ -135,7 +144,6 @@ export function mockLoggedGame(overrides?: Record<string, unknown>) {
     recording: {
       recordedAt: "2026-11-23T02:00:00Z",
       recordedBy: {
-        __typename: "User",
         id: "user-dev",
         username: "dev",
         displayName: "Dev",
@@ -147,29 +155,13 @@ export function mockLoggedGame(overrides?: Record<string, unknown>) {
     visibility: "PUBLIC",
     description: null,
     participants: buildConnection([
-      mockParticipant({
-        __typename: "IndividualParticipant",
+      mockIndividual({
         id: "participant-alice",
-        participant: {
-          __typename: "User",
-          id: "user-alice",
-          displayName: "Alice Example",
-          username: "alice",
-          profilePicture: null,
-        },
-        metadata: null,
+        participant: mockUserRef("user-alice", "Alice Example"),
       }),
-      mockParticipant({
-        __typename: "IndividualParticipant",
+      mockIndividual({
         id: "participant-bob",
-        participant: {
-          __typename: "User",
-          id: "user-bob",
-          displayName: "Bob Example",
-          username: "bob",
-          profilePicture: null,
-        },
-        metadata: null,
+        participant: mockUserRef("user-bob", "Bob Example"),
       }),
     ]),
     ...overrides,
@@ -188,7 +180,7 @@ export function mockRecentDateOnlyGame() {
   return { day, cardDate, game };
 }
 
-export function mockGamesListResponse(games?: Record<string, unknown>[]) {
+export function mockGamesListResponse(games?: MockGame[]) {
   return {
     data: {
       games: buildConnection(games ?? [mockGame()]),
@@ -200,19 +192,19 @@ export function mockEmptyGamesResponse() {
   return { data: { games: emptyConnection() } };
 }
 
-export function mockGameDetailResponse(overrides?: Record<string, unknown>) {
-  return { data: { game: mockGame(overrides) } };
+export function mockUserRef(id: string, displayName: string): GameUser_User_Fragment {
+  return {
+    __typename: "User",
+    id,
+    displayName,
+    username: displayName.split(" ")[0].toLowerCase(),
+    profilePicture: null,
+  };
 }
 
-export function mockGameNotFoundResponse() {
-  return { data: { game: null } };
-}
-
-export function mockBasketballStatsResponse() {
-  return { data: { basketballStats: [] } };
-}
-
-export function mockParticipant(overrides?: Record<string, unknown>) {
+export function mockTeam(
+  overrides?: Partial<GameParticipant_TeamInstance_Fragment>,
+): GameParticipantFragment {
   return {
     __typename: "TeamInstance",
     id: "participant-1",
@@ -220,6 +212,18 @@ export function mockParticipant(overrides?: Record<string, unknown>) {
     metadata: null,
     roster: [],
     guests: [],
+    ...overrides,
+  };
+}
+
+export function mockIndividual(
+  overrides?: Partial<GameParticipant_IndividualParticipant_Fragment>,
+): GameParticipantFragment {
+  return {
+    __typename: "IndividualParticipant",
+    id: "participant-1",
+    participant: null,
+    metadata: null,
     ...overrides,
   };
 }

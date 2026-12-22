@@ -1,0 +1,55 @@
+fragment BaseballBattingStatsRow on BaseballBattingStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  atBats
+  runs
+  hits
+  doubles
+  triples
+  homeRuns
+  rbi
+  walks
+  strikeouts
+  stolenBases
+  caughtStealing
+  hitByPitch
+  sacrifices
+  battingAverage
+}
+
+fragment BaseballPitchingStatsRow on BaseballPitchingStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  inningsPitched
+  hitsAllowed
+  runsAllowed
+  earnedRuns
+  walks
+  strikeouts
+  homeRunsAllowed
+  hitBatsmen
+  wildPitches
+  pitchCount
+  win
+  loss
+  creditedSave
+  era
+}
+
+fragment BaseballFieldingStatsRow on BaseballFieldingStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  putouts
+  assists
+  errors
+  fieldingPercentage
+}

@@ -1,28 +1,28 @@
-import type { NextFixture } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
 
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import {
+  GameEventsDocument,
+  type GameEventsSubscription,
+} from "@/hooks/game-events.generated";
+import { operationNameOf } from "@/lib/graphql/typed-document";
+import { answerGamePage } from "../fixtures/game-answers";
+import { eventPayload } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { mockGame, mockParticipant } from "../fixtures/mock-data/games";
-import { mockMeResponse } from "../fixtures/mock-data/me";
+import { mockGame, mockTeam } from "../fixtures/mock-data/games";
 
 const WHOLE_PIXEL_ROUNDING = 1;
-
-function homeTeam(score: number) {
-  return mockParticipant({
-    id: "home",
-    name: "Home Team",
-    metadata: { __typename: "BasketballParticipantMetadata", score },
-  });
-}
 
 function liveGame(homeScore: number) {
   return mockGame({
     gameStatus: "IN_PROGRESS",
     participants: buildConnection([
-      homeTeam(homeScore),
-      mockParticipant({
+      mockTeam({
+        id: "home",
+        name: "Home Team",
+        metadata: { __typename: "BasketballParticipantMetadata", score: homeScore },
+      }),
+      mockTeam({
         id: "away",
         name: "Away Team",
         metadata: { __typename: "BasketballParticipantMetadata", score: 4 },
@@ -31,34 +31,27 @@ function liveGame(homeScore: number) {
   });
 }
 
-function serveLiveGame(next: NextFixture) {
-  next.onFetch(
-    answerGraphQL(({ field }) => {
-      if (field === "me") return mockMeResponse();
-      if (field === "game") return { data: { game: liveGame(9) } };
-      return undefined;
-    }),
-  );
-}
-
 async function serveGameEvents(page: Page) {
-  const subscribed = Promise.withResolvers<(event: object) => void>();
+  const subscribed = Promise.withResolvers<(event: GameEventsSubscription["gameEvents"]) => void>();
   await page.routeWebSocket(/\/graphql$/, (socket) => {
     socket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as {
         id?: string;
         type: string;
-        payload?: { query?: string };
+        payload?: { operationName?: string };
       };
       if (message.type === "connection_init") {
         socket.send(JSON.stringify({ type: "connection_ack" }));
-      } else if (message.type === "subscribe" && message.payload?.query?.includes("gameEvents")) {
+      } else if (
+        message.type === "subscribe" &&
+        message.payload?.operationName === operationNameOf(GameEventsDocument)
+      ) {
         subscribed.resolve((event) =>
           socket.send(
             JSON.stringify({
               id: message.id,
               type: "next",
-              payload: { data: { gameEvents: event } },
+              payload: eventPayload(GameEventsDocument, { gameEvents: event }),
             }),
           ),
         );
@@ -70,9 +63,7 @@ async function serveGameEvents(page: Page) {
       const sendEvent = await subscribed.promise;
       sendEvent({
         __typename: "GameScoreUpdatedEvent",
-        occurredAt: new Date().toISOString(),
         game: liveGame(score),
-        participant: homeTeam(score),
       });
     },
   };
@@ -106,7 +97,7 @@ test.describe("Game score rolling numbers", () => {
     authenticatedPage: page,
     next,
   }) => {
-    serveLiveGame(next);
+    answerGamePage(next, liveGame(9));
     const events = await serveGameEvents(page);
     const score = await openHomeScore(page);
     await page.evaluate(async () => {
@@ -150,7 +141,7 @@ test.describe("Game score rolling numbers", () => {
     next,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    serveLiveGame(next);
+    answerGamePage(next, liveGame(9));
     const events = await serveGameEvents(page);
     const score = await openHomeScore(page);
     const motion = await watchScoreMotion(page);

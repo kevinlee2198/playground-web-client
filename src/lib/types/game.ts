@@ -1,7 +1,6 @@
 import type {
   BasketballFormat,
   FootballFormat,
-  GameOrigin,
   GameRole,
   GameSortField,
   GameStatus,
@@ -14,10 +13,13 @@ import type {
   TennisFormat,
   VolleyballFormat,
 } from "@/graphql/enums.generated";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type {
+  GameMetadataFragment,
+  GameParticipantFragment,
+  GameUser_User_Fragment,
+} from "@/graphql/game.generated";
+import type { Edge } from "@/lib/graphql-connection";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
-import type { Location } from "@/lib/types/location";
 
 export interface NearLocationInput {
   latitude: number;
@@ -33,172 +35,17 @@ export type GameEdgeWithDistance = Edge<GameNode> & {
   distance: number | null;
 };
 
-export interface UserRef {
-  __typename: "User";
-  id: string;
-  displayName: string;
-  username: string;
-  profilePicture: {
-    __typename: "ImageResource";
-    thumbnailUrl: string | null;
-  } | null;
-}
-
-export interface GuestParticipant {
-  __typename: "GuestParticipant";
-  id: string;
-  displayName: string;
-}
-
 export interface HiddenUser {
   __typename: "HiddenUser";
 }
 
-export type GameUser = UserRef | HiddenUser;
+export type UserRef = GameUser_User_Fragment;
 
-export type IndividualParticipantWho = UserRef | GuestParticipant | HiddenUser;
-
-export function isUserRef(
-  member: GameUser | IndividualParticipantWho | null,
-): member is UserRef {
+export function isUserRef<T extends { __typename: string }>(
+  member: T | null,
+): member is Extract<T, { __typename: "User" }> {
   return member?.__typename === "User";
 }
-
-export interface BaseballGameMetadata {
-  __typename: "BaseballGameMetadata";
-  innings: number | null;
-}
-
-export interface BaseballParticipantMetadata {
-  __typename: "BaseballParticipantMetadata";
-  score: number;
-}
-
-export interface BasketballGameMetadata {
-  __typename: "BasketballGameMetadata";
-  basketballFormat: BasketballFormat;
-  periods: number | null;
-}
-
-export interface TennisGameMetadata {
-  __typename: "TennisGameMetadata";
-  tennisFormat: TennisFormat;
-  tennisBestOf: number;
-  tiebreakFinalSet: boolean;
-}
-
-export interface FootballGameMetadata {
-  __typename: "FootballGameMetadata";
-  footballFormat: FootballFormat;
-  periods: number | null;
-}
-
-export interface PickleballGameMetadata {
-  __typename: "PickleballGameMetadata";
-  pickleballFormat: PickleballFormat;
-  pickleballBestOf: number | null;
-  pointsPerGame: number | null;
-  winByTwo: boolean | null;
-  scoringType: PickleballScoringType | null;
-}
-
-export interface VolleyballGameMetadata {
-  __typename: "VolleyballGameMetadata";
-  volleyballFormat: VolleyballFormat;
-  volleyballBestOf: number | null;
-  pointsPerSet: number | null;
-  pointsPerFinalSet: number | null;
-  winByTwo: boolean | null;
-}
-
-export type GameMetadata =
-  | BaseballGameMetadata
-  | BasketballGameMetadata
-  | TennisGameMetadata
-  | FootballGameMetadata
-  | PickleballGameMetadata
-  | VolleyballGameMetadata;
-
-export interface BasketballParticipantMetadata {
-  __typename: "BasketballParticipantMetadata";
-  score: number;
-}
-
-export interface TennisSetScore {
-  gamesWon: number;
-  tiebreakPoints: number | null;
-}
-
-export interface TennisParticipantMetadata {
-  __typename: "TennisParticipantMetadata";
-  setsWon: number;
-  sets: TennisSetScore[];
-}
-
-export interface FootballParticipantMetadata {
-  __typename: "FootballParticipantMetadata";
-  score: number;
-}
-
-export interface PickleballGameScore {
-  pointsScored: number;
-}
-
-export interface PickleballParticipantMetadata {
-  __typename: "PickleballParticipantMetadata";
-  gamesWon: number;
-  games: PickleballGameScore[];
-}
-
-export interface VolleyballSetScore {
-  pointsScored: number;
-}
-
-export interface VolleyballParticipantMetadata {
-  __typename: "VolleyballParticipantMetadata";
-  setsWon: number;
-  sets: VolleyballSetScore[];
-}
-
-export type ParticipantMetadata =
-  | BaseballParticipantMetadata
-  | BasketballParticipantMetadata
-  | TennisParticipantMetadata
-  | FootballParticipantMetadata
-  | PickleballParticipantMetadata
-  | VolleyballParticipantMetadata;
-
-export interface TeamInstanceNode {
-  __typename: "TeamInstance";
-  id: string;
-  name: string | null;
-  roster: GameUser[];
-  guests: GuestParticipant[];
-  metadata: ParticipantMetadata | null;
-}
-
-export interface TeamInstanceDetail {
-  __typename: "TeamInstance";
-  id: string;
-  name: string | null;
-  description: string | null;
-  roster: GameUser[];
-  guests: GuestParticipant[];
-  metadata: ParticipantMetadata | null;
-}
-
-export interface IndividualParticipantNode {
-  __typename: "IndividualParticipant";
-  id: string;
-  participant: IndividualParticipantWho | null;
-  metadata: ParticipantMetadata | null;
-}
-
-export type GameParticipant = TeamInstanceNode | IndividualParticipantNode;
-
-export type GameParticipantDetail =
-  | TeamInstanceDetail
-  | IndividualParticipantNode;
 
 export interface GameMemberUser {
   __typename: "User";
@@ -224,7 +71,7 @@ export interface GameNode {
   shareToken: string | null;
   endDate: string | null;
   sportType: SportType;
-  metadata: GameMetadata;
+  metadata: GameMetadataFragment;
   gameStatus: GameStatus;
   viewerGameRole: GameRole | null;
   visibility: GameVisibility;
@@ -239,66 +86,7 @@ export interface GameNode {
     };
   } | null;
   participants: {
-    edges: Edge<GameParticipant>[];
-  };
-}
-
-export interface GameViewerCan {
-  update: boolean;
-  delete: boolean;
-  start: boolean;
-  end: boolean;
-  cancel: boolean;
-  finalizeResults: boolean;
-  unfinalizeResults: boolean;
-  manageEditors: boolean;
-  invite: boolean;
-  enterStats: boolean;
-  enterOwnStats: boolean;
-  join: boolean;
-  leave: boolean;
-  addParticipants: boolean;
-  addMedia: boolean;
-  moderateMedia: boolean;
-  reportResult: boolean;
-  confirmResult: boolean;
-  disputeResult: boolean;
-  voidResult: boolean;
-  reschedule: boolean;
-  forfeit: boolean;
-}
-
-export interface GameRecording {
-  recordedAt: string;
-  recordedBy: UserRef | null;
-}
-
-export interface GameDetail {
-  id: string;
-  description: string | null;
-  startDate: string;
-  startDay: string | null;
-  scoreRecorded: boolean;
-  shareToken: string | null;
-  origin: GameOrigin;
-  recording: GameRecording | null;
-  endDate: string | null;
-  sportType: SportType;
-  metadata: GameMetadata;
-  gameStatus: GameStatus;
-  viewerGameRole: GameRole | null;
-  viewerCan: GameViewerCan;
-  visibility: GameVisibility;
-  statEntryMode: StatEntryMode;
-  viewerInvitation: ViewerGameInvitation | null;
-  location: Location | null;
-  participants: {
-    edges: Edge<GameParticipantDetail>[];
-    pageInfo: PageInfo;
-  };
-  media: {
-    edges: Edge<GameMediaNode>[];
-    pageInfo: PageInfo;
+    edges: { node: GameParticipantFragment }[];
   };
 }
 

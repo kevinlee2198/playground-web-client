@@ -16,7 +16,8 @@ import {
   isKnownSport,
   ParticipationType,
 } from "@/lib/constants";
-import { isUserRef, type GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -25,7 +26,7 @@ import { IndividualParticipantList } from "./individual-participant-list";
 import { TeamCard } from "./team-card";
 
 interface GameParticipantsProps {
-  game: GameDetail;
+  game: GameDetailFragment;
   currentUserId: string;
 }
 

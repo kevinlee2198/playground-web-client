@@ -1,0 +1,23 @@
+query GamePage($id: ID!) {
+  game(id: $id) {
+    ...GameDetail
+    media(first: 12) {
+      edges {
+        cursor
+        node {
+          ...GameMedia
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+query GamePageViewer {
+  me {
+    id
+  }
+}

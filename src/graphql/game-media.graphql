@@ -1,0 +1,30 @@
+fragment GameMedia on GameMedia {
+  __typename
+  id
+  source
+  url
+  thumbnailUrl
+  title
+  addedBy {
+    id
+    displayName
+    username
+  }
+  createdAt
+  updatedAt
+  ... on VideoMedia {
+    description
+    embedWidth
+    embedHeight
+    videoEmbedUrl: embedUrl
+  }
+  ... on LivestreamMedia {
+    description
+    embedWidth
+    embedHeight
+    livestreamEmbedUrl: embedUrl
+  }
+  ... on LinkMedia {
+    description
+  }
+}

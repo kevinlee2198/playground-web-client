@@ -1,111 +1,41 @@
-import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { HiddenUser } from "@/lib/types/game";
+import { answerGamePage } from "../fixtures/game-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
-  mockGame,
+  mockIndividual,
   mockLoggedGame,
-  mockParticipant,
+  mockTeam,
+  mockUserRef,
 } from "../fixtures/mock-data/games";
+import { test, expect } from "../fixtures/test-fixtures";
 
-const alice = {
-  __typename: "User",
-  id: "user-alice",
-  displayName: "Alice Example",
-  username: "alice",
-  profilePicture: null,
-};
-
-const bob = {
-  __typename: "User",
-  id: "user-bob",
-  displayName: "Bob Example",
-  username: "bob",
-  profilePicture: null,
-};
-
-const carol = {
-  __typename: "User",
-  id: "user-carol",
-  displayName: "Carol Hidden",
-  username: "carol",
-  profilePicture: null,
-};
-
-const hidden = { __typename: "HiddenUser" };
-
-const STAT_FIELDS = [
-  "points",
-  "assists",
-  "totalRebounds",
-  "offensiveRebounds",
-  "defensiveRebounds",
-  "steals",
-  "blocks",
-  "turnovers",
-  "personalFouls",
-  "fieldGoalsMade",
-  "fieldGoalsAttempted",
-  "fieldGoalPercentage",
-  "threePointersMade",
-  "threePointersAttempted",
-  "threePointerPercentage",
-  "twoPointersMade",
-  "twoPointersAttempted",
-  "twoPointerPercentage",
-  "freeThrowsMade",
-  "freeThrowsAttempted",
-  "freeThrowPercentage",
-  "aces",
-  "doubleFaults",
-  "firstServesIn",
-  "firstServeAttempts",
-  "firstServePointsWon",
-  "firstServePointsPlayed",
-  "secondServePointsWon",
-  "secondServePointsPlayed",
-  "breakPointsConverted",
-  "breakPointsFaced",
-  "returnPointsWon",
-  "returnPointsPlayed",
-  "winners",
-  "unforcedErrors",
-  "totalPointsWon",
-] as const;
-
-const nulls = Object.fromEntries(STAT_FIELDS.map((field) => [field, null]));
-
-function statsNode(
-  id: string,
-  user: typeof alice | typeof hidden,
-  extra: Partial<Record<(typeof STAT_FIELDS)[number], number>>,
-) {
-  return { id, user, ...nulls, ...extra };
-}
+const alice = mockUserRef("user-alice", "Alice Example");
+const bob = mockUserRef("user-bob", "Bob Example");
+const carol = mockUserRef("user-carol", "Carol Hidden");
+const hidden: HiddenUser = { __typename: "HiddenUser" };
+const hiddenStatsUser = hidden as unknown as BasketballStatsRowFragment["user"];
 
 test("team game: a hidden member shows as Hidden player and their stat row is left out", async ({
   authenticatedPage,
   next,
 }) => {
-  const game = mockGame({
-    id: "game-hidden-team",
-    gameStatus: "COMPLETE",
-    participants: buildConnection([
-      mockParticipant({ id: "team-home", name: "Home", roster: [alice, hidden] }),
-      mockParticipant({ id: "team-away", name: "Away", roster: [bob] }),
-    ]),
-  });
-  next.onFetch(
-    withMeGuardMap({
-      game: { data: { game } },
-      basketballStats: {
-        data: {
-          basketballStats: {
-            edges: [alice, bob, carol, hidden].map((user, i) => ({
-              node: statsNode(String(i + 1), user, { points: 10 + i }),
-            })),
-          },
-        },
-      },
-    }),
+  answerGamePage(
+    next,
+    {
+      id: "game-hidden-team",
+      gameStatus: "COMPLETE",
+      participants: buildConnection([
+        mockTeam({ id: "team-home", name: "Home", roster: [alice, hidden] }),
+        mockTeam({ id: "team-away", name: "Away", roster: [bob] }),
+      ]),
+    },
+    {
+      basketballStats: [alice, bob, carol, hiddenStatsUser].map((user, i) =>
+        mockBasketballStatsRow({ id: String(i + 1), user, points: 10 + i }),
+      ),
+    },
   );
   await authenticatedPage.goto("/en/game/game-hidden-team");
 
@@ -126,36 +56,28 @@ test("singles game: a hidden side keeps its remove control and the stats show on
   authenticatedPage,
   next,
 }) => {
-  const game = mockLoggedGame({
-    id: "game-hidden-singles",
-    participants: buildConnection([
-      mockParticipant({
-        __typename: "IndividualParticipant",
-        id: "participant-alice",
-        participant: alice,
-        metadata: null,
-      }),
-      mockParticipant({
-        __typename: "IndividualParticipant",
-        id: "participant-hidden",
-        participant: hidden,
-        metadata: null,
-      }),
-    ]),
-  });
-  next.onFetch(
-    withMeGuardMap({
-      game: { data: { game } },
-      tennisStats: {
-        data: {
-          tennisStats: {
-            edges: [alice, carol].map((user, i) => ({
-              node: statsNode(String(i + 1), user, { aces: 3 }),
-            })),
-          },
-        },
-      },
+  answerGamePage(
+    next,
+    mockLoggedGame({
+      id: "game-hidden-singles",
+      participants: buildConnection([
+        mockIndividual({
+          id: "participant-alice",
+          participant: alice,
+          metadata: null,
+        }),
+        mockIndividual({
+          id: "participant-hidden",
+          participant: hidden,
+          metadata: null,
+        }),
+      ]),
     }),
+    {
+      tennisStats: [alice, carol].map((user, i) =>
+        mockTennisStatsRow({ id: String(i + 1), user, aces: 3 }),
+      ),
+    },
   );
   await authenticatedPage.goto("/en/game/game-hidden-singles");
 

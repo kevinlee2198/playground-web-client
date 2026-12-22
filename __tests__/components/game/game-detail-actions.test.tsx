@@ -60,11 +60,11 @@ import {
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
-function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
+function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return {
     id: "1",
     description: null,
@@ -83,24 +83,7 @@ function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
     statEntryMode: StatEntryMode.OPEN,
     viewerInvitation: null,
     location: null,
-    participants: {
-      edges: [],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: null,
-        endCursor: null,
-      },
-    },
-    media: {
-      edges: [],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: null,
-        endCursor: null,
-      },
-    },
+    participants: { edges: [] },
     ...plannedGameFields,
     ...overrides,
   };

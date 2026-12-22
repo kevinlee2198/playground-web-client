@@ -1,7 +1,7 @@
 import type { StatsDefinition } from "@/lib/stats/definition";
-import type { PickleballStatsNode } from "@/lib/types/stats/pickleball";
+import type { PickleballStatsRowFragment } from "@/lib/stats/pickleball.generated";
 
-export const pickleballStatsDefinition: StatsDefinition<PickleballStatsNode> = {
+export const pickleballStatsDefinition: StatsDefinition<PickleballStatsRowFragment> = {
   namespace: "game.stats.pickleball",
   defaultSort: "pointsWon",
   columns: [

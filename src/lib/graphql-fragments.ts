@@ -87,31 +87,6 @@ export const gameMediaFragment = {
   ],
 };
 
-/**
- * Maps aliased embedUrl fields back to the canonical embedUrl key.
- * Call on every raw GameMedia node returned from a query using gameMediaFragment.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function normalizeGameMedia(raw: any): any {
-  if (raw?.__typename === "VideoMedia") {
-    const { videoEmbedUrl, ...rest } = raw;
-    return { ...rest, embedUrl: videoEmbedUrl ?? null };
-  }
-  if (raw?.__typename === "LivestreamMedia") {
-    const { livestreamEmbedUrl, ...rest } = raw;
-    return { ...rest, embedUrl: livestreamEmbedUrl };
-  }
-  return raw;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function normalizeGameMediaEdges(edges: any[]): any[] {
-  return edges.map((edge) => ({
-    ...edge,
-    node: normalizeGameMedia(edge.node),
-  }));
-}
-
 export const chatUserFragment = {
   id: true,
   firstName: true,
@@ -311,49 +286,6 @@ export const viewerFollowingUsersFragment = {
   },
 };
 
-export const participantDetailNodeFragment = {
-  __typename: true,
-  __on: [
-    {
-      __typeName: "TeamInstance",
-      id: true,
-      name: true,
-      description: true,
-      roster: gameUserFragment,
-      guests: guestParticipantFragment,
-      metadata: participantMetadataFragment,
-    },
-    {
-      __typeName: "IndividualParticipant",
-      id: true,
-      participant: {
-        __typename: true,
-        __on: [
-          { __typeName: "User", ...userRefFragment },
-          { __typeName: "GuestParticipant", ...guestParticipantFragment },
-        ],
-      },
-      metadata: participantMetadataFragment,
-    },
-  ],
-};
-
-export const locationFragment = {
-  id: true,
-  name: true,
-  address: {
-    street: true,
-    city: true,
-    state: true,
-    postalCode: true,
-    country: true,
-  },
-  coordinates: {
-    latitude: true,
-    longitude: true,
-  },
-};
-
 const notificationUserRefFragment = {
   id: true,
   username: true,
@@ -468,29 +400,4 @@ export const invalidInputErrorFragment = {
   __typeName: "InvalidInputError",
   field: true,
   code: true,
-};
-
-export const gameViewerCanFragment = {
-  update: true,
-  delete: true,
-  start: true,
-  end: true,
-  cancel: true,
-  finalizeResults: true,
-  unfinalizeResults: true,
-  manageEditors: true,
-  invite: true,
-  enterStats: true,
-  enterOwnStats: true,
-  join: true,
-  leave: true,
-  addParticipants: true,
-  addMedia: true,
-  moderateMedia: true,
-  reportResult: true,
-  confirmResult: true,
-  disputeResult: true,
-  voidResult: true,
-  reschedule: true,
-  forfeit: true,
 };

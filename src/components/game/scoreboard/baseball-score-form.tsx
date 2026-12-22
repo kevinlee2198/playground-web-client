@@ -4,10 +4,8 @@ import { updateParticipantScores } from "@/app/[locale]/game/participant-actions
 import { Button } from "@/components/ui/button";
 import { FormTextField } from "@/components/ui/form-field";
 import { SportType } from "@/graphql/enums.generated";
-import type {
-  GameParticipantDetail,
-  UpdateParticipantScoreEntry,
-} from "@/lib/types/game";
+import type { GameParticipantFragment } from "@/graphql/game.generated";
+import type { UpdateParticipantScoreEntry } from "@/lib/types/game";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -16,8 +14,8 @@ import { z } from "zod";
 
 interface BaseballScoreFormProps {
   sportType: typeof SportType.BASEBALL;
-  participantA: GameParticipantDetail;
-  participantB: GameParticipantDetail;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   nameA: string;
   nameB: string;
   onSuccess: () => void;
@@ -35,7 +33,7 @@ const baseballScoreSchema = z.object({
     .min(0, "Must be non-negative"),
 });
 
-function extractScore(participant: GameParticipantDetail): number {
+function extractScore(participant: GameParticipantFragment): number {
   const metadata = participant.metadata;
   if (metadata?.__typename === "BaseballParticipantMetadata") {
     return metadata.score;

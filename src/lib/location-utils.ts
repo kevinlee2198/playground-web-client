@@ -1,4 +1,5 @@
-import type { Location, LocationValue } from "@/lib/types/location";
+import type { LocationFieldsFragment } from "@/graphql/location.generated";
+import type { LocationValue } from "@/lib/types/location";
 
 export function formatAddress(address: {
   street?: string | null;
@@ -18,7 +19,7 @@ export function formatAddress(address: {
     .join(", ");
 }
 
-export function formatLocationShort(location: Location): string {
+export function formatLocationShort(location: LocationFieldsFragment): string {
   const { city, state, country } = location.address;
   if (city) {
     return state ? `${city}, ${state}` : city;
@@ -29,7 +30,7 @@ export function formatLocationShort(location: Location): string {
   return country;
 }
 
-export function locationToValue(location: Location): LocationValue {
+export function locationToValue(location: LocationFieldsFragment): LocationValue {
   return {
     address: {
       street: location.address.street ?? undefined,

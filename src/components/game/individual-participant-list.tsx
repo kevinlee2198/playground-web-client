@@ -10,12 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import {
-  isUserRef,
-  type GameParticipantDetail,
-  type GameUser,
-  type IndividualParticipantNode,
-} from "@/lib/types/game";
+import type {
+  GameParticipant_IndividualParticipant_Fragment,
+  GameParticipantFragment,
+  GameUserFragment,
+} from "@/graphql/game.generated";
+import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,7 +23,7 @@ import { useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface IndividualParticipantListProps {
-  participants: GameParticipantDetail[];
+  participants: GameParticipantFragment[];
   gameId: string;
   currentUserId: string;
   atParticipantLimit: boolean;
@@ -45,7 +45,9 @@ export function IndividualParticipantList({
   const [isPending, startTransition] = useTransition();
 
   const listedParticipants = participants.filter(
-    (p): p is IndividualParticipantNode & { participant: GameUser | null } =>
+    (p): p is GameParticipant_IndividualParticipant_Fragment & {
+      participant: GameUserFragment | null;
+    } =>
       p.__typename === "IndividualParticipant" &&
       p.participant?.__typename !== "GuestParticipant",
   );

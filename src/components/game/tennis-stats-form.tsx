@@ -11,10 +11,8 @@ import {
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
 import { TypographySmall } from "@/components/ui/typography";
-import type {
-  TennisStatsNode,
-  SaveTennisStatsInput,
-} from "@/lib/types/stats/tennis";
+import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import type { SaveTennisStatsInput } from "@/lib/types/stats/tennis";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -55,13 +53,13 @@ type StatField = (typeof STAT_FIELDS)[number];
 
 interface TennisStatsFormProps {
   gameId: string;
-  initialData: TennisStatsNode;
+  initialData: TennisStatsRowFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 function buildDefaultValues(
-  data: TennisStatsNode,
+  data: TennisStatsRowFragment,
 ): Record<StatField, number | undefined> {
   const result = {} as Record<StatField, number | undefined>;
   for (const field of STAT_FIELDS) {

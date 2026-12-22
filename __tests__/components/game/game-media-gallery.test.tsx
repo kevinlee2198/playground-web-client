@@ -54,12 +54,7 @@ function renderGallery(canModerateMedia: boolean, canContribute = false) {
     <GameMediaGallery
       gameId="1"
       media={[edge("own", "7"), edge("other", "8")]}
-      pageInfo={{
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: null,
-        endCursor: null,
-      }}
+      pageInfo={{ hasNextPage: false, endCursor: null }}
       canContribute={canContribute}
       currentUserId="7"
       canModerateMedia={canModerateMedia}

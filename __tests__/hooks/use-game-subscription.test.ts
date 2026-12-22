@@ -1,3 +1,4 @@
+import { parse, visit } from "graphql";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
@@ -40,7 +41,7 @@ vi.mock("@/components/auth/actions", () => ({
     .mockResolvedValue({ token: "mock-token", expiresAt: null }),
 }));
 
-vi.mock("@/lib/graphql-ws-client", () => ({
+vi.mock("@/lib/graphql/ws-client", () => ({
   getGraphQLWsClient: vi.fn(() => ({
     subscribe: mockSubscribe,
     on: mockOn,
@@ -49,8 +50,8 @@ vi.mock("@/lib/graphql-ws-client", () => ({
 }));
 
 import { useGameSubscription } from "@/hooks/use-game-subscription";
-import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
-import { validateDocument } from "../helpers/schema-contract";
+import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
+import { GameEventsDocument } from "@/hooks/game-events.generated";
 
 describe("useGameSubscription", () => {
   beforeEach(() => {
@@ -102,54 +103,54 @@ describe("useGameSubscription", () => {
     expect(mockUnsubscribe).toHaveBeenCalled();
   });
 
-  it("passes a query payload containing the gameId", () => {
+  it("sends the GameEvents document with the game's id as a variable", () => {
     renderHook(() =>
       useGameSubscription({ gameId: "42", enabled: true, onEvent: vi.fn() }),
     );
-    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
-    expect(typeof payload.query).toBe("string");
-    expect(payload.query).toContain("42");
+    expect(mockSubscribe).toHaveBeenCalledWith(
+      {
+        operationName: "GameEvents",
+        query: GameEventsDocument,
+        variables: { gameId: "42" },
+      },
+      expect.anything(),
+    );
   });
 
-  it("subscribes with the full viewerCan selection and the new event arms", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
-    );
-    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
-    expect(validateDocument(payload.query)).toEqual([]);
-    expect(payload.query).toContain("... on GameCancelledEvent { occurredAt }");
-    expect(payload.query).toContain(
-      "... on GameResultChangedEvent { occurredAt }",
-    );
-    for (const flag of ["enterOwnStats", "unfinalizeResults", "forfeit", "moderateMedia"]) {
-      expect(payload.query).toContain(flag);
-    }
+  it("asks an event only for what the page reads, so nothing else can fail it", () => {
+    const fields: string[] = [];
+    let depth = 0;
+    visit(parse(GameEventsDocument), {
+      FragmentDefinition: () => false,
+      Field: {
+        enter({ name }) {
+          if (depth === 1) fields.push(name.value);
+          depth += 1;
+        },
+        leave() {
+          depth -= 1;
+        },
+      },
+    });
+
+    expect(fields).toEqual(["__typename", "game", "basketballStats"]);
   });
 
-  it("selects scoreRecorded and shareToken on the event's game", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
+  it("follows the new game when the id changes", () => {
+    const { rerender } = renderHook(
+      ({ gameId }) => useGameSubscription({ gameId, enabled: true, onEvent: vi.fn() }),
+      { initialProps: { gameId: "42" } },
     );
-    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
-    expect(payload.query).toContain("scoreRecorded");
-    expect(payload.query).toContain("shareToken");
-    expect(validateDocument(payload.query)).toEqual([]);
-  });
+    mockUnsubscribe.mockClear();
+    mockSubscribe.mockClear();
 
-  it("selects every roster and the stats row's user through ... on User", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
+    rerender({ gameId: "43" });
+
+    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
+    expect(mockSubscribe).toHaveBeenCalledWith(
+      expect.objectContaining({ variables: { gameId: "43" } }),
+      expect.anything(),
     );
-    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
-    const rosters = payload.query.split("roster { ").slice(1);
-    expect(rosters).toHaveLength(4);
-    for (const roster of rosters) {
-      expect(roster).toMatch(/^__typename \.\.\. on User \{ /);
-    }
-    expect(payload.query).toContain(
-      "basketballStats { id user { __typename ... on User { __typename id displayName username",
-    );
-    expect(validateDocument(payload.query)).toEqual([]);
   });
 
   it("calls onEvent when a valid event is received after throttle delay", () => {
@@ -160,7 +161,6 @@ describe("useGameSubscription", () => {
     );
     const mockEvent = {
       __typename: "GameStartedEvent",
-      occurredAt: "2024-01-01T00:00:00Z",
       game: {},
     };
     capturedState.sink?.next({ data: { gameEvents: mockEvent } });
@@ -177,7 +177,7 @@ describe("useGameSubscription", () => {
       useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     capturedState.sink?.next({
-      data: { gameEvents: { occurredAt: "2024-01-01T00:00:00Z" } },
+      data: { gameEvents: { game: {} } },
     });
     act(() => vi.advanceTimersByTime(300));
     expect(onEvent).not.toHaveBeenCalled();
@@ -200,8 +200,8 @@ describe("useGameSubscription", () => {
     renderHook(() =>
       useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
-    const firstEvent = { __typename: "GameStartedEvent", occurredAt: "t1", game: {} };
-    const secondEvent = { __typename: "GameEndedEvent", occurredAt: "t2", game: {} };
+    const firstEvent = { __typename: "GameStartedEvent", game: {} };
+    const secondEvent = { __typename: "GameEndedEvent", game: {} };
     capturedState.sink?.next({ data: { gameEvents: firstEvent } });
     capturedState.sink?.next({ data: { gameEvents: secondEvent } });
     act(() => vi.advanceTimersByTime(300));
@@ -216,7 +216,7 @@ describe("useGameSubscription", () => {
       useGameSubscription({ gameId: "1", enabled: true, onEvent }),
     );
     capturedState.sink?.next({
-      data: { gameEvents: { __typename: "GameStartedEvent", occurredAt: "t1", game: {} } },
+      data: { gameEvents: { __typename: "GameStartedEvent", game: {} } },
     });
     unmount();
     act(() => vi.advanceTimersByTime(300));
@@ -341,7 +341,7 @@ describe("useGameSubscription", () => {
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
 
-    const mockEvent = { __typename: "GameStartedEvent", occurredAt: "t1", game: {} };
+    const mockEvent = { __typename: "GameStartedEvent", game: {} };
     capturedState.sink?.next({ data: { gameEvents: mockEvent } });
     act(() => vi.advanceTimersByTime(300));
     expect(onEvent).not.toHaveBeenCalled();

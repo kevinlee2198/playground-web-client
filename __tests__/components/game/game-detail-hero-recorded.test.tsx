@@ -55,13 +55,12 @@ vi.mock("@/components/game/sport-badge", () => ({
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameOrigin, GameStatus } from "@/graphql/enums.generated";
-import type { GameDetail, GameRecording } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
-const recording: GameRecording = {
+const recording: NonNullable<GameDetailFragment["recording"]> = {
   recordedAt: "2026-11-23T02:00:00Z",
   recordedBy: {
-    __typename: "User",
     id: "9",
     username: "dev",
     displayName: "Dev",
@@ -69,14 +68,14 @@ const recording: GameRecording = {
   },
 };
 
-const loggedDateOnly: Partial<GameDetail> = {
+const loggedDateOnly: Partial<GameDetailFragment> = {
   origin: GameOrigin.LOGGED,
   recording,
   startDay: "2026-11-22",
   startDate: "2026-11-21T11:00:00Z",
 };
 
-async function renderHero(overrides: Partial<GameDetail>) {
+async function renderHero(overrides: Partial<GameDetailFragment>) {
   const game = basketballGameDetail({ gameStatus: GameStatus.COMPLETE, ...overrides });
   return render(await GameDetailHero({ game, locationText: null }));
 }

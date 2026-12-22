@@ -1,7 +1,15 @@
+import type {
+  GameMedia_ImageMedia_Fragment,
+  GameMedia_LinkMedia_Fragment,
+  GameMedia_LivestreamMedia_Fragment,
+  GameMedia_VideoMedia_Fragment,
+} from "@/graphql/game-media.generated";
 import { TEST_USER } from "../auth.fixture";
 import { TEST_BACKEND_USER_ID } from "../test-ids";
 
-export function mockImageMedia(overrides?: Record<string, unknown>) {
+export function mockImageMedia(
+  overrides?: Partial<GameMedia_ImageMedia_Fragment>,
+): GameMedia_ImageMedia_Fragment {
   return {
     __typename: "ImageMedia",
     id: "media-img-1",
@@ -20,7 +28,9 @@ export function mockImageMedia(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockVideoMedia(overrides?: Record<string, unknown>) {
+export function mockVideoMedia(
+  overrides?: Partial<GameMedia_VideoMedia_Fragment>,
+): GameMedia_VideoMedia_Fragment {
   return {
     __typename: "VideoMedia",
     id: "media-vid-1",
@@ -43,7 +53,9 @@ export function mockVideoMedia(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockLivestreamMedia(overrides?: Record<string, unknown>) {
+export function mockLivestreamMedia(
+  overrides?: Partial<GameMedia_LivestreamMedia_Fragment>,
+): GameMedia_LivestreamMedia_Fragment {
   return {
     __typename: "LivestreamMedia",
     id: "media-live-1",
@@ -66,7 +78,9 @@ export function mockLivestreamMedia(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockLinkMedia(overrides?: Record<string, unknown>) {
+export function mockLinkMedia(
+  overrides?: Partial<GameMedia_LinkMedia_Fragment>,
+): GameMedia_LinkMedia_Fragment {
   return {
     __typename: "LinkMedia",
     id: "media-link-1",
@@ -107,7 +121,7 @@ export function mockResolveUrlResponse(overrides?: Record<string, unknown>) {
 }
 
 export function mockAddGameMediaLinkResponse(
-  overrides?: Record<string, unknown>,
+  overrides?: Partial<GameMedia_VideoMedia_Fragment>,
 ) {
   return {
     data: {

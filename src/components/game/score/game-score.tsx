@@ -3,12 +3,12 @@ import { SimpleScore } from "@/components/game/score/simple-score";
 import { TennisScore } from "@/components/game/score/tennis-score";
 import { VolleyballScore } from "@/components/game/score/volleyball-score";
 import { SportType } from "@/graphql/enums.generated";
-import type { GameParticipant } from "@/lib/types/game";
+import type { GameParticipantFragment } from "@/graphql/game.generated";
 import type { ReactNode } from "react";
 
 interface GameScoreProps {
   sportType: SportType;
-  participants: GameParticipant[];
+  participants: GameParticipantFragment[];
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showWinner?: boolean;

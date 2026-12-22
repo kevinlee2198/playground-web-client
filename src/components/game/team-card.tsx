@@ -27,7 +27,8 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
 import { GameStatus } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
-import { isUserRef, type TeamInstanceDetail, type UserRef } from "@/lib/types/game";
+import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
+import { isUserRef, type UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -43,7 +44,7 @@ const BORDER_COLORS = [
 ] as const;
 
 interface TeamCardProps {
-  team: TeamInstanceDetail;
+  team: GameParticipant_TeamInstance_Fragment;
   gameStatus: GameStatus;
   currentUserId: string;
   isUserOnAnyTeam: boolean;

@@ -1,11 +1,11 @@
 import { ratioColumn, type StatsDefinition } from "@/lib/stats/definition";
 import type {
-  FootballDefensiveStatsNode,
-  FootballOffensiveStatsNode,
-  FootballSpecialTeamsStatsNode,
-} from "@/lib/types/stats/football";
+  FootballDefensiveStatsRowFragment,
+  FootballOffensiveStatsRowFragment,
+  FootballSpecialTeamsStatsRowFragment,
+} from "@/lib/stats/football.generated";
 
-export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensiveStatsNode> = {
+export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensiveStatsRowFragment> = {
   namespace: "game.stats.football.offensive",
   defaultSort: "passingYards",
   columns: [
@@ -26,7 +26,7 @@ export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensive
   ],
 };
 
-export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensiveStatsNode> = {
+export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensiveStatsRowFragment> = {
   namespace: "game.stats.football.defensive",
   defaultSort: "soloTackles",
   columns: [
@@ -54,7 +54,7 @@ export const footballDefensiveStatsDefinition: StatsDefinition<FootballDefensive
   ],
 };
 
-export const footballSpecialTeamsStatsDefinition: StatsDefinition<FootballSpecialTeamsStatsNode> = {
+export const footballSpecialTeamsStatsDefinition: StatsDefinition<FootballSpecialTeamsStatsRowFragment> = {
   namespace: "game.stats.football.specialTeams",
   defaultSort: null,
   columns: [

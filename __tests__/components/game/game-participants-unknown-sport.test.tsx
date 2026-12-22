@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import type { GameDetail, GameParticipantDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameParticipantFragment } from "@/graphql/game.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -19,7 +20,7 @@ import { GameParticipants } from "@/components/game/game-participants";
 
 const teams = basketballGameDetail().participants;
 
-function individual(id: string, displayName: string): GameParticipantDetail {
+function individual(id: string, displayName: string): GameParticipantFragment {
   return {
     __typename: "IndividualParticipant",
     id: `p${id}`,
@@ -34,8 +35,8 @@ function individual(id: string, displayName: string): GameParticipantDetail {
   };
 }
 
-function renderParticipants(nodes: GameParticipantDetail[]) {
-  const participants: GameDetail["participants"] = {
+function renderParticipants(nodes: GameParticipantFragment[]) {
+  const participants: GameDetailFragment["participants"] = {
     ...teams,
     edges: nodes.map((node) => ({ cursor: node.id, node })),
   };

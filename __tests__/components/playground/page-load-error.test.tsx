@@ -8,10 +8,10 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
 }));
 
-import { BlockedUsersError } from "@/app/[locale]/settings/blocked/blocked-users-error";
+import { PageLoadError } from "@/components/playground/page-load-error";
 
 it("loads the page again when Try again is pressed", () => {
-  renderWithMessages(<BlockedUsersError headingId="blocked-users" />);
+  renderWithMessages(<PageLoadError headingId="section" />);
 
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 

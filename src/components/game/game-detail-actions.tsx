@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -27,7 +27,7 @@ import { ManageEditorsDialog } from "./manage-editors-dialog";
 import { UpdateGameForm } from "./update-game-form";
 
 interface GameDetailActionsProps {
-  game: GameDetail;
+  game: GameDetailFragment;
 }
 
 export function GameDetailActions({ game }: GameDetailActionsProps) {

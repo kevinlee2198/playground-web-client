@@ -1,0 +1,22 @@
+fragment GameDetail on Game {
+  ...GameLive
+  description
+  startDate
+  startDay
+  endDate
+  origin
+  recording {
+    recordedAt
+    recordedBy {
+      ...UserRef
+    }
+  }
+  sportType
+  statEntryMode
+  viewerInvitation {
+    ...InvitationActionCard
+  }
+  location {
+    ...LocationFields
+  }
+}

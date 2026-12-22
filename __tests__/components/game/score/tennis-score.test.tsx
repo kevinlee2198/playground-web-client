@@ -6,9 +6,9 @@ vi.mock("next-intl", () => ({
 }));
 
 import { TennisScore } from "@/components/game/score/tennis-score";
-import type { GameParticipant, TennisSetScore } from "@/lib/types/game";
+import type { GameParticipantFragment, ParticipantMetadata_TennisParticipantMetadata_Fragment } from "@/graphql/game.generated";
 
-function makeParticipant(id: string, name: string, setsWon: number, sets: TennisSetScore[]): GameParticipant {
+function makeParticipant(id: string, name: string, setsWon: number, sets: ParticipantMetadata_TennisParticipantMetadata_Fragment["sets"]): GameParticipantFragment {
   return {
     __typename: "TeamInstance",
     id,

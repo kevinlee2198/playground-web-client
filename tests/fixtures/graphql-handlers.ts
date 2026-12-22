@@ -1,41 +1,18 @@
 import { answerGraphQL, type FetchHandler } from "./graphql-mock";
 import { mockMeResponse } from "./mock-data/me";
-import {
-  mockGamesListResponse,
-  mockGameDetailResponse,
-  mockBasketballStatsResponse,
-} from "./mock-data/games";
+import { mockGamesListResponse } from "./mock-data/games";
 import { mockFeedResponse } from "./mock-data/feed";
 import { mockChatRoomsResponse, mockSendChatMessageResponse } from "./mock-data/chat";
 import { mockSearchUsersResponse } from "./mock-data/search";
 import { mockUserResponse } from "./mock-data/user";
 
-const EMPTY_STAT_FIELDS = [
-  "pickleballStats",
-  "tennisStats",
-  "volleyballStats",
-  "footballOffensiveStats",
-  "footballDefensiveStats",
-  "footballSpecialTeamsStats",
-  "baseballBattingStats",
-  "baseballPitchingStats",
-  "baseballFieldingStats",
-] as const;
-
-const emptyStatResponses = Object.fromEntries(
-  EMPTY_STAT_FIELDS.map((field) => [field, { data: { [field]: [] } }]),
-);
-
 const defaultResponses: Record<string, unknown> = {
   me: mockMeResponse(),
   games: mockGamesListResponse(),
-  game: mockGameDetailResponse(),
   followingActivityFeed: mockFeedResponse(),
   chatRooms: mockChatRoomsResponse(),
   searchUsers: mockSearchUsersResponse(),
   user: mockUserResponse(),
-  basketballStats: mockBasketballStatsResponse(),
-  ...emptyStatResponses,
 };
 
 const answerDefaultGraphQL = answerGraphQL(({ field, query }) => {

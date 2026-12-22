@@ -11,10 +11,8 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { FormSwitchField, FormTextField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import type {
-  BaseballPitchingStatsNode,
-  SaveBaseballPitchingStatsInput,
-} from "@/lib/types/stats/baseball";
+import type { BaseballPitchingStatsRowFragment } from "@/lib/stats/baseball.generated";
+import type { SaveBaseballPitchingStatsInput } from "@/lib/types/stats/baseball";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -23,7 +21,7 @@ import { toast } from "@/components/ui/toast";
 
 interface BaseballPitchingStatsFormProps {
   gameId: string;
-  initialData: BaseballPitchingStatsNode;
+  initialData: BaseballPitchingStatsRowFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

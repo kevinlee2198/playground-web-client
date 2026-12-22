@@ -1,37 +1,18 @@
-import { gameQueryFields } from "@/app/[locale]/game/[id]/load-game";
 import { BackButton } from "@/components/game/back-button";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import { GameDetailHero } from "@/components/game/game-detail-hero";
-import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
+import { GameVisibility } from "@/graphql/enums.generated";
 import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
-import {
-  gameMetadataFragment,
-  gameUserFragment,
-  normalizeGameMediaEdges,
-} from "@/lib/graphql-fragments";
-import { authQuery, query } from "@/lib/graphql-request";
+import { normalizeGameMediaEdges } from "@/lib/game-media";
 import { formatAddress } from "@/lib/location-utils";
-import type { GameDetail, GameUser } from "@/lib/types/game";
-import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
-import type {
-  FootballDefensiveStatsNode,
-  FootballOffensiveStatsNode,
-  FootballSpecialTeamsStatsNode,
-} from "@/lib/types/stats/football";
-import type { PickleballStatsNode } from "@/lib/types/stats/pickleball";
-import type { TennisStatsNode } from "@/lib/types/stats/tennis";
-import type { VolleyballStatsNode } from "@/lib/types/stats/volleyball";
-import type {
-  BaseballBattingStatsNode,
-  BaseballPitchingStatsNode,
-  BaseballFieldingStatsNode,
-} from "@/lib/types/stats/baseball";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { loadGame, loadViewerId } from "./load-game";
+import { loadGameStats } from "./load-game-stats";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -44,19 +25,11 @@ export async function generateMetadata({
   const t = await getTranslations();
 
   try {
-    const response = await authQuery({
-      game: {
-        __args: { id },
-        sportType: true,
-        metadata: gameMetadataFragment,
-      },
-    });
-    const game = response.data?.game;
-    const sportType: unknown = game?.sportType;
+    const game = await loadGame(id);
 
-    if (isKnownSport(sportType)) {
+    if (game && isKnownSport(game.sportType)) {
       const sportFormat = getFormatFromMetadata(game.metadata);
-      const sport = t(`sports.${sportType}`);
+      const sport = t(`sports.${game.sportType}`);
       return {
         title: `${sport} Game | Playground`,
         description: sportFormat ? `${sport} - ${t(`sportFormats.${sportFormat}`)}` : sport,
@@ -76,376 +49,30 @@ export default async function GameDetailPage({ params }: PageProps) {
   const t = await getTranslations();
 
   const session = await auth.api.getSession({ headers: await headers() });
+  const isSignedIn = Boolean(session?.user);
 
-  let game: GameDetail | null;
-  let currentUserId: string | null = null;
-  if (session?.user) {
-    const meResponse = await authQuery({
-      me: {
-        id: true,
-      },
-    });
+  const [loadedGame, currentUserId] = await Promise.all([
+    loadGame(id),
+    isSignedIn ? loadViewerId() : null,
+  ]);
 
-    currentUserId = meResponse.data?.me?.id ?? null;
-
-    const gameResponse = await authQuery({
-      game: { ...gameQueryFields, __args: { id } },
-    });
-
-    game = gameResponse.data?.game ?? null;
-  } else {
-    const gameResponse = await query({
-      game: { ...gameQueryFields, __args: { id } },
-    });
-
-    game = gameResponse.data?.game ?? null;
-
-    if (!game || game.visibility === GameVisibility.PRIVATE) {
-      redirect({ href: "/", locale: await getLocale() });
-    }
+  if (
+    !isSignedIn &&
+    (!loadedGame || loadedGame.visibility === GameVisibility.PRIVATE)
+  ) {
+    redirect({ href: "/", locale: await getLocale() });
   }
 
-  if (!game) {
+  if (!loadedGame) {
     notFound();
   }
 
-  game.media.edges = normalizeGameMediaEdges(game.media.edges);
+  const { media, ...game } = loadedGame;
+  const stats = isSignedIn ? await loadGameStats(game) : {};
 
   const locationText = game.location
     ? formatAddress(game.location.address)
     : null;
-
-  let initialBasketballStats: { node: BasketballStatsNode<GameUser> }[] = [];
-  let initialPickleballStats: { node: PickleballStatsNode<GameUser> }[] = [];
-  let initialTennisStats: { node: TennisStatsNode<GameUser> }[] = [];
-  let initialFootballOffensiveStats: {
-    node: FootballOffensiveStatsNode<GameUser>;
-  }[] = [];
-  let initialFootballDefensiveStats: {
-    node: FootballDefensiveStatsNode<GameUser>;
-  }[] = [];
-  let initialFootballSpecialTeamsStats: {
-    node: FootballSpecialTeamsStatsNode<GameUser>;
-  }[] = [];
-  let initialBaseballBattingStats: {
-    node: BaseballBattingStatsNode<GameUser>;
-  }[] = [];
-  let initialBaseballPitchingStats: {
-    node: BaseballPitchingStatsNode<GameUser>;
-  }[] = [];
-  let initialBaseballFieldingStats: {
-    node: BaseballFieldingStatsNode<GameUser>;
-  }[] = [];
-  let initialVolleyballStats: { node: VolleyballStatsNode<GameUser> }[] = [];
-
-  if (session?.user) {
-    if (
-      game.sportType === SportType.BASKETBALL &&
-      game.gameStatus !== GameStatus.SCHEDULED
-    ) {
-      const basketballStatsResponse = await authQuery({
-        basketballStats: {
-          __args: { input: { gameIds: [game.id] }, first: 50 },
-          edges: {
-            node: {
-              id: true,
-              user: gameUserFragment,
-              points: true,
-              assists: true,
-              totalRebounds: true,
-              offensiveRebounds: true,
-              defensiveRebounds: true,
-              steals: true,
-              blocks: true,
-              turnovers: true,
-              personalFouls: true,
-              fieldGoalsMade: true,
-              fieldGoalsAttempted: true,
-              fieldGoalPercentage: true,
-              threePointersMade: true,
-              threePointersAttempted: true,
-              threePointerPercentage: true,
-              twoPointersMade: true,
-              twoPointersAttempted: true,
-              twoPointerPercentage: true,
-              freeThrowsMade: true,
-              freeThrowsAttempted: true,
-              freeThrowPercentage: true,
-            },
-          },
-        },
-      });
-      initialBasketballStats =
-        basketballStatsResponse.data?.basketballStats?.edges ?? [];
-    }
-
-    if (
-      game.sportType === SportType.PICKLEBALL &&
-      game.gameStatus !== GameStatus.SCHEDULED
-    ) {
-      const statsResponse = await authQuery({
-        pickleballStats: {
-          __args: { input: { gameIds: [game.id] }, first: 50 },
-          edges: {
-            node: {
-              id: true,
-              user: gameUserFragment,
-              aces: true,
-              faults: true,
-              doubleFaults: true,
-              pointsWon: true,
-              winners: true,
-              unforcedErrors: true,
-              forcedErrors: true,
-              dinks: true,
-              drives: true,
-              drops: true,
-              lobs: true,
-              volleys: true,
-              overheads: true,
-            },
-          },
-        },
-      });
-      initialPickleballStats =
-        statsResponse.data?.pickleballStats?.edges ?? [];
-    }
-
-    if (
-      game.sportType === SportType.VOLLEYBALL &&
-      game.gameStatus !== GameStatus.SCHEDULED
-    ) {
-      const volleyballStatsResponse = await authQuery({
-        volleyballStats: {
-          __args: { input: { gameIds: [game.id] }, first: 50 },
-          edges: {
-            node: {
-              id: true,
-              user: gameUserFragment,
-              kills: true,
-              attackErrors: true,
-              attackAttempts: true,
-              aces: true,
-              serviceErrors: true,
-              blocks: true,
-              blockErrors: true,
-              digs: true,
-              receptionErrors: true,
-              assists: true,
-              points: true,
-            },
-          },
-        },
-      });
-      initialVolleyballStats =
-        volleyballStatsResponse.data?.volleyballStats?.edges ?? [];
-    }
-
-    if (
-      game.sportType === SportType.TENNIS &&
-      game.gameStatus !== GameStatus.SCHEDULED
-    ) {
-      const tennisStatsResponse = await authQuery({
-        tennisStats: {
-          __args: { input: { gameIds: [game.id] }, first: 50 },
-          edges: {
-            node: {
-              id: true,
-              user: gameUserFragment,
-              aces: true,
-              doubleFaults: true,
-              firstServesIn: true,
-              firstServeAttempts: true,
-              firstServePointsWon: true,
-              firstServePointsPlayed: true,
-              secondServePointsWon: true,
-              secondServePointsPlayed: true,
-              breakPointsConverted: true,
-              breakPointsFaced: true,
-              returnPointsWon: true,
-              returnPointsPlayed: true,
-              winners: true,
-              unforcedErrors: true,
-              totalPointsWon: true,
-            },
-          },
-        },
-      });
-      initialTennisStats =
-        tennisStatsResponse.data?.tennisStats?.edges ?? [];
-    }
-
-    if (
-      game.sportType === SportType.FOOTBALL &&
-      game.gameStatus !== GameStatus.SCHEDULED
-    ) {
-      const [offResponse, defResponse, stResponse] = await Promise.all([
-        authQuery({
-          footballOffensiveStats: {
-            __args: { input: { gameIds: [game.id] }, first: 50 },
-            edges: {
-              node: {
-                id: true,
-                user: gameUserFragment,
-                completions: true,
-                passAttempts: true,
-                passingYards: true,
-                passingTouchdowns: true,
-                interceptionsThrown: true,
-                sacksTaken: true,
-                sackYardsLost: true,
-                rushAttempts: true,
-                rushingYards: true,
-                rushingTouchdowns: true,
-                fumbles: true,
-                fumblesLost: true,
-                receptions: true,
-                targets: true,
-                receivingYards: true,
-                receivingTouchdowns: true,
-              },
-            },
-          },
-        }),
-        authQuery({
-          footballDefensiveStats: {
-            __args: { input: { gameIds: [game.id] }, first: 50 },
-            edges: {
-              node: {
-                id: true,
-                user: gameUserFragment,
-                soloTackles: true,
-                assistedTackles: true,
-                sacks: true,
-                tacklesForLoss: true,
-                passesDefended: true,
-                interceptions: true,
-                interceptionReturnYards: true,
-                interceptionReturnTouchdowns: true,
-                forcedFumbles: true,
-                fumbleRecoveries: true,
-                fumbleReturnYards: true,
-                fumbleReturnTouchdowns: true,
-                safeties: true,
-              },
-            },
-          },
-        }),
-        authQuery({
-          footballSpecialTeamsStats: {
-            __args: { input: { gameIds: [game.id] }, first: 50 },
-            edges: {
-              node: {
-                id: true,
-                user: gameUserFragment,
-                fieldGoalsMade: true,
-                fieldGoalsAttempted: true,
-                longestFieldGoal: true,
-                extraPointsMade: true,
-                extraPointsAttempted: true,
-                punts: true,
-                puntYards: true,
-                longestPunt: true,
-                puntReturns: true,
-                puntReturnYards: true,
-                puntReturnTouchdowns: true,
-                kickReturns: true,
-                kickReturnYards: true,
-                kickReturnTouchdowns: true,
-              },
-            },
-          },
-        }),
-      ]);
-
-      initialFootballOffensiveStats =
-        offResponse.data?.footballOffensiveStats?.edges ?? [];
-      initialFootballDefensiveStats =
-        defResponse.data?.footballDefensiveStats?.edges ?? [];
-      initialFootballSpecialTeamsStats =
-        stResponse.data?.footballSpecialTeamsStats?.edges ?? [];
-    }
-
-    if (
-      game.sportType === SportType.BASEBALL &&
-      game.gameStatus !== GameStatus.SCHEDULED
-    ) {
-      const [batResponse, pitchResponse, fieldResponse] = await Promise.all([
-        authQuery({
-          baseballBattingStats: {
-            __args: { input: { gameIds: [game.id] }, first: 50 },
-            edges: {
-              node: {
-                id: true,
-                user: gameUserFragment,
-                atBats: true,
-                runs: true,
-                hits: true,
-                doubles: true,
-                triples: true,
-                homeRuns: true,
-                rbi: true,
-                walks: true,
-                strikeouts: true,
-                stolenBases: true,
-                caughtStealing: true,
-                hitByPitch: true,
-                sacrifices: true,
-                battingAverage: true,
-              },
-            },
-          },
-        }),
-        authQuery({
-          baseballPitchingStats: {
-            __args: { input: { gameIds: [game.id] }, first: 50 },
-            edges: {
-              node: {
-                id: true,
-                user: gameUserFragment,
-                inningsPitched: true,
-                hitsAllowed: true,
-                runsAllowed: true,
-                earnedRuns: true,
-                walks: true,
-                strikeouts: true,
-                homeRunsAllowed: true,
-                hitBatsmen: true,
-                wildPitches: true,
-                pitchCount: true,
-                win: true,
-                loss: true,
-                creditedSave: true,
-                era: true,
-              },
-            },
-          },
-        }),
-        authQuery({
-          baseballFieldingStats: {
-            __args: { input: { gameIds: [game.id] }, first: 50 },
-            edges: {
-              node: {
-                id: true,
-                user: gameUserFragment,
-                putouts: true,
-                assists: true,
-                errors: true,
-                fieldingPercentage: true,
-              },
-            },
-          },
-        }),
-      ]);
-
-      initialBaseballBattingStats =
-        batResponse.data?.baseballBattingStats?.edges ?? [];
-      initialBaseballPitchingStats =
-        pitchResponse.data?.baseballPitchingStats?.edges ?? [];
-      initialBaseballFieldingStats =
-        fieldResponse.data?.baseballFieldingStats?.edges ?? [];
-    }
-  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
@@ -455,16 +82,9 @@ export default async function GameDetailPage({ params }: PageProps) {
 
       <GameDetailClient
         game={game}
-        initialBasketballStats={initialBasketballStats}
-        initialPickleballStats={initialPickleballStats}
-        initialFootballOffensiveStats={initialFootballOffensiveStats}
-        initialFootballDefensiveStats={initialFootballDefensiveStats}
-        initialFootballSpecialTeamsStats={initialFootballSpecialTeamsStats}
-        initialTennisStats={initialTennisStats}
-        initialBaseballBattingStats={initialBaseballBattingStats}
-        initialBaseballPitchingStats={initialBaseballPitchingStats}
-        initialBaseballFieldingStats={initialBaseballFieldingStats}
-        initialVolleyballStats={initialVolleyballStats}
+        initialMedia={normalizeGameMediaEdges(media.edges)}
+        initialMediaPageInfo={media.pageInfo}
+        initialStats={stats}
         currentUserId={currentUserId}
       >
         <GameDetailHero game={game} locationText={locationText} />

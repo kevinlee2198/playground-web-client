@@ -6,13 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { GameStatusBadgeVariant } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useGameLiveContext } from "./game-detail-client";
 
 interface GameHeroContentProps {
-  game: GameDetail;
+  game: GameDetailFragment;
   formattedDate: string;
 }
 

@@ -3,13 +3,8 @@ import {
   deriveTeamName,
   getParticipantName,
 } from "@/components/game/score/participant-utils";
-import type {
-  GameParticipant,
-  GuestParticipant,
-  HiddenUser,
-  TeamInstanceDetail,
-  UserRef,
-} from "@/lib/types/game";
+import type { GameParticipantFragment, GameParticipant_TeamInstance_Fragment, GuestParticipantFragment } from "@/graphql/game.generated";
+import type { HiddenUser, UserRef } from "@/lib/types/game";
 import { createTranslator } from "next-intl";
 import messages from "../../../../messages/en.json";
 
@@ -25,7 +20,7 @@ function user(id: string, displayName: string): UserRef {
   };
 }
 
-function guest(id: string, displayName: string): GuestParticipant {
+function guest(id: string, displayName: string): GuestParticipantFragment {
   return { __typename: "GuestParticipant", id, displayName };
 }
 
@@ -33,7 +28,7 @@ const t = createTranslator({ locale: "en", messages });
 
 describe("getParticipantName", () => {
   it("returns the team name when TeamInstance.name is set", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: "Red Dragons",
@@ -45,7 +40,7 @@ describe("getParticipantName", () => {
   });
 
   it("uses the lone roster member when the team has no name", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -57,7 +52,7 @@ describe("getParticipantName", () => {
   });
 
   it("joins two roster names with &", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -69,7 +64,7 @@ describe("getParticipantName", () => {
   });
 
   it("formats exactly three roster members with +1 overflow", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -81,7 +76,7 @@ describe("getParticipantName", () => {
   });
 
   it("shows the first two names and a +N overflow for larger rosters", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -93,7 +88,7 @@ describe("getParticipantName", () => {
   });
 
   it("treats an empty-string team name the same as null (falls through to roster)", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: "",
@@ -105,7 +100,7 @@ describe("getParticipantName", () => {
   });
 
   it("filters out blank/whitespace displayNames when deriving a roster label", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -117,11 +112,10 @@ describe("getParticipantName", () => {
   });
 
   it("exposes deriveTeamName for non-union call sites (team-card, game-stats)", () => {
-    const team: TeamInstanceDetail = {
+    const team: GameParticipant_TeamInstance_Fragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
-      description: null,
       roster: [user("1", "Alice"), user("2", "Bob")],
       guests: [],
       metadata: null,
@@ -130,7 +124,7 @@ describe("getParticipantName", () => {
   });
 
   it("includes guests alongside roster members when deriving a team name", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -142,7 +136,7 @@ describe("getParticipantName", () => {
   });
 
   it("counts hidden roster members in the overflow, never by name", () => {
-    const one: GameParticipant = {
+    const one: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -150,7 +144,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    const two: GameParticipant = {
+    const two: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "2",
       name: null,
@@ -163,7 +157,7 @@ describe("getParticipantName", () => {
   });
 
   it("falls back to the unnamed label when every roster member is hidden", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -175,7 +169,7 @@ describe("getParticipantName", () => {
   });
 
   it("names guests and counts hidden members", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -187,7 +181,7 @@ describe("getParticipantName", () => {
   });
 
   it("falls back to the unnamed-team label when no name, no roster, and no guests", () => {
-    const team: GameParticipant = {
+    const team: GameParticipantFragment = {
       __typename: "TeamInstance",
       id: "1",
       name: null,
@@ -199,7 +193,7 @@ describe("getParticipantName", () => {
   });
 
   it("returns the user displayName for an individual user participant", () => {
-    const individual: GameParticipant = {
+    const individual: GameParticipantFragment = {
       __typename: "IndividualParticipant",
       id: "2",
       participant: user("1", "Alice"),
@@ -209,7 +203,7 @@ describe("getParticipantName", () => {
   });
 
   it("returns the guest displayName for an individual guest participant", () => {
-    const individual: GameParticipant = {
+    const individual: GameParticipantFragment = {
       __typename: "IndividualParticipant",
       id: "3",
       participant: guest("guest-1", "Jamie (guest)"),
@@ -219,7 +213,7 @@ describe("getParticipantName", () => {
   });
 
   it("returns the former-player label for an individual side with no participant", () => {
-    const individual: GameParticipant = {
+    const individual: GameParticipantFragment = {
       __typename: "IndividualParticipant",
       id: "4",
       participant: null,

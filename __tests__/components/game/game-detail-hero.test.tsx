@@ -57,11 +57,11 @@ vi.mock("@/components/game/sport-badge", () => ({
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameStatus, type GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
 async function renderHero(
-  gameOverrides: Partial<GameDetail> = {},
+  gameOverrides: Partial<GameDetailFragment> = {},
   locationText: string | null = null,
 ) {
   return render(

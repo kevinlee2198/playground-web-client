@@ -4,9 +4,9 @@ import {
   formatLocationShort,
   locationToValue,
 } from "@/lib/location-utils";
-import type { Location } from "@/lib/types/location";
+import type { LocationFieldsFragment } from "@/graphql/location.generated";
 
-function makeLocation(overrides: Partial<Location> = {}): Location {
+function makeLocation(overrides: Partial<LocationFieldsFragment> = {}): LocationFieldsFragment {
   return {
     id: "loc-1",
     name: "Test Park",

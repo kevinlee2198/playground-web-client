@@ -9,7 +9,11 @@ vi.mock("@/hooks/use-game-subscription", () => ({
   useGameSubscription: vi.fn(),
 }));
 
-vi.mock("@/components/game/game-stats", () => ({ GameStats: () => null }));
+vi.mock("@/components/game/game-stats", () => ({
+  GameStats: ({ basketballStats, tennisStats }: GameStatsRows) => (
+    <p>{`basketball ${JSON.stringify(basketballStats)}, tennis ${JSON.stringify(tennisStats)}`}</p>
+  ),
+}));
 vi.mock("@/components/game/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
@@ -26,11 +30,14 @@ vi.mock("@/components/game/invitation-action-card", () => ({
 }));
 
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
+import type { GameStatsRows } from "@/components/game/game-stats";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { GameDetail, IndividualParticipantWho } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameParticipant_IndividualParticipant_Fragment } from "@/graphql/game.generated";
+import type { UserRef } from "@/lib/types/game";
 import { unknownSport } from "../../../helpers/unknown-sport";
 
-const alice: IndividualParticipantWho = {
+const alice: UserRef = {
   __typename: "User",
   id: "7",
   displayName: "Alice",
@@ -38,7 +45,7 @@ const alice: IndividualParticipantWho = {
   profilePicture: null,
 };
 
-function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
+function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment["participant"]): GameDetailFragment {
   return {
     id: "1",
     sportType: "TENNIS",
@@ -52,11 +59,9 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
     visibility: "PUBLIC",
     viewerInvitation: null,
     viewerCan: { addMedia: false, moderateMedia: false },
-    media: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
     participants: {
       edges: [
         {
-          cursor: "c1",
           node: {
             __typename: "IndividualParticipant",
             id: "1",
@@ -65,7 +70,6 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
           },
         },
         {
-          cursor: "c2",
           node: {
             __typename: "IndividualParticipant",
             id: "2",
@@ -75,12 +79,18 @@ function singlesGame(secondSide: IndividualParticipantWho | null): GameDetail {
         },
       ],
     },
-  } as unknown as GameDetail;
+  } as unknown as GameDetailFragment;
 }
 
-function client(game: GameDetail) {
+function client(game: GameDetailFragment, stats: GameStatsRows = {}) {
   return (
-    <GameDetailClient game={game} initialBasketballStats={[]} currentUserId="7">
+    <GameDetailClient
+      game={game}
+      initialMedia={[]}
+      initialMediaPageInfo={{ hasNextPage: false, endCursor: null }}
+      initialStats={stats}
+      currentUserId="7"
+    >
       {null}
     </GameDetailClient>
   );
@@ -112,7 +122,7 @@ describe("GameDetailClient invitation", () => {
   const viewerInvitation = {
     id: "i1",
     status: GameInvitationStatus.ACCEPTED,
-    inviter: null,
+    inviter: { id: "9", displayName: "Olive" },
   };
 
   it("tells the invitation card that singles is not played in teams", () => {
@@ -125,5 +135,18 @@ describe("GameDetailClient invitation", () => {
     render(client({ ...singlesGame(null), ...unknownSport, viewerInvitation }));
 
     expect(screen.getByText("team based: null")).toBeInTheDocument();
+  });
+});
+
+describe("GameDetailClient stats", () => {
+  it("passes a failed read on as failed, and the rows once the page has loaded again", () => {
+    const { rerender } = render(
+      client(singlesGame(alice), { basketballStats: null, tennisStats: null }),
+    );
+    expect(screen.getByText("basketball null, tennis null")).toBeInTheDocument();
+
+    rerender(client(singlesGame(alice), { basketballStats: [], tennisStats: [] }));
+
+    expect(screen.getByText("basketball [], tennis []")).toBeInTheDocument();
   });
 });

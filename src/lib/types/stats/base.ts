@@ -1,13 +1,9 @@
-import type { GameUser, UserRef } from "@/lib/types/game";
+import type { GameUserFragment } from "@/graphql/game.generated";
+import type { UserRef } from "@/lib/types/game";
 
-export interface GameRef {
-  id: string;
-}
-
-export interface StatsNode<U extends GameUser = UserRef> {
+export interface StatsNode<U extends GameUserFragment = UserRef> {
   id: string;
   user: U;
-  game?: GameRef;
 }
 
 export interface SaveStatsInput {

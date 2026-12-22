@@ -5,41 +5,30 @@ import {
   type LiveGameState,
 } from "@/components/game/live/game-live-reducer";
 import {
+  GameRole,
   GameStatus,
   GameVisibility,
   SportType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import type {
-  GameDetail,
-  GameParticipantDetail,
-  GameUser,
-  TeamInstanceDetail,
-} from "@/lib/types/game";
-import {
-  isKnownGameEventType,
-  type BasketballStatsSavedEvent,
-  type GameCancelledEvent,
-  type GameEventGame,
-  type GameParticipantAddedEvent,
-  type GameParticipantRemovedEvent,
-  type GameResultChangedEvent,
-  type GameScoreUpdatedEvent,
-  type GameStartedEvent,
-} from "@/lib/types/game-event";
-import type { BasketballStatsNode } from "@/lib/types/stats/basketball";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameLiveFragment, GameParticipantFragment, GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
+import type { GameEvent } from "@/hooks/use-game-subscription";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 import { gameViewerCan } from "../../../helpers/game-viewer-can";
 import { plannedGameFields } from "../../../helpers/planned-game-fields";
 
-const emptyPageInfo = {
-  hasPreviousPage: false,
-  hasNextPage: false,
-  startCursor: null,
-  endCursor: null,
-} as const;
+type EventOf<TName extends GameEvent["__typename"]> = Extract<
+  GameEvent,
+  { __typename: TName }
+>;
 
-function makeGameEventGame(overrides: Partial<GameEventGame> = {}): GameEventGame {
+const hiddenUser = {
+  __typename: "HiddenUser",
+} as unknown as BasketballStatsRowFragment["user"];
+
+function makeEventGame(overrides: Partial<GameLiveFragment> = {}): GameLiveFragment {
   return {
     id: "1",
     gameStatus: GameStatus.SCHEDULED,
@@ -57,7 +46,7 @@ function makeGameEventGame(overrides: Partial<GameEventGame> = {}): GameEventGam
   };
 }
 
-function makeGameDetail(overrides: Partial<GameDetail> = {}): GameDetail {
+function makeGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return {
     id: "1",
     description: "Test game",
@@ -76,19 +65,17 @@ function makeGameDetail(overrides: Partial<GameDetail> = {}): GameDetail {
     viewerInvitation: null,
     statEntryMode: StatEntryMode.OPEN,
     location: null,
-    participants: { edges: [], pageInfo: emptyPageInfo },
-    media: { edges: [], pageInfo: emptyPageInfo },
+    participants: { edges: [] },
     ...plannedGameFields,
     ...overrides,
   };
 }
 
-function makeTeamParticipant(id: string, score: number): { cursor: string; node: GameParticipantDetail } {
-  const node: TeamInstanceDetail = {
+function makeTeamParticipant(id: string, score: number): { node: GameParticipantFragment } {
+  const node: GameParticipant_TeamInstance_Fragment = {
     __typename: "TeamInstance",
     id,
     name: `Team ${id}`,
-    description: null,
     roster: [],
     guests: [],
     metadata: {
@@ -96,12 +83,13 @@ function makeTeamParticipant(id: string, score: number): { cursor: string; node:
       score,
     },
   };
-  return { cursor: `cursor-${id}`, node };
+  return { node };
 }
 
-function makeStats(userId: string, points: number): BasketballStatsNode {
+function makeStats(userId: string, points: number): BasketballStatsRowFragment {
   return {
     id: userId,
+    version: 0,
     user: {
       __typename: "User",
       id: userId,
@@ -156,10 +144,9 @@ describe("gameLiveReducer", () => {
       });
       const initialState = createInitialState(game, []);
 
-      const event: GameStartedEvent = {
+      const event: EventOf<"GameStartedEvent"> = {
         __typename: "GameStartedEvent",
-        occurredAt: "2026-03-16T11:00:00Z",
-        game: makeGameEventGame({ gameStatus: GameStatus.IN_PROGRESS }),
+        game: makeEventGame({ gameStatus: GameStatus.IN_PROGRESS }),
       };
 
       const nextState = gameLiveReducer(initialState, {
@@ -179,7 +166,6 @@ describe("gameLiveReducer", () => {
       const game = makeGameDetail({
         participants: {
           edges: [makeTeamParticipant("10", 0), makeTeamParticipant("20", 0)],
-          pageInfo: emptyPageInfo,
         },
       });
       const initialState = createInitialState(game, []);
@@ -188,13 +174,11 @@ describe("gameLiveReducer", () => {
         makeTeamParticipant("10", 15),
         makeTeamParticipant("20", 12),
       ];
-      const event: GameScoreUpdatedEvent = {
+      const event: EventOf<"GameScoreUpdatedEvent"> = {
         __typename: "GameScoreUpdatedEvent",
-        occurredAt: "2026-03-16T11:05:00Z",
-        game: makeGameEventGame({
+        game: makeEventGame({
           participants: { edges: updatedEdges },
         }),
-        participant: updatedEdges[0].node,
       };
 
       const nextState = gameLiveReducer(initialState, {
@@ -222,15 +206,13 @@ describe("gameLiveReducer", () => {
         [],
       );
       const edges = [makeTeamParticipant("10", 15), makeTeamParticipant("20", 12)];
-      const event: GameScoreUpdatedEvent = {
+      const event: EventOf<"GameScoreUpdatedEvent"> = {
         __typename: "GameScoreUpdatedEvent",
-        occurredAt: "2026-03-16T11:05:00Z",
-        game: makeGameEventGame({
+        game: makeEventGame({
           scoreRecorded: true,
           shareToken: null,
           participants: { edges },
         }),
-        participant: edges[0].node,
       };
 
       const nextState = gameLiveReducer(initialState, {
@@ -248,20 +230,17 @@ describe("gameLiveReducer", () => {
       const game = makeGameDetail({
         participants: {
           edges: [makeTeamParticipant("10", 0)],
-          pageInfo: emptyPageInfo,
         },
       });
       const initialState = createInitialState(game, []);
 
-      const event: GameParticipantAddedEvent = {
+      const event: EventOf<"GameParticipantAddedEvent"> = {
         __typename: "GameParticipantAddedEvent",
-        occurredAt: "2026-03-16T11:10:00Z",
-        game: makeGameEventGame({
+        game: makeEventGame({
           participants: {
             edges: [makeTeamParticipant("10", 0), makeTeamParticipant("20", 0)],
           },
         }),
-        participant: makeTeamParticipant("20", 0).node,
       };
 
       const nextState = gameLiveReducer(initialState, {
@@ -281,20 +260,17 @@ describe("gameLiveReducer", () => {
       const game = makeGameDetail({
         participants: {
           edges: [makeTeamParticipant("10", 0), makeTeamParticipant("20", 0)],
-          pageInfo: emptyPageInfo,
         },
       });
       const initialState = createInitialState(game, []);
 
-      const event: GameParticipantRemovedEvent = {
+      const event: EventOf<"GameParticipantRemovedEvent"> = {
         __typename: "GameParticipantRemovedEvent",
-        occurredAt: "2026-03-16T11:15:00Z",
-        game: makeGameEventGame({
+        game: makeEventGame({
           participants: {
             edges: [makeTeamParticipant("10", 0)],
           },
         }),
-        participantId: "20",
       };
 
       const nextState = gameLiveReducer(initialState, {
@@ -317,10 +293,9 @@ describe("gameLiveReducer", () => {
       const updatedStats = makeStats("1", 20);
       const newStats = makeStats("2", 15);
 
-      const event: BasketballStatsSavedEvent = {
+      const event: EventOf<"BasketballStatsSavedEvent"> = {
         __typename: "BasketballStatsSavedEvent",
-        occurredAt: "2026-03-16T11:20:00Z",
-        game: makeGameEventGame(),
+        game: makeEventGame(),
         basketballStats: [updatedStats, newStats],
       };
 
@@ -330,22 +305,21 @@ describe("gameLiveReducer", () => {
       });
 
       expect(nextState.basketballStats).toHaveLength(2);
-      expect(nextState.basketballStats.map((e) => e.node.points)).toEqual([20, 15]);
+      expect(nextState.basketballStats?.map((e) => e.node.points)).toEqual([20, 15]);
     });
 
     it("skips an incoming hidden stats row", () => {
       const initialState = createInitialState(makeGameDetail(), [
         { node: makeStats("1", 8) },
       ]);
-      const hiddenRow: BasketballStatsNode<GameUser> = {
+      const hiddenRow: BasketballStatsRowFragment = {
         ...makeStats("3", 9),
-        user: { __typename: "HiddenUser" },
+        user: hiddenUser,
       };
 
-      const event: BasketballStatsSavedEvent = {
+      const event: EventOf<"BasketballStatsSavedEvent"> = {
         __typename: "BasketballStatsSavedEvent",
-        occurredAt: "2026-03-16T11:20:00Z",
-        game: makeGameEventGame(),
+        game: makeEventGame(),
         basketballStats: [makeStats("1", 20), hiddenRow],
       };
 
@@ -354,26 +328,25 @@ describe("gameLiveReducer", () => {
         event,
       });
 
-      expect(nextState.basketballStats.map((e) => e.node.points)).toEqual([20]);
+      expect(nextState.basketballStats?.map((e) => e.node.points)).toEqual([20]);
     });
 
     it("leaves an existing hidden stats row unreplaced and appends visible rows", () => {
-      const existingHidden: BasketballStatsNode<GameUser> = {
+      const existingHidden: BasketballStatsRowFragment = {
         ...makeStats("4", 4),
-        user: { __typename: "HiddenUser" },
+        user: hiddenUser,
       };
-      const incomingHidden: BasketballStatsNode<GameUser> = {
+      const incomingHidden: BasketballStatsRowFragment = {
         ...makeStats("5", 9),
-        user: { __typename: "HiddenUser" },
+        user: hiddenUser,
       };
       const initialState = createInitialState(makeGameDetail(), [
         { node: existingHidden },
       ]);
 
-      const event: BasketballStatsSavedEvent = {
+      const event: EventOf<"BasketballStatsSavedEvent"> = {
         __typename: "BasketballStatsSavedEvent",
-        occurredAt: "2026-03-16T11:20:00Z",
-        game: makeGameEventGame(),
+        game: makeEventGame(),
         basketballStats: [incomingHidden, makeStats("1", 20)],
       };
 
@@ -382,7 +355,7 @@ describe("gameLiveReducer", () => {
         event,
       });
 
-      expect(nextState.basketballStats.map((e) => e.node.points)).toEqual([4, 20]);
+      expect(nextState.basketballStats?.map((e) => e.node.points)).toEqual([4, 20]);
     });
   });
 
@@ -448,10 +421,9 @@ describe("viewerCan live updates", () => {
 
   it("replaces viewerCan wholesale from the event", () => {
     const flags = gameViewerCan({ end: true });
-    const event: GameStartedEvent = {
+    const event: EventOf<"GameStartedEvent"> = {
       __typename: "GameStartedEvent",
-      occurredAt: "2026-03-16T10:00:00Z",
-      game: makeGameEventGame({ gameStatus: GameStatus.IN_PROGRESS, viewerCan: flags }),
+      game: makeEventGame({ gameStatus: GameStatus.IN_PROGRESS, viewerCan: flags }),
     };
     const next = gameLiveReducer(initial(), { type: "GAME_EVENT", event });
     expect(next.game.viewerCan).toEqual(flags);
@@ -459,10 +431,9 @@ describe("viewerCan live updates", () => {
   });
 
   it("applies GameCancelledEvent status and capabilities", () => {
-    const event: GameCancelledEvent = {
+    const event: EventOf<"GameCancelledEvent"> = {
       __typename: "GameCancelledEvent",
-      occurredAt: "2026-03-16T10:00:00Z",
-      game: makeGameEventGame({ gameStatus: GameStatus.CANCELLED, viewerCan: gameViewerCan() }),
+      game: makeEventGame({ gameStatus: GameStatus.CANCELLED, viewerCan: gameViewerCan() }),
     };
     const next = gameLiveReducer(initial(), { type: "GAME_EVENT", event });
     expect(next.game.gameStatus).toBe(GameStatus.CANCELLED);
@@ -474,10 +445,9 @@ describe("viewerCan live updates", () => {
       makeGameDetail({ viewerCan: gameViewerCan({ reportResult: true }) }),
       [],
     );
-    const reported: GameResultChangedEvent = {
+    const reported: EventOf<"GameResultChangedEvent"> = {
       __typename: "GameResultChangedEvent",
-      occurredAt: "2026-03-16T10:00:00Z",
-      game: makeGameEventGame({
+      game: makeEventGame({
         viewerCan: gameViewerCan({ confirmResult: true, disputeResult: true }),
       }),
     };
@@ -486,9 +456,9 @@ describe("viewerCan live updates", () => {
     expect(s1.game.viewerCan.confirmResult).toBe(true);
     expect(s1.game.viewerCan.disputeResult).toBe(true);
 
-    const disputed: GameResultChangedEvent = {
+    const disputed: EventOf<"GameResultChangedEvent"> = {
       ...reported,
-      game: makeGameEventGame({ viewerCan: gameViewerCan({ reportResult: true }) }),
+      game: makeEventGame({ viewerCan: gameViewerCan({ reportResult: true }) }),
     };
     const s2 = gameLiveReducer(s1, { type: "GAME_EVENT", event: disputed });
     expect(s2.game.viewerCan.confirmResult).toBe(false);
@@ -496,11 +466,101 @@ describe("viewerCan live updates", () => {
     expect(s2.game.viewerCan.reportResult).toBe(true);
   });
 
-  it("recognises the new event typenames", () => {
-    for (const t of ["GameCancelledEvent", "GameResultChangedEvent"]) {
-      expect(
-        isKnownGameEventType({ __typename: t, occurredAt: "", game: makeGameEventGame() }),
-      ).toBe(true);
-    }
+  it("applies the game of an event type it does not know", () => {
+    const event = {
+      __typename: "GameRelocatedEvent",
+      game: makeEventGame({ gameStatus: GameStatus.IN_PROGRESS }),
+    } as unknown as GameEvent;
+
+    const next = gameLiveReducer(initial(), { type: "GAME_EVENT", event });
+
+    expect(next.game.gameStatus).toBe(GameStatus.IN_PROGRESS);
+  });
+});
+
+describe("events and reads that arrive with a part missing", () => {
+  const initial = createInitialState(makeGameDetail(), [{ node: makeStats("1", 8) }]);
+
+  function statsSaved(overrides: Record<string, unknown>): GameEvent {
+    return {
+      __typename: "BasketballStatsSavedEvent",
+      game: makeEventGame({ gameStatus: GameStatus.IN_PROGRESS }),
+      basketballStats: [makeStats("1", 20)],
+      ...overrides,
+    } as GameEvent;
+  }
+
+  it("keeps the game it has when an event's game is null", () => {
+    const next = gameLiveReducer(initial, {
+      type: "GAME_EVENT",
+      event: statsSaved({ game: null }),
+    });
+
+    expect(next.game).toEqual(initial.game);
+    expect(next.basketballStats?.map((e) => e.node.points)).toEqual([20]);
+  });
+
+  it("keeps the stats it has when an event's stats are null", () => {
+    const next = gameLiveReducer(initial, {
+      type: "GAME_EVENT",
+      event: statsSaved({ basketballStats: null }),
+    });
+
+    expect(next.game.gameStatus).toBe(GameStatus.IN_PROGRESS);
+    expect(next.basketballStats).toEqual(initial.basketballStats);
+  });
+
+  const live = makeGameDetail({
+    gameStatus: GameStatus.IN_PROGRESS,
+    visibility: GameVisibility.PRIVATE,
+    viewerGameRole: GameRole.OWNER,
+    shareToken: "AbCdEfGhIjKlMnOpQrStUv",
+    viewerCan: gameViewerCan({ end: true }),
+    participants: { edges: [makeTeamParticipant("10", 3)] },
+  });
+
+  function afterNull(part: keyof GameLiveFragment) {
+    return gameLiveReducer(createInitialState(live, []), {
+      type: "GAME_EVENT",
+      event: statsSaved({ game: { ...makeEventGame(), [part]: null } }),
+    }).game;
+  }
+
+  it.each([
+    "id",
+    "gameStatus",
+    "visibility",
+    "viewerCan",
+    "metadata",
+    "participants",
+    "scoreRecorded",
+  ] as const)("keeps the %s it has when it is null in the event's game", (part) => {
+    expect(afterNull(part)[part]).toEqual(live[part]);
+  });
+
+  it.each(["viewerGameRole", "shareToken"] as const)(
+    "takes a null %s from the event's game, where null has a meaning",
+    (part) => {
+      expect(afterNull(part)[part]).toBeNull();
+    },
+  );
+
+  it("skips a stats row that is null", () => {
+    const next = gameLiveReducer(initial, {
+      type: "GAME_EVENT",
+      event: statsSaved({ basketballStats: [null, makeStats("2", 15)] }),
+    });
+
+    expect(next.basketballStats?.map((e) => e.node.points)).toEqual([8, 15]);
+  });
+
+  it("does not present one saved row as the whole table when the stats were not loaded", () => {
+    const next = gameLiveReducer(createInitialState(makeGameDetail(), null), {
+      type: "GAME_EVENT",
+      event: statsSaved({}),
+    });
+
+    expect(next.basketballStats).toBeNull();
+    expect(next.game.gameStatus).toBe(GameStatus.IN_PROGRESS);
   });
 });

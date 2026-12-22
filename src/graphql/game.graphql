@@ -1,0 +1,149 @@
+fragment GameUser on GameUser {
+  __typename
+  ... on User {
+    ...UserRef
+  }
+}
+
+fragment GuestParticipant on GuestParticipant {
+  __typename
+  id
+  displayName
+}
+
+fragment GameMetadata on GameMetadata {
+  __typename
+  ... on BaseballGameMetadata {
+    innings
+  }
+  ... on BasketballGameMetadata {
+    basketballFormat: format
+    periods
+  }
+  ... on TennisGameMetadata {
+    tennisFormat: format
+    tennisBestOf: bestOf
+    tiebreakFinalSet
+  }
+  ... on FootballGameMetadata {
+    footballFormat: format
+    periods
+  }
+  ... on PickleballGameMetadata {
+    pickleballFormat: format
+    pickleballBestOf: bestOf
+    pointsPerGame
+    winByTwo
+    scoringType
+  }
+  ... on VolleyballGameMetadata {
+    volleyballFormat: format
+    volleyballBestOf: bestOf
+    pointsPerSet
+    pointsPerFinalSet
+    winByTwo
+  }
+}
+
+fragment ParticipantMetadata on ParticipantMetadata {
+  __typename
+  ... on BaseballParticipantMetadata {
+    score
+  }
+  ... on BasketballParticipantMetadata {
+    score
+  }
+  ... on TennisParticipantMetadata {
+    setsWon
+    sets {
+      gamesWon
+      tiebreakPoints
+    }
+  }
+  ... on FootballParticipantMetadata {
+    score
+  }
+  ... on PickleballParticipantMetadata {
+    gamesWon
+    games {
+      pointsScored
+    }
+  }
+  ... on VolleyballParticipantMetadata {
+    setsWon
+    sets {
+      pointsScored
+    }
+  }
+}
+
+fragment GameParticipant on GameParticipant {
+  __typename
+  id
+  metadata {
+    ...ParticipantMetadata
+  }
+  ... on TeamInstance {
+    name
+    roster {
+      ...GameUser
+    }
+    guests {
+      ...GuestParticipant
+    }
+  }
+  ... on IndividualParticipant {
+    participant {
+      __typename
+      ... on User {
+        ...UserRef
+      }
+      ... on GuestParticipant {
+        ...GuestParticipant
+      }
+    }
+  }
+}
+
+fragment GameLive on Game {
+  id
+  gameStatus
+  viewerGameRole
+  viewerCan {
+    update
+    delete
+    start
+    end
+    cancel
+    finalizeResults
+    unfinalizeResults
+    manageEditors
+    invite
+    enterStats
+    enterOwnStats
+    join
+    leave
+    addParticipants
+    addMedia
+    moderateMedia
+    reportResult
+    confirmResult
+    disputeResult
+    voidResult
+    reschedule
+    forfeit
+  }
+  visibility
+  scoreRecorded
+  shareToken
+  metadata {
+    ...GameMetadata
+  }
+  participants(first: 50) {
+    edges {
+      node {
+        ...GameParticipant
+      }
+    }
+  }
+}

@@ -1,7 +1,10 @@
 import type { Page } from "@playwright/test";
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import { test, expect } from "../fixtures/test-fixtures";
+import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockGameDetailResponse } from "../fixtures/mock-data/games";
+import { mockGameViewerCan } from "../fixtures/mock-data/games";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
@@ -15,12 +18,8 @@ import {
   mockDuplicateMediaError,
 } from "../fixtures/mock-data/game-media";
 
-function gameWithMedia(...mediaItems: Record<string, unknown>[]) {
-  return () =>
-    mockGameDetailResponse({
-      gameStatus: "IN_PROGRESS",
-      media: buildConnection(mediaItems),
-    });
+function answerGameWithMedia(next: NextFixture, ...media: GameMediaFragment[]) {
+  answerGamePage(next, { gameStatus: "IN_PROGRESS", media: buildConnection(media) });
 }
 
 function multiOperationHandler(
@@ -52,9 +51,7 @@ test.describe("Game Media Gallery", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(gameWithMedia(mockImageMedia({ title: "My Photo" }))),
-    );
+    answerGameWithMedia(next, mockImageMedia({ title: "My Photo" }));
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByAltText("My Photo"),
@@ -65,7 +62,7 @@ test.describe("Game Media Gallery", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(gameWithMedia(mockVideoMedia())));
+    answerGameWithMedia(next, mockVideoMedia());
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByAltText("Game Highlights"),
@@ -76,13 +73,7 @@ test.describe("Game Media Gallery", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(
-        gameWithMedia(
-          mockLinkMedia({ title: "Game Recap Article", thumbnailUrl: null }),
-        ),
-      ),
-    );
+    answerGameWithMedia(next, mockLinkMedia({ title: "Game Recap Article", thumbnailUrl: null }));
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByText("Game Recap Article").first(),
@@ -93,18 +84,15 @@ test.describe("Game Media Gallery", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(
-        gameWithMedia(
-          mockImageMedia({ id: "img-1", title: "Photo 1" }),
-          mockVideoMedia({ id: "vid-1", title: "Video 1" }),
-          mockLinkMedia({
-            id: "link-1",
-            title: "Article 1",
-            thumbnailUrl: null,
-          }),
-        ),
-      ),
+    answerGameWithMedia(
+      next,
+      mockImageMedia({ id: "img-1", title: "Photo 1" }),
+      mockVideoMedia({ id: "vid-1", title: "Video 1" }),
+      mockLinkMedia({
+        id: "link-1",
+        title: "Article 1",
+        thumbnailUrl: null,
+      }),
     );
     await authenticatedPage.goto("/en/game/game-1");
     await expect(authenticatedPage.getByAltText("Photo 1")).toBeVisible();
@@ -118,14 +106,10 @@ test.describe("Game Media Gallery", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "IN_PROGRESS",
-          viewerGameRole: "OWNER",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      viewerGameRole: "OWNER",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByText(/no media yet/i),
@@ -138,13 +122,10 @@ test.describe("Livestream Display", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(
-        gameWithMedia(
-          mockLivestreamMedia({ title: "Live Game Stream" }),
-          mockImageMedia({ id: "img-1" }),
-        ),
-      ),
+    answerGameWithMedia(
+      next,
+      mockLivestreamMedia({ title: "Live Game Stream" }),
+      mockImageMedia({ id: "img-1" }),
     );
     // The livestream iframe loads on render, and goto waits for its "load";
     // stub the embed so the test doesn't depend on reaching YouTube.
@@ -166,14 +147,10 @@ test.describe("Add Link Dialog", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "IN_PROGRESS",
-          viewerGameRole: "OWNER",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      viewerGameRole: "OWNER",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /add link/i }).click();
     await expect(
@@ -185,13 +162,9 @@ test.describe("Add Link Dialog", () => {
     authenticatedPage,
     next,
   }) => {
+    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
     next.onFetch(
       multiOperationHandler({
-        game: () =>
-          mockGameDetailResponse({
-            gameStatus: "IN_PROGRESS",
-            viewerGameRole: "OWNER",
-          }),
         resolveUrl: () => mockResolveUrlResponse(),
       }),
     );
@@ -210,13 +183,9 @@ test.describe("Add Link Dialog", () => {
     authenticatedPage,
     next,
   }) => {
+    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
     next.onFetch(
       multiOperationHandler({
-        game: () =>
-          mockGameDetailResponse({
-            gameStatus: "IN_PROGRESS",
-            viewerGameRole: "OWNER",
-          }),
         resolveUrl: () => mockResolveUrlResponse(),
         addGameMediaLink: () =>
           mockAddGameMediaLinkResponse({ title: "Added Video" }),
@@ -240,13 +209,9 @@ test.describe("Add Link Dialog", () => {
     authenticatedPage,
     next,
   }) => {
+    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
     next.onFetch(
       multiOperationHandler({
-        game: () =>
-          mockGameDetailResponse({
-            gameStatus: "IN_PROGRESS",
-            viewerGameRole: "OWNER",
-          }),
         resolveUrl: () => mockDuplicateMediaError(),
       }),
     );
@@ -265,7 +230,9 @@ test.describe("Add Link Dialog", () => {
 test.describe("Public Game (Unauthenticated)", () => {
   test("unauthenticated user can view public game media", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerVisitedGamePage(next, { viewerGameRole: null, viewerCan: mockGameViewerCan() });
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(
       unauthenticatedPage.getByLabel(/basketball/i).first(),
@@ -274,7 +241,9 @@ test.describe("Public Game (Unauthenticated)", () => {
 
   test("unauthenticated user does not see upload or add link buttons", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    answerVisitedGamePage(next, { viewerGameRole: null, viewerCan: mockGameViewerCan() });
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(
       unauthenticatedPage.getByRole("button", { name: /add link/i }),
@@ -307,13 +276,13 @@ test.describe("Photo upload", () => {
     next,
   }) => {
     const refuse = Promise.withResolvers<void>();
+    answerGameWithMedia(next, mockImageMedia());
     next.onFetch(
       multiOperationHandler({
         requestUpload: () => ({
           data: null,
           errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
         }),
-        game: gameWithMedia(mockImageMedia()),
       }),
     );
     next.onFetch(holdRequestUploadUntil(refuse.promise));
@@ -338,7 +307,7 @@ test.describe("Photo upload", () => {
       next,
     }) => {
       const release = Promise.withResolvers<void>();
-      next.onFetch(multiOperationHandler({ game: gameWithMedia(mockImageMedia()) }));
+      answerGameWithMedia(next, mockImageMedia());
       next.onFetch(holdRequestUploadUntil(release.promise));
       await authenticatedPage.goto("/en/game/game-1");
 

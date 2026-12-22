@@ -1,0 +1,24 @@
+fragment TennisStatsRow on TennisStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  aces
+  doubleFaults
+  firstServesIn
+  firstServeAttempts
+  firstServePointsWon
+  firstServePointsPlayed
+  secondServePointsWon
+  secondServePointsPlayed
+  breakPointsConverted
+  breakPointOpportunities
+  breakPointsSaved
+  breakPointsFaced
+  returnPointsWon
+  returnPointsPlayed
+  winners
+  unforcedErrors
+  totalPointsWon
+}

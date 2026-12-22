@@ -1,0 +1,99 @@
+query GameBasketballStats($gameId: ID!) {
+  basketballStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...BasketballStatsRow
+      }
+    }
+  }
+}
+
+query GamePickleballStats($gameId: ID!) {
+  pickleballStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...PickleballStatsRow
+      }
+    }
+  }
+}
+
+query GameTennisStats($gameId: ID!) {
+  tennisStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...TennisStatsRow
+      }
+    }
+  }
+}
+
+query GameVolleyballStats($gameId: ID!) {
+  volleyballStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...VolleyballStatsRow
+      }
+    }
+  }
+}
+
+query GameBaseballBattingStats($gameId: ID!) {
+  baseballBattingStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...BaseballBattingStatsRow
+      }
+    }
+  }
+}
+
+query GameBaseballPitchingStats($gameId: ID!) {
+  baseballPitchingStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...BaseballPitchingStatsRow
+      }
+    }
+  }
+}
+
+query GameBaseballFieldingStats($gameId: ID!) {
+  baseballFieldingStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...BaseballFieldingStatsRow
+      }
+    }
+  }
+}
+
+query GameFootballOffensiveStats($gameId: ID!) {
+  footballOffensiveStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...FootballOffensiveStatsRow
+      }
+    }
+  }
+}
+
+query GameFootballDefensiveStats($gameId: ID!) {
+  footballDefensiveStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...FootballDefensiveStatsRow
+      }
+    }
+  }
+}
+
+query GameFootballSpecialTeamsStats($gameId: ID!) {
+  footballSpecialTeamsStats(input: { gameIds: [$gameId] }, first: 50) {
+    edges {
+      node {
+        ...FootballSpecialTeamsStatsRow
+      }
+    }
+  }
+}

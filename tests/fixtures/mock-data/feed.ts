@@ -1,7 +1,7 @@
 import { buildConnection, emptyConnection } from "./connection";
-import { mockGame } from "./games";
+import { mockGame, type MockGame } from "./games";
 
-export function mockFeedResponse(games?: (Record<string, unknown> & { id?: string })[]) {
+export function mockFeedResponse(games?: MockGame[]) {
   const nodes = (games ?? [mockGame()]).map((game) => ({
     ...game,
     viewerFollowingUsers: { nodes: [] },

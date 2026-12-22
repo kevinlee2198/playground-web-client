@@ -1,0 +1,20 @@
+fragment PickleballStatsRow on PickleballStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  aces
+  faults
+  doubleFaults
+  pointsWon
+  winners
+  unforcedErrors
+  forcedErrors
+  dinks
+  drives
+  drops
+  lobs
+  volleys
+  overheads
+}

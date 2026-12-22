@@ -1,0 +1,28 @@
+fragment BasketballStatsRow on BasketballStats {
+  id
+  version
+  user {
+    ...GameUser
+  }
+  points
+  assists
+  totalRebounds
+  offensiveRebounds
+  defensiveRebounds
+  steals
+  blocks
+  turnovers
+  personalFouls
+  fieldGoalsMade
+  fieldGoalsAttempted
+  fieldGoalPercentage
+  threePointersMade
+  threePointersAttempted
+  threePointerPercentage
+  twoPointersMade
+  twoPointersAttempted
+  twoPointerPercentage
+  freeThrowsMade
+  freeThrowsAttempted
+  freeThrowPercentage
+}

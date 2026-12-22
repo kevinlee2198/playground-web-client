@@ -1,6 +1,7 @@
 "use server";
 
-import { gameMediaFragment, normalizeGameMedia } from "@/lib/graphql-fragments";
+import { normalizeGameMedia } from "@/lib/game-media";
+import { gameMediaFragment } from "@/lib/graphql-fragments";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { MutationErrorType } from "@/lib/graphql-result";
 import type {

@@ -1,13 +1,12 @@
 import type { Translator } from "@/i18n/translator";
-import {
-  isUserRef,
-  type GameParticipant,
-  type TeamInstanceDetail,
-  type TeamInstanceNode,
-} from "@/lib/types/game";
+import type {
+  GameParticipant_TeamInstance_Fragment,
+  GameParticipantFragment,
+} from "@/graphql/game.generated";
+import { isUserRef } from "@/lib/types/game";
 
 export function deriveTeamName(
-  team: TeamInstanceNode | TeamInstanceDetail,
+  team: GameParticipant_TeamInstance_Fragment,
   fallback: string,
 ): string {
   if (team.name) return team.name;
@@ -27,7 +26,7 @@ export function deriveTeamName(
 }
 
 export function getParticipantName(
-  participant: GameParticipant,
+  participant: GameParticipantFragment,
   t: Translator,
 ): string {
   if (participant.__typename === "TeamInstance") {

@@ -35,7 +35,7 @@ vi.mock("@/components/ui/toast", () => ({
 
 import { removeIndividualParticipant } from "@/app/[locale]/game/participant-actions";
 import { IndividualParticipantList } from "@/components/game/individual-participant-list";
-import type { GameParticipantDetail } from "@/lib/types/game";
+import type { GameParticipantFragment } from "@/graphql/game.generated";
 
 const otherParticipant = {
   __typename: "IndividualParticipant",
@@ -47,7 +47,7 @@ const otherParticipant = {
     displayName: "Bob",
     avatarUrl: null,
   },
-} as unknown as GameParticipantDetail;
+} as unknown as GameParticipantFragment;
 
 const mine = {
   ...otherParticipant,
@@ -56,23 +56,23 @@ const mine = {
     ...(otherParticipant as never as { participant: object }).participant,
     id: "1",
   },
-} as unknown as GameParticipantDetail;
+} as unknown as GameParticipantFragment;
 
-const formerPlayerSide: GameParticipantDetail = {
+const formerPlayerSide: GameParticipantFragment = {
   __typename: "IndividualParticipant",
   id: "13",
   participant: null,
   metadata: null,
 };
 
-const hiddenSide: GameParticipantDetail = {
+const hiddenSide: GameParticipantFragment = {
   __typename: "IndividualParticipant",
   id: "14",
   participant: { __typename: "HiddenUser" },
   metadata: null,
 };
 
-const guestSide: GameParticipantDetail = {
+const guestSide: GameParticipantFragment = {
   __typename: "IndividualParticipant",
   id: "16",
   participant: { __typename: "GuestParticipant", id: "guest-1", displayName: "Gus" },

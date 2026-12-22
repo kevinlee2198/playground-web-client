@@ -1,3 +1,5 @@
+import type { SportType } from "@/graphql/enums.generated";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import {
   mockEmptyGamesResponse,
@@ -97,8 +99,8 @@ test.describe("Games List Page", () => {
         mockGamesListResponse([
           mockGame({
             id: "game-cricket",
-            sportType: "CRICKET",
-            metadata: { __typename: "CricketGameMetadata" },
+            sportType: "CRICKET" as SportType,
+            metadata: { __typename: "CricketGameMetadata" } as unknown as GameMetadataFragment,
           }),
           mockGame(),
         ]),

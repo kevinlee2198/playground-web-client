@@ -82,7 +82,6 @@ function makeGame(overrides: Partial<GameNode> = {}): GameNode {
             roster: [], guests: [],
             metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
           },
-          cursor: "c1",
         },
         {
           node: {
@@ -92,7 +91,6 @@ function makeGame(overrides: Partial<GameNode> = {}): GameNode {
             roster: [], guests: [],
             metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
           },
-          cursor: "c2",
         },
       ],
     },
@@ -251,7 +249,6 @@ describe("GameCard", () => {
               roster: [], guests: [],
               metadata: null,
             },
-            cursor: "c1",
           },
           {
             node: {
@@ -261,7 +258,6 @@ describe("GameCard", () => {
               roster: [], guests: [],
               metadata: null,
             },
-            cursor: "c2",
           },
         ],
       },
@@ -336,7 +332,6 @@ describe("GameCard", () => {
               },
               metadata: null,
             },
-            cursor: "c1",
           },
           {
             node: {
@@ -345,7 +340,6 @@ describe("GameCard", () => {
               participant: null,
               metadata: null,
             },
-            cursor: "c2",
           },
         ],
       },

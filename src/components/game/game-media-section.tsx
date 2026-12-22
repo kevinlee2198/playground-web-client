@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyH3 } from "@/components/ui/typography";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
+import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaNode, LivestreamMediaNode } from "@/lib/types/game-media";
 import { Link as LinkIcon, Upload } from "lucide-react";
@@ -16,7 +16,7 @@ import { LiveStreamSection } from "./live-stream-section";
 interface GameMediaSectionProps {
   gameId: string;
   initialMedia: Edge<GameMediaNode>[];
-  initialPageInfo: PageInfo;
+  initialPageInfo: ForwardPageInfo;
   canContribute: boolean;
   currentUserId: string | null;
   canModerateMedia: boolean;
@@ -70,7 +70,7 @@ export function GameMediaSection({
   }, []);
 
   const handleMediaLoaded = useCallback(
-    (newEdges: Edge<GameMediaNode>[], newPageInfo: PageInfo) => {
+    (newEdges: Edge<GameMediaNode>[], newPageInfo: ForwardPageInfo) => {
       setMedia((prev) => [...prev, ...newEdges]);
       setPageInfo(newPageInfo);
     },

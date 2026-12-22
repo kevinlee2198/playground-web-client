@@ -133,51 +133,43 @@ vi.mock("@/components/game/scoreboard/volleyball-score-form", () => ({
 import { GameScoreBlock } from "@/components/game/game-score-block";
 import { GameRole, GameStatus, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import type { GameDetail, ParticipantMetadata } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 
-function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
+function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return basketballGameDetail({
     viewerCan: gameViewerCan({ update: true }),
     ...overrides,
   });
 }
 
-function makeGameWithFewParticipants(): GameDetail {
+function makeGameWithFewParticipants(): GameDetailFragment {
   return makeGame({
     participants: {
       edges: [
         {
-          cursor: "c1",
           node: {
             __typename: "TeamInstance",
             id: "10",
             name: "Team Alpha",
-            description: null,
             roster: [], guests: [],
             metadata: null,
           },
         },
       ],
-      pageInfo: {
-        hasPreviousPage: false,
-        hasNextPage: false,
-        startCursor: "c1",
-        endCursor: "c1",
-      },
     },
   });
 }
 
 function individualSides(
-  metadataA: ParticipantMetadata,
-  metadataB: ParticipantMetadata = metadataA,
-): GameDetail["participants"] {
+  metadataA: ParticipantMetadataFragment,
+  metadataB: ParticipantMetadataFragment = metadataA,
+): GameDetailFragment["participants"] {
   return {
     edges: [
       {
-        cursor: "c1",
         node: {
           __typename: "IndividualParticipant",
           id: "20",
@@ -186,7 +178,6 @@ function individualSides(
         },
       },
       {
-        cursor: "c2",
         node: {
           __typename: "IndividualParticipant",
           id: "21",
@@ -195,16 +186,10 @@ function individualSides(
         },
       },
     ],
-    pageInfo: {
-      hasPreviousPage: false,
-      hasNextPage: false,
-      startCursor: "c1",
-      endCursor: "c2",
-    },
   };
 }
 
-function tennisMetadata(savedSets: number): ParticipantMetadata {
+function tennisMetadata(savedSets: number): ParticipantMetadataFragment {
   return {
     __typename: "TennisParticipantMetadata",
     setsWon: 0,
@@ -219,7 +204,7 @@ function makeTennisGame(
   tennisBestOf: number,
   savedSetsA: number,
   savedSetsB: number = savedSetsA,
-): GameDetail {
+): GameDetailFragment {
   return makeGame({
     sportType: SportType.TENNIS,
     gameStatus: GameStatus.COMPLETE,
@@ -236,7 +221,7 @@ function makeTennisGame(
 function makePickleballGame(
   pickleballBestOf: number | null,
   savedGames: number,
-): GameDetail {
+): GameDetailFragment {
   return makeGame({
     sportType: SportType.PICKLEBALL,
     gameStatus: GameStatus.COMPLETE,
@@ -259,7 +244,7 @@ function makePickleballGame(
 function makeVolleyballGame(
   volleyballBestOf: number | null,
   savedSets: number,
-): GameDetail {
+): GameDetailFragment {
   return makeGame({
     sportType: SportType.VOLLEYBALL,
     gameStatus: GameStatus.COMPLETE,
@@ -279,7 +264,7 @@ function makeVolleyballGame(
   });
 }
 
-function openScoreForm(game: GameDetail, formTestId: string): HTMLElement {
+function openScoreForm(game: GameDetailFragment, formTestId: string): HTMLElement {
   render(<GameScoreBlock game={game} statusPill={<span>Final</span>} />);
   fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
   return screen.getByTestId(formTestId);
@@ -509,12 +494,10 @@ describe("GameScoreBlock", () => {
           participants: {
             edges: [
               {
-                cursor: "c1",
                 node: {
                   __typename: "TeamInstance",
                   id: "10",
                   name: "Team Alpha",
-                  description: null,
                   roster: [], guests: [],
                   metadata: {
                     __typename: "VolleyballParticipantMetadata",
@@ -524,12 +507,10 @@ describe("GameScoreBlock", () => {
                 },
               },
               {
-                cursor: "c2",
                 node: {
                   __typename: "TeamInstance",
                   id: "11",
                   name: "Team Beta",
-                  description: null,
                   roster: [], guests: [],
                   metadata: {
                     __typename: "VolleyballParticipantMetadata",
@@ -539,12 +520,6 @@ describe("GameScoreBlock", () => {
                 },
               },
             ],
-            pageInfo: {
-              hasPreviousPage: false,
-              hasNextPage: false,
-              startCursor: "c1",
-              endCursor: "c2",
-            },
           },
         })}
         statusPill={<span>Live</span>}

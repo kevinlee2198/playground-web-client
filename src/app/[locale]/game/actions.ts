@@ -1,13 +1,13 @@
 "use server";
 
 import type { SportType } from "@/graphql/enums.generated";
+import { normalizeGameMediaEdges } from "@/lib/game-media";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import {
   errorFragment,
   gameMediaFragment,
   gameMetadataFragment,
   gameRecordingFields,
-  normalizeGameMediaEdges,
   participantNodeFragment,
   viewerFollowingUsersFragment,
   viewerInvitationFragment,

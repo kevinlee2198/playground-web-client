@@ -1,11 +1,11 @@
 import type { StatsDefinition } from "@/lib/stats/definition";
 import type {
-  BaseballBattingStatsNode,
-  BaseballFieldingStatsNode,
-  BaseballPitchingStatsNode,
-} from "@/lib/types/stats/baseball";
+  BaseballBattingStatsRowFragment,
+  BaseballFieldingStatsRowFragment,
+  BaseballPitchingStatsRowFragment,
+} from "@/lib/stats/baseball.generated";
 
-export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStatsNode> = {
+export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStatsRowFragment> = {
   namespace: "game.stats.baseball.batting",
   defaultSort: "hits",
   columns: [
@@ -26,7 +26,7 @@ export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStat
   ],
 };
 
-export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingStatsNode> = {
+export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingStatsRowFragment> = {
   namespace: "game.stats.baseball.pitching",
   defaultSort: "inningsPitched",
   columns: [
@@ -47,7 +47,7 @@ export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingSt
   ],
 };
 
-export const baseballFieldingStatsDefinition: StatsDefinition<BaseballFieldingStatsNode> = {
+export const baseballFieldingStatsDefinition: StatsDefinition<BaseballFieldingStatsRowFragment> = {
   namespace: "game.stats.baseball.fielding",
   defaultSort: "putouts",
   columns: [

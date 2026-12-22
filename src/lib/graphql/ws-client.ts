@@ -2,7 +2,7 @@
 
 import type { TokenInfo } from "@/components/auth/actions";
 import { createClient, CloseCode, type Client } from "graphql-ws";
-import { GRAPHQL_PATH } from "./graphql-config";
+import { GRAPHQL_PATH } from "@/lib/graphql-config";
 
 let client: Client | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;

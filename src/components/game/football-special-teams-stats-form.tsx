@@ -10,10 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { FormTextField } from "@/components/ui/form-field";
-import type {
-  FootballSpecialTeamsStatsNode,
-  SaveFootballSpecialTeamsStatsInput,
-} from "@/lib/types/stats/football";
+import type { FootballSpecialTeamsStatsRowFragment } from "@/lib/stats/football.generated";
+import type { SaveFootballSpecialTeamsStatsInput } from "@/lib/types/stats/football";
 import { nullToUndefined, undefinedToNull } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -64,13 +62,13 @@ const RETURNS_FIELDS = [
 
 interface FootballSpecialTeamsStatsFormProps {
   gameId: string;
-  initialData: FootballSpecialTeamsStatsNode;
+  initialData: FootballSpecialTeamsStatsRowFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 function buildDefaultValues(
-  data: FootballSpecialTeamsStatsNode,
+  data: FootballSpecialTeamsStatsRowFragment,
 ): Record<StatField, number | undefined> {
   const result = {} as Record<StatField, number | undefined>;
   for (const field of STAT_FIELDS) {

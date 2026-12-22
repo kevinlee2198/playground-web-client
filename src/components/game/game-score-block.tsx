@@ -17,13 +17,14 @@ import { Button } from "@/components/ui/button";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { isKnownSport } from "@/lib/constants";
-import type { GameDetail, ParticipantMetadata } from "@/lib/types/game";
+import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
+import type { GameDetailFragment } from "./live/game-detail-client.generated";
 
 function editableBestOf(bestOf: number | null, fallback: number, savedSets: number): number {
   return Math.max(bestOf != null && bestOf >= 1 ? bestOf : fallback, savedSets);
 }
 
-function savedSetCount(metadata: ParticipantMetadata | null): number {
+function savedSetCount(metadata: ParticipantMetadataFragment | null): number {
   switch (metadata?.__typename) {
     case "TennisParticipantMetadata":
     case "VolleyballParticipantMetadata":
@@ -36,7 +37,7 @@ function savedSetCount(metadata: ParticipantMetadata | null): number {
 }
 
 interface GameScoreBlockProps {
-  game: GameDetail;
+  game: GameDetailFragment;
   statusPill: ReactNode;
 }
 

@@ -116,7 +116,9 @@ function readTranslatorCalls(): { used: Set<string>; unreadable: string[] } {
 async function statLabelKeys(): Promise<string[]> {
   const modules: Record<string, StatLabelSource | (() => void)>[] =
     await Promise.all(
-      readdirSync(STATS_DIR).map((file) => import(path.join(STATS_DIR, file))),
+      readdirSync(STATS_DIR)
+        .filter((file) => file.endsWith(".ts"))
+        .map((file) => import(path.join(STATS_DIR, file))),
     );
   return modules
     .flatMap((module) => Object.values(module))

@@ -1,0 +1,67 @@
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import { mockUserRef } from "./games";
+
+export function mockBasketballStatsRow(
+  overrides?: Partial<BasketballStatsRowFragment>,
+): { node: BasketballStatsRowFragment } {
+  return {
+    node: {
+      id: "stats-1",
+      version: 0,
+      user: mockUserRef("user-alice", "Alice Example"),
+      points: null,
+      assists: null,
+      totalRebounds: null,
+      offensiveRebounds: null,
+      defensiveRebounds: null,
+      steals: null,
+      blocks: null,
+      turnovers: null,
+      personalFouls: null,
+      fieldGoalsMade: null,
+      fieldGoalsAttempted: null,
+      fieldGoalPercentage: null,
+      threePointersMade: null,
+      threePointersAttempted: null,
+      threePointerPercentage: null,
+      twoPointersMade: null,
+      twoPointersAttempted: null,
+      twoPointerPercentage: null,
+      freeThrowsMade: null,
+      freeThrowsAttempted: null,
+      freeThrowPercentage: null,
+      ...overrides,
+    },
+  };
+}
+
+export function mockTennisStatsRow(
+  overrides?: Partial<TennisStatsRowFragment>,
+): { node: TennisStatsRowFragment } {
+  return {
+    node: {
+      id: "stats-1",
+      version: 0,
+      user: mockUserRef("user-alice", "Alice Example"),
+      aces: null,
+      doubleFaults: null,
+      firstServesIn: null,
+      firstServeAttempts: null,
+      firstServePointsWon: null,
+      firstServePointsPlayed: null,
+      secondServePointsWon: null,
+      secondServePointsPlayed: null,
+      breakPointsConverted: null,
+      breakPointOpportunities: null,
+      breakPointsSaved: null,
+      breakPointsFaced: null,
+      returnPointsWon: null,
+      returnPointsPlayed: null,
+      winners: null,
+      unforcedErrors: null,
+      totalPointsWon: null,
+      ...overrides,
+    },
+  };
+}

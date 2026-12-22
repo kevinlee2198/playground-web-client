@@ -1,12 +1,15 @@
 import { AnimatedScore } from "@/components/game/score/animated-score";
 import { ParticipantName } from "@/components/game/score/participant-name";
 import { getParticipantName } from "@/components/game/score/participant-utils";
-import type { GameParticipant, ParticipantMetadata } from "@/lib/types/game";
+import type {
+  GameParticipantFragment,
+  ParticipantMetadataFragment,
+} from "@/graphql/game.generated";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 function getSimpleScore(
-  metadata: ParticipantMetadata | null | undefined,
+  metadata: ParticipantMetadataFragment | null | undefined,
 ): number | null {
   if (!metadata) return null;
   if (
@@ -20,8 +23,8 @@ function getSimpleScore(
 }
 
 interface SimpleScoreProps {
-  participantA: GameParticipant;
-  participantB: GameParticipant;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showWinner?: boolean;

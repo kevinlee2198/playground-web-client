@@ -52,7 +52,7 @@ vi.mock("@/components/auth/actions", () => ({
     .mockResolvedValue({ token: "mock-token", expiresAt: null }),
 }));
 
-vi.mock("@/lib/graphql-ws-client", () => ({
+vi.mock("@/lib/graphql/ws-client", () => ({
   getGraphQLWsClient: vi.fn(() => ({
     subscribe: mockSubscribe,
     on: mockOn,
@@ -62,7 +62,7 @@ vi.mock("@/lib/graphql-ws-client", () => ({
 }));
 
 import { useNotificationSubscription } from "@/hooks/use-notification-subscription";
-import { getGraphQLWsClient } from "@/lib/graphql-ws-client";
+import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { validateDocument } from "../helpers/schema-contract";
 
 describe("useNotificationSubscription", () => {

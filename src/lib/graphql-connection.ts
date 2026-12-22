@@ -5,6 +5,8 @@ interface PageInfo {
   endCursor: string | null;
 }
 
+type ForwardPageInfo = Pick<PageInfo, "hasNextPage" | "endCursor">;
+
 interface Edge<T> {
   cursor: string;
   node: T;
@@ -48,7 +50,7 @@ const startCursorField = "startCursor";
 
 const endCursorField = "endCursor";
 
-export type { Connection, Edge, PageInfo };
+export type { Connection, Edge, ForwardPageInfo, PageInfo };
 
 export {
   convertEdges,

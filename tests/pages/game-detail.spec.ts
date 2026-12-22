@@ -1,23 +1,34 @@
 import type { Page } from "@playwright/test";
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import type {
+  GameStatus,
+  GameVisibility,
+  SportType,
+} from "@/graphql/enums.generated";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
+import { test, expect } from "../fixtures/test-fixtures";
+import {
+  answerGamePage,
+  answerMissingGamePage,
+  answerVisitedGamePage,
+} from "../fixtures/game-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import {
-  mockGame,
-  mockGameDetailResponse,
-  mockGameNotFoundResponse,
   mockGameViewerCan,
-  mockParticipant,
+  mockIndividual,
+  mockTeam,
+  mockUserRef,
+  type MockGame,
 } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { mockMeResponse } from "../fixtures/mock-data/me";
 
 const scoredTeams = buildConnection([
-  mockParticipant({
+  mockTeam({
     id: "p1",
     name: "Team A",
     metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
   }),
-  mockParticipant({
+  mockTeam({
     id: "p2",
     name: "Team B",
     metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
@@ -29,16 +40,16 @@ test.describe("Game Detail Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      answerGraphQL(() => mockGameDetailResponse({ visibility: "PRIVATE" })),
-    );
+    answerVisitedGamePage(next, { visibility: "PRIVATE" });
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
   });
 
   test("[CRITICAL] authenticated: renders game hero", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGamePage(next);
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByLabel(/basketball/i).first(),
@@ -49,7 +60,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(mockGameNotFoundResponse));
+    answerMissingGamePage(next);
     await authenticatedPage.goto("/en/game/nonexistent");
     await expect(
       authenticatedPage.getByText(/page not found/i),
@@ -58,7 +69,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: game location is displayed", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGamePage(next);
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByText("Test City, TS, US").first(),
@@ -67,7 +80,9 @@ test.describe("Game Detail Page", () => {
 
   test("authenticated: participants section renders", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerGamePage(next);
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Participants" }),
@@ -78,33 +93,61 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "COMPLETE",
-          participants: scoredTeams,
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "COMPLETE",
+      participants: scoredTeams,
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByText("Final", { exact: true }),
     ).toBeVisible();
   });
 
+  test("authenticated: stats that fail to load leave the rest of the game and offer another try", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const game: Partial<MockGame> = {
+      gameStatus: "COMPLETE",
+      participants: buildConnection([
+        mockTeam({
+          id: "p1",
+          name: "Team A",
+          roster: [mockUserRef("user-alice", "Alice Example")],
+          metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
+        }),
+        mockTeam({
+          id: "p2",
+          name: "Team B",
+          metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
+        }),
+      ]),
+    };
+    answerGamePage(next, game, { basketballStats: null });
+    await authenticatedPage.goto("/en/game/game-1");
+
+    const main = authenticatedPage.getByRole("main");
+    const stats = main.getByRole("group", { name: "Stats", exact: true });
+    await expect(main.getByText("Final", { exact: true })).toBeVisible();
+    await expect(stats.getByRole("alert")).toHaveText("Something went wrong");
+
+    answerGamePage(next, game);
+    await stats.getByRole("button", { name: "Try again" }).click();
+
+    await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
+    await expect(stats.getByRole("alert")).toHaveCount(0);
+    await expect(stats).toBeFocused();
+  });
+
   test("authenticated: a status and visibility the app does not know show no message key", async ({
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "POSTPONED",
-          visibility: "SECRET",
-          participants: scoredTeams,
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "POSTPONED" as GameStatus,
+      visibility: "SECRET" as GameVisibility,
+      participants: scoredTeams,
+    });
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
     await expect(main.getByText("Team A").first()).toBeVisible();
@@ -116,16 +159,12 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          sportType: "CRICKET",
-          metadata: { __typename: "CricketGameMetadata" },
-          gameStatus: "COMPLETE",
-          participants: scoredTeams,
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      sportType: "CRICKET" as SportType,
+      metadata: { __typename: "CricketGameMetadata" } as unknown as GameMetadataFragment,
+      gameStatus: "COMPLETE",
+      participants: scoredTeams,
+    });
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
     await expect(main.getByText("Team A vs Team B")).toBeVisible();
@@ -137,18 +176,14 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "FINALIZED",
-          viewerGameRole: "OWNER",
-          participants: buildConnection([
-            mockParticipant({ id: "p1", name: "Team A" }),
-            mockParticipant({ id: "p2", name: "Team B" }),
-          ]),
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "FINALIZED",
+      viewerGameRole: "OWNER",
+      participants: buildConnection([
+        mockTeam({ id: "p1", name: "Team A" }),
+        mockTeam({ id: "p2", name: "Team B" }),
+      ]),
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByText(/results finalized/i),
@@ -159,14 +194,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "COMPLETE",
-          viewerGameRole: "OWNER",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "COMPLETE",
+      viewerGameRole: "OWNER",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
@@ -178,14 +209,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "FINALIZED",
-          viewerGameRole: "OWNER",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "FINALIZED",
+      viewerGameRole: "OWNER",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
@@ -197,14 +224,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "SCHEDULED",
-          viewerGameRole: "OWNER",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "SCHEDULED",
+      viewerGameRole: "OWNER",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
@@ -216,14 +239,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          gameStatus: "COMPLETE",
-          viewerGameRole: "EDITOR",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      gameStatus: "COMPLETE",
+      viewerGameRole: "EDITOR",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
@@ -235,14 +254,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          viewerGameRole: "OWNER",
-          statEntryMode: "OPEN",
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      viewerGameRole: "OWNER",
+      statEntryMode: "OPEN",
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
@@ -268,14 +283,12 @@ test.describe("Game Detail Page", () => {
       next,
     }) => {
       const release = Promise.withResolvers<void>();
+      answerGamePage(next, { viewerGameRole: "OWNER", statEntryMode: "OPEN" });
       next.onFetch(
         answerGraphQL(async ({ field }) => {
-          if (field === "me") return mockMeResponse();
-          if (field === "updateGame") {
-            await release.promise;
-            return { data: null, errors: [{ message: "held" }] };
-          }
-          return mockGameDetailResponse({ viewerGameRole: "OWNER", statEntryMode: "OPEN" });
+          if (field !== "updateGame") return undefined;
+          await release.promise;
+          return { data: null, errors: [{ message: "held" }] };
         }),
       );
       await authenticatedPage.goto("/en/game/game-1");
@@ -301,19 +314,15 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          viewerGameRole: null,
-          viewerCan: mockGameViewerCan({
-            update: true,
-            start: true,
-            cancel: true,
-            addParticipants: true,
-          }),
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      viewerGameRole: null,
+      viewerCan: mockGameViewerCan({
+        update: true,
+        start: true,
+        cancel: true,
+        addParticipants: true,
+      }),
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByRole("button", { name: "Start Game" }),
@@ -324,14 +333,10 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          viewerGameRole: "OWNER",
-          viewerCan: mockGameViewerCan(),
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      viewerGameRole: "OWNER",
+      viewerCan: mockGameViewerCan(),
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByLabel(/basketball/i).first(),
@@ -348,14 +353,10 @@ test.describe("Game Detail Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      answerGraphQL(() =>
-        mockGameDetailResponse({
-          viewerGameRole: null,
-          viewerCan: mockGameViewerCan(),
-        }),
-      ),
-    );
+    answerVisitedGamePage(next, {
+      viewerGameRole: null,
+      viewerCan: mockGameViewerCan(),
+    });
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(
       unauthenticatedPage.getByLabel(/basketball/i).first(),
@@ -372,15 +373,11 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          visibility: "PUBLIC",
-          viewerGameRole: null,
-          viewerCan: mockGameViewerCan({ join: true, addParticipants: false }),
-        }),
-      ),
-    );
+    answerGamePage(next, {
+      visibility: "PUBLIC",
+      viewerGameRole: null,
+      viewerCan: mockGameViewerCan({ join: true, addParticipants: false }),
+    });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByRole("heading", { name: "Participants" }),
@@ -394,56 +391,44 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() =>
-        mockGameDetailResponse({
-          sportType: "TENNIS",
-          gameStatus: "COMPLETE",
+    answerGamePage(next, {
+      sportType: "TENNIS",
+      gameStatus: "COMPLETE",
+      metadata: {
+        __typename: "TennisGameMetadata",
+        tennisFormat: "SINGLES",
+        tennisBestOf: 3,
+        tiebreakFinalSet: true,
+      },
+      participants: buildConnection([
+        mockIndividual({
+          id: "p1",
+          participant: mockUserRef("user-99", "Alice Example"),
           metadata: {
-            __typename: "TennisGameMetadata",
-            tennisFormat: "SINGLES",
-            tennisBestOf: 3,
-            tiebreakFinalSet: true,
+            __typename: "TennisParticipantMetadata",
+            setsWon: 2,
+            sets: [
+              { gamesWon: 6, tiebreakPoints: null },
+              { gamesWon: 3, tiebreakPoints: null },
+              { gamesWon: 6, tiebreakPoints: null },
+            ],
           },
-          participants: buildConnection([
-            mockParticipant({
-              __typename: "IndividualParticipant",
-              id: "p1",
-              participant: {
-                __typename: "User",
-                id: "user-99",
-                displayName: "Alice Example",
-                username: "alice",
-                profilePicture: null,
-              },
-              metadata: {
-                __typename: "TennisParticipantMetadata",
-                setsWon: 2,
-                sets: [
-                  { gamesWon: 6, tiebreakPoints: null },
-                  { gamesWon: 3, tiebreakPoints: null },
-                  { gamesWon: 6, tiebreakPoints: null },
-                ],
-              },
-            }),
-            mockParticipant({
-              __typename: "IndividualParticipant",
-              id: "p2",
-              participant: null,
-              metadata: {
-                __typename: "TennisParticipantMetadata",
-                setsWon: 1,
-                sets: [
-                  { gamesWon: 4, tiebreakPoints: null },
-                  { gamesWon: 6, tiebreakPoints: null },
-                  { gamesWon: 2, tiebreakPoints: null },
-                ],
-              },
-            }),
-          ]),
         }),
-      ),
-    );
+        mockIndividual({
+          id: "p2",
+          participant: null,
+          metadata: {
+            __typename: "TennisParticipantMetadata",
+            setsWon: 1,
+            sets: [
+              { gamesWon: 4, tiebreakPoints: null },
+              { gamesWon: 6, tiebreakPoints: null },
+              { gamesWon: 2, tiebreakPoints: null },
+            ],
+          },
+        }),
+      ]),
+    });
     await authenticatedPage.goto("/en/game/game-1");
 
     const hero = authenticatedPage
@@ -473,7 +458,7 @@ test.describe("Game Detail Page", () => {
     next,
   }) => {
     let captured = "";
-    const game = mockGame({
+    answerGamePage(next, {
       sportType: "TENNIS",
       gameStatus: "COMPLETE",
       metadata: {
@@ -483,16 +468,9 @@ test.describe("Game Detail Page", () => {
         tiebreakFinalSet: true,
       },
       participants: buildConnection([
-        mockParticipant({
-          __typename: "IndividualParticipant",
+        mockIndividual({
           id: "p1",
-          participant: {
-            __typename: "User",
-            id: "user-1",
-            displayName: "Alice Example",
-            username: "alice",
-            profilePicture: null,
-          },
+          participant: mockUserRef("user-1", "Alice Example"),
           metadata: {
             __typename: "TennisParticipantMetadata",
             setsWon: 2,
@@ -502,16 +480,9 @@ test.describe("Game Detail Page", () => {
             ],
           },
         }),
-        mockParticipant({
-          __typename: "IndividualParticipant",
+        mockIndividual({
           id: "p2",
-          participant: {
-            __typename: "User",
-            id: "user-2",
-            displayName: "Bob Example",
-            username: "bob",
-            profilePicture: null,
-          },
+          participant: mockUserRef("user-2", "Bob Example"),
           metadata: {
             __typename: "TennisParticipantMetadata",
             setsWon: 0,
@@ -525,20 +496,16 @@ test.describe("Game Detail Page", () => {
     });
     next.onFetch(
       answerGraphQL(({ field, query }) => {
-        if (field === "me") return mockMeResponse();
-        if (field === "game") return { data: { game } };
-        if (field === "updateGameParticipants") {
-          captured = query;
-          return {
-            data: {
-              updateGameParticipants: {
-                __typename: "UpdateGameParticipantsResponse",
-                participants: [],
-              },
+        if (field !== "updateGameParticipants") return undefined;
+        captured = query;
+        return {
+          data: {
+            updateGameParticipants: {
+              __typename: "UpdateGameParticipantsResponse",
+              participants: [],
             },
-          };
-        }
-        return { data: {} };
+          },
+        };
       }),
     );
     await authenticatedPage.goto("/en/game/game-1");
@@ -554,7 +521,8 @@ test.describe("Game Detail Page", () => {
 });
 
 test.describe("delete game confirmation", () => {
-  async function openDeleteDialog(page: Page) {
+  async function openDeleteDialog(page: Page, next: NextFixture) {
+    answerGamePage(next);
     await page.goto("/en/game/game-1");
     await page.getByRole("button", { name: /more options/i }).click();
     await page.getByRole("menuitem", { name: /delete/i }).click();
@@ -566,8 +534,8 @@ test.describe("delete game confirmation", () => {
   test.describe("on a 320px-wide phone", () => {
     test.use({ viewport: { width: 320, height: 640 } });
 
-    test("keeps a 16px margin on both sides", async ({ authenticatedPage }) => {
-      const dialog = await openDeleteDialog(authenticatedPage);
+    test("keeps a 16px margin on both sides", async ({ authenticatedPage, next }) => {
+      const dialog = await openDeleteDialog(authenticatedPage, next);
 
       const rect = await dialog.boundingBox();
       expect(rect?.x).toBeGreaterThanOrEqual(16);
@@ -578,8 +546,8 @@ test.describe("delete game confirmation", () => {
   test.describe("with reduced motion", () => {
     test.use({ reducedMotion: "reduce" });
 
-    test("opens without animating", async ({ authenticatedPage }) => {
-      const dialog = await openDeleteDialog(authenticatedPage);
+    test("opens without animating", async ({ authenticatedPage, next }) => {
+      const dialog = await openDeleteDialog(authenticatedPage, next);
 
       const duration = await dialog.evaluate(
         (el) => parseFloat(getComputedStyle(el).animationDuration),
@@ -587,8 +555,8 @@ test.describe("delete game confirmation", () => {
       expect(duration).toBeLessThan(0.001);
     });
 
-    test("its buttons change colour without a transition", async ({ authenticatedPage }) => {
-      const dialog = await openDeleteDialog(authenticatedPage);
+    test("its buttons change colour without a transition", async ({ authenticatedPage, next }) => {
+      const dialog = await openDeleteDialog(authenticatedPage, next);
 
       const duration = await dialog
         .getByRole("button", { name: /cancel/i })

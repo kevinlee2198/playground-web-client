@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import { expect, it, vi } from "vitest";
-import { LoadError } from "@/components/profile/load-error";
+import { LoadError } from "@/components/playground/load-error";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 function Section({ load }: { load: () => Promise<boolean> }) {

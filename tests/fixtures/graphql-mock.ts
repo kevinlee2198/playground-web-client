@@ -91,6 +91,13 @@ export function answer<TResult, TVariables>(
   return handler;
 }
 
+export function eventPayload<TResult, TVariables>(
+  _document: TypedDocument<TResult, TVariables>,
+  data: NoInfer<TResult>,
+): GraphQLResult<TResult> {
+  return { data };
+}
+
 function isAnswer(handler: FetchHandler): handler is Answer {
   return "operationName" in handler;
 }

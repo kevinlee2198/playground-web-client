@@ -8,10 +8,8 @@ import {
   gameMetadataFragment,
   gameRecordingFields,
   gameUserFragment,
-  gameViewerCanFragment,
   invalidInputErrorFragment,
   notificationInlineFragments,
-  participantDetailNodeFragment,
   participantNodeFragment,
   userRefFragment,
   viewerFollowingUsersFragment,
@@ -42,28 +40,6 @@ describe("error fragments", () => {
         query: { x: { __on: [authorizationErrorFragment] } },
       }),
     ).toContain("... on AuthorizationError { authorizationErrorType: __typename }");
-  });
-});
-
-describe("gameViewerCanFragment", () => {
-  it("selects all 22 capability flags", () => {
-    expect(Object.keys(gameViewerCanFragment).sort()).toEqual(
-      [
-        "update", "delete", "start", "end", "cancel", "finalizeResults",
-        "unfinalizeResults", "manageEditors", "invite", "enterStats",
-        "enterOwnStats", "join", "leave", "addParticipants", "addMedia",
-        "moderateMedia", "reportResult", "confirmResult", "disputeResult",
-        "voidResult", "reschedule", "forfeit",
-      ].sort(),
-    );
-  });
-
-  it("validates against the schema", () => {
-    expect(
-      validateOperation("query", {
-        game: { __args: { id: "1" }, viewerCan: gameViewerCanFragment },
-      }),
-    ).toEqual([]);
   });
 });
 
@@ -135,41 +111,10 @@ describe("gameUserFragment", () => {
     });
   });
 
-  it("is the roster selection of both participant fragments", () => {
-    for (const f of [participantNodeFragment, participantDetailNodeFragment]) {
-      expect(f.__on).toContainEqual(
-        expect.objectContaining({ __typeName: "TeamInstance", roster: gameUserFragment }),
-      );
-    }
-  });
-
-  it.each([
-    "basketballStats",
-    "pickleballStats",
-    "volleyballStats",
-    "tennisStats",
-    "footballOffensiveStats",
-    "footballDefensiveStats",
-    "footballSpecialTeamsStats",
-    "baseballBattingStats",
-    "baseballPitchingStats",
-    "baseballFieldingStats",
-  ])("validates as the user of a %s row", (root) => {
-    expect(
-      validateOperation("query", {
-        [root]: {
-          __args: { input: { gameIds: ["1"] }, first: 1 },
-          edges: { node: { id: true, user: gameUserFragment } },
-        },
-      }),
-    ).toEqual([]);
-  });
-
-  it("is the stats user selection of all ten game page queries", () => {
-    const source = readFileSync("src/app/[locale]/game/[id]/page.tsx", "utf8");
-    expect(source.match(/user: gameUserFragment\b/g)?.length).toBe(10);
-    expect(source).not.toContain("userRefFragment");
-    expect(source).not.toMatch(/user: \{/);
+  it("is the roster selection of the participant fragment", () => {
+    expect(participantNodeFragment.__on).toContainEqual(
+      expect.objectContaining({ __typeName: "TeamInstance", roster: gameUserFragment }),
+    );
   });
 });
 

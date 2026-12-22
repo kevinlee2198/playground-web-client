@@ -1,0 +1,13 @@
+subscription GameEvents($gameId: ID!) {
+  gameEvents(gameId: $gameId) {
+    __typename
+    game {
+      ...GameLive
+    }
+    ... on BasketballStatsSavedEvent {
+      basketballStats {
+        ...BasketballStatsRow
+      }
+    }
+  }
+}

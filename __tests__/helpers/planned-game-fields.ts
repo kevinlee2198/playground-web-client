@@ -1,5 +1,5 @@
 import { GameOrigin } from "@/graphql/enums.generated";
-import type { GameDetail } from "@/lib/types/game";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 
 export const plannedGameFields = {
   origin: GameOrigin.PLANNED,
@@ -7,4 +7,4 @@ export const plannedGameFields = {
   recording: null,
   scoreRecorded: true,
   shareToken: null,
-} satisfies Pick<GameDetail, "origin" | "startDay" | "recording" | "scoreRecorded" | "shareToken">;
+} satisfies Pick<GameDetailFragment, "origin" | "startDay" | "recording" | "scoreRecorded" | "shareToken">;

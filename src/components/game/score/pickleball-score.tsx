@@ -4,22 +4,22 @@ import { getParticipantName } from "@/components/game/score/participant-utils";
 import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import type {
-  GameParticipant,
-  PickleballParticipantMetadata,
-} from "@/lib/types/game";
+  GameParticipantFragment,
+  ParticipantMetadata_PickleballParticipantMetadata_Fragment,
+} from "@/graphql/game.generated";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 function getPickleballMeta(
-  participant: GameParticipant,
-): PickleballParticipantMetadata | null {
+  participant: GameParticipantFragment,
+): ParticipantMetadata_PickleballParticipantMetadata_Fragment | null {
   const meta = participant.metadata;
   return meta?.__typename === "PickleballParticipantMetadata" ? meta : null;
 }
 
 interface PickleballScoreProps {
-  participantA: GameParticipant;
-  participantB: GameParticipant;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showWinner?: boolean;

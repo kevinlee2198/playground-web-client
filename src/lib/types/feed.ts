@@ -6,7 +6,10 @@ import type {
   SportType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
-import type { GameMetadata, GameParticipant } from "@/lib/types/game";
+import type {
+  GameMetadataFragment,
+  GameParticipantFragment,
+} from "@/graphql/game.generated";
 import type { ViewerGameInvitation } from "@/lib/types/game-invitation";
 
 export interface FeedUser {
@@ -45,7 +48,7 @@ export interface FeedGameNode {
   shareToken: string | null;
   endDate: string | null;
   sportType: SportType;
-  metadata: GameMetadata;
+  metadata: GameMetadataFragment;
   gameStatus: GameStatus;
   viewerGameRole: GameRole | null;
   visibility: GameVisibility;
@@ -53,7 +56,7 @@ export interface FeedGameNode {
   viewerInvitation: ViewerGameInvitation | null;
   location: FeedLocation | null;
   participants: {
-    edges: Edge<GameParticipant>[];
+    edges: { node: GameParticipantFragment }[];
   };
   viewerFollowingUsers: ViewerFollowingUsers;
 }

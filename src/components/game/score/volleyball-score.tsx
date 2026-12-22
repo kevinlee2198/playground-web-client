@@ -4,22 +4,22 @@ import { getParticipantName } from "@/components/game/score/participant-utils";
 import { RollingScore } from "@/components/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import type {
-  GameParticipant,
-  VolleyballParticipantMetadata,
-} from "@/lib/types/game";
+  GameParticipantFragment,
+  ParticipantMetadata_VolleyballParticipantMetadata_Fragment,
+} from "@/graphql/game.generated";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 function getVolleyballMeta(
-  participant: GameParticipant,
-): VolleyballParticipantMetadata | null {
+  participant: GameParticipantFragment,
+): ParticipantMetadata_VolleyballParticipantMetadata_Fragment | null {
   const meta = participant.metadata;
   return meta?.__typename === "VolleyballParticipantMetadata" ? meta : null;
 }
 
 interface VolleyballScoreProps {
-  participantA: GameParticipant;
-  participantB: GameParticipant;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showWinner?: boolean;

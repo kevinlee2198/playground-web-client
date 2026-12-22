@@ -5,7 +5,7 @@ import {
   approveFollowRequest,
   declineFollowRequest,
 } from "@/components/profile/follow-request-actions";
-import { LoadError } from "@/components/profile/load-error";
+import { LoadError } from "@/components/playground/load-error";
 import { getInitials } from "@/components/ui/user-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
