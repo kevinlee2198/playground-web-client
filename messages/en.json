@@ -1,7 +1,6 @@
 {
   "common": {
     "title": "Playground",
-    "close": "Close",
     "yes": "Yes",
     "actions": "Actions"
   },
@@ -12,7 +11,6 @@
   },
   "auth": {
     "signIn": "Sign In",
-    "signUp": "Sign Up",
     "signOut": "Sign Out"
   },
   "nav": {
@@ -22,16 +20,9 @@
     "profile": "Profile",
     "newGame": "New Game"
   },
-  "header": {
-    "home": "Home",
-    "games": "Games",
-    "chat": "Chat"
-  },
   "footer": {
     "about": "About",
     "contact": "Contact",
-    "pricing": "Pricing",
-    "statTracking": "Stat Tracking",
     "gettingStarted": "Getting Started",
     "faq": "FAQ",
     "allRightsReserved": "© {currentDate, date, ::yyyy} Playground. All rights reserved."
@@ -55,7 +46,6 @@
     "BEACH": "Beach"
   },
   "profile": {
-    "title": "Profile",
     "cancel": "Cancel",
     "viewProfile": "View Profile",
     "settings": "Settings",
@@ -78,21 +68,13 @@
     "cannotMessageBlocked": "Cannot message this user",
     "games": {
       "title": "Game History",
-      "noGames": "No games played yet",
-      "noActivity": "No Activity",
       "emptyTitle": "No games yet.",
       "emptyDescription": "Your story starts with the first whistle.",
       "createGame": "Create a game",
-      "loadMore": "Load More",
       "viewAll": "View all games",
       "hiddenTitle": "Game history is hidden",
       "hiddenDescription": "{name} doesn't show their games on their profile.",
-      "vs": "vs",
-      "status": {
-        "scheduled": "Scheduled",
-        "inProgress": "In Progress",
-        "complete": "Complete"
-      }
+      "vs": "vs"
     },
     "follow": {
       "follow": "Follow",
@@ -126,8 +108,7 @@
       "declined": "Declined",
       "requestNotAvailable": "Request no longer available",
       "approveError": "Failed to approve request",
-      "declineError": "Failed to decline request",
-      "cancelError": "Failed to cancel request"
+      "declineError": "Failed to decline request"
     },
     "moreOptions": "More options",
     "messageDisabled": {
@@ -135,7 +116,6 @@
       "followEachOther": "Follow each other to send messages"
     },
     "picture": {
-      "changeLabel": "Change profile picture",
       "upload": "Upload photo",
       "remove": "Remove photo",
       "removeConfirm": {
@@ -184,8 +164,6 @@
     }
   },
   "actions": {
-    "create": "Create",
-    "edit": "Edit",
     "save": "Save",
     "cancel": "Cancel"
   },
@@ -194,7 +172,6 @@
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
     "clear": "Clear location",
-    "label": "Location",
     "loading": "Searching\u2026"
   },
   "game": {
@@ -203,13 +180,9 @@
     "myGames": "My Games",
     "allGames": "All Games",
     "createTitle": "Create Game",
-    "editTitle": "Edit Game",
     "detailTitle": "Game Details",
     "noGames": "No games match your filters.",
     "noGamesDescription": "Try adjusting your filters or create a new game.",
-    "schedule": "Schedule",
-    "startDate": "Start Date",
-    "endDate": "End Date",
     "form": {
       "sportType": "Sport",
       "sportFormat": "Format",
@@ -220,7 +193,6 @@
       "selectDate": "Pick a date",
       "advancedOptions": "Advanced Options",
       "periods": "Number of Periods",
-      "periodsPlaceholder": "Default: {default}",
       "bestOf": "Best Of",
       "bestOfPlaceholder": "Default: 3",
       "tiebreakFinalSet": "Tiebreak in Final Set",
@@ -256,10 +228,6 @@
         "forfeited": "Game forfeited"
       }
     },
-    "role": {
-      "owner": "Owner",
-      "editor": "Editor"
-    },
     "manageEditors": "Manage Editors",
     "editors": {
       "title": "Manage Editors",
@@ -285,8 +253,7 @@
       "errors": {
         "addFailed": "Failed to add editor",
         "removeFailed": "Failed to remove editor",
-        "transferFailed": "Failed to transfer ownership",
-        "loadFailed": "Failed to load members"
+        "transferFailed": "Failed to transfer ownership"
       }
     },
     "actions": {
@@ -295,8 +262,6 @@
       "delete": "Delete Game",
       "start": "Start Game",
       "end": "End Game",
-      "save": "Save",
-      "cancel": "Cancel",
       "starting": "Starting...",
       "ending": "Ending...",
       "saving": "Saving...",
@@ -323,7 +288,6 @@
       "title": "Participants",
       "noParticipants": "No participants yet",
       "addTeam": "Add Team",
-      "editTeam": "Edit Team",
       "removeTeam": "Remove Team",
       "joinTeam": "Join Team",
       "leaveTeam": "Leave Team",
@@ -352,9 +316,7 @@
       "addStatsForUser": "Add Stats Row",
       "statsAddedForUser": "Stats row added",
       "statsErrorForUser": "Failed to add stats",
-      "addStats": "Add Stats",
       "editStats": "Edit Stats",
-      "saveStats": "Save Stats",
       "user": "User",
       "editStatsFor": "Edit stats for {name}",
       "tennis": {
@@ -421,7 +383,6 @@
         "threePointers": "3PT",
         "threePointerPercentage": "3PT%",
         "twoPointers": "2PT",
-        "twoPointerPercentage": "2PT%",
         "freeThrows": "FT",
         "freeThrowPercentage": "FT%"
       },
@@ -621,7 +582,6 @@
     "filters": {
       "title": "Filters",
       "startDateRange": "Start Date Range",
-      "endDateRange": "End Date Range",
       "sportType": "Sport Type",
       "gameStatus": "Status",
       "clearFilters": "Clear Filters",
@@ -654,8 +614,7 @@
       "showAllGames": "Show all games",
       "distancePresets": {
         "label": "Distance",
-        "miles": "{distance, number} mi",
-        "allDistances": "Any distance"
+        "miles": "{distance, number} mi"
       },
       "allSports": "All Sports",
       "statusFilter": "Game status filter",
@@ -673,26 +632,7 @@
       "noGamesNearWithSportAndStatus": "No {status} {sport} games near {location}",
       "noGamesNearYouWithSportAndStatus": "No {status} {sport} games near you"
     },
-    "validation": {
-      "sportTypeRequired": "Sport type is required",
-      "formatRequired": "Sport format is required",
-      "startDateRequired": "Start date is required",
-      "teamNameRequired": "Team name is required",
-      "invalidFormat": "Invalid format for selected sport",
-      "periodsPositive": "Periods must be a positive number",
-      "bestOfRequired": "Best of must be 3 or 5",
-      "scoreNonNegative": "Score must be 0 or greater",
-      "gamesWonNonNegative": "Games won must be 0 or greater",
-      "tiebreakPointsNonNegative": "Tiebreak points must be 0 or greater"
-    },
     "metadata": {
-      "periods": "{count, plural, one {# Period} other {# Periods}}",
-      "bestOf": "Best of {count}",
-      "tiebreakFinalSet": "Final Set Tiebreak",
-      "noTiebreakFinalSet": "No Final Set Tiebreak",
-      "pointsPerGame": "{count} points per game",
-      "winByTwo": "Win by Two",
-      "noWinByTwo": "No Win by Two",
       "scoringType": {
         "SIDE_OUT": "Side-Out Scoring",
         "RALLY": "Rally Scoring"
@@ -703,7 +643,6 @@
       "recordedBy": "Recorded by <link>@{username}</link>"
     },
     "scoreboard": {
-      "title": "Score",
       "noParticipants": "Add participants to track scores",
       "noScores": "No scores recorded",
       "edit": "Edit Score",
@@ -714,20 +653,15 @@
       "scoreUpdated": "Score updated",
       "scoreUpdateError": "Failed to update score",
       "set": "Set",
-      "sets": "Sets",
       "addSet": "Add Set",
       "removeSet": "Remove Set",
       "game": "Game",
       "addGame": "Add Game",
-      "gamesWon": "Games",
       "tiebreakPoints": "TB",
-      "setsWon": "Sets Won",
-      "points": "Points",
       "user": "User",
       "noScoreRecorded": "No score recorded"
     },
     "detail": {
-      "location": "Location",
       "backToGames": "Back to Games",
       "hero": {
         "scheduled": "Scheduled for"
@@ -756,7 +690,6 @@
       "ended": "Game ended",
       "participantAdded": "Participant added",
       "participantRemoved": "Participant removed",
-      "teamUpdated": "Team updated",
       "statsSaved": "Stats saved",
       "resultsFinalized": "Results finalized",
       "resultsUnfinalized": "Results unfinalized"
@@ -804,7 +737,6 @@
       "searching": "Searching…",
       "dialogTitle": "Invite Users",
       "searchPlaceholder": "Search users to invite...",
-      "stagedCount": "{count, plural, one {# user selected} other {# users selected}}",
       "sendInvitations": "Send Invitations",
       "sending": "Sending...",
       "cancelInvitation": "Cancel",
@@ -813,7 +745,6 @@
       "noExisting": "No invitations sent yet",
       "pendingBadge": "Pending",
       "acceptedBadge": "Accepted",
-      "cancelledBadge": "Cancelled",
       "pendingTitle": "You've been invited!",
       "invitedBy": "Invited by {name}",
       "accept": "Accept",
@@ -827,7 +758,6 @@
       "resultSuccess": "Invited",
       "resultError": "Failed",
       "success": {
-        "sent": "Invitations sent",
         "accepted": "Invitation accepted",
         "declined": "Invitation declined",
         "cancelled": "Invitation cancelled"
@@ -836,8 +766,7 @@
         "sendFailed": "Failed to send invitations",
         "acceptFailed": "Failed to accept invitation",
         "declineFailed": "Failed to decline invitation",
-        "cancelFailed": "Failed to cancel invitation",
-        "loadFailed": "Failed to load invitations"
+        "cancelFailed": "Failed to cancel invitation"
       }
     },
     "myGamesFilter": {
@@ -845,15 +774,6 @@
       "managing": "Managing",
       "invited": "Invited"
     }
-  },
-  "units": {
-    "metric": "Metric",
-    "imperial": "Imperial",
-    "cm": "cm",
-    "kg": "kg",
-    "lbs": "lbs",
-    "ft": "ft",
-    "in": "in"
   },
   "search": {
     "placeholder": "Search users...",
@@ -864,7 +784,6 @@
     "recent": "Recent",
     "clearAll": "Clear all",
     "viewAllResults": "View all results",
-    "loading": "Searching...",
     "error": "Failed to search. Please try again.",
     "loadMore": "Load More",
     "title": "Search",
@@ -875,12 +794,9 @@
   "notifications": {
     "title": "Notifications",
     "empty": "All caught up.",
-    "markAsRead": "Mark as read",
     "markAllRead": "Mark all read",
     "loadMore": "Load more",
-    "loading": "Loading notifications...",
     "error": "Failed to load notifications",
-    "markAsReadError": "Failed to mark as read",
     "retry": "Retry"
   },
   "notificationTemplates": {
@@ -914,7 +830,6 @@
   },
 
   "chat": {
-    "title": "Chat",
     "newChat": "New Chat",
     "noConversation": "Select a conversation or start a new one",
     "noRooms": "No conversations yet.",
@@ -928,7 +843,6 @@
     "dmDisabled": "You can no longer send messages to this person",
     "sendDisabled": "You can't send messages in this conversation.",
     "noMutualFollows": "No mutual follows yet",
-    "cannotMessage": "You need to follow each other before you can message {name}",
     "mutualFollowRequired": "Mutual follow required to send messages",
     "createRoom": "Create",
     "back": "Back",
@@ -952,7 +866,6 @@
       "reply": "Reply",
       "edited": "(edited)",
       "deleted": "This message was deleted",
-      "editMessage": "Edit Message",
       "save": "Save",
       "cancel": "Cancel",
       "imageAttachment": "[Image]",
@@ -1000,10 +913,7 @@
     "media": {
       "attachFile": "Attach file",
       "removeAttachment": "Remove attachment",
-      "photoVideo": "Photo / Video",
-      "uploading": "Uploading\u2026",
       "errors": {
-        "uploadFailed": "Failed to upload file",
         "fileTooLarge": "File must be less than {limit}",
         "invalidType": "Please select an image or video file",
         "uploadRateLimited": "Too many uploads. Try again in {seconds}s.",
@@ -1019,7 +929,6 @@
       "memberLeft": "{name} left the chat"
     },
     "errors": {
-      "loadRooms": "Failed to load conversations",
       "loadMessages": "Failed to load messages",
       "sendMessage": "Failed to send message",
       "editMessage": "Failed to edit message",
@@ -1047,7 +956,6 @@
     "title": "Activity Feed",
     "played": "played",
     "and": "and",
-    "other": "other",
     "others": "others",
     "youPlayed": "You played",
     "endOfFeed": "You're all caught up!",
@@ -1062,7 +970,6 @@
   },
   "settings": {
     "blocked": {
-      "title": "Blocked Users",
       "description": "Users you have blocked won't be able to see your profile or contact you.",
       "empty": "You haven't blocked anyone",
       "unblock": "Unblock",
@@ -1073,8 +980,7 @@
       "display": "Display",
       "games": "Games",
       "notifications": "Notifications",
-      "privacy": "Privacy",
-      "followRequests": "Follow Requests"
+      "privacy": "Privacy"
     },
     "display": {
       "title": "Display",
@@ -1091,7 +997,6 @@
       "title": "Games",
       "description": "Configure your game experience",
       "measurementUnit": "Measurement units",
-      "measurementUnitDescription": "Used for height, weight, and distances",
       "measurementUnitOptions": {
         "metric": "Metric (cm, kg)",
         "imperial": "Imperial (ft, lbs)"
@@ -1113,7 +1018,6 @@
       "enable": "Enable notifications",
       "enableDescription": "Receive push notifications for activity",
       "emailDigest": "Email digest",
-      "emailDigestDescription": "How often to receive email summaries",
       "emailDigestOptions": {
         "daily": "Daily",
         "weekly": "Weekly",
@@ -1151,7 +1055,6 @@
     "invalidField": "This value couldn't be saved. Check it and try again."
   },
   "about": {
-    "title": "About",
     "hero": {
       "title": "Where Friends Come to Play",
       "subtitle": "Playground is your excuse to ditch the group chat and actually do something together. Pickup games, friendly competition, zero screen time required."

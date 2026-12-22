@@ -6,7 +6,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { Gamepad2, Home, MessageCircle, User } from "lucide-react";
-import { type Messages, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useEffect, useState, type ReactNode } from "react";
 import { TypographySmall } from "../ui/typography";
 import { useScrollDirectionContext } from "./scroll-direction-provider";
@@ -17,7 +17,7 @@ function matchesRoute(pathname: string, route: string): boolean {
 }
 
 interface TabItem {
-  labelKey: `nav.${keyof Messages["nav"]}`;
+  labelKey: "nav.feed" | "nav.games" | "nav.messages" | "nav.profile";
   href: string;
   icon: typeof Home;
 }
