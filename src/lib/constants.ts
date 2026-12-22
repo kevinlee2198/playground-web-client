@@ -244,23 +244,38 @@ export const GameStatusBadgeVariant = {
   "default" | "secondary" | "outline" | "destructive"
 >;
 
-export const GameStatusLabelKey: Record<GameStatus, string> = {
+export const GameStatusLabelKey = {
   [GameStatus.IN_PROGRESS]: "game.status.live",
   [GameStatus.SCHEDULED]: "game.status.upcoming",
   [GameStatus.COMPLETE]: "game.status.final",
   [GameStatus.FINALIZED]: "game.status.finalized",
   [GameStatus.CANCELLED]: "game.status.cancelled",
   [GameStatus.FORFEITED]: "game.status.forfeited",
-};
+} as const satisfies Record<GameStatus, string>;
 
-export const GameStatusAriaLabelKey: Record<GameStatus, string> = {
+export const GameStatusAriaLabelKey = {
   [GameStatus.IN_PROGRESS]: "game.status.ariaLabel.live",
   [GameStatus.SCHEDULED]: "game.status.ariaLabel.upcoming",
   [GameStatus.COMPLETE]: "game.status.ariaLabel.final",
   [GameStatus.FINALIZED]: "game.status.ariaLabel.finalized",
   [GameStatus.CANCELLED]: "game.status.ariaLabel.cancelled",
   [GameStatus.FORFEITED]: "game.status.ariaLabel.forfeited",
-};
+} as const satisfies Record<GameStatus, string>;
+
+export const GameStatusNameKey = {
+  SCHEDULED: "scheduled",
+  IN_PROGRESS: "inProgress",
+  COMPLETE: "complete",
+  FINALIZED: "finalized",
+  CANCELLED: "cancelled",
+  FORFEITED: "forfeited",
+} as const satisfies Record<GameStatus, string>;
+
+export const GameVisibilityLabelKey = {
+  PUBLIC: "game.visibility.public",
+  PROTECTED: "game.visibility.protected",
+  PRIVATE: "game.visibility.private",
+} as const satisfies Record<GameVisibility, string>;
 
 /**
  * Extract the SportFormat value from a GameMetadata union member.

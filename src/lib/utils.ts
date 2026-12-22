@@ -13,12 +13,6 @@ export function undefinedToNull(v: number | undefined): number | null {
   return v ?? null;
 }
 
-export function snakeToCamel(input: string): string {
-  return input
-    .toLowerCase()
-    .replace(/_([a-z0-9])/g, (_, char) => char.toUpperCase());
-}
-
 export function camelToSnake(input: string): string {
   return input.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 }

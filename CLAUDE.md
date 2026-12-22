@@ -135,7 +135,7 @@ This is a Next.js 16 application using the App Router with TypeScript strict mod
 - Error format follows Spring GraphQL convention (`extensions.classification`)
 - Queries are sent to a spring-boot graphql server
 
-**i18n** (`src/i18n/`): Type-safe translation with dot-notation paths (e.g., `t("footer.about")`). Uses the `next-intl` library.
+**i18n** (`src/i18n/`): Type-safe translation with dot-notation paths (e.g., `t("footer.about")`). Uses the `next-intl` library. The compiler checks message keys and the values passed to them, using `messages/en.d.json.ts`: a git-ignored file that `next dev`, `next build` and `npx next typegen` write from `messages/en.json`. After editing messages without a dev server running, run `npx next typegen` before `npx tsc --noEmit`.
 
 **Routing**: next-intl wraps around these NextJS components for routing. Use these instead of the built-in NextJS ones: `Link, redirect, usePathname, useRouter, getPathname` should all be imported from `"@/i18n/navigation"`
 

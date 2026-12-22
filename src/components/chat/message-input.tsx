@@ -194,8 +194,8 @@ export function MessageInput({
       {isOverLimit && (
         <TypographyMuted className="mt-1 text-destructive">
           {hasFile
-            ? t("captionTooLong", { limit: CHAT_MESSAGE_MAX_LENGTH })
-            : t("messageTooLong", { limit: CHAT_MESSAGE_MAX_LENGTH })}
+            ? t("captionTooLong", { limit: String(CHAT_MESSAGE_MAX_LENGTH) })
+            : t("messageTooLong", { limit: String(CHAT_MESSAGE_MAX_LENGTH) })}
         </TypographyMuted>
       )}
     </div>

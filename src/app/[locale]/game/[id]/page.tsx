@@ -33,7 +33,7 @@ import type {
   BaseballFieldingStatsNode,
 } from "@/lib/types/stats/baseball";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
@@ -74,7 +74,7 @@ export async function generateMetadata({
 }
 
 export default async function GameDetailPage({ params }: PageProps) {
-  const { locale, id } = await params;
+  const { id } = await params;
   const t = await getTranslations();
 
   const session = await auth.api.getSession({ headers: await headers() });
@@ -103,7 +103,7 @@ export default async function GameDetailPage({ params }: PageProps) {
     game = gameResponse.data?.game ?? null;
 
     if (!game || game.visibility === GameVisibility.PRIVATE) {
-      redirect({ href: "/", locale });
+      redirect({ href: "/", locale: await getLocale() });
     }
   }
 

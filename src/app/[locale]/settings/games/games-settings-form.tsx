@@ -15,9 +15,14 @@ import { setServerFieldError } from "@/lib/form-server-errors";
 
 const sportTypes = Object.values(SportType);
 
-function sportI18nKey(sport: string): string {
-  return `games.sports.${sport.toLowerCase()}` as const;
-}
+const sportI18nKey = {
+  BASEBALL: "games.sports.baseball",
+  BASKETBALL: "games.sports.basketball",
+  FOOTBALL: "games.sports.football",
+  TENNIS: "games.sports.tennis",
+  PICKLEBALL: "games.sports.pickleball",
+  VOLLEYBALL: "games.sports.volleyball",
+} as const satisfies Record<SportType, string>;
 
 interface GamesSettingsFormProps {
   measurementUnit: string;
@@ -118,7 +123,7 @@ export function GamesSettingsForm({
                     pressed={selected.includes(sport)}
                     onPressedChange={() => toggle(sport)}
                   >
-                    {t(sportI18nKey(sport))}
+                    {t(sportI18nKey[sport])}
                   </Toggle>
                 ))}
               </div>

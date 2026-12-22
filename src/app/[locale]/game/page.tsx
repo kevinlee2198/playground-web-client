@@ -4,25 +4,20 @@ import { TypographyH1 } from "@/components/ui/typography";
 import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
-
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
   return { title: t("game.createTitle") };
 }
 
-export default async function CreateGamePage({ params }: PageProps) {
-  const { locale } = await params;
+export default async function CreateGamePage() {
   const t = await getTranslations();
 
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
-    redirect({ href: "/", locale });
+    redirect({ href: "/", locale: await getLocale() });
   }
 
   return (

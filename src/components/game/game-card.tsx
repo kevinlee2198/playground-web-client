@@ -14,6 +14,7 @@ import {
   GameStatusAriaLabelKey,
   GameStatusLabelKey,
   GameVisibility,
+  GameVisibilityLabelKey,
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
@@ -168,7 +169,7 @@ export function GameCard({ game, distance }: GameCardProps) {
               {game.visibility !== GameVisibility.PUBLIC && (
                 <Badge variant="outline" className="text-xs gap-1 shrink-0">
                   <Lock className="size-3" aria-hidden="true" />
-                  {t(`game.visibility.${game.visibility.toLowerCase()}`)}
+                  {t(GameVisibilityLabelKey[game.visibility])}
                 </Badge>
               )}
             </div>

@@ -1,10 +1,6 @@
 import { redirect } from "@/i18n/navigation";
+import { getLocale } from "next-intl/server";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export default async function SettingsPage({ params }: PageProps) {
-  const { locale } = await params;
-  redirect({ href: "/settings/display", locale });
+export default async function SettingsPage() {
+  redirect({ href: "/settings/display", locale: await getLocale() });
 }

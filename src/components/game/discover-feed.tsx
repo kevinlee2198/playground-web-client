@@ -32,14 +32,14 @@ import {
   useTransition,
 } from "react";
 
-const GAME_STATUS_LABEL_KEY: Record<GameStatus, string> = {
+const GAME_STATUS_LABEL_KEY = {
   [GameStatus.SCHEDULED]: "upcoming",
   [GameStatus.IN_PROGRESS]: "live",
   [GameStatus.COMPLETE]: "completed",
   [GameStatus.FINALIZED]: "completed",
   [GameStatus.CANCELLED]: "cancelled",
   [GameStatus.FORFEITED]: "forfeited",
-};
+} as const satisfies Record<GameStatus, string>;
 
 interface DiscoverFeedProps {
   initialEdges: GameEdgeWithDistance[];

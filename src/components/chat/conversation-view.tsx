@@ -344,7 +344,7 @@ export function ConversationView({
         title: reason
           ? t(`media.errors.${reason}`, {
               limit: getMaxSizeLabel(file.type),
-              seconds: uploadResult.retryAfterSeconds ?? 60,
+              seconds: String(uploadResult.retryAfterSeconds ?? 60),
             })
           : uploadResult.message || t("errors.sendMessage"),
         type: "error",

@@ -3,19 +3,13 @@ import {
   TypographyMuted,
 } from "@/components/ui/typography";
 import { redirect } from "@/i18n/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { loadUserPreferences } from "../actions";
 import { NotificationsSettingsForm } from "./notifications-settings-form";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export default async function NotificationsSettingsPage({
-  params,
-}: PageProps) {
-  const [{ locale }, t, preferences] = await Promise.all([
-    params,
+export default async function NotificationsSettingsPage() {
+  const [locale, t, preferences] = await Promise.all([
+    getLocale(),
     getTranslations("settings.notifications"),
     loadUserPreferences(),
   ]);

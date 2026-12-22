@@ -5,16 +5,12 @@ import {
 } from "@/components/ui/typography";
 import { Separator } from "@/components/ui/separator";
 import { redirect } from "@/i18n/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { BlockedUserEntry } from "../blocked/blocked-users-list";
 import { BlockedUsersList } from "../blocked/blocked-users-list";
 import { loadBlockedUsers, loadUserPreferences } from "../actions";
 import { PrivacySettingsForm } from "./privacy-settings-form";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
-
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
 
 interface BlockedUserEdge {
   node: {
@@ -24,9 +20,9 @@ interface BlockedUserEdge {
   };
 }
 
-export default async function PrivacySettingsPage({ params }: PageProps) {
-  const [{ locale }, t, preferences, blockedUsers] = await Promise.all([
-    params,
+export default async function PrivacySettingsPage() {
+  const [locale, t, preferences, blockedUsers] = await Promise.all([
+    getLocale(),
     getTranslations("settings"),
     loadUserPreferences(),
     loadBlockedUsers(50),

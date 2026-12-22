@@ -9,6 +9,7 @@ import { Link } from "@/i18n/navigation";
 import {
   GameStatus,
   GameVisibility,
+  GameVisibilityLabelKey,
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
@@ -68,7 +69,7 @@ export async function GameDetailHero({
           {game.visibility !== GameVisibility.PUBLIC && (
             <Badge variant="outline" className="text-xs gap-1">
               <Lock className="size-3" aria-hidden="true" />
-              {t(`game.visibility.${game.visibility.toLowerCase()}`)}
+              {t(GameVisibilityLabelKey[game.visibility])}
             </Badge>
           )}
         </div>

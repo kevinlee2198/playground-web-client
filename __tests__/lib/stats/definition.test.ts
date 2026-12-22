@@ -72,7 +72,7 @@ describe("statText", () => {
 
   it("formats a computed value and returns nothing when it cannot be computed", () => {
     type Row = Omit<typeof row, "made"> & { made: number | null };
-    const rate: ComputedColumn<Row> = {
+    const rate: ComputedColumn<Row, string> = {
       kind: "computed",
       label: "rate",
       value: (r) => ratio(r.made, r.attempted),

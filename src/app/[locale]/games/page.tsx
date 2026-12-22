@@ -40,7 +40,7 @@ import { cn } from "@/lib/utils";
 import { EnumType } from "json-to-graphql-query";
 import { Gamepad2 } from "lucide-react";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 
 export const metadata: Metadata = {
@@ -49,18 +49,16 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function GamesPage({ params, searchParams }: PageProps) {
-  const { locale } = await params;
+export default async function GamesPage({ searchParams }: PageProps) {
   const queryParams = await searchParams;
   const t = await getTranslations();
 
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
-    redirect({ href: "/", locale });
+    redirect({ href: "/", locale: await getLocale() });
   }
 
   const activeTab =

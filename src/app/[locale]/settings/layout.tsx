@@ -1,6 +1,7 @@
 import { fetchCurrentUser } from "@/components/auth/actions";
 import { redirect } from "@/i18n/navigation";
 import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
 import { SettingsSidebarNav } from "./settings-sidebar-nav";
 
 export const metadata: Metadata = {
@@ -9,15 +10,11 @@ export const metadata: Metadata = {
 
 interface LayoutProps {
   children: React.ReactNode;
-  params: Promise<{ locale: string }>;
 }
 
-export default async function SettingsLayout({
-  children,
-  params,
-}: LayoutProps) {
-  const [{ locale }, currentUserResult] = await Promise.all([
-    params,
+export default async function SettingsLayout({ children }: LayoutProps) {
+  const [locale, currentUserResult] = await Promise.all([
+    getLocale(),
     fetchCurrentUser(),
   ]);
 

@@ -339,7 +339,7 @@
       "formerPlayer": "Former player",
       "hiddenPlayer": "Hidden player",
       "removeMember": "Remove member",
-      "removeMemberAt": "Remove member {name} ({position} of {count})",
+      "removeMemberAt": "Remove member {name} ({position, number} of {count, number})",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",
       "removeMemberConfirm": "Are you sure you want to remove {userName} from this team? This action cannot be undone."
@@ -654,7 +654,7 @@
       "showAllGames": "Show all games",
       "distancePresets": {
         "label": "Distance",
-        "miles": "{distance} mi",
+        "miles": "{distance, number} mi",
         "allDistances": "Any distance"
       },
       "allSports": "All Sports",
@@ -1037,8 +1037,8 @@
     },
     "time": {
       "justNow": "Just now",
-      "minutesAgo": "{count}m ago",
-      "hoursAgo": "{count}h ago",
+      "minutesAgo": "{count, number}m ago",
+      "hoursAgo": "{count, number}h ago",
       "yesterday": "Yesterday",
       "yesterdayWithTime": "Yesterday {time}"
     }

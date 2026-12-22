@@ -4,8 +4,8 @@ import {
   GameStatusAriaLabelKey,
   GameStatusBadgeVariant,
   GameStatusLabelKey,
+  GameStatusNameKey,
 } from "@/lib/constants";
-import { snakeToCamel } from "@/lib/utils";
 import messages from "../../messages/en.json";
 
 function resolve(path: string): unknown {
@@ -40,9 +40,9 @@ describe("GameStatus", () => {
     });
 
     it("has a filter label under game.status", () => {
-      expect(
-        typeof resolve(`game.status.${snakeToCamel(status.toLowerCase())}`),
-      ).toBe("string");
+      expect(typeof resolve(`game.status.${GameStatusNameKey[status]}`)).toBe(
+        "string",
+      );
     });
   });
 });

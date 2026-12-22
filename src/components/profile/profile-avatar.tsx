@@ -98,7 +98,7 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         const reason = profilePictureFailureReason(requestResult);
         toast.add({
           title: reason
-            ? t(`errors.${reason}`, { seconds: requestResult.retryAfterSeconds ?? 60 })
+            ? t(`errors.${reason}`, { seconds: String(requestResult.retryAfterSeconds ?? 60) })
             : requestResult.message || t("errors.uploadFailed"),
           type: "error",
         });

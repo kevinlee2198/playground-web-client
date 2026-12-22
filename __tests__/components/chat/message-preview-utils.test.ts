@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { createTranslator } from "next-intl";
 import {
   getMessagePreviewContent,
   getReplyPreviewContent,
@@ -9,8 +10,13 @@ import type {
   MediaChatMessageReplyTo,
 } from "@/lib/types/chat";
 import type { ImageResource } from "@/lib/types/resource";
+import messages from "../../../messages/en.json";
 
-const t = (key: string) => key;
+const t = createTranslator({
+  locale: "en",
+  messages,
+  namespace: "chat.message",
+});
 
 const user: ChatUser = {
   id: 1,
@@ -66,7 +72,7 @@ function mediaReply(
 describe("getMessagePreviewContent", () => {
   it("names an image attachment that has no caption", () => {
     expect(getMessagePreviewContent(mediaMessage(), t)).toBe(
-      "imageAttachment",
+      "[Image]",
     );
   });
 
@@ -76,12 +82,12 @@ describe("getMessagePreviewContent", () => {
       resource: null,
     });
 
-    expect(getMessagePreviewContent(deleted, t)).toBe("deleted");
+    expect(getMessagePreviewContent(deleted, t)).toBe("This message was deleted");
   });
 
   it("calls a media message a file when its file is gone before it is marked deleted", () => {
     expect(getMessagePreviewContent(mediaMessage({ resource: null }), t)).toBe(
-      "fileAttachment",
+      "[File]",
     );
   });
 });
@@ -89,7 +95,7 @@ describe("getMessagePreviewContent", () => {
 describe("getReplyPreviewContent", () => {
   it("names an image attachment that has no caption", () => {
     expect(getReplyPreviewContent(mediaReply(), t, new Set())).toBe(
-      "imageAttachment",
+      "[Image]",
     );
   });
 
@@ -99,12 +105,12 @@ describe("getReplyPreviewContent", () => {
       resource: null,
     });
 
-    expect(getReplyPreviewContent(deleted, t, new Set())).toBe("deleted");
+    expect(getReplyPreviewContent(deleted, t, new Set())).toBe("This message was deleted");
   });
 
   it("calls a media message a file when its file is gone before it is marked deleted", () => {
     expect(
       getReplyPreviewContent(mediaReply({ resource: null }), t, new Set()),
-    ).toBe("fileAttachment");
+    ).toBe("[File]");
   });
 });

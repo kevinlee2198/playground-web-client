@@ -10,6 +10,8 @@ import type {
   TeamInstanceDetail,
   UserRef,
 } from "@/lib/types/game";
+import { createTranslator } from "next-intl";
+import messages from "../../../../messages/en.json";
 
 const hidden: HiddenUser = { __typename: "HiddenUser" };
 
@@ -27,9 +29,7 @@ function guest(id: string, displayName: string): GuestParticipant {
   return { __typename: "GuestParticipant", id, displayName };
 }
 
-function t(key: string): string {
-  return key;
-}
+const t = createTranslator({ locale: "en", messages });
 
 describe("getParticipantName", () => {
   it("returns the team name when TeamInstance.name is set", () => {
@@ -171,7 +171,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, t)).toBe("leagues.team.unnamed");
+    expect(getParticipantName(team, t)).toBe("Unnamed Team");
   });
 
   it("names guests and counts hidden members", () => {
@@ -195,7 +195,7 @@ describe("getParticipantName", () => {
       guests: [],
       metadata: null,
     };
-    expect(getParticipantName(team, t)).toBe("leagues.team.unnamed");
+    expect(getParticipantName(team, t)).toBe("Unnamed Team");
   });
 
   it("returns the user displayName for an individual user participant", () => {
@@ -226,7 +226,7 @@ describe("getParticipantName", () => {
       metadata: null,
     };
     expect(getParticipantName(individual, t)).toBe(
-      "game.participants.formerPlayer",
+      "Former player",
     );
   });
 
@@ -241,6 +241,6 @@ describe("getParticipantName", () => {
         },
         t,
       ),
-    ).toBe("game.participants.hiddenPlayer");
+    ).toBe("Hidden player");
   });
 });

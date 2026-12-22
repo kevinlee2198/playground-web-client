@@ -124,7 +124,7 @@ export function AddLinkDialog({
         } else if (result.errorType === "RateLimitedError") {
           const seconds = result.retryAfterSeconds ?? 60;
           setRateLimitCountdown(seconds);
-          setRateLimitAnnouncement(t("errors.rateLimited", { seconds }));
+          setRateLimitAnnouncement(t("errors.rateLimited", { seconds: String(seconds) }));
         } else if (result.errorType === "DuplicateMediaError") {
           setPreview(null);
           setErrorMessage(t("errors.duplicateLink"));
@@ -153,7 +153,7 @@ export function AddLinkDialog({
         } else if (result.errorType === "RateLimitedError") {
           const seconds = result.retryAfterSeconds ?? 60;
           setRateLimitCountdown(seconds);
-          setRateLimitAnnouncement(t("errors.rateLimited", { seconds }));
+          setRateLimitAnnouncement(t("errors.rateLimited", { seconds: String(seconds) }));
         } else if (result.errorType === "DuplicateMediaError") {
           setPreview(null);
           toast.add({ title: t("errors.duplicateLink"), type: "error" });
@@ -330,7 +330,7 @@ export function AddLinkDialog({
             {isRateLimited && (
               <TypographyMuted className="text-xs">
                 {t("addLinkDialog.rateLimitCountdown", {
-                  seconds: rateLimitCountdown,
+                  seconds: String(rateLimitCountdown),
                 })}
               </TypographyMuted>
             )}

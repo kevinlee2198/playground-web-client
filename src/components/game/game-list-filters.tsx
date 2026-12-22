@@ -16,9 +16,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { GameStatus, SportType } from "@/lib/constants";
+import { GameStatus, GameStatusNameKey, SportType } from "@/lib/constants";
 import type { GameFilterParams } from "@/lib/types/game";
-import { cn, snakeToCamel } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -103,7 +103,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
           onValueChange={(value) =>
             updateFilter("sportType", value || undefined)
           }
-          items={Object.keys(SportType).map((sport) => ({
+          items={Object.values(SportType).map((sport) => ({
             value: sport,
             label: t(`sports.${sport}`),
           }))}
@@ -112,7 +112,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
             <SelectValue placeholder={t("game.filters.allSports")} />
           </SelectTrigger>
           <SelectContent>
-            {Object.keys(SportType).map((sport) => (
+            {Object.values(SportType).map((sport) => (
               <SelectItem key={sport} value={sport}>
                 {t(`sports.${sport}`)}
               </SelectItem>
@@ -130,7 +130,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
           }
           items={Object.values(GameStatus).map((status) => ({
             value: status,
-            label: t(`game.status.${snakeToCamel(status.toLowerCase())}`),
+            label: t(`game.status.${GameStatusNameKey[status]}`),
           }))}
         >
           <SelectTrigger>
@@ -139,7 +139,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
           <SelectContent>
             {Object.values(GameStatus).map((status) => (
               <SelectItem key={status} value={status}>
-                {t(`game.status.${snakeToCamel(status.toLowerCase())}`)}
+                {t(`game.status.${GameStatusNameKey[status]}`)}
               </SelectItem>
             ))}
           </SelectContent>

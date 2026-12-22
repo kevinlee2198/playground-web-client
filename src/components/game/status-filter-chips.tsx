@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 import { GameStatus } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 
-const STATUS_OPTIONS: { value: GameStatus; labelKey: string }[] = [
+const STATUS_OPTIONS = [
   { value: GameStatus.SCHEDULED, labelKey: "upcoming" },
   { value: GameStatus.IN_PROGRESS, labelKey: "live" },
   { value: GameStatus.COMPLETE, labelKey: "completed" },
-];
+] as const satisfies { value: GameStatus; labelKey: string }[];
 
 interface StatusFilterChipsProps {
   selected: GameStatus | null;

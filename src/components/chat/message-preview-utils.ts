@@ -1,8 +1,9 @@
+import type { Translator } from "@/i18n/translator";
 import type { ChatMessageReplyTo, UserChatMessageNode } from "@/lib/types/chat";
 
 export function getMessagePreviewContent(
   message: UserChatMessageNode,
-  t: (key: string) => string,
+  t: Translator<"chat.message">,
 ): string | null {
   if (message.deletedDate) return t("deleted");
 
@@ -18,7 +19,7 @@ export function getMessagePreviewContent(
 
 export function getReplyPreviewContent(
   replyTo: ChatMessageReplyTo,
-  t: (key: string) => string,
+  t: Translator<"chat.message">,
   deletedIds: ReadonlySet<string>,
 ): string {
   if (replyTo.deletedDate != null || deletedIds.has(replyTo.id)) {

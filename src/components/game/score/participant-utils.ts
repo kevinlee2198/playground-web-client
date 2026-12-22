@@ -1,3 +1,4 @@
+import type { Translator } from "@/i18n/translator";
 import {
   isUserRef,
   type GameParticipant,
@@ -27,7 +28,7 @@ export function deriveTeamName(
 
 export function getParticipantName(
   participant: GameParticipant,
-  t: (key: string) => string,
+  t: Translator,
 ): string {
   if (participant.__typename === "TeamInstance") {
     return deriveTeamName(participant, t("leagues.team.unnamed"));

@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
+import type { Translator } from "@/i18n/translator";
 import { formatGameDate, type GameDateFormatter } from "@/lib/game-date";
 import type { KnownNotification, Notification } from "@/lib/types/notification";
 import { isKnownNotificationType } from "@/lib/types/notification";
@@ -20,96 +21,113 @@ type FollowRequestAction = "approved" | "declined";
 const HOVER_READ_DELAY_MS = 600;
 
 interface NotificationContent {
-  templateKey: string | null;
+  title: string | null;
+  body: React.ReactNode;
   href: string | null;
-  richParams: Record<string, string>;
+  requesterName?: string;
   followRequestId?: string | null;
 }
 
-const FALLBACK_CONTENT: NotificationContent = {
-  templateKey: null,
-  href: null,
-  richParams: {},
-};
+function renderLink(chunks: React.ReactNode): React.ReactNode {
+  return <strong className="font-semibold">{chunks}</strong>;
+}
 
 function getKnownNotificationContent(
   notification: KnownNotification,
-  tSports: (key: string) => string,
+  tNotif: Translator<"notificationTemplates">,
+  tSports: Translator<"sports">,
   format: GameDateFormatter,
-): NotificationContent {
+): NotificationContent | null {
   switch (notification.__typename) {
     case "NewFollowerNotification":
-      if (!notification.follower) return FALLBACK_CONTENT;
+      if (!notification.follower) return null;
       return {
-        templateKey: "newFollower",
+        title: tNotif("newFollower.title"),
+        body: tNotif.rich("newFollower.body", {
+          displayName: notification.follower.displayName,
+          link: renderLink,
+        }),
         href: `/user/${notification.follower.username}`,
-        richParams: { displayName: notification.follower.displayName },
       };
     case "GameStartedNotification": {
       const { game } = notification;
       return {
-        templateKey: "gameStarted",
-        href: game ? `/game/${game.id}` : null,
-        richParams: {
+        title: tNotif("gameStarted.title"),
+        body: tNotif.rich("gameStarted.body", {
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
-        },
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
       };
     }
     case "AddedToGameNotification": {
       const { game, addedBy } = notification;
       return {
-        templateKey: "addedToGame",
-        href: game ? `/game/${game.id}` : null,
-        richParams: {
+        title: tNotif("addedToGame.title"),
+        body: tNotif.rich("addedToGame.body", {
           hasAddedBy: addedBy ? "yes" : "no",
           displayName: addedBy?.displayName ?? "",
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
           date: game ? formatGameDate(format, game, "notification") : "",
-        },
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
       };
     }
     case "GameInvitationReceivedNotification": {
       const { game, inviter } = notification;
-      if (!inviter) return FALLBACK_CONTENT;
+      if (!inviter) return null;
       return {
-        templateKey: "gameInvitationReceived",
-        href: game ? `/game/${game.id}` : null,
-        richParams: {
+        title: tNotif("gameInvitationReceived.title"),
+        body: tNotif.rich("gameInvitationReceived.body", {
           inviterName: inviter.displayName,
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
-        },
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
       };
     }
     case "FollowRequestReceivedNotification":
-      if (!notification.requester) return FALLBACK_CONTENT;
+      if (!notification.requester) return null;
       return {
-        templateKey: "followRequestReceived",
+        title: tNotif("followRequestReceived.title"),
+        body: tNotif.rich("followRequestReceived.body", {
+          displayName: notification.requester.displayName,
+          link: renderLink,
+        }),
         href: `/user/${notification.requester.username}`,
-        richParams: { displayName: notification.requester.displayName },
+        requesterName: notification.requester.displayName,
         followRequestId: notification.followRequest?.id ?? null,
       };
     case "FollowRequestApprovedNotification":
-      if (!notification.approver) return FALLBACK_CONTENT;
+      if (!notification.approver) return null;
       return {
-        templateKey: "followRequestApproved",
+        title: tNotif("followRequestApproved.title"),
+        body: tNotif.rich("followRequestApproved.body", {
+          displayName: notification.approver.displayName,
+          link: renderLink,
+        }),
         href: `/user/${notification.approver.username}`,
-        richParams: { displayName: notification.approver.displayName },
       };
   }
 }
 
 function getNotificationContent(
   notification: Notification,
-  tSports: (key: string) => string,
+  tNotif: Translator<"notificationTemplates">,
+  tSports: Translator<"sports">,
   format: GameDateFormatter,
 ): NotificationContent {
-  if (!isKnownNotificationType(notification)) {
-    return FALLBACK_CONTENT;
-  }
-  return getKnownNotificationContent(notification, tSports, format);
+  const knownContent = isKnownNotificationType(notification)
+    ? getKnownNotificationContent(notification, tNotif, tSports, format)
+    : null;
+
+  return (
+    knownContent ?? { title: null, body: tNotif("unknown.body"), href: null }
+  );
 }
 
 interface NotificationItemProps {
@@ -130,7 +148,7 @@ export function NotificationItem({
   const [requestAction, setRequestAction] = useState<FollowRequestAction | null>(null);
   const [isActionPending, startActionTransition] = useTransition();
 
-  const content = getNotificationContent(notification, tSports, formatter);
+  const content = getNotificationContent(notification, tNotif, tSports, formatter);
 
   function handleFollowRequestAction(
     requestId: string,
@@ -222,7 +240,7 @@ export function NotificationItem({
         <Button
           size="sm"
           disabled={isActionPending}
-          aria-label={`${tFollow("approve")} ${content.richParams.displayName}`}
+          aria-label={`${tFollow("approve")} ${content.requesterName}`}
           onClick={(e) => stopAndHandle(e, "approved")}
         >
           {tFollow("approve")}
@@ -231,7 +249,7 @@ export function NotificationItem({
           size="sm"
           variant="outline"
           disabled={isActionPending}
-          aria-label={`${tFollow("decline")} ${content.richParams.displayName}`}
+          aria-label={`${tFollow("decline")} ${content.requesterName}`}
           onClick={(e) => stopAndHandle(e, "declined")}
         >
           {tFollow("decline")}
@@ -242,21 +260,8 @@ export function NotificationItem({
 
   const innerContent = (
     <div className="min-w-0 w-full">
-      {content.templateKey && (
-        <TypographySmall>
-          {tNotif(`${content.templateKey}.title`)}
-        </TypographySmall>
-      )}
-      <p className="text-sm">
-        {content.templateKey
-          ? tNotif.rich(`${content.templateKey}.body`, {
-              ...content.richParams,
-              link: (chunks) => (
-                <strong className="font-semibold">{chunks}</strong>
-              ),
-            })
-          : tNotif("unknown.body")}
-      </p>
+      {content.title && <TypographySmall>{content.title}</TypographySmall>}
+      <p className="text-sm">{content.body}</p>
       <p className="mt-1 text-xs text-muted-foreground">{relativeTime}</p>
       {isFollowRequestReceived && renderFollowRequestActions()}
     </div>

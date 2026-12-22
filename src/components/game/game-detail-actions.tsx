@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { GameDetail } from "@/lib/types/game";
 import { Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { type Messages, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { DeleteGameDialog } from "./delete-game-dialog";
@@ -50,8 +50,8 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
 
   function handleGameAction(
     action: (id: number) => Promise<{ success: boolean; message?: string }>,
-    successKey: string,
-    errorKey: string,
+    successKey: `game.success.${keyof Messages["game"]["success"]}`,
+    errorKey: `game.errors.${keyof Messages["game"]["errors"]}`,
   ): void {
     startTransition(async () => {
       const result = await action(game.id);

@@ -3,6 +3,7 @@ import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { authQuery } from "@/lib/graphql-request";
 import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import { loadChatRooms } from "./actions";
 
@@ -12,17 +13,15 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  params: Promise<{ locale: string }>;
   searchParams: Promise<{ room?: string }>;
 }
 
-export default async function ChatPage({ params, searchParams }: PageProps) {
-  const { locale } = await params;
+export default async function ChatPage({ searchParams }: PageProps) {
   const { room } = await searchParams;
 
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
-    redirect({ href: "/", locale });
+    redirect({ href: "/", locale: await getLocale() });
   }
 
   const userResponse = await authQuery({

@@ -1,10 +1,6 @@
 import { redirect } from "@/i18n/navigation";
+import { getLocale } from "next-intl/server";
 
-interface PageProps {
-  params: Promise<{ locale: string }>;
-}
-
-export default async function BlockedUsersPage({ params }: PageProps) {
-  const { locale } = await params;
-  redirect({ href: "/settings/privacy", locale });
+export default async function BlockedUsersPage() {
+  redirect({ href: "/settings/privacy", locale: await getLocale() });
 }
