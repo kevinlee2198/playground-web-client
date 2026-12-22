@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { FormSelectField, FormSwitchField } from "@/components/ui/form-field";
 import { Separator } from "@/components/ui/separator";
 import { TypographySmall } from "@/components/ui/typography";
+import { EmailDigestFrequency } from "@/lib/constants";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -14,7 +15,7 @@ import { setServerFieldError } from "@/lib/form-server-errors";
 
 interface NotificationsSettingsFormProps {
   notificationsEnabled: boolean;
-  emailDigestFrequency: string;
+  emailDigestFrequency: EmailDigestFrequency;
 }
 
 export function NotificationsSettingsForm({
@@ -25,11 +26,10 @@ export function NotificationsSettingsForm({
   const [isTogglePending, startToggleTransition] = useTransition();
   const [isSavePending, startSaveTransition] = useTransition();
 
-  const emailDigestOptions = [
-    { value: "DAILY", label: t("notifications.emailDigestOptions.daily") },
-    { value: "WEEKLY", label: t("notifications.emailDigestOptions.weekly") },
-    { value: "NEVER", label: t("notifications.emailDigestOptions.never") },
-  ];
+  const emailDigestOptions = Object.values(EmailDigestFrequency).map((value) => ({
+    value,
+    label: t(`notifications.emailDigestOptions.${value}`),
+  }));
 
   const form = useForm({
     canSubmitWhenInvalid: true,

@@ -113,6 +113,21 @@ describe("InviteUsersDialog", () => {
     expect(mockLoadInvitations).toHaveBeenCalledWith(7);
   });
 
+  it("names an accepted invitation Accepted, and a pending or unknown one Pending", async () => {
+    mockLoadInvitations.mockResolvedValue({
+      edges: [
+        { node: invitation("inv-1", alice, "ACCEPTED") },
+        { node: invitation("inv-2", bob, "PENDING") },
+        { node: invitation("inv-3", carol, "DECLINED") },
+      ],
+    });
+
+    await openDialog();
+
+    const badges = [...document.querySelectorAll('[data-slot="badge"]')];
+    expect(badges.map((badge) => badge.textContent)).toEqual(["Accepted", "Pending", "Pending"]);
+  });
+
   it("says it is loading the invitations, as text inside a status in the dialog, while they first load", async () => {
     mockLoadInvitations.mockReturnValue(new Promise(() => {}));
 

@@ -9,7 +9,6 @@ import { Link } from "@/i18n/navigation";
 import {
   GameStatus,
   GameVisibility,
-  GameVisibilityLabelKey,
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
@@ -61,7 +60,7 @@ export async function GameDetailHero({
       <div className="relative flex flex-col items-center gap-4">
         <div className="flex items-center justify-center gap-2">
           <SportBadge sportType={game.sportType} />
-          {sportFormat != null && (
+          {sportFormat != null && t.has(`sportFormats.${sportFormat}`) && (
             <Badge variant="outline" className="text-xs">
               {t(`sportFormats.${sportFormat}`)}
             </Badge>
@@ -69,7 +68,7 @@ export async function GameDetailHero({
           {game.visibility !== GameVisibility.PUBLIC && (
             <Badge variant="outline" className="text-xs gap-1">
               <Lock className="size-3" aria-hidden="true" />
-              {t(GameVisibilityLabelKey[game.visibility])}
+              {t(`game.visibility.name.${game.visibility}`)}
             </Badge>
           )}
         </div>

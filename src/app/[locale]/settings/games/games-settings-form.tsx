@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { FormSelectField } from "@/components/ui/form-field";
 import { Toggle } from "@/components/ui/toggle";
-import { SportType } from "@/lib/constants";
+import { MeasurementUnit, SportType } from "@/lib/constants";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -15,17 +15,8 @@ import { setServerFieldError } from "@/lib/form-server-errors";
 
 const sportTypes = Object.values(SportType);
 
-const sportI18nKey = {
-  BASEBALL: "games.sports.baseball",
-  BASKETBALL: "games.sports.basketball",
-  FOOTBALL: "games.sports.football",
-  TENNIS: "games.sports.tennis",
-  PICKLEBALL: "games.sports.pickleball",
-  VOLLEYBALL: "games.sports.volleyball",
-} as const satisfies Record<SportType, string>;
-
 interface GamesSettingsFormProps {
-  measurementUnit: string;
+  measurementUnit: MeasurementUnit;
   preferredSports: string[];
 }
 
@@ -34,12 +25,13 @@ export function GamesSettingsForm({
   preferredSports,
 }: GamesSettingsFormProps) {
   const t = useTranslations("settings");
+  const tSports = useTranslations("sports");
   const [isPending, startTransition] = useTransition();
 
-  const measurementOptions = [
-    { value: "METRIC", label: t("games.measurementUnitOptions.metric") },
-    { value: "IMPERIAL", label: t("games.measurementUnitOptions.imperial") },
-  ];
+  const measurementOptions = Object.values(MeasurementUnit).map((value) => ({
+    value,
+    label: t(`games.measurementUnitOptions.${value}`),
+  }));
 
   const form = useForm({
     canSubmitWhenInvalid: true,
@@ -123,7 +115,7 @@ export function GamesSettingsForm({
                     pressed={selected.includes(sport)}
                     onPressedChange={() => toggle(sport)}
                   >
-                    {t(sportI18nKey[sport])}
+                    {tSports(sport)}
                   </Toggle>
                 ))}
               </div>

@@ -13,10 +13,10 @@ import {
 import { TypographyMuted } from "@/components/ui/typography";
 import { toast } from "@/components/ui/toast";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import type { ChatRoomRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
 import type {
   ChatMessageNode,
-  ChatRoomRole,
   UserChatMessageNode,
 } from "@/lib/types/chat";
 import { isUserChatMessage } from "@/lib/types/chat-guards";

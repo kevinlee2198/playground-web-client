@@ -11,10 +11,7 @@ import { Link } from "@/i18n/navigation";
 import {
   GameInvitationStatus,
   GameStatus,
-  GameStatusAriaLabelKey,
-  GameStatusLabelKey,
   GameVisibility,
-  GameVisibilityLabelKey,
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
@@ -83,7 +80,8 @@ export function GameCard({ game, distance }: GameCardProps) {
   const headline = participantsDisplay ?? sportFormatLabel;
   const chipText = headline === sportFormatLabel ? null : sportFormatLabel;
 
-  const statusAriaLabel = t(GameStatusAriaLabelKey[game.gameStatus]);
+  const statusAriaLabel =
+    t(`game.statusAriaLabel.${game.gameStatus}`) || undefined;
   let statusIndicator: ReactNode;
   if (isLive) {
     statusIndicator = (
@@ -92,7 +90,7 @@ export function GameCard({ game, distance }: GameCardProps) {
         className="text-xs bg-live text-live-foreground gap-1.5"
       >
         <BreathingDot className="size-1.5" />
-        {t(GameStatusLabelKey[game.gameStatus])}
+        {t(`game.status.${game.gameStatus}`)}
       </Badge>
     );
   } else if (isUpcoming) {
@@ -110,7 +108,7 @@ export function GameCard({ game, distance }: GameCardProps) {
         aria-label={statusAriaLabel}
         className="font-heading text-xs font-bold uppercase tracking-wider text-muted-foreground"
       >
-        {t(GameStatusLabelKey[game.gameStatus])}
+        {t(`game.status.${game.gameStatus}`)}
       </span>
     );
   }
@@ -169,7 +167,7 @@ export function GameCard({ game, distance }: GameCardProps) {
               {game.visibility !== GameVisibility.PUBLIC && (
                 <Badge variant="outline" className="text-xs gap-1 shrink-0">
                   <Lock className="size-3" aria-hidden="true" />
-                  {t(GameVisibilityLabelKey[game.visibility])}
+                  {t(`game.visibility.name.${game.visibility}`)}
                 </Badge>
               )}
             </div>

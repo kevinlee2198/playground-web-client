@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { ChatRoomRole } from "@/lib/constants";
 import { MutationErrorType } from "@/lib/graphql-result";
 
 const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({
@@ -940,7 +941,7 @@ describe("updateMemberRole", () => {
       member: { id: "m1", role: "ADMIN" },
     });
 
-    const result = await updateMemberRole("room1", 1, "ADMIN");
+    const result = await updateMemberRole("room1", 1, ChatRoomRole.ADMIN);
 
     expect(result).toEqual({ success: true });
     expect(mockAuthMutate).toHaveBeenCalledOnce();
@@ -951,7 +952,7 @@ describe("updateMemberRole", () => {
       member: { id: "m1", role: "ADMIN" },
     });
 
-    await updateMemberRole("room1", 1, "ADMIN");
+    await updateMemberRole("room1", 1, ChatRoomRole.ADMIN);
 
     const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
     const roleInput = (
@@ -963,7 +964,7 @@ describe("updateMemberRole", () => {
   it("returns GRAPHQL_ERROR on top-level errors", async () => {
     mockMutateGraphqlError("Unauthorized");
 
-    const result = await updateMemberRole("room1", 1, "ADMIN");
+    const result = await updateMemberRole("room1", 1, ChatRoomRole.ADMIN);
 
     expect(result).toEqual({
       success: false,
@@ -975,7 +976,7 @@ describe("updateMemberRole", () => {
   it("returns union error type on mutation error", async () => {
     mockMutateUnionError("updateChatRoomMemberRole", "MemberNotFoundError", "Member not found");
 
-    const result = await updateMemberRole("room1", 1, "ADMIN");
+    const result = await updateMemberRole("room1", 1, ChatRoomRole.ADMIN);
 
     expect(result).toEqual(mutationErrorShape("MemberNotFoundError", "Member not found"));
   });
@@ -983,7 +984,7 @@ describe("updateMemberRole", () => {
   it("returns UNEXPECTED_ERROR on network failure", async () => {
     mockMutateNetworkError();
 
-    const result = await updateMemberRole("room1", 1, "ADMIN");
+    const result = await updateMemberRole("room1", 1, ChatRoomRole.ADMIN);
 
     expect(result).toEqual({
       success: false,

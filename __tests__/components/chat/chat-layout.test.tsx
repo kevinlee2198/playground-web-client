@@ -2,13 +2,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
+import { ChatRoomRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
 import type {
   ChatMessageNode,
   ChatRoomDetailNode,
   ChatRoomListNode,
   ChatRoomMemberNode,
-  ChatRoomRole,
   ChatUser,
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
@@ -95,7 +95,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
                 onClick={() =>
                   onMembersChange(
                     members.map((e) =>
-                      e === edge ? { ...e, node: { ...e.node, role: "OWNER" } } : e,
+                      e === edge ? { ...e, node: { ...e.node, role: ChatRoomRole.OWNER } } : e,
                     ),
                   )
                 }

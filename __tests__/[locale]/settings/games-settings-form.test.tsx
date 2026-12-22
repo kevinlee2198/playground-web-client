@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+import { MeasurementUnit } from "@/lib/constants";
 
 const { mockUpdatePreferences, mockToastAdd } = vi.hoisted(() => ({
   mockUpdatePreferences: vi.fn(),
@@ -9,9 +11,6 @@ const { mockUpdatePreferences, mockToastAdd } = vi.hoisted(() => ({
 vi.mock("@/app/[locale]/settings/actions", () => ({
   updatePreferences: mockUpdatePreferences,
 }));
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => `t:${key}`,
-}));
 vi.mock("@/components/ui/toast", () => ({
   toast: { add: mockToastAdd },
 }));
@@ -19,8 +18,8 @@ vi.mock("@/components/ui/toast", () => ({
 import { GamesSettingsForm } from "@/app/[locale]/settings/games/games-settings-form";
 
 function submitWithChange() {
-  const { container } = render(
-    <GamesSettingsForm measurementUnit="METRIC" preferredSports={[]} />,
+  const { container } = renderWithMessages(
+    <GamesSettingsForm measurementUnit={MeasurementUnit.METRIC} preferredSports={[]} />,
   );
   fireEvent.click(screen.getAllByRole("button", { pressed: false })[0]);
   fireEvent.submit(container.querySelector("form")!);
@@ -38,9 +37,9 @@ describe("GamesSettingsForm server errors", () => {
 
     submitWithChange();
 
-    expect(await screen.findByText("t:invalidField")).toBeTruthy();
+    expect(await screen.findByText("This value couldn't be saved. Check it and try again.")).toBeTruthy();
     expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "t:saveError" }),
+      expect.objectContaining({ title: "Failed to save settings" }),
     );
   });
 
@@ -52,12 +51,12 @@ describe("GamesSettingsForm server errors", () => {
       field: "measurementUnit",
       code: "NULL_NOT_ALLOWED",
     });
-    const { container } = render(
-      <GamesSettingsForm measurementUnit="METRIC" preferredSports={[]} />,
+    const { container } = renderWithMessages(
+      <GamesSettingsForm measurementUnit={MeasurementUnit.METRIC} preferredSports={[]} />,
     );
     fireEvent.click(screen.getAllByRole("button", { pressed: false })[0]);
     fireEvent.submit(container.querySelector("form")!);
-    await screen.findByText("t:invalidField");
+    await screen.findByText("This value couldn't be saved. Check it and try again.");
 
     fireEvent.submit(container.querySelector("form")!);
 
@@ -77,9 +76,21 @@ describe("GamesSettingsForm server errors", () => {
 
     await waitFor(() =>
       expect(mockToastAdd).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "t:saveError" }),
+        expect.objectContaining({ title: "Failed to save settings" }),
       ),
     );
-    expect(screen.queryByText("t:invalidField")).toBeNull();
+    expect(screen.queryByText("This value couldn't be saved. Check it and try again.")).toBeNull();
   });
+});
+
+it("offers every sport by its name", () => {
+  renderWithMessages(
+    <GamesSettingsForm measurementUnit={MeasurementUnit.METRIC} preferredSports={["TENNIS"]} />,
+  );
+
+  const sports = screen.getByRole("group", { name: "Preferred sports" });
+  expect(
+    within(sports).getAllByRole("button").map((button) => button.textContent),
+  ).toEqual(["Baseball", "Basketball", "Football", "Tennis", "Pickleball", "Volleyball"]);
+  expect(within(sports).getByRole("button", { pressed: true })).toHaveTextContent("Tennis");
 });

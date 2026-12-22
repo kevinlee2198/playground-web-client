@@ -11,12 +11,6 @@ interface VisibilityRadioGroupProps {
   disabled?: boolean;
 }
 
-const VISIBILITY_OPTIONS = [
-  { value: GameVisibility.PUBLIC, labelKey: "public", descriptionKey: "publicDescription" },
-  { value: GameVisibility.PROTECTED, labelKey: "protected", descriptionKey: "protectedDescription" },
-  { value: GameVisibility.PRIVATE, labelKey: "private", descriptionKey: "privateDescription" },
-] as const;
-
 export function VisibilityRadioGroup(props: VisibilityRadioGroupProps) {
   const t = useTranslations("game.visibility");
 
@@ -24,10 +18,10 @@ export function VisibilityRadioGroup(props: VisibilityRadioGroupProps) {
     <ChoiceCardRadioGroup
       {...props}
       legend={t("label")}
-      options={VISIBILITY_OPTIONS.map((option) => ({
-        value: option.value,
-        title: t(option.labelKey),
-        description: t(option.descriptionKey),
+      options={Object.values(GameVisibility).map((visibility) => ({
+        value: visibility,
+        title: t(`name.${visibility}`),
+        description: t(`description.${visibility}`),
       }))}
     />
   );

@@ -32,6 +32,7 @@ import {
   loadUserPreferences,
   updatePreferences,
 } from "@/app/[locale]/settings/actions";
+import { MeasurementUnit } from "@/lib/constants";
 import { MutationErrorType } from "@/lib/graphql-result";
 import { validateOperation } from "../../helpers/schema-contract";
 import { EnumType, jsonToGraphQLQuery } from "json-to-graphql-query";
@@ -330,7 +331,7 @@ describe("updatePreferences", () => {
 
     await updatePreferences({
       notificationsEnabled: true,
-      measurementUnit: "IMPERIAL",
+      measurementUnit: MeasurementUnit.IMPERIAL,
     });
 
     const input = getLastMutateInput();

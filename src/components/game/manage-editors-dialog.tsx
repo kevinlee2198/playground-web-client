@@ -209,6 +209,7 @@ export function ManageEditorsDialog({
                       const member = edge.node;
                       const isOwner = member.role === GameRole.OWNER;
                       const user = member.user;
+                      const roleLabel = t(`role.${member.role}`);
 
                       return (
                         <div
@@ -226,11 +227,11 @@ export function ManageEditorsDialog({
                                   {tParticipants("hiddenPlayer")}
                                 </TypographyMuted>
                               )}
-                              <Badge variant={isOwner ? "default" : "secondary"}>
-                                {t(
-                                  member.role.toLowerCase() as "owner" | "editor",
-                                )}
-                              </Badge>
+                              {roleLabel ? (
+                                <Badge variant={isOwner ? "default" : "secondary"}>
+                                  {roleLabel}
+                                </Badge>
+                              ) : null}
                             </div>
                             {user.__typename === "User" ? (
                               <span className="text-xs text-muted-foreground">

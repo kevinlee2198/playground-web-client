@@ -14,7 +14,11 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 
 import { AddLinkDialog } from "@/components/game/add-link-dialog";
-import type { GameMediaNode, ResolveUrlPreview } from "@/lib/types/game-media";
+import type {
+  GameMediaNode,
+  ResolveUrlPreview,
+  UrlResolutionErrorCode,
+} from "@/lib/types/game-media";
 
 function makePreview(
   overrides: Partial<ResolveUrlPreview> = {},
@@ -182,6 +186,55 @@ describe("AddLinkDialog", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeInTheDocument();
     });
+  });
+
+  it("shows the server's message when the preview fails with a code it does not know", async () => {
+    const { resolveUrl } = await import("@/app/[locale]/game/media-actions");
+    vi.mocked(resolveUrl).mockResolvedValue({
+      success: false,
+      errorType: "UrlResolutionError",
+      errorCode: "TOO_MANY_REDIRECTS" as UrlResolutionErrorCode,
+      message: "raw server wording",
+    });
+    renderDialog();
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://youtube.com/watch?v=abc123" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("raw server wording");
+  });
+
+  it.each([
+    { message: "raw server wording", title: "raw server wording" },
+    {
+      message: undefined,
+      title: "This URL cannot be added. Please check the URL and try a different one.",
+    },
+  ])("falls back when adding fails with a code it does not know: $title", async ({ message, title }) => {
+    const { resolveUrl, addGameMediaLink } = await import("@/app/[locale]/game/media-actions");
+    const { toast } = await import("@/components/ui/toast");
+    vi.mocked(toast.add).mockClear();
+    vi.mocked(resolveUrl).mockResolvedValue({ success: true, data: makePreview() });
+    vi.mocked(addGameMediaLink).mockResolvedValue({
+      success: false,
+      errorType: "UrlResolutionError",
+      errorCode: "TOO_MANY_REDIRECTS" as UrlResolutionErrorCode,
+      message,
+    });
+    renderDialog();
+    fireEvent.change(screen.getByLabelText(/URL/i), {
+      target: { value: "https://youtube.com/watch?v=abc123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /preview/i }));
+    const addButton = await screen.findByRole("button", { name: "Add" });
+    await waitFor(() => expect(addButton).toBeEnabled());
+
+    fireEvent.click(addButton);
+
+    await waitFor(() => expect(toast.add).toHaveBeenCalled());
+    expect(toast.add).toHaveBeenLastCalledWith({ title, type: "error" });
   });
 
   it("calls addGameMediaLink on Add click", async () => {

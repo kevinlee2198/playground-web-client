@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+import { ChatRoomRole } from "@/lib/constants";
 import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
 
 const { mockAddToast, mockUpdateMemberRole, mockLeaveChat } = vi.hoisted(() => ({
@@ -16,12 +19,8 @@ vi.mock("@/app/[locale]/chat/actions", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: mockAddToast } }));
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
-  useFormatter: () => ({ dateTime: () => "date" }),
-}));
 vi.mock("@/components/ui/scroll-area", () => ({
-  ScrollArea: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
@@ -44,7 +43,7 @@ const allFalse: ChatRoomViewerCan = {
   updateMemberRole: false,
 };
 
-function member(id: number, role: "OWNER" | "ADMIN" | "MEMBER") {
+function member(id: number, role: ChatRoomRole) {
   return {
     cursor: `c${id}`,
     node: {
@@ -58,11 +57,11 @@ function member(id: number, role: "OWNER" | "ADMIN" | "MEMBER") {
 
 function renderPanel(
   viewerCan: ChatRoomViewerCan,
-  currentUserRole: "OWNER" | "ADMIN" | "MEMBER",
-  members = [member(1, currentUserRole), member(2, "MEMBER"), member(3, "ADMIN")],
+  currentUserRole: ChatRoomRole,
+  members = [member(1, currentUserRole), member(2, ChatRoomRole.MEMBER), member(3, ChatRoomRole.ADMIN)],
   onRoomRefresh = vi.fn(),
 ) {
-  render(
+  renderWithMessages(
     <MemberListPanel
       open
       onOpenChange={vi.fn()}
@@ -82,43 +81,57 @@ function renderPanel(
 describe("MemberListPanel viewerCan gating", () => {
   afterEach(cleanup);
 
+  it("names each member's role", () => {
+    renderPanel(allFalse, ChatRoomRole.OWNER);
+    expect(screen.getByText("Owner")).toBeInTheDocument();
+    expect(screen.getByText("Admin")).toBeInTheDocument();
+    expect(screen.getByText("Member")).toBeInTheDocument();
+  });
+
+  it("shows no role badge for a role it does not know", () => {
+    renderPanel(allFalse, ChatRoomRole.OWNER, [member(1, ChatRoomRole.OWNER), member(2, "GUEST" as ChatRoomRole)]);
+    expect(screen.getByText("User 2")).toBeInTheDocument();
+    expect(screen.queryByText(/GUEST/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+  });
+
   it("hides Leave and Add for a managed room", () => {
-    renderPanel(allFalse, "MEMBER");
-    expect(screen.queryByText("leaveChat")).toBeNull();
-    expect(screen.queryByText("add")).toBeNull();
+    renderPanel(allFalse, ChatRoomRole.MEMBER);
+    expect(screen.queryByText("Leave Chat")).toBeNull();
+    expect(screen.queryByText("Add Member")).toBeNull();
   });
 
   it("shows Leave and Add from flags", () => {
-    renderPanel(allTrue, "MEMBER");
-    expect(screen.getByText("leaveChat")).toBeTruthy();
-    expect(screen.getByText("add")).toBeTruthy();
+    renderPanel(allTrue, ChatRoomRole.MEMBER);
+    expect(screen.getByText("Leave Chat")).toBeTruthy();
+    expect(screen.getByText("Add Member")).toBeTruthy();
   });
 
   it("hides role controls when updateMemberRole is false even for the owner", () => {
-    renderPanel({ ...allTrue, updateMemberRole: false }, "OWNER");
-    expect(screen.queryByText("promoteToAdmin")).toBeNull();
-    expect(screen.queryByText("demoteToMember")).toBeNull();
-    expect(screen.queryByText("transferOwnership")).toBeNull();
+    renderPanel({ ...allTrue, updateMemberRole: false }, ChatRoomRole.OWNER);
+    expect(screen.queryByText("Promote to Admin")).toBeNull();
+    expect(screen.queryByText("Demote to Member")).toBeNull();
+    expect(screen.queryByText("Transfer Ownership")).toBeNull();
   });
 
   it("hides remove buttons when removeMember is false even for the owner", () => {
-    renderPanel({ ...allTrue, removeMember: false }, "OWNER");
-    expect(screen.queryByText("remove")).toBeNull();
+    renderPanel({ ...allTrue, removeMember: false }, ChatRoomRole.OWNER);
+    expect(screen.queryByText("Remove")).toBeNull();
   });
 
   it("refreshes the room after transferring ownership", async () => {
     mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
-    const onRoomRefresh = renderPanel(allTrue, "OWNER");
-    fireEvent.click(screen.getByText("transferOwnership"));
-    const buttons = await screen.findAllByText("transferOwnership");
+    const onRoomRefresh = renderPanel(allTrue, ChatRoomRole.OWNER);
+    fireEvent.click(screen.getByText("Transfer Ownership"));
+    const buttons = await screen.findAllByText("Transfer Ownership");
     fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() => expect(onRoomRefresh).toHaveBeenCalledTimes(1));
   });
 
   it("refreshes the room after a promote", async () => {
     mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
-    const onRoomRefresh = renderPanel(allTrue, "OWNER");
-    fireEvent.click(screen.getByText("promoteToAdmin"));
+    const onRoomRefresh = renderPanel(allTrue, ChatRoomRole.OWNER);
+    fireEvent.click(screen.getByText("Promote to Admin"));
     await waitFor(() => expect(onRoomRefresh).toHaveBeenCalledTimes(1));
   });
 
@@ -128,13 +141,13 @@ describe("MemberListPanel viewerCan gating", () => {
       errorType: "ManagedChatRoomError",
       message: "x",
     });
-    renderPanel(allTrue, "MEMBER");
-    fireEvent.click(screen.getByText("leaveChat"));
-    const buttons = await screen.findAllByText("leaveChat");
+    renderPanel(allTrue, ChatRoomRole.MEMBER);
+    fireEvent.click(screen.getByText("Leave Chat"));
+    const buttons = await screen.findAllByText("Leave Chat");
     fireEvent.click(buttons[buttons.length - 1]);
     await waitFor(() =>
       expect(mockAddToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "errors.managedRoom", type: "error" }),
+        expect.objectContaining({ title: "Members of this chat are managed by its league or group.", type: "error" }),
       ),
     );
   });

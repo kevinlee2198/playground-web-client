@@ -31,7 +31,7 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { useRouter } from "@/i18n/navigation";
 import { ChatRoomRole, ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
-import type { ChatRoomMemberNode, ChatRoomRole as ChatRoomRoleType, ChatRoomViewerCan } from "@/lib/types/chat";
+import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
@@ -45,7 +45,7 @@ const MutualFollowSelector = dynamic(
   { ssr: false },
 );
 
-function canRemoveMember(currentUserRole: ChatRoomRoleType | null, targetRole: ChatRoomRoleType): boolean {
+function canRemoveMember(currentUserRole: ChatRoomRole | null, targetRole: ChatRoomRole): boolean {
   if (currentUserRole === ChatRoomRole.OWNER && targetRole !== ChatRoomRole.OWNER) return true;
   if (currentUserRole === ChatRoomRole.ADMIN && targetRole === ChatRoomRole.MEMBER) return true;
   return false;
@@ -59,7 +59,7 @@ interface MemberListPanelProps {
   currentUserId: number;
   isDirectMessage: boolean;
   onMembersChange: (members: Edge<ChatRoomMemberNode>[]) => void;
-  currentUserRole: ChatRoomRoleType | null;
+  currentUserRole: ChatRoomRole | null;
   viewerCan: ChatRoomViewerCan;
   onRoomRefresh: () => void;
 }
@@ -284,6 +284,7 @@ export function MemberListPanel({
                   const member = edge.node;
                   const isCurrentUser = member.user.id === currentUserId;
                   const memberName = member.user.displayName;
+                  const roleLabel = isDirectMessage ? null : t(`role.${member.role}`);
 
                   return (
                     <div
@@ -296,18 +297,13 @@ export function MemberListPanel({
                             {memberName}
                             {isCurrentUser && ` (${t("you")})`}
                           </TypographySmall>
-                          {!isDirectMessage && (
+                          {roleLabel ? (
                             <Badge
                               variant={ChatRoomRoleBadgeVariant[member.role]}
                             >
-                              {t(
-                                member.role.toLowerCase() as
-                                  | "owner"
-                                  | "admin"
-                                  | "member",
-                              )}
+                              {roleLabel}
                             </Badge>
-                          )}
+                          ) : null}
                         </div>
                         <TypographyMuted className="text-xs">
                           {t("joined", {

@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const {
   mockApproveFollowRequest,
@@ -19,78 +20,6 @@ const {
     mockOnMarkAsRead,
   };
 });
-
-vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => {
-    const translations: Record<string, Record<string, string>> = {
-      notificationTemplates: {
-        "followRequestReceived.title": "Follow Request",
-        "followRequestReceived.body": "{displayName} requested to follow you",
-        "followRequestApproved.title": "Follow Request Approved",
-        "followRequestApproved.body": "{displayName} approved your follow request",
-        "unknown.body": "You have a new notification",
-      },
-      sports: {
-        BASKETBALL: "Basketball",
-      },
-      "profile.follow": {
-        approve: "Approve",
-        decline: "Decline",
-        approved: "Approved",
-        declined: "Declined",
-        requestNotAvailable: "Request no longer available",
-        approveError: "Failed to approve request",
-        declineError: "Failed to decline request",
-      },
-    };
-
-    const map = translations[namespace] ?? {};
-
-    const t = (key: string, params?: Record<string, string>) => {
-      const value = map[key] ?? key;
-      if (!params) return value;
-      return value.replace(/\{(\w+)\}/g, (_: string, k: string) => params[k] ?? `{${k}}`);
-    };
-
-    t.rich = (key: string, params?: Record<string, unknown>) => {
-      const template = map[key] ?? key;
-      const linkRenderer = typeof params?.link === "function" ? params.link : null;
-      const parts: ReactNode[] = [];
-      const linkTagRe = /<link>(.*?)<\/link>/g;
-      let lastIndex = 0;
-      let match: RegExpExecArray | null;
-      while ((match = linkTagRe.exec(template)) !== null) {
-        if (match.index > lastIndex) {
-          parts.push(template.slice(lastIndex, match.index));
-        }
-        const innerText = match[1];
-        const substituted = innerText.replace(
-          /\{(\w+)\}/g,
-          (_: string, k: string) => (params?.[k] as string) ?? `{${k}}`,
-        );
-        parts.push(
-          linkRenderer ? linkRenderer(substituted) : substituted,
-        );
-        lastIndex = match.index + match[0].length;
-      }
-      if (lastIndex < template.length) {
-        parts.push(
-          template.slice(lastIndex).replace(
-            /\{(\w+)\}/g,
-            (_: string, k: string) => (params?.[k] as string) ?? `{${k}}`,
-          ),
-        );
-      }
-      return parts;
-    };
-
-    return t;
-  },
-  useFormatter: () => ({
-    relativeTime: (_date: Date, _now: Date) => "2 minutes ago",
-  }),
-  useNow: () => new Date(),
-}));
 
 vi.mock("@/components/profile/follow-request-actions", () => ({
   approveFollowRequest: (...args: unknown[]) =>
@@ -155,7 +84,7 @@ function makeApprovedNotification(
 function renderReceived(
   overrides: Partial<FollowRequestReceivedNotification> = {},
 ) {
-  return render(
+  return renderWithMessages(
     <NotificationItem
       notification={makeReceivedNotification(overrides)}
       onMarkAsRead={mockOnMarkAsRead}
@@ -303,7 +232,7 @@ describe("FollowRequestReceivedNotification", () => {
     mockApproveFollowRequest.mockResolvedValue({ success: true });
     const parentClick = vi.fn();
 
-    render(
+    renderWithMessages(
       <div onClick={parentClick}>
         <NotificationItem
           notification={makeReceivedNotification()}
@@ -328,7 +257,7 @@ describe("FollowRequestReceivedNotification", () => {
 
 describe("FollowRequestApprovedNotification", () => {
   it("renders title and approver display name", () => {
-    render(
+    renderWithMessages(
       <NotificationItem
         notification={makeApprovedNotification()}
         onMarkAsRead={mockOnMarkAsRead}
@@ -340,7 +269,7 @@ describe("FollowRequestApprovedNotification", () => {
   });
 
   it("does not show Approve or Decline buttons", () => {
-    render(
+    renderWithMessages(
       <NotificationItem
         notification={makeApprovedNotification()}
         onMarkAsRead={mockOnMarkAsRead}
@@ -352,7 +281,7 @@ describe("FollowRequestApprovedNotification", () => {
   });
 
   it("links to the approver's profile", () => {
-    render(
+    renderWithMessages(
       <NotificationItem
         notification={makeApprovedNotification()}
         onMarkAsRead={mockOnMarkAsRead}

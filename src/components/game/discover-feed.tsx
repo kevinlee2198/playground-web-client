@@ -20,7 +20,7 @@ import type {
   GameFilterParams,
   GameSortParams,
 } from "@/lib/types/game";
-import { GameStatus, SportType } from "@/lib/constants";
+import type { GameStatus, SportType } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import {
@@ -31,15 +31,6 @@ import {
   useSyncExternalStore,
   useTransition,
 } from "react";
-
-const GAME_STATUS_LABEL_KEY = {
-  [GameStatus.SCHEDULED]: "upcoming",
-  [GameStatus.IN_PROGRESS]: "live",
-  [GameStatus.COMPLETE]: "completed",
-  [GameStatus.FINALIZED]: "completed",
-  [GameStatus.CANCELLED]: "cancelled",
-  [GameStatus.FORFEITED]: "forfeited",
-} as const satisfies Record<GameStatus, string>;
 
 interface DiscoverFeedProps {
   initialEdges: GameEdgeWithDistance[];
@@ -200,7 +191,7 @@ export function DiscoverFeed({
   function buildEmptyMessage(): string {
     const sportName = activeSportType ? tSports(activeSportType) : null;
     const statusLabel = activeGameStatus
-      ? t(`game.discover.${GAME_STATUS_LABEL_KEY[activeGameStatus]}`)
+      ? t(`game.status.${activeGameStatus}`)
       : null;
     const namedLocation = hasLocation ? locationName : null;
 

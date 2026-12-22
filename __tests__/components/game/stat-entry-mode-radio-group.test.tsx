@@ -1,27 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => {
-    const map: Record<string, string> = {
-      "label": "Who can enter stats?",
-      "open": "Open",
-      "openDescription": "Any game participant can enter stats for anyone",
-      "selfReport": "Self-report",
-      "selfReportDescription": "Users can only enter their own stats",
-      "managerOnly": "Manager only",
-      "managerOnlyDescription": "Only the game organizer can enter stats",
-    };
-    return map[key] ?? key;
-  },
-}));
-
 import { StatEntryModeRadioGroup } from "@/components/game/stat-entry-mode-radio-group";
 import { StatEntryMode } from "@/lib/constants";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 describe("StatEntryModeRadioGroup", () => {
   it("renders all options", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
@@ -34,7 +19,7 @@ describe("StatEntryModeRadioGroup", () => {
   });
 
   it("renders descriptions for all options", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
@@ -53,7 +38,7 @@ describe("StatEntryModeRadioGroup", () => {
   });
 
   it("renders the legend label", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
@@ -64,7 +49,7 @@ describe("StatEntryModeRadioGroup", () => {
   });
 
   it("names the radio group by its legend", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
@@ -78,7 +63,7 @@ describe("StatEntryModeRadioGroup", () => {
 
   it("calls onChange when an option is clicked", () => {
     const onChange = vi.fn();
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={onChange}
@@ -91,7 +76,7 @@ describe("StatEntryModeRadioGroup", () => {
   });
 
   it("marks the current value as checked", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.SELF_REPORT}
         onChange={vi.fn()}
@@ -105,7 +90,7 @@ describe("StatEntryModeRadioGroup", () => {
   });
 
   it("disables all radios when disabled prop is true", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
@@ -120,7 +105,7 @@ describe("StatEntryModeRadioGroup", () => {
   });
 
   it("names each radio by its title and describes it by its description", () => {
-    render(
+    renderWithMessages(
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}

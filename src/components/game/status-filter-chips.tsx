@@ -5,10 +5,10 @@ import { GameStatus } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 
 const STATUS_OPTIONS = [
-  { value: GameStatus.SCHEDULED, labelKey: "upcoming" },
-  { value: GameStatus.IN_PROGRESS, labelKey: "live" },
-  { value: GameStatus.COMPLETE, labelKey: "completed" },
-] as const satisfies { value: GameStatus; labelKey: string }[];
+  GameStatus.SCHEDULED,
+  GameStatus.IN_PROGRESS,
+  GameStatus.COMPLETE,
+] as const;
 
 interface StatusFilterChipsProps {
   selected: GameStatus | null;
@@ -21,26 +21,26 @@ export function StatusFilterChips({
   onSelect,
   disabled = false,
 }: StatusFilterChipsProps) {
-  const t = useTranslations("game.discover");
+  const t = useTranslations("game");
 
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={t("statusFilter")}>
-      {STATUS_OPTIONS.map(({ value, labelKey }) => (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("discover.statusFilter")}>
+      {STATUS_OPTIONS.map((status) => (
         <button
-          key={value}
+          key={status}
           type="button"
           disabled={disabled}
-          onClick={() => onSelect(selected === value ? null : value)}
+          onClick={() => onSelect(selected === status ? null : status)}
           className={cn(
             "inline-flex items-center rounded-full border px-3 py-1 text-sm font-medium transition-colors",
-            selected === value
+            selected === status
               ? "border-primary bg-primary text-primary-foreground"
               : "border-border bg-background text-muted-foreground hover:bg-muted/80",
             disabled && "opacity-50 cursor-not-allowed",
           )}
-          aria-pressed={selected === value}
+          aria-pressed={selected === status}
         >
-          {t(labelKey)}
+          {t(`status.${status}`)}
         </button>
       ))}
     </div>

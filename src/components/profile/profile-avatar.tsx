@@ -8,7 +8,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { Resource } from "@/lib/types/resource";
-import { profilePictureFailureReason, uploadRejectionCopyKey } from "@/lib/upload-errors";
+import { profilePictureFailureReason } from "@/lib/upload-errors";
 import { getAcceptAttribute, validateFile } from "@/lib/upload-validation";
 import { getInitials } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -117,9 +117,13 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
 
       const confirmResult = await confirmUpload(requestResult.resourceId);
       if (!confirmResult.success) {
-        const rejection = uploadRejectionCopyKey(confirmResult.rejectionReason);
+        const { rejectionReason } = confirmResult;
         toast.add({
-          title: rejection ? t(`errors.${rejection}`) : t("errors.saveFailed"),
+          title: t(
+            rejectionReason && t.has(`rejection.${rejectionReason}`)
+              ? `rejection.${rejectionReason}`
+              : "errors.saveFailed",
+          ),
           type: "error",
         });
         return;

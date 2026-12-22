@@ -7,7 +7,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import type { ChatRoomListNode } from "@/lib/types/chat";
-import { isUserChatMessage } from "@/lib/types/chat-guards";
+import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -69,12 +69,8 @@ export function ChatRoomListItem({
           lastMessagePreview = t("message.fileAttachment");
         }
       }
-    } else if (lastMessage.__typename === "MemberJoinedChatMessage") {
-      lastMessagePreview = t("systemMessage.memberJoined", {
-        name: lastMessage.member.displayName,
-      });
-    } else if (lastMessage.__typename === "MemberLeftChatMessage") {
-      lastMessagePreview = t("systemMessage.memberLeft", {
+    } else if (isSystemChatMessage(lastMessage)) {
+      lastMessagePreview = t(`systemMessage.${lastMessage.__typename}`, {
         name: lastMessage.member.displayName,
       });
     }

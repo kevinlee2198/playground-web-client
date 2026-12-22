@@ -11,6 +11,19 @@ import {
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 
+const scoredTeams = buildConnection([
+  mockParticipant({
+    id: "p1",
+    name: "Team A",
+    metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
+  }),
+  mockParticipant({
+    id: "p2",
+    name: "Team B",
+    metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
+  }),
+]);
+
 test.describe("Game Detail Page", () => {
   test("[CRITICAL] unauthenticated: redirects to / for non-public game", async ({
     unauthenticatedPage,
@@ -66,12 +79,37 @@ test.describe("Game Detail Page", () => {
     next,
   }) => {
     next.onFetch(
-      withMeGuard(() => mockGameDetailResponse({ gameStatus: "COMPLETE" })),
+      withMeGuard(() =>
+        mockGameDetailResponse({
+          gameStatus: "COMPLETE",
+          participants: scoredTeams,
+        }),
+      ),
     );
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
-      authenticatedPage.getByText(/add participants/i).first(),
+      authenticatedPage.getByText("Final", { exact: true }),
     ).toBeVisible();
+  });
+
+  test("authenticated: a status and visibility the app does not know show no message key", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(
+      withMeGuard(() =>
+        mockGameDetailResponse({
+          gameStatus: "POSTPONED",
+          visibility: "SECRET",
+          participants: scoredTeams,
+        }),
+      ),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    const main = authenticatedPage.getByRole("main");
+    await expect(main.getByText("Team A").first()).toBeVisible();
+    await expect(main).not.toContainText(/POSTPONED|SECRET/);
+    await expect(main.getByLabel(/POSTPONED/)).toHaveCount(0);
   });
 
   test("authenticated: completed game with finalized results shows badge", async ({

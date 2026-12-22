@@ -138,9 +138,11 @@
         "removeFailed": "Failed to remove profile picture",
         "fileTooLarge": "Image must be less than 5 MB",
         "invalidType": "Please select a JPEG, PNG, or WebP image",
-        "uploadRateLimited": "Too many uploads. Try again in {seconds}s.",
-        "notUploaded": "The photo didn't finish uploading. Try again.",
-        "contentMismatch": "This file isn't a valid JPEG, PNG, or WebP image."
+        "uploadRateLimited": "Too many uploads. Try again in {seconds}s."
+      },
+      "rejection": {
+        "NOT_UPLOADED": "The photo didn't finish uploading. Try again.",
+        "CONTENT_MISMATCH": "This file isn't a valid JPEG, PNG, or WebP image."
       }
     },
     "errors": {
@@ -210,23 +212,20 @@
       "pointsPerFinalSetPlaceholder": "Default: 15"
     },
     "status": {
-      "scheduled": "Scheduled",
-      "inProgress": "In Progress",
-      "complete": "Complete",
-      "final": "Final",
-      "finalized": "Finalized",
-      "cancelled": "Cancelled",
-      "forfeited": "Forfeited",
-      "upcoming": "Upcoming",
-      "live": "Live",
-      "ariaLabel": {
-        "live": "Game in progress",
-        "upcoming": "Game not yet started",
-        "final": "Game finished, final score",
-        "finalized": "Game results finalized",
-        "cancelled": "Game cancelled",
-        "forfeited": "Game forfeited"
-      }
+      "SCHEDULED": "Upcoming",
+      "IN_PROGRESS": "Live",
+      "COMPLETE": "Final",
+      "FINALIZED": "Finalized",
+      "CANCELLED": "Cancelled",
+      "FORFEITED": "Forfeited"
+    },
+    "statusAriaLabel": {
+      "SCHEDULED": "Game not yet started",
+      "IN_PROGRESS": "Game in progress",
+      "COMPLETE": "Game finished, final score",
+      "FINALIZED": "Game results finalized",
+      "CANCELLED": "Game cancelled",
+      "FORFEITED": "Game forfeited"
     },
     "manageEditors": "Manage Editors",
     "editors": {
@@ -243,8 +242,10 @@
       "removeConfirmTitle": "Remove Editor",
       "removeConfirmDescription": "Are you sure you want to remove {name} as an editor?",
       "cancel": "Cancel",
-      "owner": "Owner",
-      "editor": "Editor",
+      "role": {
+        "OWNER": "Owner",
+        "EDITOR": "Editor"
+      },
       "success": {
         "added": "Editor added successfully",
         "removed": "Editor removed successfully",
@@ -566,17 +567,22 @@
         "notPermitted": "You can't add media to this game.",
         "targetUnavailable": "Media can't be added to this game right now.",
         "targetNotFound": "This game is no longer available.",
-        "notUploaded": "{filename} didn't finish uploading. Try again.",
-        "contentMismatch": "{filename} isn't a valid image or video file.",
         "duplicateLink": "This link has already been added to this game.",
-        "invalidScheme": "Please use an https:// URL",
         "urlCannotBeAccessed": "This URL cannot be added. Please check the URL and try a different one.",
-        "urlTimeout": "The URL took too long to respond. Please try again.",
-        "urlUnreachable": "Could not reach this URL. Please check it and try again.",
-        "unsupportedFormat": "This URL format is not supported.",
         "rateLimited": "Too many links added recently. Try again in {seconds} seconds.",
         "gameNotFound": "Game not found.",
         "gameNotInProgress": "This game is no longer accepting media."
+      },
+      "rejection": {
+        "NOT_UPLOADED": "{filename} didn't finish uploading. Try again.",
+        "CONTENT_MISMATCH": "{filename} isn't a valid image or video file."
+      },
+      "urlErrors": {
+        "INVALID_SCHEME": "Please use an https:// URL",
+        "SSRF_BLOCKED": "This URL cannot be added. Please check the URL and try a different one.",
+        "TIMEOUT": "The URL took too long to respond. Please try again.",
+        "UNREACHABLE": "Could not reach this URL. Please check it and try again.",
+        "UNSUPPORTED_FORMAT": "This URL format is not supported."
       }
     },
     "filters": {
@@ -592,11 +598,15 @@
     },
     "sort": {
       "title": "Sort",
-      "startDate": "Start Date",
-      "gameStatus": "Status",
-      "distance": "Distance",
-      "ascending": "Oldest First",
-      "descending": "Newest First"
+      "field": {
+        "START_DATE": "Start Date",
+        "GAME_STATUS": "Status",
+        "DISTANCE": "Distance"
+      },
+      "direction": {
+        "ASC": "Oldest First",
+        "DESC": "Newest First"
+      }
     },
     "discover": {
       "title": "Discover",
@@ -618,11 +628,6 @@
       },
       "allSports": "All Sports",
       "statusFilter": "Game status filter",
-      "upcoming": "Upcoming",
-      "live": "Live",
-      "completed": "Completed",
-      "cancelled": "Cancelled",
-      "forfeited": "Forfeited",
       "noGamesNearWithSport": "No {sport} games near {location}",
       "noGamesNearYouWithSport": "No {sport} games near you",
       "noGamesEverywhereWithSport": "No {sport} games found",
@@ -712,21 +717,29 @@
     "loadingMore": "Loading more games…",
     "visibility": {
       "label": "Who can see this game?",
-      "public": "Public",
-      "publicDescription": "Anyone can find and join this game",
-      "protected": "Protected",
-      "protectedDescription": "Anyone can find this game, but joining requires an invitation",
-      "private": "Private",
-      "privateDescription": "Only invited users can find or join this game"
+      "name": {
+        "PUBLIC": "Public",
+        "PROTECTED": "Protected",
+        "PRIVATE": "Private"
+      },
+      "description": {
+        "PUBLIC": "Anyone can find and join this game",
+        "PROTECTED": "Anyone can find this game, but joining requires an invitation",
+        "PRIVATE": "Only invited users can find or join this game"
+      }
     },
     "statEntryMode": {
       "label": "Who can enter stats?",
-      "open": "Open",
-      "openDescription": "Any game participant can enter stats for anyone",
-      "selfReport": "Self-report",
-      "selfReportDescription": "Users can only enter their own stats",
-      "managerOnly": "Manager only",
-      "managerOnlyDescription": "Only the game organizer can enter stats"
+      "name": {
+        "OPEN": "Open",
+        "SELF_REPORT": "Self-report",
+        "MANAGER_ONLY": "Manager only"
+      },
+      "description": {
+        "OPEN": "Any game participant can enter stats for anyone",
+        "SELF_REPORT": "Users can only enter their own stats",
+        "MANAGER_ONLY": "Only the game organizer can enter stats"
+      }
     },
     "badges": {
       "invited": "Invited"
@@ -743,8 +756,10 @@
       "noResults": "No users found",
       "existingTitle": "Sent Invitations",
       "noExisting": "No invitations sent yet",
-      "pendingBadge": "Pending",
-      "acceptedBadge": "Accepted",
+      "status": {
+        "PENDING": "Pending",
+        "ACCEPTED": "Accepted"
+      },
       "pendingTitle": "You've been invited!",
       "invitedBy": "Invited by {name}",
       "accept": "Accept",
@@ -800,33 +815,23 @@
     "retry": "Retry"
   },
   "notificationTemplates": {
-    "newFollower": {
-      "title": "New Follower",
-      "body": "<link>{displayName}</link> started following you"
+    "title": {
+      "NewFollowerNotification": "New Follower",
+      "GameStartedNotification": "Game Started",
+      "AddedToGameNotification": "Added to a Game",
+      "GameInvitationReceivedNotification": "Game Invitation",
+      "FollowRequestReceivedNotification": "Follow Request",
+      "FollowRequestApprovedNotification": "Follow Request Approved"
     },
-    "gameStarted": {
-      "title": "Game Started",
-      "body": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}"
+    "body": {
+      "NewFollowerNotification": "<link>{displayName}</link> started following you",
+      "GameStartedNotification": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}",
+      "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
+      "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
+      "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
+      "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request"
     },
-    "addedToGame": {
-      "title": "Added to a Game",
-      "body": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}"
-    },
-    "gameInvitationReceived": {
-      "title": "Game Invitation",
-      "body": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}"
-    },
-    "followRequestReceived": {
-      "title": "Follow Request",
-      "body": "<link>{displayName}</link> requested to follow you"
-    },
-    "followRequestApproved": {
-      "title": "Follow Request Approved",
-      "body": "<link>{displayName}</link> approved your follow request"
-    },
-    "unknown": {
-      "body": "You have a new notification"
-    }
+    "unknown": "You have a new notification"
   },
 
   "chat": {
@@ -886,9 +891,11 @@
       "add": "Add Member",
       "remove": "Remove",
       "removeConfirm": "Are you sure you want to remove {name} from this chat?",
-      "owner": "Owner",
-      "admin": "Admin",
-      "member": "Member",
+      "role": {
+        "OWNER": "Owner",
+        "ADMIN": "Admin",
+        "MEMBER": "Member"
+      },
       "joined": "Joined {date}",
       "promoteToAdmin": "Promote to Admin",
       "demoteToMember": "Demote to Member",
@@ -919,14 +926,16 @@
         "uploadRateLimited": "Too many uploads. Try again in {seconds}s.",
         "notPermitted": "You can't send files here.",
         "targetUnavailable": "This conversation is read-only.",
-        "targetNotFound": "This conversation is no longer available.",
-        "notUploaded": "The file didn't finish uploading. Try again.",
-        "contentMismatch": "This file isn't a valid image or video."
+        "targetNotFound": "This conversation is no longer available."
+      },
+      "rejection": {
+        "NOT_UPLOADED": "The file didn't finish uploading. Try again.",
+        "CONTENT_MISMATCH": "This file isn't a valid image or video."
       }
     },
     "systemMessage": {
-      "memberJoined": "{name} joined the chat",
-      "memberLeft": "{name} left the chat"
+      "MemberJoinedChatMessage": "{name} joined the chat",
+      "MemberLeftChatMessage": "{name} left the chat"
     },
     "errors": {
       "loadMessages": "Failed to load messages",
@@ -998,19 +1007,11 @@
       "description": "Configure your game experience",
       "measurementUnit": "Measurement units",
       "measurementUnitOptions": {
-        "metric": "Metric (cm, kg)",
-        "imperial": "Imperial (ft, lbs)"
+        "METRIC": "Metric (cm, kg)",
+        "IMPERIAL": "Imperial (ft, lbs)"
       },
       "preferredSports": "Preferred sports",
-      "preferredSportsDescription": "Highlight these sports across the app",
-      "sports": {
-        "baseball": "Baseball",
-        "basketball": "Basketball",
-        "football": "Football",
-        "tennis": "Tennis",
-        "pickleball": "Pickleball",
-        "volleyball": "Volleyball"
-      }
+      "preferredSportsDescription": "Highlight these sports across the app"
     },
     "notifications": {
       "title": "Notifications",
@@ -1019,9 +1020,9 @@
       "enableDescription": "Receive push notifications for activity",
       "emailDigest": "Email digest",
       "emailDigestOptions": {
-        "daily": "Daily",
-        "weekly": "Weekly",
-        "never": "Never"
+        "DAILY": "Daily",
+        "WEEKLY": "Weekly",
+        "NEVER": "Never"
       }
     },
     "privacy": {
@@ -1030,8 +1031,8 @@
       "profileVisibility": "Profile visibility",
       "profileVisibilityDescription": "Control who can see your profile",
       "profileVisibilityOptions": {
-        "public": "Public",
-        "private": "Private"
+        "PUBLIC": "Public",
+        "PRIVATE": "Private"
       },
       "visibilityControls": "Visibility controls",
       "showOnlineStatus": "Show online status",

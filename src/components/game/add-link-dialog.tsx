@@ -21,7 +21,6 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import type {
   GameMediaNode,
   ResolveUrlPreview,
-  UrlResolutionErrorCode,
 } from "@/lib/types/game-media";
 import { useForm } from "@tanstack/react-form";
 import { Link as LinkIcon } from "lucide-react";
@@ -63,17 +62,6 @@ export function AddLinkDialog({
           error: t("addLinkDialog.invalidUrl"),
         }),
       }),
-    [t],
-  );
-
-  const URL_ERROR_MESSAGES = useMemo<Record<UrlResolutionErrorCode, string>>(
-    () => ({
-      INVALID_SCHEME: t("errors.invalidScheme"),
-      SSRF_BLOCKED: t("errors.urlCannotBeAccessed"),
-      TIMEOUT: t("errors.urlTimeout"),
-      UNREACHABLE: t("errors.urlUnreachable"),
-      UNSUPPORTED_FORMAT: t("errors.unsupportedFormat"),
-    }),
     [t],
   );
 
@@ -128,8 +116,12 @@ export function AddLinkDialog({
         } else if (result.errorType === "DuplicateMediaError") {
           setPreview(null);
           setErrorMessage(t("errors.duplicateLink"));
-        } else if (result.errorType === "UrlResolutionError" && result.errorCode) {
-          setErrorMessage(URL_ERROR_MESSAGES[result.errorCode] ?? result.message ?? null);
+        } else if (
+          result.errorType === "UrlResolutionError" &&
+          result.errorCode &&
+          t.has(`urlErrors.${result.errorCode}`)
+        ) {
+          setErrorMessage(t(`urlErrors.${result.errorCode}`));
         } else if (result.errorType === "GameNotFoundError") {
           setErrorMessage(t("errors.gameNotFound"));
         } else if (result.errorType === "GameNotInProgressError") {
@@ -157,8 +149,12 @@ export function AddLinkDialog({
         } else if (result.errorType === "DuplicateMediaError") {
           setPreview(null);
           toast.add({ title: t("errors.duplicateLink"), type: "error" });
-        } else if (result.errorType === "UrlResolutionError" && result.errorCode) {
-          toast.add({ title: URL_ERROR_MESSAGES[result.errorCode] ?? result.message ?? t("errors.urlCannotBeAccessed"), type: "error" });
+        } else if (
+          result.errorType === "UrlResolutionError" &&
+          result.errorCode &&
+          t.has(`urlErrors.${result.errorCode}`)
+        ) {
+          toast.add({ title: t(`urlErrors.${result.errorCode}`), type: "error" });
         } else if (result.errorType === "GameNotFoundError") {
           toast.add({ title: t("errors.gameNotFound"), type: "error" });
         } else if (result.errorType === "GameNotInProgressError") {

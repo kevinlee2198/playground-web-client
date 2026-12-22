@@ -18,35 +18,19 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-vi.mock("next-intl/server", () => ({
-  getTranslations: () => {
-    const t = (key: string) => {
-      const map: Record<string, string> = {
-        "game.status.live": "Live",
-        "game.status.upcoming": "Upcoming",
-        "game.status.final": "Final",
-        "game.detail.hero.scheduled": "Scheduled for",
-        "sportFormats.FIVE_ON_FIVE": "5v5",
-        "sportFormats.THREE_ON_THREE": "3v3",
-        "sportFormats.SINGLES": "Singles",
-        "sportFormats.DOUBLES": "Doubles",
-        "sportFormats.FLAG_FOOTBALL": "Flag Football",
-        "sportFormats.AMERICAN_FOOTBALL": "American Football",
-        "sports.BASKETBALL": "Basketball",
-        "sports.TENNIS": "Tennis",
-        "sports.FOOTBALL": "Football",
-        "profile.games.vs": "vs",
-        "leagues.team.unnamed": "Unnamed Team",
-      };
-      return map[key] ?? key;
-    };
-    return Promise.resolve(t);
-  },
-  getFormatter: () =>
-    Promise.resolve({
-      dateTime: (date: Date) => date.toISOString(),
-    }),
-}));
+vi.mock("next-intl/server", async () => {
+  const { createTranslator } = await import("next-intl");
+  const { getMessageFallback } = await import("@/i18n/message-fallback");
+  const { default: messages } = await import("../../../messages/en.json");
+  return {
+    getTranslations: () =>
+      Promise.resolve(createTranslator({ locale: "en", messages, getMessageFallback })),
+    getFormatter: () =>
+      Promise.resolve({
+        dateTime: (date: Date) => date.toISOString(),
+      }),
+  };
+});
 
 vi.mock("@/components/game/live/game-hero-content", () => ({
   GameHeroContent: ({
@@ -71,7 +55,7 @@ vi.mock("@/components/game/sport-badge", () => ({
 }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
-import { GameStatus, SportFormat, SportType } from "@/lib/constants";
+import { GameStatus, type GameVisibility, SportFormat, SportType } from "@/lib/constants";
 import type { GameDetail } from "@/lib/types/game";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
@@ -93,6 +77,25 @@ describe("GameDetailHero", () => {
 
     expect(screen.getByTestId("sport-badge")).toBeInTheDocument();
     expect(screen.getByText("5v5")).toBeInTheDocument();
+  });
+
+  it("shows no format badge for a format it does not know", async () => {
+    const { container } = await renderHero({
+      metadata: {
+        __typename: "BasketballGameMetadata",
+        basketballFormat: "SEVEN_ON_SEVEN" as never,
+        periods: 4,
+      },
+    });
+
+    expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
+  });
+
+  it("shows only the lock for a visibility it does not know", async () => {
+    const { container } = await renderHero({ visibility: "SECRET" as GameVisibility });
+
+    expect(container.querySelector(".lucide-lock")).toBeInTheDocument();
+    expect(screen.queryByText(/SECRET/)).not.toBeInTheDocument();
   });
 
   it("renders GameHeroContent for IN_PROGRESS game", async () => {

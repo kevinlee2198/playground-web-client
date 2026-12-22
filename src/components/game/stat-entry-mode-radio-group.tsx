@@ -11,12 +11,6 @@ interface StatEntryModeRadioGroupProps {
   disabled?: boolean;
 }
 
-const STAT_ENTRY_MODE_OPTIONS = [
-  { value: StatEntryMode.OPEN, labelKey: "open", descriptionKey: "openDescription" },
-  { value: StatEntryMode.SELF_REPORT, labelKey: "selfReport", descriptionKey: "selfReportDescription" },
-  { value: StatEntryMode.MANAGER_ONLY, labelKey: "managerOnly", descriptionKey: "managerOnlyDescription" },
-] as const;
-
 export function StatEntryModeRadioGroup(props: StatEntryModeRadioGroupProps) {
   const t = useTranslations("game.statEntryMode");
 
@@ -24,10 +18,10 @@ export function StatEntryModeRadioGroup(props: StatEntryModeRadioGroupProps) {
     <ChoiceCardRadioGroup
       {...props}
       legend={t("label")}
-      options={STAT_ENTRY_MODE_OPTIONS.map((option) => ({
-        value: option.value,
-        title: t(option.labelKey),
-        description: t(option.descriptionKey),
+      options={Object.values(StatEntryMode).map((mode) => ({
+        value: mode,
+        title: t(`name.${mode}`),
+        description: t(`description.${mode}`),
       }))}
     />
   );

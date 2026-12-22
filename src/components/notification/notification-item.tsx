@@ -42,8 +42,8 @@ function getKnownNotificationContent(
     case "NewFollowerNotification":
       if (!notification.follower) return null;
       return {
-        title: tNotif("newFollower.title"),
-        body: tNotif.rich("newFollower.body", {
+        title: tNotif("title.NewFollowerNotification"),
+        body: tNotif.rich("body.NewFollowerNotification", {
           displayName: notification.follower.displayName,
           link: renderLink,
         }),
@@ -52,8 +52,8 @@ function getKnownNotificationContent(
     case "GameStartedNotification": {
       const { game } = notification;
       return {
-        title: tNotif("gameStarted.title"),
-        body: tNotif.rich("gameStarted.body", {
+        title: tNotif("title.GameStartedNotification"),
+        body: tNotif.rich("body.GameStartedNotification", {
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
           link: renderLink,
@@ -64,8 +64,8 @@ function getKnownNotificationContent(
     case "AddedToGameNotification": {
       const { game, addedBy } = notification;
       return {
-        title: tNotif("addedToGame.title"),
-        body: tNotif.rich("addedToGame.body", {
+        title: tNotif("title.AddedToGameNotification"),
+        body: tNotif.rich("body.AddedToGameNotification", {
           hasAddedBy: addedBy ? "yes" : "no",
           displayName: addedBy?.displayName ?? "",
           hasGame: game ? "yes" : "no",
@@ -80,8 +80,8 @@ function getKnownNotificationContent(
       const { game, inviter } = notification;
       if (!inviter) return null;
       return {
-        title: tNotif("gameInvitationReceived.title"),
-        body: tNotif.rich("gameInvitationReceived.body", {
+        title: tNotif("title.GameInvitationReceivedNotification"),
+        body: tNotif.rich("body.GameInvitationReceivedNotification", {
           inviterName: inviter.displayName,
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
@@ -93,8 +93,8 @@ function getKnownNotificationContent(
     case "FollowRequestReceivedNotification":
       if (!notification.requester) return null;
       return {
-        title: tNotif("followRequestReceived.title"),
-        body: tNotif.rich("followRequestReceived.body", {
+        title: tNotif("title.FollowRequestReceivedNotification"),
+        body: tNotif.rich("body.FollowRequestReceivedNotification", {
           displayName: notification.requester.displayName,
           link: renderLink,
         }),
@@ -105,8 +105,8 @@ function getKnownNotificationContent(
     case "FollowRequestApprovedNotification":
       if (!notification.approver) return null;
       return {
-        title: tNotif("followRequestApproved.title"),
-        body: tNotif.rich("followRequestApproved.body", {
+        title: tNotif("title.FollowRequestApprovedNotification"),
+        body: tNotif.rich("body.FollowRequestApprovedNotification", {
           displayName: notification.approver.displayName,
           link: renderLink,
         }),
@@ -126,7 +126,7 @@ function getNotificationContent(
     : null;
 
   return (
-    knownContent ?? { title: null, body: tNotif("unknown.body"), href: null }
+    knownContent ?? { title: null, body: tNotif("unknown"), href: null }
   );
 }
 

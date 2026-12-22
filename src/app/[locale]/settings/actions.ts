@@ -1,7 +1,12 @@
 "use server";
 
 import { auth } from "@/lib/auth";
-import { SportType } from "@/lib/constants";
+import {
+  EmailDigestFrequency,
+  MeasurementUnit,
+  ProfileVisibility,
+  SportType,
+} from "@/lib/constants";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import {
   errorFragment,
@@ -18,10 +23,10 @@ import { cache } from "react";
 import { z } from "zod";
 
 const updatePreferencesSchema = z.object({
-  measurementUnit: z.enum(["METRIC", "IMPERIAL"]).optional(),
+  measurementUnit: z.enum(MeasurementUnit).optional(),
   notificationsEnabled: z.boolean().optional(),
-  emailDigestFrequency: z.enum(["DAILY", "WEEKLY", "NEVER"]).optional(),
-  profileVisibility: z.enum(["PUBLIC", "PRIVATE"]).optional(),
+  emailDigestFrequency: z.enum(EmailDigestFrequency).optional(),
+  profileVisibility: z.enum(ProfileVisibility).optional(),
   showOnlineStatus: z.boolean().optional(),
   showGameHistory: z.boolean().optional(),
   showStatistics: z.boolean().optional(),
@@ -40,10 +45,10 @@ const preferencesSelection = {
 } as const;
 
 export interface UserPreferences {
-  measurementUnit: string;
+  measurementUnit: MeasurementUnit;
   notificationsEnabled: boolean;
-  emailDigestFrequency: string;
-  profileVisibility: string;
+  emailDigestFrequency: EmailDigestFrequency;
+  profileVisibility: ProfileVisibility;
   showOnlineStatus: boolean;
   showGameHistory: boolean;
   showStatistics: boolean;
@@ -72,10 +77,10 @@ export const loadUserPreferences = cache(
 );
 
 export interface UpdatePreferencesInput {
-  measurementUnit?: string;
+  measurementUnit?: MeasurementUnit;
   notificationsEnabled?: boolean;
-  emailDigestFrequency?: string;
-  profileVisibility?: string;
+  emailDigestFrequency?: EmailDigestFrequency;
+  profileVisibility?: ProfileVisibility;
   showOnlineStatus?: boolean;
   showGameHistory?: boolean;
   showStatistics?: boolean;

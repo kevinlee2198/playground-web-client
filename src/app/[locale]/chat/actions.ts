@@ -11,13 +11,12 @@ import {
 } from "@/lib/graphql-fragments";
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
-import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
+import { CHAT_MESSAGE_MAX_LENGTH, type ChatRoomRole } from "@/lib/constants";
 import type {
   ChatMessageNode,
   ChatRoomDetailNode,
   ChatRoomListNode,
   ChatRoomMemberNode,
-  ChatRoomRole as ChatRoomRoleType,
 } from "@/lib/types/chat";
 import type { UploadRejectionReason } from "@/lib/upload-errors";
 import { z } from "zod";
@@ -576,7 +575,7 @@ export async function addMember(chatRoomId: string, userId: number): Promise<{
 export async function updateMemberRole(
   chatRoomId: string,
   userId: number,
-  role: ChatRoomRoleType,
+  role: ChatRoomRole,
 ): Promise<{ success: boolean; errorType?: string; message?: string }> {
   try {
     const response = await authMutate({

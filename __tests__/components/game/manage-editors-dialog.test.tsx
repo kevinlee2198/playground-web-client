@@ -1,11 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import messages from "../../../messages/en.json";
 import { GameRole } from "@/lib/constants";
 import type { Edge } from "@/lib/graphql-connection";
 import type { GameMember } from "@/lib/types/game";
 import type { UserSearchNode } from "@/lib/types/user";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { mockLoadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSearchUsers } =
   vi.hoisted(() => ({
@@ -39,7 +38,7 @@ function user(id: number, displayName: string): UserSearchNode {
   };
 }
 
-function member(id: string, u: UserSearchNode, role: "OWNER" | "EDITOR") {
+function member(id: string, u: UserSearchNode, role: `${GameRole}`) {
   const node = { id, role, user: { __typename: "User", ...u } } as unknown as GameMember;
   return { cursor: id, node };
 }
@@ -54,15 +53,11 @@ const hiddenEditor: Edge<GameMember> = {
 };
 
 function dialog(open: boolean) {
-  return (
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <ManageEditorsDialog gameId={7} open={open} onOpenChange={vi.fn()} />
-    </NextIntlClientProvider>
-  );
+  return <ManageEditorsDialog gameId={7} open={open} onOpenChange={vi.fn()} />;
 }
 
 async function openDialog() {
-  const view = render(dialog(true));
+  const view = renderWithMessages(dialog(true));
   await screen.findByText("Erin Editor");
   return view;
 }
@@ -91,17 +86,29 @@ afterEach(() => {
 
 describe("ManageEditorsDialog", () => {
   it("loads the game's members when it opens", async () => {
-    render(dialog(true));
+    renderWithMessages(dialog(true));
 
     expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
     expect(screen.getByText("Olivia Owner")).toBeInTheDocument();
     expect(mockLoadMembers).toHaveBeenCalledWith(7);
   });
 
+  it("shows no role badge for a role it does not know", async () => {
+    mockLoadMembers.mockResolvedValue({
+      members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "SCORER" as GameRole)],
+    });
+
+    await openDialog();
+
+    expect(screen.getByText("Owner")).toBeInTheDocument();
+    expect(screen.queryByText(/SCORER/)).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+  });
+
   it("says it is loading the editors, as text inside a status in the dialog, while the members first load", async () => {
     mockLoadMembers.mockReturnValue(new Promise(() => {}));
 
-    render(dialog(true));
+    renderWithMessages(dialog(true));
 
     const dialogElement = await screen.findByRole("dialog");
     expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading editors…");
@@ -242,7 +249,7 @@ describe("ManageEditorsDialog", () => {
     const first = Promise.withResolvers<unknown>();
     const second = Promise.withResolvers<unknown>();
     mockLoadMembers.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    const { rerender } = render(dialog(true));
+    const { rerender } = renderWithMessages(dialog(true));
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(1));
 
     rerender(dialog(false));
@@ -310,7 +317,7 @@ describe("ManageEditorsDialog", () => {
     });
 
     it("shows a hidden editor as Hidden player, without a username", async () => {
-      render(dialog(true));
+      renderWithMessages(dialog(true));
 
       await screen.findByText("Hidden player");
       expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
@@ -320,7 +327,7 @@ describe("ManageEditorsDialog", () => {
     });
 
     it("offers no transfer or remove control on a hidden editor", async () => {
-      render(dialog(true));
+      renderWithMessages(dialog(true));
 
       await screen.findByText("Hidden player");
       expect(screen.getAllByRole("button", { name: "Transfer Ownership" })).toHaveLength(1);
@@ -329,7 +336,7 @@ describe("ManageEditorsDialog", () => {
 
     it("transfers ownership to a visible editor by account id", async () => {
       mockTransfer.mockResolvedValue({ success: true });
-      render(dialog(true));
+      renderWithMessages(dialog(true));
 
       const [erinTransfer] = await screen.findAllByRole("button", { name: "Transfer Ownership" });
       fireEvent.click(erinTransfer);

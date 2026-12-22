@@ -19,7 +19,7 @@ import type { GameVisibility } from "@/lib/constants";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { GameMediaNode } from "@/lib/types/game-media";
-import { uploadFailureReason, uploadRejectionCopyKey } from "@/lib/upload-errors";
+import { uploadFailureReason } from "@/lib/upload-errors";
 import {
   getAcceptAttribute,
   getMaxSizeLabel,
@@ -151,9 +151,14 @@ export function GameMediaGallery({
 
         const confirmResult = await confirmGameMediaUpload(requestResult.resourceId);
         if (!confirmResult.success) {
-          const rejection = uploadRejectionCopyKey(confirmResult.rejectionReason);
+          const { rejectionReason } = confirmResult;
           toast.add({
-            title: t(`errors.${rejection ?? "saveFailed"}`, { filename: file.name }),
+            title: t(
+              rejectionReason && t.has(`rejection.${rejectionReason}`)
+                ? `rejection.${rejectionReason}`
+                : "errors.saveFailed",
+              { filename: file.name },
+            ),
             type: "error",
           });
           markUploadError(fileId, file);

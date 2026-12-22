@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { GameStatus, GameStatusNameKey, SportType } from "@/lib/constants";
+import { GameStatus, SportType } from "@/lib/constants";
 import type { GameFilterParams } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -130,7 +130,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
           }
           items={Object.values(GameStatus).map((status) => ({
             value: status,
-            label: t(`game.status.${GameStatusNameKey[status]}`),
+            label: t(`game.status.${status}`),
           }))}
         >
           <SelectTrigger>
@@ -139,7 +139,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
           <SelectContent>
             {Object.values(GameStatus).map((status) => (
               <SelectItem key={status} value={status}>
-                {t(`game.status.${GameStatusNameKey[status]}`)}
+                {t(`game.status.${status}`)}
               </SelectItem>
             ))}
           </SelectContent>

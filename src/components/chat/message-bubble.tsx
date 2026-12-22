@@ -20,7 +20,8 @@ import {
   MessageHeader,
 } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
-import type { ChatRoomRole, UserChatMessageNode } from "@/lib/types/chat";
+import type { ChatRoomRole } from "@/lib/constants";
+import type { UserChatMessageNode } from "@/lib/types/chat";
 import type { Resource } from "@/lib/types/resource";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
 import { cn, getInitials } from "@/lib/utils";

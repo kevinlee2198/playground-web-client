@@ -35,6 +35,11 @@ export function GameListSort({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const sortOptions = Object.values(GameSortField).map((field) => ({
+    value: field,
+    label: t(`game.sort.field.${field}`),
+  }));
+
   const updateParam = (key: string, value: string | null) => {
     const params = new URLSearchParams(searchParams.toString());
     if (value === null) {
@@ -96,27 +101,19 @@ export function GameListSort({
           <Select
             value={currentSort.field}
             onValueChange={(value) => updateParam("sortField", value)}
-            items={[
-              { value: GameSortField.START_DATE, label: t("game.sort.startDate") },
-              { value: GameSortField.GAME_STATUS, label: t("game.sort.gameStatus") },
-              { value: GameSortField.DISTANCE, label: t("game.sort.distance") },
-            ]}
+            items={sortOptions}
           >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={GameSortField.START_DATE}>
-                {t("game.sort.startDate")}
-              </SelectItem>
-              <SelectItem value={GameSortField.GAME_STATUS}>
-                {t("game.sort.gameStatus")}
-              </SelectItem>
-              {hasLocation && (
-                <SelectItem value={GameSortField.DISTANCE}>
-                  {t("game.sort.distance")}
-                </SelectItem>
-              )}
+              {sortOptions
+                .filter(({ value }) => hasLocation || value !== GameSortField.DISTANCE)
+                .map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </div>
@@ -132,11 +129,7 @@ export function GameListSort({
                 : SortDirection.ASC,
             )
           }
-          title={
-            currentSort.direction === SortDirection.ASC
-              ? t("game.sort.ascending")
-              : t("game.sort.descending")
-          }
+          title={t(`game.sort.direction.${currentSort.direction}`)}
         >
           {currentSort.direction === "ASC" ? (
             <ArrowUp className="h-4 w-4" />

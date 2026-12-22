@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import {
   GameStatus,
-  GameStatusAriaLabelKey,
   GameStatusBadgeVariant,
-  GameStatusLabelKey,
 } from "@/lib/constants";
 import type { GameDetail } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
@@ -28,16 +26,18 @@ export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
   const isLive = liveGame.gameStatus === GameStatus.IN_PROGRESS;
   const badgeVariant = GameStatusBadgeVariant[liveGame.gameStatus];
 
-  const statusPill = (
+  const statusPill = t.has(`game.status.${liveGame.gameStatus}`) ? (
     <Badge
       variant={badgeVariant}
-      aria-label={t(GameStatusAriaLabelKey[liveGame.gameStatus])}
+      aria-label={
+        t(`game.statusAriaLabel.${liveGame.gameStatus}`) || undefined
+      }
       className={cn("text-xs", isLive && "bg-live text-live-foreground gap-1.5")}
     >
       {isLive ? <BreathingDot className="size-1.5" /> : null}
-      {t(GameStatusLabelKey[liveGame.gameStatus])}
+      {t(`game.status.${liveGame.gameStatus}`)}
     </Badge>
-  );
+  ) : null;
 
   if (liveGame.gameStatus === GameStatus.SCHEDULED) {
     return (

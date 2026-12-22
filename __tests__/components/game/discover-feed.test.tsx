@@ -1,10 +1,10 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
-import { GameSortField, SortDirection } from "@/lib/constants";
-import type { GameEdgeWithDistance } from "@/lib/types/game";
+import { GameSortField, GameStatus, SortDirection } from "@/lib/constants";
+import type { GameEdgeWithDistance, GameFilterParams } from "@/lib/types/game";
 
 const { mockLoadMoreGames } = vi.hoisted(() => ({ mockLoadMoreGames: vi.fn() }));
 
@@ -38,13 +38,13 @@ const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };
 
 const edge = { cursor: "c-1", node: { id: "g-1" } } as unknown as GameEdgeWithDistance;
 
-function renderFeed() {
+function renderFeed(initialEdges = [edge], initialFilters: GameFilterParams = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <DiscoverFeed
-        initialEdges={[edge]}
+        initialEdges={initialEdges}
         initialPageInfo={pageInfo}
-        initialFilters={{}}
+        initialFilters={initialFilters}
         initialSort={sort}
         locationName={null}
         hasLocation={false}
@@ -79,5 +79,25 @@ describe("DiscoverFeed", () => {
     );
 
     await waitFor(() => expect(status).toBeEmptyDOMElement());
+  });
+
+  it.each([
+    [GameStatus.COMPLETE, "No Final games found"],
+    [GameStatus.FINALIZED, "No Finalized games found"],
+  ])("names the %s status in the empty message", (gameStatus, message) => {
+    stubIntersectionObserver();
+    renderFeed([], { gameStatus });
+
+    expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  it("offers the statuses to filter by under the names the game cards use", () => {
+    stubIntersectionObserver();
+    renderFeed();
+
+    const filter = screen.getByRole("group", { name: "Game status filter" });
+    expect(
+      within(filter).getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Upcoming", "Live", "Final"]);
   });
 });

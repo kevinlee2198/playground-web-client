@@ -366,8 +366,8 @@ function InviteUsersPanel({
                             variant={isAccepted ? "default" : "secondary"}
                           >
                             {isAccepted
-                              ? t("acceptedBadge")
-                              : t("pendingBadge")}
+                              ? t("status.ACCEPTED")
+                              : t("status.PENDING")}
                           </Badge>
                         </div>
                         {invitee.__typename === "User" ? (

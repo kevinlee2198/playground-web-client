@@ -42,11 +42,3 @@ export function profilePictureFailureReason(
 }
 
 export type UploadRejectionReason = "NOT_UPLOADED" | "CONTENT_MISMATCH";
-
-export function uploadRejectionCopyKey(
-  reason: UploadRejectionReason | null | undefined,
-): "notUploaded" | "contentMismatch" | null {
-  if (reason === "NOT_UPLOADED") return "notUploaded";
-  if (reason === "CONTENT_MISMATCH") return "contentMismatch";
-  return null;
-}

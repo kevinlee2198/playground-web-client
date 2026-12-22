@@ -40,7 +40,7 @@ test.describe("Unauthenticated Home Page", () => {
       unauthenticatedPage.getByRole("button", { name: "Live" }),
     ).toBeVisible();
     await expect(
-      unauthenticatedPage.getByRole("button", { name: "Completed" }),
+      unauthenticatedPage.getByRole("button", { name: "Final" }),
     ).toBeVisible();
   });
 

@@ -1,3 +1,4 @@
+import type { ChatRoomRole } from "@/lib/constants";
 import type { Resource } from "@/lib/types/resource";
 
 export interface ChatUser {
@@ -143,5 +144,3 @@ export interface MutualFollowUser {
     thumbnailUrl: string | null;
   } | null;
 }
-
-export type ChatRoomRole = "OWNER" | "ADMIN" | "MEMBER";

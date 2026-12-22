@@ -6,6 +6,7 @@ import { ScrollDirectionProvider } from "@/components/playground/scroll-directio
 import { SkipNavLink } from "@/components/playground/skip-nav-link";
 import { TabBar } from "@/components/playground/tab-bar";
 import { Toaster } from "@/components/ui/toast";
+import { MessageFallbackProvider } from "@/i18n/message-fallback-provider";
 import { routing } from "@/i18n/routing";
 import { auth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -72,19 +73,21 @@ export default async function RootLayout({
         )}
       >
         <NextIntlClientProvider>
-          <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-            <ScrollDirectionProvider>
-              <SkipNavLink />
-              <Navbar />
-              <TabBar signedInOnServer={!!session?.user} />
-              <main id="main-content" className="flex-1">
-                {children}
-              </main>
-              <Footer />
-              <NewGameFab />
-              <Toaster />
-            </ScrollDirectionProvider>
-          </ThemeProvider>
+          <MessageFallbackProvider>
+            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+              <ScrollDirectionProvider>
+                <SkipNavLink />
+                <Navbar />
+                <TabBar signedInOnServer={!!session?.user} />
+                <main id="main-content" className="flex-1">
+                  {children}
+                </main>
+                <Footer />
+                <NewGameFab />
+                <Toaster />
+              </ScrollDirectionProvider>
+            </ThemeProvider>
+          </MessageFallbackProvider>
         </NextIntlClientProvider>
       </body>
     </html>

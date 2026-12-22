@@ -1,12 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { mockT } = vi.hoisted(() => ({
-  mockT: vi.fn((key: string, _values?: Record<string, unknown>) => key),
-}));
-vi.mock("next-intl", () => ({
-  useTranslations: () => mockT,
-}));
 vi.mock("@/app/[locale]/upload/actions", () => ({
   confirmUpload: vi.fn(),
   deleteResource: vi.fn(),
@@ -24,6 +19,7 @@ import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { toast } from "@/components/ui/toast";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { ImageResource } from "@/lib/types/resource";
+import type { UploadRejectionReason } from "@/lib/upload-errors";
 
 function image(id: string): ImageResource {
   return {
@@ -46,7 +42,7 @@ const uploadHeaders = [
 ];
 
 function renderAvatar() {
-  const { container } = render(
+  const { container } = renderWithMessages(
     <ProfileAvatar
       user={{
         id: 1,
@@ -63,7 +59,7 @@ function renderAvatar() {
 async function selectAndConfirmUpload(input: HTMLInputElement) {
   const file = new File(["data"], "new.png", { type: "image/png" });
   fireEvent.change(input, { target: { files: [file] } });
-  fireEvent.click(await screen.findByRole("button", { name: "preview.confirm" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Upload" }));
   return file;
 }
 
@@ -88,20 +84,20 @@ describe("ProfileAvatar", () => {
     await selectAndConfirmUpload(renderAvatar());
 
     await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "success", type: "success" }),
+      expect(toast.add).toHaveBeenCalledWith({ title: "Profile picture updated", type: "success" }),
     );
     expect(confirmUpload).toHaveBeenCalledWith("new");
     expect(deleteResource).not.toHaveBeenCalled();
     await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "preview.confirm" })).toBeNull(),
+      expect(screen.queryByRole("button", { name: "Upload" })).toBeNull(),
     );
-    expect(screen.getByRole("button", { name: "remove" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Remove photo" })).toBeDefined();
   });
 
   it("removes the newly uploaded picture, not the stale one", async () => {
     await selectAndConfirmUpload(renderAvatar());
-    fireEvent.click(await screen.findByRole("button", { name: "remove" }));
-    fireEvent.click(await screen.findByRole("button", { name: "confirm" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove photo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(deleteResource).toHaveBeenCalledWith("new"));
     expect(deleteResource).not.toHaveBeenCalledWith("old");
@@ -118,7 +114,7 @@ describe("ProfileAvatar", () => {
     );
   });
 
-  it("shows the contentMismatch copy when confirm rejects the content", async () => {
+  it("shows the content-mismatch copy when confirm rejects the content", async () => {
     vi.mocked(confirmUpload).mockResolvedValue({
       success: false,
       errorType: "UploadRejectedError",
@@ -129,18 +125,35 @@ describe("ProfileAvatar", () => {
 
     await waitFor(() =>
       expect(toast.add).toHaveBeenCalledWith({
-        title: "errors.contentMismatch",
+        title: "This file isn't a valid JPEG, PNG, or WebP image.",
         type: "error",
       }),
     );
     expect(deleteResource).not.toHaveBeenCalled();
   });
 
+  it("shows the general failure for a rejection reason it does not know", async () => {
+    vi.mocked(toast.add).mockClear();
+    vi.mocked(confirmUpload).mockResolvedValue({
+      success: false,
+      errorType: "UploadRejectedError",
+      message: "rejected",
+      rejectionReason: "VIRUS_FOUND" as UploadRejectionReason,
+    });
+    await selectAndConfirmUpload(renderAvatar());
+
+    await waitFor(() => expect(toast.add).toHaveBeenCalled());
+    expect(toast.add).toHaveBeenLastCalledWith({
+      title: "Failed to save profile picture",
+      type: "error",
+    });
+  });
+
   it("still deletes the picture on Remove", async () => {
     renderAvatar();
 
-    fireEvent.click(screen.getByRole("button", { name: "remove" }));
-    fireEvent.click(await screen.findByRole("button", { name: "confirm" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(deleteResource).toHaveBeenCalledWith("old"));
     expect(deleteResource).toHaveBeenCalledTimes(1);

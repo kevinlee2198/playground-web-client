@@ -8,6 +8,7 @@ import {
   TypographyH3,
   TypographySmall,
 } from "@/components/ui/typography";
+import { ProfileVisibility } from "@/lib/constants";
 import { updatePreferences, type UpdatePreferencesInput } from "../actions";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -16,7 +17,7 @@ import { toast } from "@/components/ui/toast";
 import { setServerFieldError } from "@/lib/form-server-errors";
 
 interface PrivacySettingsFormProps {
-  profileVisibility: string;
+  profileVisibility: ProfileVisibility;
   showOnlineStatus: boolean;
   showGameHistory: boolean;
   showStatistics: boolean;
@@ -34,10 +35,10 @@ export function PrivacySettingsForm({
   const [isHistoryPending, startHistoryTransition] = useTransition();
   const [isStatsPending, startStatsTransition] = useTransition();
 
-  const visibilityOptions = [
-    { value: "PUBLIC", label: t("privacy.profileVisibilityOptions.public") },
-    { value: "PRIVATE", label: t("privacy.profileVisibilityOptions.private") },
-  ];
+  const visibilityOptions = Object.values(ProfileVisibility).map((value) => ({
+    value,
+    label: t(`privacy.profileVisibilityOptions.${value}`),
+  }));
 
   const form = useForm({
     canSubmitWhenInvalid: true,

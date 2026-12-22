@@ -11,19 +11,19 @@ import {
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
+import type { ChatRoomRole } from "@/lib/constants";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type {
   ChatMessageNode,
   ChatRoomDetailNode,
   ChatRoomMemberNode,
-  ChatRoomRole,
   ChatUser,
   UserChatMessageNode,
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
-import { uploadFailureReason, uploadRejectionCopyKey } from "@/lib/upload-errors";
+import { uploadFailureReason } from "@/lib/upload-errors";
 import { getMaxSizeLabel } from "@/lib/upload-validation";
 import { useTranslations } from "next-intl";
 import {
@@ -370,9 +370,9 @@ export function ConversationView({
       replyToId,
     );
     if (!sendResult.success || !sendResult.chatMessage) {
-      const rejection = uploadRejectionCopyKey(sendResult.rejectionReason);
-      if (rejection) {
-        toast.add({ title: t(`media.errors.${rejection}`), type: "error" });
+      const { rejectionReason } = sendResult;
+      if (rejectionReason && t.has(`media.rejection.${rejectionReason}`)) {
+        toast.add({ title: t(`media.rejection.${rejectionReason}`), type: "error" });
       } else {
         handleSendError(sendResult, { text: caption });
       }

@@ -1,12 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { mockT } = vi.hoisted(() => ({
-  mockT: vi.fn((key: string, _values?: Record<string, unknown>) => key),
-}));
-vi.mock("next-intl", () => ({
-  useTranslations: () => mockT,
-}));
 vi.mock("@/app/[locale]/game/actions", () => ({ loadGameMedia: vi.fn() }));
 vi.mock("@/app/[locale]/game/media-actions", () => ({ deleteGameMedia: vi.fn() }));
 vi.mock("@/app/[locale]/upload/actions", () => ({
@@ -38,6 +33,7 @@ import { toast } from "@/components/ui/toast";
 import { GameMediaGallery } from "@/components/game/game-media-gallery";
 import { GameVisibility } from "@/lib/constants";
 import type { ImageMediaNode } from "@/lib/types/game-media";
+import type { UploadRejectionReason } from "@/lib/upload-errors";
 
 function edge(id: string, addedById: number) {
   const node: ImageMediaNode = {
@@ -55,7 +51,7 @@ function edge(id: string, addedById: number) {
 }
 
 function renderGallery(canModerateMedia: boolean, canContribute = false) {
-  render(
+  renderWithMessages(
     <GameMediaGallery
       gameId={1}
       media={[edge("own", 7), edge("other", 8)]}
@@ -139,11 +135,7 @@ describe("GameMediaGallery request-time upload errors", () => {
     vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({ ...failure, code: "FILE_TOO_LARGE" });
     uploadPhoto();
     await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "errors.fileTooLarge", type: "error" }),
-    );
-    expect(mockT).toHaveBeenCalledWith(
-      "errors.fileTooLarge",
-      expect.objectContaining({ limit: "10 MB" }),
+      expect(toast.add).toHaveBeenCalledWith({ title: "File must be less than 10 MB", type: "error" }),
     );
   });
 
@@ -156,7 +148,7 @@ describe("GameMediaGallery request-time upload errors", () => {
     uploadPhoto();
     await waitFor(() =>
       expect(toast.add).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "errors.uploadRateLimited" }),
+        expect.objectContaining({ title: "Too many uploads. Wait a minute, then add the remaining files." }),
       ),
     );
   });
@@ -202,29 +194,42 @@ describe("GameMediaGallery confirm-time rejection", () => {
   };
 
   beforeEach(() => {
+    vi.mocked(toast.add).mockClear();
     vi.mocked(requestGameMediaUpload).mockResolvedValueOnce(uploadReady);
     vi.mocked(uploadToS3).mockResolvedValueOnce({ success: true });
   });
 
-  it("shows the contentMismatch copy when confirm is rejected", async () => {
+  it("shows the content-mismatch copy when confirm is rejected", async () => {
     vi.mocked(confirmGameMediaUpload).mockResolvedValueOnce({
       ...confirmFailure,
       rejectionReason: "CONTENT_MISMATCH",
     });
     uploadPhoto();
     await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "errors.contentMismatch", type: "error" }),
+      expect(toast.add).toHaveBeenCalledWith({
+        title: "photo.jpg isn't a valid image or video file.",
+        type: "error",
+      }),
     );
-    expect(mockT).toHaveBeenCalledWith("errors.contentMismatch", { filename: "photo.jpg" });
-    expect(await screen.findByRole("button", { name: "dismissUpload" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Dismiss photo.jpg" })).toBeDefined();
+  });
+
+  it("shows the general failure for a rejection reason it does not know", async () => {
+    vi.mocked(confirmGameMediaUpload).mockResolvedValueOnce({
+      ...confirmFailure,
+      rejectionReason: "VIRUS_FOUND" as UploadRejectionReason,
+    });
+    uploadPhoto();
+    await waitFor(() => expect(toast.add).toHaveBeenCalled());
+    expect(toast.add).toHaveBeenLastCalledWith({ title: "Failed to save photo.jpg", type: "error" });
   });
 
   it("keeps saveFailed for other confirm failures", async () => {
     vi.mocked(confirmGameMediaUpload).mockResolvedValueOnce(confirmFailure);
     uploadPhoto();
     await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "errors.saveFailed", type: "error" }),
+      expect(toast.add).toHaveBeenCalledWith({ title: "Failed to save photo.jpg", type: "error" }),
     );
-    expect(await screen.findByRole("button", { name: "dismissUpload" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Dismiss photo.jpg" })).toBeDefined();
   });
 });
