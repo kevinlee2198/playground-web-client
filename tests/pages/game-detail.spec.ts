@@ -19,11 +19,17 @@ import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   mockGameViewerCan,
   mockIndividual,
+  mockLoggedGame,
   mockTeam,
   mockUserRef,
   type MockGame,
 } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
+
+const longNamed = mockUserRef(
+  "user-long",
+  "Bartholomew Maximilian Featherstonehaugh-Cholmondeley-Marjoribanks",
+);
 
 const scoredTeams = buildConnection([
   mockTeam({
@@ -233,6 +239,46 @@ test.describe("Game Detail Page", () => {
       await expect(team).toHaveAttribute("aria-expanded", "false");
       await team.click();
       await expect(stats.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
+    });
+  }
+
+  for (const { what, game } of [
+    {
+      what: "a team",
+      game: {
+        participants: buildConnection([mockTeam({ name: "Home", roster: [longNamed] })]),
+      },
+    },
+    {
+      what: "a singles game",
+      game: mockLoggedGame({
+        id: "game-1",
+        participants: buildConnection([
+          mockIndividual({ id: "side-1", participant: longNamed }),
+          mockIndividual({ id: "side-2", participant: mockUserRef("user-bob", "Bob") }),
+        ]),
+      }),
+    },
+  ]) {
+    test(`authenticated: a very long player name in ${what} does not widen a narrow page`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      answerGamePage(next, game);
+      await page.goto("/en/game/game-1");
+
+      const player = page.getByRole("main").getByRole("link", { name: longNamed.displayName });
+      await expect(player).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThan(1);
+      const isShortened = await player.evaluate((link) => {
+        const clipped = link.closest(".truncate")!;
+        return clipped.scrollWidth > clipped.clientWidth;
+      });
+      expect(isShortened).toBe(true);
     });
   }
 

@@ -88,7 +88,7 @@ export function GameParticipants({
       {isTeamBased && hasParticipants && (
         <div
           className={cn(
-            "grid gap-4",
+            "grid grid-cols-1 gap-4",
             teamCount >= 2 && "md:grid-cols-2",
           )}
         >

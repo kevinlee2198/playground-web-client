@@ -130,7 +130,7 @@ export function IndividualParticipantList({
         <div
           className={cn(
             listedParticipants.length === 2
-              ? "grid md:grid-cols-2 gap-4"
+              ? "grid grid-cols-1 md:grid-cols-2 gap-4"
               : "flex flex-col gap-4",
           )}
         >
