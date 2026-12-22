@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { RollingNumber } from "@/components/game/rolling-number";
+import { emulateReducedMotion } from "../../helpers/reduced-motion";
 
 interface StartedAnimation {
   element: Element;
@@ -33,15 +34,6 @@ function stubAnimate(): void {
     });
     return animation;
   };
-}
-
-function emulateReducedMotion(reduce: boolean): void {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: reduce && query === "(prefers-reduced-motion: reduce)",
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
 }
 
 async function finishAll(): Promise<void> {
