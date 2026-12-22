@@ -230,13 +230,15 @@ describe("RollingNumber", () => {
   });
 
   it("heads for the newest value from the last true one when the number changes mid-roll", async () => {
-    const { rerender } = render(<RollingNumber value={9} text="9" rollKey={0} />);
+    const { container, rerender } = render(<RollingNumber value={9} text="9" rollKey={0} />);
     rerender(<RollingNumber value={10} text="10" rollKey={1} />);
     const firstRoll = [...started];
 
     rerender(<RollingNumber value={11} text="11" rollKey={2} />);
 
     for (const animation of firstRoll) expect(animation.cancel).toHaveBeenCalled();
+    await act(async () => {});
+    expect(container.querySelector("[aria-hidden='true']")).not.toBeNull();
     const secondRoll = started.slice(firstRoll.length);
     expect(secondRoll.map((animation) => animation.element.textContent)).toEqual(["1", "0"]);
     expect(secondRoll.map((animation) => animation.element.getAttribute("data-roll"))).toEqual([
