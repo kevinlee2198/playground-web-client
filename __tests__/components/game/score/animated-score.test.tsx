@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AnimatedScore } from "@/components/game/score/animated-score";
+import { emulateReducedMotion } from "../../../helpers/reduced-motion";
 
 const animate = vi.fn(function (this: Element): Animation {
   const fake: Partial<Animation> = {
@@ -10,15 +11,6 @@ const animate = vi.fn(function (this: Element): Animation {
   };
   return fake as Animation;
 });
-
-function emulateReducedMotion(reduce: boolean): void {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: reduce && query === "(prefers-reduced-motion: reduce)",
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
 
 function pulseBlock(): HTMLElement | null {
   return document.querySelector(".animate-score-bg-pulse");
