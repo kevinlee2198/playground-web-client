@@ -1,11 +1,17 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
+import { UpdateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
+import {
+  AddUserToTeamInstanceDocument,
+  UpdateGameParticipantsDocument,
+} from "@/app/[locale]/game/game-participants.generated";
 import type {
   GameStatus,
   GameVisibility,
   SportType,
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
+import type { UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerPublicHome } from "../fixtures/game-list-answers";
 import {
@@ -13,7 +19,7 @@ import {
   answerMissingGamePage,
   answerVisitedGamePage,
 } from "../fixtures/game-answers";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { mockLivestreamMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
@@ -25,6 +31,7 @@ import {
   type MockGame,
 } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 
 const longNamed = mockUserRef(
   "user-long",
@@ -450,16 +457,20 @@ test.describe("Game Detail Page", () => {
       const release = Promise.withResolvers<void>();
       answerGamePage(next, { viewerGameRole: "OWNER", statEntryMode: "OPEN" });
       next.onFetch(
-        answerGraphQL(async ({ field }) => {
-          if (field !== "updateGame") return undefined;
-          await release.promise;
-          return { data: null, errors: [{ message: "held" }] };
-        }),
+        answer(UpdateGameDocument, () => ({
+          data: {
+            updateGame: { __typename: "GameReadOnlyError" as const, message: "This game is closed" },
+          },
+        })),
       );
       await authenticatedPage.goto("/en/game/game-1");
       await authenticatedPage.getByRole("button", { name: /more options/i }).click();
       await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
       const dialog = authenticatedPage.getByRole("dialog");
+      next.onFetch(async () => {
+        await release.promise;
+        return undefined;
+      });
       await dialog.getByRole("button", { name: "Save" }).click();
 
       const radio = authenticatedPage.getByRole("radio", { name: "Self-report" });
@@ -472,6 +483,7 @@ test.describe("Game Detail Page", () => {
         .toHaveCSS("opacity", "0.5");
       await expect.soft(card).toHaveCSS("cursor", "not-allowed");
       release.resolve();
+      await expect(dialog.getByText("This game is closed").first()).toBeVisible();
     });
   });
 
@@ -558,7 +570,7 @@ test.describe("Game Detail Page", () => {
     ).toHaveText("23");
   });
 
-  test("authenticated: PUBLIC team game non-manager sees no Add Team", async ({
+  test("authenticated: a non-manager can join a team of a PUBLIC game but sees no Add Team", async ({
     authenticatedPage,
     next,
   }) => {
@@ -566,14 +578,33 @@ test.describe("Game Detail Page", () => {
       visibility: "PUBLIC",
       viewerGameRole: null,
       viewerCan: mockGameViewerCan({ join: true, addParticipants: false }),
+      participants: buildConnection([mockTeam({ id: "team-a" })]),
     });
+    next.onFetch(
+      answer(AddUserToTeamInstanceDocument, ({ input }) => {
+        expect(input).toEqual({
+          teamInstanceId: "team-a",
+          userId: TEST_BACKEND_USER_ID,
+        });
+        return {
+          data: {
+            addUserToTeamInstance: {
+              __typename: "AddUserToTeamInstanceResponse" as const,
+              teamInstance: { id: "team-a" },
+            },
+          },
+        };
+      }),
+    );
     await authenticatedPage.goto("/en/game/game-1");
-    await expect(
-      authenticatedPage.getByRole("heading", { name: "Participants" }),
-    ).toBeVisible();
+    const joinButton = authenticatedPage.getByRole("button", { name: "Join Team" }).first();
+    await expect(joinButton).toBeVisible();
     await expect(
       authenticatedPage.getByRole("button", { name: /add team/i }),
     ).toHaveCount(0);
+
+    await joinButton.click();
+    await expect(authenticatedPage.getByText("Participant added").first()).toBeVisible();
   });
 
   test("authenticated: singles side with no participant shows as a former player", async ({
@@ -646,7 +677,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    let captured = "";
+    let sent: UpdateGameParticipantsInput | undefined;
     answerGamePage(next, {
       sportType: "TENNIS",
       gameStatus: "COMPLETE",
@@ -684,13 +715,12 @@ test.describe("Game Detail Page", () => {
       ]),
     });
     next.onFetch(
-      answerGraphQL(({ field, query }) => {
-        if (field !== "updateGameParticipants") return undefined;
-        captured = query;
+      answer(UpdateGameParticipantsDocument, ({ input }) => {
+        sent = input;
         return {
           data: {
             updateGameParticipants: {
-              __typename: "UpdateGameParticipantsResponse",
+              __typename: "UpdateGameParticipantsResponse" as const,
               participants: [],
             },
           },
@@ -702,7 +732,21 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.getByRole("button", { name: "Edit Score" }).click();
     await authenticatedPage.getByRole("button", { name: "Save Score" }).click();
 
-    await expect.poll(() => captured).toContain("updateGameParticipants");
+    await expect(authenticatedPage.getByText("Score updated").first()).toBeVisible();
+    expect(sent).toEqual({
+      individuals: {
+        individuals: [
+          {
+            id: "p1",
+            metadata: { tennis: { setsWon: 2, sets: [{ gamesWon: 6 }, { gamesWon: 6 }] } },
+          },
+          {
+            id: "p2",
+            metadata: { tennis: { setsWon: 0, sets: [{ gamesWon: 3 }, { gamesWon: 4 }] } },
+          },
+        ],
+      },
+    });
     await expect(
       authenticatedPage.getByText(/Cannot exceed 0 sets/),
     ).toHaveCount(0);

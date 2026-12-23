@@ -1,0 +1,145 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { pickOption } from "../../helpers/pick-option";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+
+const { mockCreateGame } = vi.hoisted(() => ({ mockCreateGame: vi.fn() }));
+
+const place = {
+  address: { city: "Boston", country: "USA" },
+  coordinates: { latitude: 42.36, longitude: -71.06 },
+};
+
+vi.mock("@/app/[locale]/game/actions", () => ({ createGame: mockCreateGame }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/components/location/location-autocomplete", () => ({
+  LocationAutocomplete: ({ onSelect }: { onSelect: (value: unknown) => void }) => (
+    <button
+      type="button"
+      onClick={() => onSelect({ ...place, displayName: "Boston, USA" })}
+    >
+      Pick Boston
+    </button>
+  ),
+}));
+
+import { CreateGameForm } from "@/components/game/create-game-form";
+
+async function choose(placeholder: string, option: string) {
+  fireEvent.keyDown(await screen.findByPlaceholderText(placeholder), {
+    key: "ArrowDown",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+function openAdvancedOptions() {
+  fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
+}
+
+function type(label: RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function flip(name: string) {
+  fireEvent.click(screen.getByRole("switch", { name }));
+}
+
+async function createdInput() {
+  fireEvent.click(screen.getByRole("button", { name: "Create Game" }));
+  await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(1));
+  return mockCreateGame.mock.calls[0][0];
+}
+
+beforeEach(() => {
+  mockCreateGame.mockReset().mockResolvedValue({ success: true, gameId: "1" });
+});
+
+describe("CreateGameForm", () => {
+  it.each<[string, string | null, () => void | Promise<void>, object]>([
+    ["Baseball", null, () => type(/innings/i, "7"), { baseball: { innings: 7 } }],
+    [
+      "Basketball",
+      "3v3",
+      () => type(/periods/i, "2"),
+      { basketball: { format: "THREE_ON_THREE", periods: 2 } },
+    ],
+    [
+      "Football",
+      "Flag Football",
+      () => type(/periods/i, "4"),
+      { football: { format: "FLAG_FOOTBALL", periods: 4 } },
+    ],
+    [
+      "Tennis",
+      "Doubles",
+      async () => {
+        await pickOption("Best Of", "5");
+        flip("Tiebreak in Final Set");
+      },
+      { tennis: { format: "DOUBLES", bestOf: 5, tiebreakFinalSet: true } },
+    ],
+    [
+      "Pickleball",
+      "Singles",
+      async () => {
+        await pickOption("Best Of", "1");
+        await pickOption("Points Per Game", "15");
+        await pickOption("Scoring Type", "Rally Scoring");
+        flip("Win by Two");
+      },
+      {
+        pickleball: {
+          format: "SINGLES",
+          bestOf: 1,
+          pointsPerGame: 15,
+          winByTwo: true,
+          scoringType: "RALLY",
+        },
+      },
+    ],
+    [
+      "Volleyball",
+      "Beach",
+      async () => {
+        await pickOption("Best Of", "3");
+        type(/points per set/i, "21");
+        type(/points per final set/i, "15");
+        flip("Win by Two");
+      },
+      {
+        volleyball: {
+          format: "BEACH",
+          bestOf: 3,
+          pointsPerSet: 21,
+          pointsPerFinalSet: 15,
+          winByTwo: true,
+        },
+      },
+    ],
+  ])("sends every value of a %s game under its own key", async (sport, format, fill, expected) => {
+    renderWithMessages(<CreateGameForm />);
+    await choose("Select a sport", sport);
+    if (format) await choose("Select a format", format);
+    openAdvancedOptions();
+    await fill();
+
+    const [[key, metadata]] = Object.entries(expected);
+    expect(await createdInput()).toEqual({
+      [key]: {
+        startDate: expect.any(String),
+        visibility: "PUBLIC",
+        statEntryMode: "OPEN",
+        metadata,
+      },
+    });
+  });
+
+  it("sends the address and the coordinates of the place, without its label", async () => {
+    renderWithMessages(<CreateGameForm />);
+    await choose("Select a sport", "Baseball");
+    fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
+
+    expect((await createdInput()).baseball.location).toStrictEqual(place);
+  });
+});

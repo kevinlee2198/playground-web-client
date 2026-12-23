@@ -1,75 +1,48 @@
 "use server";
 
-import { errorFragment, participantMetadataFragment } from "@/lib/graphql-fragments";
-import { authMutate } from "@/lib/graphql-request";
-import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import type {
   AddIndividualParticipantInput,
-  AddTeamInput,
-  JoinTeamInput,
-  LeaveTeamInput,
-  ParticipantActionResult,
+  AddTeamInstanceInput,
+  AddUserToTeamInstanceInput,
   RemoveIndividualParticipantInput,
   RemoveTeamInstanceInput,
+  RemoveUserFromTeamInstanceInput,
+} from "@/graphql/inputs.generated";
+import { authRequest } from "@/lib/graphql/request";
+import {
+  actionFailure,
+  mutationResult,
+  unexpectedFailure,
+} from "@/lib/graphql/result";
+import type {
+  ParticipantActionResult,
   UpdateParticipantScoreEntry,
-  UpdateTeamParticipantInput,
 } from "@/lib/types/game";
 import { revalidatePath } from "next/cache";
+import {
+  AddGameParticipantDocument,
+  AddUserToTeamInstanceDocument,
+  RemoveGameParticipantDocument,
+  RemoveUserFromTeamInstanceDocument,
+  UpdateGameParticipantsDocument,
+} from "./game-participants.generated";
 
 export async function addTeamParticipant(
-  input: AddTeamInput,
+  input: AddTeamInstanceInput,
 ): Promise<ParticipantActionResult> {
   try {
-    const mutationInput: Record<string, unknown> = {
-      gameId: input.gameId,
-      name: input.name,
-    };
-
-    if (input.description !== undefined)
-      mutationInput.description = input.description;
-    if (input.userIds !== undefined)
-      mutationInput.userIds = input.userIds;
-
-    const response = await authMutate({
-      addGameParticipant: {
-        __args: {
-          input: {
-            teamInstance: mutationInput,
-          },
-        },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "AddGameParticipantResponse",
-            participant: {
-              __on: {
-                __typeName: "TeamInstance",
-                id: true,
-                name: true,
-                description: true,
-                roster: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
-                guests: { id: true, displayName: true },
-                metadata: participantMetadataFragment,
-              },
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.addGameParticipant, "AddGameParticipantResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(AddGameParticipantDocument, { input: { teamInstance: input } }),
+      "addGameParticipant",
+      "AddGameParticipantResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, participantId: result.data.participant.id };
   } catch (error) {
     console.error("Failed to add team participant:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to add team participant" };
+    return unexpectedFailure("Failed to add team participant");
   }
 }
 
@@ -77,194 +50,56 @@ export async function addIndividualParticipant(
   input: AddIndividualParticipantInput,
 ): Promise<ParticipantActionResult> {
   try {
-    const response = await authMutate({
-      addGameParticipant: {
-        __args: {
-          input: {
-            individual: {
-              gameId: input.gameId,
-              userId: input.userId,
-            },
-          },
-        },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "AddGameParticipantResponse",
-            participant: {
-              __on: {
-                __typeName: "IndividualParticipant",
-                id: true,
-                participant: {
-                  __typename: true,
-                  __on: [
-                    { __typeName: "User", id: true, displayName: true },
-                    { __typeName: "GuestParticipant", id: true, displayName: true },
-                  ],
-                },
-                metadata: participantMetadataFragment,
-              },
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.addGameParticipant, "AddGameParticipantResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(AddGameParticipantDocument, { input: { individual: input } }),
+      "addGameParticipant",
+      "AddGameParticipantResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, participantId: result.data.participant.id };
   } catch (error) {
     console.error("Failed to add individual participant:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to add individual participant" };
-  }
-}
-
-export async function updateTeamParticipant(
-  input: UpdateTeamParticipantInput,
-): Promise<ParticipantActionResult> {
-  try {
-    const mutationInput: Record<string, unknown> = {
-      id: input.teamInstanceId,
-    };
-
-    if (input.name !== undefined) mutationInput.name = input.name;
-    if (input.description !== undefined)
-      mutationInput.description = input.description;
-    if (input.userIds !== undefined)
-      mutationInput.userIds = input.userIds;
-    if (input.metadata !== undefined) mutationInput.metadata = input.metadata;
-
-    const response = await authMutate({
-      updateGameParticipant: {
-        __args: {
-          input: {
-            teamInstance: mutationInput,
-          },
-        },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "UpdateGameParticipantResponse",
-            participant: {
-              __on: {
-                __typeName: "TeamInstance",
-                id: true,
-                name: true,
-                description: true,
-                roster: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
-                guests: { id: true, displayName: true },
-                metadata: participantMetadataFragment,
-              },
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.updateGameParticipant, "UpdateGameParticipantResponse");
-    if (!result.success) return result;
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, participantId: result.data.participant.id };
-  } catch (error) {
-    console.error("Failed to update team participant:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to update team participant" };
+    return unexpectedFailure("Failed to add individual participant");
   }
 }
 
 export async function joinTeam(
-  input: JoinTeamInput,
+  input: AddUserToTeamInstanceInput,
 ): Promise<ParticipantActionResult> {
   try {
-    const response = await authMutate({
-      addUserToTeamInstance: {
-        __args: {
-          input: {
-            teamInstanceId: input.teamInstanceId,
-            userId: input.userId,
-          },
-        },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "AddUserToTeamInstanceResponse",
-            teamInstance: {
-              id: true,
-              name: true,
-              roster: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.addUserToTeamInstance, "AddUserToTeamInstanceResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(AddUserToTeamInstanceDocument, { input }),
+      "addUserToTeamInstance",
+      "AddUserToTeamInstanceResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to join team:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to join team" };
+    return unexpectedFailure("Failed to join team");
   }
 }
 
 export async function leaveTeam(
-  input: LeaveTeamInput,
+  input: RemoveUserFromTeamInstanceInput,
 ): Promise<ParticipantActionResult> {
   try {
-    const response = await authMutate({
-      removeUserFromTeamInstance: {
-        __args: {
-          input: {
-            teamInstanceId: input.teamInstanceId,
-            userId: input.userId,
-          },
-        },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "RemoveUserFromTeamInstanceResponse",
-            teamInstance: {
-              id: true,
-              name: true,
-              roster: { __typename: true, __on: [{ __typeName: "User", id: true, displayName: true }] },
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.removeUserFromTeamInstance, "RemoveUserFromTeamInstanceResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(RemoveUserFromTeamInstanceDocument, { input }),
+      "removeUserFromTeamInstance",
+      "RemoveUserFromTeamInstanceResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to leave team:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to leave team" };
+    return unexpectedFailure("Failed to leave team");
   }
 }
 
@@ -272,35 +107,18 @@ export async function removeTeamParticipant(
   input: RemoveTeamInstanceInput,
 ): Promise<ParticipantActionResult> {
   try {
-    const response = await authMutate({
-      removeGameParticipant: {
-        __args: {
-          input: {
-            teamInstance: {
-              id: input.teamInstanceId,
-            },
-          },
-        },
-        __typename: true,
-        __on: [
-          { __typeName: "RemoveGameParticipantResponse", id: true },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.removeGameParticipant, "RemoveGameParticipantResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(RemoveGameParticipantDocument, { input: { teamInstance: input } }),
+      "removeGameParticipant",
+      "RemoveGameParticipantResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to remove team participant:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to remove team participant" };
+    return unexpectedFailure("Failed to remove team participant");
   }
 }
 
@@ -308,35 +126,18 @@ export async function removeIndividualParticipant(
   input: RemoveIndividualParticipantInput,
 ): Promise<ParticipantActionResult> {
   try {
-    const response = await authMutate({
-      removeGameParticipant: {
-        __args: {
-          input: {
-            individual: {
-              id: input.id,
-            },
-          },
-        },
-        __typename: true,
-        __on: [
-          { __typeName: "RemoveGameParticipantResponse", id: true },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.removeGameParticipant, "RemoveGameParticipantResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(RemoveGameParticipantDocument, { input: { individual: input } }),
+      "removeGameParticipant",
+      "RemoveGameParticipantResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to remove individual participant:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to remove individual participant" };
+    return unexpectedFailure("Failed to remove individual participant");
   }
 }
 
@@ -345,67 +146,22 @@ export async function updateParticipantScores(
 ): Promise<ParticipantActionResult> {
   try {
     const isTeam = entries[0]?.isTeam ?? true;
-
-    let mutationInput: object;
-
-    if (isTeam) {
-      mutationInput = {
-        teamInstances: {
-          teamInstances: entries.map((e) => ({
-            id: e.id,
-            metadata: e.metadata,
-          })),
-        },
-      };
-    } else {
-      mutationInput = {
-        individuals: {
-          individuals: entries.map((e) => ({
-            id: e.id,
-            metadata: e.metadata,
-          })),
-        },
-      };
-    }
-
-    const response = await authMutate({
-      updateGameParticipants: {
-        __args: { input: mutationInput },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "UpdateGameParticipantsResponse",
-            participants: {
-              __on: [
-                {
-                  __typeName: "TeamInstance",
-                  id: true,
-                  metadata: participantMetadataFragment,
-                },
-                {
-                  __typeName: "IndividualParticipant",
-                  id: true,
-                  metadata: participantMetadataFragment,
-                },
-              ],
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.updateGameParticipants, "UpdateGameParticipantsResponse");
-    if (!result.success) return result;
+    const participants = entries.map(({ id, metadata }) => ({ id, metadata }));
+    const result = mutationResult(
+      await authRequest(UpdateGameParticipantsDocument, {
+        input: isTeam
+          ? { teamInstances: { teamInstances: participants } }
+          : { individuals: { individuals: participants } },
+      }),
+      "updateGameParticipants",
+      "UpdateGameParticipantsResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to update participant scores:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to update scores" };
+    return unexpectedFailure("Failed to update scores");
   }
 }

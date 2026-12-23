@@ -1,0 +1,95 @@
+mutation CreateGame($input: CreateGameInput!) {
+  createGame(input: $input) {
+    __typename
+    ... on CreateGameResponse {
+      game {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation UpdateGame($input: UpdateGameInput!) {
+  updateGame(input: $input) {
+    __typename
+    ... on UpdateGameResponse {
+      game {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation DeleteGame($input: DeleteGameInput!) {
+  deleteGame(input: $input) {
+    __typename
+    ... on DeleteGameResponse {
+      id
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation StartGame($input: StartGameInput!) {
+  startGame(input: $input) {
+    __typename
+    ... on StartGameResponse {
+      game {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation EndGame($input: EndGameInput!) {
+  endGame(input: $input) {
+    __typename
+    ... on EndGameResponse {
+      game {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation FinalizeGameResults($input: FinalizeGameResultsInput!) {
+  finalizeGameResults(input: $input) {
+    __typename
+    ... on FinalizeGameResultsResponse {
+      game {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation UnfinalizeGameResults($input: UnfinalizeGameResultsInput!) {
+  unfinalizeGameResults(input: $input) {
+    __typename
+    ... on UnfinalizeGameResultsResponse {
+      game {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}

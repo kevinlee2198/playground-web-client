@@ -1,3 +1,4 @@
+import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
 import type {
   GameMedia_ImageMedia_Fragment,
   GameMedia_LinkMedia_Fragment,
@@ -100,70 +101,16 @@ export function mockLinkMedia(
   };
 }
 
-export function mockResolveUrlResponse(overrides?: Record<string, unknown>) {
+export function mockLinkPreview(
+  overrides?: Partial<LinkPreviewFragment>,
+): LinkPreviewFragment {
   return {
-    data: {
-      resolveUrl: {
-        __typename: "ResolveUrlResponse",
-        type: "VIDEO",
-        source: "YOUTUBE",
-        resolvedUrl: "https://www.youtube.com/watch?v=abc123",
-        title: "Test Video Title",
-        description: "Test description",
-        thumbnailUrl: "https://img.youtube.com/vi/abc123/0.jpg",
-        embedUrl: "https://www.youtube-nocookie.com/embed/abc123",
-        embedWidth: 560,
-        embedHeight: 315,
-        ...overrides,
-      },
-    },
-  };
-}
-
-export function mockAddGameMediaLinkResponse(
-  overrides?: Partial<GameMedia_VideoMedia_Fragment>,
-) {
-  return {
-    data: {
-      addGameMediaLink: {
-        __typename: "AddGameMediaLinkResponse",
-        gameMedia: mockVideoMedia(overrides),
-      },
-    },
-  };
-}
-
-export function mockDeleteGameMediaResponse(id = "media-1") {
-  return {
-    data: {
-      deleteGameMedia: {
-        __typename: "DeleteGameMediaResponse",
-        id,
-      },
-    },
-  };
-}
-
-export function mockDuplicateMediaError() {
-  return {
-    data: {
-      resolveUrl: {
-        __typename: "DuplicateMediaError",
-        message: "This link already exists",
-        existingGameMediaId: "existing-1",
-      },
-    },
-  };
-}
-
-export function mockRateLimitedError(retryAfterSeconds = 30) {
-  return {
-    data: {
-      resolveUrl: {
-        __typename: "RateLimitedError",
-        message: "Too many requests",
-        retryAfterSeconds,
-      },
-    },
+    type: "VIDEO",
+    source: "YOUTUBE",
+    resolvedUrl: "https://www.youtube.com/watch?v=abc123",
+    title: "Test Video Title",
+    description: "Test description",
+    thumbnailUrl: "https://img.youtube.com/vi/abc123/0.jpg",
+    ...overrides,
   };
 }

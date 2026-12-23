@@ -1,0 +1,8 @@
+fragment LinkPreview on ResolveUrlResponse {
+  type
+  source
+  resolvedUrl
+  title
+  description
+  thumbnailUrl
+}

@@ -1,0 +1,69 @@
+mutation AddGameParticipant($input: AddGameParticipantInput!) {
+  addGameParticipant(input: $input) {
+    __typename
+    ... on AddGameParticipantResponse {
+      participant {
+        __typename
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation UpdateGameParticipants($input: UpdateGameParticipantsInput!) {
+  updateGameParticipants(input: $input) {
+    __typename
+    ... on UpdateGameParticipantsResponse {
+      participants {
+        __typename
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation RemoveGameParticipant($input: RemoveGameParticipantInput!) {
+  removeGameParticipant(input: $input) {
+    __typename
+    ... on RemoveGameParticipantResponse {
+      id
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation AddUserToTeamInstance($input: AddUserToTeamInstanceInput!) {
+  addUserToTeamInstance(input: $input) {
+    __typename
+    ... on AddUserToTeamInstanceResponse {
+      teamInstance {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation RemoveUserFromTeamInstance($input: RemoveUserFromTeamInstanceInput!) {
+  removeUserFromTeamInstance(input: $input) {
+    __typename
+    ... on RemoveUserFromTeamInstanceResponse {
+      teamInstance {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}

@@ -7,7 +7,8 @@ import type {
   GuestParticipantFragment,
 } from "@/graphql/game.generated";
 import type { GameStatsSnapshot, StatCategoryKey, StatsRows } from "@/lib/stats/categories";
-import type { HiddenUser, UserRef } from "@/lib/types/game";
+import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
+import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -33,7 +34,7 @@ function user(id: string, displayName: string): UserRef {
 const alice = user("1", "Alice");
 const bob = user("2", "Bob");
 const carol = user("3", "Carol");
-const hidden: HiddenUser = { __typename: "HiddenUser" };
+const hidden: GameUser_HiddenUser_Fragment = { __typename: "HiddenUser" };
 const guest: GuestParticipantFragment = {
   __typename: "GuestParticipant",
   id: "4",

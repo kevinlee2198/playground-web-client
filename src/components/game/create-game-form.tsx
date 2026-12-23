@@ -34,9 +34,9 @@ import {
   type TennisFormat,
   type VolleyballFormat,
 } from "@/graphql/enums.generated";
+import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
-import type { CreateGameInput } from "@/lib/types/game";
 import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
@@ -96,104 +96,75 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
       startTransition(async () => {
         const sportType = value.sportType;
 
+        const common = {
+          startDate: value.startDate.toISOString(),
+          visibility: value.visibility,
+          statEntryMode: value.statEntryMode,
+          location: value.location && {
+            address: value.location.address,
+            coordinates: value.location.coordinates,
+          },
+        };
+
         let input: CreateGameInput;
 
         if (sportType === SportType.BASEBALL) {
-          input = {
-            sportType: SportType.BASEBALL,
-            startDate: value.startDate.toISOString(),
-            visibility: value.visibility,
-            statEntryMode: value.statEntryMode,
-            metadata: {
-              ...(value.innings !== undefined && { innings: value.innings }),
-            },
-          };
+          input = { baseball: { ...common, metadata: { innings: value.innings } } };
         } else if (sportType === SportType.BASKETBALL) {
           input = {
-            sportType: SportType.BASKETBALL,
-            startDate: value.startDate.toISOString(),
-            visibility: value.visibility,
-            statEntryMode: value.statEntryMode,
-            metadata: {
-              format: value.format as BasketballFormat,
-              ...(value.periods !== undefined && { periods: value.periods }),
+            basketball: {
+              ...common,
+              metadata: {
+                format: value.format as BasketballFormat,
+                periods: value.periods,
+              },
             },
           };
         } else if (sportType === SportType.FOOTBALL) {
           input = {
-            sportType: SportType.FOOTBALL,
-            startDate: value.startDate.toISOString(),
-            visibility: value.visibility,
-            statEntryMode: value.statEntryMode,
-            metadata: {
-              format: value.format as FootballFormat,
-              ...(value.periods !== undefined && { periods: value.periods }),
+            football: {
+              ...common,
+              metadata: {
+                format: value.format as FootballFormat,
+                periods: value.periods,
+              },
             },
           };
         } else if (sportType === SportType.PICKLEBALL) {
           input = {
-            sportType: SportType.PICKLEBALL,
-            startDate: value.startDate.toISOString(),
-            visibility: value.visibility,
-            statEntryMode: value.statEntryMode,
-            metadata: {
-              format: value.format as PickleballFormat,
-              ...(value.bestOf !== undefined && { bestOf: value.bestOf }),
-              ...(value.pointsPerGame !== undefined && {
+            pickleball: {
+              ...common,
+              metadata: {
+                format: value.format as PickleballFormat,
+                bestOf: value.bestOf,
                 pointsPerGame: value.pointsPerGame,
-              }),
-              ...(value.winByTwo !== undefined && {
                 winByTwo: value.winByTwo,
-              }),
-              ...(value.scoringType !== undefined && {
                 scoringType: value.scoringType,
-              }),
+              },
             },
           };
         } else if (sportType === SportType.VOLLEYBALL) {
           input = {
-            sportType: SportType.VOLLEYBALL,
-            startDate: value.startDate.toISOString(),
-            visibility: value.visibility,
-            statEntryMode: value.statEntryMode,
-            metadata: {
-              format: value.format as VolleyballFormat,
-              ...(value.bestOf !== undefined && { bestOf: value.bestOf }),
-              ...(value.pointsPerSet !== undefined && {
+            volleyball: {
+              ...common,
+              metadata: {
+                format: value.format as VolleyballFormat,
+                bestOf: value.bestOf,
                 pointsPerSet: value.pointsPerSet,
-              }),
-              ...(value.pointsPerFinalSet !== undefined && {
                 pointsPerFinalSet: value.pointsPerFinalSet,
-              }),
-              ...(value.winByTwo !== undefined && {
                 winByTwo: value.winByTwo,
-              }),
+              },
             },
           };
         } else {
           input = {
-            sportType,
-            startDate: value.startDate.toISOString(),
-            visibility: value.visibility,
-            statEntryMode: value.statEntryMode,
-            metadata: {
-              format: value.format as TennisFormat,
-              ...(value.bestOf !== undefined && { bestOf: value.bestOf }),
-              ...(value.tiebreakFinalSet !== undefined && {
+            tennis: {
+              ...common,
+              metadata: {
+                format: value.format as TennisFormat,
+                bestOf: value.bestOf,
                 tiebreakFinalSet: value.tiebreakFinalSet,
-              }),
-            },
-          };
-        }
-
-        if (value.location) {
-          input = {
-            ...input,
-            location: {
-              address: value.location.address,
-              ...(value.location.coordinates && {
-                coordinates: value.location.coordinates,
-              }),
+              },
             },
           };
         }

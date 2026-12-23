@@ -115,7 +115,7 @@ export function TeamCard({
   function handleRemoveTeam(): void {
     startTransition(async () => {
       const result = await removeTeamParticipant({
-        teamInstanceId: team.id,
+        id: team.id,
       });
 
       if (result.success) {

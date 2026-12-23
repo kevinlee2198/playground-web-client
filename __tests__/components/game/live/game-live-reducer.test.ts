@@ -13,11 +13,10 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import type { GameLiveFragment, GameParticipantFragment, GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
+import type { GameLiveFragment, GameParticipantFragment, GameParticipant_TeamInstance_Fragment, GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
 import type { GameEvent } from "@/hooks/use-game-subscription";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 import type { UserStatsRow } from "@/lib/types/stats/base";
-import type { HiddenUser } from "@/lib/types/game";
 import { gameViewerCan } from "../../../helpers/game-viewer-can";
 import { plannedGameFields } from "../../../helpers/planned-game-fields";
 
@@ -26,7 +25,7 @@ type EventOf<TName extends GameEvent["__typename"]> = Extract<
   { __typename: TName }
 >;
 
-const hiddenUser: HiddenUser = { __typename: "HiddenUser" };
+const hiddenUser: GameUser_HiddenUser_Fragment = { __typename: "HiddenUser" };
 
 function makeEventGame(overrides: Partial<GameLiveFragment> = {}): GameLiveFragment {
   return {

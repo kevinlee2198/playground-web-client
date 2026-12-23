@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
-import type { GameMember } from "@/lib/types/game";
+import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import type { UserSearchNode } from "@/lib/types/user";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -39,7 +39,7 @@ function user(id: string, displayName: string): UserSearchNode {
 }
 
 function member(id: string, u: UserSearchNode, role: `${GameRole}`) {
-  const node = { id, role, user: { __typename: "User", ...u } } as unknown as GameMember;
+  const node = { id, role, user: { __typename: "User", ...u } } as GameMemberFragment;
   return { cursor: id, node };
 }
 
@@ -47,10 +47,10 @@ const owner = user("1", "Olivia Owner");
 const erin = user("2", "Erin Editor");
 const sam = user("3", "Sam Searched");
 
-const hiddenEditor: Edge<GameMember> = {
+const hiddenEditor = {
   cursor: "gm-9",
   node: { id: "gm-9", role: GameRole.EDITOR, user: { __typename: "HiddenUser" } },
-};
+} as unknown as Edge<GameMemberFragment>;
 
 function dialog(open: boolean) {
   return <ManageEditorsDialog gameId="7" open={open} onOpenChange={vi.fn()} />;

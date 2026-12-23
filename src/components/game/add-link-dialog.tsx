@@ -18,10 +18,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toFieldErrors } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import type {
-  GameMediaNode,
-  ResolveUrlPreview,
-} from "@/lib/types/game-media";
+import type { GameMediaNode } from "@/lib/types/game-media";
 import { getMediaSiteName } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { Link as LinkIcon } from "lucide-react";
@@ -29,6 +26,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { z } from "zod";
+import type { LinkPreviewFragment } from "./add-link-dialog.generated";
 
 interface AddLinkDialogProps {
   gameId: string;
@@ -45,7 +43,7 @@ export function AddLinkDialog({
 }: AddLinkDialogProps) {
   const t = useTranslations("game.media");
 
-  const [preview, setPreview] = useState<ResolveUrlPreview | null>(null);
+  const [preview, setPreview] = useState<LinkPreviewFragment | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [rateLimitCountdown, setRateLimitCountdown] = useState<number | null>(
     null,

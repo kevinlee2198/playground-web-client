@@ -33,7 +33,7 @@ import {
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { LocationFieldsFragment } from "@/graphql/location.generated";
-import type { UpdateGameInput } from "@/lib/types/game";
+import type { GameUpdate } from "@/app/[locale]/game/update-schemas";
 import type { LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
@@ -158,7 +158,7 @@ export function UpdateGameForm({
       setError(null);
 
       startTransition(async () => {
-        const input: UpdateGameInput = {
+        const input: GameUpdate = {
           id: gameId,
           startDate: value.startDate.toISOString(),
         };
@@ -230,59 +230,51 @@ export function UpdateGameForm({
             pointsPerSetChanged ||
             pointsPerFinalSetChanged)
         ) {
-          input.metadata = {};
-
           if (sportType === SportType.BASKETBALL) {
-            input.metadata.basketball = {};
-            if (periodsChanged && value.periods !== undefined) {
-              input.metadata.basketball.periods = value.periods;
-            }
+            input.metadata = {
+              basketball: { periods: periodsChanged ? value.periods : undefined },
+            };
           } else if (sportType === SportType.FOOTBALL) {
-            input.metadata.football = {};
-            if (periodsChanged && value.periods !== undefined) {
-              input.metadata.football.periods = value.periods;
-            }
+            input.metadata = {
+              football: { periods: periodsChanged ? value.periods : undefined },
+            };
           } else if (sportType === SportType.TENNIS) {
-            input.metadata.tennis = {};
-            if (bestOfChanged && value.bestOf !== undefined) {
-              input.metadata.tennis.bestOf = value.bestOf;
-            }
-            if (tiebreakChanged && value.tiebreakFinalSet !== undefined) {
-              input.metadata.tennis.tiebreakFinalSet = value.tiebreakFinalSet;
-            }
+            input.metadata = {
+              tennis: {
+                bestOf: bestOfChanged ? value.bestOf : undefined,
+                tiebreakFinalSet: tiebreakChanged
+                  ? value.tiebreakFinalSet
+                  : undefined,
+              },
+            };
           } else if (sportType === SportType.PICKLEBALL) {
-            input.metadata.pickleball = {};
-            if (bestOfChanged && value.bestOf !== undefined) {
-              input.metadata.pickleball.bestOf = value.bestOf;
-            }
-            if (pointsPerGameChanged && value.pointsPerGame !== undefined) {
-              input.metadata.pickleball.pointsPerGame = value.pointsPerGame;
-            }
-            if (winByTwoChanged && value.winByTwo !== undefined) {
-              input.metadata.pickleball.winByTwo = value.winByTwo;
-            }
-            if (scoringTypeChanged && value.scoringType !== undefined) {
-              input.metadata.pickleball.scoringType = value.scoringType;
-            }
+            input.metadata = {
+              pickleball: {
+                bestOf: bestOfChanged ? value.bestOf : undefined,
+                pointsPerGame: pointsPerGameChanged
+                  ? value.pointsPerGame
+                  : undefined,
+                winByTwo: winByTwoChanged ? value.winByTwo : undefined,
+                scoringType: scoringTypeChanged ? value.scoringType : undefined,
+              },
+            };
           } else if (sportType === SportType.VOLLEYBALL) {
-            input.metadata.volleyball = {};
-            if (bestOfChanged && value.bestOf !== undefined) {
-              input.metadata.volleyball.bestOf = value.bestOf;
-            }
-            if (pointsPerSetChanged && value.pointsPerSet !== undefined) {
-              input.metadata.volleyball.pointsPerSet = value.pointsPerSet;
-            }
-            if (pointsPerFinalSetChanged && value.pointsPerFinalSet !== undefined) {
-              input.metadata.volleyball.pointsPerFinalSet = value.pointsPerFinalSet;
-            }
-            if (winByTwoChanged && value.winByTwo !== undefined) {
-              input.metadata.volleyball.winByTwo = value.winByTwo;
-            }
+            input.metadata = {
+              volleyball: {
+                bestOf: bestOfChanged ? value.bestOf : undefined,
+                pointsPerSet: pointsPerSetChanged
+                  ? value.pointsPerSet
+                  : undefined,
+                pointsPerFinalSet: pointsPerFinalSetChanged
+                  ? value.pointsPerFinalSet
+                  : undefined,
+                winByTwo: winByTwoChanged ? value.winByTwo : undefined,
+              },
+            };
           } else if (sportType === SportType.BASEBALL) {
-            input.metadata.baseball = {};
-            if (inningsChanged && value.innings !== undefined) {
-              input.metadata.baseball.innings = value.innings;
-            }
+            input.metadata = {
+              baseball: { innings: inningsChanged ? value.innings : undefined },
+            };
           } else {
             sportType satisfies never;
           }

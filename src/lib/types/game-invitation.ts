@@ -1,37 +1,8 @@
-import type { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { HiddenUser } from "@/lib/types/game";
-
-export interface InvitationUserRef {
-  id: string;
-  displayName: string;
-  username: string;
-}
-
-export interface GameInvitation {
-  id: string;
-  inviter: InvitationUserRef | null;
-  invitee: (InvitationUserRef & { __typename: "User" }) | HiddenUser;
-  status: GameInvitationStatus;
-  acceptedDate: string | null;
-  createdDate: string;
-}
-
-export interface SendInvitationResult {
-  success: boolean;
-  invitation?: { id: string; status: GameInvitationStatus };
-  errorType?: string;
-  message?: string;
-}
-
-export interface GameInvitationBulkItemResult {
-  userId: string;
-  invitation: { id: string; status: GameInvitationStatus } | null;
-  error: { message: string } | null;
-}
+import type { InvitationSendResultFragment } from "@/components/game/invite-users-dialog.generated";
 
 export interface SendInvitationsResult {
   success: boolean;
-  results?: GameInvitationBulkItemResult[];
+  results?: InvitationSendResultFragment[];
   errorType?: string;
   message?: string;
 }

@@ -7,7 +7,6 @@ const { getAuthHeaders, fetchMock } = vi.hoisted(() => ({
 
 vi.mock("@/lib/graphql/auth-headers", () => ({ getAuthHeaders }));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: vi.fn() } } }));
 
 import { loadMoreGames } from "@/app/[locale]/game/actions";
 import { MoreGamesDocument } from "@/app/[locale]/game/more-games.generated";

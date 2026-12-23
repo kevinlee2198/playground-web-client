@@ -3,12 +3,12 @@ import {
   deriveTeamName,
   getParticipantName,
 } from "@/components/game/score/participant-utils";
-import type { GameParticipantFragment, GameParticipant_TeamInstance_Fragment, GuestParticipantFragment } from "@/graphql/game.generated";
-import type { HiddenUser, UserRef } from "@/lib/types/game";
+import type { GameParticipantFragment, GameParticipant_TeamInstance_Fragment, GameUser_HiddenUser_Fragment, GuestParticipantFragment } from "@/graphql/game.generated";
+import type { UserRef } from "@/lib/types/game";
 import { createTranslator } from "next-intl";
 import messages from "../../../../messages/en.json";
 
-const hidden: HiddenUser = { __typename: "HiddenUser" };
+const hidden: GameUser_HiddenUser_Fragment = { __typename: "HiddenUser" };
 
 function user(id: string, displayName: string): UserRef {
   return {

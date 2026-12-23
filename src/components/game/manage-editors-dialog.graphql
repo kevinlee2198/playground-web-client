@@ -1,0 +1,12 @@
+fragment GameMember on GameMember {
+  id
+  user {
+    __typename
+    id
+    firstName
+    lastName
+    displayName
+    username
+  }
+  role
+}

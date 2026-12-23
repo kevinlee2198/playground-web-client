@@ -8,8 +8,6 @@ const USE_TYPED_OPERATIONS =
 
 const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/[locale]/chat/actions.test.ts",
-  "__tests__/[locale]/game/actions.test.ts",
-  "__tests__/[locale]/game/participant-actions.test.ts",
   "__tests__/[locale]/user/[username]/actions.test.ts",
   "__tests__/components/notification/actions.test.ts",
   "__tests__/helpers/schema-contract.ts",
@@ -17,10 +15,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/lib/graphql-request.test.ts",
   "src/app/[locale]/chat/actions.ts",
   "src/app/[locale]/chat/page.tsx",
-  "src/app/[locale]/game/actions.ts",
-  "src/app/[locale]/game/invitation-actions.ts",
-  "src/app/[locale]/game/media-actions.ts",
-  "src/app/[locale]/game/participant-actions.ts",
   "src/app/[locale]/upload/actions.ts",
   "src/app/[locale]/user/[username]/actions.ts",
   "src/app/[locale]/user/[username]/page.tsx",

@@ -1,6 +1,6 @@
+import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
 import type {
   MediaSource,
-  MediaType,
   UrlResolutionErrorCode,
 } from "@/graphql/enums.generated";
 
@@ -50,21 +50,9 @@ export type GameMediaNode =
   | LivestreamMediaNode
   | LinkMediaNode;
 
-export interface ResolveUrlPreview {
-  type: MediaType;
-  source: MediaSource;
-  resolvedUrl: string;
-  title: string | null;
-  description: string | null;
-  thumbnailUrl: string | null;
-  embedUrl: string | null;
-  embedWidth: number | null;
-  embedHeight: number | null;
-}
-
 export interface ResolveUrlActionResult {
   success: boolean;
-  data?: ResolveUrlPreview;
+  data?: LinkPreviewFragment;
   errorType?: string;
   errorCode?: UrlResolutionErrorCode;
   message?: string;

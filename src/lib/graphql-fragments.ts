@@ -131,97 +131,6 @@ export const chatRoomInlineFragments = [
   },
 ];
 
-export const gameMetadataFragment = {
-  __typename: true,
-  __on: [
-    {
-      __typeName: "BaseballGameMetadata",
-      innings: true,
-    },
-    {
-      __typeName: "BasketballGameMetadata",
-      basketballFormat: {
-        __aliasFor: "format",
-      },
-      periods: true,
-    },
-    {
-      __typeName: "TennisGameMetadata",
-      tennisFormat: {
-        __aliasFor: "format",
-      },
-      tennisBestOf: {
-        __aliasFor: "bestOf",
-      },
-      tiebreakFinalSet: true,
-    },
-    {
-      __typeName: "FootballGameMetadata",
-      footballFormat: {
-        __aliasFor: "format",
-      },
-      periods: true,
-    },
-    {
-      __typeName: "PickleballGameMetadata",
-      pickleballFormat: {
-        __aliasFor: "format",
-      },
-      pickleballBestOf: {
-        __aliasFor: "bestOf",
-      },
-      pointsPerGame: true,
-      winByTwo: true,
-      scoringType: true,
-    },
-    {
-      __typeName: "VolleyballGameMetadata",
-      volleyballFormat: {
-        __aliasFor: "format",
-      },
-      volleyballBestOf: {
-        __aliasFor: "bestOf",
-      },
-      pointsPerSet: true,
-      pointsPerFinalSet: true,
-      winByTwo: true,
-    },
-  ],
-};
-
-export const participantMetadataFragment = {
-  __typename: true,
-  __on: [
-    {
-      __typeName: "BaseballParticipantMetadata",
-      score: true,
-    },
-    {
-      __typeName: "BasketballParticipantMetadata",
-      score: true,
-    },
-    {
-      __typeName: "TennisParticipantMetadata",
-      setsWon: true,
-      sets: { gamesWon: true, tiebreakPoints: true },
-    },
-    {
-      __typeName: "FootballParticipantMetadata",
-      score: true,
-    },
-    {
-      __typeName: "PickleballParticipantMetadata",
-      gamesWon: true,
-      games: { pointsScored: true },
-    },
-    {
-      __typeName: "VolleyballParticipantMetadata",
-      setsWon: true,
-      sets: { pointsScored: true },
-    },
-  ],
-};
-
 const notificationUserRefFragment = {
   id: true,
   username: true,
@@ -271,15 +180,6 @@ export const notificationInlineFragments = [
     approver: notificationUserRefFragment,
   },
 ];
-
-export const gameInvitationFragment = {
-  id: true,
-  inviter: notificationUserRefFragment,
-  invitee: { __typename: true, __on: [{ __typeName: "User", ...notificationUserRefFragment }] },
-  status: true,
-  acceptedDate: true,
-  createdDate: true,
-};
 
 export const followUserStateFragment = {
   id: true,

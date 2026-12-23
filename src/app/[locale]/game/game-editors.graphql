@@ -1,0 +1,52 @@
+query GameMembers($gameId: ID!) {
+  game(id: $gameId) {
+    members(first: 50) {
+      edges {
+        cursor
+        node {
+          ...GameMember
+        }
+      }
+    }
+  }
+}
+
+mutation AddGameEditor($input: AddGameEditorInput!) {
+  addGameEditor(input: $input) {
+    __typename
+    ... on AddGameEditorResponse {
+      gameMember {
+        ...GameMember
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation RemoveGameEditor($input: RemoveGameEditorInput!) {
+  removeGameEditor(input: $input) {
+    __typename
+    ... on RemoveGameEditorResponse {
+      id
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation TransferGameOwnership($input: TransferGameOwnershipInput!) {
+  transferGameOwnership(input: $input) {
+    __typename
+    ... on TransferGameOwnershipResponse {
+      gameMember {
+        ...GameMember
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}

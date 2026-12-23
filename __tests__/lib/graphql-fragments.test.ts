@@ -3,7 +3,6 @@ import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import {
   authorizationErrorFragment,
   errorFragment,
-  gameInvitationFragment,
   invalidInputErrorFragment,
   notificationInlineFragments,
 } from "@/lib/graphql-fragments";
@@ -58,37 +57,6 @@ describe("notificationInlineFragments", () => {
         notifications: {
           __args: { first: 1 },
           edges: { node: { __typename: true, __on: notificationInlineFragments } },
-        },
-      }),
-    ).toEqual([]);
-  });
-});
-
-describe("gameInvitationFragment", () => {
-  it("selects the invitee through ... on User and keeps the inviter's fields", () => {
-    expect(gameInvitationFragment).toEqual({
-      id: true,
-      inviter: { id: true, username: true, displayName: true },
-      invitee: {
-        __typename: true,
-        __on: [{ __typeName: "User", id: true, username: true, displayName: true }],
-      },
-      status: true,
-      acceptedDate: true,
-      createdDate: true,
-    });
-  });
-
-  it("validates under game.invitations", () => {
-    expect(
-      validateOperation("query", {
-        game: {
-          __args: { id: "1" },
-          invitations: {
-            __args: { first: 1 },
-            edges: { cursor: true, node: gameInvitationFragment },
-            pageInfo: { hasNextPage: true, endCursor: true },
-          },
         },
       }),
     ).toEqual([]);

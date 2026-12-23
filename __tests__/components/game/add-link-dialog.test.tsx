@@ -15,11 +15,12 @@ vi.mock("@/components/ui/toast", () => ({
 
 import { AddLinkDialog } from "@/components/game/add-link-dialog";
 import type { MediaSource, MediaType, UrlResolutionErrorCode } from "@/graphql/enums.generated";
-import type { GameMediaNode, ResolveUrlPreview } from "@/lib/types/game-media";
+import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
+import type { GameMediaNode } from "@/lib/types/game-media";
 
 function makePreview(
-  overrides: Partial<ResolveUrlPreview> = {},
-): ResolveUrlPreview {
+  overrides: Partial<LinkPreviewFragment> = {},
+): LinkPreviewFragment {
   return {
     type: "VIDEO",
     source: "YOUTUBE",
@@ -27,9 +28,6 @@ function makePreview(
     title: "Sample Video Title",
     description: "A sample description",
     thumbnailUrl: "https://img.youtube.com/vi/abc123/hqdefault.jpg",
-    embedUrl: "https://www.youtube.com/embed/abc123",
-    embedWidth: 560,
-    embedHeight: 315,
     ...overrides,
   };
 }

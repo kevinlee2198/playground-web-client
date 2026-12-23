@@ -1,30 +1,37 @@
 "use server";
 
-import type { SportType } from "@/graphql/enums.generated";
+import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
-import type { GameFilterInput } from "@/graphql/inputs.generated";
+import type { CreateGameInput, GameFilterInput } from "@/graphql/inputs.generated";
 import { normalizeGameMediaEdges } from "@/lib/game-media";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import {
-  errorFragment,
-  gameMediaFragment,
-  gameMetadataFragment,
-} from "@/lib/graphql-fragments";
-import { authMutate, authQuery, query } from "@/lib/graphql-request";
+import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import { authRequest } from "@/lib/graphql/request";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
-import type {
-  CreateGameInput,
-  GameMember,
-  GameSortParams,
-  UpdateGameInput,
-} from "@/lib/types/game";
+import {
+  actionFailure,
+  mutationResult,
+  unexpectedFailure,
+} from "@/lib/graphql/result";
+import type { GameSortParams } from "@/lib/types/game";
 import type { GameMediaNode } from "@/lib/types/game-media";
-import { EnumType } from "json-to-graphql-query";
 import { revalidatePath } from "next/cache";
+import {
+  AddGameEditorDocument,
+  GameMembersDocument,
+  RemoveGameEditorDocument,
+  TransferGameOwnershipDocument,
+} from "./game-editors.generated";
+import {
+  CreateGameDocument,
+  DeleteGameDocument,
+  EndGameDocument,
+  FinalizeGameResultsDocument,
+  StartGameDocument,
+  UnfinalizeGameResultsDocument,
+  UpdateGameDocument,
+} from "./game-lifecycle.generated";
+import { MoreGameMediaDocument } from "./game-media.generated";
 import { MoreGamesDocument } from "./more-games.generated";
+import { type GameUpdate, updateGameSchema } from "./update-schemas";
 
 interface GameActionResult {
   success: boolean;
@@ -35,274 +42,65 @@ interface GameActionResult {
 
 interface GameMemberActionResult {
   success: boolean;
-  gameMember?: GameMember;
+  gameMember?: GameMemberFragment;
   errorType?: string;
   message?: string;
 }
-
-const gameMemberSelection = {
-  id: true,
-  user: { __typename: true, __on: [{ __typeName: "User", id: true, firstName: true, lastName: true, displayName: true, username: true }] },
-  role: true,
-} as const;
 
 export async function createGame(
   input: CreateGameInput,
 ): Promise<GameActionResult> {
   try {
-    const sportKey = input.sportType.toLowerCase() as Lowercase<SportType>;
-    const metadata: Record<string, unknown> = {};
-    if ("format" in input.metadata && input.metadata.format !== undefined) {
-      metadata.format = new EnumType(input.metadata.format);
-    }
-    if ("innings" in input.metadata && input.metadata.innings !== undefined) {
-      metadata.innings = input.metadata.innings;
-    }
-    if ("periods" in input.metadata && input.metadata.periods !== undefined) {
-      metadata.periods = input.metadata.periods;
-    }
-    if ("bestOf" in input.metadata && input.metadata.bestOf !== undefined) {
-      metadata.bestOf = input.metadata.bestOf;
-    }
-    if (
-      "tiebreakFinalSet" in input.metadata &&
-      input.metadata.tiebreakFinalSet !== undefined
-    ) {
-      metadata.tiebreakFinalSet = input.metadata.tiebreakFinalSet;
-    }
-    if (
-      "pointsPerGame" in input.metadata &&
-      input.metadata.pointsPerGame !== undefined
-    ) {
-      metadata.pointsPerGame = input.metadata.pointsPerGame;
-    }
-    if (
-      "winByTwo" in input.metadata &&
-      input.metadata.winByTwo !== undefined
-    ) {
-      metadata.winByTwo = input.metadata.winByTwo;
-    }
-    if (
-      "scoringType" in input.metadata &&
-      input.metadata.scoringType !== undefined
-    ) {
-      metadata.scoringType = new EnumType(input.metadata.scoringType);
-    }
-    if (
-      "pointsPerSet" in input.metadata &&
-      input.metadata.pointsPerSet !== undefined
-    ) {
-      metadata.pointsPerSet = input.metadata.pointsPerSet;
-    }
-    if (
-      "pointsPerFinalSet" in input.metadata &&
-      input.metadata.pointsPerFinalSet !== undefined
-    ) {
-      metadata.pointsPerFinalSet = input.metadata.pointsPerFinalSet;
-    }
+    const result = mutationResult(
+      await authRequest(CreateGameDocument, { input }),
+      "createGame",
+      "CreateGameResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
-    const sportInput: Record<string, unknown> = {
-      startDate: input.startDate,
-      metadata,
-    };
-
-    if (input.description !== undefined) {
-      sportInput.description = input.description;
-    }
-
-    if (input.location) {
-      sportInput.location = {
-        address: input.location.address,
-        ...(input.location.coordinates && {
-          coordinates: input.location.coordinates,
-        }),
-      };
-    }
-
-    if (input.visibility !== undefined) {
-      sportInput.visibility = new EnumType(input.visibility);
-    }
-
-    if (input.statEntryMode !== undefined) {
-      sportInput.statEntryMode = new EnumType(input.statEntryMode);
-    }
-
-    const mutationInput = { [sportKey]: sportInput };
-
-    const response = await authMutate({
-      createGame: {
-        __args: { input: mutationInput },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "CreateGameResponse",
-            game: {
-              id: true,
-              sportType: true,
-              metadata: gameMetadataFragment,
-              gameStatus: true,
-              startDate: true,
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.createGame, "CreateGameResponse");
-    if (!result.success) return result;
-
-    const gameId = result.data.game.id;
     revalidatePath("/[locale]/games", "page");
-    return { success: true, gameId };
+    return { success: true, gameId: result.data.game.id };
   } catch (error) {
     console.error("Failed to create game:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to create game" };
+    return unexpectedFailure("Failed to create game");
   }
 }
 
 export async function updateGame(
-  input: UpdateGameInput,
+  input: GameUpdate,
 ): Promise<GameActionResult> {
   try {
-    const mutationInput: Record<string, unknown> = { id: input.id };
-    if (input.startDate !== undefined) mutationInput.startDate = input.startDate;
-    if (input.description !== undefined) mutationInput.description = input.description;
-
-    if (input.metadata) {
-      const metadataInput: Record<string, unknown> = {};
-      if (input.metadata.basketball) {
-        const b: Record<string, unknown> = {};
-        if (input.metadata.basketball.format)
-          b.format = new EnumType(input.metadata.basketball.format);
-        if (input.metadata.basketball.periods !== undefined)
-          b.periods = input.metadata.basketball.periods;
-        metadataInput.basketball = b;
-      } else if (input.metadata.tennis) {
-        const t: Record<string, unknown> = {};
-        if (input.metadata.tennis.format)
-          t.format = new EnumType(input.metadata.tennis.format);
-        if (input.metadata.tennis.bestOf !== undefined)
-          t.bestOf = input.metadata.tennis.bestOf;
-        if (input.metadata.tennis.tiebreakFinalSet !== undefined)
-          t.tiebreakFinalSet = input.metadata.tennis.tiebreakFinalSet;
-        metadataInput.tennis = t;
-      } else if (input.metadata.football) {
-        const f: Record<string, unknown> = {};
-        if (input.metadata.football.format)
-          f.format = new EnumType(input.metadata.football.format);
-        if (input.metadata.football.periods !== undefined)
-          f.periods = input.metadata.football.periods;
-        metadataInput.football = f;
-      } else if (input.metadata.pickleball) {
-        const p: Record<string, unknown> = {};
-        if (input.metadata.pickleball.format)
-          p.format = new EnumType(input.metadata.pickleball.format);
-        if (input.metadata.pickleball.bestOf !== undefined)
-          p.bestOf = input.metadata.pickleball.bestOf;
-        if (input.metadata.pickleball.pointsPerGame !== undefined)
-          p.pointsPerGame = input.metadata.pickleball.pointsPerGame;
-        if (input.metadata.pickleball.winByTwo !== undefined)
-          p.winByTwo = input.metadata.pickleball.winByTwo;
-        if (input.metadata.pickleball.scoringType !== undefined)
-          p.scoringType = new EnumType(input.metadata.pickleball.scoringType);
-        metadataInput.pickleball = p;
-      } else if (input.metadata.volleyball) {
-        const v: Record<string, unknown> = {};
-        if (input.metadata.volleyball.format)
-          v.format = new EnumType(input.metadata.volleyball.format);
-        if (input.metadata.volleyball.bestOf !== undefined)
-          v.bestOf = input.metadata.volleyball.bestOf;
-        if (input.metadata.volleyball.pointsPerSet !== undefined)
-          v.pointsPerSet = input.metadata.volleyball.pointsPerSet;
-        if (input.metadata.volleyball.pointsPerFinalSet !== undefined)
-          v.pointsPerFinalSet = input.metadata.volleyball.pointsPerFinalSet;
-        if (input.metadata.volleyball.winByTwo !== undefined)
-          v.winByTwo = input.metadata.volleyball.winByTwo;
-        metadataInput.volleyball = v;
-      } else if (input.metadata.baseball) {
-        const bb: Record<string, unknown> = {};
-        if (input.metadata.baseball.innings !== undefined)
-          bb.innings = input.metadata.baseball.innings;
-        metadataInput.baseball = bb;
-      }
-      mutationInput.metadata = metadataInput;
-    }
-
-    if (input.location !== undefined) {
-      mutationInput.location = input.location;
-    }
-
-    if (input.visibility !== undefined) {
-      mutationInput.visibility = new EnumType(input.visibility);
-    }
-
-    if (input.statEntryMode !== undefined) {
-      mutationInput.statEntryMode = new EnumType(input.statEntryMode);
-    }
-
-    const response = await authMutate({
-      updateGame: {
-        __args: { input: mutationInput },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "UpdateGameResponse",
-            game: {
-              id: true,
-              startDate: true,
-              metadata: gameMetadataFragment,
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.updateGame, "UpdateGameResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(UpdateGameDocument, {
+        input: updateGameSchema.parse(input),
+      }),
+      "updateGame",
+      "UpdateGameResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameId: input.id };
   } catch (error) {
     console.error("Failed to update game:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to update game" };
+    return unexpectedFailure("Failed to update game");
   }
 }
 
 export async function deleteGame(gameId: string): Promise<GameActionResult> {
   try {
-    const response = await authMutate({
-      deleteGame: {
-        __args: { input: { id: gameId } },
-        __typename: true,
-        __on: [
-          { __typeName: "DeleteGameResponse", id: true },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.deleteGame, "DeleteGameResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(DeleteGameDocument, { input: { id: gameId } }),
+      "deleteGame",
+      "DeleteGameResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/games", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to delete game:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to delete game" };
+    return unexpectedFailure("Failed to delete game");
   }
 }
 
@@ -311,39 +109,18 @@ export async function startGame(
   startDate?: string,
 ): Promise<GameActionResult> {
   try {
-    const mutationInput: Record<string, unknown> = { id: gameId };
-    if (startDate) mutationInput.startDate = startDate;
-
-    const response = await authMutate({
-      startGame: {
-        __args: { input: mutationInput },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "StartGameResponse",
-            game: {
-              id: true,
-              gameStatus: true,
-              startDate: true,
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.startGame, "StartGameResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(StartGameDocument, { input: { id: gameId, startDate } }),
+      "startGame",
+      "StartGameResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameId };
   } catch (error) {
     console.error("Failed to start game:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to start game" };
+    return unexpectedFailure("Failed to start game");
   }
 }
 
@@ -352,39 +129,18 @@ export async function endGame(
   endDate?: string,
 ): Promise<GameActionResult> {
   try {
-    const mutationInput: Record<string, unknown> = { id: gameId };
-    if (endDate) mutationInput.endDate = endDate;
-
-    const response = await authMutate({
-      endGame: {
-        __args: { input: mutationInput },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "EndGameResponse",
-            game: {
-              id: true,
-              gameStatus: true,
-              endDate: true,
-            },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.endGame, "EndGameResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(EndGameDocument, { input: { id: gameId, endDate } }),
+      "endGame",
+      "EndGameResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameId };
   } catch (error) {
     console.error("Failed to end game:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to end game" };
+    return unexpectedFailure("Failed to end game");
   }
 }
 
@@ -392,32 +148,18 @@ export async function finalizeGameResults(
   gameId: string,
 ): Promise<GameActionResult> {
   try {
-    const response = await authMutate({
-      finalizeGameResults: {
-        __args: { input: { id: gameId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "FinalizeGameResultsResponse",
-            game: { id: true, gameStatus: true },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.finalizeGameResults, "FinalizeGameResultsResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(FinalizeGameResultsDocument, { input: { id: gameId } }),
+      "finalizeGameResults",
+      "FinalizeGameResultsResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameId };
   } catch (error) {
     console.error("Failed to finalize game results:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to finalize game results" };
+    return unexpectedFailure("Failed to finalize game results");
   }
 }
 
@@ -425,32 +167,18 @@ export async function unfinalizeGameResults(
   gameId: string,
 ): Promise<GameActionResult> {
   try {
-    const response = await authMutate({
-      unfinalizeGameResults: {
-        __args: { input: { id: gameId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "UnfinalizeGameResultsResponse",
-            game: { id: true, gameStatus: true },
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.unfinalizeGameResults, "UnfinalizeGameResultsResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(UnfinalizeGameResultsDocument, { input: { id: gameId } }),
+      "unfinalizeGameResults",
+      "UnfinalizeGameResultsResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameId };
   } catch (error) {
     console.error("Failed to unfinalize game results:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to unfinalize game results" };
+    return unexpectedFailure("Failed to unfinalize game results");
   }
 }
 
@@ -473,23 +201,11 @@ export async function loadMoreGames(
 }
 
 export async function loadGameMembers(gameId: string): Promise<{
-  members: Edge<GameMember>[];
+  members: Edge<GameMemberFragment>[];
 } | null> {
   try {
-    const response = await authQuery({
-      game: {
-        __args: { id: gameId },
-        members: {
-          __args: { first: 50 },
-          edges: {
-            cursor: true,
-            node: gameMemberSelection,
-          },
-        },
-      },
-    });
-
-    return { members: response.data?.game?.members?.edges ?? [] };
+    const { data } = await authRequest(GameMembersDocument, { gameId });
+    return data?.game ? { members: data.game.members.edges } : null;
   } catch (error) {
     console.error("Failed to load game members:", error);
     return null;
@@ -501,32 +217,18 @@ export async function addGameEditor(
   userId: string,
 ): Promise<GameMemberActionResult> {
   try {
-    const response = await authMutate({
-      addGameEditor: {
-        __args: { input: { gameId, userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "AddGameEditorResponse",
-            gameMember: gameMemberSelection,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.addGameEditor, "AddGameEditorResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(AddGameEditorDocument, { input: { gameId, userId } }),
+      "addGameEditor",
+      "AddGameEditorResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameMember: result.data.gameMember };
   } catch (error) {
     console.error("Failed to add game editor:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to add editor" };
+    return unexpectedFailure("Failed to add editor");
   }
 }
 
@@ -535,29 +237,18 @@ export async function removeGameEditor(
   userId: string,
 ): Promise<GameActionResult> {
   try {
-    const response = await authMutate({
-      removeGameEditor: {
-        __args: { input: { gameId, userId } },
-        __typename: true,
-        __on: [
-          { __typeName: "RemoveGameEditorResponse", id: true },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.removeGameEditor, "RemoveGameEditorResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(RemoveGameEditorDocument, { input: { gameId, userId } }),
+      "removeGameEditor",
+      "RemoveGameEditorResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true };
   } catch (error) {
     console.error("Failed to remove game editor:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to remove editor" };
+    return unexpectedFailure("Failed to remove editor");
   }
 }
 
@@ -566,32 +257,18 @@ export async function transferGameOwnership(
   userId: string,
 ): Promise<GameMemberActionResult> {
   try {
-    const response = await authMutate({
-      transferGameOwnership: {
-        __args: { input: { gameId, userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "TransferGameOwnershipResponse",
-            gameMember: gameMemberSelection,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.transferGameOwnership, "TransferGameOwnershipResponse");
-    if (!result.success) return result;
+    const result = mutationResult(
+      await authRequest(TransferGameOwnershipDocument, { input: { gameId, userId } }),
+      "transferGameOwnership",
+      "TransferGameOwnershipResponse",
+    );
+    if (!result.success) return actionFailure(result);
 
     revalidatePath("/[locale]/game/[id]", "page");
     return { success: true, gameMember: result.data.gameMember };
   } catch (error) {
     console.error("Failed to transfer game ownership:", error);
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to transfer ownership" };
+    return unexpectedFailure("Failed to transfer ownership");
   }
 }
 
@@ -599,42 +276,13 @@ export async function loadGameMedia(
   gameId: string,
   first: number,
   after?: string,
-): Promise<{ edges: Edge<GameMediaNode>[]; pageInfo: PageInfo } | null> {
+): Promise<{ edges: Edge<GameMediaNode>[]; pageInfo: ForwardPageInfo } | null> {
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    const queryFn = session ? authQuery : query;
+    const { data } = await authRequest(MoreGameMediaDocument, { gameId, first, after });
+    if (!data?.game) return null;
 
-    const response = await queryFn({
-      game: {
-        __args: { id: gameId },
-        media: {
-          __args: {
-            first,
-            ...(after ? { after } : {}),
-          },
-          edges: {
-            cursor: true,
-            node: gameMediaFragment,
-          },
-          pageInfo: {
-            hasNextPage: true,
-            endCursor: true,
-          },
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    const media = response.data?.game?.media;
-    if (!media) return null;
-
-    return {
-      ...media,
-      edges: normalizeGameMediaEdges(media.edges),
-    };
+    const { edges, pageInfo } = data.game.media;
+    return { edges: normalizeGameMediaEdges(edges), pageInfo };
   } catch (error) {
     console.error("Failed to load game media:", error);
     return null;

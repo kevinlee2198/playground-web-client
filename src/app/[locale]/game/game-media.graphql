@@ -1,0 +1,72 @@
+query MoreGameMedia($gameId: ID!, $first: Int!, $after: String) {
+  game(id: $gameId) {
+    media(first: $first, after: $after) {
+      edges {
+        cursor
+        node {
+          ...GameMedia
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+query ResolveUrl($input: ResolveUrlInput!) {
+  resolveUrl(input: $input) {
+    __typename
+    ... on ResolveUrlResponse {
+      ...LinkPreview
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+    ... on DuplicateMediaError {
+      existingGameMediaId
+    }
+    ... on UrlResolutionError {
+      errorCode
+    }
+    ... on RateLimitedError {
+      retryAfterSeconds
+    }
+  }
+}
+
+mutation AddGameMediaLink($input: AddGameMediaLinkInput!) {
+  addGameMediaLink(input: $input) {
+    __typename
+    ... on AddGameMediaLinkResponse {
+      gameMedia {
+        ...GameMedia
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+    ... on DuplicateMediaError {
+      existingGameMediaId
+    }
+    ... on UrlResolutionError {
+      errorCode
+    }
+    ... on RateLimitedError {
+      retryAfterSeconds
+    }
+  }
+}
+
+mutation DeleteGameMedia($input: DeleteGameMediaInput!) {
+  deleteGameMedia(input: $input) {
+    __typename
+    ... on DeleteGameMediaResponse {
+      id
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}

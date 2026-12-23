@@ -1,0 +1,21 @@
+fragment GameInvitation on GameInvitation {
+  id
+  invitee {
+    __typename
+    id
+    displayName
+    username
+  }
+  status
+}
+
+fragment InvitationSendResult on SendGameInvitationItemResult {
+  userId
+  invitation {
+    id
+  }
+  error {
+    __typename
+    ...ErrorFields
+  }
+}

@@ -1,798 +1,449 @@
-import { describe, it, expect, vi } from "vitest";
-import { jsonToGraphQLQuery } from "json-to-graphql-query";
-import { validateOperation } from "../../helpers/schema-contract";
-import { SportType } from "@/graphql/enums.generated";
-import { MutationErrorType } from "@/lib/graphql-result";
-import { SportFormat } from "@/lib/constants";
+import { describe, expect, it, vi } from "vitest";
 
-const { mockAuthMutate, mockAuthQuery, mockQuery } = vi.hoisted(() => ({
-  mockAuthMutate: vi.fn(),
-  mockAuthQuery: vi.fn(),
-  mockQuery: vi.fn(),
+vi.mock("@/lib/graphql/auth-headers", () => ({
+  getAuthHeaders: vi.fn().mockResolvedValue({ Authorization: "Bearer token" }),
 }));
+vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-vi.mock("@/lib/graphql-request", () => ({
-  authMutate: mockAuthMutate,
-  authQuery: mockAuthQuery,
-  query: mockQuery,
-}));
-
-vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: {
-      getSession: vi.fn().mockResolvedValue({ user: { id: "u1" } }),
-    },
-  },
-}));
-
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
-}));
-
-vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
-}));
-
-import { revalidatePath } from "next/cache";
 import {
-  createGame,
-  updateGame,
-  deleteGame,
-  startGame,
-  endGame,
-  loadGameMembers,
   addGameEditor,
-  removeGameEditor,
-  transferGameOwnership,
+  createGame,
+  deleteGame,
+  endGame,
+  finalizeGameResults,
   loadGameMedia,
+  loadGameMembers,
+  removeGameEditor,
+  startGame,
+  transferGameOwnership,
+  unfinalizeGameResults,
+  updateGame,
 } from "@/app/[locale]/game/actions";
-import { mutationErrorShape } from "../../helpers/mutation-error";
+import {
+  AddGameEditorDocument,
+  GameMembersDocument,
+  RemoveGameEditorDocument,
+  TransferGameOwnershipDocument,
+} from "@/app/[locale]/game/game-editors.generated";
+import {
+  CreateGameDocument,
+  DeleteGameDocument,
+  EndGameDocument,
+  FinalizeGameResultsDocument,
+  StartGameDocument,
+  UnfinalizeGameResultsDocument,
+  UpdateGameDocument,
+} from "@/app/[locale]/game/game-lifecycle.generated";
+import { MoreGameMediaDocument } from "@/app/[locale]/game/game-media.generated";
+import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
+import {
+  BasketballFormat,
+  GameRole,
+  GameVisibility,
+  StatEntryMode,
+} from "@/graphql/enums.generated";
+import type {
+  CreateGameInput,
+  UpdateGameInput,
+} from "@/graphql/inputs.generated";
+import { getAuthHeaders } from "@/lib/graphql/auth-headers";
+import {
+  answerWith,
+  describeMutation,
+  failRequest,
+  sentRequests,
+  signedIn,
+  stubBackend,
+} from "../../helpers/game-action";
 
-function mockMutateSuccess(
-  key: string,
-  typeName: string,
-  fields: Record<string, unknown> = {},
-) {
-  mockAuthMutate.mockResolvedValueOnce({
-    data: { [key]: { __typename: typeName, ...fields } },
-  });
-}
+const game = { id: "7" };
+const START = "2026-03-10T19:00:00.000Z";
 
-function mockMutateGraphqlError(message: string) {
-  mockAuthMutate.mockResolvedValueOnce({
-    data: {},
-    errors: [{ message }],
-  });
-}
+const editor: GameMemberFragment = {
+  id: "m1",
+  user: {
+    __typename: "User",
+    id: "10",
+    firstName: "Bob",
+    lastName: "Jones",
+    displayName: "Bob J",
+    username: "bob",
+  },
+  role: GameRole.EDITOR,
+};
 
-function mockMutateUnionError(
-  key: string,
-  errorTypeName: string,
-  message: string,
-) {
-  mockAuthMutate.mockResolvedValueOnce({
-    data: { [key]: { __typename: errorTypeName, message } },
-  });
-}
+stubBackend();
 
-function mockMutateNetworkError() {
-  mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
-}
-
-const memberUser =
-  "user { __typename ... on User { id firstName lastName displayName username } }";
-
-function getMutationInput(key: string): Record<string, unknown> {
-  const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
-  return (callArg[key] as { __args: { input: Record<string, unknown> } }).__args.input;
-}
-
-describe("createGame", () => {
-  it("returns success with gameId on basketball game creation", async () => {
-    mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: "42", sportType: "BASKETBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-01-01" },
-    });
-
-    const result = await createGame({
-      sportType: SportType.BASKETBALL,
-      startDate: "2025-01-01",
-      metadata: { format: SportFormat.FIVE_ON_FIVE, periods: 4 },
-    });
-
-    expect(result).toEqual({ success: true, gameId: "42" });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
-  });
-
-  it("uses lowercase sport type as @oneOf key", async () => {
-    mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: "10", sportType: "TENNIS", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-06-01" },
-    });
-
-    await createGame({
-      sportType: SportType.TENNIS,
-      startDate: "2025-06-01",
-      metadata: { format: SportFormat.SINGLES, bestOf: 3, tiebreakFinalSet: true },
-    });
-
-    const mutInput = getMutationInput("createGame");
-    expect(Object.keys(mutInput)).toEqual(["tennis"]);
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
-  });
-
-  it("includes location with coordinates when provided", async () => {
-    mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: "5", sportType: "FOOTBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-03-01" },
-    });
-
-    await createGame({
-      sportType: SportType.FOOTBALL,
-      startDate: "2025-03-01",
-      metadata: { format: SportFormat.FLAG_FOOTBALL },
-      location: {
-        address: { city: "Boston", country: "USA" },
-        coordinates: { latitude: 42.36, longitude: -71.06 },
-      },
-    });
-
-    const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
-    const footballInput = (
-      callArg.createGame as { __args: { input: { football: { location: unknown } } } }
-    ).__args.input.football;
-    expect(footballInput.location).toMatchObject({
+const newGame: CreateGameInput = {
+  basketball: {
+    startDate: START,
+    metadata: { format: BasketballFormat.FIVE_ON_FIVE, periods: 4 },
+    location: {
       address: { city: "Boston", country: "USA" },
       coordinates: { latitude: 42.36, longitude: -71.06 },
-    });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
-  });
+    },
+  },
+};
 
-  it("omits coordinates key when not provided", async () => {
-    mockMutateSuccess("createGame", "CreateGameResponse", {
-      game: { id: "6", sportType: "FOOTBALL", metadata: {}, gameStatus: "SCHEDULED", startDate: "2025-03-01" },
-    });
-
-    await createGame({
-      sportType: SportType.FOOTBALL,
-      startDate: "2025-03-01",
-      metadata: { format: SportFormat.FLAG_FOOTBALL },
-      location: {
-        address: { city: "Boston", country: "USA" },
-      },
-    });
-
-    const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
-    const footballInput = (
-      callArg.createGame as { __args: { input: { football: { location: Record<string, unknown> } } } }
-    ).__args.input.football;
-    expect(footballInput.location).not.toHaveProperty("coordinates");
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Unauthorized");
-
-    const result = await createGame({
-      sportType: SportType.BASKETBALL,
-      startDate: "2025-01-01",
-      metadata: { format: SportFormat.FIVE_ON_FIVE },
-    });
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Unauthorized",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("createGame", "GameAlreadyExistsError", "Game already exists");
-
-    const result = await createGame({
-      sportType: SportType.BASKETBALL,
-      startDate: "2025-01-01",
-      metadata: { format: SportFormat.FIVE_ON_FIVE },
-    });
-
-    expect(result).toEqual(mutationErrorShape("GameAlreadyExistsError", "Game already exists"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await createGame({
-      sportType: SportType.BASKETBALL,
-      startDate: "2025-01-01",
-      metadata: { format: SportFormat.FIVE_ON_FIVE },
-    });
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to create game",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
+describeMutation("createGame", {
+  call: () => createGame(newGame),
+  document: CreateGameDocument,
+  answer: { createGame: { __typename: "CreateGameResponse", game } },
+  input: newGame,
+  result: { success: true, gameId: "7" },
+  path: "/[locale]/games",
+  failure: "Failed to create game",
 });
 
-describe("updateGame", () => {
-  it("returns success with gameId on update", async () => {
-    mockMutateSuccess("updateGame", "UpdateGameResponse", {
-      game: { id: "7", startDate: "2025-02-01", metadata: {} },
+describeMutation("updateGame", {
+  call: () => updateGame({ id: "7", startDate: START }),
+  document: UpdateGameDocument,
+  answer: { updateGame: { __typename: "UpdateGameResponse", game } },
+  input: { id: "7", startDate: START },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to update game",
+});
+
+describe("updateGame's input", () => {
+  async function sentInput(input: UpdateGameInput) {
+    answerWith({
+      data: { updateGame: { __typename: "UpdateGameResponse", game } },
     });
+    const result = await updateGame(input as Parameters<typeof updateGame>[0]);
+    return { result, input: sentRequests()[0]?.variables.input };
+  }
 
-    const result = await updateGame({ id: "7", startDate: "2025-02-01" });
-
-    expect(result).toEqual({ success: true, gameId: "7" });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("only sends provided fields (PATCH semantics)", async () => {
-    mockMutateSuccess("updateGame", "UpdateGameResponse", {
-      game: { id: "8", startDate: "2025-03-01", metadata: {} },
-    });
-
-    await updateGame({ id: "8", startDate: "2025-03-01" });
-
-    const mutInput = getMutationInput("updateGame");
-    expect(mutInput).toHaveProperty("id", "8");
-    expect(mutInput).toHaveProperty("startDate", "2025-03-01");
-    expect(mutInput).not.toHaveProperty("description");
-    expect(mutInput).not.toHaveProperty("metadata");
-    expect(mutInput).not.toHaveProperty("location");
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("sends metadata with basketball format when basketball metadata provided", async () => {
-    mockMutateSuccess("updateGame", "UpdateGameResponse", {
-      game: { id: "9", startDate: "2025-04-01", metadata: {} },
-    });
-
-    await updateGame({
-      id: "9",
-      metadata: { basketball: { format: SportFormat.THREE_ON_THREE, periods: 2 } },
-    });
-
-    const mutInput = getMutationInput("updateGame");
-    expect(mutInput).toHaveProperty("metadata");
-    expect((mutInput.metadata as Record<string, unknown>)).toHaveProperty("basketball");
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Not authorized");
-
-    const result = await updateGame({ id: "1", startDate: "2025-01-01" });
+  it("refuses to clear the start date, and sends nothing", async () => {
+    const { result } = await sentInput({ id: "7", startDate: null });
 
     expect(result).toEqual({
       success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Not authorized",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("updateGame", "GameNotFoundError", "Game not found");
-
-    const result = await updateGame({ id: "1", startDate: "2025-01-01" });
-
-    expect(result).toEqual(mutationErrorShape("GameNotFoundError", "Game not found"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await updateGame({ id: "1" });
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
+      errorType: "UNEXPECTED_ERROR",
       message: "Failed to update game",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(sentRequests()).toEqual([]);
+  });
+
+  it("leaves out what is undefined", async () => {
+    const { input } = await sentInput({
+      id: "7",
+      startDate: undefined,
+      description: undefined,
+      location: undefined,
+      metadata: undefined,
+      visibility: undefined,
+      statEntryMode: undefined,
+    });
+
+    expect(input).toStrictEqual({ id: "7" });
+  });
+
+  it("sends null for what may be cleared", async () => {
+    const cleared = {
+      id: "7",
+      description: null,
+      location: null,
+      metadata: null,
+      visibility: null,
+      statEntryMode: null,
+    };
+
+    expect((await sentInput(cleared)).input).toStrictEqual(cleared);
+  });
+
+  it.each<[string, UpdateGameInput["metadata"]]>([
+    ["baseball", { baseball: { innings: 7 } }],
+    ["basketball", { basketball: { format: "THREE_ON_THREE", periods: 2 } }],
+    ["tennis", { tennis: { format: "DOUBLES", bestOf: 5, tiebreakFinalSet: false } }],
+    ["football", { football: { format: "FLAG_FOOTBALL", periods: null } }],
+    [
+      "pickleball",
+      {
+        pickleball: {
+          format: "SINGLES",
+          bestOf: 3,
+          pointsPerGame: 15,
+          winByTwo: true,
+          scoringType: "RALLY",
+        },
+      },
+    ],
+    [
+      "volleyball",
+      {
+        volleyball: {
+          format: "INDOOR",
+          bestOf: 5,
+          pointsPerSet: 25,
+          pointsPerFinalSet: 15,
+          winByTwo: true,
+        },
+      },
+    ],
+  ])("sends every value of a %s game", async (_sport, metadata) => {
+    const everything: UpdateGameInput = {
+      id: "7",
+      startDate: START,
+      description: "Bring water",
+      location: {
+        name: "Court 1",
+        address: {
+          street: "1 Main St",
+          city: "Boston",
+          state: null,
+          postalCode: "02108",
+          country: "USA",
+        },
+        coordinates: { latitude: 42.36, longitude: -71.06 },
+      },
+      metadata,
+      visibility: GameVisibility.PRIVATE,
+      statEntryMode: StatEntryMode.MANAGER_ONLY,
+    };
+
+    expect((await sentInput(everything)).input).toStrictEqual(everything);
+  });
+
+  it("refuses a number that arrives as text", async () => {
+    await sentInput({
+      id: "7",
+      metadata: { baseball: { innings: "7" as unknown as number } },
+    });
+
+    expect(sentRequests()).toEqual([]);
   });
 });
 
-describe("deleteGame", () => {
-  it("returns success on deletion", async () => {
-    mockMutateSuccess("deleteGame", "DeleteGameResponse", { id: "99" });
-
-    const result = await deleteGame("99");
-
-    expect(result).toEqual({ success: true });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/games", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Forbidden");
-
-    const result = await deleteGame("99");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Forbidden",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("deleteGame", "GameNotFoundError", "Game not found");
-
-    const result = await deleteGame("99");
-
-    expect(result).toEqual(mutationErrorShape("GameNotFoundError", "Game not found"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await deleteGame("99");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to delete game",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
+describeMutation("deleteGame", {
+  call: () => deleteGame("7"),
+  document: DeleteGameDocument,
+  answer: { deleteGame: { __typename: "DeleteGameResponse", id: "7" } },
+  input: { id: "7" },
+  result: { success: true },
+  path: "/[locale]/games",
+  failure: "Failed to delete game",
 });
 
-describe("startGame", () => {
-  it("returns success with gameId", async () => {
-    mockMutateSuccess("startGame", "StartGameResponse", {
-      game: { id: "11", gameStatus: "IN_PROGRESS", startDate: "2025-01-10" },
-    });
-
-    const result = await startGame("11");
-
-    expect(result).toEqual({ success: true, gameId: "11" });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("includes startDate in mutation input when provided", async () => {
-    mockMutateSuccess("startGame", "StartGameResponse", {
-      game: { id: "12", gameStatus: "IN_PROGRESS", startDate: "2025-01-15" },
-    });
-
-    await startGame("12", "2025-01-15");
-
-    const mutInput = getMutationInput("startGame");
-    expect(mutInput).toHaveProperty("startDate", "2025-01-15");
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("omits startDate from mutation input when not provided", async () => {
-    mockMutateSuccess("startGame", "StartGameResponse", {
-      game: { id: "13", gameStatus: "IN_PROGRESS", startDate: "2025-01-20" },
-    });
-
-    await startGame("13");
-
-    const mutInput = getMutationInput("startGame");
-    expect(mutInput).not.toHaveProperty("startDate");
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Game already started");
-
-    const result = await startGame("11");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Game already started",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("startGame", "InvalidGameStatusError", "Cannot start a completed game");
-
-    const result = await startGame("11");
-
-    expect(result).toEqual(mutationErrorShape("InvalidGameStatusError", "Cannot start a completed game"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await startGame("11");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to start game",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
+describeMutation("startGame", {
+  call: () => startGame("7"),
+  document: StartGameDocument,
+  answer: { startGame: { __typename: "StartGameResponse", game } },
+  input: { id: "7" },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to start game",
 });
 
-describe("endGame", () => {
-  it("returns success with gameId", async () => {
-    mockMutateSuccess("endGame", "EndGameResponse", {
-      game: { id: "20", gameStatus: "COMPLETE", endDate: "2025-01-10" },
-    });
+describeMutation("startGame with a date", {
+  call: () => startGame("7", START),
+  document: StartGameDocument,
+  answer: { startGame: { __typename: "StartGameResponse", game } },
+  input: { id: "7", startDate: START },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to start game",
+});
 
-    const result = await endGame("20");
+describeMutation("endGame", {
+  call: () => endGame("7"),
+  document: EndGameDocument,
+  answer: { endGame: { __typename: "EndGameResponse", game } },
+  input: { id: "7" },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to end game",
+});
 
-    expect(result).toEqual({ success: true, gameId: "20" });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
+describeMutation("endGame with a date", {
+  call: () => endGame("7", START),
+  document: EndGameDocument,
+  answer: { endGame: { __typename: "EndGameResponse", game } },
+  input: { id: "7", endDate: START },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to end game",
+});
 
-  it("includes endDate when provided", async () => {
-    mockMutateSuccess("endGame", "EndGameResponse", {
-      game: { id: "21", gameStatus: "COMPLETE", endDate: "2025-01-11" },
-    });
+describeMutation("finalizeGameResults", {
+  call: () => finalizeGameResults("7"),
+  document: FinalizeGameResultsDocument,
+  answer: {
+    finalizeGameResults: { __typename: "FinalizeGameResultsResponse", game },
+  },
+  input: { id: "7" },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to finalize game results",
+});
 
-    await endGame("21", "2025-01-11");
+describeMutation("unfinalizeGameResults", {
+  call: () => unfinalizeGameResults("7"),
+  document: UnfinalizeGameResultsDocument,
+  answer: {
+    unfinalizeGameResults: { __typename: "UnfinalizeGameResultsResponse", game },
+  },
+  input: { id: "7" },
+  result: { success: true, gameId: "7" },
+  failure: "Failed to unfinalize game results",
+});
 
-    const mutInput = getMutationInput("endGame");
-    expect(mutInput).toHaveProperty("endDate", "2025-01-11");
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
+describeMutation("addGameEditor", {
+  call: () => addGameEditor("7", "10"),
+  document: AddGameEditorDocument,
+  answer: {
+    addGameEditor: { __typename: "AddGameEditorResponse", gameMember: editor },
+  },
+  input: { gameId: "7", userId: "10" },
+  result: { success: true, gameMember: editor },
+  failure: "Failed to add editor",
+});
 
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Game not in progress");
+describeMutation("removeGameEditor", {
+  call: () => removeGameEditor("7", "10"),
+  document: RemoveGameEditorDocument,
+  answer: {
+    removeGameEditor: { __typename: "RemoveGameEditorResponse", id: "m1" },
+  },
+  input: { gameId: "7", userId: "10" },
+  result: { success: true },
+  failure: "Failed to remove editor",
+});
 
-    const result = await endGame("20");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Game not in progress",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("endGame", "InvalidGameStatusError", "Cannot end a scheduled game");
-
-    const result = await endGame("20");
-
-    expect(result).toEqual(mutationErrorShape("InvalidGameStatusError", "Cannot end a scheduled game"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await endGame("20");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to end game",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
+describeMutation("transferGameOwnership", {
+  call: () => transferGameOwnership("7", "10"),
+  document: TransferGameOwnershipDocument,
+  answer: {
+    transferGameOwnership: {
+      __typename: "TransferGameOwnershipResponse",
+      gameMember: editor,
+    },
+  },
+  input: { gameId: "7", userId: "10" },
+  result: { success: true, gameMember: editor },
+  failure: "Failed to transfer ownership",
 });
 
 describe("loadGameMembers", () => {
-  const mockEdges = [
-    {
-      cursor: "c1",
-      node: {
-        id: "m1",
-        user: { id: "1", firstName: "Alice", lastName: "Smith", username: "alice" },
-        role: "OWNER",
+  const edges = [{ cursor: "c1", node: editor }];
+  const data = { game: { members: { edges } } };
+
+  it("asks for the members of the game", async () => {
+    answerWith({ data });
+
+    expect(await loadGameMembers("7")).toEqual({ members: edges });
+    expect(sentRequests()).toMatchObject([
+      {
+        query: GameMembersDocument,
+        variables: { gameId: "7" },
+        headers: signedIn,
       },
+    ]);
+  });
+
+  it("returns the members when errors came with them", async () => {
+    answerWith({ data, errors: [{ message: "part of it failed" }] });
+
+    expect(await loadGameMembers("7")).toEqual({ members: edges });
+  });
+
+  it.each([{ data: { game: null } }, { data: null }])(
+    "is a failure, not an empty list, for %j",
+    async (answer) => {
+      answerWith({ ...answer, errors: [{ message: "failed" }] });
+
+      expect(await loadGameMembers("7")).toBeNull();
     },
-  ];
+  );
 
-  it("returns members on success", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: { members: { edges: mockEdges } } },
-    });
+  it("returns null when the request fails", async () => {
+    failRequest();
 
-    const result = await loadGameMembers("1");
-
-    expect(result).toEqual({ members: mockEdges });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns empty members array when edges is null", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: { members: { edges: null } } },
-    });
-
-    const result = await loadGameMembers("1");
-
-    expect(result).toEqual({ members: [] });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns null on network failure", async () => {
-    mockAuthQuery.mockRejectedValueOnce(new Error("Network error"));
-
-    const result = await loadGameMembers("1");
-
-    expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("selects the member's user through ... on User and validates", async () => {
-    mockAuthQuery.mockResolvedValueOnce({ data: { game: { members: { edges: [] } } } });
-
-    await loadGameMembers("1");
-
-    const sent = mockAuthQuery.mock.calls[0][0];
-    expect(jsonToGraphQLQuery({ query: sent })).toContain(memberUser);
-    expect(validateOperation("query", sent)).toEqual([]);
-  });
-});
-
-describe("addGameEditor", () => {
-  const mockMember = {
-    id: "m1",
-    user: { id: "10", firstName: "Bob", lastName: "Jones", username: "bob" },
-    role: "EDITOR",
-  };
-
-  it("returns success with gameMember on success", async () => {
-    mockMutateSuccess("addGameEditor", "AddGameEditorResponse", {
-      gameMember: mockMember,
-    });
-
-    const result = await addGameEditor("1", "10");
-
-    expect(result).toEqual({ success: true, gameMember: mockMember });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("User not found");
-
-    const result = await addGameEditor("1", "10");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "User not found",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("addGameEditor", "UserAlreadyEditorError", "User is already an editor");
-
-    const result = await addGameEditor("1", "10");
-
-    expect(result).toEqual(mutationErrorShape("UserAlreadyEditorError", "User is already an editor"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await addGameEditor("1", "10");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to add editor",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("selects the member's user through ... on User and validates", async () => {
-    mockAuthMutate.mockResolvedValueOnce({ data: null, errors: [{ message: "stop" }] });
-
-    await addGameEditor("1", "2");
-
-    const sent = mockAuthMutate.mock.calls[0][0];
-    expect(jsonToGraphQLQuery({ mutation: sent })).toContain(memberUser);
-    expect(validateOperation("mutation", sent)).toEqual([]);
-  });
-});
-
-describe("removeGameEditor", () => {
-  it("returns success on removal", async () => {
-    mockMutateSuccess("removeGameEditor", "RemoveGameEditorResponse", { id: "m1" });
-
-    const result = await removeGameEditor("1", "10");
-
-    expect(result).toEqual({ success: true });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Member not found");
-
-    const result = await removeGameEditor("1", "10");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Member not found",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("removeGameEditor", "GameMemberNotFoundError", "Editor not found");
-
-    const result = await removeGameEditor("1", "10");
-
-    expect(result).toEqual(mutationErrorShape("GameMemberNotFoundError", "Editor not found"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await removeGameEditor("1", "10");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to remove editor",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-});
-
-describe("transferGameOwnership", () => {
-  const mockMember = {
-    id: "m2",
-    user: { id: "20", firstName: "Carol", lastName: "White", username: "carol" },
-    role: "OWNER",
-  };
-
-  it("returns success with gameMember on transfer", async () => {
-    mockMutateSuccess("transferGameOwnership", "TransferGameOwnershipResponse", {
-      gameMember: mockMember,
-    });
-
-    const result = await transferGameOwnership("1", "20");
-
-    expect(result).toEqual({ success: true, gameMember: mockMember });
-    expect(revalidatePath).toHaveBeenCalledWith("/[locale]/game/[id]", "page");
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Target user not found");
-
-    const result = await transferGameOwnership("1", "20");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Target user not found",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("transferGameOwnership", "UserNotGameMemberError", "User is not a member");
-
-    const result = await transferGameOwnership("1", "20");
-
-    expect(result).toEqual(mutationErrorShape("UserNotGameMemberError", "User is not a member"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await transferGameOwnership("1", "20");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to transfer ownership",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("selects the member's user through ... on User and validates", async () => {
-    mockAuthMutate.mockResolvedValueOnce({ data: null, errors: [{ message: "stop" }] });
-
-    await transferGameOwnership("1", "2");
-
-    const sent = mockAuthMutate.mock.calls[0][0];
-    expect(jsonToGraphQLQuery({ mutation: sent })).toContain(memberUser);
-    expect(validateOperation("mutation", sent)).toEqual([]);
+    expect(await loadGameMembers("7")).toBeNull();
   });
 });
 
 describe("loadGameMedia", () => {
-  const mockMedia = {
-    edges: [
-      {
-        cursor: "c1",
-        node: {
-          __typename: "ImageResource",
-          id: "r1",
-          filename: "photo.jpg",
-          size: 1024,
-          mimeType: "image/jpeg",
-          downloadUrl: "https://example.com/photo.jpg",
-          createdDate: "2025-01-01",
-          width: 800,
-          height: 600,
-          thumbnailUrl: "https://example.com/thumb.jpg",
-        },
+  const addedBy = { id: "10", displayName: "Bob J", username: "bob" };
+  const video = {
+    __typename: "VideoMedia",
+    id: "v1",
+    source: "YOUTUBE",
+    url: "https://example.com/v1",
+    thumbnailUrl: null,
+    title: "Final minutes",
+    description: null,
+    embedWidth: 560,
+    embedHeight: 315,
+    addedBy,
+    createdAt: START,
+    updatedAt: null,
+  };
+  const pageInfo = { hasNextPage: true, endCursor: "c1" };
+  const embedUrl = "https://example.com/embed/v1";
+  const data = {
+    game: {
+      media: {
+        edges: [{ cursor: "c1", node: { ...video, videoEmbedUrl: embedUrl } }],
+        pageInfo,
       },
-    ],
-    pageInfo: { hasNextPage: false, endCursor: "c1" },
+    },
+  };
+  const media = {
+    edges: [{ cursor: "c1", node: { ...video, embedUrl } }],
+    pageInfo,
   };
 
-  it("returns media connection on success", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: { media: mockMedia } },
+  it("asks for the page after the cursor", async () => {
+    answerWith({ data });
+
+    expect(await loadGameMedia("7", 12, "c0")).toEqual(media);
+
+    expect(sentRequests()).toMatchObject([
+      {
+        query: MoreGameMediaDocument,
+        headers: signedIn,
+      },
+    ]);
+    expect(sentRequests()[0].variables).toEqual({
+      gameId: "7",
+      first: 12,
+      after: "c0",
     });
-
-    const result = await loadGameMedia("1", 10);
-
-    expect(result).toEqual(mockMedia);
-    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("passes after cursor when provided", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: { media: mockMedia } },
-    });
+  it("leaves the cursor out of the first page", async () => {
+    answerWith({ data });
 
-    await loadGameMedia("1", 10, "cursor123");
+    await loadGameMedia("7", 12);
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const mediaArgs = (
-      callArg.game as { media: { __args: Record<string, unknown> } }
-    ).media.__args;
-    expect(mediaArgs).toHaveProperty("after", "cursor123");
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(sentRequests()[0].variables).toEqual({ gameId: "7", first: 12 });
   });
 
-  it("omits after from args when not provided", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: { media: mockMedia } },
-    });
+  it("sends a signed-out visitor's request with the same document and no token", async () => {
+    vi.mocked(getAuthHeaders).mockResolvedValueOnce({});
+    answerWith({ data });
 
-    await loadGameMedia("1", 10);
+    expect(await loadGameMedia("7", 12, "c0")).toEqual(media);
 
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const mediaArgs = (
-      callArg.game as { media: { __args: Record<string, unknown> } }
-    ).media.__args;
-    expect(mediaArgs).not.toHaveProperty("after");
-    expect(revalidatePath).not.toHaveBeenCalled();
+    const [{ headers, query }] = sentRequests();
+    expect(query).toBe(MoreGameMediaDocument);
+    expect(headers).not.toHaveProperty("Authorization");
   });
 
-  it("returns null on top-level errors", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: null },
-      errors: [{ message: "Not found" }],
-    });
+  it("returns the media when errors came with them", async () => {
+    answerWith({ data, errors: [{ message: "part of it failed" }] });
 
-    const result = await loadGameMedia("1", 10);
-
-    expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(await loadGameMedia("7", 12)).toEqual(media);
   });
 
-  it("returns null when game.media is missing", async () => {
-    mockAuthQuery.mockResolvedValueOnce({
-      data: { game: { media: null } },
-    });
+  it.each([{ data: { game: null } }, { data: null }])(
+    "returns null for %j",
+    async (answer) => {
+      answerWith({ ...answer, errors: [{ message: "failed" }] });
 
-    const result = await loadGameMedia("1", 10);
+      expect(await loadGameMedia("7", 12)).toBeNull();
+    },
+  );
 
-    expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
+  it("returns null when the request fails", async () => {
+    failRequest();
 
-  it("returns null on network failure", async () => {
-    mockAuthQuery.mockRejectedValueOnce(new Error("Timeout"));
-
-    const result = await loadGameMedia("1", 10);
-
-    expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(await loadGameMedia("7", 12)).toBeNull();
   });
 });

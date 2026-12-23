@@ -20,10 +20,6 @@ import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
-import type {
-  GameInvitation,
-  GameInvitationBulkItemResult,
-} from "@/lib/types/game-invitation";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
@@ -36,6 +32,10 @@ import {
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
+import type {
+  GameInvitationFragment,
+  InvitationSendResultFragment,
+} from "./invite-users-dialog.generated";
 
 interface InviteUsersDialogProps {
   gameId: string;
@@ -77,10 +77,10 @@ function InviteUsersPanel({
   const [isSearching, setIsSearching] = useState(false);
   const [stagedUsers, setStagedUsers] = useState<UserSearchNode[]>([]);
   const [sendResults, setSendResults] = useState<
-    GameInvitationBulkItemResult[] | null
+    InvitationSendResultFragment[] | null
   >(null);
   const [existingInvitations, setExistingInvitations] = useState<
-    GameInvitation[]
+    GameInvitationFragment[]
   >([]);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
   const [isSending, startSending] = useTransition();
@@ -185,7 +185,7 @@ function InviteUsersPanel({
   }
 
   function renderResultsPhase(
-    results: GameInvitationBulkItemResult[],
+    results: InvitationSendResultFragment[],
   ): React.ReactNode {
     return (
       <div className="space-y-4">

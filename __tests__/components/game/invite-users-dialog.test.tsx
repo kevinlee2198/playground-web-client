@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { GameInvitation } from "@/lib/types/game-invitation";
+import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchNode } from "@/lib/types/user";
 
@@ -36,10 +36,9 @@ function user(id: string, displayName: string): UserSearchNode {
   };
 }
 
-function invitation(id: string, invitee: UserSearchNode, status: string): GameInvitation {
+function invitation(id: string, invitee: UserSearchNode, status: GameInvitationStatus): GameInvitationFragment {
   return {
     id,
-    inviter: { id: "1", username: "me", displayName: "Me" },
     invitee: {
       __typename: "User",
       id: invitee.id,
@@ -47,19 +46,14 @@ function invitation(id: string, invitee: UserSearchNode, status: string): GameIn
       displayName: invitee.displayName,
     },
     status,
-    acceptedDate: null,
-    createdDate: "2026-01-01T00:00:00Z",
-  } as unknown as GameInvitation;
+  };
 }
 
-const hiddenInvitation: GameInvitation = {
+const hiddenInvitation = {
   id: "inv-h",
-  inviter: null,
   invitee: { __typename: "HiddenUser" },
   status: GameInvitationStatus.PENDING,
-  acceptedDate: null,
-  createdDate: "2026-01-01T00:00:00Z",
-};
+} as unknown as GameInvitationFragment;
 
 const alice = user("10", "Alice Smith");
 const bob = user("11", "Bob Jones");
@@ -118,7 +112,7 @@ describe("InviteUsersDialog", () => {
       edges: [
         { node: invitation("inv-1", alice, "ACCEPTED") },
         { node: invitation("inv-2", bob, "PENDING") },
-        { node: invitation("inv-3", carol, "DECLINED") },
+        { node: invitation("inv-3", carol, "DECLINED" as GameInvitationStatus) },
       ],
     });
 

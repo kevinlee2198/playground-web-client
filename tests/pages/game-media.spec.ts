@@ -1,11 +1,14 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
+import {
+  AddGameMediaLinkDocument,
+  ResolveUrlDocument,
+} from "@/app/[locale]/game/game-media.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { mockGameViewerCan } from "../fixtures/mock-data/games";
-import { mockMeResponse } from "../fixtures/mock-data/me";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
 import {
@@ -13,31 +16,24 @@ import {
   mockVideoMedia,
   mockLivestreamMedia,
   mockLinkMedia,
-  mockResolveUrlResponse,
-  mockAddGameMediaLinkResponse,
-  mockDuplicateMediaError,
+  mockLinkPreview,
 } from "../fixtures/mock-data/game-media";
 
 function answerGameWithMedia(next: NextFixture, ...media: GameMediaFragment[]) {
   answerGamePage(next, { gameStatus: "IN_PROGRESS", media: buildConnection(media) });
 }
 
-function multiOperationHandler(
-  responses: Record<string, () => unknown>,
-) {
-  return answerGraphQL(({ query }) => {
-    if (/\bme\s*\{/.test(query)) {
-      return mockMeResponse();
-    }
+const LINK = "https://www.youtube.com/watch?v=abc123";
 
-    for (const [field, factory] of Object.entries(responses)) {
-      if (new RegExp(`\\b${field}\\s*[({]`).test(query)) {
-        return factory();
-      }
-    }
-
-    return { data: {} };
-  });
+function answerPreview(next: NextFixture) {
+  next.onFetch(
+    answer(ResolveUrlDocument, ({ input }) => {
+      expect(input).toEqual({ gameId: "game-1", url: LINK });
+      return {
+        data: { resolveUrl: { __typename: "ResolveUrlResponse" as const, ...mockLinkPreview() } },
+      };
+    }),
+  );
 }
 
 function holdRequestUploadUntil(gate: Promise<void>) {
@@ -163,16 +159,12 @@ test.describe("Add Link Dialog", () => {
     next,
   }) => {
     answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
-    next.onFetch(
-      multiOperationHandler({
-        resolveUrl: () => mockResolveUrlResponse(),
-      }),
-    );
+    answerPreview(next);
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /add link/i }).click();
     const urlInput = authenticatedPage.getByLabel(/url/i);
     await expect(urlInput).toBeVisible();
-    await urlInput.fill("https://www.youtube.com/watch?v=abc123");
+    await urlInput.fill(LINK);
     await authenticatedPage.getByRole("button", { name: /preview/i }).click();
     await expect(
       authenticatedPage.getByText("Test Video Title").first(),
@@ -184,18 +176,25 @@ test.describe("Add Link Dialog", () => {
     next,
   }) => {
     answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
+    answerPreview(next);
     next.onFetch(
-      multiOperationHandler({
-        resolveUrl: () => mockResolveUrlResponse(),
-        addGameMediaLink: () =>
-          mockAddGameMediaLinkResponse({ title: "Added Video" }),
+      answer(AddGameMediaLinkDocument, ({ input }) => {
+        expect(input).toEqual({ gameId: "game-1", url: LINK });
+        return {
+          data: {
+            addGameMediaLink: {
+              __typename: "AddGameMediaLinkResponse" as const,
+              gameMedia: mockVideoMedia({ title: "Added Video" }),
+            },
+          },
+        };
       }),
     );
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /add link/i }).click();
     const urlInput = authenticatedPage.getByLabel(/url/i);
     await expect(urlInput).toBeVisible();
-    await urlInput.fill("https://www.youtube.com/watch?v=abc123");
+    await urlInput.fill(LINK);
     await authenticatedPage.getByRole("button", { name: /preview/i }).click();
     const previewTitle = authenticatedPage.getByText("Test Video Title").first();
     await expect(previewTitle).toBeVisible({ timeout: 10000 });
@@ -203,6 +202,7 @@ test.describe("Add Link Dialog", () => {
     await expect(
       authenticatedPage.getByText(/link added/i).first(),
     ).toBeVisible({ timeout: 10000 });
+    await expect(authenticatedPage.getByAltText("Added Video")).toBeVisible();
   });
 
   test("shows duplicate error when URL already exists", async ({
@@ -211,15 +211,21 @@ test.describe("Add Link Dialog", () => {
   }) => {
     answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
     next.onFetch(
-      multiOperationHandler({
-        resolveUrl: () => mockDuplicateMediaError(),
-      }),
+      answer(ResolveUrlDocument, () => ({
+        data: {
+          resolveUrl: {
+            __typename: "DuplicateMediaError" as const,
+            message: "This link already exists",
+            existingGameMediaId: "existing-1",
+          },
+        },
+      })),
     );
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /add link/i }).click();
     const urlInput = authenticatedPage.getByLabel(/url/i);
     await expect(urlInput).toBeVisible();
-    await urlInput.fill("https://www.youtube.com/watch?v=abc123");
+    await urlInput.fill(LINK);
     await authenticatedPage.getByRole("button", { name: /preview/i }).click();
     await expect(
       authenticatedPage.getByText(/already been added/i).first(),
@@ -228,29 +234,37 @@ test.describe("Add Link Dialog", () => {
 });
 
 test.describe("Public Game (Unauthenticated)", () => {
+  function answerVisitedGameWithPhoto(next: NextFixture) {
+    answerVisitedGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      viewerGameRole: null,
+      viewerCan: mockGameViewerCan(),
+      media: buildConnection([mockImageMedia({ title: "My Photo" })]),
+    });
+  }
+
   test("unauthenticated user can view public game media", async ({
     unauthenticatedPage,
     next,
   }) => {
-    answerVisitedGamePage(next, { viewerGameRole: null, viewerCan: mockGameViewerCan() });
+    answerVisitedGameWithPhoto(next);
     await unauthenticatedPage.goto("/en/game/game-1");
-    await expect(
-      unauthenticatedPage.getByLabel(/basketball/i).first(),
-    ).toBeVisible();
+    await expect(unauthenticatedPage.getByAltText("My Photo")).toBeVisible();
   });
 
-  test("unauthenticated user does not see upload or add link buttons", async ({
+  test("unauthenticated user sees the media but no upload or add link buttons", async ({
     unauthenticatedPage,
     next,
   }) => {
-    answerVisitedGamePage(next, { viewerGameRole: null, viewerCan: mockGameViewerCan() });
+    answerVisitedGameWithPhoto(next);
     await unauthenticatedPage.goto("/en/game/game-1");
+    await expect(unauthenticatedPage.getByAltText("My Photo")).toBeVisible();
     await expect(
       unauthenticatedPage.getByRole("button", { name: /add link/i }),
-    ).not.toBeVisible();
+    ).toHaveCount(0);
     await expect(
       unauthenticatedPage.getByRole("button", { name: /upload/i }),
-    ).not.toBeVisible();
+    ).toHaveCount(0);
   });
 });
 
@@ -278,12 +292,14 @@ test.describe("Photo upload", () => {
     const refuse = Promise.withResolvers<void>();
     answerGameWithMedia(next, mockImageMedia());
     next.onFetch(
-      multiOperationHandler({
-        requestUpload: () => ({
-          data: null,
-          errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
-        }),
-      }),
+      answerGraphQL(({ query }) =>
+        /\brequestUpload\s*[({]/.test(query)
+          ? {
+              data: null,
+              errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
+            }
+          : undefined,
+      ),
     );
     next.onFetch(holdRequestUploadUntil(refuse.promise));
     await authenticatedPage.goto("/en/game/game-1");

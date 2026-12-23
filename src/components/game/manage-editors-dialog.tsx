@@ -31,13 +31,13 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
-import type { GameMember } from "@/lib/types/game";
 import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
+import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
 interface ManageEditorsDialogProps {
   gameId: string;
@@ -52,7 +52,7 @@ export function ManageEditorsDialog({
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
   const tParticipants = useTranslations("game.participants");
-  const [members, setMembers] = useState<Edge<GameMember>[]>([]);
+  const [members, setMembers] = useState<Edge<GameMemberFragment>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -60,8 +60,8 @@ export function ManageEditorsDialog({
   const [searchResults, setSearchResults] = useState<UserSearchNode[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  const [removeTarget, setRemoveTarget] = useState<GameMember | null>(null);
-  const [transferTarget, setTransferTarget] = useState<GameMember | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<GameMemberFragment | null>(null);
+  const [transferTarget, setTransferTarget] = useState<GameMemberFragment | null>(null);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {

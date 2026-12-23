@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { HiddenUser } from "@/lib/types/game";
+import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
 import { answerGamePage } from "../fixtures/game-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
@@ -15,7 +15,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 const alice = mockUserRef("user-alice", "Alice Example");
 const bob = mockUserRef("user-bob", "Bob Example");
 const carol = mockUserRef("user-carol", "Carol Hidden");
-const hidden: HiddenUser = { __typename: "HiddenUser" };
+const hidden: GameUser_HiddenUser_Fragment = { __typename: "HiddenUser" };
 
 test("team game: a hidden member shows as Hidden player and their stat row is left out", async ({
   authenticatedPage,

@@ -1,0 +1,75 @@
+query GameInvitations(
+  $gameId: ID!
+  $status: GameInvitationStatus
+  $first: Int!
+  $after: String
+) {
+  game(id: $gameId) {
+    invitations(status: $status, first: $first, after: $after) {
+      edges {
+        cursor
+        node {
+          ...GameInvitation
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+mutation SendGameInvitations($input: SendGameInvitationsInput!) {
+  sendGameInvitations(input: $input) {
+    __typename
+    ... on SendGameInvitationsResponse {
+      results {
+        ...InvitationSendResult
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation AcceptGameInvitation($input: AcceptGameInvitationInput!) {
+  acceptGameInvitation(input: $input) {
+    __typename
+    ... on AcceptGameInvitationResponse {
+      invitation {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation DeclineGameInvitation($input: DeclineGameInvitationInput!) {
+  declineGameInvitation(input: $input) {
+    __typename
+    ... on DeclineGameInvitationResponse {
+      id
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}
+
+mutation CancelGameInvitation($input: CancelGameInvitationInput!) {
+  cancelGameInvitation(input: $input) {
+    __typename
+    ... on CancelGameInvitationResponse {
+      invitation {
+        id
+      }
+    }
+    ... on Error {
+      ...ErrorFields
+    }
+  }
+}

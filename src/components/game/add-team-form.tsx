@@ -3,7 +3,7 @@
 import { addTeamParticipant } from "@/app/[locale]/game/participant-actions";
 import { Button } from "@/components/ui/button";
 import { FormTextareaField, FormTextField } from "@/components/ui/form-field";
-import type { AddTeamInput } from "@/lib/types/game";
+import type { AddTeamInstanceInput } from "@/graphql/inputs.generated";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -43,7 +43,7 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
       setError(null);
 
       startTransition(async () => {
-        const input: AddTeamInput = {
+        const input: AddTeamInstanceInput = {
           gameId,
           name: value.name.trim(),
           description: value.description || undefined,
