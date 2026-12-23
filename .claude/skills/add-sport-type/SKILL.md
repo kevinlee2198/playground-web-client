@@ -98,7 +98,6 @@ Create inputs use `sportType: typeof SportType.{SPORT}` as a literal discriminan
 - [ ] Add `... on {Sport}GameMetadata` to the `GameMetadata` fragment, with the format aliased (`{sport}Format: format`). Alias any other field whose type or nullability differs from another sport's field of the same name, as `bestOf` is
 - [ ] Add `... on {Sport}ParticipantMetadata` to the `ParticipantMetadata` fragment with its score fields
 - [ ] Run `npm run generate`. It rejects a misspelled or conflicting field, but **nothing checks** that you selected every field
-- [ ] Make the same two additions to `gameMetadataFragment` and `participantMetadataFragment` in `src/lib/graphql-fragments.ts` (`__aliasFor` is the alias). The mutations in `src/app/[locale]/game/actions.ts` and `participant-actions.ts` still use them; skip this once those files are converted
 
 **Commit message:** `feat: add {sport} sport type — schema, constants, types, fragments`
 
@@ -174,12 +173,11 @@ A missing sport or format name does not compile. A key that no code uses fails `
 - [ ] Add new form fields to `createGameFormSchema` and `updateGameFormSchema` if the sport introduces fields not covered by existing ones
 - [ ] If the sport uses `bestOf`, add its valid values to the `.refine()` on `bestOf`. Do the same for any other shared field with different valid values
 
-**Server actions — `src/app/[locale]/game/actions.ts`:**
+**Update schema — `src/app/[locale]/game/update-schemas.ts`:**
 
-This is a commonly missed step. The server actions build the actual GraphQL mutation inputs as untyped records, so **nothing checks** a forgotten field or branch: the value is silently dropped.
+This is a commonly missed step. The forms build typed inputs, and `createGame` sends its input as it is, but `updateGame` first parses its input with `updateGameSchema`.
 
-- [ ] **`createGame`**: Add a check for each metadata field no other sport has. `sportKey` is the lowercased `SportType`; change it only if the schema's key differs from that (a multi-word sport such as `TRACK_AND_FIELD`). **Important**: enum-valued fields must be wrapped in `new EnumType(value)`.
-- [ ] **`updateGame`**: Add a branch for the new sport's metadata, with the same `EnumType` wrapping.
+- [ ] Add a `z.strictObject({ {sport}: z.strictObject({ ... }) })` member to `gameMetadataSchema`, with every field of `{Sport}GameMetadataInput`. Use `z.enum({Sport}Format)` for an enum field. **Nothing checks** a missing member: `satisfies z.ZodType<GameMetadataInput>` accepts a union with a sport left out, and every edit of that sport's options then fails with "Failed to update game"
 
 **Commit message:** `feat: add {sport} game forms — create and update`
 
