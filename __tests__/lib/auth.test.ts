@@ -313,8 +313,28 @@ describe("getKeycloakTokens", () => {
     travel(5 * MINUTE);
 
     await expect(
-      runPastKeycloakTimeout(authModule.getKeycloakTokens(jar.headers())),
+      runPastKeycloakTimeout(keycloak, authModule.getKeycloakTokens(jar.headers())),
     ).rejects.toMatchObject({ body: { code: "KEYCLOAK_TIMEOUT" } });
+  });
+
+  it("asks Keycloak before it gives up, even when the request is slow to arrive", async () => {
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    const realFetch = globalThis.fetch;
+    const realSetTimeout = globalThis.setTimeout;
+    const slowFetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      await new Promise((resolve) => realSetTimeout(resolve, 200));
+      return realFetch(input, init);
+    });
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    keycloak.tokenDelay = 60 * 1000;
+    travel(5 * MINUTE);
+
+    await expect(
+      runPastKeycloakTimeout(keycloak, authModule.getKeycloakTokens(jar.headers())),
+    ).rejects.toMatchObject({ body: { code: "KEYCLOAK_TIMEOUT" } });
+    slowFetch.mockRestore();
+    expect(keycloak.lastTokenRequest.get("grant_type")).toBe("refresh_token");
   });
 
   it("fails when Keycloak refuses the refresh token", async () => {

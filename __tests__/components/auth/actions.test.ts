@@ -195,7 +195,7 @@ describe("getAccessToken", () => {
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    await expect(runPastKeycloakTimeout(getAccessToken())).rejects.toMatchObject({
+    await expect(runPastKeycloakTimeout(keycloak, getAccessToken())).rejects.toMatchObject({
       body: { code: "KEYCLOAK_TIMEOUT" },
     });
     expect(signOut).not.toHaveBeenCalled();
@@ -345,7 +345,7 @@ describe("fetchCurrentUser when Keycloak does not answer", () => {
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    expect(await runPastKeycloakTimeout(fetchCurrentUser())).toEqual({ status: "error" });
+    expect(await runPastKeycloakTimeout(keycloak, fetchCurrentUser())).toEqual({ status: "error" });
     expect(signOut).not.toHaveBeenCalled();
   });
 });

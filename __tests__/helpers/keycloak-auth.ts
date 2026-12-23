@@ -95,12 +95,16 @@ export async function signIn(auth: AuthModule["auth"], jar: CookieJar, appUrl = 
   return { authorizeUrl: new URL(url), callback };
 }
 
-export async function runPastKeycloakTimeout<T>(work: Promise<T>) {
+export async function runPastKeycloakTimeout<T>(keycloak: KeycloakStub, work: Promise<T>) {
+  const previousRequest = keycloak.lastTokenRequest;
   let settled = false;
   work.then(
     () => (settled = true),
     () => (settled = true),
   );
+  while (!settled && keycloak.lastTokenRequest === previousRequest) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
   while (!settled) await vi.advanceTimersByTimeAsync(100);
   return work;
 }

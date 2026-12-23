@@ -104,7 +104,7 @@ describe("authQuery when Keycloak does not answer", () => {
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    await expect(runPastKeycloakTimeout(queryMe())).rejects.toMatchObject({
+    await expect(runPastKeycloakTimeout(keycloak, queryMe())).rejects.toMatchObject({
       body: { code: "KEYCLOAK_TIMEOUT" },
     });
     expect(backendAuthorizations).toEqual([]);
