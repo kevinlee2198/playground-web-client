@@ -1,5 +1,6 @@
 import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated";
 import type {
+  GameLiveFragment,
   GameParticipant_IndividualParticipant_Fragment,
   GameParticipant_TeamInstance_Fragment,
   GameParticipantFragment,
@@ -85,6 +86,7 @@ function managerCan({
 export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): MockGame {
   const game: Omit<MockGame, "viewerCan"> = {
     id: "game-1",
+    revision: 0,
     startDate: new Date().toISOString(),
     endDate: null,
     origin: "PLANNED",
@@ -121,6 +123,21 @@ export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): M
     ...overrides,
   };
   return { ...game, viewerCan: viewerCan ?? managerCan(game) };
+}
+
+export function liveGameOf(game: MockGame): GameLiveFragment {
+  return {
+    id: game.id,
+    revision: game.revision,
+    gameStatus: game.gameStatus,
+    viewerGameRole: game.viewerGameRole,
+    viewerCan: game.viewerCan,
+    visibility: game.visibility,
+    scoreRecorded: game.scoreRecorded,
+    shareToken: game.shareToken,
+    metadata: game.metadata,
+    participants: game.participants,
+  };
 }
 
 export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {

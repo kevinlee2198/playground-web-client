@@ -11,6 +11,12 @@ let disposed = false;
 
 const BUFFER_MS = 30_000;
 
+const connectedClients = new WeakSet<Client>();
+
+export function isConnected(graphQLClient: Client): boolean {
+  return connectedClients.has(graphQLClient);
+}
+
 function getWsUrl(): string {
   const httpUrl = process.env.NEXT_PUBLIC_API_SERVER_URL;
   if (!httpUrl) {
@@ -57,6 +63,7 @@ export function getGraphQLWsClient(
       },
       connected: (socket) => {
         console.debug("[graphql-ws] Connected");
+        connectedClients.add(created);
         clearExpiryTimer();
         const ws = socket as WebSocket;
         if (lastExpiresAt !== null) {
@@ -72,6 +79,7 @@ export function getGraphQLWsClient(
       },
       closed: (event) => {
         console.debug("[graphql-ws] Closed:", event);
+        connectedClients.delete(created);
         clearExpiryTimer();
       },
     },

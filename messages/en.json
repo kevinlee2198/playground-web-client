@@ -3,7 +3,13 @@
     "title": "Playground",
     "yes": "Yes",
     "loadError": "Something went wrong",
-    "retry": "Try again"
+    "retry": "Try again",
+    "live": {
+      "reconnecting": "Not live. Reconnecting\u2026",
+      "stopped": "Live updates have stopped",
+      "signIn": "Sign in to see live updates",
+      "reload": "Reload"
+    }
   },
   "leagues": {
     "team": {
@@ -851,7 +857,6 @@
       }
     },
     "live": {
-      "connectionLost": "Connection lost. Reconnecting\u2026",
       "gameStarted": "Game is now live",
       "gameEnded": "Game has ended",
       "gameCancelled": "This game has been cancelled",

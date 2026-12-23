@@ -1,17 +1,30 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-vi.mock("@/hooks/use-game-subscription", () => ({
+const { useGameSubscription, requestCatchUp } = vi.hoisted(() => ({
   useGameSubscription: vi.fn(),
+  requestCatchUp: vi.fn(),
 }));
+vi.mock("@/hooks/use-game-subscription", () => ({ useGameSubscription }));
+vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
 
-vi.mock("@/components/game/game-stats", () => ({
-  GameStats: ({ stats }: { stats: GameStatsSnapshot }) => <p>{`stats ${JSON.stringify(stats)}`}</p>,
-}));
+vi.mock("@/components/game/game-stats", async () => {
+  const { useFailedCategories, useStatsRow } = await import(
+    "@/components/game/stats-grid/use-stats-store"
+  );
+  const categories = ["TENNIS"] as const;
+  return {
+    GameStats: ({ game }: { game: GameDetailFragment }) => {
+      const failed = useFailedCategories(categories);
+      const aces = useStatsRow("TENNIS", "7")?.server?.aces;
+      return <p>{`${game.gameStatus}, failed: ${failed}, Alice's aces: ${aces}`}</p>;
+    },
+  };
+});
 vi.mock("@/components/game/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
@@ -31,8 +44,15 @@ import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import type { GameParticipant_IndividualParticipant_Fragment } from "@/graphql/game.generated";
+import type {
+  GameLiveFragment,
+  GameParticipant_IndividualParticipant_Fragment,
+} from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
+import {
+  mockBasketballStatsRow,
+  mockTennisStatsRow,
+} from "../../../../tests/fixtures/mock-data/game-stats";
 import { unknownSport } from "../../../helpers/unknown-sport";
 
 const alice: UserRef = {
@@ -46,6 +66,7 @@ const alice: UserRef = {
 function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment["participant"]): GameDetailFragment {
   return {
     id: "1",
+    revision: 5,
     sportType: "TENNIS",
     metadata: {
       __typename: "TennisGameMetadata",
@@ -80,19 +101,36 @@ function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment[
   } as unknown as GameDetailFragment;
 }
 
-function client(game: GameDetailFragment, stats: GameStatsSnapshot = {}) {
+function client(
+  game: GameDetailFragment,
+  stats: GameStatsSnapshot = {},
+  currentUserId: string | null = "7",
+) {
   return (
     <GameDetailClient
       game={game}
       initialMedia={[]}
       initialMediaPageInfo={{ hasNextPage: false, endCursor: null }}
       initialStats={stats}
-      currentUserId="7"
+      currentUserId={currentUserId}
     >
       {null}
     </GameDetailClient>
   );
 }
+
+type Handlers = Parameters<
+  typeof import("@/hooks/use-game-subscription").useGameSubscription
+>[1];
+
+function live(): Handlers {
+  return useGameSubscription.mock.lastCall![1];
+}
+
+beforeEach(() => {
+  requestCatchUp.mockReset();
+  useGameSubscription.mockReturnValue({ state: { status: "live" }, requestCatchUp });
+});
 
 function announcement(container: HTMLElement): string | null {
   return container.querySelector('[aria-live="polite"]')?.textContent ?? null;
@@ -123,6 +161,17 @@ describe("GameDetailClient invitation", () => {
     inviter: { id: "9", displayName: "Olive" },
   };
 
+  it("takes the invitation away when an update no longer has it", () => {
+    render(client({ ...singlesGame(null), viewerInvitation }));
+    expect(screen.getByText(/team based/)).toBeInTheDocument();
+
+    act(() => {
+      live().onGame(singlesGame(null));
+    });
+
+    expect(screen.queryByText(/team based/)).not.toBeInTheDocument();
+  });
+
   it("tells the invitation card that singles is not played in teams", () => {
     render(client({ ...singlesGame(null), viewerInvitation }));
 
@@ -136,15 +185,156 @@ describe("GameDetailClient invitation", () => {
   });
 });
 
-describe("GameDetailClient stats", () => {
-  it("passes a failed read on as failed, and the rows once the page has loaded again", () => {
-    const { rerender } = render(
-      client(singlesGame(alice), { TENNIS: null }),
-    );
-    expect(screen.getByText('stats {"TENNIS":null}')).toBeInTheDocument();
+describe("GameDetailClient snapshots", () => {
+  const aces = (count: number, version = 0) => [
+    { ...mockTennisStatsRow({ aces: count, version }), user: alice },
+  ];
+  const at = (revision: number, gameStatus = "COMPLETE") =>
+    ({ ...singlesGame(alice), revision, gameStatus }) as GameDetailFragment;
+  const shown = () => screen.getByText(/failed/).textContent;
 
-    rerender(client(singlesGame(alice), { TENNIS: [] }));
+  it("tells a failed read from one without rows, once the page has loaded again", () => {
+    const { rerender } = render(client(singlesGame(alice), { TENNIS: null }));
+    expect(shown()).toBe("COMPLETE, failed: TENNIS, Alice's aces: undefined");
 
-    expect(screen.getByText('stats {"TENNIS":[]}')).toBeInTheDocument();
+    rerender(client(singlesGame(alice), { TENNIS: aces(2) }));
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 2");
+  });
+
+  function catchUp(game: GameDetailFragment, stats: GameStatsSnapshot) {
+    let isApplied: boolean | undefined;
+    act(() => {
+      isApplied = live().onCatchUp({ game, stats });
+    });
+    return isApplied;
+  }
+
+  it("applies a catch-up's game and stats, and says so", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+
+    expect(catchUp(at(6, "FINALIZED"), { TENNIS: aces(3, 1) })).toBe(true);
+
+    expect(shown()).toBe("FINALIZED, failed: , Alice's aces: 3");
+  });
+
+  it("drops a catch-up older than an event it has applied, stats included, and says so", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+    act(() => live().onGame(at(8, "FINALIZED")));
+
+    expect(catchUp(at(7), { TENNIS: aces(3, 1) })).toBe(false);
+
+    expect(shown()).toBe("FINALIZED, failed: , Alice's aces: 1");
+  });
+
+  it("drops page data older than what came live, and asks for a catch-up in its place", () => {
+    const { rerender } = render(client(at(5), { TENNIS: aces(1) }));
+    act(() => live().onGame(at(8, "FINALIZED")));
+
+    rerender(client(at(6), { TENNIS: aces(3, 1) }));
+
+    expect(shown()).toBe("FINALIZED, failed: , Alice's aces: 1");
+    expect(requestCatchUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for no catch-up when the page data is applied", () => {
+    const { rerender } = render(client(at(5), { TENNIS: aces(1) }));
+
+    rerender(client(at(5), { TENNIS: aces(3, 1) }));
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 3");
+    expect(requestCatchUp).not.toHaveBeenCalled();
+  });
+
+  it("drops the stats of a player an event removed", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+
+    act(() => live().onGame({ ...singlesGame(null), revision: 6 }));
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: undefined");
+  });
+
+  it("says whether it applied an event's game", () => {
+    render(client(at(5)));
+    let outcomes: boolean[] = [];
+
+    act(() => {
+      outcomes = [6, 6, 5].map((revision) => live().onGame(at(revision)));
+    });
+
+    expect(outcomes).toEqual([true, true, false]);
+  });
+
+  it("keeps the players of an update when the event applied right after it is missing its own", () => {
+    render(client({ ...singlesGame(null), revision: 5 }));
+
+    act(() => {
+      live().onGame(at(6));
+      live().onGame({ ...at(7), participants: null } as unknown as GameLiveFragment);
+    });
+    act(() => live().onGame(at(8)));
+
+    expect(requestCatchUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a catch-up when an event adds a player, whose earlier stats it does not bring", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+    act(() => live().onGame({ ...singlesGame(null), revision: 6 }));
+    expect(requestCatchUp).not.toHaveBeenCalled();
+
+    act(() => live().onGame(at(7)));
+
+    expect(requestCatchUp).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for none when the players are the same, or the event is too old to be applied", () => {
+    render(client({ ...singlesGame(null), revision: 5 }));
+
+    act(() => live().onGame({ ...singlesGame(null), revision: 6 }));
+    act(() => live().onGame(at(4)));
+
+    expect(requestCatchUp).not.toHaveBeenCalled();
+  });
+
+  it("asks for none when a catch-up adds the player, and the stats with them", () => {
+    render(client({ ...singlesGame(null), revision: 5 }));
+
+    catchUp(at(6), { TENNIS: aces(3) });
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 3");
+    expect(requestCatchUp).not.toHaveBeenCalled();
+  });
+
+  it("keeps its players when an event's participants are missing", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+
+    act(() => live().onGame({ ...at(6), participants: null } as unknown as GameLiveFragment));
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 1");
+  });
+
+  it("does not put saved basketball stats among another sport's", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+
+    act(() => live().onBasketballStats([{ ...mockBasketballStatsRow({ version: 9 }), user: alice }]));
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 1");
+  });
+});
+
+describe("GameDetailClient when live updates have stopped", () => {
+  it.each([
+    [true, "7"],
+    [false, null],
+  ])("knows whether the viewer is signed in: %s", (isSignedIn, currentUserId) => {
+    useGameSubscription.mockReturnValue({
+      state: { status: "stopped", reason: "other" },
+      requestCatchUp,
+    });
+
+    render(client(singlesGame(alice), {}, currentUserId));
+
+    expect(screen.getByRole("button", { name: "common.live.reload" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "auth.signIn" }) === null).toBe(isSignedIn);
   });
 });

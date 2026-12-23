@@ -3,6 +3,7 @@ import {
   GamePageDocument,
   GamePageViewerDocument,
 } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GameCatchUpDocument } from "@/app/api/games/[id]/live/game-catch-up.generated";
 import {
   SPORT_CATEGORIES,
   type StatCategoryKey,
@@ -82,5 +83,15 @@ export function answerGamePage(
   const game = mockGame(overrides);
   answerGame(next, game);
   answerViewer(next);
+  answerGameStats(next, game, stats);
+}
+
+export function answerCatchUp(
+  next: NextFixture,
+  overrides?: Partial<MockGame>,
+  stats: MockStats = {},
+) {
+  const game = mockGame(overrides);
+  next.onFetch(answer(GameCatchUpDocument, () => ({ data: { game } })));
   answerGameStats(next, game, stats);
 }

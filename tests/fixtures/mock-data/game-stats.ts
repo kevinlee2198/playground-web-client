@@ -7,7 +7,7 @@ export function mockBasketballStatsRow(
   overrides?: Partial<BasketballStatsRowFragment>,
 ): BasketballStatsRowFragment {
   return {
-    id: "stats-1",
+    id: "1",
     version: 0,
     user: mockUserRef("user-alice", "Alice Example"),
     points: null,
@@ -39,7 +39,7 @@ export function mockTennisStatsRow(
   overrides?: Partial<TennisStatsRowFragment>,
 ): TennisStatsRowFragment {
   return {
-    id: "stats-1",
+    id: "1",
     version: 0,
     user: mockUserRef("user-alice", "Alice Example"),
     aces: null,
@@ -67,7 +67,7 @@ export function mockBaseballPitchingStatsRow(
   overrides?: Partial<BaseballPitchingStatsRowFragment>,
 ): BaseballPitchingStatsRowFragment {
   return {
-    id: "stats-1",
+    id: "1",
     version: 0,
     user: mockUserRef("user-alice", "Alice Example"),
     strikeouts: null,

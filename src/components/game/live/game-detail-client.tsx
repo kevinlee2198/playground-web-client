@@ -5,9 +5,12 @@ import { GameDetailActions } from "@/components/game/game-detail-actions";
 import { GameMediaSection } from "@/components/game/game-media-section";
 import { GameParticipants } from "@/components/game/game-participants";
 import { InvitationActionCard } from "@/components/game/invitation-action-card";
-import { getParticipantName } from "@/components/game/score/participant-utils";
+import { getParticipantName, rosterUserIds } from "@/components/game/score/participant-utils";
+import { createStatsStore, type StatsStoreSnapshot } from "@/components/game/stats-grid/stats-store";
+import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
+import { NotLive } from "@/components/playground/not-live";
+import type { GameLiveFragment } from "@/graphql/game.generated";
 import { useGameSubscription } from "@/hooks/use-game-subscription";
-import { isUserRef } from "@/lib/types/game";
 import {
   getSportParticipationType,
   isKnownSport,
@@ -17,27 +20,35 @@ import {
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import type { GameMediaNode } from "@/lib/types/game-media";
-import { WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import type { GameDetailFragment } from "./game-detail-client.generated";
-import {
-  createInitialState,
-  gameLiveReducer,
-  type LiveGameState,
-} from "./game-live-reducer";
+import { gameLiveReducer, type LiveGameState } from "./game-live-reducer";
 
 const GameLiveContext = createContext<LiveGameState | null>(null);
 
 export function useGameLiveContext(): LiveGameState | null {
   return useContext(GameLiveContext);
+}
+
+function statsSnapshot(
+  { revision, participants }: GameLiveFragment,
+  stats: GameStatsSnapshot,
+): StatsStoreSnapshot {
+  return {
+    revision,
+    rosterUserIds: participants ? rosterUserIds(participants) : null,
+    stats,
+  };
 }
 
 interface GameDetailClientProps {
@@ -58,19 +69,35 @@ export function GameDetailClient({
   children,
 }: GameDetailClientProps) {
   const t = useTranslations();
-  const [state, dispatch] = useReducer(
-    gameLiveReducer,
-    null,
-    () => createInitialState(game, initialStats),
+  const [state, dispatch] = useReducer(gameLiveReducer, { game });
+  const [statsStore] = useState(() => createStatsStore(statsSnapshot(game, initialStats)));
+
+  const applySnapshot = useCallback(
+    (nextGame: GameDetailFragment, stats: GameStatsSnapshot) => {
+      dispatch({ type: "SYNC_FROM_SERVER", game: nextGame });
+      return statsStore.applySnapshot(statsSnapshot(nextGame, stats)).isApplied;
+    },
+    [statsStore],
   );
+
+  const { state: liveState, requestCatchUp } = useGameSubscription(game.id, {
+    onGame: (liveGame) => {
+      dispatch({ type: "GAME_EVENT", game: liveGame });
+      const { isApplied, hasNewPlayers } = statsStore.applySnapshot(statsSnapshot(liveGame, {}));
+      if (hasNewPlayers) requestCatchUp();
+      return isApplied;
+    },
+    onBasketballStats: (rows) => statsStore.applySaved("BASKETBALL", { rows }),
+    onCatchUp: (catchUp) => applySnapshot(catchUp.game, catchUp.stats),
+  });
 
   const prevGameRef = useRef(game);
   useEffect(() => {
     if (prevGameRef.current !== game) {
       prevGameRef.current = game;
-      dispatch({ type: "SYNC_FROM_SERVER", game, stats: initialStats });
+      if (!applySnapshot(game, initialStats)) requestCatchUp();
     }
-  }, [game, initialStats]);
+  }, [game, initialStats, applySnapshot, requestCatchUp]);
 
   const prevStateRef = useRef(state);
   const announcerRef = useRef<HTMLDivElement>(null);
@@ -141,29 +168,8 @@ export function GameDetailClient({
     }
   }, [state, t]);
 
-  useGameSubscription({
-    gameId: game.id,
-    enabled: true,
-    onEvent: (event) => dispatch({ type: "GAME_EVENT", event }),
-    onConnectionLost: () => dispatch({ type: "CONNECTION_LOST" }),
-    onReconnect: () => dispatch({ type: "RECONNECTED" }),
-  });
-
   const isParticipant =
-    currentUserId != null &&
-    state.game.participants.edges.some((edge) => {
-      const node = edge.node;
-      if (node.__typename === "TeamInstance") {
-        return node.roster.some((u) => isUserRef(u) && u.id === currentUserId);
-      }
-      if (node.__typename === "IndividualParticipant") {
-        return (
-          isUserRef(node.participant) &&
-          node.participant.id === currentUserId
-        );
-      }
-      return false;
-    });
+    currentUserId != null && rosterUserIds(state.game.participants).has(currentUserId);
 
   const canContribute = state.game.viewerCan.addMedia;
 
@@ -175,15 +181,7 @@ export function GameDetailClient({
 
   return (
     <GameLiveContext.Provider value={state}>
-      {!state.isConnected && (
-        <div
-          role="alert"
-          className="mb-4 flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400"
-        >
-          <WifiOff className="size-4 shrink-0" />
-          <span>{t("game.live.connectionLost")}</span>
-        </div>
-      )}
+      <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
       {children}
 
@@ -215,7 +213,9 @@ export function GameDetailClient({
         />
       </section>
 
-      <GameStats game={state.game} stats={state.stats} currentUserId={currentUserId} />
+      <StatsStoreProvider value={statsStore}>
+        <GameStats game={state.game} currentUserId={currentUserId} />
+      </StatsStoreProvider>
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
     </GameLiveContext.Provider>

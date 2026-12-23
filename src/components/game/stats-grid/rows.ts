@@ -29,6 +29,10 @@ export function canEditRow(
   return enterStats || (enterOwnStats && playerId === userId);
 }
 
+export function isOwnRow(viewer: StatsViewer, playerId: string): boolean {
+  return !viewer.enterStats && canEditRow(viewer, playerId);
+}
+
 export function hasRecordedValue<T>(
   { columns }: Pick<StatsDefinition<T>, "columns">,
   stats: T,
@@ -72,7 +76,7 @@ export function gridRows<T extends StatsNode>({
             player,
             stats: row,
             hasValues,
-            isYou: !viewer.enterStats && canEditRow(viewer, player.id),
+            isYou: isOwnRow(viewer, player.id),
           },
         ]
       : [];
@@ -108,4 +112,19 @@ export function columnMaxima<T>(
     if (values.some((value) => value < max)) maxima.set(key, max);
   }
   return maxima;
+}
+
+export function bestStats<T>(
+  rows: readonly GridRow<T>[],
+  keys: readonly NumberStatKey<T>[],
+): Record<string, string> {
+  const maxima = columnMaxima(rows, keys);
+  return Object.fromEntries(
+    rows.flatMap(({ player, stats }) => {
+      const best = keys.filter(
+        (key) => stats !== null && maxima.has(key) && numberStat(stats, key) === maxima.get(key),
+      );
+      return best.length > 0 ? [[player.id, best.join(" ")]] : [];
+    }),
+  );
 }

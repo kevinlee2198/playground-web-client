@@ -1,392 +1,388 @@
-import { parse, visit } from "graphql";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
+import { parse, print, visit } from "graphql";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LiveState } from "@/lib/graphql/subscribe-live";
+import { mockBasketballStatsRow } from "../../tests/fixtures/mock-data/game-stats";
 
-type Sink = {
-  next: (value: unknown) => void;
-  error: (error: unknown) => void;
-  complete: () => void;
-};
-
-const { mockUnsubscribe, mockOnCleanup, mockOn, mockSubscribe, capturedState } =
-  vi.hoisted(() => {
-    const capturedState = {
-      sink: null as Sink | null,
-      connectedHandler: null as (() => void) | null,
-      closedHandler: null as ((event?: unknown) => void) | null,
-    };
-
-    const mockUnsubscribe = vi.fn();
-    const mockOnCleanup = vi.fn();
-    const mockOn = vi
-      .fn()
-      .mockImplementation((event: string, handler: (event?: unknown) => void) => {
-        if (event === "connected") capturedState.connectedHandler = handler;
-        if (event === "closed") capturedState.closedHandler = handler;
-        return mockOnCleanup;
-      });
-    const mockSubscribe = vi
-      .fn()
-      .mockImplementation((_payload: unknown, sink: Sink) => {
-        capturedState.sink = sink;
-        return mockUnsubscribe;
-      });
-
-    return { mockUnsubscribe, mockOnCleanup, mockOn, mockSubscribe, capturedState };
-  });
-
-vi.mock("@/components/auth/actions", () => ({
-  getAccessToken: vi
-    .fn()
-    .mockResolvedValue({ token: "mock-token", expiresAt: null }),
+const { subscribeLive, unsubscribe, fetchMock, client } = vi.hoisted(() => ({
+  subscribeLive: vi.fn(),
+  unsubscribe: vi.fn(),
+  fetchMock: vi.fn(),
+  client: {},
 }));
 
-vi.mock("@/lib/graphql/ws-client", () => ({
-  getGraphQLWsClient: vi.fn(() => ({
-    subscribe: mockSubscribe,
-    on: mockOn,
-    dispose: vi.fn(),
-  })),
-}));
+vi.mock("@/components/auth/actions", () => ({ getAccessToken: vi.fn() }));
+vi.mock("@/lib/graphql/ws-client", () => ({ getGraphQLWsClient: () => client }));
+vi.mock("@/lib/graphql/subscribe-live", () => ({ subscribeLive }));
 
-import { useGameSubscription } from "@/hooks/use-game-subscription";
-import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { GameEventsDocument } from "@/hooks/game-events.generated";
+import { useGameSubscription } from "@/hooks/use-game-subscription";
 
-describe("useGameSubscription", () => {
-  beforeEach(() => {
-    capturedState.sink = null;
-    capturedState.connectedHandler = null;
-    capturedState.closedHandler = null;
+const SNAPSHOT_EVENTS = [
+  "GameStartedEvent",
+  "GameEndedEvent",
+  "GameResultsFinalizedEvent",
+  "GameResultsUnfinalizedEvent",
+  "GameResultChangedEvent",
+  "GameCancelledEvent",
+  "GameScoreUpdatedEvent",
+  "GameParticipantAddedEvent",
+  "GameParticipantRemovedEvent",
+  "TeamRosterUpdatedEvent",
+  "GameUpdatedEvent",
+];
 
-    mockOn.mockImplementation((event: string, handler: (event?: unknown) => void) => {
-      if (event === "connected") capturedState.connectedHandler = handler;
-      if (event === "closed") capturedState.closedHandler = handler;
-      return mockOnCleanup;
-    });
-    mockSubscribe.mockImplementation((_payload: unknown, sink: Sink) => {
-      capturedState.sink = sink;
-      return mockUnsubscribe;
-    });
-    (getGraphQLWsClient as ReturnType<typeof vi.fn>).mockReturnValue({
-      subscribe: mockSubscribe,
-      on: mockOn,
-      dispose: vi.fn(),
-    });
+const STARTED = { __typename: "GameSubscriptionStartedEvent" };
+const CAUGHT_UP = { game: { id: "42" }, stats: {} };
+
+function snapshot(revision: number, __typename = "GameScoreUpdatedEvent") {
+  return { __typename, game: { revision } };
+}
+
+function saved(...rows: unknown[]) {
+  return { __typename: "BasketballStatsSavedEvent", basketballStats: rows };
+}
+
+function watchGame() {
+  const handlers = { onGame: vi.fn<(game: { revision: number }) => boolean>(() => true), onBasketballStats: vi.fn(), onCatchUp: vi.fn(() => true) };
+  const view = renderHook(({ gameId }) => useGameSubscription(gameId, handlers), {
+    initialProps: { gameId: "42" },
   });
+  const sink = () => subscribeLive.mock.lastCall![3];
+  return {
+    ...view,
+    ...handlers,
+    receive: (gameEvents: unknown) => act(() => sink().next({ data: { gameEvents } })),
+    receiveResult: (result: unknown) => act(() => sink().next(result)),
+    report: (state: LiveState) => act(() => sink().onState(state)),
+    state: () => view.result.current.state,
+    games: () => handlers.onGame.mock.calls.map(([game]) => game),
+    revisions: () => handlers.onGame.mock.calls.map(([game]) => game.revision),
+  };
+}
 
-  afterEach(() => {
-    vi.useRealTimers();
+async function pass(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+function setHidden(isHidden: boolean) {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(isHidden);
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
   });
+}
 
-  it("does not subscribe when disabled", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: false, onEvent: vi.fn() }),
-    );
-    expect(getGraphQLWsClient).not.toHaveBeenCalled();
-    expect(mockSubscribe).not.toHaveBeenCalled();
-  });
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockImplementation(async () => Response.json(CAUGHT_UP));
+  subscribeLive.mockReturnValue(unsubscribe);
+});
 
-  it("subscribes when enabled", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
-    );
-    expect(getGraphQLWsClient).toHaveBeenCalled();
-    expect(mockSubscribe).toHaveBeenCalled();
-  });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
-  it("unsubscribes on unmount", () => {
-    const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
-    );
-    unmount();
-    expect(mockUnsubscribe).toHaveBeenCalled();
-  });
-
-  it("sends the GameEvents document with the game's id as a variable", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "42", enabled: true, onEvent: vi.fn() }),
-    );
-    expect(mockSubscribe).toHaveBeenCalledWith(
-      {
-        operationName: "GameEvents",
-        query: GameEventsDocument,
-        variables: { gameId: "42" },
-      },
+describe("the subscription", () => {
+  it("is to the game's events, and follows the game", () => {
+    const { rerender, unmount } = watchGame();
+    expect(subscribeLive).toHaveBeenCalledExactlyOnceWith(
+      client,
+      GameEventsDocument,
+      { gameId: "42" },
       expect.anything(),
     );
-  });
-
-  it("asks an event only for what the page reads, so nothing else can fail it", () => {
-    const fields: string[] = [];
-    let depth = 0;
-    visit(parse(GameEventsDocument), {
-      FragmentDefinition: () => false,
-      Field: {
-        enter({ name }) {
-          if (depth === 1) fields.push(name.value);
-          depth += 1;
-        },
-        leave() {
-          depth -= 1;
-        },
-      },
-    });
-
-    expect(fields).toEqual(["__typename", "game", "basketballStats"]);
-  });
-
-  it("follows the new game when the id changes", () => {
-    const { rerender } = renderHook(
-      ({ gameId }) => useGameSubscription({ gameId, enabled: true, onEvent: vi.fn() }),
-      { initialProps: { gameId: "42" } },
-    );
-    mockUnsubscribe.mockClear();
-    mockSubscribe.mockClear();
 
     rerender({ gameId: "43" });
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(subscribeLive.mock.lastCall![2]).toEqual({ gameId: "43" });
 
-    expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
-    expect(mockSubscribe).toHaveBeenCalledWith(
-      expect.objectContaining({ variables: { gameId: "43" } }),
-      expect.anything(),
-    );
-  });
-
-  it("calls onEvent when a valid event is received after throttle delay", () => {
-    vi.useFakeTimers();
-    const onEvent = vi.fn();
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
-    );
-    const mockEvent = {
-      __typename: "GameStartedEvent",
-      game: {},
-    };
-    capturedState.sink?.next({ data: { gameEvents: mockEvent } });
-    expect(onEvent).not.toHaveBeenCalled();
-
-    act(() => vi.advanceTimersByTime(300));
-    expect(onEvent).toHaveBeenCalledWith(mockEvent);
-  });
-
-  it("does not call onEvent for events without __typename", () => {
-    vi.useFakeTimers();
-    const onEvent = vi.fn();
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
-    );
-    capturedState.sink?.next({
-      data: { gameEvents: { game: {} } },
-    });
-    act(() => vi.advanceTimersByTime(300));
-    expect(onEvent).not.toHaveBeenCalled();
-  });
-
-  it("does not call onEvent when data.gameEvents is null", () => {
-    vi.useFakeTimers();
-    const onEvent = vi.fn();
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
-    );
-    capturedState.sink?.next({ data: { gameEvents: null } });
-    act(() => vi.advanceTimersByTime(300));
-    expect(onEvent).not.toHaveBeenCalled();
-  });
-
-  it("throttles rapid events and only delivers the latest", () => {
-    vi.useFakeTimers();
-    const onEvent = vi.fn();
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
-    );
-    const firstEvent = { __typename: "GameStartedEvent", game: {} };
-    const secondEvent = { __typename: "GameEndedEvent", game: {} };
-    capturedState.sink?.next({ data: { gameEvents: firstEvent } });
-    capturedState.sink?.next({ data: { gameEvents: secondEvent } });
-    act(() => vi.advanceTimersByTime(300));
-    expect(onEvent).toHaveBeenCalledTimes(1);
-    expect(onEvent).toHaveBeenCalledWith(secondEvent);
-  });
-
-  it("cancels the throttle timer on unmount", () => {
-    vi.useFakeTimers();
-    const onEvent = vi.fn();
-    const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
-    );
-    capturedState.sink?.next({
-      data: { gameEvents: { __typename: "GameStartedEvent", game: {} } },
-    });
     unmount();
-    act(() => vi.advanceTimersByTime(300));
-    expect(onEvent).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
   });
 
-  it("registers connected and closed event listeners", () => {
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
-    );
-    expect(capturedState.connectedHandler).toBeDefined();
-    expect(capturedState.closedHandler).toBeDefined();
+  it("gives its state to the page", () => {
+    const { state, report } = watchGame();
+    expect(state()).toEqual({ status: "connecting" });
+
+    report({ status: "retrying" });
+
+    expect(state()).toEqual({ status: "retrying" });
   });
 
-  it("cleans up connection listeners on unmount", () => {
-    const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
-    );
+  it("asks an event only for what the page reads, and an update for the page's whole game", () => {
+    const fields: Record<string, string> = {};
+    visit(parse(GameEventsDocument), {
+      FragmentDefinition: () => false,
+      InlineFragment: ({ typeCondition, selectionSet }) => {
+        fields[typeCondition!.name.value] = selectionSet.selections
+          .map(print)
+          .join()
+          .replace(/\s+/g, " ");
+      },
+    });
+
+    expect(fields).toEqual({
+      ...Object.fromEntries(SNAPSHOT_EVENTS.map((name) => [name, "game { ...GameLive }"])),
+      GameUpdatedEvent: "game { ...GameDetail }",
+      BasketballStatsSavedEvent: "basketballStats { ...BasketballStatsRow }",
+    });
+  });
+});
+
+describe("the game an event brings", () => {
+  it.each(SNAPSHOT_EVENTS)("is taken from %s after 300 ms", async (typename) => {
+    const { receive, revisions } = watchGame();
+
+    receive(snapshot(1, typename));
+    await pass(299);
+    expect(revisions()).toEqual([]);
+    await pass(1);
+
+    expect(revisions()).toEqual([1]);
+  });
+
+  it("is the newest of those that came within 300 ms, whatever their order", async () => {
+    const { receive, revisions } = watchGame();
+
+    receive(snapshot(1));
+    receive(snapshot(3));
+    receive(snapshot(2));
+    await pass(300);
+
+    expect(revisions()).toEqual([3]);
+  });
+
+  it("brings what only an update has as well, although a newer event came right after it", async () => {
+    const { receive, games } = watchGame();
+    const updated = { revision: 6, description: "New place" };
+
+    receive({ __typename: "GameUpdatedEvent", game: { revision: 5, description: "Old place" } });
+    receive({ __typename: "GameUpdatedEvent", game: updated });
+    receive(snapshot(7));
+    await pass(300);
+
+    expect(games()).toEqual([updated, { revision: 7 }]);
+  });
+
+  it("is made up for when an update came too late to be applied, and is let go otherwise", async () => {
+    const { receive, onGame } = watchGame();
+    onGame.mockReturnValue(false);
+
+    receive(snapshot(1));
+    await pass(5000);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    receive(snapshot(1, "GameUpdatedEvent"));
+    await pass(300);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not held back for ever by events that keep coming", async () => {
+    const { receive, revisions } = watchGame();
+
+    for (let revision = 1; revision <= 6; revision++) {
+      receive(snapshot(revision));
+      await pass(100);
+    }
+
+    expect(revisions()).toEqual([3, 6]);
+  });
+
+  it("waits while the tab is hidden, and comes when it is shown again", async () => {
+    const { receive, revisions } = watchGame();
+    setHidden(true);
+    receive(snapshot(1));
+    receive(snapshot(2));
+    await pass(1000);
+    expect(revisions()).toEqual([]);
+
+    setHidden(false);
+
+    expect(revisions()).toEqual([2]);
+    await pass(1000);
+    expect(revisions()).toEqual([2]);
+  });
+
+  it("does not come after the page was left", async () => {
+    const { receive, unmount, onGame } = watchGame();
+    receive(snapshot(1));
+
     unmount();
-    expect(mockOnCleanup).toHaveBeenCalledTimes(2);
+    await pass(300);
+
+    expect(onGame).not.toHaveBeenCalled();
+  });
+});
+
+describe("saved stats", () => {
+  const alice = mockBasketballStatsRow({ id: "1", points: 2 });
+  const later = mockBasketballStatsRow({ id: "1", version: 1, points: 4 });
+
+  it("all arrive at once, between game events and in a hidden tab", () => {
+    const { receive, onBasketballStats } = watchGame();
+    setHidden(true);
+
+    receive(saved(alice));
+    receive(snapshot(1));
+    receive(saved(later));
+
+    expect(onBasketballStats.mock.calls).toEqual([[[alice]], [[later]]]);
   });
 
-  it("calls onReconnect on subsequent connections, not the first", () => {
-    const onReconnect = vi.fn();
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn(), onReconnect }),
-    );
-    act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).not.toHaveBeenCalled();
+  it("leave out hidden players and rows that are missing", () => {
+    const { receive, onBasketballStats } = watchGame();
 
-    act(() => capturedState.connectedHandler?.());
-    expect(onReconnect).toHaveBeenCalledTimes(1);
+    receive(saved({ ...alice, user: { __typename: "HiddenUser" } }, null, later));
+
+    expect(onBasketballStats).toHaveBeenCalledWith([later]);
+  });
+});
+
+describe("a catch-up", () => {
+  it("follows every started event, the first one at once", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    const { receive, onCatchUp } = watchGame();
+
+    receive(STARTED);
+    await pass(0);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/games/42/live", expect.anything());
+    expect(onCatchUp).toHaveBeenCalledWith(CAUGHT_UP);
+
+    receive(STARTED);
+    await pass(999);
+    expect(onCatchUp).toHaveBeenCalledTimes(1);
+    await pass(1);
+    expect(onCatchUp).toHaveBeenCalledTimes(2);
   });
 
-  it("calls onConnectionLost when closed after having connected", () => {
-    const onConnectionLost = vi.fn();
-    renderHook(() =>
-      useGameSubscription({
-        gameId: "1",
-        enabled: true,
-        onEvent: vi.fn(),
-        onConnectionLost,
-      }),
-    );
-    act(() => capturedState.connectedHandler?.());
-    act(() => capturedState.closedHandler?.());
-    expect(onConnectionLost).toHaveBeenCalledTimes(1);
+  const errors = [{ message: "INTERNAL_ERROR" }];
+
+  it.each([
+    ["no data", { data: null, errors }],
+    ["no event", { data: { gameEvents: null }, errors }],
+    ["no game", { data: { gameEvents: { __typename: "GameStartedEvent", game: null } }, errors }],
+    [
+      "no updated game",
+      { data: { gameEvents: { __typename: "GameUpdatedEvent", game: null } }, errors },
+    ],
+    ["no stats", { data: { gameEvents: { ...saved(), basketballStats: null } }, errors }],
+    ["a type this page does not know", { data: { gameEvents: { __typename: "NewEvent" } } }],
+  ])("makes up for an event with %s", async (_what, result) => {
+    const { receiveResult, onCatchUp, onGame } = watchGame();
+
+    receiveResult(result);
+    await pass(300);
+
+    expect(onCatchUp).toHaveBeenCalledTimes(1);
+    expect(onGame).not.toHaveBeenCalled();
   });
 
-  it("does not call onConnectionLost when closed with code 4403 (preemptive token expiry)", () => {
-    const onConnectionLost = vi.fn();
-    renderHook(() =>
-      useGameSubscription({
-        gameId: "1",
-        enabled: true,
-        onEvent: vi.fn(),
-        onConnectionLost,
-      }),
-    );
+  it("does not follow an ordinary event", async () => {
+    const { receive } = watchGame();
 
-    act(() => capturedState.connectedHandler?.());
+    receive(snapshot(1));
+    receive(snapshot(2, "GameUpdatedEvent"));
+    receive(saved());
+    await pass(5000);
 
-    act(() => capturedState.closedHandler?.({ code: 4403 }));
-
-    expect(onConnectionLost).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("calls onConnectionLost when closed with a non-4403 code", () => {
-    const onConnectionLost = vi.fn();
-    renderHook(() =>
-      useGameSubscription({
-        gameId: "1",
-        enabled: true,
-        onEvent: vi.fn(),
-        onConnectionLost,
-      }),
-    );
+  it("comes when the page asks for one, and not after the page was left", async () => {
+    const { result, unmount, onCatchUp } = watchGame();
 
-    act(() => capturedState.connectedHandler?.());
+    act(() => result.current.requestCatchUp());
+    await pass(0);
+    expect(onCatchUp).toHaveBeenCalledWith(CAUGHT_UP);
 
-    act(() => capturedState.closedHandler?.({ code: 1006 }));
-
-    expect(onConnectionLost).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not call onConnectionLost when closed before ever connecting", () => {
-    const onConnectionLost = vi.fn();
-    renderHook(() =>
-      useGameSubscription({
-        gameId: "1",
-        enabled: true,
-        onEvent: vi.fn(),
-        onConnectionLost,
-      }),
-    );
-    act(() => capturedState.closedHandler?.());
-    expect(onConnectionLost).not.toHaveBeenCalled();
-  });
-
-  it("does not call onConnectionLost after unmount", () => {
-    const onConnectionLost = vi.fn();
-    const { unmount } = renderHook(() =>
-      useGameSubscription({
-        gameId: "1",
-        enabled: true,
-        onEvent: vi.fn(),
-        onConnectionLost,
-      }),
-    );
-    act(() => capturedState.connectedHandler?.());
     unmount();
-    act(() => capturedState.closedHandler?.());
-    expect(onConnectionLost).not.toHaveBeenCalled();
+    result.current.requestCatchUp();
+    await pass(5000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("pauses event delivery when tab is hidden and flushes on visibility restore", () => {
-    vi.useFakeTimers();
-    const onEvent = vi.fn();
-    renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent }),
-    );
-    Object.defineProperty(document, "hidden", { value: true, configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
+  it("is repeated when the page did not apply it, and the page stays live meanwhile", async () => {
+    const { receive, report, state, onCatchUp } = watchGame();
+    onCatchUp.mockReturnValueOnce(false);
+    report({ status: "live" });
 
-    const mockEvent = { __typename: "GameStartedEvent", game: {} };
-    capturedState.sink?.next({ data: { gameEvents: mockEvent } });
-    act(() => vi.advanceTimersByTime(300));
-    expect(onEvent).not.toHaveBeenCalled();
+    receive(STARTED);
+    await pass(0);
+    expect(state()).toEqual({ status: "live" });
+    await pass(2000);
 
-    Object.defineProperty(document, "hidden", { value: false, configurable: true });
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    expect(onEvent).toHaveBeenCalledWith(mockEvent);
+    expect(onCatchUp).toHaveBeenCalledTimes(2);
   });
 
-  it("removes visibilitychange listener on unmount", () => {
-    const removeSpy = vi.spyOn(document, "removeEventListener");
-    const { unmount } = renderHook(() =>
-      useGameSubscription({ gameId: "1", enabled: true, onEvent: vi.fn() }),
-    );
-    unmount();
-    expect(removeSpy).toHaveBeenCalledWith("visibilitychange", expect.any(Function));
+  describe("that failed", () => {
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      fetchMock.mockImplementationOnce(async () => new Response(null, { status: 502 }));
+    });
+
+    it("makes the page not live until one is applied", async () => {
+      const { receive, report, state } = watchGame();
+      report({ status: "live" });
+
+      receive(STARTED);
+      await pass(0);
+      expect(state()).toEqual({ status: "retrying" });
+      await pass(1500);
+
+      expect(state()).toEqual({ status: "live" });
+    });
+
+    it("is repeated within two seconds of the next start, however long its wait was", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.5);
+      fetchMock.mockImplementation(async () => new Response(null, { status: 502 }));
+      const { receive, onCatchUp } = watchGame();
+      receive(STARTED);
+      await pass(40_000);
+      fetchMock.mockImplementation(async () => Response.json(CAUGHT_UP));
+
+      receive(STARTED);
+      await pass(2000);
+
+      expect(onCatchUp).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not hide that the subscription has stopped", async () => {
+      const { receive, report, state } = watchGame();
+      receive(STARTED);
+      await pass(0);
+
+      report({ status: "stopped", reason: "signIn" });
+
+      expect(state()).toEqual({ status: "stopped", reason: "signIn" });
+    });
+
+    it("says nothing of another game", async () => {
+      const { receive, state, rerender } = watchGame();
+      receive(STARTED);
+      await pass(0);
+
+      rerender({ gameId: "43" });
+
+      expect(state()).toEqual({ status: "connecting" });
+    });
   });
 
-  it("does not subscribe when transitioning from enabled to disabled", () => {
-    const { rerender } = renderHook(
-      ({ enabled }: { enabled: boolean }) =>
-        useGameSubscription({ gameId: "1", enabled, onEvent: vi.fn() }),
-      { initialProps: { enabled: true } },
-    );
-    expect(mockSubscribe).toHaveBeenCalledTimes(1);
+  it("that finds no game stops the live updates, and keeps what the page shows", async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(null, { status: 404 }));
+    const { receive, report, state, onGame } = watchGame();
+    report({ status: "live" });
+    receive(STARTED);
+    receive(snapshot(1));
 
-    vi.clearAllMocks();
-    mockOn.mockImplementation((event: string, handler: (event?: unknown) => void) => {
-      if (event === "connected") capturedState.connectedHandler = handler;
-      if (event === "closed") capturedState.closedHandler = handler;
-      return mockOnCleanup;
-    });
-    mockSubscribe.mockImplementation((_payload: unknown, sink: Sink) => {
-      capturedState.sink = sink;
-      return mockUnsubscribe;
-    });
-    (getGraphQLWsClient as ReturnType<typeof vi.fn>).mockReturnValue({
-      subscribe: mockSubscribe,
-      on: mockOn,
-      dispose: vi.fn(),
-    });
+    await pass(5000);
 
-    rerender({ enabled: false });
-    expect(mockSubscribe).not.toHaveBeenCalled();
+    expect(state()).toEqual({ status: "stopped", reason: "other" });
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(onGame).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

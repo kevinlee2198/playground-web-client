@@ -1,10 +1,13 @@
 import { useTabIndex } from "@/components/game/stats-grid/active-cell";
+import { StatsGrid } from "@/components/game/stats-grid/stats-grid";
+import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import { footballOffensiveStatsDefinition } from "@/lib/stats/football";
 import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
-import { SortableStatsGrid } from "../../../helpers/sortable-stats-grid";
+import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import { SortableStatsGrid, storeOf } from "../../../helpers/sortable-stats-grid";
 
 vi.mock("@/components/game/stats-grid/active-cell", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/components/game/stats-grid/active-cell")>();
@@ -24,6 +27,11 @@ const PLAYERS = Array.from(
 
 function renderedCells(): string[] {
   return vi.mocked(useTabIndex).mock.calls.map(([, row, target]) => `${row} ${target}`);
+}
+
+function renderedRows(): string[] {
+  const rows = vi.mocked(useTabIndex).mock.calls.map(([, row]) => row);
+  return [...new Set(rows)].filter((row) => row !== "header").toSorted();
 }
 
 it("renders only the cell left and the cell reached when an arrow key moves in 60 rows", () => {
@@ -49,4 +57,58 @@ it("renders only the cell left and the cell reached when an arrow key moves in 6
   vi.mocked(useTabIndex).mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Sort by Passing yards" }));
   expect(renderedCells().filter((cell) => !cell.startsWith("header"))).toEqual([]);
+});
+
+describe("a row that changes live", () => {
+  const rowOf = (index: number, points: number, version = 0) => ({
+    ...mockBasketballStatsRow({ id: String(index + 1), version, points }),
+    user: PLAYERS[index],
+  });
+
+  function renderLive() {
+    const store = storeOf({ BASKETBALL: PLAYERS.map((_, index) => rowOf(index, 100 - index)) });
+    renderWithMessages(
+      <StatsStoreProvider value={store}>
+        <StatsGrid
+          category="BASKETBALL"
+          labelledBy="team"
+          players={PLAYERS}
+          onlyGuests={false}
+          viewer={{ userId: null, enterStats: false, enterOwnStats: false }}
+          sort={{ key: "points", direction: "descending" }}
+          onSort={vi.fn()}
+        />
+      </StatsStoreProvider>,
+    );
+    vi.mocked(useTabIndex).mockClear();
+    return (index: number, points: number) =>
+      act(() =>
+        store.applySaved("BASKETBALL", { rows: [{ ...rowOf(index, points, 1), assists: 1 }] }),
+      );
+  }
+
+  function order(): string[] {
+    return screen.getAllByRole("rowheader").map((row) => row.textContent);
+  }
+
+  it("renders that row and no other", () => {
+    const save = renderLive();
+
+    save(9, 91);
+
+    expect(renderedRows()).toEqual(["10"]);
+    expect(screen.getByRole("gridcell", { name: "Player 10, Assists, 1" })).toBeInTheDocument();
+  });
+
+  it("renders only the rows whose best mark changes when it takes the lead, and moves up", () => {
+    const save = renderLive();
+
+    save(9, 120);
+
+    expect(renderedRows()).toEqual(["1", "10"]);
+    expect(order().slice(0, 2)).toEqual([
+      expect.stringContaining("Player 10"),
+      expect.stringContaining("Player 1"),
+    ]);
+  });
 });

@@ -2,10 +2,14 @@
 
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import type { NumberStatKey, StatsDefinition } from "@/lib/stats/definition";
+import {
+  STAT_CATEGORIES,
+  type StatCategoryKey,
+  type StatsFragment,
+} from "@/lib/stats/categories";
+import type { NumberStatKey } from "@/lib/stats/definition";
 import type { StatSort } from "@/lib/stats/sort";
 import type { UserRef } from "@/lib/types/game";
-import type { StatsNode, UserStatsRow } from "@/lib/types/stats/base";
 import { useTranslations } from "next-intl";
 import {
   type FocusEvent,
@@ -28,48 +32,37 @@ import {
   resolveKey,
 } from "./grid-navigation";
 import { GridTooltip, useGridTooltip } from "./grid-tooltip";
-import {
-  canEditRow,
-  columnMaxima,
-  type GridRow,
-  gridRows,
-  orderRows,
-  type StatsViewer,
-} from "./rows";
+import { canEditRow, isOwnRow, type StatsViewer } from "./rows";
 import { StatsGridHeader } from "./stats-grid-header";
 import { StatsGridRow } from "./stats-grid-row";
+import { useBestStats, useCategoryRowIds } from "./use-stats-store";
 import { useLongPress } from "./use-long-press";
 
 const STAT_ENTRY_ENABLED: boolean = false;
 
-interface StatsGridProps<T extends StatsNode> {
-  definition: StatsDefinition<T>;
+interface StatsGridProps<K extends StatCategoryKey> {
+  category: K;
   labelledBy: string;
   players: readonly UserRef[];
   onlyGuests: boolean;
-  stats: readonly UserStatsRow<T>[];
   viewer: StatsViewer;
-  sort: StatSort<T> | null;
-  onSort: (key: NumberStatKey<T>) => void;
+  sort: StatSort<StatsFragment<K>> | null;
+  onSort: (key: NumberStatKey<StatsFragment<K>>) => void;
 }
 
-export function StatsGrid<T extends StatsNode>({
-  definition,
+export function StatsGrid<K extends StatCategoryKey>({
+  category,
   labelledBy,
   players,
   onlyGuests,
-  stats,
   viewer,
   sort,
   onSort,
-}: StatsGridProps<T>) {
-  const rows = useMemo(
-    () => gridRows({ definition, players, stats, viewer }),
-    [definition, players, stats, viewer],
-  );
+}: StatsGridProps<K>) {
+  const rowIds = useCategoryRowIds(category, sort, { players, viewer });
   return (
     <Card className="gap-0 py-0">
-      {rows.length === 0 ? (
+      {rowIds.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -79,9 +72,10 @@ export function StatsGrid<T extends StatsNode>({
         </Empty>
       ) : (
         <GridTable
-          definition={definition}
+          category={category}
           labelledBy={labelledBy}
-          rows={rows}
+          players={players}
+          rowIds={rowIds}
           viewer={viewer}
           sort={sort}
           onSort={onSort}
@@ -96,13 +90,8 @@ export function NoStats({ needsAccounts }: { needsAccounts: boolean }) {
   return needsAccounts ? t("grid.empty.noAccounts") : t("noStats");
 }
 
-interface GridTableProps<T> {
-  definition: StatsDefinition<T>;
-  labelledBy: string;
-  rows: readonly GridRow<T>[];
-  viewer: StatsViewer;
-  sort: StatSort<T> | null;
-  onSort: (key: NumberStatKey<T>) => void;
+interface GridTableProps<K extends StatCategoryKey> extends Omit<StatsGridProps<K>, "onlyGuests"> {
+  rowIds: readonly string[];
 }
 
 function visibleRows(container: HTMLElement, table: HTMLTableElement): number {
@@ -114,14 +103,16 @@ function isPlainSpace({ key, ctrlKey, metaKey, shiftKey, altKey }: GridKey): boo
   return key === " " && !(ctrlKey || metaKey || shiftKey || altKey);
 }
 
-function GridTable<T>({
-  definition,
+function GridTable<K extends StatCategoryKey>({
+  category,
   labelledBy,
-  rows,
+  players,
+  rowIds,
   viewer,
   sort,
   onSort,
-}: GridTableProps<T>) {
+}: GridTableProps<K>) {
+  const { definition } = STAT_CATEGORIES[category];
   const labelOf = useTranslations(`game.stats.${definition.namespace}`);
   const nameOf = useTranslations(`game.stats.names.${definition.namespace}`);
   const container = useRef<HTMLDivElement>(null);
@@ -143,17 +134,18 @@ function GridTable<T>({
     () => layout.targets.map((target) => ({ ...target, name: nameOf(target.id) })),
     [layout, nameOf],
   );
-  const maxima = useMemo(
-    () => columnMaxima(rows, layout.columns.flatMap(({ sortKey }) => sortKey ?? [])),
-    [rows, layout],
+  const best = useBestStats(
+    category,
+    layout.columns.flatMap(({ sortKey }) => sortKey ?? []),
+    { players, viewer },
   );
-  const ordered = useMemo(() => orderRows(rows, sort), [rows, sort]);
-  const matrix = useMemo(
-    () => gridMatrix(layout, ordered.map(({ player }) => player.id)),
-    [layout, ordered],
+  const playersById = useMemo(
+    () => new Map(players.map((player) => [player.id, player])),
+    [players],
   );
+  const matrix = useMemo(() => gridMatrix(layout, rowIds), [layout, rowIds]);
   const [activeCell] = useState(() =>
-    createActiveCellStore({ rowKey: ordered[0].player.id, targetId: PLAYER_COLUMN }),
+    createActiveCellStore({ rowKey: rowIds[0], targetId: PLAYER_COLUMN }),
   );
 
   const longPress = useLongPress((target) => {
@@ -269,15 +261,15 @@ function GridTable<T>({
             tooltip={tooltip}
           />
           <tbody ref={body}>
-            {ordered.map(({ player, stats, isYou }) => (
+            {rowIds.flatMap((id) => playersById.get(id) ?? []).map((player) => (
               <StatsGridRow
                 key={player.id}
+                category={category}
                 player={player}
-                stats={stats}
-                isYou={isYou}
+                isYou={isOwnRow(viewer, player.id)}
                 canEdit={STAT_ENTRY_ENABLED && canEditRow(viewer, player.id)}
                 targets={targets}
-                maxima={maxima}
+                best={best[player.id] ?? ""}
                 activeCell={activeCell}
                 tooltip={tooltip}
               />

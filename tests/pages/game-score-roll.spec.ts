@@ -1,19 +1,14 @@
 import type { Page } from "@playwright/test";
 
 import { test, expect } from "../fixtures/test-fixtures";
-import {
-  GameEventsDocument,
-  type GameEventsSubscription,
-} from "@/hooks/game-events.generated";
-import { operationNameOf } from "@/lib/graphql/typed-document";
 import { answerGamePage } from "../fixtures/game-answers";
-import { eventPayload } from "../fixtures/graphql-mock";
+import { serveGameEvents } from "../fixtures/game-events";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { mockGame, mockTeam } from "../fixtures/mock-data/games";
+import { liveGameOf, mockGame, mockTeam } from "../fixtures/mock-data/games";
 
 const WHOLE_PIXEL_ROUNDING = 1;
 
-function liveGame(homeScore: number) {
+function gameWith(homeScore: number) {
   return mockGame({
     gameStatus: "IN_PROGRESS",
     participants: buildConnection([
@@ -31,42 +26,9 @@ function liveGame(homeScore: number) {
   });
 }
 
-async function serveGameEvents(page: Page) {
-  const subscribed = Promise.withResolvers<(event: GameEventsSubscription["gameEvents"]) => void>();
-  await page.routeWebSocket(/\/graphql$/, (socket) => {
-    socket.onMessage((raw) => {
-      const message = JSON.parse(String(raw)) as {
-        id?: string;
-        type: string;
-        payload?: { operationName?: string };
-      };
-      if (message.type === "connection_init") {
-        socket.send(JSON.stringify({ type: "connection_ack" }));
-      } else if (
-        message.type === "subscribe" &&
-        message.payload?.operationName === operationNameOf(GameEventsDocument)
-      ) {
-        subscribed.resolve((event) =>
-          socket.send(
-            JSON.stringify({
-              id: message.id,
-              type: "next",
-              payload: eventPayload(GameEventsDocument, { gameEvents: event }),
-            }),
-          ),
-        );
-      }
-    });
-  });
-  return {
-    async homeScored(score: number) {
-      const sendEvent = await subscribed.promise;
-      sendEvent({
-        __typename: "GameScoreUpdatedEvent",
-        game: liveGame(score),
-      });
-    },
-  };
+async function homeScores(events: Awaited<ReturnType<typeof serveGameEvents>>, score: number) {
+  const subscription = await events.subscription();
+  subscription.send({ __typename: "GameScoreUpdatedEvent", game: liveGameOf(gameWith(score)) });
 }
 
 async function watchScoreMotion(page: Page) {
@@ -97,7 +59,7 @@ test.describe("Game score rolling numbers", () => {
     authenticatedPage: page,
     next,
   }) => {
-    answerGamePage(next, liveGame(9));
+    answerGamePage(next, gameWith(9));
     const events = await serveGameEvents(page);
     const score = await openHomeScore(page);
     await page.evaluate(async () => {
@@ -106,7 +68,7 @@ test.describe("Game score rolling numbers", () => {
     const widthBefore = (await score.boundingBox())?.width ?? 0;
     const motion = await watchScoreMotion(page);
 
-    await events.homeScored(10);
+    await homeScores(events, 10);
     await page.waitForFunction(() => {
       if (document.querySelector("[data-roll]") === null) return false;
       for (const animation of document.getAnimations()) animation.pause();
@@ -141,12 +103,12 @@ test.describe("Game score rolling numbers", () => {
     next,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
-    answerGamePage(next, liveGame(9));
+    answerGamePage(next, gameWith(9));
     const events = await serveGameEvents(page);
     const score = await openHomeScore(page);
     const motion = await watchScoreMotion(page);
 
-    await events.homeScored(10);
+    await homeScores(events, 10);
 
     await expect.poll(() => score.textContent()).toBe("10");
     expect(await score.evaluate((element) => element.childElementCount)).toBe(0);

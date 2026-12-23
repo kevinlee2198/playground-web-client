@@ -1,8 +1,60 @@
 subscription GameEvents($gameId: ID!) {
   gameEvents(gameId: $gameId) {
     __typename
-    game {
-      ...GameLive
+    ... on GameStartedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameEndedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameResultsFinalizedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameResultsUnfinalizedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameResultChangedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameCancelledEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameScoreUpdatedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameParticipantAddedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameParticipantRemovedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on TeamRosterUpdatedEvent {
+      game {
+        ...GameLive
+      }
+    }
+    ... on GameUpdatedEvent {
+      game {
+        ...GameDetail
+      }
     }
     ... on BasketballStatsSavedEvent {
       basketballStats {

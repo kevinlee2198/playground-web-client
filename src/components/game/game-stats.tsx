@@ -4,12 +4,15 @@ import { CollapsibleStats } from "@/components/game/collapsible-stats";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
 import { hasRecordedValue, type StatsViewer } from "@/components/game/stats-grid/rows";
 import { NoStats, StatsGrid } from "@/components/game/stats-grid/stats-grid";
+import {
+  useFailedCategories,
+  useRecordedCategories,
+} from "@/components/game/stats-grid/use-stats-store";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH2, TypographyH3, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { isKnownSport } from "@/lib/constants";
 import {
-  type GameStatsSnapshot,
   SPORT_CATEGORIES,
   STAT_CATEGORIES,
   type StatCategoryKey,
@@ -98,7 +101,6 @@ function useOpenGroups({ viewerCan: { enterStats }, gameStatus }: GameDetailFrag
 
 interface TeamGridProps<K extends StatCategoryKey> {
   category: K;
-  stats: StatsRows<K>;
   group: StatsGroup;
   viewer: StatsViewer;
   sectionHeadingId: string | null;
@@ -107,7 +109,6 @@ interface TeamGridProps<K extends StatCategoryKey> {
 
 function TeamGrid<K extends StatCategoryKey>({
   category,
-  stats,
   group,
   viewer,
   sectionHeadingId,
@@ -129,11 +130,10 @@ function TeamGrid<K extends StatCategoryKey>({
       onOpenChange={(open) => openGroups.choose(key, open)}
     >
       <StatsGrid
-        definition={definition}
+        category={category}
         labelledBy={sectionHeadingId === null ? teamNameId : `${sectionHeadingId} ${teamNameId}`}
         players={group.players}
         onlyGuests={group.onlyGuests}
-        stats={stats}
         viewer={viewer}
         sort={sort}
         onSort={(statKey) => setSort((previous) => toggleSort(previous, statKey))}
@@ -144,22 +144,21 @@ function TeamGrid<K extends StatCategoryKey>({
 
 function hasStatsOf<K extends StatCategoryKey>(
   category: K,
-  stats: StatsRows<K>,
+  rows: StatsRows<K>,
   playerIds: ReadonlySet<string>,
 ): boolean {
   const { definition } = STAT_CATEGORIES[category];
-  return stats.some((row) => playerIds.has(row.user.id) && hasRecordedValue(definition, row));
+  return rows.some((row) => playerIds.has(row.user.id) && hasRecordedValue(definition, row));
 }
 
-const NO_ROWS: never[] = [];
+const NO_CATEGORIES: readonly StatCategoryKey[] = [];
 
 interface GameStatsProps {
   game: GameDetailFragment;
-  stats: GameStatsSnapshot;
   currentUserId: string | null;
 }
 
-export function GameStats({ game, stats, currentUserId }: GameStatsProps) {
+export function GameStats({ game, currentUserId }: GameStatsProps) {
   const t = useTranslations();
   const sectionId = useId();
   const headingId = useId();
@@ -178,24 +177,26 @@ export function GameStats({ game, stats, currentUserId }: GameStatsProps) {
   );
   const categories: readonly StatCategoryKey[] = isKnownSport(game.sportType)
     ? SPORT_CATEGORIES[game.sportType]
-    : [];
-  if (!hasReadFailed && categories.some((category) => stats[category] === null)) {
-    setHasReadFailed(true);
-  }
-
+    : NO_CATEGORIES;
   const playerIds = new Set(groups.flatMap(({ players }) => players.map(({ id }) => id)));
+  const failed = useFailedCategories(categories);
+  const recorded = useRecordedCategories(categories, (category, rows) =>
+    hasStatsOf(category, rows, playerIds),
+  );
+  if (!hasReadFailed && failed.length > 0) setHasReadFailed(true);
+
   const shown = categories.filter(
     (category) =>
       enterStats ||
       enterOwnStats ||
-      stats[category] === null ||
-      hasStatsOf(category, stats[category] ?? NO_ROWS, playerIds),
+      failed.includes(category) ||
+      recorded.includes(category),
   );
 
   if (shown.length === 0 && !hasReadFailed) return null;
 
   const sections =
-    groups.length > 0 ? shown : shown.filter((category) => stats[category] === null);
+    groups.length > 0 ? shown : shown.filter((category) => failed.includes(category));
 
   return (
     <section id={sectionId} aria-labelledby={headingId} className="mt-8 space-y-6">
@@ -209,7 +210,6 @@ export function GameStats({ game, stats, currentUserId }: GameStatsProps) {
       ) : null}
       {sections.map((category) => {
         const { sectionKey } = STAT_CATEGORIES[category];
-        const rows = stats[category];
         const sectionHeadingId = `${headingId}-${category}`;
         return (
           <div key={category} className="space-y-4">
@@ -218,14 +218,13 @@ export function GameStats({ game, stats, currentUserId }: GameStatsProps) {
                 {t(sectionKey)}
               </TypographyH3>
             ) : null}
-            {rows === null ? (
+            {failed.includes(category) ? (
               <PageLoadError headingId={sectionId} />
             ) : (
               groups.map((group) => (
                 <TeamGrid
                   key={group.id}
                   category={category}
-                  stats={rows ?? NO_ROWS}
                   group={group}
                   viewer={viewer}
                   sectionHeadingId={sectionKey === null ? null : sectionHeadingId}

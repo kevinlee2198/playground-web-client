@@ -1,5 +1,6 @@
 "use client";
 
+import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import { useFormatter, useTranslations } from "next-intl";
 import { memo } from "react";
@@ -7,34 +8,37 @@ import type { ActiveCellStore } from "./active-cell";
 import { type GridTarget, isEditableTarget, targetText } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
 import { StatsGridCell, StatsGridPlayerCell } from "./stats-grid-cell";
+import { useStatsRow } from "./use-stats-store";
 
 export type NamedTarget<T> = GridTarget<T> & { name: string };
 
-interface StatsGridRowProps<T> {
+interface StatsGridRowProps<K extends StatCategoryKey> {
+  category: K;
   player: UserRef;
-  stats: T | null;
   isYou: boolean;
   canEdit: boolean;
-  targets: readonly NamedTarget<T>[];
-  maxima: ReadonlyMap<string, number>;
+  targets: readonly NamedTarget<StatsFragment<K>>[];
+  best: string;
   activeCell: ActiveCellStore;
   tooltip: GridTooltipHandle;
 }
 
-function Row<T>({
+function Row<K extends StatCategoryKey>({
+  category,
   player,
-  stats,
   isYou,
   canEdit,
   targets,
-  maxima,
+  best,
   activeCell,
   tooltip,
-}: StatsGridRowProps<T>) {
+}: StatsGridRowProps<K>) {
+  const stats: StatsFragment<K> | null = useStatsRow(category, player.id)?.server ?? null;
+  const bestTargets = best.split(" ");
   const t = useTranslations();
   const format = useFormatter();
 
-  function spoken(target: NamedTarget<T>, text: string): string {
+  function spoken(target: NamedTarget<StatsFragment<K>>, text: string): string {
     if (text === "") return t("game.stats.grid.noValue");
     return target.kind === "flag" ? t("common.yes") : text;
   }
@@ -49,7 +53,6 @@ function Row<T>({
       />
       {targets.map((target) => {
         const text = targetText(target, stats, format);
-        const max = maxima.get(target.id);
         return (
           <StatsGridCell
             key={target.id}
@@ -63,12 +66,7 @@ function Row<T>({
               stat: target.name,
               value: spoken(target, text),
             })}
-            best={
-              max !== undefined &&
-              stats !== null &&
-              target.kind === "number" &&
-              target.valueOf(stats) === max
-            }
+            best={bestTargets.includes(target.id)}
             writable={isEditableTarget({ canEdit }, target)}
           />
         );

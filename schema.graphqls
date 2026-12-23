@@ -1,4 +1,4 @@
-# From the backend at a1a682c0ae85048f71878b30d015c5e16a9a75b8
+# From the backend at 930187eefd9cb395f5f3313e3e8e8adcb5493eea
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1477,6 +1477,17 @@ A game for a sport.
 type Game implements Node & HasLocation {
   id: ID!
   """
+  Counts the changes to this game. Goes up by one with every change to what a read of the game returns, and each is
+  published on gameEvents; changes saved together raise it once, and 0 means none yet. A read includes every change its
+  revision counts, so do not replace a read with one of a lower revision. A game read for an event, or after it, carries
+  at least that event's revision, and the answer of a mutation carries the revision of its own change.
+  Not counted: statistics rows, which have their own version; changes to what the game only refers to, such as the name
+  of a user, league or season; what depends on the viewer, that is their follows, their blocks and their league and
+  group roles; and the RSVPs of sourceOccurrence, unless they change who plays in the game. Archiving the game's league
+  or group does not raise it either, unless that cancels the game, although it can change what the viewer may do.
+  """
+  revision: Long!
+  """
   Optional free-text description or notes for the game (e.g., "bring your own ball", "meet at court 3").
   """
   description: String
@@ -2481,6 +2492,12 @@ interface GameEvent {
   occurredAt: DateTime!
 }
 
+"""Sent first on every new subscription, once it is listening. Fetch anything you need after it."""
+type GameSubscriptionStartedEvent implements GameEvent {
+  game: Game!
+  occurredAt: DateTime!
+}
+
 type GameStartedEvent implements GameEvent {
   game: Game!
   occurredAt: DateTime!
@@ -2545,6 +2562,16 @@ type TeamRosterUpdatedEvent implements GameEvent {
   occurredAt: DateTime!
   """The team instance whose roster changed."""
   teamInstance: TeamInstance!
+}
+
+"""
+A change that no other event describes: the game's details, a team's name or description, a team refreshed from its
+league team, its editors or owner, its media, its invitations, or its season being deleted. Read `game` for the new
+state.
+"""
+type GameUpdatedEvent implements GameEvent {
+  game: Game!
+  occurredAt: DateTime!
 }
 
 type BasketballStatsSavedEvent implements GameEvent {
@@ -4682,7 +4709,8 @@ extend type Game {
   league: League
   """
   The Season this Game is scheduled under. Always null when `league` is
-  null; may be null for Games scheduled in a League without a Season.
+  null; may be null for Games scheduled in a League without a Season, and
+  is null after its Season is deleted.
   """
   season: Season
   """
@@ -6823,9 +6851,7 @@ type SeasonEndDatePassedError implements Error {
 }
 
 """
-The Season has Games referencing it via `Game.seasonId`. `deleteSeason`
-refuses to soft-delete a Season with live references; admins must move or
-delete the Games first.
+Never returned: `deleteSeason` also deletes a Season that has Games.
 """
 type SeasonHasReferencedGamesError implements Error {
   message: String!
@@ -6880,10 +6906,8 @@ extend type Mutation {
   """
   setSeasonStatus(input: SetSeasonStatusInput!): SetSeasonStatusResult!
   """
-  Hard delete a Season. Fails with `SeasonHasReferencedGamesError` when any
-  Game references this Season via `Game.seasonId`. (That check becomes
-  active once PR 7 wires `Game.seasonId` from the schedule service; until
-  then `deleteSeason` succeeds unconditionally on authorized calls.)
+  Deletes a Season and its LeagueTeams for good. League admins only.
+  Its Games are kept: they stay in the League, and their `season` becomes null.
   Returns LeagueArchivedError once the League is archived.
   """
   deleteSeason(seasonId: ID!): DeleteSeasonResult!
@@ -7948,9 +7972,16 @@ type Subscription {
   notificationEvents: NotificationEvent!
   """
   Subscribe to real-time events for a specific game.
-  Receives score updates, status changes, participant/roster changes, and basketball stats updates.
+  Receives every change that raises Game.revision, and saved basketball stats. A GameUpdatedEvent stands for a change that
+  no other event describes: the game's details, a team's name or description, a team refreshed from its league team, its
+  editors or owner, its media, its invitations, or its season being deleted.
+  Events of changes saved at nearly the same time can arrive in any order; compare Game.revision to tell which is newer.
+  Nothing is sent when the game is deleted, when its league or group is archived without cancelling the game, when
+  basketball stats are deleted, or when another sport's stats change.
   Does not require the subscriber to be a participant — anyone viewing the game can subscribe.
   Someone not in a LOGGED game cannot subscribe to it, even with its token.
+  The first event is always a GameSubscriptionStartedEvent, and no event published after it is left out. A subscriber
+  that falls too far behind is ended with an error; subscribe again and fetch what you missed.
   """
   gameEvents(gameId: ID!): GameEvent!
 }

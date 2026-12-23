@@ -1,135 +1,129 @@
 "use client";
 
+import type { GameCatchUp } from "@/app/api/games/[id]/live/route";
 import { getAccessToken } from "@/components/auth/actions";
-import { subscribe } from "@/lib/graphql/subscribe";
+import {
+  type CatchUps,
+  type CatchUpState,
+  createCatchUps,
+} from "@/components/game/live/game-catch-up";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameLiveFragment } from "@/graphql/game.generated";
+import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
-import { CloseCode } from "graphql-ws";
-import { useEffect, useRef } from "react";
+import type { StatsRows } from "@/lib/stats/categories";
+import { isUserStatsRow } from "@/lib/types/stats/base";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   GameEventsDocument,
   type GameEventsSubscription,
 } from "./game-events.generated";
 
-export type GameEvent = GameEventsSubscription["gameEvents"];
+const SNAPSHOT_INTERVAL_MS = 300;
 
-interface UseGameSubscriptionOptions {
-  gameId: string;
-  enabled: boolean;
-  onEvent: (event: GameEvent) => void;
-  onConnectionLost?: () => void;
-  onReconnect?: () => void;
+interface GameSubscriptionHandlers {
+  onGame: (game: GameLiveFragment) => boolean;
+  onBasketballStats: (rows: StatsRows<"BASKETBALL">) => void;
+  onCatchUp: (catchUp: GameCatchUp) => boolean;
 }
 
-export function useGameSubscription({
-  gameId,
-  enabled,
-  onEvent,
-  onConnectionLost,
-  onReconnect,
-}: UseGameSubscriptionOptions): void {
-  const onEventRef = useRef(onEvent);
-  const onConnectionLostRef = useRef(onConnectionLost);
-  const onReconnectRef = useRef(onReconnect);
+interface GameSubscription {
+  state: LiveState;
+  requestCatchUp: () => void;
+}
+
+function pageState(subscription: LiveState, catchUp: CatchUpState): LiveState {
+  if (subscription.status === "stopped") return subscription;
+  if (catchUp === "gone") return { status: "stopped", reason: "other" };
+  return catchUp === "failing" ? { status: "retrying" } : subscription;
+}
+
+function newerOf<TGame extends GameLiveFragment>(held: TGame | null, game: TGame): TGame {
+  return held && held.revision > game.revision ? held : game;
+}
+
+export function useGameSubscription(
+  gameId: string,
+  handlers: GameSubscriptionHandlers,
+): GameSubscription {
+  const [subscriptionState, setSubscriptionState] = useState<LiveState>({ status: "connecting" });
+  const [catchUpState, setCatchUpState] = useState<CatchUpState>("current");
+  const catchUpsRef = useRef<CatchUps>(null);
+  const onGame = useEffectEvent(handlers.onGame);
+  const onBasketballStats = useEffectEvent(handlers.onBasketballStats);
+  const onCatchUp = useEffectEvent(handlers.onCatchUp);
 
   useEffect(() => {
-    onEventRef.current = onEvent;
-    onConnectionLostRef.current = onConnectionLost;
-    onReconnectRef.current = onReconnect;
-  });
-
-  useEffect(() => {
-    if (!enabled) return;
-
-    let isFirstConnection = true;
-    let hasEverConnected = false;
-    let latestEvent: GameEvent | null = null;
-    let throttleTimer: ReturnType<typeof setTimeout> | null = null;
-    let isPaused = false;
-
-    function flushEvent() {
-      if (latestEvent) {
-        onEventRef.current(latestEvent);
-        latestEvent = null;
-      }
-    }
-
-    function scheduleFlush() {
-      if (throttleTimer) clearTimeout(throttleTimer);
-      throttleTimer = setTimeout(() => {
-        throttleTimer = null;
-        if (!isPaused) flushEvent();
-      }, 300);
-    }
-
-    function handleVisibilityChange() {
-      isPaused = document.hidden;
-      if (!isPaused) flushEvent();
-    }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    const client = getGraphQLWsClient(getAccessToken);
-
-    const unsubscribeConnected = client.on("connected", () => {
-      if (!isFirstConnection) {
-        onReconnectRef.current?.();
-      }
-      isFirstConnection = false;
-      hasEverConnected = true;
+    const catchUps = createCatchUps(gameId, {
+      onCaughtUp: (catchUp) => onCatchUp(catchUp),
+      onState(state) {
+        if (state === "gone") leave();
+        setCatchUpState(state);
+      },
     });
+    catchUpsRef.current = catchUps;
+    let wholeGame: GameDetailFragment | null = null;
+    let liveGame: GameLiveFragment | null = null;
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
-    let disposed = false;
+    function flush() {
+      clearTimeout(flushTimer);
+      flushTimer = undefined;
+      if (document.hidden) return;
+      if (wholeGame && !onGame(wholeGame)) catchUps.request();
+      if (liveGame) onGame(liveGame);
+      wholeGame = null;
+      liveGame = null;
+    }
 
-    const unsubscribeClosed = client.on("closed", (event) => {
-      // event is CloseEvent (browser) or TerminatedCloseEvent (graphql-ws terminate()).
-      // If code is undefined (e.g., raw Error), treat as connection lost.
-      const code = (event as { code?: number })?.code;
-      if (!disposed && hasEverConnected && code !== CloseCode.Forbidden) {
-        onConnectionLostRef.current?.();
+    function flushSoon() {
+      flushTimer ??= setTimeout(flush, SNAPSHOT_INTERVAL_MS);
+    }
+
+    function receive(event: GameEventsSubscription["gameEvents"] | undefined) {
+      if (!event?.__typename) return catchUps.request();
+      switch (event.__typename) {
+        case "GameSubscriptionStartedEvent":
+          return catchUps.requestAfterStart();
+        case "BasketballStatsSavedEvent":
+          if (!event.basketballStats) break;
+          return onBasketballStats(
+            event.basketballStats.filter((row) => row !== null).filter(isUserStatsRow),
+          );
+        case "GameUpdatedEvent":
+          if (!event.game) break;
+          wholeGame = newerOf(wholeGame, event.game);
+          return flushSoon();
+        default:
+          if (!event.game) break;
+          liveGame = newerOf(liveGame, event.game);
+          return flushSoon();
       }
-    });
+      catchUps.request();
+    }
 
-    const unsubscribe = subscribe(
-      client,
+    document.addEventListener("visibilitychange", flush);
+    const unsubscribe = subscribeLive(
+      getGraphQLWsClient(getAccessToken),
       GameEventsDocument,
       { gameId },
-      {
-        next: (result) => {
-          const event = result.data?.gameEvents;
-          if (!event || !event.__typename) {
-            console.warn(
-              "[useGameSubscription] Malformed event received:",
-              result,
-            );
-            return;
-          }
-          latestEvent = event;
-          if (!isPaused) scheduleFlush();
-        },
-        error: (error) => {
-          if (Array.isArray(error)) {
-            for (const err of error) {
-              console.error(
-                "[useGameSubscription] GraphQL error:",
-                err.message,
-                err,
-              );
-            }
-          } else {
-            console.error("[useGameSubscription] Subscription error:", error);
-          }
-        },
-        complete: () => {},
-      },
+      { next: ({ data }) => receive(data?.gameEvents), onState: setSubscriptionState },
     );
 
-    return () => {
-      disposed = true;
-      unsubscribeConnected();
-      unsubscribeClosed();
+    function leave() {
       unsubscribe();
-      if (throttleTimer) clearTimeout(throttleTimer);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      catchUps.stop();
+      clearTimeout(flushTimer);
+      document.removeEventListener("visibilitychange", flush);
+    }
+
+    return () => {
+      leave();
+      setCatchUpState("current");
     };
-  }, [enabled, gameId]);
+  }, [gameId]);
+
+  const requestCatchUp = useCallback(() => catchUpsRef.current?.request(), []);
+
+  return { state: pageState(subscriptionState, catchUpState), requestCatchUp };
 }

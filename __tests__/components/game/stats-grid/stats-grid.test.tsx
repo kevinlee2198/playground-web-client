@@ -1,5 +1,6 @@
 import type { StatsViewer } from "@/components/game/stats-grid/rows";
 import { StatsGridRow } from "@/components/game/stats-grid/stats-grid-row";
+import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
 import { gridLayout } from "@/components/game/stats-grid/grid-layout";
 import { baseballPitchingStatsDefinition } from "@/lib/stats/baseball";
@@ -15,7 +16,11 @@ import {
   mockBasketballStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
-import { SortableStatsGrid, type SortableStatsGridProps } from "../../../helpers/sortable-stats-grid";
+import {
+  SortableStatsGrid,
+  type SortableStatsGridProps,
+  storeOf,
+} from "../../../helpers/sortable-stats-grid";
 
 type BasketballRow = UserStatsRow<BasketballStatsRowFragment>;
 type GridProps = SortableStatsGridProps<BasketballStatsRowFragment>;
@@ -458,20 +463,22 @@ describe("how cells look", () => {
       name: target.id,
     }));
     renderWithMessages(
-      <table role="grid">
-        <tbody>
-          <StatsGridRow
-            player={maya}
-            stats={STATS[0]}
-            isYou={false}
-            canEdit
-            targets={targets}
-            maxima={new Map()}
-            activeCell={createActiveCellStore({ rowKey: "1", targetId: "player" })}
-            tooltip={Tooltip.createHandle()}
-          />
-        </tbody>
-      </table>,
+      <StatsStoreProvider value={storeOf({ BASKETBALL: [STATS[0]] })}>
+        <table role="grid">
+          <tbody>
+            <StatsGridRow
+              category="BASKETBALL"
+              player={maya}
+              isYou={false}
+              canEdit
+              targets={targets}
+              best=""
+              activeCell={createActiveCellStore({ rowKey: "1", targetId: "player" })}
+              tooltip={Tooltip.createHandle()}
+            />
+          </tbody>
+        </table>
+      </StatsStoreProvider>,
     );
 
     expect(cell("Maya Lee, assists, no value")).toHaveClass("cursor-cell", "font-medium");

@@ -173,7 +173,7 @@ A cell is either **not focused**, **focused** (outlined, ready: typing replaces 
 ### 6.5 Small screens and touch
 
 - **R41.** On narrow screens the grid scrolls sideways with the name column pinned, as today. Cells are at least 44 px tall on touch devices so each can be tapped on its own. Only the grid scrolls sideways; the page around it never does.
-- **R42.** While a cell is being edited on touch, an entry bar sits just above the on-screen keyboard. It shows the player's name, the stat's full name, the value being typed, any rule error or "not saved" message for that cell (R39, R55), and buttons for previous cell, next cell and done. The cell being edited stays visible above the keyboard. The entry bar stays clear of the phone's notch and rounded corners.
+- **R42.** While a cell is being edited on touch, an entry bar sits just above the on-screen keyboard. It shows the player's name, the stat's full name, the value being typed, any rule error, "not saved" or "not confirmed yet" message for that cell (R39, R55), and buttons for previous cell, next cell and done. The cell being edited stays visible above the keyboard. The entry bar stays clear of the phone's notch and rounded corners.
 - **R43.** The entry bar also has large "−1" and "+1" buttons that change the value and save it immediately, so a scorekeeper on a phone can tally plays without typing.
 - **R44.** The on-screen keyboard's own "next" key moves to the next editable cell, the same as Tab.
 - **R112.** On touch, the keyboard that comes up fits the stat: a number pad for counts, one with a decimal point for innings pitched, and, for yardage that can go backwards (R33), a way to type a minus sign. If the phone's number pad has no minus key, the entry bar has a "±" button that switches the sign.
@@ -193,21 +193,22 @@ A cell is either **not focused**, **focused** (outlined, ready: typing replaces 
 
 ### 7.2 What the person sees while saving
 
-- **R50.** Each grid has one status line under its title. It says "Saving…" while changes are on their way, "All changes saved" once they arrive, and "Not saved" with a count and a Retry button when something failed. It does not flash for every keystroke.
+- **R50.** Each grid has one status line under its title. It says "Saving…" while changes are on their way, "All changes saved" once they arrive, and, with a Retry button, how many changes are not saved or not confirmed yet (R53). It does not flash for every keystroke.
 - **R51.** A cell whose change is still on its way shows a small, quiet marker. A cell whose change failed shows an error marker. Both markers use a shape, not only a colour.
-- **R114.** When anything is not saved, the status line lets the person jump straight to the first such cell. Pressing it again goes to the next one. This works from the keyboard and on touch.
+- **R114.** When anything is not saved or not confirmed yet, the status line lets the person jump straight to the first such cell. Pressing it again goes to the next one. This works from the keyboard and on touch.
 - **R52.** No pop-up message appears for each save. Pop-up messages are kept for problems the person must act on that are not tied to one cell (for example "The game's results are now final").
 
 ### 7.3 When saving fails
 
-- **R53.** If a save fails, the typed values stay in their cells, marked "not saved". Nothing the person typed is lost.
+- **R53.** If a save does not go through, the typed values stay in their cells and nothing the person typed is lost. The cells are marked "not saved" only when the app is certain of it. When it cannot know, for example because the connection was lost while saving, they are marked "not confirmed yet" and the grid keeps trying until it knows. Trying again never counts a change twice.
 - **R54.** If the failure is because the connection dropped, the app tries again by itself when the connection returns. The person can also press Retry.
-- **R55.** Focusing a failed cell explains what went wrong in plain words ("Couldn't save. Check your connection." or the server's reason).
+- **R55.** Focusing such a cell explains in plain words what happened and what comes next: "We don't know yet whether this was saved. Trying again…" when it is not confirmed yet; "Not saved." with the reason when that is certain.
+- **R121.** If the person has to sign in again while they are working, the page stays as it is, with every value they typed, including those not saved or not confirmed yet. A message asks them to sign in, and pressing it opens the sign-in in a separate window. Once they are signed in again, the grid carries on saving by itself.
 - **R56.** If the person lost the right to edit while they were working (the game was finalized or cancelled, their editor role was removed, the league or group was archived), the grid turns read-only at once. A message says why and how many of their changes were not saved. The unsaved values are not silently thrown away: they stay visible, marked "not saved", until the person dismisses the message. Where there is something the person can do, the message says so (for example, reopening the results, for a person who may do that).
 
 ### 7.4 Leaving with unsaved work
 
-- **R57.** If the person tries to leave the page, close the tab or go to another page while any change is still saving, has failed, or breaks a rule, the app asks first. Within the app, the question reads "You have changes that aren't saved. Leave anyway?" with the buttons "Leave Page" and "Keep Editing". When closing the tab or reloading, the browser shows its own warning, whose wording the app cannot choose. If everything is saved, nothing is asked.
+- **R57.** If the person tries to leave the page, close the tab or go to another page while any change is still saving, is not saved, is not confirmed yet, or breaks a rule, the app asks first. Within the app, the question reads "You have changes that aren't saved or aren't confirmed yet. Leave anyway?" with the buttons "Leave Page" and "Keep Editing". When closing the tab or reloading, the browser shows its own warning, whose wording the app cannot choose. If everything is saved, nothing is asked.
 - **R58.** Collapsing a team's grid does not lose or cancel anything. Changes still save in the background.
 
 ### 7.5 Undo
@@ -260,7 +261,7 @@ A cell is either **not focused**, **focused** (outlined, ready: typing replaces 
 - **R77.** Whenever anyone saves stats, in any of the ten categories, everyone with the game open sees the new values without reloading: stat cells, worked-out stats, new rows (a player's first stats) and sort order (R23, R24).
 - **R78.** The game score already updates live; it keeps doing so.
 - **R79.** A change appears on other people's screens within about one second of being saved.
-- **R80.** After the live connection drops and comes back, the grid catches up to the latest stats without a reload, including changes made while it was down. Today's "Connection lost. Reconnecting…" banner stays.
+- **R80.** After the live connection drops and comes back, the grid catches up to the latest stats without a reload, including changes made while it was down. If the page is not live for more than a few seconds, it says "Not live. Reconnecting…", in the same words as everywhere else in the app.
 - **R81.** If the page was in a background tab, returning to it shows the latest values straight away, each changed number rolling once, not replaying every change that happened while away.
 
 ### 12.2 Rolling numbers

@@ -1,4 +1,5 @@
 import { GameStats } from "@/components/game/game-stats";
+import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
@@ -12,6 +13,7 @@ import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { storeOf } from "../../helpers/sortable-stats-grid";
 import { CATEGORY_KEYS, statFieldsOf } from "../../helpers/stat-fields";
 import { unknownSport } from "../../helpers/unknown-sport";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -116,15 +118,16 @@ function renderStats(
   stats: GameStatsSnapshot,
   currentUserId: string | null = null,
 ) {
-  const view = renderWithMessages(
-    <GameStats game={game} stats={stats} currentUserId={currentUserId} />,
+  const element = (shownGame: GameDetailFragment, shownStats: GameStatsSnapshot) => (
+    <StatsStoreProvider value={storeOf(shownStats)}>
+      <GameStats game={shownGame} currentUserId={currentUserId} />
+    </StatsStoreProvider>
   );
+  const view = renderWithMessages(element(game, stats));
   return {
     container: view.container,
     update: (nextGame: GameDetailFragment, nextStats: GameStatsSnapshot = stats) =>
-      view.rerender(
-        <GameStats game={nextGame} stats={nextStats} currentUserId={currentUserId} />,
-      ),
+      view.rerender(element(nextGame, nextStats)),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Translator } from "@/i18n/translator";
 import type {
+  GameLiveFragment,
   GameParticipant_TeamInstance_Fragment,
   GameParticipantFragment,
 } from "@/graphql/game.generated";
@@ -36,4 +37,11 @@ export function getParticipantName(
   if (who === null) return t("game.participants.formerPlayer");
   if (who.__typename === "HiddenUser") return t("game.participants.hiddenPlayer");
   return who.displayName;
+}
+
+export function rosterUserIds({ edges }: GameLiveFragment["participants"]): Set<string> {
+  const members = edges.flatMap(({ node }) =>
+    node.__typename === "TeamInstance" ? node.roster : [node.participant],
+  );
+  return new Set(members.filter(isUserRef).map(({ id }) => id));
 }

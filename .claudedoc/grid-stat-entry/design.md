@@ -1,7 +1,7 @@
 # Whole-Team Stat Entry in a Grid — Technical Design
 
 **Date:** 2026-12-21 (revised three times the same day)
-**Requirements:** `.claudedoc/grid-stat-entry/requirements.md` (R1–R120, S1–S10, Q1–Q12)
+**Requirements:** `.claudedoc/grid-stat-entry/requirements.md` (R1–R121, S1–S10, Q1–Q12)
 **Review:** `.claudedoc/grid-stat-entry/design-adversarial-review.md` (three passes)
 **Repositories:** web client (`playground-web-client`), backend (`playground-backend`)
 **Status:** Revised three times after adversarial review; owner question open: stat entry by the people who run the game after a result is final.
@@ -17,7 +17,7 @@
   - It calls one backend save mutation per category. Each player row in it carries three kinds of change:
     - `set`: typed values; the last save wins.
     - `increments`: tallies, added on the server.
-    - `expect`: undo of a typed value, refused with `StatChangedError` if someone changed the cell since.
+    - `expect`: undo of a typed value, left out and listed in `refused` if someone changed the cell since.
   - Every request carries a `requestId`. It is recorded only when the save applies and is bound to its game and saver, so a retry never applies twice.
   - All of this runs inside a per-row advisory lock.
   - Players hidden by a block (either direction) cannot be saved and are never returned, in queries, events or save responses (R120).
@@ -29,7 +29,8 @@
 - **Who may enter stats.** One table: role × game status, with one extra column for "scheduled, with a result reported". It is defined once as exported Cerbos variables, and the reported result reaches Cerbos as a resource attribute. **The game lifecycle is not changed by this feature.**
 - **Stats are never hidden.** Existing stats rows are shown read-only whatever the game's status.
 - **Rolling numbers.** Numbers roll with a small in-house `RollingNumber`.
-- **Delivery.** 20 pull requests, two of them a lock-step pair (§19).
+- **Errors.** Every failure uses the shared types and outcomes of the error framework (`.claudedoc/graphql-error-contract/proposal.md`, below "the framework").
+- **Delivery.** 22 pieces, two of them a lock-step pair (§19).
 
 ### 0.1 Changes after adversarial review
 
@@ -329,7 +330,7 @@ Key: ✎ count, ± signed yards, ip innings, ✓ flag, ★ sortable, (s) server-
 | Football defence | TOT(c), SOLO★, AST, SCK★, INT★, FF★, TFL, PD, INT YDS±, INT TD, FR, FR YDS±, FR TD, SAF | — |
 | Special teams | unchanged; PR YDS± and KR YDS± | — |
 
-**Rule codes.** Backend B6 must use exactly these names.
+**Rule codes.** They are values of the shared `ViolationCode` enum, which B6 adds to the schema. From C4a on, `StatRuleCode` is taken from the generated enum.
 
 | Code | Category | Refused when |
 |---|---|---|
@@ -433,8 +434,13 @@ interface CellLocal {
   held: { ops: Op[]; problem: CellProblem; text: string | null } | null;   // rule or range breach (N3)
   failed: SaveProblem | null;
 }
-type CellProblem = { code: "OUT_OF_RANGE" | "INNINGS_NOTATION" | StatRuleCode | "MORE_THAN_ONE_DECISION"; limit?: number; min?: number; max?: number };
-type SaveProblem = { kind: "connection" } | { kind: "server" } | { kind: "rejected"; code: string } | { kind: "changed" } | { kind: "noAccess"; reason: AccessLossReason };
+type CellProblem = { code: "OUT_OF_RANGE" | "INVALID_FORMAT" | StatRuleCode; limit?: number; min?: number; max?: number };
+type SaveProblem =
+  | { kind: "unknown"; signedOut: boolean }                        // may have been saved
+  | { kind: "unavailable" } | { kind: "failed"; reference: string | null }
+  | { kind: "signedOut" }
+  | { kind: "rejected"; code: ViolationCode | "notAccepted" }
+  | { kind: "changed" } | { kind: "noAccess"; reason: AccessLossReason };
 type AccessLossReason = "finalized" | "cancelled" | "archived" | "resultWithdrawn" | "notAllowed";
 interface ServerChange { seq: number; by: SaverRef | null; self: boolean; version: number }
 interface RowView {
@@ -457,7 +463,7 @@ interface StatsStore {
   retry(): void;
   takeRequest(category): BuiltRequest | null;                   // folds ops per cell (§6.3)
   applySaved(category, event: { rows: SavedRow[]; savedBy: SaverRef | null; requestId: string | null }): void;
-  applyResponse(category, requestId, response: SaveResponse): void;
+  applyResponse(category, requestId, outcome: SaveStatsOutcome): void;   // §7.2
   applySnapshot(snapshot: { revision: number; rosterUserIds: ReadonlySet<string>; stats: GameStatsSnapshot }): void;
   onRosterChanged(userIdsOnRoster: ReadonlySet<string>): void;
   beginEdit(key): void; endEdit(key): void;
@@ -554,9 +560,9 @@ Either way the client drops a removed player's rows from view, because rows are 
 ```graphql
 input SaveBasketballStatsInput {
   gameId: ID!
-  """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game by you changes nothing and returns the current rows and its original refusals. An id used by someone else or for another game is refused (REQUEST_ID_REUSED)."""
+  """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. An id used by someone else or for another game is refused (REQUEST_ID_REUSED)."""
   requestId: ID!
-  """At most 200 changes, one per player."""
+  """1 to 200 changes, one per player."""
   stats: [BasketballStatsChange!]!
 }
 input BasketballStatsChange {
@@ -573,38 +579,52 @@ enum BasketballStatField { DEFENSIVE_REBOUNDS OFFENSIVE_REBOUNDS … }
 input BasketballStatIncrement { field: BasketballStatField! by: Int! }
 type SaveBasketballStatsResponse {
   stats: [BasketballStats!]!
-  """Fields whose expected value no longer held."""
-  refused: [StatChangedError!]!
+  """Fields whose expected value no longer held. The rest of the save was applied."""
+  refused: [RefusedStatChange!]!
 }
-type StatChangedError implements Error { message: String! userId: ID! field: String! }
-"""Every problem in the request; nothing was saved."""
-type StatsInvalidError implements Error { message: String! problems: [StatProblem!]! }
-type StatProblem {
-  """Position in stats, or null for a problem with the whole request."""
-  index: Int
-  """Input field name, or null for a whole-row or whole-request problem."""
-  field: String
-  code: String!
+"""One field that was left as it is, because its value was no longer the expected one."""
+type RefusedStatChange {
+  userId: ID!
+  """Input field name."""
+  field: String!
 }
-type StatsEntryNotAllowedError implements AuthorizationError & Error { message: String! }
-union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundError | InvalidSportTypeError
-  | GameReadOnlyError | StatsInvalidError | StatsEntryNotAllowedError
+union SaveBasketballStatsResult = SaveBasketballStatsResponse | NotFoundError | NotAllowedError
+  | InputViolationsError | ReadOnlyError
 ```
 
-- **Codes.**
-  - Per field: `OUT_OF_RANGE`, `INNINGS_NOTATION`, the rule codes, `CONFLICTING_CHANGE`, `EXPECT_WITHOUT_SET`.
-  - Per row: `DUPLICATE_PLAYER`, and `PLAYER_NOT_IN_GAME`, which also covers a block pair with the saver.
-  - Per request: `TOO_MANY_ROWS`, `REQUEST_ID_REUSED`.
+- **Error types.** The four error types are the shared ones; their SDL is in the framework's section 3.4. In a statistics save they mean:
+
+  | Type | Means |
+  |---|---|
+  | `NotFoundError(GAME)` | The game is absent or hidden from the saver; the two answers are the same. |
+  | `ReadOnlyError(GAME)` | The game, or the league or group it belongs to, is archived. |
+  | `NotAllowedError(ROLE_REQUIRED)` | The table in §2.1 says no: one rule decides role and game status together. |
+  | `InputViolationsError` | One or more `violations { path code min max }`; nothing was saved. |
+
+- **Violations.** The path starts at the mutation's `input`; list positions are decimal strings.
+
+  | Path | Codes |
+  |---|---|
+  | `["stats", "3", "set", "hits"]`, a value | `OUT_OF_RANGE` (with `min` and `max`), `INVALID_FORMAT` (innings notation), the rule codes |
+  | `["stats", "3", "increments", "1"]`, a step | `OUT_OF_RANGE`, the rule codes, `CONFLICTING_CHANGE` |
+  | `["stats", "3", "expect", "hits"]` | `EXPECT_WITHOUT_SET` |
+  | `["stats", "3"]`, a whole row | `DUPLICATE`, and `NOT_PART_OF_TARGET`, which also covers a block pair with the saver |
+  | `["stats"]` | `TOO_FEW`, `TOO_MANY` (with the limit) |
+  | `["gameId"]` | `WRONG_SPORT` |
+  | `["requestId"]` | `REQUEST_ID_REUSED` |
+
+- **Broken rules.** One violation per rule, at a field that was sent: a part of the rule if one was sent, otherwise its limit field. At a part, `max` is the value of the limit field; at the limit field, `min` is the total of the parts.
 - **Innings.** `by` counts outs. `expect` and `set` are compared and stored in thirds.
+- **Before the transaction:** the rules on the input alone (`TOO_FEW`, `TOO_MANY`, `DUPLICATE`, `CONFLICTING_CHANGE`, `EXPECT_WITHOUT_SET`).
 - **Order in one transaction (N5):**
-  1. Parent share lock → game `FOR SHARE` → `gameResultPresence.gameIdsWithResult` (§2.2) → advisory locks `stats:{resource}:{gameId}:{userId}`, all in one statement.
-  2. `requestId` lookup.
-     - Same game and saver → duplicate: return the current rows (block-pair filtered) and the stored refusals.
-     - Otherwise → `REQUEST_ID_REUSED`.
-  3. Load rows. Check every player is in the game and not a block pair with the saver.
-  4. Cerbos per row (with `game_result_reported`) → `StatsEntryNotAllowedError`.
-  5. Per row: `set` fields whose `expect` holds, then `increments`. Then `recalculate()`, ranges and rules, collecting **every** problem → `StatsInvalidError`.
-  6. Insert the request record with its refusals.
+  1. Parent share lock → game `FOR SHARE` → `gameResultPresence.gameIdsWithResult` (§2.2) → advisory locks `stats:{resource}:{gameId}:{userId}`, all in one statement. The locks refuse nothing.
+  2. May the saver see the game? If not → `NotFoundError`. Then the `requestId` lookup, before any check of rights, state or rules:
+     - Same game and saver → duplicate: return the current rows (block-pair filtered) and the stored refusals, also when the game has since been finalized or archived.
+     - The id belongs to another saver or game → `REQUEST_ID_REUSED`.
+  3. Load rows. Cerbos per row (with `game_result_reported`) → `NotAllowedError`.
+  4. League or group archived → `ReadOnlyError`.
+  5. The sport fits, and every player is in the game and not a block pair with the saver. Per row: `set` fields whose `expect` holds, then `increments`. Then `recalculate()`, ranges and rules, collecting **every** problem → `InputViolationsError`.
+  6. Insert the request record with its refusals. If another request has just taken the id, the method around the transaction catches that one index's failure and answers as in step 2, in a new transaction.
   7. Flush, purge (§17.3), publish after commit.
 
   Every non-success result rolls the transaction back.
@@ -614,8 +634,14 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundErro
 
 `POST /api/games/[id]/stats`:
 - **Checks.** Origin and `Sec-Fetch-Site` (403), JSON content type, session (401), strict Zod body `{ category, requestId, stats (1–200) }`.
-- **Backend call.** `authRequest(SaveBasketballStatsDocument, variables, { signal: request.signal })`, with the category's own document.
-- **Response.** `200 { ok: true, rows, refused } | { ok: false, reason: "invalid", problems } | { ok: false, reason: "notAllowed" | "readOnly" | "gameGone" | "requestIdReused" }`, `502` for backend errors, `no-store`.
+- **Backend call.** `authRequest(SaveBasketballStatsDocument, variables, { signal: request.signal })`, with the category's own document. A session whose token cannot be fetched gives `unavailable`; the request is never sent without a token.
+- **Response.** The body is always a `SaveStatsOutcome`, `no-store`: `signedOut` with the 401, `refused(notAccepted)` when another check fails, otherwise `200` with what the framework's reader (its section 7.1) makes of the backend's answer.
+
+  ```ts
+  type SaveStatsOutcome = MutationOutcome<{ rows: StatsRowNode[]; refused: { userId: string; field: string }[] }, SaveStatsError>;
+  ```
+
+  `SaveStatsError` is the union's four error types with their codes, limits and paths, never `message`. An answer the browser cannot read as an outcome is `unknown`.
 
 `save-queue.ts`:
 - **Single-flight per category.** The slot is released when the request settles, by its fetch or by its own event.
@@ -634,18 +660,25 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundErro
 
 ### 7.4 Failures (R53–R56, m9, n5, N3)
 
-| Answer | Applied? | Cells | Next step |
+| Outcome | Applied? | Cells | Next step |
 |---|---|---|---|
-| network error, abort or timeout, not settled by event | unknown | `connection`, "Not saved. Try again" | Retry the same request (same `requestId`). Later ops of the category wait. Automatic on `online`, on the started event, and with backoff (1, 2, 4 … 30 s); also the Retry button. No expiry while the tab lives. |
-| 5xx, backend error, lock timeout | unknown | `server`, "Couldn’t save. Trying again…" | as above |
-| `invalid` | no | rule and range problems on changes that start with a set, and rule problems on add-only changes → **held** (§6.4). `OUT_OF_RANGE` on an add-only change → `rejected`. Request-level problems → `rejected` | the other ops are re-sent at once as a new request |
-| `notAllowed`, `readOnly` | no | `noAccess` | `loseAccess` (§7.6) |
-| `requestIdReused` | no | — | rebuild with a new id once, then treat as `server` |
-| `gameGone` | no | — | the existing not-found state |
+| `unknown`: network error, abort, timeout, or an error without `saved: false`; not settled by event | unknown | `unknown`, "We don’t know yet whether this was saved. Trying again…" | Retry the same request (same `requestId`). Later ops of the category wait. Automatic on `online`, on the started event, and with backoff (1, 2, 4 … 30 s); also the Retry button. No expiry while the tab lives. |
+| `unavailable`, `failed` | no | the same names, "Not saved. Trying again…"; `CellNote` shows the reference of a `failed` | as above |
+| `signedOut`: a 401 or `UNAUTHORIZED` | no | `signedOut`, "Not saved. Sign in to save your changes." | The sign-in prompt, and no retries until the session is back (below) |
+| `rejected`, `InputViolationsError` | no | rule, range and format problems on changes that start with a set, and rule problems on add-only changes → **held** (§6.4). `OUT_OF_RANGE` on an add-only change → `rejected`. Row and request problems → `rejected` | the other ops are re-sent at once as a new request |
+| `rejected`, only `REQUEST_ID_REUSED` | no | — | rebuild with a new id once, then treat as `failed` |
+| `rejected`, `NotAllowedError` or `ReadOnlyError` | no | `noAccess` | `loseAccess` (§7.6) |
+| `rejected`, `NotFoundError` | no | — | the existing not-found state |
+| `refused(notAccepted)` | no | `rejected`, "Not saved. Something in this was not accepted." | later ops go on as a new request |
+
+- **Finding the cell.** The client keeps the request it sent, so a violation's path leads to the player and the field.
+- **Words.** The client picks them from the outcome, the type and the code (§15). Nobody sees the server's text.
+- **"Not saved" only when it is certain.** Once a try of a request ended `unknown`, a later `unavailable`, `failed` or `signedOut` says nothing about that try, so its cells stay `unknown`; while signed out they say "We don’t know yet whether this was saved. Sign in to check." Every typed answer except `NotFoundError` settles it, because the server looks the request id up before it checks rights, state and rules (§7.1).
+- **Signing in again (R121).** The person's click on the prompt opens the sign-in in a separate window. The page never redirects: it keeps its cells, its queue and the frozen request. When the session is back, the queue goes on by itself, first with the same request (same `requestId`), then with the later ops. It goes on only for the person the page was opened for (`currentUserId`); if someone else signed in, nothing is sent and the prompt stays.
 
 ### 7.5 Status line and cell marks (R50–R52, R60, R91, R114)
 
-- **The line:** "Saving…" (after 400 ms) / "All changes saved" / "{n} changes not saved", with **Retry** and **Go to Unsaved**; **Undo** for 6 s; "Sam updated 3 stats" (editors only); paste summary.
+- **The line:** "Saving…" (after 400 ms) / "All changes saved" / "{n} changes not saved" / "{n} changes not confirmed yet" (`unknown` cells), with **Retry** and **Go to Unsaved**; **Undo** for 6 s; "Sam updated 3 stats" (editors only); paste summary.
 - **No toasts.**
 - **Marks** as in §14 item 4. `CellNote` explains held, failed and refused cells.
 
@@ -655,8 +688,8 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundErro
 - **`loseAccess`:**
   - stops flushing;
   - queued and held ops become `noAccess`;
-  - sent requests wait for their answer;
-  - the notice counts queued, held and failed cells.
+  - sent requests wait for their answer, and an `unknown` one is retried until it has a certain one;
+  - the notice counts queued, held and failed cells, but not `unknown` ones, which keep their own words (§7.4).
 - **Reason** (from what the client knows):
 
   | Condition | Reason |
@@ -667,6 +700,7 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundErro
   | SCHEDULED, where entry was open (the only cause is a deleted result) | resultWithdrawn |
   | anything else | notAllowed |
 
+- **Signed out is not a lost right (R121).** While the grid waits for the person to sign in again, a `viewerCan` read without their session is ignored: the grid stays editable and its queue waits (§7.4). The catch-up after signing in brings the true `viewerCan`.
 - **Notice actions:** **Dismiss** (undo cells become no-ops) and, where allowed, **Reopen Results**.
 - **Archived games** show a permanent line (B8 and C4d; R72).
 
@@ -691,13 +725,14 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundErro
 ### 8.2 Client (`lib/stats/validation.ts`, Zod v4)
 
 - **Parsing and row rules.** `parseCellText`, and `rowSchema` with `superRefine` over the rules. A rule applies only when its limit field has a value; missing parts count as 0.
-- **Server problems.** The client works out the limit from the merged row (m5).
+- **Server problems.** The limit in the words is the violation's `max`. When the path is at the rule's limit field, the client works it out from the merged row (m5).
 - **Route handler.** It uses the strict `patchSchema` and `changeSchema`.
 
 ### 8.3 Server (B6)
 
-- **Rules.** `StatRule` (sealed), one `RULES` list per entity. `StatRuleChecker.violations(entity)` returns all violations.
-- **Innings.** Validated on the raw `Float`, compared in thirds.
+- **Order (§7.1).** Rules on the input alone; may see the game; the request id; allowed; read-only; then the rules below. A repeat of a save that was applied never reaches them. The primary key of `stats_save_request` guards two tries that race each other.
+- **Rules.** `StatRule` (sealed), one `RULES` list per entity. `StatRuleChecker.violations(entity)` returns every broken rule; the save turns each into an `InputViolation` with its path, code and limit (§7.1).
+- **Innings.** Validated on the raw `Float` (`INVALID_FORMAT`), compared in thirds.
 - **CHECK constraints** in V1 for ranges and in-row rules.
 - **Shared test table.** `rules.test.ts` and `StatRuleCheckerTest` list the same cases; one integration test per table proves the CHECKs.
 
@@ -751,6 +786,7 @@ type GameSubscriptionStartedEvent implements GameEvent { game: Game! occurredAt:
   - **Leave.** `doFinally` decrements inside `sinks.compute` and returns `null` (removal) only at zero.
   - **Why it cannot strand a subscriber.** The count is taken when the channel is fetched, before attachment, so no other subscriber's leaving can remove a sink someone has fetched. Auto-cancel is off, so a sink with a fetched-but-unattached subscriber stays live.
   - **Started event.** The controller emits it from inside a `Flux.create` that has already subscribed to that Flux, then relays.
+  - **Falling behind.** Each subscriber has its own buffer of 256 events. One that overflows gets everything buffered, then one `error` (`UNAVAILABLE`), and can subscribe again on the same socket. No event is dropped with the stream going on. If the browser reads nothing for 20 s, the connection drops without an error or a close code.
 
 ### 9.3 Ordering game snapshots: `Game.revision` (X2, n8)
 
@@ -779,7 +815,20 @@ type GameSubscriptionStartedEvent implements GameEvent { game: Game! occurredAt:
   - Stats events: never dropped. Buffered per row (highest `(id, version)`, latest attribution per field) and flushed per animation frame. Own-request events bypass the buffer. Empty `rows` are ignored.
 - **Catch-up.** Every started event calls `GET /api/games/[id]/live` → `{ game, stats }` (`no-store`, non-`User` rows dropped), applied through the reducer and `applySnapshot` (§9.6).
   - After an unplanned reconnect it waits a random 0–2 s first.
-  - The planned 4403 rotation leads to a catch-up.
+  - Every re-attach leads to a catch-up, after an `error`, a dropped connection or the planned 4403 rotation alike.
+- **When the subscription ends.** `gameEvents` runs in the framework's shared subscription wrapper (its section 5.2). No `complete` follows an `error`; `complete` alone means the stream ended as intended, and the client does not retry.
+
+  | What arrives | The client |
+  |---|---|
+  | `error` with `FORBIDDEN` (hidden or absent game, the same for both), `UNAUTHORIZED` or `BAD_REQUEST` | Stops |
+  | any other `error` | Subscribes again after 1, 2, 4, 8, 16, then 30 s, each with up to 50 % random time added, at most 10 times in a row, then stops. Wait and count start again only after 60 s live |
+  | an event with errors and no usable data | The stream goes on; catch-up |
+  | close 4403: the token expired | Reconnects, with a newly fetched token |
+  | close 1013 (the token could not be checked), 1006, network loss | Reconnects by itself, asking for the token again. Never a sign-in prompt |
+  | close 4401 before `connection_ack`: a bad token | One new token for the socket and one reconnect; a second 4401 stops with the sign-in prompt |
+  | close 4401 after `connection_ack`: too many subscriptions | Stops and logs it |
+
+  What the person sees while it is not live is in the framework's section 5.3, with the texts under `common` (§15).
 - **No `router.refresh()`.**
 
 ### 9.5 Merging server rows (R64–R67, R77, R86, M3, M4)
@@ -836,7 +885,7 @@ A snapshot whose stats were read before a removal, and whose game was read after
 
 - **Queries** leave out block-pair rows (B4).
 - **Saves.**
-  - A save naming a block-pair player is refused (`PLAYER_NOT_IN_GAME`).
+  - A save naming a block-pair player is refused (`NOT_PART_OF_TARGET` at the row), exactly like one naming someone who is not in the game.
   - Save responses and duplicate answers are filtered (B6).
 - **Events.**
   - Filtered per subscriber before resolution, with block pairs re-read for each event.
@@ -907,7 +956,9 @@ Within shadcn `base-vega`, the Typography components and the theme variables; no
 
 ## 15. i18n keys (`messages/en.json`)
 
-**`common`:** `retry`, `undo`, `dismiss`, `done`, `keepEditing`, `leavePage`.
+**`common`:** `retry`, `undo`, `dismiss`, `done`, `keepEditing`, `leavePage`, and for every live page (games, chat, notifications) `live.reconnecting` "Not live. Reconnecting…", `live.stopped` "Live updates have stopped", `live.signIn` "Sign in to see live updates". They replace `game.live.connectionLost`.
+
+**`errors` (new, shared; C4a):** the framework's texts for each outcome, type and code that a statistics save can give, with a fallback for a code this build does not know. `Record<ViolationCode, …>` makes the compiler refuse a code without a text. The eight rule texts (§4.2) are under `errors.violation`. The grid overrides a sentence only where it says more, with the keys `grid.errors.*` below.
 
 **`game.stats`:**
 - **Removed:** the picker and dialog keys (`selectUser`, `addStatsForUser`, `statsAddedForUser`, `statsErrorForUser`, `addStats`, `editStats`, `saveStats`, `editStatsFor`, `user`, the form strings).
@@ -920,6 +971,7 @@ Within shadcn `base-vega`, the Typography components and the theme variables; no
 sortBy "Sort by {stat}"   cell "{player}, {stat}, {value}"   noValue "no value"
 status.saving "Saving…"   status.saved "All changes saved"
 status.notSaved "{count, plural, one {# change not saved} other {# changes not saved}}"
+status.notConfirmed "{count, plural, one {# change not confirmed yet} other {# changes not confirmed yet}}"
 status.goToUnsaved "Go to Unsaved"
 status.othersUpdated "{name} updated {count, plural, one {# stat} other {# stats}}"
 status.othersUpdatedUnknown "{count, plural, one {# stat was} other {# stats were}} updated by someone else"
@@ -931,17 +983,18 @@ undo.outOfRange "Can’t undo: {stat} can’t go below {min}"
 empty.noAccounts "Stats can be kept only for players with an account. Guests need an account first."
 selfReportHint "You can change only your own stats in this game."
 hints.count / hints.signedYards / hints.innings / hints.flag
-errors.outOfRange / errors.innings / errors.connection / errors.server / errors.notSaved / errors.playerNotInGame
-rules.MADE_EXCEEDS_ATTEMPTED … rules.MORE_THAN_ONE_DECISION
+errors.outOfRange / errors.innings / errors.playerNotInGame
+errors.unknown "We don’t know yet whether this was saved. Trying again…"   errors.notSaved "Not saved. Trying again…"
+errors.signedOut "Not saved. Sign in to save your changes."   errors.unknownSignedOut "We don’t know yet whether this was saved. Sign in to check."
 changedBy / changedByUnknown / changedTo / changedToUnknown
 access.finalized / access.cancelled / access.notAllowed (with the plural count)   access.archived
 access.resultWithdrawn "The reported result was withdrawn, so stats can’t be entered until the game is played or a result is reported again. {count, plural, =0 {} one {# change wasn’t saved.} other {# changes weren’t saved.}}"
 access.reopen "Reopen Results"
-leave.title "You have changes that aren’t saved. Leave anyway?"
+leave.title "You have changes that aren’t saved or aren’t confirmed yet. Leave anyway?"
 shortcuts.button "Keyboard Shortcuts"   shortcuts.help   shortcuts.items.*
 entry.label / entry.previous / entry.next / entry.add / entry.subtract / entry.toggleSign
 announce.saved / announce.liveFocused / announce.liveFocusedUnknown / announce.liveSummary / announce.failed / announce.rule / announce.readOnly
-cell.saving / cell.notSaved
+cell.saving / cell.notSaved / cell.notConfirmed
 ```
 
 ---
@@ -985,8 +1038,10 @@ R75, R76 and R102 are met by the deletions in C2.
 | B3 | Tennis `break_point_opportunities`, `break_points_saved` (V1). |
 | B4 | `user: GameUser!`; game-scoped queries leave out block-pair rows; moves `StatisticGameVisibility` (2 calls). |
 | B5 | Single-player mutations removed; bulk ones take plain names; pitching `stats`; moves the last 12 test files (71 calls). |
-| B6 | §7.1 input shape, field enums, `StatChangedError`, `StatsInvalidError`, `StatsEntryNotAllowedError`, block-pair refusal and response filter, `stats_save_request` (V1), rules, innings, CHECKs (V1). |
+| B6 | First commit, the server half of the shared types: `InputViolationsError`, `InputViolation`, `NotFoundError`, `NotAllowedError`, `ReadOnlyError` and their enums with the values §7.1 uses, one Java record each with a fixed `message`, and the schema test of their shape. Then §7.1: input shape, field enums, `RefusedStatChange`, the ten unions in their final form, block-pair refusal and response filter, `stats_save_request` (V1), rules, innings, CHECKs (V1). Services keep unchecked exceptions, the one for invalid input with a list of violations; the controllers build the union members and also catch the denial. |
 | B7a | Additive: `Game.revision` + `game_revision` (V1) + `beforeCommit` bump; `GameSubscriptionStartedEvent`; sink entries with subscriber counts (n1, n14); `GameEvent` case. |
+| B7c | Every change to a game publishes an event and raises `Game.revision`; `GameUpdatedEvent` for changes that no more specific event describes. |
+| B7d | Three older races: two managers inviting the same people deadlock; accepting and cancelling one invitation can both succeed; a title edit can turn an ended livestream live again. |
 | B7b | `PlayerGameStats`, `StatCategory`, `GameStatsSavedEvent`, per-subscriber filter, capability cache, type resolvers; `BasketballStatsSavedEvent` removed. |
 | B8 | `GameAccessChangedEvent` (bumps revision) and `Game.parentArchived: Boolean!`. |
 
@@ -1045,12 +1100,13 @@ CREATE INDEX idx_stats_save_request_created ON stats_save_request (created_at);
 | `__tests__/lib/stats/definitions.test.ts` | R8, R10, R11, R22, R101, field enums |
 | `__tests__/lib/stats/selections.test.ts` | documents against `schema.graphqls` |
 | `__tests__/components/game/stats-grid/stats-store.test.ts` | **Undo steps (N7):** two "+" taps then Ctrl+Z while a request is in flight removes one tap, redo restores it; typed 7 then "+" then Ctrl+Z keeps 7 queued; fold at request time (adds summed, set+adds → set, `expect` set alone); each carried op settles with its request; undo of a sent op waits for settlement. **Merging and settling:** display fold with `sent.base`; two tally sources both count (R64); `(id, version)`, re-created rows (M3); settle by response first or own event first, each with a refusal (N1); own event then failed response marks nothing. **Removals and snapshots:** roster removal drops server rows; stale snapshot dropped by revision; snapshot rows for players not on its own roster ignored (n15); snapshots never delete (N2). **Held and rejected ops:** server rule refusal held and re-queued (N3); held add keeps its op; `OUT_OF_RANGE` add rejected. **Undo of unapplied ops:** no-op after rejected, refused, dismissed and removed ops (N4); undo of a held op removes only it; undo of "+1" refused by range. **Other:** attribution (M4, n13); conflicts (m6); `loseAccess` counts, including the resultWithdrawn reason (m7); `unsavedCount` (R57). |
-| `__tests__/components/game/stats-grid/save-queue.test.ts` | single-flight released on settle; abort; same `requestId` on retry; later ops wait behind an uncertain request; `invalid` re-sends the rest; backoff; no expiry |
+| `__tests__/components/game/stats-grid/save-queue.test.ts` | single-flight released on settle; abort; same `requestId` on retry; later ops wait behind an uncertain request; violations re-send the rest; `signedOut` stops the retries, and when the session is back the same request goes first and the later ops follow, but not for another person (R121); after an `unknown` try no later failure says "not saved"; a reused id is rebuilt once; backoff; no expiry |
 | `grid-navigation`, `grid-paste`, `rows` tests | R14, R15, R27–R29, R37, R44, R69; freeze incl. touch and spectators |
 | `__tests__/lib/rolling.test.ts` | R82, R85, R87, R88 |
-| `__tests__/hooks/use-game-subscription.test.ts` | R77, R80, R81, n10 |
+| `__tests__/hooks/use-game-subscription.test.ts` | R77, R80, R81, n10; each row of the table in §9.4, waits and count with a fake clock |
 | `__tests__/components/game/live/game-live-reducer.test.ts` | revision ordering |
-| `__tests__/app/api/games/stats-route.test.ts` | Origin, session, strict body, abort, result mapping |
+| `__tests__/app/api/games/stats-route.test.ts` | Origin, session, strict body, abort, no token; the outcome for each union member, a 401, `UNAUTHORIZED`, and `unknown` for everything else; no `message` in the body |
+| the tests of the shared outcome reader and texts (C4a) | the reader's rows; the fallback for an unknown type and code |
 
 ### 18.2 Client component tests
 
@@ -1070,7 +1126,7 @@ CREATE INDEX idx_stats_save_request_created ON stats_save_request (created_at);
 |---|---|
 | `game-stats-grid-keyboard.spec.ts` | S1, R25, R28–R30, R45 |
 | `game-stats-grid-paste.spec.ts` | S2, R37, R62 |
-| `game-stats-grid-saving.spec.ts` | R38–R40; Retry with the same `requestId`; offline (S6); leave guard incl. Back (R57); finalize mid-edit (R56); a dispute event on a reported scheduled game closes entry with the resultWithdrawn notice |
+| `game-stats-grid-saving.spec.ts` | R38–R40; Retry with the same `requestId`; a 401 shows the sign-in prompt and keeps the page and its values, and saving goes on once signed in again (R121); offline (S6); leave guard incl. Back (R57); finalize mid-edit (R56); a dispute event on a reported scheduled game closes entry with the resultWithdrawn notice |
 | `game-stats-grid-tally.spec.ts` | R61, R64, N3, N7 (two taps and one undo) |
 | `game-stats-grid-self-report.spec.ts` | S7, R68–R70 |
 | `game-stats-live.spec.ts` | R77, S3; started event → catch-up incl. 4403 rotation; stale page snapshot ignored; player removed and re-added (N2, n15); R65, S5; R24; S8; R81 |
@@ -1086,7 +1142,7 @@ Run the bare `npx playwright test` once before each client PR is marked ready.
 |---|---|
 | Unit | `StatRuleCheckerTest`; innings and `expect` in thirds; `recalculate()`; increments; `expect`; `GameCapabilityServiceImplTest` stat flags per table column (§2.5) |
 | `@GraphQlTest` | union mapping; `PlayerGameStats` and `GameEvent` resolution |
-| Integration | **Entry rules:** `StatEntryTableIntegrationTest`; `StatEntryResultRaceIntegrationTest`. **Saves:** S4; concurrent increments both count; duplicate `requestId`; concurrent duplicate; refused requests leave no record; `REQUEST_ID_REUSED`; block-pair save refusal and filtered responses; `expect` refusal; all breaches returned; CHECKs; first saves; purge. **Events:** rows as of the save, `requestId` for the saver only, `savedBy`, block-pair filtering and empty events, a block made mid-subscription. **Subscriptions:** the started event comes first; a newcomer keeps receiving when another subscriber leaves during its fetch (n14). **Revision:** per snapshot event; multi-game bump order. **Other:** `GameAccessChangedEvent`; tennis fields. |
+| Integration | **Entry rules:** `StatEntryTableIntegrationTest`; `StatEntryResultRaceIntegrationTest`. **Saves:** S4; concurrent increments both count; duplicate `requestId`, also after the game was finalized or archived in between; concurrent duplicate; refused requests leave no record; `REQUEST_ID_REUSED`; block-pair save refusal and filtered responses; `expect` refusal; all breaches returned; the whole answer compared for each refusal, with path, code and limit; a hidden and an absent game answer the same; CHECKs; first saves; purge. **Events:** rows as of the save, `requestId` for the saver only, `savedBy`, block-pair filtering and empty events, a block made mid-subscription. **Subscriptions:** the started event comes first; a newcomer keeps receiving when another subscriber leaves during its fetch (n14); one that falls behind gets an `error` after what was buffered, no `complete`, and can subscribe again. **Revision:** per snapshot event; multi-game bump order. **Other:** `GameAccessChangedEvent`; tennis fields. |
 
 ---
 
@@ -1103,24 +1159,28 @@ Every PR is green on its own CI. Client CI mocks the backend and validates again
 | 5 | client | C1 Rolling numbers in the score | §12 | — |
 | 6 | client | C2a Stats read path | stat definitions and registry; `loadGameStats` for every status and every viewer; when the stats section and its sub-sections show (§2.3), controlled open state, headings, `content-visibility` removed; dialogs, picker, forms, six action files, their tests and types deleted (entry unavailable locally until C4b). The read-only `stats-table.tsx` keeps rendering the rows | B2, B3, B4 |
 | 7 | client | C2b Read-only stats grid | `StatsGrid` replaces `stats-table.tsx`: `role="grid"`, pinned name column and header, rows per viewer, full stat names, empty states, the hidden-player browser test; the navigation half of the keyboard map (move between cells, reach the header, sort, leave the grid), because a grid that arrow keys cannot move through is an accessibility defect | C2a |
-| 8 | backend | B5 Remove single-player stat mutations | §17.1 | C2a |
-| 9 | backend | B6 Rules, tallies and safe retries | §7.1, §8.3, §17.3 | B5 |
-| 10 | backend | B7a Game revision and subscription start | additive | B1 |
-| 11 | client | C3a Catch-up and the stats store's read side | revision in reducer and page props, catch-up route, store merge, roster removal, revision gate and own-roster filter; basketball event routed into the store | B7a, C2b |
-| 12 | backend + client | **B7b + C3b lock-step pair: live stats for every category** | B7b §9.2; C3b subscription document, buffer, attribution | B6, C3a |
-| 13 | client | C3c Live presentation | rolling and tinted cells, glide and freeze, announcer summaries | C3b |
-| 14 | backend | B8 Access change events | §17.1 | B7a |
-| 15 | client | C4a Save path | store write side (one op per step, fold at request time, held ops, undo links), `save-queue.ts`, POST route, validation | B6, C3b |
-| 16 | client | C4b Editing in the grid | editor in the cell, the editing half of the keyboard map, tallies, marks, `CellNote`, self-report | C4a |
+| 8 | backend | B7a Game revision and subscription start | additive | B1 |
+| 9 | backend | B7c Every game change publishes an event | §17.1 | B7a |
+| 10 | backend | B7d Three races in game invitations and livestreams | §17.1; C4b does not depend on it | B7c |
+| 11 | backend | B5 Remove single-player stat mutations | §17.1 | C2a |
+| 12 | backend | B6 Rules, tallies and safe retries, with the server half of the shared error types | §7.1, §8.3, §17.1, §17.3 | B5 |
+| 13 | client | C3a Catch-up and the stats store's read side | revision in reducer and page props, catch-up route, store merge, roster removal, revision gate and own-roster filter; basketball event routed into the store; the shared subscription wrapper with the `error` rows of §9.4, the waits and the count. The rows about closes and tokens come with the framework's live updates piece. Can run beside 10 to 12 | B7a, C2b |
+| 14 | backend + client | **B7b + C3b lock-step pair: live stats for every category** | B7b §9.2; C3b subscription document, buffer, attribution | B6, C3a |
+| 15 | client | C4a Save path, with the client half of the shared error types | store write side (one op per step, fold at request time, held ops, undo links), `save-queue.ts`, POST route, validation; the shared handler, the text maps with their fallback and the `errors` texts; the grid's side of signing in again (§7.4, §7.6). `MutationOutcome`, its reader, and the sign-in prompt with its window come from the framework's first piece | B6, C3b, framework piece 1 |
+| 16 | client | C4b Editing in the grid: **people can enter statistics again** | editor in the cell, the editing half of the keyboard map, tallies, marks, `CellNote`, self-report | C4a |
 | 17 | client | C4c Paste, copy, undo and redo | §5.5, §6.5 | C4b |
 | 18 | client | C4d Status, access loss and leaving | status line, Go to Unsaved, access notice incl. `parentArchived` and resultWithdrawn, leave guard | C4c, B8 |
 | 19 | client | C5 Touch entry | entry bar, tap-to-edit, ±1, ±, `visualViewport`; m19 limitation | C4d |
+| beside | client | C3c Live presentation | rolling and tinted cells, glide and freeze, announcer summaries | C3b |
+| beside | backend | B8 Access change events | §17.1; before C4d | B7a |
 
-Elsewhere in this document "C2" means C2a and C2b together.
+Built: 1 to 8. Elsewhere in this document "C2" means C2a and C2b together.
+
+**Beside the framework.** The grid takes the shared error types from it. One grid piece waits for a framework piece: C4a waits for the framework's first piece (general errors and HTTP), which writes `MutationOutcome`, its reader and the sign-in prompt, and makes the server mark errors with `saved: false`. Where a general error carries no such mark, the reader gives `unknown`, except for a refused sign-in; repeating is safe because of the `requestId`.
 
 **Lock-step pair.** B7b's CI is the backend suite. While both are being built, C3b runs `npm run schema:sync -- <B7b branch>`, and `schema:check` with the same ref, and mocks the new events. Both are merged in the same sitting, B7b first; then C3b syncs again from the backend's `main` before it is pushed, with no other schema sync in between.
 
-**Process.** 20 PRs, counting both halves of the pair. Each task goes implementer → simplifier → comment-sicko → reviewer.
+**Process.** 22 pieces, counting both halves of the pair. Each task goes implementer → simplifier → comment-sicko → reviewer.
 
 **Separate from this plan:** the backend fix for found-not-fixed N13 (Finalize of an unconfirmed league result).
 
@@ -1199,6 +1259,7 @@ Elsewhere in this document "C2" means C2a and C2b together.
 | R45–R49 | §6.2, §6.3, §7.2, §7.3 |
 | R50–R52, R60, R114 | §7.5 |
 | R53–R55 | §7.4 |
+| R121 | §7.4, §7.6 |
 | R56, R71, R72, R74 | §2, §7.6, §17.1 B8 |
 | R57, R58 | §7.7 |
 | R59, R61, R62 | §6.3, §6.5, §7.1, §7.3 |

@@ -107,6 +107,7 @@ fragment GameParticipant on GameParticipant {
 
 fragment GameLive on Game {
   id
+  revision
   gameStatus
   viewerGameRole
   viewerCan {
