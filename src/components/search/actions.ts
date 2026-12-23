@@ -1,9 +1,8 @@
 "use server";
 
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { authQuery, query } from "@/lib/graphql-request";
 import type { SearchUsersResult } from "@/lib/types/user";
-import { headers } from "next/headers";
 
 function buildSearchUsersQuery(
   searchQuery: string,
@@ -59,8 +58,7 @@ export async function searchUsers(
   try {
     const queryObj = buildSearchUsersQuery(trimmed, first, after);
 
-    const reqHeaders = await headers();
-    const session = await auth.api.getSession({ headers: reqHeaders });
+    const session = await currentSession();
     const isAuthenticated = !!session?.user?.id;
 
     const response = isAuthenticated

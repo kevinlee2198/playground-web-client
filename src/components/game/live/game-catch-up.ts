@@ -1,7 +1,7 @@
 import type { GameCatchUp } from "@/app/api/games/[id]/live/route";
 import { CATCH_UP_LIMIT_MS, catchUpWait, retryWait } from "@/lib/graphql/live-timing";
 
-export type CatchUpState = "current" | "failing" | "gone";
+export type CatchUpState = "current" | "failing" | "gone" | "signedOut";
 
 export interface CatchUps {
   request: () => void;
@@ -41,9 +41,10 @@ export function createCatchUps(
     abortRead();
   }
 
-  async function fetchCatchUp(signal: AbortSignal): Promise<GameCatchUp | null> {
+  async function fetchCatchUp(signal: AbortSignal): Promise<GameCatchUp | "gone" | "signedOut"> {
     const response = await fetch(`/api/games/${encodeURIComponent(gameId)}/live`, { signal });
-    if (response.status === 404) return null;
+    if (response.status === 404) return "gone";
+    if (response.status === 401) return "signedOut";
     if (!response.ok) throw new Error(`The answer has status ${response.status}`);
     return response.json();
   }
@@ -82,9 +83,9 @@ export function createCatchUps(
     try {
       const catchUp = await fetchCatchUp(reading.signal);
       if (underway !== reading) return;
-      if (!catchUp) {
+      if (typeof catchUp === "string") {
         stop();
-        return onState("gone");
+        return onState(catchUp);
       }
       const isApplied = onCaughtUp(catchUp);
       underway = null;

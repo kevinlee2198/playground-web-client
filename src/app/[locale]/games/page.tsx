@@ -16,7 +16,7 @@ import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link, redirect } from "@/i18n/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { isGameStatus, isKnownSport } from "@/lib/constants";
 import { authRequest } from "@/lib/graphql/request";
 import {
@@ -28,7 +28,6 @@ import { cn } from "@/lib/utils";
 import { Gamepad2 } from "lucide-react";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 import { DiscoverGamesDocument, FilteredGamesDocument } from "./games-page.generated";
 
 export const metadata: Metadata = {
@@ -44,7 +43,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
   const queryParams = await searchParams;
   const t = await getTranslations();
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await currentSession();
   if (!session?.user) {
     redirect({ href: "/", locale: await getLocale() });
   }

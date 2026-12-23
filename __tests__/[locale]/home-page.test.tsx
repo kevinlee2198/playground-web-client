@@ -9,8 +9,7 @@ const { request, authRequest, discoverFeed } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ request, authRequest }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: async () => null } } }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/lib/graphql/access-token", () => ({ currentSession: async () => null }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));

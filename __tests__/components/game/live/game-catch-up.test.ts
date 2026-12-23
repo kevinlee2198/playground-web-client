@@ -381,6 +381,22 @@ it("stops asking when the game is not there", async () => {
   expect(onCaughtUp).not.toHaveBeenCalled();
 });
 
+it("the catch-up stops when the session is refused", async () => {
+  fetchMock.mockImplementation(async () => new Response(null, { status: 401 }));
+  const { request, requestAfterStart, states, onCaughtUp } = catchUps();
+  request();
+  await pass(0);
+  expect(states()).toEqual(["signedOut"]);
+
+  request();
+  requestAfterStart();
+  await pass(5 * 60_000);
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(states()).toEqual(["signedOut"]);
+  expect(onCaughtUp).not.toHaveBeenCalled();
+});
+
 it("brings nothing after it was stopped, neither from a read nor from a wait", async () => {
   const answerFirst = pendingAnswer();
   const { request, stop, onCaughtUp } = catchUps();

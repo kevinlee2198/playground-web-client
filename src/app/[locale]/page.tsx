@@ -15,7 +15,7 @@ import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { isGameStatus, isKnownSport } from "@/lib/constants";
 import { request } from "@/lib/graphql/request";
 import {
@@ -26,7 +26,6 @@ import {
 import { cn } from "@/lib/utils";
 import { Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 import { HomeGamesDocument } from "./home.generated";
 
 interface HomePageProps {
@@ -34,7 +33,7 @@ interface HomePageProps {
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await currentSession();
 
   if (!session?.user) {
     return <PublicHomePage searchParams={searchParams} />;

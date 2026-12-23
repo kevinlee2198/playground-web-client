@@ -124,7 +124,7 @@ describe("routes the app never asks for in the browser", () => {
     expect(counts).toEqual([0, 0, 0]);
   });
 
-  it("answers 404 for routes that hand out tokens or account data, or change the identity Keycloak gave", async () => {
+  it("answers 404 for routes that hand out tokens or account data, change the identity Keycloak gave, or end sessions unnoticed", async () => {
     const jar = createCookieJar();
     await signIn(authModule.auth, jar);
     const request = (method: string, path: string) =>
@@ -145,8 +145,11 @@ describe("routes the app never asks for in the browser", () => {
       request("POST", "/update-session"),
       request("POST", "/link-social"),
       request("POST", "/unlink-account"),
+      request("POST", "/revoke-session"),
+      request("POST", "/revoke-sessions"),
+      request("POST", "/revoke-other-sessions"),
     ]);
-    expect(disabled.map((response) => response.status)).toEqual(Array(8).fill(404));
+    expect(disabled.map((response) => response.status)).toEqual(Array(11).fill(404));
 
     const kept = await Promise.all([
       request("GET", "/get-session"),
@@ -373,17 +376,16 @@ describe("getKeycloakTokens when the refresh fails without a refusal", () => {
 
   it("tells an outage from a refusal when both happen at once", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const jar = createCookieJar();
-    await signIn(authModule.auth, jar);
+    const jars = [createCookieJar(), createCookieJar()];
+    for (const jar of jars) await signIn(authModule.auth, jar);
     travel(5 * MINUTE);
     const answers = [503, 400];
     keycloak.failRefresh = (res) =>
       answerWith(answers.shift() ?? 500, '{"error":"invalid_grant"}')(res);
 
-    const results = await Promise.allSettled([
-      authModule.getKeycloakTokens(jar.headers()),
-      authModule.getKeycloakTokens(jar.headers()),
-    ]);
+    const results = await Promise.allSettled(
+      jars.map((jar) => authModule.getKeycloakTokens(jar.headers())),
+    );
 
     const codes = results.map((result) =>
       result.status === "rejected" ? result.reason.body.code : "refreshed",

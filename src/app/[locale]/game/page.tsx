@@ -2,10 +2,9 @@ import { BackButton } from "@/components/game/back-button";
 import { CreateGameForm } from "@/components/game/create-game-form";
 import { TypographyH1 } from "@/components/ui/typography";
 import { redirect } from "@/i18n/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -15,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CreateGamePage() {
   const t = await getTranslations();
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await currentSession();
   if (!session?.user) {
     redirect({ href: "/", locale: await getLocale() });
   }

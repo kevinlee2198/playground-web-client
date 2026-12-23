@@ -1,9 +1,8 @@
 import { searchUsers } from "@/components/search/actions";
 import { SearchResultsList } from "@/components/search/search-results-list";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 
 export const metadata: Metadata = {
   title: "Search | Playground",
@@ -16,7 +15,7 @@ interface PageProps {
 }
 
 export default async function SearchPage({ searchParams }: PageProps) {
-  const sessionPromise = auth.api.getSession({ headers: await headers() });
+  const sessionPromise = currentSession();
   const queryParams = await searchParams;
   const t = await getTranslations("search");
 

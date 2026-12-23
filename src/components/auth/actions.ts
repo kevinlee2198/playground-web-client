@@ -1,7 +1,8 @@
 "use server";
 
-import { auth, endsSession, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
+import { auth, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { readToken, SignedOutError } from "@/lib/graphql/access-token";
 import {
   authQuery,
   ErrorClassification,
@@ -56,35 +57,16 @@ export interface TokenInfo {
 }
 
 export async function getAccessToken(): Promise<TokenInfo | null> {
-  const reqHeaders = await headers();
-  const session = await auth.api.getSession({ headers: reqHeaders });
-
-  if (!session?.user?.id) {
-    return null;
-  }
-
-  try {
-    const tokenResponse = await getKeycloakTokens(reqHeaders);
-
-    if (!tokenResponse?.accessToken) {
-      await auth.api.signOut({ headers: reqHeaders });
+  const result = await readToken();
+  switch (result.kind) {
+    case "token":
+      await result.keep();
+      return { token: result.token, expiresAt: result.expiresAt };
+    case "noSession":
+    case "refused":
       return null;
-    }
-
-    return {
-      token: tokenResponse.accessToken,
-      expiresAt: tokenResponse.accessTokenExpiresAt?.getTime() ?? null,
-    };
-  } catch (error) {
-    if (!endsSession(error)) {
-      throw error;
-    }
-    console.warn(
-      "[getAccessToken] Token fetch failed:",
-      error instanceof Error ? error.message : String(error),
-    );
-    await auth.api.signOut({ headers: reqHeaders });
-    return null;
+    case "unavailable":
+      throw new Error("The access token could not be fetched");
   }
 }
 
@@ -98,15 +80,6 @@ function refusesAnonymousCaller({ errors }: GraphQLResponse): boolean {
           extensions?.classification === ErrorClassification.FORBIDDEN),
     ) ?? false
   );
-}
-
-async function endSession(): Promise<FetchUserResult> {
-  try {
-    await auth.api.signOut({ headers: await headers() });
-    return { status: "unauthenticated" };
-  } catch {
-    return { status: "error" };
-  }
 }
 
 export async function fetchCurrentUser(): Promise<FetchUserResult> {
@@ -126,9 +99,11 @@ export async function fetchCurrentUser(): Promise<FetchUserResult> {
       return { status: "authenticated", user: response.data.me };
     }
 
-    return refusesAnonymousCaller(response) ? await endSession() : { status: "error" };
+    return { status: refusesAnonymousCaller(response) ? "unauthenticated" : "error" };
   } catch (error) {
-    if (error instanceof GraphQLHttpError && error.status === 401) return endSession();
-    return { status: "error" };
+    const isSignedOut =
+      error instanceof SignedOutError ||
+      (error instanceof GraphQLHttpError && error.status === 401);
+    return { status: isSignedOut ? "unauthenticated" : "error" };
   }
 }

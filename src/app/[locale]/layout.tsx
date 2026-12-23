@@ -8,13 +8,12 @@ import { TabBar } from "@/components/playground/tab-bar";
 import { Toaster } from "@/components/ui/toast";
 import { MessageFallbackProvider } from "@/i18n/message-fallback-provider";
 import { routing } from "@/i18n/routing";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { cn } from "@/lib/utils";
 import type { Metadata, Viewport } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { Nunito, Quicksand } from "next/font/google";
-import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { ThemeProvider } from "next-themes";
 import type { JSX } from "react";
 
@@ -49,14 +48,15 @@ export default async function RootLayout({
   children,
   params,
 }: RootLayoutProps): Promise<JSX.Element> {
-  const [{ locale }, hdrs] = await Promise.all([params, headers()]);
+  const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
   let session = null;
   try {
-    session = await auth.api.getSession({ headers: hdrs });
+    session = await currentSession();
   } catch (error) {
+    unstable_rethrow(error);
     console.error("[locale-layout] Session fetch failed:", error instanceof Error ? error.message : String(error));
   }
   return (

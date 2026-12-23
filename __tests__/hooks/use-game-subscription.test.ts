@@ -385,4 +385,19 @@ describe("a catch-up", () => {
     expect(onGame).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("that finds the session refused offers sign-in, leaves the subscription and keeps the game", async () => {
+    fetchMock.mockImplementationOnce(async () => new Response(null, { status: 401 }));
+    const { receive, report, state, onGame } = watchGame();
+    report({ status: "live" });
+    receive(STARTED);
+    receive(snapshot(1));
+
+    await pass(5 * 60_000);
+
+    expect(state()).toEqual({ status: "stopped", reason: "signIn" });
+    expect(unsubscribe).toHaveBeenCalled();
+    expect(onGame).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

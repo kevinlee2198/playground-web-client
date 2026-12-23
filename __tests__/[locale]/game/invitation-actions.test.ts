@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/graphql/auth-headers", () => ({
-  getAuthHeaders: vi.fn().mockResolvedValue({ Authorization: "Bearer token" }),
-}));
+vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 

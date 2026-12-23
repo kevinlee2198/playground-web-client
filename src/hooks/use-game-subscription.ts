@@ -35,6 +35,7 @@ interface GameSubscription {
 function pageState(subscription: LiveState, catchUp: CatchUpState): LiveState {
   if (subscription.status === "stopped") return subscription;
   if (catchUp === "gone") return { status: "stopped", reason: "other" };
+  if (catchUp === "signedOut") return { status: "stopped", reason: "signIn" };
   return catchUp === "failing" ? { status: "retrying" } : subscription;
 }
 
@@ -57,7 +58,7 @@ export function useGameSubscription(
     const catchUps = createCatchUps(gameId, {
       onCaughtUp: (catchUp) => onCatchUp(catchUp),
       onState(state) {
-        if (state === "gone") leave();
+        if (state === "gone" || state === "signedOut") leave();
         setCatchUpState(state);
       },
     });

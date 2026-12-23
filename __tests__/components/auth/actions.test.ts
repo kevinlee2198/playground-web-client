@@ -1,34 +1,21 @@
 // @vitest-environment node
+import "next/dist/server/node-environment-baseline";
 import { APIError } from "better-auth/api";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type MockInstance,
-} from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
 import {
-  createCookieJar,
+  createSignedInJar,
+  dropAccountCookie,
   loadAuth,
   MINUTE,
   REFRESH_OUTAGES,
+  resetKeycloak,
   runPastKeycloakTimeout,
-  signIn,
   travel,
   type AuthModule,
   type CookieJar,
 } from "../../helpers/keycloak-auth";
-
-const { mockHeaders, mockCookies } = vi.hoisted(() => ({
-  mockHeaders: vi.fn(),
-  mockCookies: vi.fn(),
-}));
-vi.mock("next/headers", () => ({ headers: mockHeaders, cookies: mockCookies }));
+import { runServerAction } from "../../helpers/next-request";
 
 const ME = {
   id: "user-1",
@@ -44,7 +31,7 @@ const realFetch = globalThis.fetch;
 let answerMe: (() => Response) | null = null;
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
-let signOut: MockInstance<AuthModule["auth"]["api"]["signOut"]>;
+let restoreTokenCall = () => {};
 
 function meFailure(classification: string, path: string[] = ["me"]) {
   return {
@@ -53,23 +40,15 @@ function meFailure(classification: string, path: string[] = ["me"]) {
   };
 }
 
-async function signedInJar() {
-  const jar = createCookieJar();
-  await signIn(authModule.auth, jar);
-  mockHeaders.mockImplementation(async () => jar.headers());
-  mockCookies.mockImplementation(async () => ({
-    set: (name: string, value: string, options: { maxAge?: number }) =>
-      jar.absorb(
-        new Headers({
-          "set-cookie": `${name}=${value}${options.maxAge === undefined ? "" : `; Max-Age=${options.maxAge}`}`,
-        }),
-      ),
-  }));
-  return jar;
+function signedInJar() {
+  return createSignedInJar(authModule.auth);
 }
 
 function failTokenCall(error: Error) {
-  vi.spyOn(authModule.auth.api, "getAccessToken").mockRejectedValueOnce(error);
+  const tokenCall = vi
+    .spyOn(authModule.auth.api, "refreshToken")
+    .mockRejectedValueOnce(error);
+  restoreTokenCall = () => tokenCall.mockRestore();
 }
 
 function failEncryptionAfterRefresh() {
@@ -84,12 +63,9 @@ function failEncryptionAfterRefresh() {
 
 const SESSION_ENDS: [string, (jar: CookieJar) => void][] = [
   ["Keycloak refuses the refresh token", () => (keycloak.refuseRefresh = true)],
-  [
-    "the account cookie is gone",
-    (jar) =>
-      jar.absorb(new Headers({ "set-cookie": "better-auth.account_data=; Max-Age=0" })),
-  ],
+  ["the account cookie is gone", dropAccountCookie],
   ["the session ended in the meantime", () => failTokenCall(new APIError("UNAUTHORIZED"))],
+  ["an hour has passed without activity", () => travel(60 * MINUTE)],
 ];
 
 const SESSION_STAYS: [string, () => void][] = [
@@ -98,9 +74,29 @@ const SESSION_STAYS: [string, () => void][] = [
   ["the token call fails for an unknown reason", () => failTokenCall(new Error("unknown"))],
 ];
 
-function loadActions() {
-  return import("@/components/auth/actions");
+type Actions = typeof import("@/components/auth/actions");
+
+async function act<T>(jar: CookieJar, choose: (actions: Actions) => () => Promise<T>) {
+  const action = choose(await import("@/components/auth/actions"));
+  const { result, rendersPage, responseHeaders } = await runServerAction(jar, () =>
+    action().then(
+      (value) => ({ value, error: null }),
+      (error: unknown) => ({ value: null, error }),
+    ),
+  );
+  return { ...result, rendersPage, setCookies: responseHeaders.getSetCookie() };
 }
+
+const token = (jar: CookieJar) => act(jar, ({ getAccessToken }) => getAccessToken);
+const currentUser = (jar: CookieJar) => act(jar, ({ fetchCurrentUser }) => fetchCurrentUser);
+const logout = (jar: CookieJar) => act(jar, ({ getKeycloakLogoutUrl }) => getKeycloakLogoutUrl);
+
+const NOTHING_WRITTEN = { rendersPage: false, setCookies: [] };
+const SIGNED_IN = { value: { status: "authenticated", user: ME } };
+const SIGNED_OUT = { value: { status: "unauthenticated" }, ...NOTHING_WRITTEN };
+const FAILED = { value: { status: "error" } };
+const NO_TOKEN = { value: null, error: null, ...NOTHING_WRITTEN };
+const TOKEN_FAILED = { error: expect.any(Error), ...NOTHING_WRITTEN };
 
 beforeAll(async () => {
   keycloak = await startKeycloakStub();
@@ -115,18 +111,11 @@ beforeAll(async () => {
   });
 });
 
-beforeEach(() => {
-  signOut = vi.spyOn(authModule.auth.api, "signOut");
-});
-
 afterEach(() => {
   answerMe = null;
-  signOut.mockRestore();
+  restoreTokenCall();
   vi.useRealTimers();
-  keycloak.available = true;
-  keycloak.refuseRefresh = false;
-  keycloak.failRefresh = null;
-  keycloak.tokenDelay = 0;
+  resetKeycloak(keycloak);
 });
 
 afterAll(async () => {
@@ -137,142 +126,141 @@ afterAll(async () => {
 
 describe("getAccessToken", () => {
   it("gives the WebSocket client the Keycloak access token and its expiry", async () => {
-    await signedInJar();
-    const { getAccessToken } = await loadActions();
+    const { value } = await token(await signedInJar());
 
-    const tokenInfo = await getAccessToken();
-
-    expect(tokenInfo?.token).toBe(`stub-access-${keycloak.issued}`);
-    expect(tokenInfo?.expiresAt).toBeGreaterThan(Date.now());
+    expect(value?.token).toBe(`stub-access-${keycloak.issued}`);
+    expect(value?.expiresAt).toBeGreaterThan(Date.now());
   });
 
-  it.each(SESSION_ENDS)("gives no token and signs the person out when %s", async (_why, arrange) => {
+  it.each([1, 10])(
+    "a refused token for a socket writes no cookie, with a session of %i minutes",
+    async (minutes) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = await signedInJar();
+      travel(6 * MINUTE);
+      await runServerAction(jar, () => authModule.storeSession(jar.headers(), null));
+      travel(minutes * MINUTE);
+      keycloak.refuseRefresh = true;
+
+      expect(await token(jar)).toMatchObject(NO_TOKEN);
+    },
+  );
+
+  it.each(SESSION_ENDS)("gives no token and writes no cookie when %s", async (_why, arrange) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const jar = await signedInJar();
     travel(5 * MINUTE);
     arrange(jar);
-    const { getAccessToken } = await loadActions();
 
-    expect(await getAccessToken()).toBeNull();
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(await token(jar)).toMatchObject(NO_TOKEN);
   });
 
   it.each(SESSION_STAYS)("fails and keeps the session when %s", async (_why, arrange) => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    await signedInJar();
+    const jar = await signedInJar();
     travel(5 * MINUTE);
     arrange();
-    const { getAccessToken } = await loadActions();
 
-    await expect(getAccessToken()).rejects.toThrow();
-    expect(signOut).not.toHaveBeenCalled();
-    expect((await getAccessToken())?.token).toBe(`stub-access-${keycloak.issued}`);
+    expect(await token(jar)).toMatchObject(TOKEN_FAILED);
+    expect((await token(jar)).value?.token).toBe(`stub-access-${keycloak.issued}`);
   });
 
   it.each(REFRESH_OUTAGES)(
     "fails and keeps the session when the refresh ends in %s",
     async (_answer, failRefresh) => {
       vi.useFakeTimers({ toFake: ["Date"] });
-      await signedInJar();
+      const jar = await signedInJar();
       keycloak.failRefresh = failRefresh;
       travel(5 * MINUTE);
-      const { getAccessToken } = await loadActions();
 
-      await expect(getAccessToken()).rejects.toMatchObject({
-        body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
-      });
-      expect(signOut).not.toHaveBeenCalled();
+      expect(await token(jar)).toMatchObject(TOKEN_FAILED);
 
       keycloak.failRefresh = null;
-      expect((await getAccessToken())?.token).toBe(`stub-access-${keycloak.issued}`);
+      expect((await token(jar)).value?.token).toBe(`stub-access-${keycloak.issued}`);
     },
   );
 
   it("fails and keeps the session when Keycloak does not answer", async () => {
-    await signedInJar();
-    const { getAccessToken } = await loadActions();
+    const jar = await signedInJar();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    await expect(runPastKeycloakTimeout(keycloak, getAccessToken())).rejects.toMatchObject({
-      body: { code: "KEYCLOAK_TIMEOUT" },
-    });
-    expect(signOut).not.toHaveBeenCalled();
+    expect(await runPastKeycloakTimeout(keycloak, token(jar))).toMatchObject(TOKEN_FAILED);
   });
-});
 
-describe("a server action", () => {
   it("saves refreshed Keycloak tokens in the browser's cookies", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    await signedInJar();
+    const jar = await signedInJar();
     travel(6 * MINUTE);
-    const { getAccessToken } = await loadActions();
     const refreshesBefore = keycloak.refreshes;
 
-    const first = await getAccessToken();
-    const second = await getAccessToken();
+    const { value } = await token(jar);
 
+    expect(value?.token).toBe(`stub-access-${keycloak.issued}`);
+    expect((await authModule.readStoredSession(jar.headers()))?.accessToken).toBe(value?.token);
     expect(keycloak.refreshes).toBe(refreshesBefore + 1);
-    expect(second?.token).toBe(first?.token);
   });
 });
 
-describe("getKeycloakLogoutUrl", () => {
+describe("the Sign Out button still ends the session", () => {
   it("passes the ID token to Keycloak and signs out of the app", async () => {
-    await signedInJar();
-    const { getKeycloakLogoutUrl } = await loadActions();
+    const jar = await signedInJar();
 
-    const logoutUrl = new URL(await getKeycloakLogoutUrl());
+    const logoutUrl = new URL((await logout(jar)).value!);
 
     expect(logoutUrl.searchParams.get("id_token_hint")).toBe(keycloak.lastIdToken);
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(jar.names()).toEqual([]);
+  });
+
+  it("also when the renewal is refused", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await signedInJar();
+    travel(5 * MINUTE);
+    keycloak.refuseRefresh = true;
+
+    const logoutUrl = new URL((await logout(jar)).value!);
+
+    expect(logoutUrl.pathname).toContain("/protocol/openid-connect/logout");
+    expect(jar.names()).toEqual([]);
   });
 });
 
 describe("fetchCurrentUser", () => {
   it.each(SESSION_STAYS)("reports an error and keeps the session when %s", async (_why, arrange) => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    await signedInJar();
-    travel(5 * MINUTE);
-    arrange();
-    const { fetchCurrentUser } = await loadActions();
-
-    expect(await fetchCurrentUser()).toEqual({ status: "error" });
-    expect(signOut).not.toHaveBeenCalled();
-    expect(await fetchCurrentUser()).toEqual({ status: "authenticated", user: ME });
-  });
-
-  it.each(SESSION_ENDS)("signs the person out when %s", async (_why, arrange) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     const jar = await signedInJar();
     travel(5 * MINUTE);
-    arrange(jar);
-    const { fetchCurrentUser } = await loadActions();
+    arrange();
 
-    expect(await fetchCurrentUser()).toEqual({ status: "unauthenticated" });
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(await currentUser(jar)).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
+    expect(await currentUser(jar)).toMatchObject(SIGNED_IN);
   });
 
-  it("returns the person and keeps the session when the backend answers", async () => {
-    await signedInJar();
-    const { fetchCurrentUser } = await loadActions();
+  it.each(SESSION_ENDS)(
+    "the current user of a refused session is unauthenticated, and no cookie is written, when %s",
+    async (_why, arrange) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = await signedInJar();
+      travel(5 * MINUTE);
+      arrange(jar);
 
-    expect(await fetchCurrentUser()).toEqual({ status: "authenticated", user: ME });
-    expect(signOut).not.toHaveBeenCalled();
+      expect(await currentUser(jar)).toMatchObject(SIGNED_OUT);
+    },
+  );
+
+  it("returns the person and keeps the session when the backend answers", async () => {
+    expect(await currentUser(await signedInJar())).toMatchObject(SIGNED_IN);
   });
 
   it.each([
     ["HTTP 401", () => new Response(null, { status: 401 })],
     ["an UNAUTHORIZED error on me", () => Response.json(meFailure("UNAUTHORIZED"))],
     ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
-  ])("signs the person out on %s", async (_answer, respond) => {
-    await signedInJar();
+  ])("finds nobody signed in on %s, and writes no cookie", async (_answer, respond) => {
     answerMe = respond;
-    const { fetchCurrentUser } = await loadActions();
 
-    expect(await fetchCurrentUser()).toEqual({ status: "unauthenticated" });
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(await currentUser(await signedInJar())).toMatchObject(SIGNED_OUT);
   });
 
   it.each([
@@ -297,24 +285,12 @@ describe("fetchCurrentUser", () => {
       },
     ],
   ])("reports an error and keeps the session on %s", async (_answer, respond) => {
-    await signedInJar();
+    const jar = await signedInJar();
+    const names = jar.names();
     answerMe = respond;
-    const { fetchCurrentUser } = await loadActions();
 
-    expect(await fetchCurrentUser()).toEqual({ status: "error" });
-    expect(signOut).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["HTTP 401", () => new Response(null, { status: 401 })],
-    ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
-  ])("reports an error when signing out fails after %s", async (_answer, respond) => {
-    await signedInJar();
-    answerMe = respond;
-    signOut.mockRejectedValue(new Error("sign-out failed"));
-    const { fetchCurrentUser } = await loadActions();
-
-    expect(await fetchCurrentUser()).toEqual({ status: "error" });
+    expect(await currentUser(jar)).toMatchObject(FAILED);
+    expect(jar.names()).toEqual(names);
   });
 });
 
@@ -323,47 +299,48 @@ describe("fetchCurrentUser when the refresh fails without a refusal", () => {
     "reports an error on %s and finds the person again once Keycloak recovers",
     async (_answer, failRefresh) => {
       vi.useFakeTimers({ toFake: ["Date"] });
-      await signedInJar();
+      const jar = await signedInJar();
       keycloak.failRefresh = failRefresh;
       travel(5 * MINUTE);
-      const { fetchCurrentUser } = await loadActions();
 
-      expect(await fetchCurrentUser()).toEqual({ status: "error" });
-      expect(signOut).not.toHaveBeenCalled();
+      expect(await currentUser(jar)).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
 
       keycloak.failRefresh = null;
-      expect(await fetchCurrentUser()).toEqual({ status: "authenticated", user: ME });
+      expect(await currentUser(jar)).toMatchObject(SIGNED_IN);
     },
   );
 });
 
 describe("fetchCurrentUser when Keycloak does not answer", () => {
   it("reports an error the person can retry and keeps them signed in", async () => {
-    await signedInJar();
-    const { fetchCurrentUser } = await loadActions();
+    const jar = await signedInJar();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    expect(await runPastKeycloakTimeout(keycloak, fetchCurrentUser())).toEqual({ status: "error" });
-    expect(signOut).not.toHaveBeenCalled();
+    expect(await runPastKeycloakTimeout(keycloak, currentUser(jar))).toMatchObject({
+      ...FAILED,
+      ...NOTHING_WRITTEN,
+    });
   });
 });
 
 describe("fetchCurrentUser when Keycloak was down while the server started", () => {
+  let jar: CookieJar;
+
   beforeAll(async () => {
-    await signedInJar();
+    jar = await signedInJar();
     keycloak.available = false;
     authModule = await loadAuth(keycloak);
   });
 
   it("keeps the person signed in during the outage and finds them again once Keycloak is back", async () => {
-    const { fetchCurrentUser } = await loadActions();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    travel(5 * MINUTE);
 
-    expect(await fetchCurrentUser()).toEqual({ status: "error" });
-    expect(signOut).not.toHaveBeenCalled();
+    expect(await currentUser(jar)).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
 
     keycloak.available = true;
-    expect(await fetchCurrentUser()).toEqual({ status: "authenticated", user: ME });
+    expect(await currentUser(jar)).toMatchObject(SIGNED_IN);
   });
 });

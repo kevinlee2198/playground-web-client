@@ -1,10 +1,9 @@
 import { describe, it, expect, vi } from "vitest";
 
-const { mockAuthQuery, mockQuery, mockGetSession, mockHeaders } = vi.hoisted(() => ({
+const { mockAuthQuery, mockQuery, mockCurrentSession } = vi.hoisted(() => ({
   mockAuthQuery: vi.fn(),
   mockQuery: vi.fn(),
-  mockGetSession: vi.fn(),
-  mockHeaders: vi.fn(),
+  mockCurrentSession: vi.fn(),
 }));
 
 vi.mock("@/lib/graphql-request", () => ({
@@ -12,31 +11,20 @@ vi.mock("@/lib/graphql-request", () => ({
   query: mockQuery,
 }));
 
-vi.mock("@/lib/auth", () => ({
-  auth: {
-    api: {
-      getSession: mockGetSession,
-    },
-  },
-}));
-
-vi.mock("next/headers", () => ({
-  headers: mockHeaders,
+vi.mock("@/lib/graphql/access-token", () => ({
+  currentSession: mockCurrentSession,
 }));
 
 import { searchUsers } from "@/components/search/actions";
 
 function mockAuthenticated(userId = "user-123") {
-  mockHeaders.mockResolvedValue(new Headers());
-  mockGetSession.mockResolvedValue({
+  mockCurrentSession.mockResolvedValue({
     user: { id: userId, email: "test@example.com" },
-    session: { id: "session-123" },
   });
 }
 
 function mockUnauthenticated() {
-  mockHeaders.mockResolvedValue(new Headers());
-  mockGetSession.mockResolvedValue(null);
+  mockCurrentSession.mockResolvedValue(null);
 }
 
 const mockSearchData = {

@@ -1,7 +1,7 @@
 import { env } from "@/lib/env";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
-import type { ErrorClassification } from "@/lib/graphql-error-classification";
-import { getAuthHeaders } from "./auth-headers";
+import { ErrorClassification } from "@/lib/graphql-error-classification";
+import { readToken, SignedOutError } from "./access-token";
 import { operationNameOf, type TypedDocument } from "./typed-document";
 
 export interface GraphQLError {
@@ -27,18 +27,60 @@ type RequestArgs<TVariables> =
     ? [variables?: TVariables, options?: RequestOptions]
     : [variables: TVariables, options?: RequestOptions];
 
-async function send<TResult, TVariables>(
+interface AuthHeaders {
+  Authorization?: string;
+}
+
+function isUnauthorized({ extensions }: GraphQLError) {
+  return extensions?.classification === ErrorClassification.UNAUTHORIZED;
+}
+
+function isTimeout(error: unknown) {
+  return error instanceof Error && error.name === "TimeoutError";
+}
+
+export async function sendWithToken<TAnswer extends { errors?: GraphQLError[] }>(
+  send: (authHeaders: AuthHeaders) => Promise<Response>,
+  read: (response: Response) => Promise<TAnswer>,
+): Promise<TAnswer> {
+  const result = await readToken();
+  if (result.kind === "noSession") return read(await send({}));
+  if (result.kind === "refused") throw new SignedOutError();
+  if (result.kind === "unavailable") throw new Error("The access token could not be fetched");
+
+  let isAccepted = false;
+  try {
+    const response = await send({ Authorization: `Bearer ${result.token}` });
+    isAccepted = response.status !== 401;
+    const answer = await read(response);
+    if (answer.errors?.some(isUnauthorized)) isAccepted = false;
+    return answer;
+  } catch (error) {
+    if (isTimeout(error)) isAccepted = true;
+    throw error;
+  } finally {
+    if (isAccepted) await result.keep();
+  }
+}
+
+function send<TResult, TVariables>(
   document: TypedDocument<TResult, TVariables>,
-  authHeaders: { Authorization?: string },
+  authHeaders: AuthHeaders,
   [variables, options]: RequestArgs<TVariables>,
-): Promise<GraphQLResult<TResult>> {
-  const operationName = operationNameOf(document);
-  const response = await fetch(env.API_SERVER_URL + GRAPHQL_PATH, {
+) {
+  return fetch(env.API_SERVER_URL + GRAPHQL_PATH, {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders },
-    body: JSON.stringify({ query: document, operationName, variables }),
+    body: JSON.stringify({ query: document, operationName: operationNameOf(document), variables }),
   });
+}
+
+async function read<TResult, TVariables>(
+  document: TypedDocument<TResult, TVariables>,
+  response: Response,
+): Promise<GraphQLResult<TResult>> {
+  const operationName = operationNameOf(document);
   if (!response.ok) {
     throw new Error(
       `GraphQL request ${operationName} failed with status ${response.status} ${response.statusText}`,
@@ -55,12 +97,15 @@ export async function request<TResult, TVariables>(
   document: TypedDocument<TResult, TVariables>,
   ...args: RequestArgs<TVariables>
 ): Promise<GraphQLResult<TResult>> {
-  return send(document, {}, args);
+  return read(document, await send(document, {}, args));
 }
 
 export async function authRequest<TResult, TVariables>(
   document: TypedDocument<TResult, TVariables>,
   ...args: RequestArgs<TVariables>
 ): Promise<GraphQLResult<TResult>> {
-  return send(document, await getAuthHeaders(), args);
+  return sendWithToken(
+    (authHeaders) => send(document, authHeaders, args),
+    (response) => read(document, response),
+  );
 }

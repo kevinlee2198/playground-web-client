@@ -6,11 +6,10 @@ import {
   ProfileVisibility,
   type SportType,
 } from "@/graphql/enums.generated";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { MutationErrorType, type MutationError } from "@/lib/graphql-result";
 import { authRequest } from "@/lib/graphql/request";
 import { mutationResult } from "@/lib/graphql/result";
-import { headers } from "next/headers";
 import { cache } from "react";
 import { z } from "zod";
 import {
@@ -65,7 +64,7 @@ function unexpectedError(message: string): MutationError {
 export async function updatePreferences(
   input: UpdatePreferencesInput,
 ): Promise<UpdatePreferencesResult> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await currentSession();
   if (!session?.user) return unexpectedError("Not authenticated");
 
   try {

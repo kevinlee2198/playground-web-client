@@ -1,22 +1,32 @@
 // @vitest-environment node
+import "next/dist/server/node-environment-baseline";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { routing } from "@/i18n/routing";
 import { startKeycloakStub, type KeycloakStub } from "../tests/fixtures/keycloak-stub";
 import {
   APP_URL,
+  breakCrypto,
   createCookieJar,
+  createSignedInJar,
+  dropAccountCookie,
   loadAuth,
   MINUTE,
+  mixTwoPeople,
   REFRESH_OUTAGES,
+  resetKeycloak,
   signIn,
   travel,
   type AuthModule,
   type CookieJar,
 } from "./helpers/keycloak-auth";
+import { runServerAction } from "./helpers/next-request";
 
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
 let proxy: (request: NextRequest) => Promise<Response>;
+let config: typeof import("@/proxy").config;
 
 async function followLink(jar: CookieJar, path: string) {
   const response = await proxy(
@@ -27,6 +37,16 @@ async function followLink(jar: CookieJar, path: string) {
   jar.absorb(response.headers);
   return response;
 }
+
+async function visit(jar: CookieJar, dest: "document" | "empty", path = "/en/games") {
+  const headers = jar.headers({ "sec-fetch-dest": dest });
+  headers.set("cookie", `${headers.get("cookie")}; NEXT_LOCALE=en`);
+  const response = await proxy(new NextRequest(`${APP_URL}${path}`, { headers }));
+  jar.absorb(response.headers);
+  return response;
+}
+
+const isAuthCookie = (name: string) => name.startsWith("better-auth.");
 
 function setCookieNames(response: Response) {
   return response.headers.getSetCookie().map((cookie) => cookie.split("=")[0]);
@@ -53,15 +73,14 @@ function renderCookieNames(response: Response) {
 beforeAll(async () => {
   keycloak = await startKeycloakStub();
   authModule = await loadAuth(keycloak);
-  proxy = (await import("@/proxy")).default;
+  ({ default: proxy, config } = await import("@/proxy"));
 });
 
 afterEach(async () => {
   vi.useRealTimers();
-  keycloak.available = true;
-  keycloak.failRefresh = null;
-  keycloak.tokenDelay = 0;
-  keycloak.tokenPadding = 0;
+  vi.restoreAllMocks();
+  vi.stubEnv("BETTER_AUTH_URL", APP_URL);
+  resetKeycloak(keycloak);
   (await authModule.auth.$context).rateLimit.enabled = false;
 });
 
@@ -199,11 +218,15 @@ describe("proxy", () => {
       const response = await proxy(
         new NextRequest(`${APP_URL}/en/games`, { headers: jar.headers({ RSC: "1" }) }),
       );
-      renewed.push(setCookieNames(response).includes("better-auth.session_data"));
+      renewed.push(
+        ["better-auth.session_data", "better-auth.account_data"].every((name) =>
+          setCookieNames(response).includes(name),
+        ),
+      );
     }
 
     expect(renewed.every(Boolean)).toBe(true);
-    expect(keycloak.refreshes - refreshesBefore).toBe(110);
+    expect(keycloak.refreshes - refreshesBefore).toBe(1);
     const ownSessionCheck = await authModule.auth.handler(
       new Request(`${APP_URL}/api/auth/get-session`, { headers: jar.headers() }),
     );
@@ -235,10 +258,9 @@ describe("proxy", () => {
     const response = await followLink(jar, "/en/games");
 
     expect(await authModule.auth.api.getSession({ headers: jar.headers() })).toBeNull();
-    const authCookie = (name: string) => name.startsWith("better-auth.");
     expect(deletedCookieNames(response)).toContain("better-auth.session_token");
-    expect(jar.names().filter(authCookie)).toEqual([]);
-    expect(renderCookieNames(response).filter(authCookie)).toEqual([]);
+    expect(jar.names().filter(isAuthCookie)).toEqual([]);
+    expect(renderCookieNames(response).filter(isAuthCookie)).toEqual([]);
   });
 
   it("leaves server action responses to set their own cookies", async () => {
@@ -301,5 +323,209 @@ describe("proxy", () => {
       expect.stringMatching(/^__Secure-better-auth\.session_token=;.*max-age=0/i),
     );
     for (const cookie of [...renewed, ...deleted]) expect(cookie).toMatch(/; secure(;|$)/i);
+  });
+});
+
+describe("a session that has ended", () => {
+  it("a refused renewal renders the page for a visitor and ends the session on a full load", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    travel(10 * MINUTE);
+    keycloak.refuseRefresh = true;
+
+    const response = await visit(jar, "document");
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+    expect(setCookieNames(response).filter(isAuthCookie).sort()).toEqual(names);
+    expect(deletedCookieNames(response).sort()).toEqual(names);
+    expect(jar.names()).toEqual([]);
+  });
+
+  it("a refused renewal renders the page for a visitor and sends no deletion for a link inside the app", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    travel(10 * MINUTE);
+    keycloak.refuseRefresh = true;
+
+    const response = await visit(jar, "empty");
+
+    expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+    expect(setCookieNames(response).filter(isAuthCookie)).toEqual([]);
+    expect(jar.names()).toEqual(names);
+  });
+
+  it("a session that ran out sends no deletion for a link inside the app", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    travel(61 * MINUTE);
+
+    const link = await visit(jar, "empty");
+    expect(renderCookieNames(link)).toEqual(["NEXT_LOCALE"]);
+    expect(setCookieNames(link).filter(isAuthCookie)).toEqual([]);
+
+    const page = await visit(jar, "document");
+    expect(deletedCookieNames(page)).toContain("better-auth.session_token");
+    expect(jar.names()).toEqual([]);
+  });
+
+  it.each([
+    ["a refresh token, once its token has expired", 10, { refreshToken: "" }],
+    ["an access token", 1, { accessToken: "", refreshToken: "" }],
+  ])("a session without %s is ended", async (_what, minutes, change) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const renewed = await authModule.renewKeycloakTokens(jar.headers());
+    await runServerAction(jar, () =>
+      authModule.storeSession(jar.headers(), { ...renewed, ...change }),
+    );
+    travel(minutes * MINUTE);
+
+    const response = await visit(jar, "document");
+
+    expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+    expect(jar.names()).toEqual([]);
+  });
+
+  it("a session whose account cookie is gone is ended", async () => {
+    const jar = await createSignedInJar(authModule.auth);
+    dropAccountCookie(jar);
+
+    await visit(jar, "document");
+
+    expect(jar.names()).toEqual([]);
+  });
+
+  it.each([
+    ["valid", 0],
+    ["expired", 6],
+  ])("a session with someone else's %s tokens is ended", async (_state, minutes) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await mixTwoPeople(authModule, keycloak);
+    const before = keycloak.refreshes;
+    travel(minutes * MINUTE);
+
+    const response = await visit(jar, "document");
+
+    expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+    expect(jar.names()).toEqual([]);
+    expect(keycloak.refreshes).toBe(before);
+  });
+
+  it("an outage leaves the session and its cookies alone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    travel(10 * MINUTE);
+    keycloak.failRefresh = REFRESH_OUTAGES[0][1];
+
+    const response = await visit(jar, "document");
+
+    expect(deletedCookieNames(response)).toEqual([]);
+    expect(renderCookieNames(response).filter(isAuthCookie).sort()).toEqual(names);
+    expect(jar.names().filter(isAuthCookie)).toEqual(names);
+  });
+
+  it.each([
+    ["checked", "importKey"],
+    ["extended", "encrypt"],
+  ] as const)("a session that cannot be %s is left alone", async (_what, operation) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    travel(10 * MINUTE);
+    const fault = breakCrypto(operation);
+
+    const response = await visit(jar, "document");
+    fault.mockRestore();
+
+    expect(setCookieNames(response).filter(isAuthCookie)).toEqual([]);
+    expect(renderCookieNames(response).filter(isAuthCookie).sort()).toEqual(names);
+    expect(jar.names().filter(isAuthCookie)).toEqual(names);
+  });
+
+  it("a session that cannot be checked while its token is fetched is not ended", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    travel(10 * MINUTE);
+    const answer = authModule.auth.handler;
+    vi.spyOn(authModule.auth, "handler").mockImplementationOnce(async (request) => {
+      const session = await answer(request);
+      breakCrypto("importKey");
+      return session;
+    });
+
+    const response = await visit(jar, "document");
+    vi.restoreAllMocks();
+
+    expect(deletedCookieNames(response)).toEqual([]);
+    expect(renderCookieNames(response).filter(isAuthCookie).sort()).toEqual(names);
+    expect(await authModule.readStoredSession(jar.headers())).not.toBeNull();
+  });
+
+  it("split cookies are all deleted, the locale cookie is not", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    keycloak.tokenPadding = 6000;
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    expect(names).toContain("better-auth.account_data.1");
+    travel(10 * MINUTE);
+    keycloak.refuseRefresh = true;
+
+    const response = await visit(jar, "document");
+
+    expect(deletedCookieNames(response).sort()).toEqual(names);
+    expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+  });
+});
+
+describe("the pages that go through the proxy", () => {
+  const matches = (path: string) =>
+    unstable_doesMiddlewareMatch({ config, url: `${APP_URL}${path}` });
+
+  it.each([
+    "/",
+    "/games",
+    "/user/jane.doe",
+    ...routing.locales.flatMap((locale) => [
+      `/${locale}`,
+      `/${locale}/games`,
+      `/${locale}/user/jane.doe`,
+    ]),
+  ])("%s does", (path) => {
+    expect(matches(path)).toBe(true);
+  });
+
+  it.each([
+    "/icon.svg",
+    "/playground-logo.svg",
+    "/sports/x.svg",
+    "/_next/static/chunks/app.js",
+    "/_next/image",
+    "/api/health",
+    "/api/games/7/live",
+    "/api/auth/get-session",
+  ])("%s does not", (path) => {
+    expect(matches(path)).toBe(false);
+  });
+
+  it("the locales written into the matcher are the routing's locales", () => {
+    const [, underLocale] = config.matcher;
+    expect(underLocale).toBe(`/:locale(${routing.locales.join("|")})/:path*`);
+  });
+
+  it("a profile with a dot gets a renewed token", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    travel(6 * MINUTE);
+
+    const response = await visit(jar, "document", "/en/user/jane.doe");
+
+    const rendered = await authModule.readStoredSession(renderHeaders(response));
+    expect(rendered?.accessToken).toBe(`stub-access-${keycloak.issued}`);
+    expect(rendered?.expiresAt).toBeGreaterThan(Date.now());
   });
 });

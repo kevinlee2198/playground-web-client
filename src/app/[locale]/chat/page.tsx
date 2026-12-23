@@ -1,10 +1,9 @@
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { redirect } from "@/i18n/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { authQuery } from "@/lib/graphql-request";
 import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
-import { headers } from "next/headers";
 import { loadChatRooms } from "./actions";
 
 export const metadata: Metadata = {
@@ -19,7 +18,7 @@ interface PageProps {
 export default async function ChatPage({ searchParams }: PageProps) {
   const { room } = await searchParams;
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await currentSession();
   if (!session?.user) {
     redirect({ href: "/", locale: await getLocale() });
   }

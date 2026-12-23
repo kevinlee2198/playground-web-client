@@ -2,6 +2,7 @@ import type { ServerResponse } from "node:http";
 import { vi } from "vitest";
 import {
   KEYCLOAK_STUB_CLIENT_ID,
+  KEYCLOAK_STUB_PROFILE,
   KEYCLOAK_STUB_REALM,
   type KeycloakStub,
 } from "../../tests/fixtures/keycloak-stub";
@@ -28,6 +29,10 @@ export const REFRESH_OUTAGES: [string, NonNullable<KeycloakStub["failRefresh"]>]
 
 export function travel(ms: number) {
   vi.setSystemTime(Date.now() + ms);
+}
+
+export function breakCrypto(operation: "encrypt" | "importKey") {
+  return vi.spyOn(crypto.subtle, operation).mockRejectedValue(new Error("The operation failed"));
 }
 
 export async function loadAuth(keycloak: KeycloakStub, appUrl = APP_URL) {
@@ -93,6 +98,59 @@ export async function signIn(auth: AuthModule["auth"], jar: CookieJar, appUrl = 
   );
   jar.absorb(callback.headers);
   return { authorizeUrl: new URL(url), callback };
+}
+
+export async function createSignedInJar(auth: AuthModule["auth"]) {
+  const jar = createCookieJar();
+  await signIn(auth, jar);
+  return jar;
+}
+
+export async function signOut(auth: AuthModule["auth"], jar: CookieJar) {
+  const response = await auth.handler(
+    new Request(`${APP_URL}/api/auth/sign-out`, {
+      method: "POST",
+      headers: jar.headers({ "content-type": "application/json", origin: APP_URL }),
+      body: "{}",
+    }),
+  );
+  jar.absorb(response.headers);
+}
+
+export async function signInAsSecondPerson(
+  auth: AuthModule["auth"],
+  keycloak: KeycloakStub,
+  jar: CookieJar,
+) {
+  keycloak.profile = { sub: "second-person", name: "Second Person", email: "second@example.com" };
+  await signIn(auth, jar);
+}
+
+export function accountCookieIn(headers: Headers) {
+  return headers.get("cookie")?.match(/better-auth\.account_data=[^;]*/)?.[0] ?? "";
+}
+
+export async function mixTwoPeople({ auth }: AuthModule, keycloak: KeycloakStub) {
+  const first = await createSignedInJar(auth);
+  const jar = createCookieJar();
+  await signInAsSecondPerson(auth, keycloak, jar);
+  jar.absorb(new Headers({ "set-cookie": accountCookieIn(first.headers()) }));
+  return jar;
+}
+
+export function dropAccountCookie(jar: CookieJar) {
+  jar.absorb(new Headers({ "set-cookie": "better-auth.account_data=; Max-Age=0" }));
+}
+
+export function resetKeycloak(keycloak: KeycloakStub) {
+  keycloak.available = true;
+  keycloak.refuseRefresh = false;
+  keycloak.singleUseRefresh = false;
+  keycloak.keepsRefreshToken = false;
+  keycloak.failRefresh = null;
+  keycloak.tokenDelay = 0;
+  keycloak.tokenPadding = 0;
+  keycloak.profile = { ...KEYCLOAK_STUB_PROFILE };
 }
 
 export async function runPastKeycloakTimeout<T>(keycloak: KeycloakStub, work: Promise<T>) {

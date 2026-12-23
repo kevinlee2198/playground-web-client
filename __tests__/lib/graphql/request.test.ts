@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockGetAuthHeaders, mockFetch } = vi.hoisted(() => ({
-  mockGetAuthHeaders: vi.fn(),
+const { mockReadToken, mockFetch, keep } = vi.hoisted(() => ({
+  mockReadToken: vi.fn(),
   mockFetch: vi.fn(),
+  keep: vi.fn(),
 }));
 
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
-vi.mock("@/lib/graphql/auth-headers", () => ({
-  getAuthHeaders: mockGetAuthHeaders,
+vi.mock("@/lib/graphql/access-token", () => ({
+  readToken: mockReadToken,
+  SignedOutError: class extends Error {},
 }));
 
 import { authRequest, request } from "@/lib/graphql/request";
@@ -30,14 +32,15 @@ function sentRequest() {
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
   mockFetch.mockImplementation(async () => Response.json({ data: { game: null } }));
-  mockGetAuthHeaders.mockResolvedValue({ Authorization: "Bearer token" });
+  mockReadToken.mockResolvedValue({ kind: "token", token: "token", expiresAt: null, keep });
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   mockFetch.mockReset();
-  mockGetAuthHeaders.mockReset();
+  mockReadToken.mockReset();
+  keep.mockReset();
 });
 
 describe("request", () => {
@@ -55,7 +58,7 @@ describe("request", () => {
         variables: { id: '1"){me{id}}' },
       },
     });
-    expect(mockGetAuthHeaders).not.toHaveBeenCalled();
+    expect(mockReadToken).not.toHaveBeenCalled();
   });
 
   it("keeps a null variable, which clears a value", async () => {
@@ -116,17 +119,26 @@ describe("authRequest", () => {
   });
 
   it("sends the request without a token when there is no session", async () => {
-    mockGetAuthHeaders.mockResolvedValue({});
+    mockReadToken.mockResolvedValue({ kind: "noSession" });
 
     await authRequest(MeDocument);
 
     expect(sentRequest().headers).toEqual({ "Content-Type": "application/json" });
   });
 
-  it("does not ask the server when the token cannot be read", async () => {
-    mockGetAuthHeaders.mockRejectedValue(new Error("KEYCLOAK_TIMEOUT"));
+  it.each(["unavailable", "refused"])("sends nothing when the token is %s", async (kind) => {
+    mockReadToken.mockResolvedValue({ kind });
 
-    await expect(authRequest(MeDocument)).rejects.toThrow("KEYCLOAK_TIMEOUT");
+    await expect(authRequest(MeDocument)).rejects.toThrow();
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the session once the server has accepted the token", async () => {
+    await authRequest(MeDocument);
+    expect(keep).toHaveBeenCalledOnce();
+
+    mockFetch.mockResolvedValue(new Response(null, { status: 401 }));
+    await expect(authRequest(MeDocument)).rejects.toThrow("Me failed with status 401");
+    expect(keep).toHaveBeenCalledOnce();
   });
 });

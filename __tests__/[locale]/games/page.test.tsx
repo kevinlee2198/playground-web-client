@@ -8,10 +8,9 @@ const { authRequest, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: async () => ({ user: { id: "s1" } }) } },
+vi.mock("@/lib/graphql/access-token", () => ({
+  currentSession: async () => ({ user: { id: "s1" } }),
 }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next-intl/server", () => ({
   getLocale: async () => "en",
   getTranslations: async () => (key: string) => key,

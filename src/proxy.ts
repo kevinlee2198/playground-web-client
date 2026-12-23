@@ -1,9 +1,23 @@
-import { getSessionCookie, parseSetCookieHeader, toCookieOptions } from "better-auth/cookies";
+import {
+  type CookieAttributes,
+  getSessionCookie,
+  parseSetCookieHeader,
+  toCookieOptions,
+} from "better-auth/cookies";
 import createMiddleware from "next-intl/middleware";
 import type { NextRequest } from "next/server";
+import { z } from "zod";
 import { routing } from "./i18n/routing";
-import { auth, withinKeycloakTimeout } from "./lib/auth";
+import {
+  auth,
+  hasExpired,
+  isSessionEnding,
+  rememberSessionEnd,
+  withinKeycloakTimeout,
+} from "./lib/auth";
 import { env } from "./lib/env";
+
+type SetCookies = [name: string, cookie: CookieAttributes][];
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -22,11 +36,43 @@ async function callAuth(request: NextRequest, path: string, init: RequestInit = 
     if (cookie["max-age"] === 0) request.cookies.delete(name);
     else request.cookies.set(name, cookie.value);
   }
-  return cookies;
+  const body: unknown = await response.json().catch(() => undefined);
+  return { status: response.status, body, cookies };
+}
+
+const tokenAnswer = z.object({
+  code: z.string().optional(),
+  accessToken: z.string().optional(),
+  accessTokenExpiresAt: z.coerce.date().optional(),
+});
+
+function isRefused({ status, body }: { status: number; body: unknown }) {
+  const { data } = tokenAnswer.safeParse(body);
+  if (status !== 200) return isSessionEnding(status, data?.code);
+  if (!data) return false;
+  return !data.accessToken || hasExpired(data.accessTokenExpiresAt?.getTime());
+}
+
+async function deletionsOf(request: NextRequest): Promise<SetCookies> {
+  const { sessionToken, sessionData, accountData, dontRememberToken } = (await auth.$context)
+    .authCookies;
+  const kinds = [sessionToken, sessionData, accountData, dontRememberToken];
+  return request.cookies.getAll().flatMap(({ name }): SetCookies => {
+    const kind = kinds.find((cookie) => cookie.name === name.replace(/\.\d+$/, ""));
+    if (!kind) return [];
+    const { path, domain, secure, httpOnly } = kind.attributes;
+    return [[name, { value: "", "max-age": 0, path, domain, secure, httponly: httpOnly }]];
+  });
+}
+
+function isFullPageLoad(request: NextRequest) {
+  return (request.headers.get("sec-fetch-dest") ?? "document") === "document";
 }
 
 // Server components cannot set cookies, so the proxy renews them and hands them to the render.
-async function renewAuthCookies(request: NextRequest) {
+async function renewAuthCookies(request: NextRequest): Promise<SetCookies> {
+  const deletions = await deletionsOf(request);
+  const headers = new Headers({ cookie: request.headers.get("cookie") ?? "" });
   const session = await callAuth(request, "/get-session");
   const tokens = await withinKeycloakTimeout(
     callAuth(request, "/get-access-token?provider=keycloak", {
@@ -34,8 +80,15 @@ async function renewAuthCookies(request: NextRequest) {
       headers: { "content-type": "application/json", origin: env.BETTER_AUTH_URL },
       body: JSON.stringify({ useAccountCookie: true }),
     }),
-  ).catch(() => []);
-  return [...session, ...tokens];
+  ).catch(() => null);
+
+  if (tokens && isRefused(tokens)) {
+    for (const [name] of await deletionsOf(request)) request.cookies.delete(name);
+    if (!isFullPageLoad(request)) return [];
+    await rememberSessionEnd(headers);
+    return deletions;
+  }
+  return [...session.cookies, ...(tokens?.cookies ?? [])];
 }
 
 export default async function proxy(request: NextRequest) {
@@ -50,5 +103,9 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/((?!api|trpc|_next|_vercel|.*\\..*).*)",
+  matcher: [
+    "/((?!api|trpc|_next|_vercel|.*\\..*).*)",
+    "/:locale(en)/:path*",
+    "/user/:username",
+  ],
 };

@@ -1,15 +1,19 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { authRequest, getSession } = vi.hoisted(() => ({
+const { authRequest, currentSession } = vi.hoisted(() => ({
   authRequest: vi.fn(),
-  getSession: vi.fn(),
+  currentSession: vi.fn(),
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession } } }));
+vi.mock("@/lib/graphql/access-token", () => ({
+  currentSession,
+  SignedOutError: class extends Error {},
+}));
 
 import { GameCatchUpDocument } from "@/app/api/games/[id]/live/game-catch-up.generated";
 import { GET } from "@/app/api/games/[id]/live/route";
+import { SignedOutError } from "@/lib/graphql/access-token";
 import { GameBasketballStatsDocument } from "@/lib/stats/game-stats.generated";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
 import { mockGame } from "../../../../tests/fixtures/mock-data/games";
@@ -46,11 +50,11 @@ function get() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getSession.mockResolvedValue(null);
+  currentSession.mockResolvedValue(null);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-it("answers a signed-out viewer of a public game with the game and the stats, not to be stored", async () => {
+it("a visitor still gets a public game with its stats, not to be stored", async () => {
   const game = mockGame({ id: "7", revision: 3 });
   answerGame(game);
 
@@ -63,7 +67,7 @@ it("answers a signed-out viewer of a public game with the game and the stats, no
 });
 
 it("answers a signed-in viewer of a private game", async () => {
-  getSession.mockResolvedValue({ user: { id: "1" } });
+  currentSession.mockResolvedValue({ user: { id: "1" } });
   answerGame(mockGame({ visibility: "PRIVATE" }));
 
   expect((await get()).status).toBe(200);
@@ -84,8 +88,18 @@ it.each([
   expect(await response.text()).toBe("");
 });
 
-it("answers with an error when the game could not be read", async () => {
-  authRequest.mockRejectedValue(new Error("The backend is away"));
+it("a refused session is answered 401", async () => {
+  authRequest.mockRejectedValue(new SignedOutError());
+
+  const response = await get();
+
+  expect(response.status).toBe(401);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.text()).toBe("");
+});
+
+it("an outage is answered 502", async () => {
+  authRequest.mockRejectedValue(new Error("The access token could not be fetched"));
 
   const response = await get();
 

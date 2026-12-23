@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getAuthHeaders, fetchMock } = vi.hoisted(() => ({
-  getAuthHeaders: vi.fn(),
-  fetchMock: vi.fn(),
-}));
+const fetchMock = vi.fn();
 
-vi.mock("@/lib/graphql/auth-headers", () => ({ getAuthHeaders }));
+vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 
 import { loadMoreGames } from "@/app/[locale]/game/actions";
@@ -16,6 +13,7 @@ import {
   SortDirection,
   SportType,
 } from "@/graphql/enums.generated";
+import { readToken } from "@/lib/graphql/access-token";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 
 const sort = { field: GameSortField.START_DATE, direction: SortDirection.DESC };
@@ -33,7 +31,7 @@ function sent() {
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
-  getAuthHeaders.mockReset().mockResolvedValue({ Authorization: "Bearer token" });
+  vi.mocked(readToken).mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
   answerWith({ data: { games } });
 });
@@ -66,7 +64,7 @@ describe("loadMoreGames", () => {
   });
 
   it("sends a signed-out visitor's request with the same document and no token", async () => {
-    getAuthHeaders.mockResolvedValue({});
+    vi.mocked(readToken).mockResolvedValue({ kind: "noSession" });
 
     expect(await loadMoreGames({}, sort, "cursor1")).toEqual(games);
 

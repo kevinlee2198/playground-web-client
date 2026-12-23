@@ -7,7 +7,7 @@ import { unknownSport } from "../../helpers/unknown-sport";
 const { authRequest } = vi.hoisted(() => ({ authRequest: vi.fn() }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
-vi.mock("@/lib/auth", () => ({ auth: {} }));
+vi.mock("@/lib/graphql/access-token", () => ({ currentSession: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("@/components/game/live/game-detail-client", () => ({ GameDetailClient: () => null }));
 vi.mock("@/components/game/game-detail-hero", () => ({ GameDetailHero: () => null }));

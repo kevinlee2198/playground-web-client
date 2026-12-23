@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 
-const { mockAuthRequest, mockGetSession } = vi.hoisted(() => ({
+const { mockAuthRequest, mockCurrentSession } = vi.hoisted(() => ({
   mockAuthRequest: vi.fn(),
-  mockGetSession: vi.fn(),
+  mockCurrentSession: vi.fn(),
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest: mockAuthRequest }));
@@ -12,13 +12,7 @@ vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock("@/lib/auth", () => ({
-  auth: { api: { getSession: mockGetSession } },
-}));
-
-vi.mock("next/headers", () => ({
-  headers: vi.fn().mockResolvedValue(new Headers()),
-}));
+vi.mock("@/lib/graphql/access-token", () => ({ currentSession: mockCurrentSession }));
 
 import { revalidatePath } from "next/cache";
 import {
@@ -157,11 +151,11 @@ describe("loadUserPreferences", () => {
 
 describe("updatePreferences", () => {
   beforeEach(() => {
-    mockGetSession.mockResolvedValue({ user: { id: "user-1" } });
+    mockCurrentSession.mockResolvedValue({ user: { id: "user-1" } });
   });
 
   it("returns unauthenticated error when no session", async () => {
-    mockGetSession.mockResolvedValue(null);
+    mockCurrentSession.mockResolvedValue(null);
 
     const result = await updatePreferences({ notificationsEnabled: false });
 

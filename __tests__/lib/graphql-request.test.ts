@@ -1,36 +1,41 @@
 // @vitest-environment node
+import "next/dist/server/node-environment-baseline";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../tests/fixtures/keycloak-stub";
 import {
-  createCookieJar,
+  createSignedInJar,
   loadAuth,
   MINUTE,
   REFRESH_OUTAGES,
+  resetKeycloak,
   runPastKeycloakTimeout,
-  signIn,
   travel,
   type AuthModule,
+  type CookieJar,
 } from "../helpers/keycloak-auth";
+import { runServerAction } from "../helpers/next-request";
 
-const { mockHeaders } = vi.hoisted(() => ({ mockHeaders: vi.fn() }));
-vi.mock("next/headers", () => ({ headers: mockHeaders, cookies: async () => ({ set() {} }) }));
-
+const UNAVAILABLE = new Error("The access token could not be fetched");
 const backendAuthorizations: (string | null)[] = [];
 const realFetch = globalThis.fetch;
 
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
 
-async function signedInJar() {
-  const jar = createCookieJar();
-  await signIn(authModule.auth, jar);
-  mockHeaders.mockImplementation(async () => jar.headers());
-  return jar;
+function signedInJar() {
+  return createSignedInJar(authModule.auth);
 }
 
-async function queryMe() {
+async function queryMe(jar: CookieJar) {
   const { authQuery } = await import("@/lib/graphql-request");
-  return authQuery({ me: { id: true } });
+  const { result } = await runServerAction(jar, () =>
+    authQuery({ me: { id: true } }).catch((error: unknown) => error),
+  );
+  return result;
+}
+
+async function signedOutError() {
+  return (await import("@/lib/graphql/access-token")).SignedOutError;
 }
 
 beforeAll(async () => {
@@ -46,10 +51,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   vi.useRealTimers();
-  keycloak.available = true;
-  keycloak.refuseRefresh = false;
-  keycloak.failRefresh = null;
-  keycloak.tokenDelay = 0;
+  resetKeycloak(keycloak);
   backendAuthorizations.length = 0;
 });
 
@@ -61,22 +63,19 @@ afterAll(async () => {
 
 describe("authQuery", () => {
   it("sends the Keycloak access token from the account cookie", async () => {
-    await signedInJar();
-
-    await queryMe();
+    await queryMe(await signedInJar());
 
     expect(backendAuthorizations).toEqual([`Bearer stub-access-${keycloak.issued}`]);
   });
 
-  it("sends the request without a token once Keycloak refuses the refresh", async () => {
+  it("sends nothing once Keycloak refuses the refresh", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    await signedInJar();
+    const jar = await signedInJar();
     keycloak.refuseRefresh = true;
     travel(5 * MINUTE);
 
-    await queryMe();
-
-    expect(backendAuthorizations).toEqual([null]);
+    expect(await queryMe(jar)).toBeInstanceOf(await signedOutError());
+    expect(backendAuthorizations).toEqual([]);
   });
 });
 
@@ -85,13 +84,11 @@ describe("authQuery when the refresh fails without a refusal", () => {
     "fails on %s instead of asking the backend anonymously",
     async (_answer, failRefresh) => {
       vi.useFakeTimers({ toFake: ["Date"] });
-      await signedInJar();
+      const jar = await signedInJar();
       keycloak.failRefresh = failRefresh;
       travel(5 * MINUTE);
 
-      await expect(queryMe()).rejects.toMatchObject({
-        body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
-      });
+      expect(await queryMe(jar)).toEqual(UNAVAILABLE);
       expect(backendAuthorizations).toEqual([]);
     },
   );
@@ -99,33 +96,38 @@ describe("authQuery when the refresh fails without a refusal", () => {
 
 describe("authQuery when Keycloak does not answer", () => {
   it("fails instead of asking the backend anonymously", async () => {
-    await signedInJar();
+    const jar = await signedInJar();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    await expect(runPastKeycloakTimeout(keycloak, queryMe())).rejects.toMatchObject({
-      body: { code: "KEYCLOAK_TIMEOUT" },
-    });
+    expect(await runPastKeycloakTimeout(keycloak, queryMe(jar))).toEqual(UNAVAILABLE);
     expect(backendAuthorizations).toEqual([]);
   });
 });
 
 describe("authQuery when Keycloak was down while the server started", () => {
+  let jar: CookieJar;
+
   beforeAll(async () => {
-    await signedInJar();
+    jar = await signedInJar();
     keycloak.available = false;
     authModule = await loadAuth(keycloak);
   });
 
-  it("fails instead of asking the backend anonymously, then recovers once Keycloak is back", async () => {
-    await expect(queryMe()).rejects.toMatchObject({
-      body: { code: "PROVIDER_NOT_SUPPORTED" },
-    });
-    expect(backendAuthorizations).toEqual([]);
+  it("serves a stored token, fails instead of asking anonymously once it expired, then recovers", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    keycloak.available = false;
+    await queryMe(jar);
+    expect(backendAuthorizations).toEqual([`Bearer stub-access-${keycloak.issued}`]);
+
+    travel(5 * MINUTE);
+    expect(await queryMe(jar)).toEqual(UNAVAILABLE);
+    expect(backendAuthorizations).toHaveLength(1);
 
     keycloak.available = true;
-    await queryMe();
-    expect(backendAuthorizations).toEqual([`Bearer stub-access-${keycloak.issued}`]);
+    await queryMe(jar);
+    expect(backendAuthorizations.at(-1)).toBe(`Bearer stub-access-${keycloak.issued}`);
+    expect(backendAuthorizations).toHaveLength(2);
   });
 });

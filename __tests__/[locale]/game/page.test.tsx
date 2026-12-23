@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 
-const { authRequest, getSession, redirect, notFound, clientProps } = vi.hoisted(() => ({
+const { authRequest, currentSession, redirect, notFound, clientProps } = vi.hoisted(() => ({
   authRequest: vi.fn(),
-  getSession: vi.fn(),
+  currentSession: vi.fn(),
   redirect: vi.fn(() => {
     throw new Error("redirected");
   }),
@@ -15,8 +15,7 @@ const { authRequest, getSession, redirect, notFound, clientProps } = vi.hoisted(
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession } } }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("@/lib/graphql/access-token", () => ({ currentSession }));
 vi.mock("next/navigation", () => ({ notFound }));
 vi.mock("@/i18n/navigation", () => ({ redirect }));
 vi.mock("next-intl/server", () => ({
@@ -70,7 +69,7 @@ beforeEach(() => {
     data: { stats: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } },
   });
   authRequest.mockImplementation(async (document: unknown) => answers.get(document));
-  getSession.mockResolvedValue({ user: { id: "s1" } });
+  currentSession.mockResolvedValue({ user: { id: "s1" } });
 });
 
 describe("the game page for someone who is signed in", () => {
@@ -129,7 +128,7 @@ describe("the game page for someone who is signed in", () => {
 
 describe("the game page for a visitor", () => {
   beforeEach(() => {
-    getSession.mockResolvedValue(null);
+    currentSession.mockResolvedValue(null);
   });
 
   it("reads the game and its stats, and no viewer", async () => {

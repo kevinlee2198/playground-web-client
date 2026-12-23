@@ -3,14 +3,13 @@ import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameVisibility } from "@/graphql/enums.generated";
 import { redirect } from "@/i18n/navigation";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import { normalizeGameMediaEdges } from "@/lib/game-media";
 import { formatAddress } from "@/lib/location-utils";
 import { loadGameStats } from "@/lib/stats/load-game-stats";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { loadGame, loadViewerId } from "./load-game";
 
@@ -48,7 +47,7 @@ export default async function GameDetailPage({ params }: PageProps) {
   const { id } = await params;
   const t = await getTranslations();
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await currentSession();
   const isSignedIn = Boolean(session?.user);
 
   const [loadedGame, currentUserId] = await Promise.all([

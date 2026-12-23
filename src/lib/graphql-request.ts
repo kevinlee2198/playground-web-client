@@ -2,8 +2,7 @@ import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { env } from "./env";
 import { GRAPHQL_PATH } from "./graphql-config";
 import { ErrorClassification } from "./graphql-error-classification";
-import { getAuthHeaders } from "./graphql/auth-headers";
-import type { GraphQLError } from "./graphql/request";
+import { type GraphQLError, sendWithToken } from "./graphql/request";
 
 function buildRequestObject(
   data: BodyInit,
@@ -31,16 +30,23 @@ class GraphQLHttpError extends Error {
   }
 }
 
-async function fetchData<T>(
-  data: string,
-  inputHeaders?: object,
-  options?: NextFetchOptions,
-): Promise<T> {
-  const response = await fetch(buildRequestObject(data, inputHeaders), options);
+function send(data: string, inputHeaders?: object, options?: NextFetchOptions) {
+  return fetch(buildRequestObject(data, inputHeaders), options);
+}
+
+async function read(response: Response): Promise<GraphQLResponse> {
   if (!response.ok) {
     throw new GraphQLHttpError(response.status, response.statusText);
   }
   return response.json();
+}
+
+function queryBody(query: object) {
+  return JSON.stringify({ query: jsonToGraphQLQuery({ query }) });
+}
+
+function mutationBody(mutation: object) {
+  return JSON.stringify({ query: jsonToGraphQLQuery({ mutation }) });
 }
 
 async function query(
@@ -48,31 +54,15 @@ async function query(
   headers?: object,
   options?: NextFetchOptions,
 ): Promise<GraphQLResponse> {
-  const body = JSON.stringify({
-    query: jsonToGraphQLQuery({ query }),
-  });
-  return fetchData(body, headers, options);
-}
-
-async function mutate(
-  mutation: object,
-  headers: object,
-  options?: NextFetchOptions,
-): Promise<GraphQLResponse> {
-  const body = JSON.stringify({
-    query: jsonToGraphQLQuery({ mutation }),
-  });
-  return fetchData(body, headers, options);
+  return read(await send(queryBody(query), headers, options));
 }
 
 async function authQuery(q: object, options?: NextFetchOptions) {
-  const h = await getAuthHeaders();
-  return query(q, h, options);
+  return sendWithToken((authHeaders) => send(queryBody(q), authHeaders, options), read);
 }
 
 async function authMutate(m: object, options?: NextFetchOptions) {
-  const h = await getAuthHeaders();
-  return mutate(m, h, options);
+  return sendWithToken((authHeaders) => send(mutationBody(m), authHeaders, options), read);
 }
 
 interface NextFetchOptions {
@@ -103,7 +93,6 @@ export {
   ErrorClassification,
   GraphQLHttpError,
   hasUnauthorizedError,
-  mutate,
   query,
 };
 export type { GraphQLResponse, NextFetchOptions };

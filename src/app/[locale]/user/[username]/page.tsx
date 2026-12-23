@@ -11,14 +11,13 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
-import { auth } from "@/lib/auth";
+import { currentSession } from "@/lib/graphql/access-token";
 import { resourceFragment } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
 import { authRequest } from "@/lib/graphql/request";
 import { canSeeFullProfile } from "@/lib/types/follow";
 import { EyeOff, Lock } from "lucide-react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { cache, Suspense } from "react";
@@ -140,8 +139,7 @@ async function HiddenGameHistory({ displayName }: { displayName: string }) {
 export default async function UserProfilePage({ params }: PageProps) {
   const { username } = await params;
 
-  const reqHeaders = await headers();
-  const session = await auth.api.getSession({ headers: reqHeaders });
+  const session = await currentSession();
   const isAuthenticated = !!session?.user?.id;
 
   const [currentUserResult, userResponse] = await Promise.all([

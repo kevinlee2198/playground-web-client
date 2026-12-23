@@ -75,6 +75,7 @@ export async function forgeAccountDataCookie(): Promise<string> {
       refreshTokenExpiresAt: new Date(Date.now() + 86400 * 1000).toISOString(),
       providerId: "keycloak",
       accountId: TEST_USER.id,
+      userId: TEST_USER.id,
       idToken: "mock-id-token",
     },
     SECRET,

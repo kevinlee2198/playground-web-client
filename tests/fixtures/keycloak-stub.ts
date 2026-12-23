@@ -25,6 +25,8 @@ export async function startKeycloakStub(port = 0) {
     url: "",
     available: true,
     refuseRefresh: false,
+    singleUseRefresh: false,
+    keepsRefreshToken: false,
     failRefresh: null as ((res: ServerResponse) => void) | null,
     tokenDelay: 0,
     tokenPadding: 0,
@@ -41,7 +43,7 @@ export async function startKeycloakStub(port = 0) {
   };
 
   async function issueTokens(nonce: string | undefined) {
-    stub.issued += 1;
+    const issue = ++stub.issued;
     const { sub, ...claims } = stub.profile;
     stub.lastIdToken = await new SignJWT({
       ...claims,
@@ -56,10 +58,10 @@ export async function startKeycloakStub(port = 0) {
       .setIssuedAt()
       .setExpirationTime("5m")
       .sign(privateKey);
-    const refreshToken = `stub-refresh-${stub.issued}`;
+    const refreshToken = `stub-refresh-${issue}`;
     refreshTokens.add(refreshToken);
     return {
-      access_token: `stub-access-${stub.issued}${stub.tokenPadding ? `.${"x".repeat(stub.tokenPadding)}` : ""}`,
+      access_token: `stub-access-${issue}${stub.tokenPadding ? `.${"x".repeat(stub.tokenPadding)}` : ""}`,
       refresh_token: refreshToken,
       id_token: stub.lastIdToken,
       token_type: "Bearer",
@@ -123,7 +125,9 @@ export async function startKeycloakStub(port = 0) {
           if (stub.refuseRefresh || !refreshTokens.has(params.get("refresh_token") ?? "")) {
             return json(400, { error: "invalid_grant" });
           }
-          return json(200, await issueTokens(undefined));
+          if (stub.singleUseRefresh) refreshTokens.delete(params.get("refresh_token") ?? "");
+          const tokens = await issueTokens(undefined);
+          return json(200, stub.keepsRefreshToken ? { ...tokens, refresh_token: undefined } : tokens);
         }
         const grant = codes.get(params.get("code") ?? "");
         codes.delete(params.get("code") ?? "");
