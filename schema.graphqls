@@ -1,4 +1,4 @@
-# From the backend at 930187eefd9cb395f5f3313e3e8e8adcb5493eea
+# From the backend at b69320a40e313ba0eaab1a6a79a60f46ec8214ba
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1197,12 +1197,12 @@ a result, CANCELLED or FORFEITED.
 A save this does not allow fails with a top-level FORBIDDEN error, also when the Game's League or Group is archived.
 A save it allows returns GameReadOnlyError when the League or Group is archived.
 Other checks come before this one, in this order:
-1. A bulk save with no rows, with more than 200 or with a player twice returns InvalidInputError with code NO_ROWS,
+1. A save with no rows, with more than 200 or with a player twice returns InvalidInputError with code NO_ROWS,
    TOO_MANY_ROWS or DUPLICATE_PLAYER.
 2. A Game that does not exist or that the caller cannot see returns GameNotFoundError.
 3. A Game of another sport returns InvalidSportTypeError.
 4. A player who is not in the Game, or not available to the caller, returns InvalidInputError with code
-   PLAYER_NOT_IN_GAME, which does not say which. In a bulk save, one such player refuses the whole save.
+   PLAYER_NOT_IN_GAME, which does not say which. One such player refuses the whole save.
 
 Game.viewerCan.enterStats and Game.viewerCan.enterOwnStats give the outcome for the viewer.
 """
@@ -2617,6 +2617,7 @@ input SendGameInvitationInput {
 
 input SendGameInvitationsInput {
   gameId: ID!
+  """The people to invite, 1 to 100; any other number is rejected with a BAD_REQUEST error."""
   userIds: [ID!]!
 }
 
@@ -7492,6 +7493,7 @@ type Mutation {
   """
   Update multiple participants in a game.
   Name each team at most once; a batch naming a team twice is refused as a bad request and nothing is saved.
+  If one of the teams does not exist, the whole request returns ParticipantNotFoundError and nothing is saved.
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
   takes itself off cannot be added back by others.
   Returns PlayerNotAddableError when userIds adds an account this caller cannot add; nothing is saved.
@@ -7727,7 +7729,7 @@ type Mutation {
   """
   deleteChatMessage(input: DeleteChatMessageInput!): DeleteChatMessageResult!
   """
-  Save stats for a basketball game.
+  Save stats for one or more players in a basketball game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7735,15 +7737,7 @@ type Mutation {
     input: SaveBasketballStatsInput!
   ): SaveBasketballStatsResult!
   """
-  Save stats for multiple users in a basketball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveBasketballStatsBulk(
-    input: SaveBasketballStatsBulkInput!
-  ): SaveBasketballStatsBulkResult!
-  """
-  Save offensive stats for a football game.
+  Save offensive stats for one or more players in a football game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7751,15 +7745,7 @@ type Mutation {
     input: SaveFootballOffensiveStatsInput!
   ): SaveFootballOffensiveStatsResult!
   """
-  Save offensive stats for multiple users in a football game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveFootballOffensiveStatsBulk(
-    input: SaveFootballOffensiveStatsBulkInput!
-  ): SaveFootballOffensiveStatsBulkResult!
-  """
-  Save defensive stats for a football game.
+  Save defensive stats for one or more players in a football game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7767,15 +7753,7 @@ type Mutation {
     input: SaveFootballDefensiveStatsInput!
   ): SaveFootballDefensiveStatsResult!
   """
-  Save defensive stats for multiple users in a football game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveFootballDefensiveStatsBulk(
-    input: SaveFootballDefensiveStatsBulkInput!
-  ): SaveFootballDefensiveStatsBulkResult!
-  """
-  Save special teams stats for a football game.
+  Save special teams stats for one or more players in a football game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7783,15 +7761,7 @@ type Mutation {
     input: SaveFootballSpecialTeamsStatsInput!
   ): SaveFootballSpecialTeamsStatsResult!
   """
-  Save special teams stats for multiple users in a football game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveFootballSpecialTeamsStatsBulk(
-    input: SaveFootballSpecialTeamsStatsBulkInput!
-  ): SaveFootballSpecialTeamsStatsBulkResult!
-  """
-  Save stats for a pickleball game.
+  Save stats for one or more players in a pickleball game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7799,15 +7769,7 @@ type Mutation {
     input: SavePickleballStatsInput!
   ): SavePickleballStatsResult!
   """
-  Save stats for multiple users in a pickleball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  savePickleballStatsBulk(
-    input: SavePickleballStatsBulkInput!
-  ): SavePickleballStatsBulkResult!
-  """
-  Save stats for a tennis match.
+  Save stats for one or more players in a tennis match.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7815,15 +7777,7 @@ type Mutation {
     input: SaveTennisStatsInput!
   ): SaveTennisStatsResult!
   """
-  Save stats for multiple users in a tennis match.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveTennisStatsBulk(
-    input: SaveTennisStatsBulkInput!
-  ): SaveTennisStatsBulkResult!
-  """
-  Save batting stats for a baseball game.
+  Save batting stats for one or more players in a baseball game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7831,15 +7785,7 @@ type Mutation {
     input: SaveBaseballBattingStatsInput!
   ): SaveBaseballBattingStatsResult!
   """
-  Save batting stats for multiple users in a baseball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveBaseballBattingStatsBulk(
-    input: SaveBaseballBattingStatsBulkInput!
-  ): SaveBaseballBattingStatsBulkResult!
-  """
-  Save pitching stats for a baseball game.
+  Save pitching stats for one or more players in a baseball game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7847,15 +7793,7 @@ type Mutation {
     input: SaveBaseballPitchingStatsInput!
   ): SaveBaseballPitchingStatsResult!
   """
-  Save pitching stats for multiple users in a baseball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveBaseballPitchingStatsBulk(
-    input: SaveBaseballPitchingStatsBulkInput!
-  ): SaveBaseballPitchingStatsBulkResult!
-  """
-  Save fielding stats for a baseball game.
+  Save fielding stats for one or more players in a baseball game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
@@ -7863,29 +7801,13 @@ type Mutation {
     input: SaveBaseballFieldingStatsInput!
   ): SaveBaseballFieldingStatsResult!
   """
-  Save fielding stats for multiple users in a baseball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveBaseballFieldingStatsBulk(
-    input: SaveBaseballFieldingStatsBulkInput!
-  ): SaveBaseballFieldingStatsBulkResult!
-  """
-  Save stats for a volleyball game.
+  Save stats for one or more players in a volleyball game.
   StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
   Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
   """
   saveVolleyballStats(
     input: SaveVolleyballStatsInput!
   ): SaveVolleyballStatsResult!
-  """
-  Save stats for multiple users in a volleyball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
-  """
-  saveVolleyballStatsBulk(
-    input: SaveVolleyballStatsBulkInput!
-  ): SaveVolleyballStatsBulkResult!
   """
   Send a game invitation to a user. Only managers (owner/editor) can send.
   Returns GameReadOnlyError once the Game's League or Group is archived.
@@ -8055,14 +7977,14 @@ input BasketballStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveBasketballStatsBulkInput {
+input SaveBasketballStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
     stats: [SaveBasketballStatsData!]!
 }
 
 """
-Stats data for a single user within a bulk save (gameId is at parent level).
+Stats data for one player in a save (gameId is at parent level).
 """
 input SaveBasketballStatsData {
     userId: ID!
@@ -8081,34 +8003,11 @@ input SaveBasketballStatsData {
     freeThrowsAttempted: Int
 }
 
-input SaveBasketballStatsInput {
-    userId: ID!
-    gameId: ID!
-    defensiveRebounds: Int
-    offensiveRebounds: Int
-    assists: Int
-    steals: Int
-    blocks: Int
-    turnovers: Int
-    personalFouls: Int
-    threePointersMade: Int
-    threePointersAttempted: Int
-    twoPointersMade: Int
-    twoPointersAttempted: Int
-    freeThrowsMade: Int
-    freeThrowsAttempted: Int
-}
-
-type SaveBasketballStatsBulkResponse {
+type SaveBasketballStatsResponse {
     stats: [BasketballStats!]!
 }
 
-type SaveBasketballStatsResponse {
-    basketballStats: BasketballStats!
-}
-
 union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveBasketballStatsBulkResult = SaveBasketballStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for football offensive stats by game and/or user.
@@ -8177,29 +8076,8 @@ input FootballOffensiveStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveFootballOffensiveStatsInput {
-    userId: ID!
-    gameId: ID!
-    completions: Int
-    passAttempts: Int
-    passingYards: Int
-    passingTouchdowns: Int
-    interceptionsThrown: Int
-    sacksTaken: Int
-    sackYardsLost: Int
-    rushAttempts: Int
-    rushingYards: Int
-    rushingTouchdowns: Int
-    fumbles: Int
-    fumblesLost: Int
-    receptions: Int
-    targets: Int
-    receivingYards: Int
-    receivingTouchdowns: Int
-}
-
 """
-Offensive stats data for a single user within a bulk save (gameId is at parent level).
+Offensive stats data for one player in a save (gameId is at parent level).
 """
 input SaveFootballOffensiveStatsData {
     userId: ID!
@@ -8221,22 +8099,17 @@ input SaveFootballOffensiveStatsData {
     receivingTouchdowns: Int
 }
 
-input SaveFootballOffensiveStatsBulkInput {
+input SaveFootballOffensiveStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    offensiveStats: [SaveFootballOffensiveStatsData!]!
+    stats: [SaveFootballOffensiveStatsData!]!
 }
 
 type SaveFootballOffensiveStatsResponse {
-    footballOffensiveStats: FootballOffensiveStats!
-}
-
-type SaveFootballOffensiveStatsBulkResponse {
     offensiveStats: [FootballOffensiveStats!]!
 }
 
 union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveFootballOffensiveStatsBulkResult = SaveFootballOffensiveStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for football defensive stats by game and/or user.
@@ -8300,26 +8173,8 @@ input FootballDefensiveStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveFootballDefensiveStatsInput {
-    userId: ID!
-    gameId: ID!
-    soloTackles: Int
-    assistedTackles: Int
-    sacks: Int
-    tacklesForLoss: Int
-    passesDefended: Int
-    interceptions: Int
-    interceptionReturnYards: Int
-    interceptionReturnTouchdowns: Int
-    forcedFumbles: Int
-    fumbleRecoveries: Int
-    fumbleReturnYards: Int
-    fumbleReturnTouchdowns: Int
-    safeties: Int
-}
-
 """
-Defensive stats data for a single user within a bulk save (gameId is at parent level).
+Defensive stats data for one player in a save (gameId is at parent level).
 """
 input SaveFootballDefensiveStatsData {
     userId: ID!
@@ -8338,22 +8193,17 @@ input SaveFootballDefensiveStatsData {
     safeties: Int
 }
 
-input SaveFootballDefensiveStatsBulkInput {
+input SaveFootballDefensiveStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    defensiveStats: [SaveFootballDefensiveStatsData!]!
+    stats: [SaveFootballDefensiveStatsData!]!
 }
 
 type SaveFootballDefensiveStatsResponse {
-    footballDefensiveStats: FootballDefensiveStats!
-}
-
-type SaveFootballDefensiveStatsBulkResponse {
     defensiveStats: [FootballDefensiveStats!]!
 }
 
 union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveFootballDefensiveStatsBulkResult = SaveFootballDefensiveStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for football special teams stats by game and/or user.
@@ -8419,27 +8269,8 @@ input FootballSpecialTeamsStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveFootballSpecialTeamsStatsInput {
-    userId: ID!
-    gameId: ID!
-    fieldGoalsMade: Int
-    fieldGoalsAttempted: Int
-    longestFieldGoal: Int
-    extraPointsMade: Int
-    extraPointsAttempted: Int
-    punts: Int
-    puntYards: Int
-    longestPunt: Int
-    puntReturns: Int
-    puntReturnYards: Int
-    puntReturnTouchdowns: Int
-    kickReturns: Int
-    kickReturnYards: Int
-    kickReturnTouchdowns: Int
-}
-
 """
-Special teams stats data for a single user within a bulk save (gameId is at parent level).
+Special teams stats data for one player in a save (gameId is at parent level).
 """
 input SaveFootballSpecialTeamsStatsData {
     userId: ID!
@@ -8459,22 +8290,17 @@ input SaveFootballSpecialTeamsStatsData {
     kickReturnTouchdowns: Int
 }
 
-input SaveFootballSpecialTeamsStatsBulkInput {
+input SaveFootballSpecialTeamsStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    specialTeamsStats: [SaveFootballSpecialTeamsStatsData!]!
+    stats: [SaveFootballSpecialTeamsStatsData!]!
 }
 
 type SaveFootballSpecialTeamsStatsResponse {
-    footballSpecialTeamsStats: FootballSpecialTeamsStats!
-}
-
-type SaveFootballSpecialTeamsStatsBulkResponse {
     specialTeamsStats: [FootballSpecialTeamsStats!]!
 }
 
 union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveFootballSpecialTeamsStatsBulkResult = SaveFootballSpecialTeamsStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for pickleball stats by game and/or user.
@@ -8537,26 +8363,8 @@ input PickleballStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SavePickleballStatsInput {
-    userId: ID!
-    gameId: ID!
-    aces: Int
-    faults: Int
-    doubleFaults: Int
-    pointsWon: Int
-    winners: Int
-    unforcedErrors: Int
-    forcedErrors: Int
-    dinks: Int
-    drives: Int
-    drops: Int
-    lobs: Int
-    volleys: Int
-    overheads: Int
-}
-
 """
-Pickleball stats data for a single user within a bulk save (gameId is at parent level).
+Pickleball stats data for one player in a save (gameId is at parent level).
 """
 input SavePickleballStatsData {
     userId: ID!
@@ -8575,22 +8383,17 @@ input SavePickleballStatsData {
     overheads: Int
 }
 
-input SavePickleballStatsBulkInput {
+input SavePickleballStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
     stats: [SavePickleballStatsData!]!
 }
 
 type SavePickleballStatsResponse {
-    pickleballStats: PickleballStats!
-}
-
-type SavePickleballStatsBulkResponse {
     stats: [PickleballStats!]!
 }
 
 union SavePickleballStatsResult = SavePickleballStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SavePickleballStatsBulkResult = SavePickleballStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for tennis stats by game and/or user.
@@ -8675,34 +8478,8 @@ input TennisStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveTennisStatsInput {
-    userId: ID!
-    gameId: ID!
-    aces: Int
-    doubleFaults: Int
-    firstServesIn: Int
-    firstServeAttempts: Int
-    firstServePointsWon: Int
-    firstServePointsPlayed: Int
-    secondServePointsWon: Int
-    secondServePointsPlayed: Int
-    """Break points won on return"""
-    breakPointsConverted: Int
-    """Break point chances on return"""
-    breakPointOpportunities: Int
-    """Break points saved on serve"""
-    breakPointsSaved: Int
-    """Break points faced on serve"""
-    breakPointsFaced: Int
-    returnPointsWon: Int
-    returnPointsPlayed: Int
-    winners: Int
-    unforcedErrors: Int
-    totalPointsWon: Int
-}
-
 """
-Tennis stats data for a single user within a bulk save (gameId is at parent level).
+Tennis stats data for one player in a save (gameId is at parent level).
 """
 input SaveTennisStatsData {
     userId: ID!
@@ -8729,22 +8506,17 @@ input SaveTennisStatsData {
     totalPointsWon: Int
 }
 
-input SaveTennisStatsBulkInput {
+input SaveTennisStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
     stats: [SaveTennisStatsData!]!
 }
 
 type SaveTennisStatsResponse {
-    tennisStats: TennisStats!
-}
-
-type SaveTennisStatsBulkResponse {
     stats: [TennisStats!]!
 }
 
 union SaveTennisStatsResult = SaveTennisStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveTennisStatsBulkResult = SaveTennisStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for baseball batting stats by game and/or user.
@@ -8808,26 +8580,8 @@ input BaseballBattingStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveBaseballBattingStatsInput {
-    userId: ID!
-    gameId: ID!
-    atBats: Int
-    runs: Int
-    hits: Int
-    doubles: Int
-    triples: Int
-    homeRuns: Int
-    rbi: Int
-    walks: Int
-    strikeouts: Int
-    stolenBases: Int
-    caughtStealing: Int
-    hitByPitch: Int
-    sacrifices: Int
-}
-
 """
-Batting stats data for a single user within a bulk save (gameId is at parent level).
+Batting stats data for one player in a save (gameId is at parent level).
 """
 input SaveBaseballBattingStatsData {
     userId: ID!
@@ -8846,22 +8600,17 @@ input SaveBaseballBattingStatsData {
     sacrifices: Int
 }
 
-input SaveBaseballBattingStatsBulkInput {
+input SaveBaseballBattingStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    battingStats: [SaveBaseballBattingStatsData!]!
+    stats: [SaveBaseballBattingStatsData!]!
 }
 
 type SaveBaseballBattingStatsResponse {
-    baseballBattingStats: BaseballBattingStats!
-}
-
-type SaveBaseballBattingStatsBulkResponse {
     battingStats: [BaseballBattingStats!]!
 }
 
 union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveBaseballBattingStatsBulkResult = SaveBaseballBattingStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for baseball pitching stats by game and/or user.
@@ -8925,26 +8674,8 @@ input BaseballPitchingStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveBaseballPitchingStatsInput {
-    userId: ID!
-    gameId: ID!
-    inningsPitched: Float
-    hitsAllowed: Int
-    runsAllowed: Int
-    earnedRuns: Int
-    walks: Int
-    strikeouts: Int
-    homeRunsAllowed: Int
-    hitBatsmen: Int
-    wildPitches: Int
-    pitchCount: Int
-    win: Boolean
-    loss: Boolean
-    creditedSave: Boolean
-}
-
 """
-Pitching stats data for a single user within a bulk save (gameId is at parent level).
+Pitching stats data for one player in a save (gameId is at parent level).
 """
 input SaveBaseballPitchingStatsData {
     userId: ID!
@@ -8963,22 +8694,17 @@ input SaveBaseballPitchingStatsData {
     creditedSave: Boolean
 }
 
-input SaveBaseballPitchingStatsBulkInput {
+input SaveBaseballPitchingStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    pitchingStats: [SaveBaseballPitchingStatsData!]!
+    stats: [SaveBaseballPitchingStatsData!]!
 }
 
 type SaveBaseballPitchingStatsResponse {
-    baseballPitchingStats: BaseballPitchingStats!
-}
-
-type SaveBaseballPitchingStatsBulkResponse {
     pitchingStats: [BaseballPitchingStats!]!
 }
 
 union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveBaseballPitchingStatsBulkResult = SaveBaseballPitchingStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for baseball fielding stats by game and/or user.
@@ -9031,16 +8757,8 @@ input BaseballFieldingStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveBaseballFieldingStatsInput {
-    userId: ID!
-    gameId: ID!
-    putouts: Int
-    assists: Int
-    errors: Int
-}
-
 """
-Fielding stats data for a single user within a bulk save (gameId is at parent level).
+Fielding stats data for one player in a save (gameId is at parent level).
 """
 input SaveBaseballFieldingStatsData {
     userId: ID!
@@ -9049,22 +8767,17 @@ input SaveBaseballFieldingStatsData {
     errors: Int
 }
 
-input SaveBaseballFieldingStatsBulkInput {
+input SaveBaseballFieldingStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    fieldingStats: [SaveBaseballFieldingStatsData!]!
+    stats: [SaveBaseballFieldingStatsData!]!
 }
 
 type SaveBaseballFieldingStatsResponse {
-    baseballFieldingStats: BaseballFieldingStats!
-}
-
-type SaveBaseballFieldingStatsBulkResponse {
     fieldingStats: [BaseballFieldingStats!]!
 }
 
 union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveBaseballFieldingStatsBulkResult = SaveBaseballFieldingStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 """
 Filter for volleyball stats by game and/or user.
@@ -9127,23 +8840,8 @@ input VolleyballStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveVolleyballStatsInput {
-    userId: ID!
-    gameId: ID!
-    kills: Int
-    attackErrors: Int
-    attackAttempts: Int
-    aces: Int
-    serviceErrors: Int
-    blocks: Int
-    blockErrors: Int
-    digs: Int
-    receptionErrors: Int
-    assists: Int
-}
-
 """
-Volleyball stats data for a single user within a bulk save (gameId is at parent level).
+Volleyball stats data for one player in a save (gameId is at parent level).
 """
 input SaveVolleyballStatsData {
     userId: ID!
@@ -9159,22 +8857,17 @@ input SaveVolleyballStatsData {
     assists: Int
 }
 
-input SaveVolleyballStatsBulkInput {
+input SaveVolleyballStatsInput {
     gameId: ID!
     """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
     stats: [SaveVolleyballStatsData!]!
 }
 
 type SaveVolleyballStatsResponse {
-    volleyballStats: VolleyballStats!
-}
-
-type SaveVolleyballStatsBulkResponse {
     stats: [VolleyballStats!]!
 }
 
 union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
-union SaveVolleyballStatsBulkResult = SaveVolleyballStatsBulkResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
 
 type RotateIcalTokenResponse {
     """When the new secret took effect. Personal `calendarFeed` URLs issued before this stop working."""
