@@ -53,6 +53,30 @@ test.describe("Signing in and out with Keycloak", () => {
     await signIn(unauthenticatedPage);
   });
 
+  test("signing in works over the cookies of a refused session", async ({
+    unauthenticatedPage,
+    context,
+    next,
+  }) => {
+    answerPublicHome(next);
+    answerFeed(next);
+    await unauthenticatedPage.goto("/en");
+    await signIn(unauthenticatedPage);
+    await context.clearCookies({ name: /^better-auth\.account_data(\.\d+)?$/ });
+
+    await unauthenticatedPage.goto("/en");
+
+    await expect(unauthenticatedPage.getByRole("button", { name: /sign in/i })).toBeVisible({
+      timeout: 10_000,
+    });
+    await unauthenticatedPage.waitForLoadState("networkidle");
+    const names = (await context.cookies()).map(({ name }) => name);
+    expect(names).toContain("better-auth.session_token");
+    expect(names).not.toContain("better-auth.account_data");
+
+    await signIn(unauthenticatedPage);
+  });
+
   test("[CRITICAL] a 401 for the current user keeps the person signed in and lets them sign out", async ({
     unauthenticatedPage,
     next,

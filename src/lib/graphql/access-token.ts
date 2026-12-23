@@ -92,10 +92,10 @@ async function readStoredToken(headers: Headers): Promise<StoredToken> {
   try {
     const stored = await readStoredSession(headers);
     if (!stored) return { kind: "noSession" };
-    const { accessToken: token, expiresAt, subject, user } = stored;
+    const { accessToken: token, expiresAt, subject, session } = stored;
     return token
-      ? { kind: "stored", token, expiresAt, subject, session: user.id }
-      : { kind: "refused", session: user.id };
+      ? { kind: "stored", token, expiresAt, subject, session }
+      : { kind: "refused", session };
   } catch (error) {
     console.warn("[access-token] Reading the session failed:", reasonOf(error));
     return { kind: "unavailable" };

@@ -4,6 +4,7 @@ import { inspect } from "node:util";
 import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TokenResult } from "@/lib/graphql/access-token";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import {
   KEYCLOAK_STUB_PROFILE,
@@ -22,6 +23,7 @@ import {
   REFRESH_OUTAGES,
   resetKeycloak,
   runPastKeycloakTimeout,
+  sessionKeyOf,
   signIn,
   signInAsSecondPerson,
   signOut,
@@ -79,7 +81,15 @@ async function storedToken(jar: CookieJar) {
 }
 
 async function sessionOf(jar: CookieJar) {
-  return (await authModule.readStoredSession(jar.headers()))?.user.id;
+  return (await authModule.readStoredSession(jar.headers()))?.session;
+}
+
+async function isRefusal(result: TokenResult, jar: CookieJar) {
+  return (
+    result.kind === "refused" &&
+    Object.keys(result).length === 2 &&
+    result.session === (await sessionOf(jar))
+  );
 }
 
 function newestToken() {
@@ -214,7 +224,7 @@ describe("readToken", () => {
     const jar = await signedIn();
     dropAccountCookie(jar);
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toEqual({ kind: "refused", session: await sessionOf(jar) });
+    expect(await isRefusal(result, jar)).toBe(true);
   });
 
   it("gives a stored token that is valid for more than 5 seconds", async () => {
@@ -273,7 +283,7 @@ describe("readToken", () => {
     const jar = await signedInWithExpiredToken();
     keycloak.refuseRefresh = true;
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toEqual({ kind: "refused", session: await sessionOf(jar) });
+    expect(await isRefusal(result, jar)).toBe(true);
   });
 
   it.each(REFRESH_OUTAGES)("is unavailable when the renewal ends in %s", async (_why, fail) => {
@@ -329,11 +339,20 @@ describe("whose token it is", () => {
     const jar = await signedIn();
     travel(age);
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toMatchObject({
-      kind: "token",
-      subject: KEYCLOAK_STUB_PROFILE.sub,
-      session: await sessionOf(jar),
-    });
+    if (result.kind !== "token") throw new Error("There is no token");
+    expect(result.subject).toBe(KEYCLOAK_STUB_PROFILE.sub);
+    expect(result.session === (await sessionOf(jar))).toBe(true);
+  });
+
+  it("a session is named by the key of its token", async () => {
+    const jar = await signedIn();
+    const stored = await authModule.readStoredSession(jar.headers());
+    const { result } = await runServerAction(jar, tokens.readToken);
+    const session = result.kind === "token" ? result.session : null;
+
+    expect(stored?.session === sessionKeyOf(jar)).toBe(true);
+    expect(session === sessionKeyOf(jar)).toBe(true);
+    expect(session === stored?.user.id).toBe(false);
   });
 
   it("the session is another one after every sign-in, the subject stays", async () => {
@@ -343,7 +362,7 @@ describe("whose token it is", () => {
     const { result: after } = await runServerAction(jar, tokens.readToken);
     if (before.kind !== "token" || after.kind !== "token") throw new Error("There is no token");
     expect(after.subject).toBe(before.subject);
-    expect(after.session).not.toBe(before.session);
+    expect(after.session === before.session).toBe(false);
   });
 
   it("a save for A with B's cookies is not sent", async () => {
@@ -700,6 +719,7 @@ describe("authRequest", () => {
 });
 
 describe("signing out while an action is still running", () => {
+  const ENDED_SESSIONS = "better-auth.ended_sessions";
   const isAuthCookie = (name: string) => name.startsWith("better-auth.");
 
   async function openPage(
@@ -738,11 +758,12 @@ describe("signing out while an action is still running", () => {
     await openPage(jar);
   }
 
-  const WAYS: [string, (jar: CookieJar) => Promise<void>][] = [
-    ["the Sign Out button", pressSignOut],
-    ["the browser's own call", (jar) => signOut(authModule.auth, jar)],
-    ["the auth route", signOutThroughRoute],
-    ["the proxy, which ends a refused session", loseSessionInProxy],
+  const SESSION_LEFT_BY_PROXY = ["better-auth.session_data", "better-auth.session_token"];
+  const WAYS: [string, (jar: CookieJar) => Promise<unknown>, string[]][] = [
+    ["the Sign Out button", pressSignOut, [ENDED_SESSIONS]],
+    ["the browser's own call", (jar) => signOut(authModule.auth, jar), [ENDED_SESSIONS]],
+    ["the auth route", signOutThroughRoute, [ENDED_SESSIONS]],
+    ["the proxy, which ends a refused session", loseSessionInProxy, SESSION_LEFT_BY_PROXY],
   ];
   const AGES: [string, number][] = [
     ["not due to be extended", 5 * MINUTE - 3 * SECOND],
@@ -750,7 +771,7 @@ describe("signing out while an action is still running", () => {
   ];
 
   describe.each(AGES)("with a session %s", (_age, age) => {
-    async function slowAction(meanwhile: (jar: CookieJar) => Promise<void>) {
+    async function slowAction(meanwhile: (jar: CookieJar) => Promise<unknown>) {
       const jar = await signedIn();
       travel(age);
       let oldToken = "";
@@ -766,20 +787,20 @@ describe("signing out while an action is still running", () => {
       return { jar, responseHeaders };
     }
 
-    it.each(WAYS)("through %s stays signed out", async (_way, end) => {
+    it.each(WAYS)("through %s stays signed out", async (_way, end, left) => {
       const { jar, responseHeaders } = await slowAction(async (browser) => {
         await end(browser);
-        expect(browser.names().filter(isAuthCookie)).toEqual([]);
+        expect(browser.names().filter(isAuthCookie)).toEqual(left);
       });
       expect(responseHeaders.getSetCookie()).toEqual([]);
-      expect(jar.names().filter(isAuthCookie)).toEqual([]);
+      expect(jar.names().filter(isAuthCookie)).toEqual(left);
       await runServerAction(jar, send);
       expect(received).toEqual([null]);
     });
 
     it.each<(typeof WAYS)[number]>([
       ...WAYS,
-      ["a sign-in over the open session", async () => {}],
+      ["a sign-in over the open session", async () => {}, []],
     ])("through %s leaves the next person with their own tokens", async (_way, end) => {
       let secondToken = "";
       let secondCookies: string | null = null;
@@ -811,6 +832,7 @@ describe("signing out while an action is still running", () => {
     }
     await runServerAction(late, send);
     received = [];
+    const names = late.names();
     await signOut(authModule.auth, jar);
 
     await runServerAction(late, send);
@@ -819,7 +841,8 @@ describe("signing out while an action is still running", () => {
     await runPageRender(rendered, send);
 
     expect(received).toEqual([null, null]);
-    expect(late.names().filter(isAuthCookie)).toEqual([]);
+    expect(names).toContain("better-auth.session_token");
+    expect(late.names().filter(isAuthCookie)).toEqual(names);
   });
 
   it("the same person who signs in again meanwhile keeps the new session", async () => {
@@ -918,7 +941,7 @@ describe("signing out while an action is still running", () => {
     const read = async () => (await runServerAction(jar, tokens.readToken)).result;
 
     await openPage(jar, "empty");
-    expect(await read()).toEqual({ kind: "refused", session: await sessionOf(jar) });
+    expect(await isRefusal(await read(), jar)).toBe(true);
 
     await openPage(jar);
     expect(await read()).toEqual({ kind: "noSession" });

@@ -11,6 +11,7 @@ import { routing } from "./i18n/routing";
 import {
   auth,
   hasExpired,
+  hasSessionEnded,
   isSessionEnding,
   rememberSessionEnd,
   withinKeycloakTimeout,
@@ -53,16 +54,13 @@ function isRefused({ status, body }: { status: number; body: unknown }) {
   return !data.accessToken || hasExpired(data.accessTokenExpiresAt?.getTime());
 }
 
-async function deletionsOf(request: NextRequest): Promise<SetCookies> {
+async function takeOutSession({ cookies }: NextRequest) {
   const { sessionToken, sessionData, accountData, dontRememberToken } = (await auth.$context)
     .authCookies;
-  const kinds = [sessionToken, sessionData, accountData, dontRememberToken];
-  return request.cookies.getAll().flatMap(({ name }): SetCookies => {
-    const kind = kinds.find((cookie) => cookie.name === name.replace(/\.\d+$/, ""));
-    if (!kind) return [];
-    const { path, domain, secure, httpOnly } = kind.attributes;
-    return [[name, { value: "", "max-age": 0, path, domain, secure, httponly: httpOnly }]];
-  });
+  const taken = [sessionToken, sessionData, accountData, dontRememberToken].map(({ name }) => name);
+  for (const { name } of cookies.getAll()) {
+    if (taken.includes(name.replace(/\.\d+$/, ""))) cookies.delete(name);
+  }
 }
 
 function isFullPageLoad(request: NextRequest) {
@@ -71,8 +69,6 @@ function isFullPageLoad(request: NextRequest) {
 
 // Server components cannot set cookies, so the proxy renews them and hands them to the render.
 async function renewAuthCookies(request: NextRequest): Promise<SetCookies> {
-  const deletions = await deletionsOf(request);
-  const headers = new Headers({ cookie: request.headers.get("cookie") ?? "" });
   const session = await callAuth(request, "/get-session");
   const tokens = await withinKeycloakTimeout(
     callAuth(request, "/get-access-token?provider=keycloak", {
@@ -83,12 +79,22 @@ async function renewAuthCookies(request: NextRequest): Promise<SetCookies> {
   ).catch(() => null);
 
   if (tokens && isRefused(tokens)) {
-    for (const [name] of await deletionsOf(request)) request.cookies.delete(name);
-    if (!isFullPageLoad(request)) return [];
-    await rememberSessionEnd(headers);
-    return deletions;
+    if (isFullPageLoad(request)) await rememberSessionEnd(request.headers);
+    await takeOutSession(request);
+    return [];
   }
-  return [...session.cookies, ...(tokens?.cookies ?? [])];
+  try {
+    if (!(await hasSessionEnded(request.headers))) {
+      return [...session.cookies, ...(tokens?.cookies ?? [])];
+    }
+    await takeOutSession(request);
+  } catch (error) {
+    console.error(
+      "[proxy] Ended session not checked:",
+      error instanceof Error ? error.name : "unknown error",
+    );
+  }
+  return [];
 }
 
 export default async function proxy(request: NextRequest) {

@@ -11,12 +11,18 @@ import {
   createCookieJar,
   createSignedInJar,
   dropAccountCookie,
+  endedSessions,
   loadAuth,
   MINUTE,
   mixTwoPeople,
+  readSessionOverHttp,
   REFRESH_OUTAGES,
   resetKeycloak,
+  setCookie,
   signIn,
+  signInAsSecondPerson,
+  signOut,
+  startNewProcess,
   travel,
   type AuthModule,
   type CookieJar,
@@ -68,6 +74,14 @@ function renderCookieNames(response: Response) {
     .split(";")
     .map((pair) => pair.split("=")[0].trim())
     .filter(Boolean);
+}
+
+async function expectEnded(jar: CookieJar) {
+  expect(jar.names()).toContain("better-auth.session_token");
+  expect((await authModule.readStoredSession(jar.headers())) === null).toBe(true);
+  const answer = await readSessionOverHttp(authModule.auth, jar.headers());
+  expect((await answer.json()) === null).toBe(true);
+  expect(setCookieNames(answer)).toEqual([]);
 }
 
 beforeAll(async () => {
@@ -258,8 +272,8 @@ describe("proxy", () => {
     const response = await followLink(jar, "/en/games");
 
     expect(await authModule.auth.api.getSession({ headers: jar.headers() })).toBeNull();
-    expect(deletedCookieNames(response)).toContain("better-auth.session_token");
-    expect(jar.names().filter(isAuthCookie)).toEqual([]);
+    expect(setCookieNames(response).filter(isAuthCookie)).toEqual([]);
+    expect(jar.names().filter(isAuthCookie)).toEqual(["better-auth.session_token"]);
     expect(renderCookieNames(response).filter(isAuthCookie)).toEqual([]);
   });
 
@@ -303,44 +317,135 @@ describe("proxy", () => {
     const secureProxy = (await import("@/proxy")).default;
     const jar = createCookieJar();
     await signIn(auth, jar, secureUrl);
-    const openPage = async () => {
-      const response = await secureProxy(
-        new NextRequest(`${secureUrl}/en/games`, { headers: jar.headers() }),
-      );
-      jar.absorb(response.headers);
-      return response.headers
+    const cookiesOf = (response: Response) =>
+      response.headers
         .getSetCookie()
         .filter((cookie) => cookie.startsWith("__Secure-better-auth."));
-    };
+    const has = (cookies: string[], pattern: RegExp) =>
+      cookies.some((cookie) => pattern.test(cookie));
 
     travel(10 * MINUTE);
-    const renewed = await openPage();
-    travel(61 * MINUTE);
-    const deleted = await openPage();
-
-    expect(renewed).toContainEqual(expect.stringMatching(/^__Secure-better-auth\.session_data=[^;]/));
-    expect(deleted).toContainEqual(
-      expect.stringMatching(/^__Secure-better-auth\.session_token=;.*max-age=0/i),
+    const page = await secureProxy(
+      new NextRequest(`${secureUrl}/en/games`, { headers: jar.headers() }),
     );
-    for (const cookie of [...renewed, ...deleted]) expect(cookie).toMatch(/; secure(;|$)/i);
+    jar.absorb(page.headers);
+    const renewed = cookiesOf(page);
+    const signedOut = cookiesOf(await signOut(auth, jar, secureUrl));
+
+    expect(has(renewed, /^__Secure-better-auth\.session_data=[^;]/)).toBe(true);
+    expect(has(signedOut, /^__Secure-better-auth\.session_token=;.*max-age=0/i)).toBe(true);
+    expect(has(signedOut, /^__Secure-better-auth\.ended_sessions=[^;]/)).toBe(true);
+    const all = [...renewed, ...signedOut];
+    expect(all.every((cookie) => /; secure(;|$)/i.test(cookie))).toBe(true);
   });
 });
 
 describe("a session that has ended", () => {
-  it("a refused renewal renders the page for a visitor and ends the session on a full load", async () => {
+  it("a refused renewal renders the page for a visitor and remembers the end on a full load", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const jar = await createSignedInJar(authModule.auth);
     const names = jar.names();
     travel(10 * MINUTE);
     keycloak.refuseRefresh = true;
+    const others = ["better-auth.ended_sessions", "better-auth.oauth_state"];
+    const headers = jar.headers({ "sec-fetch-dest": "document" });
+    const cookies = [headers.get("cookie"), ...others.map((name) => `${name}=1`), "NEXT_LOCALE=en"];
+    headers.set("cookie", cookies.join("; "));
+
+    const response = await proxy(new NextRequest(`${APP_URL}/en/games`, { headers }));
+    jar.absorb(response.headers);
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(renderCookieNames(response)).toEqual([...others, "NEXT_LOCALE"]);
+    expect(setCookieNames(response).filter(isAuthCookie)).toEqual([]);
+    expect(jar.names()).toEqual(names);
+    keycloak.refuseRefresh = false;
+    await expectEnded(jar);
+  });
+
+  it("a refused page load keeps next-intl's own cookie", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    travel(10 * MINUTE);
+    keycloak.refuseRefresh = true;
+    const headers = jar.headers({ "sec-fetch-dest": "document" });
+    headers.set("cookie", `${headers.get("cookie")}; NEXT_LOCALE=fr`);
+
+    const response = await proxy(new NextRequest(`${APP_URL}/en/games`, { headers }));
+
+    expect(renderCookieNames(response).filter(isAuthCookie)).toEqual([]);
+    expect(setCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+  });
+
+  it("a refused page load that is answered after a new sign-in leaves the new session alone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    travel(10 * MINUTE);
+    keycloak.refuseRefresh = true;
+    const late = await proxy(
+      new NextRequest(`${APP_URL}/en/games`, {
+        headers: jar.headers({ "sec-fetch-dest": "document" }),
+      }),
+    );
+    expect(renderCookieNames(late).filter(isAuthCookie)).toEqual([]);
+    await signInAsSecondPerson(authModule.auth, keycloak, jar);
+
+    jar.absorb(late.headers);
+
+    const session = await authModule.readStoredSession(jar.headers());
+    expect(session?.user.name).toBe("Second Person");
+  });
+
+  it("a refused session is asked for once, and once more after a restart", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    travel(10 * MINUTE);
+    keycloak.refuseRefresh = true;
+    const before = keycloak.refreshes;
+    await visit(jar, "document");
+    await visit(jar, "document");
+    expect(keycloak.refreshes).toBe(before + 1);
+
+    authModule = await startNewProcess(keycloak);
+    proxy = (await import("@/proxy")).default;
+    await visit(jar, "document");
+    await visit(jar, "document");
+
+    expect(keycloak.refreshes).toBe(before + 2);
+    await expectEnded(jar);
+  });
+
+  it("a refused session that cannot be named renders for a visitor and is ended by the next page load", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const jar = await createSignedInJar(authModule.auth);
+    dropAccountCookie(jar);
+    const answer = authModule.auth.handler;
+    vi.spyOn(authModule.auth, "handler").mockImplementation(async (request) => {
+      const response = await answer(request);
+      if (request.url.includes("/get-access-token")) breakCrypto("importKey");
+      return response;
+    });
 
     const response = await visit(jar, "document");
 
-    expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
-    expect(setCookieNames(response).filter(isAuthCookie).sort()).toEqual(names);
-    expect(deletedCookieNames(response).sort()).toEqual(names);
-    expect(jar.names()).toEqual([]);
+    expect(log.mock.calls).toEqual([["[auth] Ended session not noted:", "Error"]]);
+    vi.restoreAllMocks();
+    expect((await authModule.readStoredSession(jar.headers())) === null).toBe(false);
+    await visit(jar, "document");
+    await expectEnded(jar);
+  });
+
+  it("an invented session cookie is not remembered", async () => {
+    const jar = createCookieJar();
+    setCookie(jar, "session_token", encodeURIComponent(`${"a".repeat(32)}.${"A".repeat(43)}=`));
+    const before = endedSessions().length;
+
+    const response = await visit(jar, "document");
+    await signOut(authModule.auth, jar);
+
+    expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+    expect(endedSessions().length).toBe(before);
   });
 
   it("a refused renewal renders the page for a visitor and sends no deletion for a link inside the app", async () => {
@@ -367,8 +472,8 @@ describe("a session that has ended", () => {
     expect(setCookieNames(link).filter(isAuthCookie)).toEqual([]);
 
     const page = await visit(jar, "document");
-    expect(deletedCookieNames(page)).toContain("better-auth.session_token");
-    expect(jar.names()).toEqual([]);
+    expect(setCookieNames(page).filter(isAuthCookie)).toEqual([]);
+    await expectEnded(jar);
   });
 
   it.each([
@@ -386,7 +491,7 @@ describe("a session that has ended", () => {
     const response = await visit(jar, "document");
 
     expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
-    expect(jar.names()).toEqual([]);
+    await expectEnded(jar);
   });
 
   it("a session whose account cookie is gone is ended", async () => {
@@ -395,7 +500,7 @@ describe("a session that has ended", () => {
 
     await visit(jar, "document");
 
-    expect(jar.names()).toEqual([]);
+    await expectEnded(jar);
   });
 
   it.each([
@@ -410,7 +515,7 @@ describe("a session that has ended", () => {
     const response = await visit(jar, "document");
 
     expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
-    expect(jar.names()).toEqual([]);
+    await expectEnded(jar);
     expect(keycloak.refreshes).toBe(before);
   });
 
@@ -466,7 +571,7 @@ describe("a session that has ended", () => {
     expect(await authModule.readStoredSession(jar.headers())).not.toBeNull();
   });
 
-  it("split cookies are all deleted, the locale cookie is not", async () => {
+  it("split cookies are all kept from the render and left in the browser, the locale cookie is untouched", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     keycloak.tokenPadding = 6000;
     const jar = await createSignedInJar(authModule.auth);
@@ -477,8 +582,97 @@ describe("a session that has ended", () => {
 
     const response = await visit(jar, "document");
 
-    expect(deletedCookieNames(response).sort()).toEqual(names);
+    expect(setCookieNames(response).filter(isAuthCookie)).toEqual([]);
+    expect(jar.names()).toEqual(names);
     expect(renderCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+  });
+});
+
+describe("a session that ends while its page load waits for Keycloak", () => {
+  async function answerAfter(jar: CookieJar, meanwhile: () => unknown, isTooSlow = false) {
+    const headers = jar.headers({ "sec-fetch-dest": "document" });
+    headers.set("cookie", `${headers.get("cookie")}; NEXT_LOCALE=fr`);
+    const answer = authModule.auth.handler;
+    vi.spyOn(authModule.auth, "handler").mockImplementation(async (request) => {
+      const response = await answer(request);
+      if (!request.url.includes("/get-access-token")) return response;
+      await meanwhile();
+      return isTooSlow ? new Promise<Response>(() => {}) : response;
+    });
+    const response = await proxy(new NextRequest(`${APP_URL}/en/games`, { headers }));
+    vi.restoreAllMocks();
+    return response;
+  }
+
+  describe.each([
+    ["10 minutes old", 10 * MINUTE, false, 0],
+    ["of which only the token is due", 5 * MINUTE - 3000, false, 0],
+    ["10 minutes old, and Keycloak is too slow", 10 * MINUTE, true, 0],
+    ["with a split account cookie", 10 * MINUTE, false, 6000],
+  ])("%s", (_what, age, isTooSlow, padding) => {
+    async function waitingJar() {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      keycloak.tokenPadding = padding;
+      const jar = await createSignedInJar(authModule.auth);
+      expect(jar.names().includes("better-auth.account_data.1")).toBe(padding > 0);
+      keycloak.tokenPadding = 0;
+      travel(age);
+      return jar;
+    }
+
+    it("leaves the person alone who signed in meanwhile", async () => {
+      const jar = await waitingJar();
+      let untouched = new Headers();
+      const late = await answerAfter(
+        jar,
+        async () => {
+          keycloak.tokenPadding = padding;
+          await signInAsSecondPerson(authModule.auth, keycloak, jar);
+          untouched = jar.headers();
+        },
+        isTooSlow,
+      );
+
+      jar.absorb(late.headers);
+      const session = await authModule.readStoredSession(jar.headers());
+      await visit(jar, "document");
+      const afterNextLoad = await authModule.readStoredSession(untouched);
+
+      expect(afterNextLoad?.user.name).toBe("Second Person");
+      expect(session?.user.name).toBe("Second Person");
+      expect(Boolean(session?.accessToken)).toBe(true);
+      expect(setCookieNames(late)).toEqual(["NEXT_LOCALE"]);
+      expect(renderCookieNames(late).filter(isAuthCookie)).toEqual([]);
+    }, 15_000);
+
+    it("does not come back after a Sign Out", async () => {
+      const jar = await waitingJar();
+      const late = await answerAfter(jar, () => signOut(authModule.auth, jar), isTooSlow);
+
+      jar.absorb(late.headers);
+
+      expect(jar.names().filter(isAuthCookie)).toEqual(["better-auth.ended_sessions"]);
+      expect(setCookieNames(late)).toEqual(["NEXT_LOCALE"]);
+      expect(renderCookieNames(late).filter(isAuthCookie)).toEqual([]);
+    }, 15_000);
+  });
+
+  it("sends no cookies and remembers nothing when nobody can say whether it has ended", async () => {
+    const logged: unknown[][] = [];
+    vi.spyOn(console, "error").mockImplementation((...args) => void logged.push(args));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const names = jar.names();
+    travel(10 * MINUTE);
+    const before = endedSessions().length;
+
+    const response = await answerAfter(jar, () => breakCrypto("importKey"));
+
+    expect(setCookieNames(response)).toEqual(["NEXT_LOCALE"]);
+    expect(renderCookieNames(response).filter(isAuthCookie).sort()).toEqual(names);
+    expect(endedSessions().length).toBe(before);
+    expect((await authModule.readStoredSession(jar.headers())) === null).toBe(false);
+    expect(logged).toEqual([["[proxy] Ended session not checked:", "Error"]]);
   });
 });
 

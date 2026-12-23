@@ -39,6 +39,8 @@ function refusesRefreshToken(error: unknown) {
 const REFRESH_REFUSED = "KEYCLOAK_REFRESH_REFUSED";
 const RENEWAL_KEPT_MS = 61 * 60 * 1000;
 const ENDED_KEPT_MS = 61 * 60 * 1000;
+const ENDED_IN_COOKIE = 5;
+const SESSION_KEY = /^[\w-]{43}$/;
 const RENEWAL_GIVEN_UP_MS = 30 * 1000;
 const MIN_TOKEN_LIFE_MS = 5000;
 
@@ -139,19 +141,66 @@ interface SessionOwner {
   user: { id: string };
 }
 
-function sessionDigest({ user }: SessionOwner) {
-  return createHash("sha256").update(user.id).digest("base64url");
+function sessionKey(token: string) {
+  return createHash("sha256").update(token).digest("base64url");
 }
 
-function rememberEnded(session: SessionOwner) {
-  const digest = sessionDigest(session);
-  if (endedSessions.has(digest)) return;
-  endedSessions.add(digest);
-  setTimeout(() => endedSessions.delete(digest), ENDED_KEPT_MS).unref();
+function keyOf({ session }: { session: { token: string } }) {
+  return sessionKey(session.token);
 }
 
-function hasEnded(session: SessionOwner) {
-  return endedSessions.has(sessionDigest(session));
+function rememberEnded(session: string) {
+  if (endedSessions.has(session)) return;
+  endedSessions.add(session);
+  setTimeout(() => endedSessions.delete(session), ENDED_KEPT_MS).unref();
+}
+
+async function sessionInCookies({ context, getSignedCookie }: GenericEndpointContext) {
+  const token = await getSignedCookie(context.authCookies.sessionToken.name, context.secret);
+  return token ? sessionKey(token) : null;
+}
+
+function endedSessionsCookie({ context }: GenericEndpointContext) {
+  return context.createAuthCookie("ended_sessions", { maxAge: ENDED_KEPT_MS / 1000 });
+}
+
+async function endsInCookie(ctx: GenericEndpointContext) {
+  const list = await ctx.getSignedCookie(endedSessionsCookie(ctx).name, ctx.context.secret);
+  return list ? list.split(",").filter((entry) => SESSION_KEY.test(entry)) : [];
+}
+
+async function hasEnded(ctx: GenericEndpointContext, session: string) {
+  return endedSessions.has(session) || (await endsInCookie(ctx)).includes(session);
+}
+
+function logNotNoted(error: unknown) {
+  console.error(
+    "[auth] Ended session not noted:",
+    error instanceof Error ? error.name : "unknown error",
+  );
+}
+
+async function rememberSessionOf(ctx: GenericEndpointContext) {
+  try {
+    const session = await sessionInCookies(ctx);
+    if (session) rememberEnded(session);
+  } catch (error) {
+    logNotNoted(error);
+  }
+}
+
+async function endSession(ctx: GenericEndpointContext) {
+  try {
+    const session = await sessionInCookies(ctx);
+    if (!session) return;
+    rememberEnded(session);
+    const earlier = (await endsInCookie(ctx)).filter((key) => key !== session);
+    const newest = [session, ...earlier].slice(0, ENDED_IN_COOKIE);
+    const { name, attributes } = endedSessionsCookie(ctx);
+    await ctx.setSignedCookie(name, newest.join(), ctx.context.secret, attributes);
+  } catch (error) {
+    logNotNoted(error);
+  }
 }
 
 const renewedTokensSchema = z.object({
@@ -166,18 +215,17 @@ export type RenewedTokens = z.infer<typeof renewedTokensSchema>;
 
 export interface StoredSession {
   user: { id: string; name: string; email: string };
+  session: string;
   subject: string | null;
   accessToken: string | null;
   expiresAt: number | null;
 }
 
-async function readSession({
-  context,
-  headers = new Headers(),
-}: Pick<GenericEndpointContext, "context" | "headers">) {
+async function readSession(ctx: GenericEndpointContext) {
+  const { context, headers = new Headers() } = ctx;
   await setShouldSkipSessionRefresh(true);
   const session = await getSession()({ method: "GET", context, headers });
-  return session && !hasEnded(session) ? session : null;
+  return session && !(await hasEnded(ctx, keyOf(session))) ? session : null;
 }
 
 function accountOf<T extends { userId: string }>(
@@ -187,14 +235,8 @@ function accountOf<T extends { userId: string }>(
   return account?.userId === session.user.id ? account : null;
 }
 
-async function rememberEndOf(ctx: Pick<GenericEndpointContext, "context" | "headers">) {
-  const session = await readSession(ctx).catch(() => null);
-  if (session) rememberEnded(session);
-}
-
 function keycloakSession() {
   const refusals = new WeakSet<object>();
-  const replaceable = new WeakMap<object, SessionOwner>();
   const isSignIn = ({ path }: { path?: string }) => path === "/callback/:id";
   const isRenewal = ({ path }: { path?: string }) => path === "/refresh-token";
   const usesTokens = ({ path }: { path?: string }) =>
@@ -213,6 +255,7 @@ function keycloakSession() {
           const expiresAt = account?.accessTokenExpiresAt;
           return {
             user: { id, name, email },
+            session: keyOf(session),
             subject: account?.accountId ?? null,
             accessToken: accessToken || null,
             expiresAt: expiresAt ? new Date(expiresAt).getTime() : null,
@@ -228,8 +271,8 @@ function keycloakSession() {
         async (ctx) => {
           try {
             const session = await getSessionFromCtx(ctx);
-            const account =
-              session && !hasEnded(session) && accountOf(session, await getAccountCookie(ctx));
+            const isOpen = session && !(await hasEnded(ctx, keyOf(session)));
+            const account = isOpen && accountOf(session, await getAccountCookie(ctx));
             if (!account) {
               ctx.responseHeaders.delete("set-cookie");
               return;
@@ -251,20 +294,20 @@ function keycloakSession() {
           }
         },
       ),
-      end: createAuthEndpoint.serverOnly({ method: "POST", requireHeaders: true }, rememberEndOf),
+      end: createAuthEndpoint.serverOnly({ method: "POST", requireHeaders: true }, rememberSessionOf),
+      hasEnded: createAuthEndpoint.serverOnly(
+        { method: "GET", requireHeaders: true },
+        async (ctx) => {
+          const session = await sessionInCookies(ctx);
+          return session !== null && (await hasEnded(ctx, session));
+        },
+      ),
     },
     hooks: {
       before: [
         {
           matcher: ({ path }) => path === "/sign-out",
-          handler: createAuthMiddleware(rememberEndOf),
-        },
-        {
-          matcher: isSignIn,
-          handler: createAuthMiddleware(async (ctx) => {
-            const session = await readSession(ctx).catch(() => null);
-            if (session) replaceable.set(ctx.context, session);
-          }),
+          handler: createAuthMiddleware(endSession),
         },
         {
           matcher: usesTokens,
@@ -295,16 +338,18 @@ function keycloakSession() {
       after: [
         {
           matcher: isSignIn,
-          handler: createAuthMiddleware(async ({ context }) => {
-            const replaced = context.newSession && replaceable.get(context);
-            if (replaced) rememberEnded(replaced);
+          handler: createAuthMiddleware(async (ctx) => {
+            if (ctx.context.newSession) await endSession(ctx);
           }),
         },
         {
           matcher: ({ path }) => path === "/get-session",
-          handler: createAuthMiddleware(async ({ context }) => {
-            if (!context.session || !hasEnded(context.session)) return;
-            context.responseHeaders?.delete("set-cookie");
+          handler: createAuthMiddleware(async (ctx) => {
+            const { returned, session, responseHeaders } = ctx.context;
+            const isOver =
+              returned === null || (session && (await hasEnded(ctx, keyOf(session))));
+            if (!isOver) return;
+            responseHeaders?.delete("set-cookie");
             return null;
           }),
         },
@@ -350,6 +395,17 @@ export const auth = betterAuth({
     "/update-session",
     "/link-social",
     "/unlink-account",
+    "/verify-password",
+    "/change-email",
+    "/change-password",
+    "/delete-user",
+    "/delete-user/callback",
+    "/sign-in/email",
+    "/sign-up/email",
+    "/send-verification-email",
+    "/verify-email",
+    "/request-password-reset",
+    "/reset-password",
   ],
   hooks: {
     // genericOAuth gives Keycloak an id_token sign-in that skips PKCE, state and nonce,
@@ -465,6 +521,10 @@ export async function storeSession(headers: Headers, renewed: RenewedTokens | nu
 
 export async function rememberSessionEnd(headers: Headers): Promise<void> {
   await auth.api.end({ headers });
+}
+
+export function hasSessionEnded(headers: Headers): Promise<boolean> {
+  return auth.api.hasEnded({ headers });
 }
 
 const SESSION_ENDING_CODES: (string | undefined)[] = [

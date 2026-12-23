@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest";
+// @vitest-environment node
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 
 const { authRequest, currentSession } = vi.hoisted(() => ({
   authRequest: vi.fn(),
@@ -16,7 +17,10 @@ import { GET } from "@/app/api/games/[id]/live/route";
 import { SignedOutError } from "@/lib/graphql/access-token";
 import { GameBasketballStatsDocument } from "@/lib/stats/game-stats.generated";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import { startKeycloakStub } from "../../../../tests/fixtures/keycloak-stub";
 import { mockGame } from "../../../../tests/fixtures/mock-data/games";
+import { createSignedInJar, loadAuth } from "../../../helpers/keycloak-auth";
+import { runRouteHandler } from "../../../helpers/next-request";
 
 const alice = mockBasketballStatsRow({ points: 12 });
 const hidden = { ...mockBasketballStatsRow({ id: "2" }), user: { __typename: "HiddenUser" } };
@@ -47,6 +51,10 @@ function get() {
     params: Promise.resolve({ id: "7" }),
   });
 }
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -129,4 +137,35 @@ it("answers with the game when only its stats could not be read", async () => {
   });
 
   expect(await (await get()).json()).toEqual({ game, stats: { BASKETBALL: null } });
+});
+
+it("a session that is remembered as ended is answered as a visitor", async () => {
+  vi.doUnmock("@/lib/graphql/request");
+  vi.doUnmock("@/lib/graphql/access-token");
+  const keycloak = await startKeycloakStub();
+  const authModule = await loadAuth(keycloak);
+  const jar = await createSignedInJar(authModule.auth);
+  const { GET: readGame } = await import("@/app/api/games/[id]/live/route");
+  const sentWithToken: boolean[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    sentWithToken.push(new Request(input, init).headers.has("authorization"));
+    return Response.json({ data: { game: mockGame({ visibility: "PRIVATE" }) } });
+  });
+  const read = async () =>
+    (
+      await runRouteHandler(jar, () =>
+        readGame(new Request("http://localhost/api/games/7/live"), {
+          params: Promise.resolve({ id: "7" }),
+        }),
+      )
+    ).status;
+
+  const whileOpen = await read();
+  await authModule.rememberSessionEnd(jar.headers());
+  const onceEnded = await read();
+  vi.restoreAllMocks();
+  await keycloak.close();
+
+  expect([whileOpen, onceEnded]).toEqual([200, 404]);
+  expect([sentWithToken[0], sentWithToken.at(-1)]).toEqual([true, false]);
 });

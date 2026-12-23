@@ -6,11 +6,13 @@ import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/ke
 import {
   createSignedInJar,
   dropAccountCookie,
+  hasEnds,
   loadAuth,
   MINUTE,
   REFRESH_OUTAGES,
   resetKeycloak,
   runPastKeycloakTimeout,
+  sessionKeyOf,
   travel,
   type AuthModule,
   type CookieJar,
@@ -210,7 +212,16 @@ describe("the Sign Out button still ends the session", () => {
     const logoutUrl = new URL((await logout(jar)).value!);
 
     expect(logoutUrl.searchParams.get("id_token_hint")).toBe(keycloak.lastIdToken);
-    expect(jar.names()).toEqual([]);
+    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
+  });
+
+  it("writes the key of the session it ends into the cookie ended_sessions", async () => {
+    const jar = await signedInJar();
+    const ended = sessionKeyOf(jar);
+
+    await logout(jar);
+
+    expect(hasEnds(jar, [ended])).toBe(true);
   });
 
   it("also when the renewal is refused", async () => {
@@ -222,7 +233,7 @@ describe("the Sign Out button still ends the session", () => {
     const logoutUrl = new URL((await logout(jar)).value!);
 
     expect(logoutUrl.pathname).toContain("/protocol/openid-connect/logout");
-    expect(jar.names()).toEqual([]);
+    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
   });
 });
 

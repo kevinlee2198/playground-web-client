@@ -1,23 +1,41 @@
 // @vitest-environment node
 import "next/dist/server/node-environment-baseline";
 import { APIError } from "better-auth/api";
+import { createHmac } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { startKeycloakStub, type KeycloakStub } from "../../tests/fixtures/keycloak-stub";
+import {
+  KEYCLOAK_STUB_PROFILE,
+  startKeycloakStub,
+  type KeycloakStub,
+} from "../../tests/fixtures/keycloak-stub";
 import {
   accountCookieIn,
   APP_URL,
   breakCrypto,
+  cookieValue,
   createCookieJar,
   createSignedInJar,
   dropAccountCookie,
+  dropCookie,
+  endedSessions,
+  endsIn,
+  finishSignIn,
+  hasEnds,
+  keptRenewals,
   loadAuth,
   MINUTE,
   mixTwoPeople,
+  readSessionOverHttp,
   REFRESH_OUTAGES,
   resetKeycloak,
   runPastKeycloakTimeout,
+  sessionKeyOf,
+  setCookie,
   signIn,
   signOut,
+  spoilSignature,
+  startNewProcess,
+  startSignIn,
   travel,
   type AuthModule,
   type CookieJar,
@@ -38,8 +56,6 @@ vi.mock("better-auth/cookies", async (importOriginal) => {
 });
 
 const SECOND = 1000;
-const ENDED_SESSIONS = Symbol.for("playground.ended-sessions");
-const SHARED_RENEWALS = Symbol.for("playground.shared-token-renewals");
 
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
@@ -66,16 +82,6 @@ function renewAndStore(jar: CookieJar) {
     await authModule.storeSession(jar.headers(), renewed);
     return renewed.accessToken;
   });
-}
-
-function keptRenewals() {
-  const shared = globalThis as { [SHARED_RENEWALS]?: { kept: Map<string, { tokens: object }> } };
-  return [...(shared[SHARED_RENEWALS]?.kept.values() ?? [])];
-}
-
-function endedSessions() {
-  const shared = globalThis as { [ENDED_SESSIONS]?: Set<string> };
-  return [...(shared[ENDED_SESSIONS] ?? [])];
 }
 
 function fakeTime() {
@@ -476,12 +482,16 @@ describe("reading the stored session", () => {
   it("gives the person, Keycloak's id of them and the token", async () => {
     const jar = await signedIn();
     const session = await authModule.readStoredSession(jar.headers());
-    expect(session).toEqual({
-      user: { id: expect.any(String), name: "Test User", email: "testuser@example.com" },
-      subject: "keycloak-test-user",
-      accessToken: newestToken(),
-      expiresAt: expect.any(Number),
+    if (!session) throw new Error("There is no session");
+    const { user, session: key, accessToken, ...rest } = session;
+    expect(user).toEqual({
+      id: expect.any(String),
+      name: "Test User",
+      email: "testuser@example.com",
     });
+    expect(key === sessionKeyOf(jar)).toBe(true);
+    expect(accessToken === newestToken()).toBe(true);
+    expect(rest).toEqual({ subject: "keycloak-test-user", expiresAt: expect.any(Number) });
     expect(session?.expiresAt).toBeGreaterThan(Date.now());
   });
 
@@ -652,7 +662,7 @@ describe("an account cookie of someone else", () => {
     const account = accountCookieIn(jar.headers());
     const renewed = await authModule.renewKeycloakTokens(jar.headers());
     await signOut(authModule.auth, jar);
-    expect(jar.names()).toEqual([]);
+    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
     jar.absorb(new Headers({ "set-cookie": account }));
 
     expect(
@@ -737,6 +747,279 @@ describe("a session that was signed out", () => {
   });
 });
 
+describe("a session that has ended", () => {
+  const isListOfKeys = (text: string) => /^[\w-]{43}(,[\w-]{43})*$/.test(text);
+
+  const signedList = (list: string) => {
+    const signature = createHmac("sha256", process.env.BETTER_AUTH_SECRET!).update(list);
+    return encodeURIComponent(`${list}.${signature.digest("base64")}`);
+  };
+
+  const isReadable = async (headers: Headers) =>
+    (await authModule.readStoredSession(headers)) !== null;
+
+  function failSignatureKey(isAffected: () => boolean) {
+    const importKey = crypto.subtle.importKey.bind(crypto.subtle) as (
+      ...args: unknown[]
+    ) => Promise<CryptoKey>;
+    vi.spyOn(crypto.subtle, "importKey").mockImplementation(async (...args: unknown[]) => {
+      const { name, hash } = args[2] as { name?: string; hash?: string };
+      if (name === "HMAC" && hash === "SHA-256" && isAffected()) {
+        throw new Error("The operation failed");
+      }
+      return importKey(...args);
+    });
+  }
+
+  function spoilNamingTheOldSession() {
+    let isNewSessionSigned = false;
+    spoilSignature((text) => {
+      isNewSessionSigned ||= /^[A-Za-z0-9]{32}$/.test(text);
+      return false;
+    });
+    failSignatureKey(() => isNewSessionSigned);
+  }
+
+  function expectNotNoted(log: { mock: { calls: unknown[][] } }) {
+    expect(log.mock.calls).toEqual([["[auth] Ended session not noted:", "Error"]]);
+  }
+
+  describe.each([
+    ["damaged", (jar: CookieJar) => setCookie(jar, "session_data", "damaged")],
+    ["missing", (jar: CookieJar) => dropCookie(jar, "session_data")],
+  ])("and cannot be read, because its data is %s", (_what, spoil) => {
+    it.each([
+      ["a sign-out", signOut],
+      ["a sign-in over it", signIn],
+    ])("is remembered after %s", async (_way, end) => {
+      const jar = await signedIn();
+      const copy = jar.headers();
+      expect(await isReadable(copy)).toBe(true);
+      spoil(jar);
+
+      await end(authModule.auth, jar);
+
+      expect(await isReadable(copy)).toBe(false);
+    });
+  });
+
+  it("the state cookie of a sign-in in progress survives the browser's own session read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await signedIn();
+    travel(61 * MINUTE);
+    const url = await startSignIn(authModule.auth, jar);
+
+    const read = await readSessionOverHttp(authModule.auth, jar.headers());
+    jar.absorb(read.headers);
+    const callback = await finishSignIn(authModule.auth, jar, url);
+
+    expect(await read.json()).toBeNull();
+    expect(callback.headers.get("location")).toBe(`${APP_URL}/en`);
+    expect(await isReadable(jar.headers())).toBe(true);
+  });
+
+  it.each([
+    ["a late store answer after Sign Out reads as signed out in a new process", signOut],
+    ["a session that a sign-in replaced reads as signed out in a new process", signIn],
+  ])("%s", async (_title, end) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await signedIn();
+    travel(10 * MINUTE);
+    const late = await authModule.auth.api.store({
+      headers: jar.headers(),
+      body: { renewed: await authModule.renewKeycloakTokens(jar.headers()) },
+      returnHeaders: true,
+    });
+    await end(authModule.auth, jar);
+    jar.absorb(late.headers);
+
+    authModule = await startNewProcess(keycloak);
+
+    expect(await isReadable(jar.headers())).toBe(false);
+    dropCookie(jar, "ended_sessions");
+    expect(await isReadable(jar.headers())).toBe(true);
+  });
+
+  it("a new sign-in is not affected by the entry of the old session", async () => {
+    const jar = await signedIn();
+    await signOut(authModule.auth, jar);
+    await signIn(authModule.auth, jar);
+
+    authModule = await startNewProcess(keycloak);
+
+    expect(endsIn(jar).length).toBe(1);
+    expect(await isReadable(jar.headers())).toBe(true);
+  });
+
+  describe("in the cookie ended_sessions", () => {
+    it("Sign Out and a sign-in over a session each write the key of the session they end", async () => {
+      const jar = await signedIn();
+      const first = sessionKeyOf(jar);
+      await signIn(authModule.auth, jar);
+      expect(hasEnds(jar, [first])).toBe(true);
+
+      const second = sessionKeyOf(jar);
+      await signOut(authModule.auth, jar);
+      expect(hasEnds(jar, [second, first])).toBe(true);
+    });
+
+    it("the sixth entry pushes out the oldest", async () => {
+      const jar = await signedIn();
+      const keys: string[] = [];
+      for (let round = 0; round < 6; round++) {
+        keys.unshift(sessionKeyOf(jar));
+        await signIn(authModule.auth, jar);
+      }
+      expect(new Set(keys).size).toBe(6);
+      expect(hasEnds(jar, keys.slice(0, 5))).toBe(true);
+    });
+
+    it("lasts 61 minutes and holds neither token nor id", async () => {
+      const jar = await signedIn();
+      const open = await authModule.auth.api.getSession({ headers: jar.headers() });
+      const answer = await signOut(authModule.auth, jar);
+
+      const attributes = answer.headers
+        .getSetCookie()
+        .find((cookie) => cookie.startsWith("better-auth.ended_sessions="))
+        ?.split("; ")
+        .slice(1);
+      expect(attributes).toEqual(["Max-Age=3660", "Path=/", "HttpOnly", "SameSite=Lax"]);
+      const text = decodeURIComponent(cookieValue(jar, "ended_sessions"));
+      const secrets = [open?.session.token, open?.session.id, open?.user.id];
+      for (const secret of [...secrets, KEYCLOAK_STUB_PROFILE.sub]) {
+        expect(Boolean(secret) && !text.includes(secret!)).toBe(true);
+      }
+    });
+
+    it("a forged or damaged one ends nothing", async () => {
+      const jar = await signedIn();
+      const list = [sessionKeyOf(jar), sessionKeyOf(await signedIn())].join();
+      const forged = encodeURIComponent(`${list}.${"A".repeat(43)}=`);
+      for (const value of [forged, `${list}.cut-off`]) {
+        setCookie(jar, "ended_sessions", value);
+        expect(endsIn(jar).length).toBe(2);
+        expect(await isReadable(jar.headers())).toBe(true);
+      }
+    });
+
+    it("what is no key is not carried along", async () => {
+      const jar = await signedIn();
+      const borrowed = cookieValue(jar, "session_token");
+      const other = sessionKeyOf(await signedIn());
+      for (const [value, kept] of [
+        [borrowed, []],
+        [signedList(`${other},rubbish`), [other]],
+      ] as const) {
+        setCookie(jar, "ended_sessions", value);
+        const replaced = sessionKeyOf(jar);
+        await signIn(authModule.auth, jar);
+        expect(hasEnds(jar, [replaced, ...kept])).toBe(true);
+      }
+    });
+
+    it("is not written by a read, an action or store", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = await signedIn();
+      const renewed = await authModule.renewKeycloakTokens(jar.headers());
+      travel(10 * MINUTE);
+      const works = [
+        () => authModule.readStoredSession(jar.headers()),
+        () => authModule.renewKeycloakTokens(jar.headers()),
+        () => authModule.storeSession(jar.headers(), renewed),
+      ];
+      const written = [];
+      for (const work of works) written.push((await cookiesWrittenBy(jar, work)).setCookies);
+
+      expect(written.flat()).not.toContain("better-auth.ended_sessions");
+      expect(written.map((names) => names.length > 0)).toEqual([false, false, true]);
+    });
+  });
+
+  it("is remembered without a cookie when it was refused", async () => {
+    const jar = await signedIn();
+
+    const { headers } = await authModule.auth.api.end({
+      headers: jar.headers(),
+      returnHeaders: true,
+    });
+
+    expect(headers.getSetCookie()).toEqual([]);
+    expect(await isReadable(jar.headers())).toBe(false);
+  });
+
+  it("a fault while naming the old session leaves the sign-in working", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const jar = await signedIn();
+    const url = await startSignIn(authModule.auth, jar);
+    spoilNamingTheOldSession();
+
+    const callback = await finishSignIn(authModule.auth, jar, url);
+
+    expect(callback.headers.get("location")).toBe(`${APP_URL}/en`);
+    expectNotNoted(log);
+    vi.restoreAllMocks();
+    expect(await isReadable(jar.headers())).toBe(true);
+    expect(hasEnds(jar, [])).toBe(true);
+  });
+
+  it("a list that cannot be written leaves the sign-in working, and the old session is still ended", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const jar = await signedIn();
+    const old = jar.headers();
+    spoilSignature(isListOfKeys);
+
+    const { callback } = await signIn(authModule.auth, jar);
+
+    expect(callback.headers.get("location")).toBe(`${APP_URL}/en`);
+    expectNotNoted(log);
+    expect(await isReadable(jar.headers())).toBe(true);
+    expect(await isReadable(old)).toBe(false);
+  });
+
+  it("a list that cannot be written leaves Sign Out working", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const jar = await signedIn();
+    const old = jar.headers();
+    spoilSignature(isListOfKeys);
+
+    const answer = await signOut(authModule.auth, jar);
+
+    expect(answer.status).toBe(200);
+    expectNotNoted(log);
+    expect(jar.names()).toEqual([]);
+    expect(await isReadable(old)).toBe(false);
+  });
+
+  it("get-session still answers 500 when the session cannot be checked", async () => {
+    const jar = await signedIn();
+    breakCrypto("importKey");
+
+    const answer = await readSessionOverHttp(authModule.auth, jar.headers());
+
+    expect(answer.status).toBe(500);
+    expect(await answer.json()).toMatchObject({ code: "FAILED_TO_GET_SESSION" });
+    expect(answer.headers.getSetCookie().length).toBe(0);
+  });
+
+  it("a session is neither open nor over when the list of ended ones cannot be checked", async () => {
+    const jar = await signedIn();
+    await signIn(authModule.auth, jar);
+    const breakSecondCheck = () => {
+      let checks = 0;
+      failSignatureKey(() => ++checks === 2);
+    };
+
+    breakSecondCheck();
+    await expect(authModule.readStoredSession(jar.headers())).rejects.toThrow();
+    vi.restoreAllMocks();
+    breakSecondCheck();
+    const answer = await readSessionOverHttp(authModule.auth, jar.headers());
+
+    expect(answer.status).toBe(500);
+  });
+});
+
 describe("an endpoint that throws writes nothing", () => {
   it("when the session cannot be checked, which does not end it", async () => {
     const jar = await signedIn();
@@ -777,7 +1060,7 @@ describe("an endpoint that throws writes nothing", () => {
 
 it("the new endpoints cannot be reached over HTTP", async () => {
   const jar = await signedIn();
-  const requests = ["/read-stored", "/readStored", "/store", "/end"].flatMap((path) =>
+  const requests = ["/read-stored", "/readStored", "/store", "/end", "/has-ended", "/hasEnded"].flatMap((path) =>
     ["GET", "POST"].map((method) =>
       authModule.auth.handler(
         new Request(`${APP_URL}/api/auth${path}`, {
@@ -789,5 +1072,5 @@ it("the new endpoints cannot be reached over HTTP", async () => {
     ),
   );
   const statuses = (await Promise.all(requests)).map((response) => response.status);
-  expect(statuses).toEqual(Array(8).fill(404));
+  expect(statuses).toEqual(Array(12).fill(404));
 });

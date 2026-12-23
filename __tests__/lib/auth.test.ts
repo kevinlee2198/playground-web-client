@@ -14,8 +14,10 @@ import {
   REFRESH_OUTAGES,
   runPastKeycloakTimeout,
   signIn,
+  signOut,
   travel,
   type AuthModule,
+  type CookieJar,
 } from "../helpers/keycloak-auth";
 
 let keycloak: KeycloakStub;
@@ -84,15 +86,15 @@ describe("signing in with Keycloak", () => {
     const jar = createCookieJar();
     await signIn(authModule.auth, jar);
 
-    const signOut = await authModule.auth.api.signOut({
+    const answer = await authModule.auth.api.signOut({
       headers: jar.headers(),
       returnHeaders: true,
     });
-    jar.absorb(signOut.headers);
+    jar.absorb(answer.headers);
 
-    expect(signOut.response).toEqual({ success: true });
-    expect(signOut.headers.get("location")).toBeNull();
-    expect(jar.names()).toEqual([]);
+    expect(answer.response).toEqual({ success: true });
+    expect(answer.headers.get("location")).toBeNull();
+    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
 
     await signIn(authModule.auth, jar);
     const session = await authModule.auth.api.getSession({ headers: jar.headers() });
@@ -157,6 +159,83 @@ describe("routes the app never asks for in the browser", () => {
     ]);
     expect(kept.map((response) => response.status)).toEqual([200, 200]);
   });
+});
+
+describe.each<[string, (jar: CookieJar) => unknown]>([
+  ["open", () => {}],
+  ["signed out", (jar) => signOut(authModule.auth, jar)],
+  ["past its hour", () => travel(51 * MINUTE)],
+])("a route for an account that Keycloak owns, with a session that is %s", (_state, end) => {
+  it.each([
+    ["POST", "/verify-password"],
+    ["POST", "/change-email"],
+    ["POST", "/change-password"],
+    ["POST", "/delete-user"],
+    ["GET", "/delete-user/callback?token=a-token"],
+    ["POST", "/sign-in/email"],
+    ["POST", "/sign-up/email"],
+    ["POST", "/send-verification-email"],
+    ["GET", "/verify-email?token=a-token"],
+    ["POST", "/request-password-reset"],
+    ["POST", "/reset-password"],
+  ])(
+    "%s %s is closed and sends no cookie",
+    async (method, path) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = createCookieJar();
+      await signIn(authModule.auth, jar);
+      travel(10 * MINUTE);
+      const headers = jar.headers({ "content-type": "application/json", origin: APP_URL });
+      await end(jar);
+
+      const response = await authModule.auth.handler(
+        new Request(`${APP_URL}/api/auth${path}`, {
+          method,
+          headers,
+          body:
+            method === "POST"
+              ? JSON.stringify({
+                  name: "New Person",
+                  email: "new@example.com",
+                  password: "a-password",
+                  currentPassword: "a-password",
+                  newPassword: "another-password",
+                  newEmail: "new@example.com",
+                })
+              : undefined,
+        }),
+      );
+
+      expect(response.headers.getSetCookie().length).toBe(0);
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe("Not Found");
+    },
+  );
+});
+
+it.each([
+  ["without a session", false],
+  ["with a session", true],
+])("a password reset link leads back with an error and sends no cookie, %s", async (_who, isOpen) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const jar = createCookieJar();
+  if (isOpen) await signIn(authModule.auth, jar);
+  travel(10 * MINUTE);
+  const follow = (callbackURL: string) =>
+    authModule.auth.handler(
+      new Request(
+        `${APP_URL}/api/auth/reset-password/a-token?callbackURL=${encodeURIComponent(callbackURL)}`,
+        { headers: jar.headers() },
+      ),
+    );
+
+  const own = await follow("/en");
+  const foreign = await follow("https://other.test/");
+
+  expect([own.status, foreign.status]).toEqual([302, 403]);
+  expect(own.headers.get("location")).toBe(`${APP_URL}/en?error=INVALID_TOKEN`);
+  expect(foreign.headers.get("location")).toBeNull();
+  expect([own, foreign].flatMap(({ headers }) => headers.getSetCookie()).length).toBe(0);
 });
 
 describe("signing in again", () => {
