@@ -58,7 +58,7 @@ async function AuthenticatedHomePage() {
             href="/"
             className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
           >
-            {t("feed.retry")}
+            {t("common.actions.retry")}
           </Link>
         </div>
       </main>
@@ -87,7 +87,7 @@ async function AuthenticatedHomePage() {
               href="/game"
               className={cn(buttonVariants(), "w-full")}
             >
-              {t("feed.empty.createGame")}
+              {t("game.actions.createPrompt")}
             </Link>
             <Link
               href="/search"
@@ -175,7 +175,7 @@ async function PublicHomePage({
             href="/"
             className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
           >
-            {t("game.errors.retry")}
+            {t("common.actions.retry")}
           </Link>
         </div>
       </main>

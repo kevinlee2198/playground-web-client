@@ -17,6 +17,7 @@ export interface BlockedUserEntry {
 
 function BlockedUserItem({ entry }: { entry: BlockedUserEntry }) {
   const t = useTranslations("settings.blocked");
+  const tBlock = useTranslations("profile.block");
   const [isPending, startTransition] = useTransition();
   const [isUnblocked, setIsUnblocked] = useState(false);
 
@@ -25,7 +26,7 @@ function BlockedUserItem({ entry }: { entry: BlockedUserEntry }) {
       const result = await unblockUser(entry.userId);
       if (result.success) {
         setIsUnblocked(true);
-        toast.add({ title: t("unblockSuccess"), type: "success" });
+        toast.add({ title: tBlock("unblockSuccess"), type: "success" });
       } else {
         toast.add({ title: t("unblockError"), type: "error" });
       }
@@ -50,7 +51,7 @@ function BlockedUserItem({ entry }: { entry: BlockedUserEntry }) {
         ) : (
           <ShieldOff data-icon="inline-start" />
         )}
-        {t("unblock")}
+        {tBlock("unblockUser")}
       </Button>
     </div>
   );

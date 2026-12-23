@@ -20,7 +20,7 @@ import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { GameMediaNode } from "@/lib/types/game-media";
-import { uploadFailureReason } from "@/lib/upload-errors";
+import { uploadFailureReason, type UploadFailureReason } from "@/lib/upload-errors";
 import {
   getAcceptAttribute,
   getMaxSizeLabel,
@@ -34,6 +34,15 @@ import { toast } from "@/components/ui/toast";
 import { DeleteMediaDialog } from "./delete-media-dialog";
 import { GameMediaItem } from "./game-media-item";
 import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
+
+const UPLOAD_ERROR_KEYS = {
+  invalidType: "common.errors.invalidFileType",
+  fileTooLarge: "common.errors.fileTooLarge",
+  uploadRateLimited: "game.media.errors.uploadRateLimited",
+  notPermitted: "game.media.errors.notPermitted",
+  targetUnavailable: "game.media.errors.targetUnavailable",
+  targetNotFound: "game.media.errors.targetNotFound",
+} as const satisfies Record<UploadFailureReason, string>;
 
 interface GameMediaGalleryProps {
   gameId: string;
@@ -77,6 +86,7 @@ export function GameMediaGallery({
   onMediaLoaded,
 }: GameMediaGalleryProps) {
   const t = useTranslations("game.media");
+  const tRoot = useTranslations();
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState<
@@ -137,7 +147,7 @@ export function GameMediaGallery({
           const reason = uploadFailureReason(requestResult);
           toast.add({
             title: reason
-              ? t(`errors.${reason}`, { limit: getMaxSizeLabel(file.type) })
+              ? tRoot(UPLOAD_ERROR_KEYS[reason], { limit: getMaxSizeLabel(file.type) })
               : requestResult.message ||
                 t("errors.uploadFailed", { filename: file.name }),
             type: "error",
@@ -187,7 +197,7 @@ export function GameMediaGallery({
         toast.add({ title: t("errors.uploadFailed", { filename: file.name }), type: "error" });
       }
     },
-    [gameId, t, onMediaAdded],
+    [gameId, t, tRoot, onMediaAdded],
   );
 
   const handleFilesSelected = useCallback(
@@ -203,10 +213,10 @@ export function GameMediaGallery({
         const validation = validateFile(file, "gameMedia");
         if (!validation.valid) {
           if (validation.error === "invalidType") {
-            toast.add({ title: t("errors.invalidType"), type: "error" });
+            toast.add({ title: tRoot("common.errors.invalidFileType"), type: "error" });
           } else if (validation.error === "fileTooLarge") {
             toast.add({
-              title: t("errors.fileTooLarge", {
+              title: tRoot("common.errors.fileTooLarge", {
                 limit: getMaxSizeLabel(file.type),
               }),
               type: "error",
@@ -233,7 +243,7 @@ export function GameMediaGallery({
         validFiles.map(({ file, fileId }) => uploadSingleFile(file, fileId)),
       );
     },
-    [t, uploadSingleFile],
+    [tRoot, uploadSingleFile],
   );
 
   function handleDeleteClick(mediaId: string): void {
@@ -378,7 +388,7 @@ export function GameMediaGallery({
             disabled={isLoading}
           >
             {isLoading && <Spinner data-icon="inline-start" />}
-            {t("loadMore")}
+            {tRoot("common.actions.loadMore")}
           </Button>
         </div>
       )}

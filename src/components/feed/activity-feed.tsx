@@ -108,7 +108,7 @@ export function ActivityFeed({
       >
         <LoadingStatus
           loading={isPending}
-          label={t("game.loadingMore")}
+          label={t("common.pending.loading")}
           size="lg"
         />
         {!pageInfo.hasNextPage && edges.length > 0 && (

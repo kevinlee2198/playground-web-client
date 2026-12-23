@@ -71,7 +71,7 @@ describe("DiscoverFeed", () => {
 
     await intersect();
 
-    await waitFor(() => expect(status).toHaveTextContent("Loading more games…"));
+    await waitFor(() => expect(status).toHaveTextContent("Loading…"));
     expect(screen.getByRole("status")).toBe(status);
 
     await act(async () =>
@@ -99,6 +99,14 @@ describe("DiscoverFeed", () => {
     expect(
       within(filter).getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Upcoming", "Live", "Final"]);
+  });
+
+  it("names the group of sports to filter by", () => {
+    stubIntersectionObserver();
+    renderFeed();
+
+    const filter = screen.getByRole("group", { name: "Sport Type" });
+    expect(within(filter).getByRole("button", { name: "All Sports" })).toBeInTheDocument();
   });
 
   it.each([

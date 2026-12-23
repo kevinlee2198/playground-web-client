@@ -5,8 +5,7 @@ import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 import messages from "../../messages/en.json";
-
-type MessageTree = { [key: string]: string | MessageTree };
+import { messageEntries, type MessageTree } from "../helpers/message-entries";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const SOURCE_DIR = path.join(ROOT, "src");
@@ -27,14 +26,6 @@ function withProbes(tree: MessageTree): MessageTree {
     typeof value === "string" ? value : withProbes(value),
   ]);
   return { ...Object.fromEntries(entries), [PROBE]: { [PROBE]: PROBE } };
-}
-
-function messageKeys(tree: MessageTree, prefix = ""): string[] {
-  return Object.entries(tree).flatMap(([key, value]) =>
-    typeof value === "string"
-      ? prefix + key
-      : messageKeys(value, `${prefix}${key}.`),
-  );
 }
 
 function createProgramWithProbes(): ts.Program {
@@ -132,7 +123,9 @@ it("has no message that the app cannot show", { timeout: 60_000 }, () => {
 
   for (const key of statTextKeys()) used.add(key);
   expect(
-    messageKeys(messages).filter((key) => !used.has(key)),
+    messageEntries(messages)
+      .map(({ key }) => key)
+      .filter((key) => !used.has(key)),
     "messages/en.json has keys no code uses",
   ).toEqual([]);
 });

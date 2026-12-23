@@ -103,7 +103,7 @@ describe("MutualFollowSelector", () => {
 
     renderSelector();
 
-    expect(screen.getByRole("status")).toHaveTextContent("Loading people…");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading…");
   });
 
   it("says it is searching in a status that was there, empty, before the server search started, and empties it after", async () => {
@@ -134,7 +134,7 @@ describe("MutualFollowSelector", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Follow Zed Quill" }));
 
-    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading people…"));
+    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading…"));
     expect(screen.getAllByRole("status")).toContain(loadStatus);
 
     await act(async () => reload.resolve(connection([me, anna, ben])));

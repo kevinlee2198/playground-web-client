@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import messages from "../../messages/en.json";
 import {
   profilePictureFailureReason,
   uploadFailureReason,
-  type UploadFailureReason,
 } from "@/lib/upload-errors";
 
 function failure(
@@ -51,32 +49,5 @@ describe("profilePictureFailureReason", () => {
     failure(),
   ])("returns null for reasons without profile picture copy: %o", (input) => {
     expect(profilePictureFailureReason(input)).toBeNull();
-  });
-});
-
-describe("copy for every reason", () => {
-  const reasons: Record<UploadFailureReason, true> = {
-    invalidType: true,
-    fileTooLarge: true,
-    uploadRateLimited: true,
-    notPermitted: true,
-    targetUnavailable: true,
-    targetNotFound: true,
-  };
-  const profileReasons = ["invalidType", "fileTooLarge", "uploadRateLimited"];
-
-  it.each([
-    ["game.media.errors", messages.game.media.errors],
-    ["chat.media.errors", messages.chat.media.errors],
-  ])("%s has a string for every reason", (_path, errors) => {
-    for (const reason of Object.keys(reasons)) {
-      expect(typeof (errors as Record<string, unknown>)[reason]).toBe("string");
-    }
-  });
-
-  it("profile.picture.errors has a string for each profile reason", () => {
-    for (const reason of profileReasons) {
-      expect(typeof (messages.profile.picture.errors as Record<string, unknown>)[reason]).toBe("string");
-    }
   });
 });

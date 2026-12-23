@@ -42,6 +42,7 @@ export function ChatRoomList({
   unreadRoomIds,
 }: ChatRoomListProps) {
   const t = useTranslations("chat");
+  const tCommon = useTranslations("common");
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -119,7 +120,7 @@ export function ChatRoomList({
 
           {isLoadingMore && (
             <div className="p-4 text-center">
-              <TypographyMuted>{t("loading.rooms")}</TypographyMuted>
+              <TypographyMuted>{tCommon("pending.loading")}</TypographyMuted>
             </div>
           )}
         </div>

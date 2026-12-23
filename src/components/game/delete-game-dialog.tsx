@@ -49,7 +49,7 @@ export function DeleteGameDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("game.deleteConfirmation.title")}
+            {t("game.actions.delete")}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {t("game.deleteConfirmation.description")}
@@ -57,12 +57,12 @@ export function DeleteGameDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>
-            {t("game.deleteConfirmation.cancel")}
+            {t("common.actions.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction onClick={handleDelete} disabled={isPending}>
             {isPending
-              ? t("game.actions.deleting")
-              : t("game.deleteConfirmation.confirm")}
+              ? t("common.pending.deleting")
+              : t("common.actions.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

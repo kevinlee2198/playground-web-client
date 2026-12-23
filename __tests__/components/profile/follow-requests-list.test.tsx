@@ -27,14 +27,14 @@ vi.mock("next-intl", () => ({
       title: "Follow Requests",
       empty: "No pending follow requests",
       approve: "Approve",
-      decline: "Decline",
+      "actions.decline": "Decline",
       approved: "Approved",
       declined: "Declined",
       approveError: "Failed to approve request",
       declineError: "Failed to decline request",
-      loadError: "Something went wrong",
-      retry: "Try again",
-      loadingMore: "Loading more requests…",
+      "errors.loadError": "Something went wrong",
+      "actions.retry": "Try again",
+      "pending.loading": "Loading…",
     };
     return map[key] ?? key;
   },
@@ -262,7 +262,7 @@ describe("FollowRequestsList", () => {
 
     await intersect();
 
-    await waitFor(() => expect(status).toHaveTextContent("Loading more requests…"));
+    await waitFor(() => expect(status).toHaveTextContent("Loading…"));
     expect(screen.getByRole("status")).toBe(status);
     expect(mockLoadFollowRequests).toHaveBeenLastCalledWith(20, "cursor-0");
 
@@ -281,7 +281,7 @@ describe("FollowRequestsList", () => {
         onRender={() => {
           const text = document.body.textContent ?? "";
           listWithLoadingText.push(
-            text.includes("User 0") && text.includes("Loading more requests…"),
+            text.includes("User 0") && text.includes("Loading…"),
           );
         }}
       >

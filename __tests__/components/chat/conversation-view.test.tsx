@@ -52,6 +52,10 @@ async function sendRejectedPhoto(rejection: {
     errorType: "UploadRejectedError",
     ...rejection,
   });
+  await sendPhoto();
+}
+
+async function sendPhoto() {
   renderWithMessages(
     <ConversationView
       roomId="1"
@@ -66,7 +70,7 @@ async function sendRejectedPhoto(rejection: {
   await waitFor(() => expect(toast.add).toHaveBeenCalled());
 }
 
-describe("ConversationView rejected media", () => {
+describe("ConversationView refused media", () => {
   beforeEach(() => {
     vi.mocked(toast.add).mockClear();
     vi.mocked(loadChatRoom).mockResolvedValue({
@@ -108,6 +112,34 @@ describe("ConversationView rejected media", () => {
     { message: undefined, title: "Failed to send message" },
   ])("shows the general failure for a reason it does not know: $title", async ({ message, title }) => {
     await sendRejectedPhoto({ rejectionReason: "VIRUS_FOUND" as UploadRejectionReason, message });
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
+  });
+
+  it.each([
+    [{ code: "UNSUPPORTED_FILE_TYPE" }, "Please select an image or video file"],
+    [{ code: "FILE_TOO_LARGE" }, "File must be less than 10 MB"],
+    [
+      { errorType: "RateLimitedError", retryAfterSeconds: 30 },
+      "Too many uploads. Try again in 30s.",
+    ],
+    [
+      { errorType: "UploadNotPermittedError", isAuthorizationError: true },
+      "You can't send files here.",
+    ],
+    [{ code: "TARGET_READ_ONLY" }, "This conversation is read-only."],
+    [{ errorType: "UploadTargetNotFoundError" }, "This conversation is no longer available."],
+  ])("shows the text of the reason the server refused the upload for: %o", async (failure, title) => {
+    vi.mocked(requestChatMediaUpload).mockResolvedValue({
+      success: false,
+      errorType: "InvalidInputError",
+      message: "raw server wording",
+      code: null,
+      isAuthorizationError: false,
+      retryAfterSeconds: null,
+      ...failure,
+    });
+    await sendPhoto();
 
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
   });

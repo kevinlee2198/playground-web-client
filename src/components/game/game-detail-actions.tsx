@@ -128,7 +128,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                     variant="outline"
                     size="icon"
                     disabled={isPending}
-                    aria-label={t("game.actions.moreOptions")}
+                    aria-label={t("common.actions.moreOptions")}
                     className="ml-auto min-h-11 min-w-11"
                   />
                 }
@@ -163,7 +163,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                 {viewerCan.manageEditors && (
                   <DropdownMenuItem onClick={() => setShowEditorsDialog(true)}>
                     <Users className="h-4 w-4" />
-                    {t("game.manageEditors")}
+                    {t("game.editors.title")}
                   </DropdownMenuItem>
                 )}
                 {viewerCan.delete && (

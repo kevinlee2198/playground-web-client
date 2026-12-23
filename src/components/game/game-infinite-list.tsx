@@ -36,7 +36,7 @@ export function GameInfiniteList({
       >
         <LoadingStatus
           loading={isPending}
-          label={t("game.loadingMore")}
+          label={t("common.pending.loading")}
           size="lg"
         />
         {hasError && (

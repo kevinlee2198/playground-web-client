@@ -26,6 +26,7 @@ export function EditableBiography({
   initialBiography,
 }: EditableBiographyProps) {
   const t = useTranslations("profile");
+  const tCommon = useTranslations("common");
   const [isEditing, setIsEditing] = useState(false);
   const [biography, setBiography] = useState<string | null>(initialBiography);
   const [inputValue, setInputValue] = useState(initialBiography ?? "");
@@ -116,10 +117,10 @@ export function EditableBiography({
             {isPending ? (
               <>
                 <Spinner data-icon="inline-start" />
-                {t("biography.saving")}
+                {tCommon("pending.saving")}
               </>
             ) : (
-              t("biography.save")
+              tCommon("actions.save")
             )}
           </Button>
           <Button
@@ -128,7 +129,7 @@ export function EditableBiography({
             onClick={handleCancel}
             disabled={isPending}
           >
-            {t("cancel")}
+            {tCommon("actions.cancel")}
           </Button>
         </div>
         <span aria-live="polite" className="sr-only">

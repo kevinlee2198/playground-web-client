@@ -481,7 +481,7 @@ describe("ChatLayout conversation", () => {
     });
     const thread = await openRoom("r-alpha");
 
-    fireEvent.change(screen.getByPlaceholderText("Type a message..."), {
+    fireEvent.change(screen.getByPlaceholderText("Type a message…"), {
       target: { value: "my reply" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -502,7 +502,7 @@ describe("ChatLayout conversation", () => {
 
     fireEvent.click(roomButton("Alpha"));
     await screen.findByText("alpha hello", { selector: "li" });
-    fireEvent.change(screen.getByPlaceholderText("Type a message..."), {
+    fireEvent.change(screen.getByPlaceholderText("Type a message…"), {
       target: { value: "hi alpha" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -767,7 +767,7 @@ describe("ChatLayout member panel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Finish creating" }));
 
-    expect(screen.getByText("Loading conversation…")).toBeInTheDocument();
+    expect(screen.getByText("Loading…")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Member panel" })).not.toBeInTheDocument();
 
     await act(async () => echoAnswer.resolve(detailRoom("r-echo", "echo")));

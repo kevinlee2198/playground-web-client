@@ -25,6 +25,7 @@ export function InvitationActionCard({
   isTeamBased,
 }: InvitationActionCardProps) {
   const t = useTranslations("game.invitations");
+  const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
 
   if (isParticipant) return null;
@@ -74,7 +75,7 @@ export function InvitationActionCard({
             disabled={isPending}
             className="min-h-11 flex-1 sm:flex-none"
           >
-            {isPending ? t("accepting") : t("accept")}
+            {isPending ? tCommon("pending.accepting") : tCommon("actions.accept")}
           </Button>
           <Button
             variant="outline"
@@ -83,7 +84,7 @@ export function InvitationActionCard({
             disabled={isPending}
             className="min-h-11 flex-1 sm:flex-none"
           >
-            {isPending ? t("declining") : t("decline")}
+            {isPending ? tCommon("pending.declining") : tCommon("actions.decline")}
           </Button>
         </div>
       </div>

@@ -26,6 +26,7 @@ export function DeleteMessageDialog({
   isDeleting,
 }: DeleteMessageDialogProps) {
   const t = useTranslations("chat.deleteConfirm");
+  const tCommon = useTranslations("common");
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -36,14 +37,14 @@ export function DeleteMessageDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>
-            {t("cancel")}
+            {tCommon("actions.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={onConfirm}
             disabled={isDeleting}
           >
-            {t("confirm")}
+            {tCommon("actions.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

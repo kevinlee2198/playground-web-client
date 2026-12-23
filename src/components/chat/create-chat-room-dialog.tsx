@@ -40,6 +40,7 @@ export function CreateChatRoomDialog({
   currentUserId,
 }: CreateChatRoomDialogProps) {
   const t = useTranslations("chat");
+  const tCommon = useTranslations("common");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [groupName, setGroupName] = useState("");
   const [isPending, startTransition] = useTransition();
@@ -142,7 +143,7 @@ export function CreateChatRoomDialog({
             onClick={() => handleOpenChange(false)}
             disabled={isPending}
           >
-            {t("message.cancel")}
+            {tCommon("actions.cancel")}
           </Button>
           <Button
             onClick={handleCreate}

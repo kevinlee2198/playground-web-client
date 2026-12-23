@@ -249,7 +249,7 @@ export function TeamCard({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>
-              {t("actions.cancel")}
+              {t("common.actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
@@ -259,7 +259,7 @@ export function TeamCard({
               disabled={isPending}
             >
               {isPending
-                ? t("game.actions.saving")
+                ? t("common.pending.leaving")
                 : t("game.participants.leaveTeam")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -283,7 +283,7 @@ export function TeamCard({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>
-              {t("actions.cancel")}
+              {t("common.actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleRemoveTeam}
@@ -291,7 +291,7 @@ export function TeamCard({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isPending
-                ? t("game.actions.deleting")
+                ? t("common.pending.removing")
                 : t("game.participants.removeTeam")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -319,7 +319,7 @@ export function TeamCard({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>
-              {t("actions.cancel")}
+              {t("common.actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
@@ -331,8 +331,8 @@ export function TeamCard({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isPending
-                ? t("game.actions.deleting")
-                : t("game.participants.removeParticipant")}
+                ? t("common.pending.removing")
+                : t("common.actions.remove")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -390,10 +390,10 @@ function RosterRow({
       {isCurrentUser && (
         <Badge
           variant="secondary"
-          aria-label={t("game.participants.currentUser")}
+          aria-label={t("common.labels.you")}
           className="shrink-0"
         >
-          {t("game.participants.currentUser")}
+          {t("common.labels.you")}
         </Badge>
       )}
 

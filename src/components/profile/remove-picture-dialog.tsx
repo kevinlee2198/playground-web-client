@@ -27,6 +27,7 @@ export function RemovePictureDialog({
   isRemoving,
 }: RemovePictureDialogProps) {
   const t = useTranslations("profile.picture.removeConfirm");
+  const tCommon = useTranslations("common");
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -37,11 +38,11 @@ export function RemovePictureDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isRemoving}>
-            {t("cancel")}
+            {tCommon("actions.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isRemoving}>
             {isRemoving && <Spinner data-icon="inline-start" />}
-            {t("confirm")}
+            {tCommon("actions.remove")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

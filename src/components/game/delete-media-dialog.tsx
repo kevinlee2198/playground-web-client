@@ -27,6 +27,7 @@ export function DeleteMediaDialog({
   isDeleting,
 }: DeleteMediaDialogProps) {
   const t = useTranslations("game.media.delete");
+  const tCommon = useTranslations("common");
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -37,11 +38,11 @@ export function DeleteMediaDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>
-            {t("cancel")}
+            {tCommon("actions.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isDeleting}>
             {isDeleting && <Spinner data-icon="inline-start" />}
-            {t("confirm")}
+            {tCommon("actions.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

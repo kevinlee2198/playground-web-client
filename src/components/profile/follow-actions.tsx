@@ -59,6 +59,7 @@ export function FollowActions({
 }: FollowActionsProps) {
   const tProfile = useTranslations("profile");
   const tBlock = useTranslations("profile.block");
+  const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
@@ -161,7 +162,7 @@ export function FollowActions({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={tProfile("moreOptions")}
+              aria-label={tCommon("actions.moreOptions")}
             />
           }
         >
@@ -187,7 +188,7 @@ export function FollowActions({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>
-              {tProfile("cancel")}
+              {tCommon("actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction onClick={handleBlock} disabled={isPending}>
               {tBlock("blockUser")}

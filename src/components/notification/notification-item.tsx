@@ -142,6 +142,7 @@ export function NotificationItem({
   const tNotif = useTranslations("notificationTemplates");
   const tSports = useTranslations("sports");
   const tFollow = useTranslations("profile.follow");
+  const tCommon = useTranslations("common");
   const formatter = useFormatter();
   const now = useNow();
   const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,10 +250,10 @@ export function NotificationItem({
           size="sm"
           variant="outline"
           disabled={isActionPending}
-          aria-label={`${tFollow("decline")} ${content.requesterName}`}
+          aria-label={`${tCommon("actions.decline")} ${content.requesterName}`}
           onClick={(e) => stopAndHandle(e, "declined")}
         >
-          {tFollow("decline")}
+          {tCommon("actions.decline")}
         </Button>
       </div>
     );

@@ -60,6 +60,8 @@ export function ManageEditorsDialog({
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
   const tParticipants = useTranslations("game.participants");
+  const tCommon = useTranslations("common");
+  const tSearch = useTranslations("search");
   const titleId = useId();
   const [members, setMembers] = useState<Edge<GameMemberFragment>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -176,7 +178,7 @@ export function ManageEditorsDialog({
     startTransition(async () => {
       const result = await transferGameOwnership(gameId, userId);
       if (result.success) {
-        toast.add({ title: t("success.transferred"), type: "success" });
+        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
         setTransferTarget(null);
         setIsLoading(true);
         await loadMembers(openingRef.current);
@@ -206,7 +208,7 @@ export function ManageEditorsDialog({
           <div>
             <LoadingStatus
               loading={isLoading}
-              label={t("loading")}
+              label={tCommon("pending.loading")}
               size="lg"
               className="py-8"
             />
@@ -223,7 +225,10 @@ export function ManageEditorsDialog({
                       const member = edge.node;
                       const isOwner = member.role === GameRole.OWNER;
                       const user = member.user;
-                      const roleLabel = t(`role.${member.role}`);
+                      const roleLabel =
+                        member.role === GameRole.OWNER
+                          ? tCommon("labels.owner")
+                          : t(`role.${member.role}`);
 
                       return (
                         <div
@@ -261,7 +266,7 @@ export function ManageEditorsDialog({
                                 onClick={() => setTransferTarget(member)}
                                 disabled={isPending}
                               >
-                                {t("transferOwnership")}
+                                {tCommon("actions.transferOwnership")}
                               </Button>
                               <Button
                                 variant="ghost"
@@ -294,13 +299,13 @@ export function ManageEditorsDialog({
                   </div>
                   <div>
                     <Input
-                      placeholder={t("searchPlaceholder")}
+                      placeholder={tSearch("placeholder")}
                       value={searchQuery}
                       onChange={(e) => handleSearchChange(e.target.value)}
                     />
                     <LoadingStatus
                       loading={isSearching}
-                      label={t("searching")}
+                      label={tCommon("pending.searching")}
                       className="mt-2 py-2"
                     />
                   </div>
@@ -346,7 +351,7 @@ export function ManageEditorsDialog({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("removeConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("removeEditor")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("removeConfirmDescription", {
                 name:
@@ -358,7 +363,7 @@ export function ManageEditorsDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>
-              {t("cancel")}
+              {tCommon("actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmRemove}
@@ -376,7 +381,7 @@ export function ManageEditorsDialog({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("transferConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("transferConfirmDescription", {
                 name:
@@ -388,13 +393,13 @@ export function ManageEditorsDialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>
-              {t("cancel")}
+              {tCommon("actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmTransfer}
               disabled={isPending}
             >
-              {t("transferOwnership")}
+              {tCommon("actions.transferOwnership")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

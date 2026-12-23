@@ -5,13 +5,13 @@ vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
       "game.actions.start": "Start Game",
-      "game.actions.starting": "Starting...",
+      "game.actions.starting": "Starting…",
       "game.actions.end": "End Game",
-      "game.actions.ending": "Ending...",
+      "game.actions.ending": "Ending…",
       "game.actions.edit": "Edit",
       "game.actions.delete": "Delete",
-      "game.actions.moreOptions": "More options",
-      "game.manageEditors": "Manage Editors",
+      "common.actions.moreOptions": "More options",
+      "game.editors.title": "Manage Editors",
       "game.actions.finalizeResults": "Finalize Results",
       "game.actions.unfinalizeResults": "Unfinalize Results",
       "game.invitations.inviteUsers": "Invite Users",

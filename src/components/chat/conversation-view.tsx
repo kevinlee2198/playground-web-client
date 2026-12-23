@@ -23,7 +23,7 @@ import type {
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
-import { uploadFailureReason } from "@/lib/upload-errors";
+import { uploadFailureReason, type UploadFailureReason } from "@/lib/upload-errors";
 import { getMaxSizeLabel } from "@/lib/upload-validation";
 import { useTranslations } from "next-intl";
 import {
@@ -40,6 +40,15 @@ import { DmDisabledBanner } from "./dm-disabled-banner";
 import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
+
+const UPLOAD_ERROR_KEYS = {
+  invalidType: "common.errors.invalidFileType",
+  fileTooLarge: "common.errors.fileTooLarge",
+  uploadRateLimited: "common.errors.uploadRateLimited",
+  notPermitted: "chat.media.errors.notPermitted",
+  targetUnavailable: "chat.media.errors.targetUnavailable",
+  targetNotFound: "chat.media.errors.targetNotFound",
+} as const satisfies Record<UploadFailureReason, string>;
 
 interface ConversationViewProps {
   roomId: string;
@@ -114,6 +123,7 @@ export function ConversationView({
   reconnectCounter,
 }: ConversationViewProps) {
   const t = useTranslations("chat");
+  const tRoot = useTranslations();
 
   const [room, setRoom] = useState<ChatRoomDetailNode | null>(null);
   const [messages, setMessages] = useState<Edge<ChatMessageNode>[]>([]);
@@ -342,7 +352,7 @@ export function ConversationView({
       const reason = uploadFailureReason(uploadResult);
       toast.add({
         title: reason
-          ? t(`media.errors.${reason}`, {
+          ? tRoot(UPLOAD_ERROR_KEYS[reason], {
               limit: getMaxSizeLabel(file.type),
               seconds: String(uploadResult.retryAfterSeconds ?? 60),
             })
@@ -489,7 +499,7 @@ export function ConversationView({
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <TypographyMuted>{t("loading.conversation")}</TypographyMuted>
+        <TypographyMuted>{tRoot("common.pending.loading")}</TypographyMuted>
       </div>
     );
   }

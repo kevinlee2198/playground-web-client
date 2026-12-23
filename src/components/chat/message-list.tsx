@@ -66,6 +66,7 @@ function flashHighlight(messageId: string) {
 export function MessageList(props: MessageListProps) {
   const { isLoadingOlder } = props;
   const t = useTranslations("chat");
+  const tCommon = useTranslations("common");
   const prefersReducedMotion = usePrefersReducedMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -96,7 +97,7 @@ export function MessageList(props: MessageListProps) {
         >
           {isLoadingOlder && (
             <TypographyMuted className="rounded-full bg-background/90 px-3 py-1 shadow-sm">
-              {t("loading.messages")}
+              {tCommon("pending.loading")}
             </TypographyMuted>
           )}
         </div>

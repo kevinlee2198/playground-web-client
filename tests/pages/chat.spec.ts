@@ -166,7 +166,7 @@ async function scrollUpWithTheWheel(viewport: Locator, pixels: number) {
 }
 
 async function typeAndSend(page: Page, text: string) {
-  await page.getByPlaceholder("Type a message...").fill(text);
+  await page.getByPlaceholder("Type a message…").fill(text);
   await page.getByRole("button", { name: "Send" }).click();
 }
 
@@ -358,7 +358,7 @@ test.describe("Chat Page", () => {
     await expect(daySeparators.nth(0).locator("button, a")).toHaveCount(0);
 
     await authenticatedPage
-      .getByPlaceholder("Type a message...")
+      .getByPlaceholder("Type a message…")
       .fill("Sending after the separators");
     await authenticatedPage.getByRole("button", { name: "Send" }).click();
     await expect(
@@ -392,7 +392,7 @@ test.describe("Chat Page", () => {
 
     await authenticatedPage.goto("/en/chat?room=room-media-caption");
 
-    await expect(authenticatedPage.getByPlaceholder("Type a message...")).toBeVisible();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeVisible();
 
     await authenticatedPage.locator('input[type="file"]').setInputFiles({
       name: "photo.png",
@@ -442,7 +442,7 @@ test.describe("Chat Page", () => {
     );
 
     await authenticatedPage.goto("/en/chat?room=room-media-rejected");
-    await expect(authenticatedPage.getByPlaceholder("Type a message...")).toBeVisible();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeVisible();
 
     await authenticatedPage.locator('input[type="file"]').setInputFiles({
       name: "photo.png",
@@ -775,7 +775,7 @@ test.describe("Chat Page", () => {
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await typeAndSend(authenticatedPage, "A slow send");
-    await expect(authenticatedPage.getByPlaceholder("Type a message...")).toBeDisabled();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeDisabled();
     await waitForAnimationFrames(viewport, 2);
     await scrollUpWithTheWheel(viewport, 1000);
     const readerPosition = await distanceFromTop(viewport);
@@ -962,7 +962,7 @@ test.describe("Chat Page", () => {
     const chatEvents = await serveChatEvents(authenticatedPage);
 
     await authenticatedPage.goto("/en/chat?room=room-removed");
-    await expect(authenticatedPage.getByPlaceholder("Type a message...")).toBeVisible();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeVisible();
     await expect(
       authenticatedPage.getByRole("heading", { level: 3, name: "Sunday Group" }),
     ).toBeVisible();
@@ -1004,7 +1004,7 @@ test.describe("Chat Page", () => {
       }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByPlaceholder("Type a message..."),
+      authenticatedPage.getByPlaceholder("Type a message…"),
     ).toHaveCount(0);
   });
 
@@ -1041,7 +1041,7 @@ test.describe("Chat Page", () => {
       }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByPlaceholder("Type a message..."),
+      authenticatedPage.getByPlaceholder("Type a message…"),
     ).toHaveCount(0);
   });
 

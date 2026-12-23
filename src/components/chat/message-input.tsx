@@ -39,7 +39,7 @@ export function MessageInput({
   disabled,
 }: MessageInputProps) {
   const t = useTranslations("chat.message");
-  const tMedia = useTranslations("chat.media");
+  const tCommon = useTranslations("common");
 
   const [content, setContent] = useState("");
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
@@ -109,8 +109,8 @@ export function MessageInput({
       if (!validation.valid) {
         setAttachmentError(
           validation.error === "invalidType"
-            ? tMedia("errors.invalidType")
-            : tMedia("errors.fileTooLarge", {
+            ? tCommon("errors.invalidFileType")
+            : tCommon("errors.fileTooLarge", {
                 limit: getMaxSizeLabel(file.type),
               }),
         );
@@ -128,7 +128,7 @@ export function MessageInput({
         isImageMimeType(file.type) ? URL.createObjectURL(file) : null,
       );
     },
-    [isSending, attachmentPreviewUrl, tMedia],
+    [isSending, attachmentPreviewUrl, tCommon],
   );
 
   const handleRemoveAttachment = useCallback(() => {

@@ -25,6 +25,7 @@ vi.mock("@/components/ui/scroll-area", () => ({
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
 import { MemberListPanel } from "@/components/chat/member-list-panel";
+import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
 const allTrue: ChatRoomViewerCan = {
   sendMessage: true,
@@ -78,9 +79,9 @@ function renderPanel(
   return onRoomRefresh;
 }
 
-describe("MemberListPanel viewerCan gating", () => {
-  afterEach(cleanup);
+afterEach(cleanup);
 
+describe("MemberListPanel viewerCan gating", () => {
   it("names each member's role", () => {
     renderPanel(allFalse, ChatRoomRole.OWNER);
     expect(screen.getByText("Owner")).toBeInTheDocument();
@@ -119,6 +120,11 @@ describe("MemberListPanel viewerCan gating", () => {
     expect(screen.queryByText("Remove")).toBeNull();
   });
 
+  it("offers to remove each other member", () => {
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
+  });
+
   it("refreshes the room after transferring ownership", async () => {
     mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
     const onRoomRefresh = renderPanel(allTrue, ChatRoomRole.OWNER);
@@ -151,4 +157,21 @@ describe("MemberListPanel viewerCan gating", () => {
       ),
     );
   });
+});
+
+it("RemoveMemberDialog confirms with the same word as the button that opened it", () => {
+  const onConfirm = vi.fn();
+  renderWithMessages(
+    <RemoveMemberDialog
+      open
+      onOpenChange={vi.fn()}
+      memberName="Ada"
+      onConfirm={onConfirm}
+      isRemoving={false}
+    />,
+  );
+
+  expect(screen.getByRole("alertdialog", { name: "Remove from Chat" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  expect(onConfirm).toHaveBeenCalledTimes(1);
 });

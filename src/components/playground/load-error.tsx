@@ -33,7 +33,7 @@ export function LoadError({ headingId, onRetry }: LoadErrorProps) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-8">
       <div role="alert" className="min-h-5">
-        {isRetrying ? null : <TypographyMuted>{t("loadError")}</TypographyMuted>}
+        {isRetrying ? null : <TypographyMuted>{t("errors.loadError")}</TypographyMuted>}
       </div>
       <Button
         ref={retryRef}
@@ -45,7 +45,7 @@ export function LoadError({ headingId, onRetry }: LoadErrorProps) {
         aria-busy={isRetrying}
       >
         {isRetrying ? <Spinner data-icon="inline-start" /> : null}
-        {t("retry")}
+        {t("actions.retry")}
       </Button>
     </div>
   );

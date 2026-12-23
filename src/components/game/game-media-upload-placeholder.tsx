@@ -25,6 +25,7 @@ export function GameMediaUploadPlaceholder({
   onDismiss,
 }: GameMediaUploadPlaceholderProps) {
   const t = useTranslations("game.media");
+  const tCommon = useTranslations("common");
 
   return (
     <Attachment
@@ -39,7 +40,7 @@ export function GameMediaUploadPlaceholder({
       <AttachmentContent className="w-full text-center">
         <AttachmentTitle>{filename}</AttachmentTitle>
         <AttachmentDescription>
-          {status === "error" ? t("uploadFailed") : t("uploading")}
+          {status === "error" ? t("uploadFailed") : tCommon("pending.uploading")}
         </AttachmentDescription>
       </AttachmentContent>
       {onDismiss && (

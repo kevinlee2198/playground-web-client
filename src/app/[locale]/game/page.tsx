@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
-  return { title: t("game.createTitle") };
+  return { title: t("game.actions.create") };
 }
 
 export default async function CreateGamePage() {
@@ -25,7 +25,7 @@ export default async function CreateGamePage() {
       <div className="mb-6">
         <BackButton label={t("game.detail.backToGames")} />
       </div>
-      <TypographyH1 className="mb-8">{t("game.createTitle")}</TypographyH1>
+      <TypographyH1 className="mb-8">{t("game.actions.create")}</TypographyH1>
       <CreateGameForm />
     </main>
   );

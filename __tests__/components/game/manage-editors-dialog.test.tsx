@@ -63,7 +63,7 @@ async function openDialog() {
 }
 
 function search(text: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search users..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search users…"), {
     target: { value: text },
   });
 }
@@ -111,7 +111,7 @@ describe("ManageEditorsDialog", () => {
     renderWithMessages(dialog(true));
 
     const dialogElement = await screen.findByRole("dialog");
-    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading editors…");
+    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading…");
   });
 
   it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
@@ -146,7 +146,7 @@ describe("ManageEditorsDialog", () => {
       )!,
     );
 
-    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading editors…"));
+    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading…"));
     expect(screen.getAllByRole("status")).toContain(loadStatus);
 
     await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
@@ -179,7 +179,7 @@ describe("ManageEditorsDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add Editor" }));
 
     await waitFor(() =>
-      expect(screen.getByPlaceholderText("Search users...")).toHaveValue(""),
+      expect(screen.getByPlaceholderText("Search users…")).toHaveValue(""),
     );
     expect(mockAddEditor).toHaveBeenCalledWith("7", sam.id);
     expect(screen.getByText("Sam Searched")).toBeInTheDocument();
@@ -193,14 +193,14 @@ describe("ManageEditorsDialog", () => {
 
     rerender(dialog(false));
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument(),
+      expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument(),
     );
     mockLoadMembers.mockResolvedValue({ members: [member("gm-1", owner, "OWNER")] });
     rerender(dialog(true));
 
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search users...")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Search users…")).toHaveValue("");
     expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
     expect(mockLoadMembers).toHaveBeenCalledTimes(2);
   });
@@ -236,7 +236,7 @@ describe("ManageEditorsDialog", () => {
 
     rerender(dialog(false));
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument(),
+      expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument(),
     );
     await act(async () => late.resolve({ success: true, edges: [{ node: sam }] }));
     rerender(dialog(true));
@@ -261,7 +261,7 @@ describe("ManageEditorsDialog", () => {
 
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
 
     await act(async () => second.resolve({ members: [member("gm-1", owner, "OWNER")] }));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe("ManageEditorsDialog", () => {
 
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
 
     await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
@@ -304,7 +304,7 @@ describe("ManageEditorsDialog", () => {
 
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
     await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
   });
@@ -325,7 +325,7 @@ describe("ManageEditorsDialog", () => {
 
       expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
       expect(screen.queryByText("No editors yet")).not.toBeInTheDocument();
-      expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
     });
 
     it("loads the list on a retry, and moves the focus to the title", async () => {

@@ -6,14 +6,14 @@ import { Bell, Gamepad2, Lock, Monitor } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 const navItems = [
-  { key: "display", icon: Monitor, href: "/settings/display" },
-  { key: "games", icon: Gamepad2, href: "/settings/games" },
-  { key: "notifications", icon: Bell, href: "/settings/notifications" },
-  { key: "privacy", icon: Lock, href: "/settings/privacy" },
+  { key: "display.title", icon: Monitor, href: "/settings/display" },
+  { key: "games.title", icon: Gamepad2, href: "/settings/games" },
+  { key: "notifications.title", icon: Bell, href: "/settings/notifications" },
+  { key: "privacy.title", icon: Lock, href: "/settings/privacy" },
 ] as const;
 
 export function SettingsSidebarNav() {
-  const t = useTranslations("settings.nav");
+  const t = useTranslations("settings");
   const pathname = usePathname();
 
   return (

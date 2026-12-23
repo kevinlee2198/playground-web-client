@@ -29,20 +29,20 @@ export function RemoveMemberDialog({
   isRemoving,
 }: RemoveMemberDialogProps) {
   const t = useTranslations("chat.members");
-  const tMessage = useTranslations("chat.message");
+  const tCommon = useTranslations("common");
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("remove")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("removeConfirmTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
             {t("removeConfirm", { name: memberName })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isRemoving}>
-            {tMessage("cancel")}
+            {tCommon("actions.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
@@ -50,7 +50,7 @@ export function RemoveMemberDialog({
             variant="destructive"
           >
             {isRemoving && <Spinner data-icon="inline-start" />}
-            {t("remove")}
+            {tCommon("actions.remove")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -19,11 +19,11 @@ export function SportFilterPills({
   onSelect,
   disabled = false,
 }: SportFilterPillsProps) {
-  const t = useTranslations("game.discover");
   const tSports = useTranslations("sports");
+  const t = useTranslations("game.filters");
 
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={t("allSports")}>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("sportType")}>
       <button
         type="button"
         disabled={disabled}

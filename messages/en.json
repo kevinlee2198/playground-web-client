@@ -1,9 +1,46 @@
 {
   "common": {
     "title": "Playground",
-    "yes": "Yes",
-    "loadError": "Something went wrong",
-    "retry": "Try again",
+    "actions": {
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "delete": "Delete",
+      "remove": "Remove",
+      "accept": "Accept",
+      "decline": "Decline",
+      "done": "Done",
+      "retry": "Try again",
+      "loadMore": "Load More",
+      "moreOptions": "More options",
+      "transferOwnership": "Transfer Ownership"
+    },
+    "pending": {
+      "loading": "Loading…",
+      "saving": "Saving…",
+      "deleting": "Deleting…",
+      "removing": "Removing…",
+      "leaving": "Leaving…",
+      "uploading": "Uploading…",
+      "searching": "Searching…",
+      "sending": "Sending…",
+      "accepting": "Accepting…",
+      "declining": "Declining…"
+    },
+    "labels": {
+      "owner": "Owner",
+      "you": "You",
+      "yes": "Yes"
+    },
+    "success": {
+      "ownershipTransferred": "Ownership transferred successfully"
+    },
+    "errors": {
+      "loadError": "Something went wrong",
+      "fileTooLarge": "File must be less than {limit}",
+      "invalidFileType": "Please select an image or video file",
+      "uploadRateLimited": "Too many uploads. Try again in {seconds}s."
+    },
     "live": {
       "reconnecting": "Not live. Reconnecting\u2026",
       "stopped": "Live updates have stopped",
@@ -53,21 +90,16 @@
     "BEACH": "Beach"
   },
   "profile": {
-    "cancel": "Cancel",
     "viewProfile": "View Profile",
     "settings": "Settings",
     "editProfile": "Edit Profile",
     "displayName": {
       "editLabel": "Edit display name",
-      "save": "Save",
-      "saving": "Saving...",
       "saved": "Display name updated"
     },
     "biography": {
       "editLabel": "Edit biography",
-      "placeholder": "Add a bio...",
-      "save": "Save",
-      "saving": "Saving...",
+      "placeholder": "Add a bio…",
       "saved": "Biography updated",
       "wordCount": "{count} / {max} words"
     },
@@ -77,7 +109,6 @@
       "title": "Game History",
       "emptyTitle": "No games yet.",
       "emptyDescription": "Your story starts with the first whistle.",
-      "createGame": "Create a game",
       "viewAll": "View all games",
       "hiddenTitle": "Game history is hidden",
       "hiddenDescription": "{name} doesn't show their games on their profile.",
@@ -93,7 +124,6 @@
       "error": "Something went wrong. Please try again.",
       "unfollowedUndo": "Unfollowed {name}. You can no longer message each other.",
       "undo": "Undo",
-      "removeFollower": "Remove",
       "removeFollowerSuccess": "Removed from your followers",
       "removeFollowerError": "Failed to remove follower",
       "noFollowersYet": "No followers yet",
@@ -101,21 +131,18 @@
       "nowFollowing": "Now following {name}",
       "unfollowedName": "Unfollowed {name}",
       "moreOptionsFor": "More options for {name}",
-      "loading": "Loading…",
       "loadMoreError": "Couldn't load more",
       "requested": "Requested",
       "cancelRequest": "Cancel follow request for {name}",
       "requestSent": "Follow request sent to {name}",
       "requestCancelled": "Follow request cancelled",
       "approve": "Approve",
-      "decline": "Decline",
       "approved": "Approved",
       "declined": "Declined",
       "requestNotAvailable": "Request no longer available",
       "approveError": "Failed to approve request",
       "declineError": "Failed to decline request"
     },
-    "moreOptions": "More options",
     "messageDisabled": {
       "needsToFollowYou": "This person needs to follow you before you can message them",
       "followEachOther": "Follow each other to send messages"
@@ -125,15 +152,11 @@
       "remove": "Remove photo",
       "removeConfirm": {
         "title": "Remove Profile Picture",
-        "description": "Are you sure you want to remove your profile picture?",
-        "confirm": "Remove",
-        "cancel": "Cancel"
+        "description": "Are you sure you want to remove your profile picture?"
       },
-      "uploading": "Uploading\u2026",
       "preview": {
         "title": "Upload Profile Picture",
-        "confirm": "Upload",
-        "cancel": "Cancel"
+        "confirm": "Upload"
       },
       "success": "Profile picture updated",
       "removed": "Profile picture removed",
@@ -142,8 +165,7 @@
         "saveFailed": "Failed to save profile picture",
         "removeFailed": "Failed to remove profile picture",
         "fileTooLarge": "Image must be less than 5 MB",
-        "invalidType": "Please select a JPEG, PNG, or WebP image",
-        "uploadRateLimited": "Too many uploads. Try again in {seconds}s."
+        "invalidType": "Please select a JPEG, PNG, or WebP image"
       },
       "rejection": {
         "NOT_UPLOADED": "The photo didn't finish uploading. Try again.",
@@ -170,23 +192,16 @@
       "description": "This account's full profile is only visible to followers"
     }
   },
-  "actions": {
-    "save": "Save",
-    "cancel": "Cancel"
-  },
   "location": {
     "searchPlaceholder": "Search for an address\u2026",
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
-    "clear": "Clear location",
-    "loading": "Searching\u2026"
+    "clear": "Clear location"
   },
   "game": {
-    "title": "Games",
     "winner": "Winner",
     "myGames": "My Games",
     "allGames": "All Games",
-    "createTitle": "Create Game",
     "detailTitle": "Game Details",
     "noGames": "No games match your filters.",
     "noGamesDescription": "Try adjusting your filters or create a new game.",
@@ -232,29 +247,19 @@
       "CANCELLED": "Game cancelled",
       "FORFEITED": "Game forfeited"
     },
-    "manageEditors": "Manage Editors",
     "editors": {
       "title": "Manage Editors",
       "addEditor": "Add Editor",
       "removeEditor": "Remove Editor",
-      "transferOwnership": "Transfer Ownership",
-      "transferConfirmTitle": "Transfer Ownership",
       "transferConfirmDescription": "Are you sure you want to transfer ownership to {name}? You will become an editor.",
-      "searchPlaceholder": "Search users...",
       "noEditors": "No editors yet",
-      "loading": "Loading editors…",
-      "searching": "Searching…",
-      "removeConfirmTitle": "Remove Editor",
       "removeConfirmDescription": "Are you sure you want to remove {name} as an editor?",
-      "cancel": "Cancel",
       "role": {
-        "OWNER": "Owner",
         "EDITOR": "Editor"
       },
       "success": {
         "added": "Editor added successfully",
-        "removed": "Editor removed successfully",
-        "transferred": "Ownership transferred successfully"
+        "removed": "Editor removed successfully"
       },
       "errors": {
         "addFailed": "Failed to add editor",
@@ -268,21 +273,16 @@
       "delete": "Delete Game",
       "start": "Start Game",
       "end": "End Game",
-      "starting": "Starting...",
-      "ending": "Ending...",
-      "saving": "Saving...",
-      "deleting": "Deleting...",
-      "moreOptions": "More options",
+      "starting": "Starting…",
+      "ending": "Ending…",
       "finalizeResults": "Finalize Results",
       "unfinalizeResults": "Unfinalize Results",
-      "finalizing": "Finalizing...",
-      "unfinalizing": "Unfinalizing..."
+      "finalizing": "Finalizing…",
+      "unfinalizing": "Unfinalizing…",
+      "createPrompt": "Create a game"
     },
     "deleteConfirmation": {
-      "title": "Delete Game",
-      "description": "Are you sure you want to delete this game? This action cannot be undone.",
-      "confirm": "Delete",
-      "cancel": "Cancel"
+      "description": "Are you sure you want to delete this game? This action cannot be undone."
     },
     "discard": {
       "title": "Discard this game?",
@@ -299,13 +299,11 @@
       "leaveTeam": "Leave Team",
       "joinGame": "Join Game",
       "leaveGame": "Leave Game",
-      "removeParticipant": "Remove",
       "teamName": "Team Name",
       "teamDescription": "Team Description",
       "leaveTeamStatsWarning": "If you have recorded stats in this game, they will move with you to your new team. Are you sure you want to leave?",
       "teamOptions": "Team options",
       "noMembersYet": "This team is waiting for members",
-      "currentUser": "You",
       "formerPlayer": "Former player",
       "hiddenPlayer": "Hidden player",
       "removeMember": "Remove member",
@@ -320,7 +318,6 @@
       "players": "Players",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "player": "Player",
-      "you": "You",
       "grid": {
         "sortBy": "Sort by {stat}",
         "cell": "{player}, {stat}, {value}",
@@ -691,8 +688,6 @@
     },
     "media": {
       "title": "Photos & Videos",
-      "loadMore": "Load More",
-      "uploading": "Uploading\u2026",
       "uploadMedia": "Upload media",
       "dismissUpload": "Dismiss {filename}",
       "uploadFailed": "Upload failed",
@@ -722,8 +717,6 @@
       "delete": {
         "title": "Delete Media",
         "description": "Are you sure you want to delete this media? This action cannot be undone.",
-        "confirm": "Delete",
-        "cancel": "Cancel",
         "noPermission": "You don't have permission to delete this media."
       },
       "success": "Media uploaded",
@@ -734,10 +727,9 @@
         "urlPlaceholder": "Paste a YouTube, Hudl, or any URL",
         "invalidUrl": "Please enter a valid URL",
         "resolve": "Preview",
-        "resolving": "Resolving link...",
+        "resolving": "Resolving link…",
         "confirm": "Add",
-        "adding": "Adding...",
-        "cancel": "Cancel",
+        "adding": "Adding…",
         "previewTitle": "Preview",
         "rateLimitCountdown": "Try again in {seconds}s"
       },
@@ -745,8 +737,6 @@
         "uploadFailed": "Failed to upload {filename}",
         "saveFailed": "Failed to save {filename}",
         "deleteFailed": "Failed to delete media",
-        "fileTooLarge": "File must be less than {limit}",
-        "invalidType": "Please select an image or video file",
         "uploadRateLimited": "Too many uploads. Wait a minute, then add the remaining files.",
         "notPermitted": "You can't add media to this game.",
         "targetUnavailable": "Media can't be added to this game right now.",
@@ -810,7 +800,6 @@
         "label": "Distance",
         "miles": "{distance, number} mi"
       },
-      "allSports": "All Sports",
       "statusFilter": "Game status filter",
       "noGamesNearWithSport": "No {sport} games near {location}",
       "noGamesNearYouWithSport": "No {sport} games near you",
@@ -837,8 +826,6 @@
       "edit": "Edit Score",
       "resultsFinalized": "Results Finalized",
       "save": "Save Score",
-      "cancel": "Cancel",
-      "saving": "Saving...",
       "scoreUpdated": "Score updated",
       "scoreUpdateError": "Failed to update score",
       "set": "Set",
@@ -890,11 +877,9 @@
       "endError": "Failed to end game",
       "finalizeError": "Failed to finalize results",
       "unfinalizeError": "Failed to unfinalize results",
-      "participantError": "Failed to update participants",
-      "retry": "Retry"
+      "participantError": "Failed to update participants"
     },
     "endOfList": "You've reached the end",
-    "loadingMore": "Loading more games…",
     "visibility": {
       "label": "Who can see this game?",
       "name": {
@@ -926,14 +911,9 @@
     },
     "invitations": {
       "inviteUsers": "Invite Users",
-      "loading": "Loading invitations…",
-      "searching": "Searching…",
-      "dialogTitle": "Invite Users",
-      "searchPlaceholder": "Search users to invite...",
+      "searchPlaceholder": "Search users to invite…",
       "sendInvitations": "Send Invitations",
-      "sending": "Sending...",
-      "cancelInvitation": "Cancel",
-      "noResults": "No users found",
+      "cancelInvitation": "Cancel invitation",
       "existingTitle": "Sent Invitations",
       "noExisting": "No invitations sent yet",
       "status": {
@@ -942,14 +922,9 @@
       },
       "pendingTitle": "You've been invited!",
       "invitedBy": "Invited by {name}",
-      "accept": "Accept",
-      "decline": "Decline",
-      "accepting": "Accepting...",
-      "declining": "Declining...",
       "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",
       "acceptedGuidanceIndividual": "Invitation accepted \u2014 join the game below to participate",
       "inviteMore": "Invite More",
-      "done": "Done",
       "resultSuccess": "Invited",
       "resultError": "Failed",
       "success": {
@@ -971,7 +946,7 @@
     }
   },
   "search": {
-    "placeholder": "Search users...",
+    "placeholder": "Search users…",
     "submit": "Search",
     "noResults": "No users found",
     "noResultsFor": "No results for \"{query}\".",
@@ -980,19 +955,14 @@
     "clearAll": "Clear all",
     "viewAllResults": "View all results",
     "error": "Failed to search. Please try again.",
-    "loadMore": "Load More",
     "title": "Search",
-    "openSearch": "Open search",
-    "cancel": "Cancel",
-    "retry": "Retry"
+    "openSearch": "Open search"
   },
   "notifications": {
     "title": "Notifications",
     "empty": "All caught up.",
     "markAllRead": "Mark all read",
-    "loadMore": "Load more",
-    "error": "Failed to load notifications",
-    "retry": "Retry"
+    "error": "Failed to load notifications"
   },
   "notificationTemplates": {
     "title": {
@@ -1013,7 +983,6 @@
     },
     "unknown": "You have a new notification"
   },
-
   "chat": {
     "newChat": "New Chat",
     "noConversation": "Select a conversation or start a new one",
@@ -1036,30 +1005,18 @@
       "ariaLabel": "Messages",
       "jumpToLatest": "Jump to Latest"
     },
-    "loading": {
-      "conversation": "Loading conversation…",
-      "messages": "Loading messages…",
-      "rooms": "Loading conversations…",
-      "people": "Loading people…",
-      "search": "Searching…"
-    },
     "message": {
-      "placeholder": "Type a message...",
+      "placeholder": "Type a message…",
       "send": "Send",
-      "edit": "Edit",
-      "delete": "Delete",
       "reply": "Reply",
       "edited": "(edited)",
       "deleted": "This message was deleted",
-      "save": "Save",
-      "cancel": "Cancel",
       "imageAttachment": "[Image]",
       "fileAttachment": "[File]",
       "captionPlaceholder": "Add a caption…",
       "captionTooLong": "Caption is too long. Keep it under {limit} characters.",
       "messageTooLong": "Message is too long. Keep it under {limit} characters.",
-      "removeReply": "Remove reply",
-      "moreActions": "More options"
+      "removeReply": "Remove reply"
     },
     "notices": {
       "originalNotAvailable": "That message isn't loaded yet. Scroll up to find it.",
@@ -1067,43 +1024,32 @@
     },
     "members": {
       "title": "Members",
-      "you": "You",
       "add": "Add Member",
-      "remove": "Remove",
       "removeConfirm": "Are you sure you want to remove {name} from this chat?",
       "role": {
-        "OWNER": "Owner",
         "ADMIN": "Admin",
         "MEMBER": "Member"
       },
       "joined": "Joined {date}",
       "promoteToAdmin": "Promote to Admin",
       "demoteToMember": "Demote to Member",
-      "transferOwnership": "Transfer Ownership",
       "leaveChat": "Leave Chat",
-      "transferConfirmTitle": "Transfer Ownership",
       "transferConfirmDescription": "Are you sure? You will become a regular member.",
-      "leaveConfirmTitle": "Leave Chat",
       "leaveConfirmDescription": "Are you sure you want to leave this chat?",
       "cannotLeaveAsOwner": "Transfer ownership before leaving",
       "promoteSuccess": "{name} promoted to admin",
       "demoteSuccess": "{name} demoted to member",
-      "transferSuccess": "Ownership transferred successfully",
-      "leaveSuccess": "You have left the chat"
+      "leaveSuccess": "You have left the chat",
+      "removeConfirmTitle": "Remove from Chat"
     },
     "deleteConfirm": {
       "title": "Delete Message",
-      "description": "Are you sure you want to delete this message? This action cannot be undone.",
-      "confirm": "Delete",
-      "cancel": "Cancel"
+      "description": "Are you sure you want to delete this message? This action cannot be undone."
     },
     "media": {
       "attachFile": "Attach file",
       "removeAttachment": "Remove attachment",
       "errors": {
-        "fileTooLarge": "File must be less than {limit}",
-        "invalidType": "Please select an image or video file",
-        "uploadRateLimited": "Too many uploads. Try again in {seconds}s.",
         "notPermitted": "You can't send files here.",
         "targetUnavailable": "This conversation is read-only.",
         "targetNotFound": "This conversation is no longer available."
@@ -1149,11 +1095,9 @@
     "youPlayed": "You played",
     "endOfFeed": "You're all caught up!",
     "error": "Failed to load activity feed",
-    "retry": "Try again",
     "empty": {
       "title": "See what people are playing",
       "description": "Follow people to see their games here.",
-      "createGame": "Create a game",
       "findPeople": "Find people"
     }
   },
@@ -1161,15 +1105,7 @@
     "blocked": {
       "description": "Users you have blocked won't be able to see your profile or contact you.",
       "empty": "You haven't blocked anyone",
-      "unblock": "Unblock",
-      "unblockSuccess": "User unblocked",
       "unblockError": "Failed to unblock user"
-    },
-    "nav": {
-      "display": "Display",
-      "games": "Games",
-      "notifications": "Notifications",
-      "privacy": "Privacy"
     },
     "display": {
       "title": "Display",
@@ -1226,8 +1162,7 @@
     "followRequests": {
       "title": "Follow Requests",
       "description": "People who have requested to follow you",
-      "empty": "No pending follow requests",
-      "loadingMore": "Loading more requests…"
+      "empty": "No pending follow requests"
     },
     "autoSaves": "Auto-saves",
     "saveChanges": "Save changes",
@@ -1237,7 +1172,6 @@
   },
   "about": {
     "hero": {
-      "title": "Where Friends Come to Play",
       "subtitle": "Playground is your excuse to ditch the group chat and actually do something together. Pickup games, friendly competition, zero screen time required."
     },
     "features": {

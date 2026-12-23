@@ -124,6 +124,7 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   const t = useTranslations("chat.message");
   const tTime = useTranslations("chat.time");
+  const tCommon = useTranslations("common");
   const locale = useLocale();
   const timeLabels = {
     yesterdayWithTime: (time: string) => tTime("yesterdayWithTime", { time }),
@@ -179,10 +180,10 @@ export function MessageBubble({
             />
             <div className="flex gap-2">
               <Button size="sm" onClick={handleSaveEdit}>
-                {t("save")}
+                {tCommon("actions.save")}
               </Button>
               <Button size="sm" variant="outline" onClick={onCancelEdit}>
-                {t("cancel")}
+                {tCommon("actions.cancel")}
               </Button>
             </div>
           </div>

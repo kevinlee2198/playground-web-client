@@ -21,6 +21,7 @@ interface GameHistoryProps {
 
 export async function GameHistory({ games }: GameHistoryProps) {
   const t = await getTranslations("profile.games");
+  const tActions = await getTranslations("game.actions");
 
   return (
     <section>
@@ -46,7 +47,7 @@ export async function GameHistory({ games }: GameHistoryProps) {
           </EmptyHeader>
           <EmptyContent>
             <Link href="/games" className={buttonVariants()}>
-              {t("createGame")}
+              {tActions("createPrompt")}
             </Link>
           </EmptyContent>
         </Empty>

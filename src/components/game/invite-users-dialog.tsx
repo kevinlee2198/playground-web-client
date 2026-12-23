@@ -56,7 +56,7 @@ export function InviteUsersDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle id={titleId}>{t("dialogTitle")}</DialogTitle>
+          <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>
         </DialogHeader>
         <InviteUsersPanel
           gameId={gameId}
@@ -79,6 +79,8 @@ function InviteUsersPanel({
 }) {
   const t = useTranslations("game.invitations");
   const tParticipants = useTranslations("game.participants");
+  const tCommon = useTranslations("common");
+  const tSearch = useTranslations("search");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchNode[]>([]);
@@ -241,7 +243,7 @@ function InviteUsersPanel({
             {t("inviteMore")}
           </Button>
           <Button onClick={onDone} className="flex-1">
-            {t("done")}
+            {tCommon("actions.done")}
           </Button>
         </div>
       </div>
@@ -285,7 +287,7 @@ function InviteUsersPanel({
             />
             <LoadingStatus
               loading={isSearching}
-              label={t("searching")}
+              label={tCommon("pending.searching")}
               className="mt-2 py-2"
             />
           </div>
@@ -318,7 +320,7 @@ function InviteUsersPanel({
             filteredSearchResults.length === 0 &&
             searchResults.length === 0 && (
               <p className="py-2 text-center text-sm text-muted-foreground">
-                {t("noResults")}
+                {tSearch("noResults")}
               </p>
             )}
         </div>
@@ -331,7 +333,7 @@ function InviteUsersPanel({
           {isSending ? (
             <>
               <Spinner data-icon="inline-start" />
-              {t("sending")}
+              {tCommon("pending.sending")}
             </>
           ) : (
             t("sendInvitations")
@@ -421,7 +423,7 @@ function InviteUsersPanel({
     <div>
       <LoadingStatus
         loading={isLoadingInvitations}
-        label={t("loading")}
+        label={tCommon("pending.loading")}
         size="lg"
         className="py-8"
       />

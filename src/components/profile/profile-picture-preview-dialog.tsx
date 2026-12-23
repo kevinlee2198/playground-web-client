@@ -27,6 +27,7 @@ export function ProfilePicturePreviewDialog({
   isUploading,
 }: ProfilePicturePreviewDialogProps) {
   const t = useTranslations("profile.picture");
+  const tCommon = useTranslations("common");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -45,7 +46,7 @@ export function ProfilePicturePreviewDialog({
         </div>
 
         <div aria-live="polite" className="text-center text-sm text-muted-foreground">
-          {isUploading && t("uploading")}
+          {isUploading && tCommon("pending.uploading")}
         </div>
 
         <DialogFooter>
@@ -54,7 +55,7 @@ export function ProfilePicturePreviewDialog({
             onClick={() => onOpenChange(false)}
             disabled={isUploading}
           >
-            {t("preview.cancel")}
+            {tCommon("actions.cancel")}
           </Button>
           <Button onClick={onConfirm} disabled={isUploading}>
             {isUploading && <Spinner data-icon="inline-start" />}

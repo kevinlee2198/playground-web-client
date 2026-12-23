@@ -29,6 +29,7 @@ export function SearchResultsList({
   isAuthenticated = false,
 }: SearchResultsListProps) {
   const t = useTranslations("search");
+  const tCommon = useTranslations("common");
   const router = useRouter();
 
   const [query, setQuery] = useState(initialQuery);
@@ -142,7 +143,7 @@ export function SearchResultsList({
             disabled={isLoadingMore}
           >
             {isLoadingMore && <Spinner data-icon="inline-start" />}
-            {t("loadMore")}
+            {tCommon("actions.loadMore")}
           </Button>
         </div>
       )}

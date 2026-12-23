@@ -32,6 +32,7 @@ export function MutualFollowSelector({
   currentUserId,
 }: MutualFollowSelectorProps) {
   const t = useTranslations("chat");
+  const tCommon = useTranslations("common");
 
   const [mutualFollows, setMutualFollows] = useState<MutualFollowUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -186,7 +187,7 @@ export function MutualFollowSelector({
         <ScrollArea className="h-[300px]">
           <LoadingStatus
             loading={isSearching}
-            label={t("loading.search")}
+            label={tCommon("pending.searching")}
             className="py-4"
           />
           <div className="space-y-2">
@@ -221,7 +222,7 @@ export function MutualFollowSelector({
     <div>
       <LoadingStatus
         loading={isLoading}
-        label={t("loading.people")}
+        label={tCommon("pending.loading")}
         size="lg"
         className="py-8"
       />

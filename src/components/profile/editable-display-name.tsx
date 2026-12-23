@@ -18,6 +18,7 @@ export function EditableDisplayName({
   initialDisplayName,
 }: EditableDisplayNameProps) {
   const t = useTranslations("profile");
+  const tCommon = useTranslations("common");
   const [isEditing, setIsEditing] = useState(false);
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [inputValue, setInputValue] = useState(initialDisplayName);
@@ -97,10 +98,10 @@ export function EditableDisplayName({
             {isPending ? (
               <>
                 <Spinner data-icon="inline-start" />
-                {t("displayName.saving")}
+                {tCommon("pending.saving")}
               </>
             ) : (
-              t("displayName.save")
+              tCommon("actions.save")
             )}
           </Button>
           <Button
@@ -109,7 +110,7 @@ export function EditableDisplayName({
             onClick={handleCancel}
             disabled={isPending}
           >
-            {t("cancel")}
+            {tCommon("actions.cancel")}
           </Button>
         </div>
         <span aria-live="polite" className="sr-only">

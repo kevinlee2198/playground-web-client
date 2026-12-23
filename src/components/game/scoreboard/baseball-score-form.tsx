@@ -158,10 +158,10 @@ export function BaseballScoreForm({
           onClick={onCancel}
           disabled={isPending}
         >
-          {t("game.scoreboard.cancel")}
+          {t("common.actions.cancel")}
         </Button>
         <Button type="submit" disabled={isPending}>
-          {isPending ? t("game.scoreboard.saving") : t("game.scoreboard.save")}
+          {isPending ? t("common.pending.saving") : t("game.scoreboard.save")}
         </Button>
       </div>
     </form>

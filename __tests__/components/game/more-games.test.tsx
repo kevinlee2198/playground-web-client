@@ -187,7 +187,7 @@ describe.each(Object.entries(lists))("%s, with the end of the list in view", (_n
     mockLoadMoreGames.mockReturnValueOnce(answer.promise);
     renderWithMessages(list(edgesOf("1"), {}));
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Loading more games…"),
+      expect(screen.getByRole("status")).toHaveTextContent("Loading…"),
     );
 
     expect(await changesWhileInView()).toEqual(nothing);

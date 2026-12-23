@@ -693,7 +693,7 @@ export function UpdateGameForm({
 
       <div className="flex justify-end gap-3 pt-2">
         <Button type="submit" disabled={isPending}>
-          {isPending ? t("game.actions.saving") : t("actions.save")}
+          {isPending ? t("common.pending.saving") : t("common.actions.save")}
         </Button>
       </div>
     </form>

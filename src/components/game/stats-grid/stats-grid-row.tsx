@@ -40,7 +40,7 @@ function Row<K extends StatCategoryKey>({
 
   function spoken(target: NamedTarget<StatsFragment<K>>, text: string): string {
     if (text === "") return t("game.stats.grid.noValue");
-    return target.kind === "flag" ? t("common.yes") : text;
+    return target.kind === "flag" ? t("common.labels.yes") : text;
   }
 
   return (

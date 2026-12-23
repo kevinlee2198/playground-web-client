@@ -241,7 +241,7 @@ function FollowList({
     <>
       <div aria-live="polite">
         {list.status === "loading" ? (
-          <TypographyMuted className="sr-only">{t("loading")}</TypographyMuted>
+          <TypographyMuted className="sr-only">{tCommon("pending.loading")}</TypographyMuted>
         ) : null}
 
         {list.status === "private" ? (
@@ -262,9 +262,9 @@ function FollowList({
 
         {list.status === "error" ? (
           <div className="flex flex-col items-center justify-center gap-3 py-8">
-            <TypographyMuted>{tCommon("loadError")}</TypographyMuted>
+            <TypographyMuted>{tCommon("errors.loadError")}</TypographyMuted>
             <Button variant="outline" size="sm" onClick={handleRetry}>
-              {tCommon("retry")}
+              {tCommon("actions.retry")}
             </Button>
           </div>
         ) : null}
@@ -364,7 +364,7 @@ function FollowList({
                         disabled={isPending}
                       >
                         <UserMinus className="mr-2 h-4 w-4" />
-                        {t("removeFollower")}
+                        {tCommon("actions.remove")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -385,7 +385,7 @@ function FollowList({
                 size="sm"
                 onClick={() => handleRetryMore(nextCursor)}
               >
-                {tCommon("retry")}
+                {tCommon("actions.retry")}
               </Button>
             </div>
           ) : (

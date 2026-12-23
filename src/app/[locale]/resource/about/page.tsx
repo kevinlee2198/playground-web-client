@@ -30,6 +30,7 @@ const TEAM_MEMBERS = [
 
 export default async function AboutPage() {
   const t = await getTranslations("about");
+  const tHero = await getTranslations("home.hero");
 
   return (
     <main>
@@ -43,7 +44,7 @@ export default async function AboutPage() {
           className="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2 opacity-5 sm:right-16"
         />
         <div className="relative mx-auto max-w-4xl px-6 text-center">
-          <TypographyH1>{t("hero.title")}</TypographyH1>
+          <TypographyH1>{tHero("tagline")}</TypographyH1>
           <TypographyLead className="mt-4">{t("hero.subtitle")}</TypographyLead>
         </div>
       </section>

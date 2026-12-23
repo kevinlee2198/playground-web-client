@@ -82,7 +82,7 @@ export function StatsGridPlayerCell({
   player,
   isYou,
 }: StatsGridPlayerCellProps) {
-  const t = useTranslations("game.stats");
+  const t = useTranslations("common");
   return (
     <TooltipTrigger
       handle={tooltip}
@@ -107,7 +107,7 @@ export function StatsGridPlayerCell({
           <>
             {" "}
             <TypographyMuted as="span" className="shrink-0">
-              {t("you")}
+              {t("labels.you")}
             </TypographyMuted>
           </>
         ) : null}

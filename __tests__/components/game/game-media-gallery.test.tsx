@@ -131,29 +131,31 @@ describe("GameMediaGallery request-time upload errors", () => {
     );
   });
 
-  it("shows the size copy when the server returns FILE_TOO_LARGE", async () => {
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({ ...failure, code: "FILE_TOO_LARGE" });
+  it.each([
+    [{ code: "UNSUPPORTED_FILE_TYPE" }, "Please select an image or video file"],
+    [{ code: "FILE_TOO_LARGE" }, "File must be less than 10 MB"],
+    [
+      { errorType: "RateLimitedError", retryAfterSeconds: 30 },
+      "Too many uploads. Wait a minute, then add the remaining files.",
+    ],
+    [
+      { errorType: "UploadNotPermittedError", isAuthorizationError: true },
+      "You can't add media to this game.",
+    ],
+    [{ code: "TARGET_NOT_ACCEPTING_MEDIA" }, "Media can't be added to this game right now."],
+    [{ errorType: "UploadTargetNotFoundError" }, "This game is no longer available."],
+  ])("shows the text of the reason the server refused the upload for: %o", async (reason, title) => {
+    vi.mocked(toast.add).mockClear();
+    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({ ...failure, ...reason });
     uploadPhoto();
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "File must be less than 10 MB", type: "error" }),
-    );
-  });
-
-  it("shows the wait copy when rate limited", async () => {
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({
-      ...failure,
-      errorType: "RateLimitedError",
-      retryAfterSeconds: 30,
-    });
-    uploadPhoto();
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Too many uploads. Wait a minute, then add the remaining files." }),
-      ),
+    await waitFor(() => expect(toast.add).toHaveBeenCalled());
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title, type: "error" }),
     );
   });
 
   it("uses one toast id for every rate-limited file in a drop, and none for other reasons", async () => {
+    vi.mocked(toast.add).mockClear();
     vi.mocked(requestGameMediaUpload)
       .mockResolvedValueOnce({ ...failure, errorType: "RateLimitedError", retryAfterSeconds: 1 })
       .mockResolvedValueOnce({ ...failure, errorType: "RateLimitedError", retryAfterSeconds: 2 });

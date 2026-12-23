@@ -338,7 +338,7 @@ describe("AddLinkDialog", () => {
     vi.mocked(resolveUrl).mockReturnValue(resolution.promise);
     const sayingAdding: boolean[] = [];
     renderProfiledDialog(() =>
-      sayingAdding.push(document.body.textContent?.includes("Adding...") ?? false),
+      sayingAdding.push(document.body.textContent?.includes("Adding…") ?? false),
     );
     fireEvent.change(screen.getByLabelText(/URL/i), {
       target: { value: "https://youtube.com/watch?v=abc123" },
@@ -362,7 +362,7 @@ describe("AddLinkDialog", () => {
     const sayingResolving: boolean[] = [];
     renderProfiledDialog(() => {
       if (watching) {
-        sayingResolving.push(document.body.textContent?.includes("Resolving link...") ?? false);
+        sayingResolving.push(document.body.textContent?.includes("Resolving link…") ?? false);
       }
     });
     fireEvent.change(screen.getByLabelText(/URL/i), {

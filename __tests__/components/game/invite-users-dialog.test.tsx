@@ -74,7 +74,7 @@ async function openDialog() {
 }
 
 function search(text: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search users to invite..."), {
+  fireEvent.change(screen.getByPlaceholderText("Search users to invite…"), {
     target: { value: text },
   });
 }
@@ -128,7 +128,7 @@ describe("InviteUsersDialog", () => {
     render(dialog(true));
 
     const dialogElement = await screen.findByRole("dialog");
-    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading invitations…");
+    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading…");
   });
 
   it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
@@ -160,7 +160,7 @@ describe("InviteUsersDialog", () => {
     fireEvent.click(aliceButton);
 
     expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search users to invite...")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Search users to invite…")).toHaveValue("");
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
   });
 
@@ -185,12 +185,12 @@ describe("InviteUsersDialog", () => {
 
     rerender(dialog(false));
     await waitFor(() =>
-      expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument(),
+      expect(screen.queryByPlaceholderText("Search users to invite…")).not.toBeInTheDocument(),
     );
     rerender(dialog(true));
 
     expect(await screen.findByText("Carol King")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search users to invite...")).toHaveValue("");
+    expect(screen.getByPlaceholderText("Search users to invite…")).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
     expect(mockLoadInvitations).toHaveBeenCalledTimes(2);
@@ -233,7 +233,7 @@ describe("InviteUsersDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
 
     expect(screen.queryByText("Sent Invitations")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Search users to invite…")).not.toBeInTheDocument();
     await act(async () => reload.resolve({ edges: [] }));
     expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
   });
@@ -255,7 +255,7 @@ describe("InviteUsersDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
 
-    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading invitations…"));
+    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading…"));
     expect(screen.getByRole("status")).toBe(loadStatus);
 
     await act(async () => reload.resolve({ edges: [] }));
@@ -268,13 +268,13 @@ describe("InviteUsersDialog", () => {
     await openDialog();
     search("o");
     fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
-    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const cancel = screen.getByRole("button", { name: "Cancel invitation" });
 
     fireEvent.click(cancel);
 
     await waitFor(() => expect(cancel).toBeDisabled());
     expect(screen.getByRole("button", { name: "Send Invitations" })).toBeDisabled();
-    expect(screen.queryByText("Sending...")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
 
     await act(async () => cancelled.resolve({ success: true }));
     expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
@@ -296,7 +296,7 @@ describe("InviteUsersDialog", () => {
 
       expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
       expect(screen.queryByText("No invitations sent yet")).not.toBeInTheDocument();
-      expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText("Search users to invite…")).not.toBeInTheDocument();
     });
 
     it("loads the list on a retry, and moves the focus to the title", async () => {
@@ -360,7 +360,7 @@ describe("InviteUsersDialog", () => {
       expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
         "@carolking",
       ]);
-      const cancelButtons = screen.getAllByRole("button", { name: "Cancel" });
+      const cancelButtons = screen.getAllByRole("button", { name: "Cancel invitation" });
       expect(cancelButtons).toHaveLength(2);
 
       fireEvent.click(cancelButtons[1]);

@@ -36,6 +36,7 @@ export function NotificationList({
   onRetry,
 }: NotificationListProps) {
   const t = useTranslations("notifications");
+  const tCommon = useTranslations("common");
 
   if (isLoading) {
     return (
@@ -56,7 +57,7 @@ export function NotificationList({
       <div className="flex flex-col items-center gap-2 px-4 py-8">
         <p className="text-sm text-destructive">{t("error")}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          {t("retry")}
+          {tCommon("actions.retry")}
         </Button>
       </div>
     );
@@ -91,7 +92,7 @@ export function NotificationList({
         <div className="flex items-center justify-center gap-2 px-4 py-3">
           <p className="text-xs text-destructive">{t("error")}</p>
           <Button variant="outline" size="sm" onClick={onLoadMore}>
-            {t("retry")}
+            {tCommon("actions.retry")}
           </Button>
         </div>
       )}
@@ -105,7 +106,7 @@ export function NotificationList({
             disabled={isLoadingMore}
           >
             {isLoadingMore && <Spinner data-icon="inline-start" />}
-            {t("loadMore")}
+            {tCommon("actions.loadMore")}
           </Button>
         </div>
       )}

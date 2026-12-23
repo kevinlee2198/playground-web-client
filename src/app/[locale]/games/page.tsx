@@ -112,7 +112,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-center justify-between">
             <TypographyH1 className="text-3xl">
-              {t("game.title")}
+              {t("nav.games")}
             </TypographyH1>
             <Link href="/game" className={buttonVariants()}>
               {t("game.actions.create")}
@@ -127,7 +127,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
               href="/games"
               className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
             >
-              {t("game.errors.retry")}
+              {t("common.actions.retry")}
             </Link>
           </div>
         </main>
@@ -138,7 +138,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-center justify-between">
           <TypographyH1 className="text-3xl">
-            {t("game.title")}
+            {t("nav.games")}
           </TypographyH1>
           <Link href="/game" className={buttonVariants()}>
             {t("game.actions.create")}
@@ -216,7 +216,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-center justify-between">
           <TypographyH1 className="text-3xl">
-            {t("game.title")}
+            {t("nav.games")}
           </TypographyH1>
           <Link href="/game" className={buttonVariants()}>
             {t("game.actions.create")}
@@ -231,7 +231,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
             href="/games"
             className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
           >
-            {t("game.errors.retry")}
+            {t("common.actions.retry")}
           </Link>
         </div>
       </main>
@@ -241,7 +241,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex items-center justify-between">
-        <TypographyH1 className="text-3xl">{t("game.title")}</TypographyH1>
+        <TypographyH1 className="text-3xl">{t("nav.games")}</TypographyH1>
         <Link href="/game" className={buttonVariants()}>
           {t("game.actions.create")}
         </Link>

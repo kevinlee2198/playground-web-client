@@ -8,7 +8,10 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { Resource } from "@/lib/types/resource";
-import { profilePictureFailureReason } from "@/lib/upload-errors";
+import {
+  profilePictureFailureReason,
+  type ProfilePictureFailureReason,
+} from "@/lib/upload-errors";
 import { getAcceptAttribute, validateFile } from "@/lib/upload-validation";
 import { getInitials } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -17,6 +20,12 @@ import { toast } from "@/components/ui/toast";
 import { ProfilePictureMenu } from "./profile-picture-menu";
 import { ProfilePicturePreviewDialog } from "./profile-picture-preview-dialog";
 import { RemovePictureDialog } from "./remove-picture-dialog";
+
+const UPLOAD_ERROR_KEYS = {
+  invalidType: "profile.picture.errors.invalidType",
+  fileTooLarge: "profile.picture.errors.fileTooLarge",
+  uploadRateLimited: "common.errors.uploadRateLimited",
+} as const satisfies Record<ProfilePictureFailureReason, string>;
 
 interface ProfileAvatarProps {
   user: {
@@ -30,6 +39,7 @@ interface ProfileAvatarProps {
 
 export function ProfileAvatar({ user }: ProfileAvatarProps) {
   const t = useTranslations("profile.picture");
+  const tRoot = useTranslations();
 
   const [profilePicture, setProfilePicture] = useState<Resource | null>(
     user.profilePicture,
@@ -98,7 +108,7 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         const reason = profilePictureFailureReason(requestResult);
         toast.add({
           title: reason
-            ? t(`errors.${reason}`, { seconds: String(requestResult.retryAfterSeconds ?? 60) })
+            ? tRoot(UPLOAD_ERROR_KEYS[reason], { seconds: String(requestResult.retryAfterSeconds ?? 60) })
             : requestResult.message || t("errors.uploadFailed"),
           type: "error",
         });

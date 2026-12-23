@@ -23,6 +23,7 @@ export function MobileSearchOverlay({
   onOpenChange,
 }: MobileSearchOverlayProps) {
   const t = useTranslations("search");
+  const tCommon = useTranslations("common");
   const router = useRouter();
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -163,7 +164,7 @@ export function MobileSearchOverlay({
           onClick={close}
           className="shrink-0 rounded text-sm font-medium text-primary transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          {t("cancel")}
+          {tCommon("actions.cancel")}
         </button>
       </div>
 
@@ -197,7 +198,7 @@ export function MobileSearchOverlay({
                   onClick={retry}
                   className="rounded text-sm text-primary transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                  {t("retry")}
+                  {tCommon("actions.retry")}
                 </button>
               </div>
             )}

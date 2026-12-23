@@ -28,6 +28,7 @@ interface FollowRequestItemProps {
 
 function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
   const t = useTranslations("profile.follow");
+  const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
   const { profilePicture } = item.requester;
   const thumbnailUrl =
@@ -103,10 +104,10 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
           variant="outline"
           onClick={handleDecline}
           disabled={isPending}
-          aria-label={`${t("decline")} ${item.requester.displayName}`}
+          aria-label={`${tCommon("actions.decline")} ${item.requester.displayName}`}
         >
           <X data-icon="inline-start" aria-hidden="true" />
-          {t("decline")}
+          {tCommon("actions.decline")}
         </Button>
       </div>
     </li>
@@ -115,6 +116,7 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
 
 export function FollowRequestsList({ headingId }: { headingId: string }) {
   const tSettings = useTranslations("settings.followRequests");
+  const tCommon = useTranslations("common");
   const [items, setItems] = useState<FollowRequestItemFragment[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
@@ -218,7 +220,7 @@ export function FollowRequestsList({ headingId }: { headingId: string }) {
       </ul>
       <LoadingStatus
         loading={isLoadingPage}
-        label={tSettings("loadingMore")}
+        label={tCommon("pending.loading")}
         size="lg"
         className="py-4"
       />

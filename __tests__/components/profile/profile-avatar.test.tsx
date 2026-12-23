@@ -114,6 +114,30 @@ describe("ProfileAvatar", () => {
     );
   });
 
+  it.each([
+    [{ code: "UNSUPPORTED_FILE_TYPE" }, "Please select a JPEG, PNG, or WebP image"],
+    [{ code: "FILE_TOO_LARGE" }, "Image must be less than 5 MB"],
+    [
+      { errorType: "RateLimitedError", retryAfterSeconds: 30 },
+      "Too many uploads. Try again in 30s.",
+    ],
+  ])("shows the text of the reason the server refused the upload for: %o", async (failure, title) => {
+    vi.mocked(toast.add).mockClear();
+    vi.mocked(requestProfilePictureUpload).mockResolvedValue({
+      success: false,
+      errorType: "InvalidInputError",
+      message: "raw server wording",
+      code: null,
+      isAuthorizationError: false,
+      retryAfterSeconds: null,
+      ...failure,
+    });
+    await selectAndConfirmUpload(renderAvatar());
+
+    await waitFor(() => expect(toast.add).toHaveBeenCalled());
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
+  });
+
   it("shows the content-mismatch copy when confirm rejects the content", async () => {
     vi.mocked(confirmUpload).mockResolvedValue({
       success: false,

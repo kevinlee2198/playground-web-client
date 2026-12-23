@@ -42,6 +42,7 @@ export function AddLinkDialog({
   onMediaAdded,
 }: AddLinkDialogProps) {
   const t = useTranslations("game.media");
+  const tCommon = useTranslations("common");
 
   const [preview, setPreview] = useState<LinkPreviewFragment | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -308,7 +309,7 @@ export function AddLinkDialog({
             onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
-            {t("addLinkDialog.cancel")}
+            {tCommon("actions.cancel")}
           </Button>
           <div className="flex flex-col items-end gap-1">
             <Button

@@ -40,6 +40,7 @@ export function LocationAutocomplete({
   disabled = false,
 }: LocationAutocompleteProps) {
   const t = useTranslations("location");
+  const tCommon = useTranslations("common");
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -223,7 +224,7 @@ export function LocationAutocomplete({
               className="flex items-center gap-2 px-3 py-2"
             >
               <Spinner className="shrink-0 text-muted-foreground" />
-              <TypographyMuted>{t("loading")}</TypographyMuted>
+              <TypographyMuted>{tCommon("pending.searching")}</TypographyMuted>
             </li>
           )}
 

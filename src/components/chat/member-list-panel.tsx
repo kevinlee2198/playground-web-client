@@ -80,6 +80,7 @@ export function MemberListPanel({
   const router = useRouter();
   const t = useTranslations("chat.members");
   const tChat = useTranslations("chat");
+  const tCommon = useTranslations("common");
   const format = useFormatter();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
@@ -161,7 +162,7 @@ export function MemberListPanel({
         onMembersChange(
           members.filter((edge) => edge.node.user.id !== memberToRemove.userId),
         );
-        toast.add({ title: t("remove") + " successful", type: "success" });
+        toast.add({ title: tCommon("actions.remove") + " successful", type: "success" });
         setRemoveDialogOpen(false);
         setMemberToRemove(null);
       } else {
@@ -221,7 +222,7 @@ export function MemberListPanel({
             return edge;
           }),
         );
-        toast.add({ title: t("transferSuccess"), type: "success" });
+        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
         setTransferTarget(null);
         onRoomRefresh();
       } else {
@@ -285,7 +286,13 @@ export function MemberListPanel({
                   const member = edge.node;
                   const isCurrentUser = member.user.id === currentUserId;
                   const memberName = member.user.displayName;
-                  const roleLabel = isDirectMessage ? null : t(`role.${member.role}`);
+                  let roleLabel: string | null = null;
+                  if (!isDirectMessage) {
+                    roleLabel =
+                      member.role === ChatRoomRole.OWNER
+                        ? tCommon("labels.owner")
+                        : t(`role.${member.role}`);
+                  }
 
                   return (
                     <div
@@ -296,7 +303,7 @@ export function MemberListPanel({
                         <div className="flex items-center gap-2">
                           <TypographySmall className="font-medium">
                             {memberName}
-                            {isCurrentUser && ` (${t("you")})`}
+                            {isCurrentUser && ` (${tCommon("labels.you")})`}
                           </TypographySmall>
                           {roleLabel ? (
                             <Badge
@@ -344,7 +351,7 @@ export function MemberListPanel({
                                 onClick={() => setTransferTarget({ userId: member.user.id, name: memberName })}
                                 disabled={isPending}
                               >
-                                {t("transferOwnership")}
+                                {tCommon("actions.transferOwnership")}
                               </Button>
                             </>
                           )}
@@ -355,7 +362,7 @@ export function MemberListPanel({
                               onClick={() => handleRemoveClick(member.user.id, memberName)}
                               disabled={isPending}
                             >
-                              {t("remove")}
+                              {tCommon("actions.remove")}
                             </Button>
                           )}
                         </div>
@@ -391,7 +398,7 @@ export function MemberListPanel({
               }}
               disabled={isPending}
             >
-              {tChat("message.cancel")}
+              {tCommon("actions.cancel")}
             </Button>
             <Button
               onClick={handleAddMembers}
@@ -416,15 +423,15 @@ export function MemberListPanel({
       <AlertDialog open={!!transferTarget} onOpenChange={(open) => !open && setTransferTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("transferConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("transferConfirmDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>{tChat("message.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={isPending}>{tCommon("actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirmTransfer} disabled={isPending}>
-              {t("transferOwnership")}
+              {tCommon("actions.transferOwnership")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -433,13 +440,13 @@ export function MemberListPanel({
       <AlertDialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("leaveConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("leaveChat")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("leaveConfirmDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>{tChat("message.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={isPending}>{tCommon("actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleLeaveChat} disabled={isPending}>
               {t("leaveChat")}
             </AlertDialogAction>

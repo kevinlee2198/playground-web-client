@@ -299,11 +299,11 @@ export function PickleballScoreForm({
             onClick={onCancel}
             disabled={isPending}
           >
-            {t("game.scoreboard.cancel")}
+            {t("common.actions.cancel")}
           </Button>
           <Button type="submit" disabled={isPending}>
             {isPending
-              ? t("game.scoreboard.saving")
+              ? t("common.pending.saving")
               : t("game.scoreboard.save")}
           </Button>
         </div>

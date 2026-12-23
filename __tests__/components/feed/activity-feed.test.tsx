@@ -57,7 +57,7 @@ describe("ActivityFeed", () => {
 
     await intersect();
 
-    await waitFor(() => expect(status).toHaveTextContent("Loading more games…"));
+    await waitFor(() => expect(status).toHaveTextContent("Loading…"));
     expect(screen.getByRole("status")).toBe(status);
 
     await act(async () =>
