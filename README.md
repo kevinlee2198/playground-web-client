@@ -63,7 +63,7 @@ sporting event. Live chat with friends is also available.
 
 ## Server
 
-This webapp communicates with a spring boot server using GraphQL. Use the `graphql-request.ts` file to communicate with it
+This webapp communicates with a spring boot server using GraphQL. Operations are `.graphql` files, sent with `authRequest` or `request` from `src/lib/graphql/request.ts`; see the GraphQL section of `CLAUDE.md`
 
 ## Development with Claude Code
 

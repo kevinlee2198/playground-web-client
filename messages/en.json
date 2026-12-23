@@ -64,7 +64,8 @@
   },
   "auth": {
     "signIn": "Sign In",
-    "signOut": "Sign Out"
+    "signOut": "Sign Out",
+    "accountMenu": "Account menu"
   },
   "sports": {
     "BASKETBALL": "Basketball",

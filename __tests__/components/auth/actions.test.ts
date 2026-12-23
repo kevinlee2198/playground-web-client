@@ -254,13 +254,18 @@ describe("fetchCurrentUser", () => {
   });
 
   it.each([
-    ["HTTP 401", () => new Response(null, { status: 401 })],
     ["an UNAUTHORIZED error on me", () => Response.json(meFailure("UNAUTHORIZED"))],
     ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
   ])("finds nobody signed in on %s, and writes no cookie", async (_answer, respond) => {
     answerMe = respond;
 
     expect(await currentUser(await signedInJar())).toMatchObject(SIGNED_OUT);
+  });
+
+  it("reports an error on HTTP 401, and writes no cookie", async () => {
+    answerMe = () => new Response(null, { status: 401 });
+
+    expect(await currentUser(await signedInJar())).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
   });
 
   it.each([

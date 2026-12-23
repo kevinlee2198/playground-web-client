@@ -15,7 +15,7 @@ import { Link } from "@/i18n/navigation";
 
 interface UserAvatarMenuProps {
   user: {
-    username: string;
+    username?: string;
     name?: string | null;
     email?: string | null;
     profilePictureUrl?: string | null;
@@ -48,7 +48,10 @@ export function UserAvatarMenu({ user }: UserAvatarMenuProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <button className="rounded-full focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2">
+          <button
+            aria-label={t("auth.accountMenu")}
+            className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             <Avatar className="h-9 w-9 cursor-pointer">
               <AvatarImage
                 src={user.profilePictureUrl ?? undefined}
@@ -60,15 +63,17 @@ export function UserAvatarMenu({ user }: UserAvatarMenuProps) {
         }
       />
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem>
-          <Link
-            href={`/user/${user.username}`}
-            className="flex items-center"
-          >
-            <User className="mr-2 h-4 w-4" />
-            {t("profile.viewProfile")}
-          </Link>
-        </DropdownMenuItem>
+        {user.username ? (
+          <DropdownMenuItem>
+            <Link
+              href={`/user/${user.username}`}
+              className="flex items-center"
+            >
+              <User className="mr-2 h-4 w-4" />
+              {t("profile.viewProfile")}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem>
           <Link href="/settings" className="flex items-center">
             <Settings className="mr-2 h-4 w-4" />

@@ -1,5 +1,5 @@
 import type { Client, FormattedExecutionResult } from "graphql-ws";
-import { ErrorClassification } from "@/lib/graphql-error-classification";
+import { parseClassification } from "./error-classification";
 import { MAX_RETRIES, retryWait, STABLE_AFTER_MS } from "./live-timing";
 import { subscribe } from "./subscribe";
 import { operationNameOf, type TypedDocument } from "./typed-document";
@@ -18,10 +18,9 @@ interface LiveSink<TResult> {
 
 function stopReasonOf(error: unknown): StopReason | null {
   if (!Array.isArray(error)) return null;
-  const classifications = error.map((each) => each?.extensions?.classification);
-  if (classifications.includes(ErrorClassification.UNAUTHORIZED)) return "signIn";
-  return classifications.includes(ErrorClassification.FORBIDDEN) ||
-    classifications.includes(ErrorClassification.BAD_REQUEST)
+  const classifications = error.map((each) => parseClassification(each?.extensions?.classification));
+  if (classifications.includes("UNAUTHORIZED")) return "signIn";
+  return classifications.includes("FORBIDDEN") || classifications.includes("BAD_REQUEST")
     ? "other"
     : null;
 }

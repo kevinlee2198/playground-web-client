@@ -1,6 +1,7 @@
 import "next/dist/server/node-environment-baseline";
 import { createRequire } from "node:module";
 import { after } from "next/server";
+import { vi } from "vitest";
 import { APP_URL, type CookieJar } from "./keycloak-auth";
 
 const require = createRequire(import.meta.url);
@@ -12,6 +13,8 @@ const {
   createRequestStoreForRender,
   synchronizeMutableCookies,
 } = require("next/dist/server/async-storage/request-store");
+const { IncrementalCache } = require("next/dist/server/lib/incremental-cache");
+const { createPatchedFetcher } = require("next/dist/server/lib/patch-fetch");
 const { appendMutableCookies } = require("next/dist/server/web/spec-extension/adapters/request-cookies");
 
 const PREVIEW = { previewModeId: "", previewModeSigningKey: "", previewModeEncryptionKey: "" };
@@ -101,4 +104,34 @@ export async function runAfterAction<T>(jar: CookieJar, task: () => Promise<T>):
   closeListeners.forEach((listener) => listener());
   await Promise.all(background);
   return outcome.promise;
+}
+
+function createFetchCache() {
+  const entries = new Map<string, object>();
+  return new IncrementalCache({
+    dev: false,
+    minimalMode: false,
+    requestHeaders: {},
+    previewProps: PREVIEW,
+    prerenderManifest: { version: 4, routes: {}, dynamicRoutes: {}, notFoundRoutes: [], preview: PREVIEW },
+    CurCacheHandler: class {
+      get = async (key: string) => entries.get(key) ?? null;
+      set = async (key: string, value: object) => {
+        entries.set(key, { value, lastModified: Date.now() });
+      };
+    },
+  });
+}
+
+export async function runWithFetchCache<T>(
+  originalFetch: typeof fetch,
+  render: () => Promise<T>,
+): Promise<T> {
+  const workStore = { ...createWorkStore(), incrementalCache: createFetchCache() };
+  const patchedFetch = createPatchedFetcher(originalFetch, {
+    workAsyncStorage,
+    workUnitAsyncStorage,
+  });
+  vi.stubGlobal("fetch", patchedFetch);
+  return run(workStore, pageStore(new Headers(), new Headers()), render);
 }

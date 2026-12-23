@@ -83,12 +83,14 @@ describe.each([
     expect(log.mock.calls).toEqual([[`GraphQL errors in ${operation}:`, errors]]);
   });
 
-  it("returns null and logs the operation, without variables, when the request fails", async () => {
+  it("returns null and logs the operation and the status, without variables, when the request fails", async () => {
     mockFetch.mockResolvedValue(new Response(null, { status: 503 }));
 
     expect(await load()).toBeNull();
-    expect(log).toHaveBeenCalledOnce();
-    expect(String(log.mock.calls[0][1])).toContain(`GraphQL request ${operation} failed`);
+    expect(log.mock.calls).toEqual([
+      [`GraphQL request ${operation}: unanswered (HTTP 503)`],
+      [expect.any(String), new Error(`GraphQL request ${operation} failed: unanswered`)],
+    ]);
     expect(log.mock.calls.flat().map(String).join(" ")).not.toContain(SECRET_CURSOR);
   });
 });

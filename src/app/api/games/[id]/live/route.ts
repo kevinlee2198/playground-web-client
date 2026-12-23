@@ -1,8 +1,9 @@
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { GameVisibility } from "@/graphql/enums.generated";
 import { currentSession, SignedOutError } from "@/lib/graphql/access-token";
-import { authRequest, type GraphQLError } from "@/lib/graphql/request";
-import { ErrorClassification } from "@/lib/graphql-error-classification";
+import { parseClassification } from "@/lib/graphql/error-classification";
+import type { GraphQLError } from "@/lib/graphql/exchange";
+import { authRequest } from "@/lib/graphql/request";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import { loadGameStats } from "@/lib/stats/load-game-stats";
 import { GameCatchUpDocument } from "./game-catch-up.generated";
@@ -18,11 +19,8 @@ function failure(status: number) {
   return new Response(null, { status, headers: NO_STORE });
 }
 
-function saysNoGame({ extensions: { classification } }: GraphQLError) {
-  return (
-    classification === ErrorClassification.NOT_FOUND ||
-    classification === ErrorClassification.FORBIDDEN
-  );
+function saysNoGame({ extensions }: GraphQLError) {
+  return ["NOT_FOUND", "FORBIDDEN"].includes(parseClassification(extensions?.classification));
 }
 
 async function isSignedOut() {

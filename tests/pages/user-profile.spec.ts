@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
-import { ErrorClassification } from "@/lib/graphql-error-classification";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
@@ -155,7 +154,7 @@ test.describe("User Profile Page", () => {
             message: "part of it failed",
             locations: [],
             path: ["games", "edges", 0, "node", "location"],
-            extensions: { classification: ErrorClassification.INTERNAL_ERROR },
+            extensions: { classification: "INTERNAL_ERROR" },
           },
         ],
       })),

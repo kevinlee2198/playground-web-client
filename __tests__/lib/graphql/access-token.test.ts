@@ -1,10 +1,15 @@
 // @vitest-environment node
 import "next/dist/server/node-environment-baseline";
+import { inspect } from "node:util";
 import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
-import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
+import {
+  KEYCLOAK_STUB_PROFILE,
+  startKeycloakStub,
+  type KeycloakStub,
+} from "../../../tests/fixtures/keycloak-stub";
 import {
   APP_URL,
   breakCrypto,
@@ -45,7 +50,7 @@ const DOCUMENTS = [
 ] as const;
 
 const SECOND = 1000;
-const UNAVAILABLE = "The access token could not be fetched";
+const UNAVAILABLE = "GraphQL request Me failed: unavailable";
 
 const realFetch = globalThis.fetch;
 
@@ -71,6 +76,10 @@ async function signedInWithExpiredToken() {
 
 async function storedToken(jar: CookieJar) {
   return (await authModule.readStoredSession(jar.headers()))?.accessToken;
+}
+
+async function sessionOf(jar: CookieJar) {
+  return (await authModule.readStoredSession(jar.headers()))?.user.id;
 }
 
 function newestToken() {
@@ -115,6 +124,17 @@ function jarWithCookie() {
   jar.absorb(new Headers({ "set-cookie": "kept=1" }));
   return jar;
 }
+
+describe("SignedOutError", () => {
+  it("gives the session to who asks for it and never prints it", () => {
+    const error = new tokens.SignedOutError("secret-session");
+
+    expect(error.session).toBe("secret-session");
+    expect(inspect(error, { showHidden: true })).not.toContain("secret-session");
+    expect(String(error)).not.toContain("secret-session");
+    expect(JSON.stringify(error)).not.toContain("secret-session");
+  });
+});
 
 describe("canStoreCookies", () => {
   it("tells where cookies can be stored", async () => {
@@ -194,7 +214,7 @@ describe("readToken", () => {
     const jar = await signedIn();
     dropAccountCookie(jar);
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toEqual({ kind: "refused" });
+    expect(result).toEqual({ kind: "refused", session: await sessionOf(jar) });
   });
 
   it("gives a stored token that is valid for more than 5 seconds", async () => {
@@ -253,7 +273,7 @@ describe("readToken", () => {
     const jar = await signedInWithExpiredToken();
     keycloak.refuseRefresh = true;
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toEqual({ kind: "refused" });
+    expect(result).toEqual({ kind: "refused", session: await sessionOf(jar) });
   });
 
   it.each(REFRESH_OUTAGES)("is unavailable when the renewal ends in %s", async (_why, fail) => {
@@ -296,6 +316,48 @@ describe("readToken", () => {
     });
     const { result } = await runServerAction(jar, tokens.readToken);
     expect(result).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("whose token it is", () => {
+  const SECOND_PERSON = "second-person";
+
+  it.each([
+    ["stored", 0],
+    ["renewed", 5 * MINUTE],
+  ])("is read together with a token that is %s", async (_how, age) => {
+    const jar = await signedIn();
+    travel(age);
+    const { result } = await runServerAction(jar, tokens.readToken);
+    expect(result).toMatchObject({
+      kind: "token",
+      subject: KEYCLOAK_STUB_PROFILE.sub,
+      session: await sessionOf(jar),
+    });
+  });
+
+  it("the session is another one after every sign-in, the subject stays", async () => {
+    const jar = await signedIn();
+    const { result: before } = await runServerAction(jar, tokens.readToken);
+    await signIn(authModule.auth, jar);
+    const { result: after } = await runServerAction(jar, tokens.readToken);
+    if (before.kind !== "token" || after.kind !== "token") throw new Error("There is no token");
+    expect(after.subject).toBe(before.subject);
+    expect(after.session).not.toBe(before.session);
+  });
+
+  it("a save for A with B's cookies is not sent", async () => {
+    const { exchange } = await import("@/lib/graphql/exchange");
+    const jar = await signedIn();
+    await signInAsSecondPerson(authModule.auth, keycloak, jar);
+    const saveFor = async (owner: string) =>
+      (await runServerAction(jar, () => exchange({ query: LeaveDocument }, { auth: { owner } })))
+        .result.kind;
+
+    expect(await saveFor(KEYCLOAK_STUB_PROFILE.sub)).toBe("someoneElse");
+    expect(received).toEqual([]);
+    expect(await saveFor(SECOND_PERSON)).toBe("answer");
+    expect(received).toEqual([`Bearer ${newestToken()}`]);
   });
 });
 
@@ -856,7 +918,7 @@ describe("signing out while an action is still running", () => {
     const read = async () => (await runServerAction(jar, tokens.readToken)).result;
 
     await openPage(jar, "empty");
-    expect(await read()).toEqual({ kind: "refused" });
+    expect(await read()).toEqual({ kind: "refused", session: await sessionOf(jar) });
 
     await openPage(jar);
     expect(await read()).toEqual({ kind: "noSession" });

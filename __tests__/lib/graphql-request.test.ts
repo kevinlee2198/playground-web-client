@@ -10,12 +10,13 @@ import {
   resetKeycloak,
   runPastKeycloakTimeout,
   travel,
+  createCookieJar,
   type AuthModule,
   type CookieJar,
 } from "../helpers/keycloak-auth";
 import { runServerAction } from "../helpers/next-request";
 
-const UNAVAILABLE = new Error("The access token could not be fetched");
+const UNAVAILABLE = new Error("GraphQL request failed: unavailable");
 const backendAuthorizations: (string | null)[] = [];
 const realFetch = globalThis.fetch;
 
@@ -75,6 +76,24 @@ describe("authQuery", () => {
     travel(5 * MINUTE);
 
     expect(await queryMe(jar)).toBeInstanceOf(await signedOutError());
+    expect(backendAuthorizations).toEqual([]);
+  });
+});
+
+describe("without a session", () => {
+  it("a read is sent without a token", async () => {
+    await queryMe(createCookieJar());
+
+    expect(backendAuthorizations).toEqual([null]);
+  });
+
+  it("a mutation is not sent", async () => {
+    const { authMutate } = await import("@/lib/graphql-request");
+    const { result } = await runServerAction(createCookieJar(), () =>
+      authMutate({ leave: true }).catch((error: unknown) => error),
+    );
+
+    expect(result).toBeInstanceOf(await signedOutError());
     expect(backendAuthorizations).toEqual([]);
   });
 });

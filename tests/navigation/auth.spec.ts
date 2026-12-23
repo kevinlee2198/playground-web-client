@@ -52,6 +52,30 @@ test.describe("Signing in and out with Keycloak", () => {
 
     await signIn(unauthenticatedPage);
   });
+
+  test("[CRITICAL] a 401 for the current user keeps the person signed in and lets them sign out", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    answerPublicHome(next);
+    answerFeed(next);
+    next.onFetch(
+      answerGraphQL(({ field }) =>
+        field === "me" ? new Response(null, { status: 401 }) : undefined,
+      ),
+    );
+    await unauthenticatedPage.goto("/en");
+    await signIn(unauthenticatedPage);
+
+    await unauthenticatedPage.locator(avatarMenu).click();
+    await expect(unauthenticatedPage.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+    await expect(unauthenticatedPage.getByRole("menuitem", { name: "View Profile" })).toHaveCount(0);
+    await unauthenticatedPage.getByRole("menuitem", { name: "Sign Out" }).click();
+
+    await expect(unauthenticatedPage.getByRole("button", { name: /sign in/i })).toBeVisible({
+      timeout: 10_000,
+    });
+  });
 });
 
 test("a soft navigation renews a session that is about to lapse", async ({

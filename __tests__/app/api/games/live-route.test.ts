@@ -89,7 +89,7 @@ it.each([
 });
 
 it("a refused session is answered 401", async () => {
-  authRequest.mockRejectedValue(new SignedOutError());
+  authRequest.mockRejectedValue(new SignedOutError("session"));
 
   const response = await get();
 
@@ -99,7 +99,7 @@ it("a refused session is answered 401", async () => {
 });
 
 it("an outage is answered 502", async () => {
-  authRequest.mockRejectedValue(new Error("The access token could not be fetched"));
+  authRequest.mockRejectedValue(new Error("GraphQL request GameCatchUp failed: unavailable"));
 
   const response = await get();
 

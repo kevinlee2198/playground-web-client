@@ -1,5 +1,5 @@
-import { ErrorClassification } from "./graphql-error-classification";
-import type { GraphQLError } from "./graphql/request";
+import { parseClassification } from "./graphql/error-classification";
+import type { GraphQLError } from "./graphql/exchange";
 
 export enum MutationErrorType {
   GRAPHQL_ERROR = "GRAPHQL_ERROR",
@@ -56,7 +56,7 @@ export function mutationErrorFromGraphQLErrors(
     errorType: MutationErrorType.GRAPHQL_ERROR,
     message: errors[0].message,
     isAuthorizationError: errors.some(
-      (e) => e.extensions?.classification === ErrorClassification.FORBIDDEN,
+      (e) => parseClassification(e.extensions?.classification) === "FORBIDDEN",
     ),
     field: null,
     code: null,

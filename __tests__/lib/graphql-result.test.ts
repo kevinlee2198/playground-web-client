@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GraphQLError } from "@/lib/graphql/request";
+import type { GraphQLError } from "@/lib/graphql/exchange";
 import {
   extractMutationResult,
   mutationErrorFromGraphQLErrors,

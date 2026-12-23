@@ -10,19 +10,33 @@ import {
   type StoredSession,
 } from "@/lib/auth";
 
+interface PersonalToken {
+  token: string;
+  expiresAt: number | null;
+  subject: string | null;
+  session: string;
+}
+
 export type TokenResult =
-  | { kind: "token"; token: string; expiresAt: number | null; keep: () => Promise<void> }
+  | ({ kind: "token"; keep: () => Promise<void> } & PersonalToken)
   | { kind: "noSession" }
   | { kind: "unavailable" }
-  | { kind: "refused" };
+  | { kind: "refused"; session: string };
 
 type StoredToken =
-  | { kind: "stored"; token: string; expiresAt: number | null }
+  | ({ kind: "stored" } & PersonalToken)
   | Exclude<TokenResult, { kind: "token" }>;
 
 export class SignedOutError extends Error {
-  constructor() {
+  readonly #session: string | null;
+
+  constructor(session: string | null) {
     super("The session has ended");
+    this.#session = session;
+  }
+
+  get session() {
+    return this.#session;
   }
 }
 
@@ -69,36 +83,39 @@ async function keepSession(renewed: RenewedTokens | null) {
   }
 }
 
-function usable(
-  token: string,
-  expiresAt: number | null,
-  renewed: RenewedTokens | null = null,
-): TokenResult {
-  return { kind: "token", token, expiresAt, keep: () => keepSession(renewed) };
+function usable(personal: PersonalToken, renewed: RenewedTokens | null = null): TokenResult {
+  const { token, expiresAt, subject, session } = personal;
+  return { kind: "token", token, expiresAt, subject, session, keep: () => keepSession(renewed) };
 }
 
 async function readStoredToken(headers: Headers): Promise<StoredToken> {
   try {
-    const session = await readStoredSession(headers);
-    if (!session) return { kind: "noSession" };
-    const { accessToken, expiresAt } = session;
-    return accessToken ? { kind: "stored", token: accessToken, expiresAt } : { kind: "refused" };
+    const stored = await readStoredSession(headers);
+    if (!stored) return { kind: "noSession" };
+    const { accessToken: token, expiresAt, subject, user } = stored;
+    return token
+      ? { kind: "stored", token, expiresAt, subject, session: user.id }
+      : { kind: "refused", session: user.id };
   } catch (error) {
     console.warn("[access-token] Reading the session failed:", reasonOf(error));
     return { kind: "unavailable" };
   }
 }
 
-async function renewAtKeycloak(headers: Headers, refusedToken?: string): Promise<TokenResult> {
+async function renewAtKeycloak(
+  headers: Headers,
+  { subject, session }: PersonalToken,
+  refusedToken?: string,
+): Promise<TokenResult> {
   try {
     const renewed = await renewKeycloakTokens(headers, refusedToken);
     const expiresAt = renewed.accessTokenExpiresAt?.getTime() ?? null;
     return renewed.accessToken && !hasExpired(expiresAt)
-      ? usable(renewed.accessToken, expiresAt, renewed)
+      ? usable({ token: renewed.accessToken, expiresAt, subject, session }, renewed)
       : { kind: "unavailable" };
   } catch (error) {
     console.warn("[access-token] Renewing the token failed:", reasonOf(error));
-    return { kind: endsSession(error) ? "refused" : "unavailable" };
+    return endsSession(error) ? { kind: "refused", session } : { kind: "unavailable" };
   }
 }
 
@@ -106,10 +123,10 @@ export async function readToken(): Promise<TokenResult> {
   const headers = await currentCookieHeaders();
   const stored = await readStoredToken(headers);
   if (stored.kind !== "stored") return stored;
-  const { token, expiresAt } = stored;
-  if (!isExpiring(expiresAt)) return usable(token, expiresAt);
-  if (await canStoreCookies()) return renewAtKeycloak(headers);
-  return hasExpired(expiresAt) ? { kind: "unavailable" } : usable(token, expiresAt);
+  const { expiresAt } = stored;
+  if (!isExpiring(expiresAt)) return usable(stored);
+  if (await canStoreCookies()) return renewAtKeycloak(headers, stored);
+  return hasExpired(expiresAt) ? { kind: "unavailable" } : usable(stored);
 }
 
 export async function renewToken(
@@ -119,8 +136,8 @@ export async function renewToken(
   const stored = await readStoredToken(headers);
   if (stored.kind !== "stored") return stored;
   const { token, expiresAt } = stored;
-  if (token !== refusedToken && !hasExpired(expiresAt)) return usable(token, expiresAt);
+  if (token !== refusedToken && !hasExpired(expiresAt)) return usable(stored);
   return (await canStoreCookies())
-    ? renewAtKeycloak(headers, refusedToken)
+    ? renewAtKeycloak(headers, stored, refusedToken)
     : { kind: "cannotStore" };
 }

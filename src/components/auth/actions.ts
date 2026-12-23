@@ -3,12 +3,8 @@
 import { auth, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { readToken, SignedOutError } from "@/lib/graphql/access-token";
-import {
-  authQuery,
-  ErrorClassification,
-  GraphQLHttpError,
-  type GraphQLResponse,
-} from "@/lib/graphql-request";
+import { parseClassification } from "@/lib/graphql/error-classification";
+import { authQuery, type GraphQLResponse } from "@/lib/graphql-request";
 import { headers } from "next/headers";
 
 interface CurrentUserInfo {
@@ -76,8 +72,7 @@ function refusesAnonymousCaller({ errors }: GraphQLResponse): boolean {
       ({ path, extensions }) =>
         path?.length === 1 &&
         path[0] === "me" &&
-        (extensions?.classification === ErrorClassification.UNAUTHORIZED ||
-          extensions?.classification === ErrorClassification.FORBIDDEN),
+        ["UNAUTHORIZED", "FORBIDDEN"].includes(parseClassification(extensions?.classification)),
     ) ?? false
   );
 }
@@ -101,9 +96,6 @@ export async function fetchCurrentUser(): Promise<FetchUserResult> {
 
     return { status: refusesAnonymousCaller(response) ? "unauthenticated" : "error" };
   } catch (error) {
-    const isSignedOut =
-      error instanceof SignedOutError ||
-      (error instanceof GraphQLHttpError && error.status === 401);
-    return { status: isSignedOut ? "unauthenticated" : "error" };
+    return { status: error instanceof SignedOutError ? "unauthenticated" : "error" };
   }
 }

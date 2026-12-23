@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ErrorClassification } from "@/lib/graphql-error-classification";
 import { MutationErrorType } from "@/lib/graphql-result";
-import type { GraphQLError, GraphQLResult } from "@/lib/graphql/request";
+import type { GraphQLError } from "@/lib/graphql/exchange";
+import type { GraphQLResult } from "@/lib/graphql/request";
 import { mutationResult, mutationUnion } from "@/lib/graphql/result";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 
@@ -26,7 +26,7 @@ type Follow = {
     | { __typename: "UserNotFoundError"; message: string };
 };
 
-function graphQLError(classification: ErrorClassification): GraphQLError {
+function graphQLError(classification: string): GraphQLError {
   return { message: "boom", locations: [], path: [], extensions: { classification } };
 }
 
@@ -121,7 +121,7 @@ describe("mutationUnion", () => {
   it("fails on any request error, even with data", () => {
     const response: GraphQLResult<Follow> = {
       data: { followUser: { __typename: "FollowUserResponse", user: { id: "1" } } },
-      errors: [graphQLError(ErrorClassification.BAD_REQUEST)],
+      errors: [graphQLError("BAD_REQUEST")],
     };
 
     expect(mutationUnion(response, "followUser")).toEqual({
@@ -133,7 +133,7 @@ describe("mutationUnion", () => {
   it("marks a FORBIDDEN request error as an authorization error", () => {
     const response: GraphQLResult<Follow> = {
       data: null,
-      errors: [graphQLError(ErrorClassification.FORBIDDEN)],
+      errors: [graphQLError("FORBIDDEN")],
     };
 
     expect(mutationUnion(response, "followUser")).toMatchObject({ isAuthorizationError: true });

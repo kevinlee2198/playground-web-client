@@ -9,15 +9,23 @@ const { mockReadToken, mockFetch, keep } = vi.hoisted(() => ({
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
 vi.mock("@/lib/graphql/access-token", () => ({
   readToken: mockReadToken,
-  SignedOutError: class extends Error {},
+  SignedOutError: class extends Error {
+    constructor(readonly session: string | null) {
+      super("The session has ended");
+    }
+  },
 }));
 
-import { authRequest, request } from "@/lib/graphql/request";
+import { authExchange, authRequest, request } from "@/lib/graphql/request";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 
 const GameDocument = "query Game($id:ID!){game(id:$id){id}}" as TypedDocument<
   { game: { id: string } | null },
   { id: string; after?: string | null }
+>;
+const LeaveDocument = "mutation Leave{leave}" as TypedDocument<
+  { leave: boolean },
+  { [key: string]: never }
 >;
 const MeDocument = "query Me{me{id}}" as TypedDocument<
   { me: { id: string } },
@@ -32,7 +40,14 @@ function sentRequest() {
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
   mockFetch.mockImplementation(async () => Response.json({ data: { game: null } }));
-  mockReadToken.mockResolvedValue({ kind: "token", token: "token", expiresAt: null, keep });
+  mockReadToken.mockResolvedValue({
+    kind: "token",
+    token: "token",
+    expiresAt: null,
+    subject: "alice",
+    session: "session",
+    keep,
+  });
 });
 
 afterEach(() => {
@@ -50,6 +65,7 @@ describe("request", () => {
     expect(result).toEqual({ data: { game: null } });
     expect(sentRequest()).toEqual({
       url: "http://backend.test/graphql",
+      signal: expect.any(AbortSignal),
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: {
@@ -68,20 +84,26 @@ describe("request", () => {
   });
 
   it("passes the signal and the cache options to fetch", async () => {
-    const { signal } = new AbortController();
+    const caller = new AbortController();
 
-    await request(MeDocument, {}, { signal, next: { revalidate: 60, tags: ["a", "b"] } });
+    await request(
+      MeDocument,
+      {},
+      { signal: caller.signal, next: { revalidate: 60, tags: ["a", "b"] } },
+    );
 
-    expect(sentRequest()).toMatchObject({
-      signal,
-      next: { revalidate: 60, tags: ["a", "b"] },
-    });
+    const { signal, next } = sentRequest();
+    expect(next).toEqual({ revalidate: 60, tags: ["a", "b"] });
+    expect(signal.aborted).toBe(false);
+    caller.abort();
+    expect(signal.aborted).toBe(true);
   });
 
   it("throws with the operation name when the server does not answer with a result", async () => {
-    mockFetch.mockResolvedValue(new Response(null, { status: 503 }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetch.mockResolvedValue(new Response(null, { status: 500 }));
 
-    await expect(request(MeDocument)).rejects.toThrow("Me failed with status 503");
+    await expect(request(MeDocument)).rejects.toThrow("GraphQL request Me failed: unanswered");
   });
 
   it("returns data and errors together and logs the errors with the operation name", async () => {
@@ -108,6 +130,13 @@ describe("request", () => {
   });
 });
 
+describe("a mutation sent with request", () => {
+  it("is not sent", async () => {
+    await expect(request(LeaveDocument)).rejects.toMatchObject({ session: null });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("authRequest", () => {
   it("adds the token", async () => {
     await authRequest(MeDocument);
@@ -118,7 +147,20 @@ describe("authRequest", () => {
     });
   });
 
-  it("sends the request without a token when there is no session", async () => {
+  it("does not send a mutation when there is no session", async () => {
+    mockReadToken.mockResolvedValue({ kind: "noSession" });
+
+    await expect(authRequest(LeaveDocument)).rejects.toMatchObject({ session: null });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("sends a mutation with the token", async () => {
+    await authRequest(LeaveDocument);
+
+    expect(sentRequest().headers).toMatchObject({ Authorization: "Bearer token" });
+  });
+
+  it("sends a read without a token when there is no session", async () => {
     mockReadToken.mockResolvedValue({ kind: "noSession" });
 
     await authRequest(MeDocument);
@@ -126,10 +168,13 @@ describe("authRequest", () => {
     expect(sentRequest().headers).toEqual({ "Content-Type": "application/json" });
   });
 
-  it.each(["unavailable", "refused"])("sends nothing when the token is %s", async (kind) => {
-    mockReadToken.mockResolvedValue({ kind });
+  it.each([
+    [{ kind: "unavailable" }, { message: "GraphQL request Me failed: unavailable" }],
+    [{ kind: "refused", session: "session" }, { session: "session" }],
+  ])("sends nothing when the token is $kind", async (result, error) => {
+    mockReadToken.mockResolvedValue(result);
 
-    await expect(authRequest(MeDocument)).rejects.toThrow();
+    await expect(authRequest(MeDocument)).rejects.toMatchObject(error);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
@@ -137,8 +182,31 @@ describe("authRequest", () => {
     await authRequest(MeDocument);
     expect(keep).toHaveBeenCalledOnce();
 
+    vi.spyOn(console, "error").mockImplementation(() => {});
     mockFetch.mockResolvedValue(new Response(null, { status: 401 }));
-    await expect(authRequest(MeDocument)).rejects.toThrow("Me failed with status 401");
+    await expect(authRequest(MeDocument)).rejects.toThrow("GraphQL request Me failed: unavailable");
     expect(keep).toHaveBeenCalledOnce();
+  });
+});
+
+describe("authExchange", () => {
+  it("returns what came back and logs the errors with the operation name", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errors = [{ message: "boom" }];
+    mockFetch.mockResolvedValue(Response.json({ data: null, errors }));
+
+    expect(await authExchange(MeDocument, {}, { auth: "required" })).toEqual({
+      kind: "answer",
+      data: null,
+      errors,
+    });
+    expect(log).toHaveBeenCalledWith("GraphQL errors in Me:", errors);
+  });
+
+  it("does not throw when nothing was sent", async () => {
+    expect(await authExchange(MeDocument, {}, { auth: { owner: "bob" } })).toEqual({
+      kind: "someoneElse",
+    });
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

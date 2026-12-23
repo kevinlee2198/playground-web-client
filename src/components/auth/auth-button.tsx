@@ -9,33 +9,59 @@ import { Skeleton } from "../ui/skeleton";
 import { TypographyP } from "../ui/typography";
 import { fetchCurrentUser } from "./actions";
 
+interface CurrentUser {
+  username: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+interface CurrentUserRead {
+  sessionUserId: string;
+  user: CurrentUser | null;
+}
+
 export default function AuthButton() {
   const t = useTranslations();
   const session = useSession();
-  const [currentUser, setCurrentUser] = useState<{
-    id: string;
-    username: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-  } | null>(null);
+  const [lastRead, setLastRead] = useState<CurrentUserRead | null>(null);
+  const sessionUser = session?.data?.user;
 
   useEffect(() => {
-    if (session?.data?.user) {
-      fetchCurrentUser().then((result) => {
+    if (!sessionUser) return;
+    const sessionUserId = sessionUser.id;
+    let isStale = false;
+
+    function keepLastUser() {
+      setLastRead((last) =>
+        last?.sessionUserId === sessionUserId ? last : { sessionUserId, user: null },
+      );
+    }
+
+    fetchCurrentUser().then(
+      (result) => {
+        if (isStale) return;
         switch (result.status) {
           case "authenticated":
-            setCurrentUser(result.user);
+            setLastRead({ sessionUserId, user: result.user });
             break;
           case "unauthenticated":
             signOut();
             break;
           case "error":
+            keepLastUser();
             break;
         }
-      });
-    }
-  }, [session?.data?.user]);
+      },
+      () => {
+        if (!isStale) keepLastUser();
+      },
+    );
+
+    return () => {
+      isStale = true;
+    };
+  }, [sessionUser]);
 
   if (session.isPending) {
     return (
@@ -45,7 +71,7 @@ export default function AuthButton() {
     );
   }
 
-  if (!session?.data?.user) {
+  if (!sessionUser) {
     return (
       <Button onClick={signInWithKeycloak}>
         <TypographyP as="span">{t("auth.signIn")}</TypographyP>
@@ -53,7 +79,7 @@ export default function AuthButton() {
     );
   }
 
-  if (!currentUser) {
+  if (lastRead?.sessionUserId !== sessionUser.id) {
     return (
       <div className="flex items-center gap-3">
         <Skeleton className="h-9 w-9 rounded-full" />
@@ -61,13 +87,20 @@ export default function AuthButton() {
     );
   }
 
+  const { user: currentUser } = lastRead;
+  const { name, email } = sessionUser;
+
   return (
     <UserAvatarMenu
-      user={{
-        username: currentUser.username,
-        name: `${currentUser.firstName} ${currentUser.lastName}`,
-        email: currentUser.email,
-      }}
+      user={
+        currentUser
+          ? {
+              username: currentUser.username,
+              name: `${currentUser.firstName} ${currentUser.lastName}`,
+              email: currentUser.email,
+            }
+          : { name, email }
+      }
     />
   );
 }
