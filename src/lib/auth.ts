@@ -1,5 +1,5 @@
-import { BASE_ERROR_CODES, betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { BASE_ERROR_CODES, betterAuth, type BetterAuthPlugin } from "better-auth";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { genericOAuth, keycloak } from "better-auth/plugins/generic-oauth";
 import { env } from "./env";
@@ -7,6 +7,58 @@ import { env } from "./env";
 export const keycloakIssuer = `${env.KEYCLOAK_URL}/realms/${env.KEYCLOAK_REALM}`;
 
 const KEYCLOAK_TIMEOUT_MS = 5000;
+
+function refusesRefreshToken(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 400 &&
+    "error" in error &&
+    error.error === "invalid_grant"
+  );
+}
+
+function reportRefreshRefusals(): BetterAuthPlugin {
+  const refusals = new WeakSet<object>();
+  const matcher = ({ path }: { path?: string }) => path === "/get-access-token";
+  return {
+    id: "report-refresh-refusals",
+    hooks: {
+      before: [
+        {
+          matcher,
+          handler: createAuthMiddleware(async ({ context }) => {
+            context.socialProviders = context.socialProviders.map((provider) => ({
+              ...provider,
+              refreshAccessToken: async (...args) => {
+                try {
+                  return await provider.refreshAccessToken!(...args);
+                } catch (error) {
+                  if (refusesRefreshToken(error)) refusals.add(context);
+                  throw error;
+                }
+              },
+            }));
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher,
+          handler: createAuthMiddleware(async ({ context }) => {
+            if (refusals.has(context)) {
+              throw APIError.from("UNAUTHORIZED", {
+                code: "KEYCLOAK_REFRESH_REFUSED",
+                message: "Keycloak refused the refresh token",
+              });
+            }
+          }),
+        },
+      ],
+    },
+  };
+}
 
 export const auth = betterAuth({
   session: {
@@ -72,6 +124,7 @@ export const auth = betterAuth({
         }),
       ],
     }),
+    reportRefreshRefusals(),
     nextCookies(), // make sure this is the last plugin in the array
   ],
 });
@@ -109,4 +162,9 @@ export function getKeycloakTokens(headers: Headers) {
   );
 }
 
-export const KEYCLOAK_UNAVAILABLE = new Set(["PROVIDER_NOT_SUPPORTED", "KEYCLOAK_TIMEOUT"]);
+export function endsSession(error: unknown) {
+  return (
+    isAPIError(error) &&
+    (error.statusCode === 401 || error.body?.code === BASE_ERROR_CODES.ACCOUNT_NOT_FOUND.code)
+  );
+}

@@ -1,6 +1,6 @@
 "use server";
 
-import { auth, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
+import { auth, endsSession, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
 import { env } from "@/lib/env";
 import {
   authQuery,
@@ -76,10 +76,14 @@ export async function getAccessToken(): Promise<TokenInfo | null> {
       expiresAt: tokenResponse.accessTokenExpiresAt?.getTime() ?? null,
     };
   } catch (error) {
+    if (!endsSession(error)) {
+      throw error;
+    }
     console.warn(
       "[getAccessToken] Token fetch failed:",
       error instanceof Error ? error.message : String(error),
     );
+    await auth.api.signOut({ headers: reqHeaders });
     return null;
   }
 }

@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import { vi } from "vitest";
 import {
   KEYCLOAK_STUB_CLIENT_ID,
@@ -7,6 +8,23 @@ import {
 
 export const APP_URL = "http://localhost:3000";
 export const MINUTE = 60 * 1000;
+
+export function answerWith(status: number, body: string) {
+  return (res: ServerResponse) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(body);
+  };
+}
+
+export const REFRESH_OUTAGES: [string, NonNullable<KeycloakStub["failRefresh"]>][] = [
+  ["HTTP 503", answerWith(503, '{"error":"unavailable"}')],
+  ["HTTP 503 that names invalid_grant", answerWith(503, '{"error":"invalid_grant"}')],
+  ["HTTP 429", answerWith(429, '{"error":"slow_down"}')],
+  ["HTTP 400 for another reason", answerWith(400, '{"error":"invalid_client"}')],
+  ["a network failure", (res) => res.destroy()],
+  ["an answer that is not JSON", answerWith(200, "<html>")],
+  ["an answer without a token", answerWith(200, "{}")],
+];
 
 export function travel(ms: number) {
   vi.setSystemTime(Date.now() + ms);

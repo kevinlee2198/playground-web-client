@@ -32,20 +32,16 @@ export function getGraphQLWsClient(
   if (client) return client;
   disposed = false;
 
-  client = createClient({
+  const created: Client = createClient({
     url: getWsUrl(),
     connectionParams: async () => {
       try {
         const tokenInfo = await fetchToken();
-        if (tokenInfo) {
-          lastExpiresAt = tokenInfo.expiresAt;
-          return { Authorization: `Bearer ${tokenInfo.token}` };
-        }
-        lastExpiresAt = null;
-        return {};
+        lastExpiresAt = tokenInfo?.expiresAt ?? null;
+        return tokenInfo ? { Authorization: `Bearer ${tokenInfo.token}` } : {};
       } catch (error) {
         console.error("[graphql-ws] Failed to fetch token:", error);
-        lastExpiresAt = null;
+        created.terminate();
         return {};
       }
     },
@@ -81,7 +77,8 @@ export function getGraphQLWsClient(
     },
   });
 
-  return client;
+  client = created;
+  return created;
 }
 
 export function disposeGraphQLWsClient(): void {

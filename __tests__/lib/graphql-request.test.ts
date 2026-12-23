@@ -5,6 +5,7 @@ import {
   createCookieJar,
   loadAuth,
   MINUTE,
+  REFRESH_OUTAGES,
   runPastKeycloakTimeout,
   signIn,
   travel,
@@ -47,6 +48,7 @@ afterEach(() => {
   vi.useRealTimers();
   keycloak.available = true;
   keycloak.refuseRefresh = false;
+  keycloak.failRefresh = null;
   keycloak.tokenDelay = 0;
   backendAuthorizations.length = 0;
 });
@@ -76,6 +78,23 @@ describe("authQuery", () => {
 
     expect(backendAuthorizations).toEqual([null]);
   });
+});
+
+describe("authQuery when the refresh fails without a refusal", () => {
+  it.each(REFRESH_OUTAGES)(
+    "fails on %s instead of asking the backend anonymously",
+    async (_answer, failRefresh) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      await signedInJar();
+      keycloak.failRefresh = failRefresh;
+      travel(5 * MINUTE);
+
+      await expect(queryMe()).rejects.toMatchObject({
+        body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
+      });
+      expect(backendAuthorizations).toEqual([]);
+    },
+  );
 });
 
 describe("authQuery when Keycloak does not answer", () => {

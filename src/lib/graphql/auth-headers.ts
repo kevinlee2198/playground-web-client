@@ -1,6 +1,5 @@
-import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
-import { auth, getKeycloakTokens, KEYCLOAK_UNAVAILABLE } from "@/lib/auth";
+import { auth, endsSession, getKeycloakTokens } from "@/lib/auth";
 
 export async function getAuthHeaders() {
   const reqHeaders = await headers();
@@ -22,7 +21,7 @@ export async function getAuthHeaders() {
 
     return { Authorization: `Bearer ${tokenResponse.accessToken}` };
   } catch (error) {
-    if (isAPIError(error) && KEYCLOAK_UNAVAILABLE.has(error.body?.code ?? "")) {
+    if (!endsSession(error)) {
       throw error;
     }
     console.warn(

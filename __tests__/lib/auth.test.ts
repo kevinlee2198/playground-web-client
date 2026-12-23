@@ -7,9 +7,11 @@ import {
 } from "../../tests/fixtures/keycloak-stub";
 import {
   APP_URL,
+  answerWith,
   createCookieJar,
   loadAuth,
   MINUTE,
+  REFRESH_OUTAGES,
   runPastKeycloakTimeout,
   signIn,
   travel,
@@ -33,6 +35,7 @@ afterEach(() => {
   vi.useRealTimers();
   keycloak.available = true;
   keycloak.refuseRefresh = false;
+  keycloak.failRefresh = null;
   keycloak.tokenDelay = 0;
   keycloak.profile = { ...KEYCLOAK_STUB_PROFILE };
 });
@@ -323,7 +326,63 @@ describe("getKeycloakTokens", () => {
     travel(5 * MINUTE);
 
     await expect(authModule.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
-      body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
+      body: { code: "KEYCLOAK_REFRESH_REFUSED" },
+    });
+  });
+});
+
+describe("getKeycloakTokens when the refresh fails without a refusal", () => {
+  it.each(REFRESH_OUTAGES)(
+    "reports an outage on %s and refreshes once Keycloak recovers",
+    async (_answer, failRefresh) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = createCookieJar();
+      await signIn(authModule.auth, jar);
+      keycloak.failRefresh = failRefresh;
+      travel(5 * MINUTE);
+
+      await expect(authModule.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+        body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
+      });
+
+      keycloak.failRefresh = null;
+      const tokens = await authModule.getKeycloakTokens(jar.headers());
+      expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
+    },
+  );
+
+  it("tells an outage from a refusal when both happen at once", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    travel(5 * MINUTE);
+    const answers = [503, 400];
+    keycloak.failRefresh = (res) =>
+      answerWith(answers.shift() ?? 500, '{"error":"invalid_grant"}')(res);
+
+    const results = await Promise.allSettled([
+      authModule.getKeycloakTokens(jar.headers()),
+      authModule.getKeycloakTokens(jar.headers()),
+    ]);
+
+    const codes = results.map((result) =>
+      result.status === "rejected" ? result.reason.body.code : "refreshed",
+    );
+    expect(codes.sort()).toEqual(["FAILED_TO_GET_ACCESS_TOKEN", "KEYCLOAK_REFRESH_REFUSED"]);
+  });
+
+  it("still recognizes a refusal after a discovery that was retried", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = createCookieJar();
+    await signIn(authModule.auth, jar);
+    keycloak.available = false;
+    const startedDuringOutage = await loadAuth(keycloak);
+    keycloak.available = true;
+    keycloak.refuseRefresh = true;
+    travel(5 * MINUTE);
+
+    await expect(startedDuringOutage.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+      body: { code: "KEYCLOAK_REFRESH_REFUSED" },
     });
   });
 });

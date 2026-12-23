@@ -7,6 +7,7 @@ import {
   createCookieJar,
   loadAuth,
   MINUTE,
+  REFRESH_OUTAGES,
   signIn,
   travel,
   type AuthModule,
@@ -58,6 +59,7 @@ beforeAll(async () => {
 afterEach(async () => {
   vi.useRealTimers();
   keycloak.available = true;
+  keycloak.failRefresh = null;
   keycloak.tokenDelay = 0;
   keycloak.tokenPadding = 0;
   (await authModule.auth.$context).rateLimit.enabled = false;
@@ -158,6 +160,31 @@ describe("proxy", () => {
     expect(response.headers.get("x-middleware-next")).toBe("1");
     expect(setCookieNames(response)).toContain("better-auth.session_data");
   }, 15_000);
+
+  it.each(REFRESH_OUTAGES)(
+    "renders the page and keeps the session and its tokens when the refresh ends in %s",
+    async (_answer, failRefresh) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = createCookieJar();
+      await signIn(authModule.auth, jar);
+      keycloak.failRefresh = failRefresh;
+
+      travel(10 * MINUTE);
+      const response = await followLink(jar, "/en/games");
+
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(setCookieNames(response)).toContain("better-auth.session_data");
+      expect(deletedCookieNames(response)).toEqual([]);
+      await expect(authModule.getKeycloakTokens(renderHeaders(response))).rejects.toMatchObject({
+        body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
+      });
+
+      keycloak.failRefresh = null;
+      await followLink(jar, "/en/games");
+      const tokens = await authModule.getKeycloakTokens(jar.headers());
+      expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
+    },
+  );
 
   it("keeps renewing cookies when there are more page requests than the auth rate limit allows", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

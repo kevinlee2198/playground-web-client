@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 
@@ -25,6 +25,7 @@ export async function startKeycloakStub(port = 0) {
     url: "",
     available: true,
     refuseRefresh: false,
+    failRefresh: null as ((res: ServerResponse) => void) | null,
     tokenDelay: 0,
     tokenPadding: 0,
     profile: { ...KEYCLOAK_STUB_PROFILE },
@@ -118,6 +119,7 @@ export async function startKeycloakStub(port = 0) {
         if (params.get("client_id") !== KEYCLOAK_STUB_CLIENT_ID) return json(401, { error: "invalid_client" });
         if (params.get("grant_type") === "refresh_token") {
           stub.refreshes += 1;
+          if (stub.failRefresh) return stub.failRefresh(res);
           if (stub.refuseRefresh || !refreshTokens.has(params.get("refresh_token") ?? "")) {
             return json(400, { error: "invalid_grant" });
           }
