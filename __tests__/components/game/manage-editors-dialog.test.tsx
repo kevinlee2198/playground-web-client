@@ -309,6 +309,77 @@ describe("ManageEditorsDialog", () => {
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
   });
 
+  describe("when the members cannot be loaded", () => {
+    async function openFailedDialog() {
+      renderWithMessages(dialog(true));
+      return screen.findByRole("button", { name: "Try again" });
+    }
+
+    it.each([
+      ["answers with a failure", () => mockLoadMembers.mockResolvedValueOnce(null)],
+      ["is lost", () => mockLoadMembers.mockRejectedValueOnce(new Error("offline"))],
+    ])("shows the error, not an empty list, when the request %s", async (_case, fail) => {
+      fail();
+
+      await openFailedDialog();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+      expect(screen.queryByText("No editors yet")).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText("Search users...")).not.toBeInTheDocument();
+    });
+
+    it("loads the list on a retry, and moves the focus to the title", async () => {
+      mockLoadMembers.mockResolvedValueOnce(null);
+      const retry = await openFailedDialog();
+      retry.focus();
+
+      fireEvent.click(retry);
+
+      expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Manage Editors" })).toHaveFocus();
+    });
+
+    it("keeps the error when the retry fails too", async () => {
+      mockLoadMembers.mockResolvedValue(null);
+      const retry = await openFailedDialog();
+
+      fireEvent.click(retry);
+
+      await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
+      );
+      expect(screen.queryByText("No editors yet")).not.toBeInTheDocument();
+    });
+
+    it("shows the error, not the old list, when the reload after a transfer fails", async () => {
+      mockTransfer.mockResolvedValue({ success: true });
+      await openDialog();
+      mockLoadMembers.mockResolvedValueOnce(null);
+
+      fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
+      const confirm = await screen.findByRole("alertdialog");
+      fireEvent.click(within(confirm).getByRole("button", { name: "Transfer Ownership" }));
+
+      expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+      expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
+    });
+
+    it("starts over when it opens again", async () => {
+      mockLoadMembers.mockResolvedValueOnce(null);
+      const { rerender } = renderWithMessages(dialog(true));
+      await screen.findByRole("button", { name: "Try again" });
+
+      rerender(dialog(false));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      rerender(dialog(true));
+
+      expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+  });
+
   describe("with a hidden editor", () => {
     beforeEach(() => {
       mockLoadMembers.mockResolvedValue({

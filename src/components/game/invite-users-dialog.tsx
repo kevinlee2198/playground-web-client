@@ -5,6 +5,7 @@ import {
   loadGameInvitations,
   sendGameInvitations,
 } from "@/app/[locale]/game/invitation-actions";
+import { LoadError } from "@/components/playground/load-error";
 import { searchUsers } from "@/components/search/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import type {
   GameInvitationFragment,
@@ -49,14 +50,19 @@ export function InviteUsersDialog({
   onOpenChange,
 }: InviteUsersDialogProps) {
   const t = useTranslations("game.invitations");
+  const titleId = useId();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("dialogTitle")}</DialogTitle>
+          <DialogTitle id={titleId}>{t("dialogTitle")}</DialogTitle>
         </DialogHeader>
-        <InviteUsersPanel gameId={gameId} onDone={() => onOpenChange(false)} />
+        <InviteUsersPanel
+          gameId={gameId}
+          titleId={titleId}
+          onDone={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -64,9 +70,11 @@ export function InviteUsersDialog({
 
 function InviteUsersPanel({
   gameId,
+  titleId,
   onDone,
 }: {
   gameId: string;
+  titleId: string;
   onDone: () => void;
 }) {
   const t = useTranslations("game.invitations");
@@ -83,22 +91,23 @@ function InviteUsersPanel({
     GameInvitationFragment[]
   >([]);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [isSending, startSending] = useTransition();
   const [isCancelling, startCancelling] = useTransition();
 
   const loadInvitations = useCallback(
     () =>
       loadGameInvitations(gameId)
+        .catch(() => null)
         .then((result) => {
-          if (result) {
-            setExistingInvitations(
-              result.edges
-                .map((e) => e.node)
-                .filter((inv) => inv.status !== GameInvitationStatus.CANCELLED),
-            );
-          }
-        })
-        .finally(() => setIsLoadingInvitations(false)),
+          setExistingInvitations(
+            (result?.edges ?? [])
+              .map((e) => e.node)
+              .filter((inv) => inv.status !== GameInvitationStatus.CANCELLED),
+          );
+          setHasError(!result);
+          setIsLoadingInvitations(false);
+        }),
     [gameId],
   );
 
@@ -401,6 +410,9 @@ function InviteUsersPanel({
 
   function renderPhase(): React.ReactNode {
     if (isLoadingInvitations) return null;
+    if (hasError) {
+      return <LoadError headingId={titleId} onRetry={loadInvitations} />;
+    }
     if (sendResults !== null) return renderResultsPhase(sendResults);
     return renderStagingPhase();
   }

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   AddGameMediaLinkDocument,
+  MoreGameMediaDocument,
   ResolveUrlDocument,
 } from "@/app/[locale]/game/game-media.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
@@ -110,6 +111,53 @@ test.describe("Game Media Gallery", () => {
     await expect(
       authenticatedPage.getByText(/no media yet/i),
     ).toBeVisible();
+  });
+
+  test("a retry that loads more photos leaves the keyboard at the last one that was there", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const photos = Array.from({ length: 12 }, (_, index) =>
+      mockImageMedia({ id: `photo-${index + 1}`, title: `Photo ${index + 1}` }),
+    );
+    answerGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      media: {
+        ...buildConnection(photos),
+        pageInfo: { hasNextPage: true, endCursor: "cursor-photo-12" },
+      },
+    });
+    let requests = 0;
+    next.onFetch(
+      answer(MoreGameMediaDocument, ({ after }) => {
+        expect(after).toBe("cursor-photo-12");
+        requests += 1;
+        return requests === 1
+          ? new Response(null, { status: 500 })
+          : {
+              data: {
+                game: {
+                  media: buildConnection([mockImageMedia({ id: "photo-13", title: "Photo 13" })]),
+                },
+              },
+            };
+      }),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    const heading = authenticatedPage.getByRole("heading", { name: "Photos & Videos" });
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await authenticatedPage.getByRole("button", { name: "Load More" }).click();
+    await retry.scrollIntoViewIfNeeded();
+    await expect(heading).not.toBeInViewport();
+
+    await retry.press("Enter");
+
+    await expect(authenticatedPage.getByAltText("Photo 13")).toBeAttached();
+    await expect(retry).toHaveCount(0);
+    const lastLoadedBefore = authenticatedPage.locator("#game-media-photo-12");
+    await expect(lastLoadedBefore).toBeFocused();
+    await expect(lastLoadedBefore).toBeInViewport();
+    await expect(heading).not.toBeInViewport();
   });
 });
 

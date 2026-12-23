@@ -280,6 +280,68 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
   });
 
+  describe("when the invitations cannot be loaded", () => {
+    async function openFailedDialog() {
+      render(dialog(true));
+      return screen.findByRole("button", { name: "Try again" });
+    }
+
+    it.each([
+      ["answers with a failure", () => mockLoadInvitations.mockResolvedValueOnce(null)],
+      ["is lost", () => mockLoadInvitations.mockRejectedValueOnce(new Error("offline"))],
+    ])("shows the error, not an empty list, when the request %s", async (_case, fail) => {
+      fail();
+
+      await openFailedDialog();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+      expect(screen.queryByText("No invitations sent yet")).not.toBeInTheDocument();
+      expect(screen.queryByPlaceholderText("Search users to invite...")).not.toBeInTheDocument();
+    });
+
+    it("loads the list on a retry, and moves the focus to the title", async () => {
+      mockLoadInvitations.mockResolvedValueOnce(null);
+      const retry = await openFailedDialog();
+      retry.focus();
+
+      fireEvent.click(retry);
+
+      expect(await screen.findByText("Carol King")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Invite Users" })).toHaveFocus();
+    });
+
+    it("keeps the error when the retry fails too", async () => {
+      mockLoadInvitations.mockResolvedValue(null);
+      const retry = await openFailedDialog();
+
+      fireEvent.click(retry);
+
+      await waitFor(() => expect(mockLoadInvitations).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
+      );
+      expect(screen.queryByText("No invitations sent yet")).not.toBeInTheDocument();
+    });
+
+    it("shows the error, not the old list, when the reload after a send fails", async () => {
+      mockSendInvitations.mockResolvedValue({
+        success: true,
+        results: [{ userId: alice.id, invitation: { id: "inv-3" }, error: null }],
+      });
+      await openDialog();
+      search("o");
+      fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+      mockLoadInvitations.mockResolvedValueOnce(null);
+
+      fireEvent.click(await screen.findByRole("button", { name: "Invite More" }));
+
+      expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+      expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
+    });
+  });
+
   describe("with a hidden invitee", () => {
     beforeEach(() => {
       mockLoadInvitations.mockResolvedValue({

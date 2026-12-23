@@ -8,7 +8,7 @@ import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaNode, LivestreamMediaNode } from "@/lib/types/game-media";
 import { Link as LinkIcon, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { AddLinkDialog } from "./add-link-dialog";
 import { GameMediaGallery } from "./game-media-gallery";
 import { LiveStreamSection } from "./live-stream-section";
@@ -33,6 +33,7 @@ export function GameMediaSection({
   gameVisibility,
 }: GameMediaSectionProps) {
   const t = useTranslations("game.media");
+  const headingId = useId();
   const [addLinkOpen, setAddLinkOpen] = useState(false);
 
   const [livestream] = useState(() =>
@@ -77,7 +78,7 @@ export function GameMediaSection({
     [],
   );
 
-  const isEmpty = media.length === 0 && !livestream;
+  const isEmpty = media.length === 0 && !livestream && !pageInfo.hasNextPage;
 
   if (isEmpty && !canContribute) {
     return null;
@@ -86,7 +87,7 @@ export function GameMediaSection({
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <TypographyH3 as="h2">{t("title")}</TypographyH3>
+        <TypographyH3 as="h2" id={headingId}>{t("title")}</TypographyH3>
         {media.length > 0 && (
           <Badge variant="secondary">{media.length}</Badge>
         )}
@@ -124,6 +125,7 @@ export function GameMediaSection({
 
       <GameMediaGallery
         gameId={gameId}
+        headingId={headingId}
         media={media}
         pageInfo={pageInfo}
         canContribute={canContribute}

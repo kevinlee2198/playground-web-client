@@ -6,6 +6,7 @@ import {
   confirmGameMediaUpload,
   requestGameMediaUpload,
 } from "@/app/[locale]/upload/actions";
+import { LoadError } from "@/components/playground/load-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -36,6 +37,7 @@ import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
 
 interface GameMediaGalleryProps {
   gameId: string;
+  headingId: string;
   media: Edge<GameMediaNode>[];
   pageInfo: ForwardPageInfo;
   canContribute: boolean;
@@ -56,8 +58,13 @@ interface UploadingFile {
   status: "uploading" | "error";
 }
 
+function mediaItemId(mediaId: string): string {
+  return `game-media-${mediaId}`;
+}
+
 export function GameMediaGallery({
   gameId,
+  headingId,
   media,
   pageInfo,
   canContribute,
@@ -71,6 +78,7 @@ export function GameMediaGallery({
 }: GameMediaGalleryProps) {
   const t = useTranslations("game.media");
   const [isLoading, setIsLoading] = useState(false);
+  const [hasError, setHasError] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState<
     Map<string, UploadingFile>
   >(new Map());
@@ -97,12 +105,13 @@ export function GameMediaGallery({
       gameId,
       12,
       pageInfo.endCursor ?? undefined,
-    );
+    ).catch(() => null);
 
     if (result) {
       onMediaLoaded(result.edges, result.pageInfo);
     }
 
+    setHasError(!result);
     isLoadingRef.current = false;
     setIsLoading(false);
   }
@@ -270,7 +279,8 @@ export function GameMediaGallery({
     );
   }
 
-  const isEmpty = media.length === 0 && uploadingFiles.size === 0;
+  const isEmpty =
+    media.length === 0 && uploadingFiles.size === 0 && !pageInfo.hasNextPage;
 
   if (isEmpty && !canContribute) {
     return null;
@@ -325,13 +335,14 @@ export function GameMediaGallery({
     <>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
         {media.map((edge) => (
-          <GameMediaItem
-            key={edge.node.id}
-            media={edge.node}
-            canDelete={canDeleteMedia(edge.node)}
-            gameVisibility={gameVisibility}
-            onDelete={handleDeleteClick}
-          />
+          <div key={edge.node.id} id={mediaItemId(edge.node.id)}>
+            <GameMediaItem
+              media={edge.node}
+              canDelete={canDeleteMedia(edge.node)}
+              gameVisibility={gameVisibility}
+              onDelete={handleDeleteClick}
+            />
+          </div>
         ))}
         {Array.from(uploadingFiles).map(([fileId, uploadFile]) => (
           <GameMediaUploadPlaceholder
@@ -348,7 +359,18 @@ export function GameMediaGallery({
         {canContribute && uploadButton}
       </div>
 
-      {pageInfo.hasNextPage && (
+      {hasError && (
+        <LoadError
+          headingId={
+            media.length > 0
+              ? mediaItemId(media[media.length - 1].node.id)
+              : headingId
+          }
+          onRetry={handleLoadMore}
+        />
+      )}
+
+      {pageInfo.hasNextPage && !hasError && (
         <div className="mt-4 flex justify-center">
           <Button
             variant="outline"

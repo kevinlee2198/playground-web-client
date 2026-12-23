@@ -6,6 +6,7 @@ import {
   removeGameEditor,
   transferGameOwnership,
 } from "@/app/[locale]/game/actions";
+import { LoadError } from "@/components/playground/load-error";
 import { searchUsers } from "@/components/search/actions";
 import {
   AlertDialog,
@@ -35,7 +36,14 @@ import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { toast } from "@/components/ui/toast";
 import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
@@ -52,8 +60,10 @@ export function ManageEditorsDialog({
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
   const tParticipants = useTranslations("game.participants");
+  const titleId = useId();
   const [members, setMembers] = useState<Edge<GameMemberFragment>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -80,13 +90,12 @@ export function ManageEditorsDialog({
   const loadMembers = useCallback(
     (opening: number) =>
       loadGameMembers(gameId)
+        .catch(() => null)
         .then((result) => {
-          if (result && opening === openingRef.current) {
-            setMembers(result.members);
-          }
-        })
-        .finally(() => {
-          if (opening === openingRef.current) setIsLoading(false);
+          if (opening !== openingRef.current) return;
+          setMembers(result?.members ?? []);
+          setHasError(!result);
+          setIsLoading(false);
         }),
     [gameId],
   );
@@ -191,7 +200,7 @@ export function ManageEditorsDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{t("title")}</DialogTitle>
+            <DialogTitle id={titleId}>{t("title")}</DialogTitle>
           </DialogHeader>
 
           <div>
@@ -201,7 +210,12 @@ export function ManageEditorsDialog({
               size="lg"
               className="py-8"
             />
-            {isLoading ? null : (
+            {isLoading ? null : hasError ? (
+              <LoadError
+                headingId={titleId}
+                onRetry={() => loadMembers(openingRef.current)}
+              />
+            ) : (
               <div className="space-y-4">
                 <ScrollArea className="max-h-[300px]">
                   <div className="space-y-2">

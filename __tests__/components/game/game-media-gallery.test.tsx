@@ -13,6 +13,9 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/components/game/delete-media-dialog", () => ({
   DeleteMediaDialog: () => null,
 }));
+vi.mock("@/components/game/live-stream-section", () => ({
+  LiveStreamSection: () => null,
+}));
 vi.mock("@/components/game/game-media-item", () => ({
   GameMediaItem: ({
     media,
@@ -27,12 +30,14 @@ vi.mock("@/components/game/game-media-item", () => ({
   ),
 }));
 
+import { loadGameMedia } from "@/app/[locale]/game/actions";
 import { confirmGameMediaUpload, requestGameMediaUpload } from "@/app/[locale]/upload/actions";
 import { GameVisibility, type UploadRejectionReason } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import { toast } from "@/components/ui/toast";
 import { GameMediaGallery } from "@/components/game/game-media-gallery";
-import type { ImageMediaNode } from "@/lib/types/game-media";
+import { GameMediaSection } from "@/components/game/game-media-section";
+import type { GameMediaNode, ImageMediaNode } from "@/lib/types/game-media";
 
 function edge(id: string, addedById: string) {
   const node: ImageMediaNode = {
@@ -53,6 +58,7 @@ function renderGallery(canModerateMedia: boolean, canContribute = false) {
   renderWithMessages(
     <GameMediaGallery
       gameId="1"
+      headingId="media"
       media={[edge("own", "7"), edge("other", "8")]}
       pageInfo={{ hasNextPage: false, endCursor: null }}
       canContribute={canContribute}
@@ -225,5 +231,116 @@ describe("GameMediaGallery confirm-time rejection", () => {
       expect(toast.add).toHaveBeenCalledWith({ title: "Failed to save photo.jpg", type: "error" }),
     );
     expect(await screen.findByRole("button", { name: "Dismiss photo.jpg" })).toBeDefined();
+  });
+});
+
+describe("GameMediaSection when more media cannot be loaded", () => {
+  const nextPage = {
+    edges: [edge("later", "8")],
+    pageInfo: { hasNextPage: false, endCursor: null },
+  };
+
+  const livestream: GameMediaNode = {
+    ...edge("live", "7").node,
+    __typename: "LivestreamMedia",
+    description: null,
+    embedUrl: "https://example.com/embed/live",
+    embedWidth: null,
+    embedHeight: null,
+  };
+
+  function renderSection(nodes: GameMediaNode[], canContribute = false) {
+    renderWithMessages(
+      <GameMediaSection
+        gameId="1"
+        initialMedia={nodes.map((node) => ({ cursor: node.id, node }))}
+        initialPageInfo={{ hasNextPage: true, endCursor: "page-1" }}
+        canContribute={canContribute}
+        currentUserId="7"
+        canModerateMedia={false}
+        gameVisibility={GameVisibility.PUBLIC}
+      />,
+    );
+  }
+
+  async function failToLoadMore(
+    nodes: GameMediaNode[] = [edge("own", "7").node, edge("other", "8").node],
+    canContribute = false,
+  ) {
+    renderSection(nodes, canContribute);
+    fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+    return screen.findByRole("button", { name: "Try again" });
+  }
+
+  beforeEach(() => {
+    vi.mocked(loadGameMedia).mockReset();
+  });
+
+  it.each([
+    ["answers with a failure", () => vi.mocked(loadGameMedia).mockResolvedValueOnce(null)],
+    ["is lost", () => vi.mocked(loadGameMedia).mockRejectedValueOnce(new Error("offline"))],
+  ])("shows the error below what is loaded when the request %s", async (_case, fail) => {
+    fail();
+
+    await failToLoadMore();
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByTestId("item-own")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
+  });
+
+  it("does not say that there is no media when the first page held only a livestream", async () => {
+    vi.mocked(loadGameMedia).mockResolvedValueOnce(null);
+
+    await failToLoadMore([livestream], true);
+
+    expect(screen.queryByText("No media yet")).not.toBeInTheDocument();
+  });
+
+  it("keeps the section while nothing is loaded but a page is left", () => {
+    renderSection([]);
+
+    expect(screen.getByRole("heading", { name: "Photos & Videos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load More" })).toBeInTheDocument();
+  });
+
+  it("loads the same page on a retry, and moves the focus to the last item loaded before it", async () => {
+    vi.mocked(loadGameMedia).mockResolvedValueOnce(null).mockResolvedValueOnce(nextPage);
+    const retry = await failToLoadMore();
+    retry.focus();
+
+    fireEvent.click(retry);
+
+    expect(await screen.findByTestId("item-later")).toBeInTheDocument();
+    expect(screen.getByTestId("item-own")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId("item-other").parentElement).toHaveFocus();
+    expect(vi.mocked(loadGameMedia).mock.calls).toEqual([
+      ["1", 12, "page-1"],
+      ["1", 12, "page-1"],
+    ]);
+  });
+
+  it("moves the focus to the heading when the gallery had no item before the retry", async () => {
+    vi.mocked(loadGameMedia).mockResolvedValueOnce(null).mockResolvedValueOnce(nextPage);
+    const retry = await failToLoadMore([livestream]);
+    retry.focus();
+
+    fireEvent.click(retry);
+
+    expect(await screen.findByTestId("item-later")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Photos & Videos" })).toHaveFocus();
+  });
+
+  it("keeps the error when the retry fails too", async () => {
+    vi.mocked(loadGameMedia).mockResolvedValue(null);
+    const retry = await failToLoadMore();
+
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(loadGameMedia).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
+    );
   });
 });
