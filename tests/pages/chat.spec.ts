@@ -1,4 +1,4 @@
-import type { Locator, Page, Request } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
@@ -1045,7 +1045,7 @@ test.describe("Chat Page", () => {
     ).toHaveCount(0);
   });
 
-  test("the members panel shows the picked room when the previous room answers last", async ({
+  test("the picked room opens while the previous room is still loading", async ({
     authenticatedPage,
     next,
   }) => {
@@ -1081,9 +1081,8 @@ test.describe("Chat Page", () => {
         pageInfo: { hasNextPage: false, endCursor: null },
       },
     });
-    const firstSlowRoomLoadArrived = Promise.withResolvers<void>();
-    const firstSlowRoomLoadGate = Promise.withResolvers<void>();
-    let slowRoomLoads = 0;
+    const slowRoomAsked = Promise.withResolvers<void>();
+    const slowRoomGate = Promise.withResolvers<void>();
 
     next.onFetch(
       answerGraphQL(async ({ query }) => {
@@ -1097,9 +1096,9 @@ test.describe("Chat Page", () => {
         }
         if (/\bchatRoom\b/.test(query)) {
           const isSlow = query.includes('"room-slow"');
-          if (isSlow && query.includes("viewerCan") && slowRoomLoads++ === 0) {
-            firstSlowRoomLoadArrived.resolve();
-            await firstSlowRoomLoadGate.promise;
+          if (isSlow) {
+            slowRoomAsked.resolve();
+            await slowRoomGate.promise;
           }
           return { data: { chatRoom: isSlow ? slowRoom : fastRoom } };
         }
@@ -1108,20 +1107,13 @@ test.describe("Chat Page", () => {
     );
 
     await authenticatedPage.goto("/en/chat?room=room-slow");
-    await firstSlowRoomLoadArrived.promise;
+    await slowRoomAsked.promise;
     await authenticatedPage.getByRole("button", { name: /Fast Group/ }).click();
     await expect(
       authenticatedPage.getByRole("heading", { level: 2, name: "Fast Group" }),
     ).toBeVisible();
 
-    const slowAnswerLanded = Promise.withResolvers<void>();
-    const onRequestEnd = (request: Request) => {
-      if (request.postData() === JSON.stringify(["room-slow"])) slowAnswerLanded.resolve();
-    };
-    authenticatedPage.on("requestfinished", onRequestEnd);
-    authenticatedPage.on("requestfailed", onRequestEnd);
-    firstSlowRoomLoadGate.resolve();
-    await slowAnswerLanded.promise;
+    slowRoomGate.resolve();
     await waitForAnimationFrames(authenticatedPage.locator("body"), 3);
 
     await authenticatedPage.getByRole("button", { name: "Members" }).click();

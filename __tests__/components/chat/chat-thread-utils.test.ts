@@ -4,7 +4,6 @@ import {
   classifyDayLabel,
   hasReconnectGap,
   localDayKey,
-  reconcileMessages,
 } from "@/components/chat/chat-thread-utils";
 import type { Edge } from "@/lib/graphql-connection";
 import type {
@@ -197,57 +196,6 @@ describe("buildThreadItems", () => {
 
     expect(itemsAfter[0].isDayStart).toBe(true);
     expect(itemsAfter[2].isDayStart).toBe(true);
-  });
-});
-
-describe("reconcileMessages", () => {
-  it("upserts a changed node (edit/delete) in place", () => {
-    const prev = [
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1", "original")),
-      edge(textMessage("m2", "2025-06-15T14:01:00Z", "1", "second")),
-    ];
-    const editedM1 = textMessage("m1", "2025-06-15T14:00:00Z", "1", "edited");
-    const incoming = [edge(editedM1)];
-
-    const result = reconcileMessages(prev, incoming);
-
-    expect(result).toHaveLength(2);
-    const m1 = result.find((e) => e.node.id === "m1");
-    expect((m1?.node as TextChatMessageNode).content).toBe("edited");
-  });
-
-  it("inserts a new tail message in sorted position", () => {
-    const prev = [
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1")),
-      edge(textMessage("m2", "2025-06-15T14:01:00Z", "1")),
-    ];
-    const incoming = [
-      edge(textMessage("m2", "2025-06-15T14:01:00Z", "1")),
-      edge(textMessage("m3", "2025-06-15T14:02:00Z", "1")),
-    ];
-
-    const result = reconcileMessages(prev, incoming);
-
-    expect(result.map((e) => e.node.id)).toEqual(["m1", "m2", "m3"]);
-  });
-
-  it("retains older loaded history not present in the incoming window", () => {
-    const prev = [
-      edge(textMessage("m0", "2025-06-14T14:00:00Z", "1")),
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1")),
-    ];
-    const incoming = [edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"))];
-
-    const result = reconcileMessages(prev, incoming);
-
-    expect(result.map((e) => e.node.id)).toEqual(["m0", "m1"]);
-  });
-
-  it("dedups by id when the same message appears in both prev and incoming", () => {
-    const m1 = textMessage("m1", "2025-06-15T14:00:00Z", "1");
-    const result = reconcileMessages([edge(m1)], [edge(m1)]);
-
-    expect(result).toHaveLength(1);
   });
 });
 

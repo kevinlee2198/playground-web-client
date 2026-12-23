@@ -38,6 +38,7 @@ import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
+import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const MutualFollowSelector = dynamic(
@@ -59,10 +60,9 @@ interface MemberListPanelProps {
   members: Edge<ChatRoomMemberNode>[];
   currentUserId: string;
   isDirectMessage: boolean;
-  onMembersChange: (members: Edge<ChatRoomMemberNode>[]) => void;
+  onMembersChange: (change: MembersChange) => void;
   currentUserRole: ChatRoomRole | null;
   viewerCan: ChatRoomViewerCan;
-  onRoomRefresh: () => void;
 }
 
 export function MemberListPanel({
@@ -75,7 +75,6 @@ export function MemberListPanel({
   onMembersChange,
   currentUserRole,
   viewerCan,
-  onRoomRefresh,
 }: MemberListPanelProps) {
   const router = useRouter();
   const t = useTranslations("chat.members");
@@ -127,14 +126,7 @@ export function MemberListPanel({
             type: "error",
           });
         } else {
-          const newMembers = results
-            .filter((r) => r.success && r.member)
-            .map((r) => ({
-              cursor: r.member!.id,
-              node: r.member!,
-            }));
-
-          onMembersChange([...members, ...newMembers]);
+          onMembersChange(addMembers(results.flatMap(({ member }) => member ?? [])));
           toast.add({ title: t("add") + " successful", type: "success" });
           setAddDialogOpen(false);
           setSelectedMemberIds([]);
@@ -159,9 +151,7 @@ export function MemberListPanel({
       const result = await removeMember(roomId, memberToRemove.userId);
 
       if (result.success) {
-        onMembersChange(
-          members.filter((edge) => edge.node.user.id !== memberToRemove.userId),
-        );
+        onMembersChange(removeMemberOf(memberToRemove.userId));
         toast.add({ title: tCommon("actions.remove") + " successful", type: "success" });
         setRemoveDialogOpen(false);
         setMemberToRemove(null);
@@ -191,15 +181,8 @@ export function MemberListPanel({
     startTransition(async () => {
       const result = await updateMemberRole(roomId, userId, newRole);
       if (result.success) {
-        onMembersChange(
-          members.map((edge) =>
-            edge.node.user.id === userId
-              ? { ...edge, node: { ...edge.node, role: newRole } }
-              : edge,
-          ),
-        );
+        onMembersChange(setRoles({ [userId]: newRole }));
         toast.add({ title: t(successKey, { name }), type: "success" });
-        onRoomRefresh();
       } else {
         toast.add({ title: managedRoomErrorTitle(result, "updateRole"), type: "error" });
       }
@@ -212,19 +195,13 @@ export function MemberListPanel({
       const result = await updateMemberRole(roomId, transferTarget.userId, ChatRoomRole.OWNER);
       if (result.success) {
         onMembersChange(
-          members.map((edge) => {
-            if (edge.node.user.id === transferTarget.userId) {
-              return { ...edge, node: { ...edge.node, role: ChatRoomRole.OWNER } };
-            }
-            if (edge.node.user.id === currentUserId) {
-              return { ...edge, node: { ...edge.node, role: ChatRoomRole.MEMBER } };
-            }
-            return edge;
+          setRoles({
+            [transferTarget.userId]: ChatRoomRole.OWNER,
+            [currentUserId]: ChatRoomRole.MEMBER,
           }),
         );
         toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
         setTransferTarget(null);
-        onRoomRefresh();
       } else {
         toast.add({ title: managedRoomErrorTitle(result, "updateRole"), type: "error" });
       }

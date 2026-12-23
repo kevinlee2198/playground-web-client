@@ -4,11 +4,13 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/app/[locale]/chat/actions", () => ({
   deleteMessage: vi.fn(),
-  loadChatRoom: vi.fn(),
-  loadMessages: vi.fn(),
   sendMediaMessage: vi.fn(),
   sendMessage: vi.fn(),
   updateMessage: vi.fn(),
+}));
+vi.mock("@/components/chat/conversation-reads", () => ({
+  readChatRoom: vi.fn(),
+  readMessages: vi.fn(),
 }));
 vi.mock("@/app/[locale]/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
@@ -29,8 +31,9 @@ vi.mock("@/components/chat/message-input", () => ({
   ),
 }));
 
-import { loadChatRoom, loadMessages, sendMediaMessage } from "@/app/[locale]/chat/actions";
+import { sendMediaMessage } from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
+import { readChatRoom, readMessages } from "@/components/chat/conversation-reads";
 import { ConversationView } from "@/components/chat/conversation-view";
 import { toast } from "@/components/ui/toast";
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
@@ -73,7 +76,7 @@ async function sendPhoto() {
 describe("ConversationView refused media", () => {
   beforeEach(() => {
     vi.mocked(toast.add).mockClear();
-    vi.mocked(loadChatRoom).mockResolvedValue({
+    vi.mocked(readChatRoom).mockResolvedValue({
       __typename: "DirectMessageChatRoom",
       id: "1",
       createdDate: "2026-01-01T00:00:00Z",
@@ -88,7 +91,7 @@ describe("ConversationView refused media", () => {
       },
       members: { edges: [], pageInfo },
     });
-    vi.mocked(loadMessages).mockResolvedValue({ edges: [], pageInfo });
+    vi.mocked(readMessages).mockResolvedValue({ edges: [], pageInfo });
     vi.mocked(requestChatMediaUpload).mockResolvedValue({
       success: true,
       uploadUrl: "https://s3.example.com/put",

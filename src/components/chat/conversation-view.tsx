@@ -2,8 +2,6 @@
 
 import {
   deleteMessage,
-  loadChatRoom,
-  loadMessages,
   sendMediaMessage,
   sendMessage,
   updateMessage,
@@ -11,13 +9,12 @@ import {
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { useConversationRoom } from "@/hooks/use-conversation-room";
+import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type {
   ChatMessageNode,
-  ChatRoomDetailNode,
-  ChatRoomMemberNode,
   ChatUser,
   UserChatMessageNode,
 } from "@/lib/types/chat";
@@ -33,13 +30,15 @@ import {
   useRef,
   useState,
 } from "react";
-import { hasReconnectGap, reconcileMessages } from "./chat-thread-utils";
+import { addMembers, type MembersChange, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
+import { readChatRoom, readMessages } from "./conversation-reads";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
 import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
+import type { MessagesPage } from "./message-thread";
 
 const UPLOAD_ERROR_KEYS = {
   invalidType: "common.errors.invalidFileType",
@@ -57,49 +56,6 @@ interface ConversationViewProps {
   onLastMessageUpdate: (roomId: string, message: ChatMessageNode) => void;
   subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
   reconnectCounter: number;
-}
-
-function insertEdgeSorted(
-  prev: Edge<ChatMessageNode>[],
-  newEdge: Edge<ChatMessageNode>,
-): Edge<ChatMessageNode>[] {
-  const insertIndex = prev.findIndex(
-    (edge) =>
-      new Date(edge.node.createdDate).getTime() >
-      new Date(newEdge.node.createdDate).getTime(),
-  );
-  if (insertIndex === -1) {
-    return [...prev, newEdge];
-  }
-  const next = [...prev];
-  next.splice(insertIndex, 0, newEdge);
-  return next;
-}
-
-function appendMessage(
-  prev: Edge<ChatMessageNode>[],
-  message: ChatMessageNode,
-): Edge<ChatMessageNode>[] {
-  if (prev.some((edge) => edge.node.id === message.id)) {
-    return prev;
-  }
-  return insertEdgeSorted(prev, { cursor: message.id, node: message });
-}
-
-function replaceMessageNode(
-  prev: Edge<ChatMessageNode>[],
-  message: ChatMessageNode,
-): Edge<ChatMessageNode>[] {
-  return prev.map((edge) =>
-    edge.node.id === message.id ? { ...edge, node: message } : edge,
-  );
-}
-
-function withMembers(
-  room: ChatRoomDetailNode,
-  edges: Edge<ChatRoomMemberNode>[],
-): ChatRoomDetailNode {
-  return { ...room, members: { ...room.members, edges } };
 }
 
 function didUserMessageChange(
@@ -125,14 +81,19 @@ export function ConversationView({
   const t = useTranslations("chat");
   const tRoot = useTranslations();
 
-  const [room, setRoom] = useState<ChatRoomDetailNode | null>(null);
-  const [messages, setMessages] = useState<Edge<ChatMessageNode>[]>([]);
-  const [messagesPageInfo, setMessagesPageInfo] = useState<PageInfo | null>(
-    null,
-  );
+  const { room, changeMembers, closeSending, startRoomRead } = useConversationRoom();
+  const {
+    thread,
+    addArrived,
+    applyLiveChange,
+    changeMessage,
+    startFirstRead,
+    startReconnectRead,
+    startOlderRead,
+  } = useConversationThread();
+  const { edges: messages, pageInfo: messagesPageInfo } = thread;
   const [replyTo, setReplyTo] = useState<UserChatMessageNode | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [canMessage, setCanMessage] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -141,15 +102,6 @@ export function ConversationView({
   const [membersOpen, setMembersOpen] = useState(false);
 
   const messageListRef = useRef<MessageListHandle>(null);
-
-  const messagesRef = useRef(messages);
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
-  const editingMessageIdRef = useRef(editingMessageId);
-  useEffect(() => {
-    editingMessageIdRef.current = editingMessageId;
-  }, [editingMessageId]);
 
   const deletedMessageIds = useMemo(
     () =>
@@ -167,54 +119,57 @@ export function ConversationView({
   });
 
   useEffect(() => {
+    const reading = new AbortController();
+    const { signal } = reading;
+    const roomRead = startRoomRead();
+    const messagesRead = startFirstRead();
+
     const fetchData = async () => {
       try {
         const [roomData, messagesData] = await Promise.all([
-          loadChatRoom(roomId),
-          loadMessages(roomId, 25),
+          readChatRoom(roomId, signal),
+          readMessages(roomId, { signal }),
         ]);
+        if (signal.aborted) return;
 
-        if (!roomData) {
+        if (roomData) {
+          roomRead.show(roomData);
+        } else if (!roomRead.isOutdated()) {
           toast.add({ title: t("errors.roomNotFound"), type: "error" });
-          return;
         }
-
-        setRoom(roomData);
-
-        setCanMessage(roomData.viewerCan.sendMessage);
-
-        if (messagesData) {
-          setMessages(messagesData.edges);
-          setMessagesPageInfo(messagesData.pageInfo);
-        }
+        if (messagesData) messagesRead.show(messagesData);
       } catch (error) {
+        if (signal.aborted || roomRead.isOutdated()) return;
         console.error("Failed to load conversation:", error);
         toast.add({ title: t("errors.loadMessages"), type: "error" });
       } finally {
-        setIsLoading(false);
+        roomRead.end();
+        messagesRead.end();
+        if (!signal.aborted) setIsLoading(false);
       }
     };
 
     fetchData();
-  }, [roomId, t]);
+    return () => reading.abort();
+  }, [roomId, t, startRoomRead, startFirstRead]);
 
   const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
     if (event.chatRoomId !== roomId) return;
 
     switch (event.__typename) {
       case "ChatMessageSentEvent":
-        setMessages((prev) => appendMessage(prev, event.chatMessage));
+        addArrived(event.chatMessage);
         break;
       case "ChatMessageUpdatedEvent": {
         const message = event.chatMessage;
-        setMessages((prev) => replaceMessageNode(prev, message));
-        if (message.id === editingMessageIdRef.current) abandonEdit();
+        applyLiveChange(message);
+        if (message.id === editingMessageId) abandonEdit();
         break;
       }
       case "ChatMessageDeletedEvent": {
         const message = event.chatMessage;
-        setMessages((prev) => replaceMessageNode(prev, message));
-        if (message.id === editingMessageIdRef.current) abandonEdit();
+        applyLiveChange(message);
+        if (message.id === editingMessageId) abandonEdit();
         setReplyTo((r) =>
           r && r.id === message.id
             ? { ...r, deletedDate: new Date().toISOString() }
@@ -222,18 +177,11 @@ export function ConversationView({
         );
         break;
       }
-      case "ChatRoomMemberAddedEvent": {
-        const member = event.member;
-        setRoom((r) => {
-          if (!r || r.members.edges.some((e) => e.node.id === member.id)) return r;
-          return withMembers(r, [...r.members.edges, { cursor: member.id, node: member }]);
-        });
+      case "ChatRoomMemberAddedEvent":
+        changeMembers(addMembers([event.member]));
         break;
-      }
       case "ChatRoomMemberRemovedEvent":
-        setRoom((r) =>
-          r && withMembers(r, r.members.edges.filter((e) => e.node.user.id !== event.userId)),
-        );
+        changeMembers(removeMemberOf(event.userId));
         break;
     }
   });
@@ -243,73 +191,50 @@ export function ConversationView({
     [subscribeToEvents],
   );
 
+  const showReconnectPage = useEffectEvent((read: ReconnectRead, page: MessagesPage) => {
+    const next = read.show(page, thread);
+    if (!next || !editingMessageId) return;
+    const shown = messages.find(({ node }) => node.id === editingMessageId)?.node;
+    const kept = next.edges.find(({ node }) => node.id === editingMessageId)?.node;
+    if (kept ? didUserMessageChange(shown, kept) : shown) abandonEdit();
+  });
+
   useEffect(() => {
     if (reconnectCounter === 0) return;
 
-    let cancelled = false;
+    const reading = new AbortController();
+    const { signal } = reading;
+    const roomRead = startRoomRead();
+    const messagesRead = startReconnectRead();
 
     const reconnect = async () => {
       const [messagesData, roomData] = await Promise.all([
-        loadMessages(roomId, 25),
-        loadChatRoom(roomId),
+        readMessages(roomId, { signal }),
+        readChatRoom(roomId, signal),
       ]);
-      if (cancelled) return;
+      if (signal.aborted) return;
 
-      if (roomData) {
-        setRoom(roomData);
-        setCanMessage(roomData.viewerCan.sendMessage);
-      }
-
-      if (messagesData) {
-        const prevEdges = messagesRef.current;
-        const prevById = new Map(prevEdges.map((e) => [e.node.id, e.node]));
-        const gap = hasReconnectGap(prevEdges, messagesData.edges);
-
-        if (gap) {
-          const oldestIncoming = Date.parse(
-            messagesData.edges[0]?.node.createdDate ?? "",
-          );
-          setMessages((prev) =>
-            reconcileMessages(
-              prev.filter(
-                (e) => Date.parse(e.node.createdDate) >= oldestIncoming,
-              ),
-              messagesData.edges,
-            ),
-          );
-          setMessagesPageInfo(messagesData.pageInfo);
-        } else {
-          setMessages((prev) => reconcileMessages(prev, messagesData.edges));
-        }
-
-        const editingId = editingMessageIdRef.current;
-        if (editingId) {
-          const next = messagesData.edges.find(
-            (e) => e.node.id === editingId,
-          )?.node;
-          if (next) {
-            if (didUserMessageChange(prevById.get(editingId), next)) {
-              abandonEdit();
-            }
-          } else if (gap && prevById.has(editingId)) {
-            abandonEdit();
-          }
-        }
-      }
+      if (roomData && roomRead.show(roomData)) setIsLoading(false);
+      if (messagesData) showReconnectPage(messagesRead, messagesData);
     };
 
-    reconnect();
-    return () => {
-      cancelled = true;
-    };
-  }, [reconnectCounter, roomId]);
+    reconnect()
+      .catch((error: unknown) => {
+        if (!signal.aborted) throw error;
+      })
+      .finally(() => {
+        roomRead.end();
+        messagesRead.end();
+      });
+    return () => reading.abort();
+  }, [reconnectCounter, roomId, startRoomRead, startReconnectRead]);
 
   function handleSendError(
     result: { errorType?: string; message?: string },
     attempted: { text?: string },
   ) {
     if (result.errorType === "MutualFollowRequiredError") {
-      setCanMessage(false);
+      closeSending();
       toast.add({
         title: attempted.text
           ? t("errors.sendDisabledRecover", { content: attempted.text })
@@ -331,7 +256,7 @@ export function ConversationView({
     }
 
     const sent = result.chatMessage;
-    setMessages((prev) => appendMessage(prev, sent));
+    addArrived(sent);
 
     onLastMessageUpdate(roomId, sent);
   };
@@ -390,7 +315,7 @@ export function ConversationView({
     }
 
     const sent = sendResult.chatMessage;
-    setMessages((prev) => appendMessage(prev, sent));
+    addArrived(sent);
 
     onLastMessageUpdate(roomId, sent);
   };
@@ -403,23 +328,9 @@ export function ConversationView({
       return;
     }
 
-    setMessages((prev) =>
-      prev.map((edge) => {
-        if (
-          edge.node.id === messageId &&
-          edge.node.__typename === "TextChatMessage"
-        ) {
-          return {
-            ...edge,
-            node: {
-              ...edge.node,
-              content,
-              updatedDate: new Date().toISOString(),
-            },
-          };
-        }
-        return edge;
-      }),
+    const { updatedDate } = result;
+    changeMessage(messageId, (message) =>
+      message.__typename === "TextChatMessage" ? { ...message, content, updatedDate } : message,
     );
 
     setEditingMessageId(null);
@@ -437,19 +348,9 @@ export function ConversationView({
       return;
     }
 
-    setMessages((prev) =>
-      prev.map((edge) => {
-        if (edge.node.id === messageToDelete && isUserChatMessage(edge.node)) {
-          return {
-            ...edge,
-            node: {
-              ...edge.node,
-              deletedDate: new Date().toISOString(),
-            },
-          };
-        }
-        return edge;
-      }),
+    const deletedDate = new Date().toISOString();
+    changeMessage(messageToDelete, (message) =>
+      isUserChatMessage(message) ? { ...message, deletedDate } : message,
     );
 
     setDeleteDialogOpen(false);
@@ -460,29 +361,35 @@ export function ConversationView({
   const handleLoadOlder = async (): Promise<boolean> => {
     if (!messagesPageInfo?.hasPreviousPage || isLoadingOlder) return true;
 
+    const olderRead = startOlderRead();
+    const { signal } = olderRead;
     setIsLoadingOlder(true);
     try {
-      const result = await loadMessages(
-        roomId,
-        25,
-        messagesPageInfo.startCursor || undefined,
-      );
+      const result = await readMessages(roomId, {
+        before: messagesPageInfo.startCursor || undefined,
+        signal,
+      });
+      if (signal.aborted) return true;
       if (!result) return false;
-      setMessages((prev) => [...result.edges, ...prev]);
-      setMessagesPageInfo(result.pageInfo);
+      olderRead.show(result);
       return true;
+    } catch (error) {
+      if (signal.aborted) return true;
+      throw error;
     } finally {
       setIsLoadingOlder(false);
     }
   };
 
-  const refreshRoom = async () => {
-    const next = await loadChatRoom(roomId);
-    if (next) setRoom(next);
-  };
-
-  const handleMembersChange = (members: Edge<ChatRoomMemberNode>[]) => {
-    setRoom((r) => r && withMembers(r, members));
+  const handleMembersChange = async (change: MembersChange) => {
+    changeMembers(change);
+    const roomRead = startRoomRead();
+    try {
+      const roomData = await readChatRoom(roomId);
+      if (roomData) roomRead.show(roomData);
+    } finally {
+      roomRead.end();
+    }
   };
 
   const openDeleteDialog = (messageId: string) => {
@@ -538,7 +445,7 @@ export function ConversationView({
         onCancelEdit={() => setEditingMessageId(null)}
       />
 
-      {!canMessage ? (
+      {!room.viewerCan.sendMessage ? (
         <DmDisabledBanner
           message={
             room.__typename === "DirectMessageChatRoom"
@@ -571,7 +478,6 @@ export function ConversationView({
         isDirectMessage={room.__typename === "DirectMessageChatRoom"}
         onMembersChange={handleMembersChange}
         viewerCan={room.viewerCan}
-        onRoomRefresh={refreshRoom}
         currentUserRole={currentUserRole}
       />
     </div>

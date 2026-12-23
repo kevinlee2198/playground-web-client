@@ -1,0 +1,86 @@
+import { createAnswerOrder } from "@/components/chat/answer-order";
+import { hasReconnectGap } from "@/components/chat/chat-thread-utils";
+import {
+  changeShown,
+  EMPTY_THREAD,
+  mergeChange,
+  mergeMessages,
+  mergeNewestPage,
+  mergeOlderPage,
+  type MessagesPage,
+  type MessageThread,
+  restartFromPage,
+} from "@/components/chat/message-thread";
+import type { ChatMessageNode } from "@/lib/types/chat";
+import { type Dispatch, type SetStateAction, useState } from "react";
+
+function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>) {
+  const order = createAnswerOrder<MessagesPage>();
+  let arrivedSinceReconnect: Set<string> | null = null;
+  let olderRead: AbortController | null = null;
+
+  return {
+    addArrived(message: ChatMessageNode) {
+      arrivedSinceReconnect?.add(message.id);
+      setThread((prev) => mergeMessages(prev, [{ cursor: message.id, node: message }]));
+    },
+    applyLiveChange(message: ChatMessageNode) {
+      setThread((prev) => mergeChange(prev, message));
+    },
+    changeMessage(messageId: string, change: (message: ChatMessageNode) => ChatMessageNode) {
+      setThread((prev) => changeShown(prev, messageId, change));
+    },
+    startFirstRead() {
+      const { settle, end } = order.start();
+      return {
+        end,
+        show(answer: MessagesPage) {
+          const page = settle(answer);
+          if (page) setThread((prev) => mergeNewestPage(prev, page));
+        },
+      };
+    },
+    startReconnectRead() {
+      arrivedSinceReconnect ??= new Set();
+      const { settle, end } = order.start();
+      return {
+        end,
+        show(answer: MessagesPage, shown: MessageThread): MessageThread | undefined {
+          const page = settle(answer);
+          if (!page) return undefined;
+          const arrived = arrivedSinceReconnect;
+          arrivedSinceReconnect = null;
+          const gap = hasReconnectGap(
+            shown.edges.filter(({ node }) => !arrived?.has(node.id)),
+            page.edges,
+          );
+          if (gap) olderRead?.abort();
+          const mergePage = gap ? restartFromPage : mergeNewestPage;
+          setThread((prev) => mergePage(prev, page));
+          return mergePage(shown, page);
+        },
+      };
+    },
+    startOlderRead() {
+      const reading = new AbortController();
+      const { signal } = reading;
+      olderRead = reading;
+      return {
+        signal,
+        show(page: MessagesPage) {
+          if (!signal.aborted) setThread((prev) => mergeOlderPage(prev, page));
+        },
+      };
+    },
+  };
+}
+
+export type ReconnectRead = ReturnType<
+  ReturnType<typeof createThreadWriters>["startReconnectRead"]
+>;
+
+export function useConversationThread() {
+  const [thread, setThread] = useState(EMPTY_THREAD);
+  const [writers] = useState(() => createThreadWriters(setThread));
+  return { thread, ...writers };
+}

@@ -786,7 +786,7 @@ describe("updateMessage", () => {
 
     const result = await updateMessage("msg1", "Updated");
 
-    expect(result).toEqual({ success: true });
+    expect(result).toEqual({ success: true, updatedDate: "2025-01-01" });
     expect(mockAuthMutate).toHaveBeenCalledOnce();
   });
 

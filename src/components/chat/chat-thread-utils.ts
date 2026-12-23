@@ -72,23 +72,6 @@ export function classifyDayLabel(timestamp: string, now: Date): DayLabelKind {
 }
 
 /**
- * Pure. Merge the recent window into the existing thread by id; keep older
- * loaded history; sort ascending by createdDate.
- */
-export function reconcileMessages(
-  prev: Edge<ChatMessageNode>[],
-  incoming: Edge<ChatMessageNode>[],
-): Edge<ChatMessageNode>[] {
-  const byId = new Map(prev.map((e) => [e.node.id, e]));
-  for (const e of incoming) byId.set(e.node.id, e);
-  return [...byId.values()].sort(
-    (a, b) =>
-      new Date(a.node.createdDate).getTime() -
-      new Date(b.node.createdDate).getTime(),
-  );
-}
-
-/**
  * Pure. True when the newest window does NOT overlap the retained tail (a
  * gap of more than a page of messages arrived while offline). Strict
  * inequality: no overlap means a middle gap exists that cannot be silently

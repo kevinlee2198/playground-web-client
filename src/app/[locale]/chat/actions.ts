@@ -451,11 +451,10 @@ export async function sendMediaMessage(
   }
 }
 
-export async function updateMessage(id: string, content: string): Promise<{
-  success: boolean;
-  errorType?: string;
-  message?: string;
-}> {
+export async function updateMessage(id: string, content: string): Promise<
+  | { success: true; updatedDate: string | null }
+  | { success: false; errorType?: string; message?: string }
+> {
   const parsed = updateMessageSchema.safeParse({ id, content });
   if (!parsed.success) {
     return { success: false, errorType: MutationErrorType.VALIDATION_ERROR, message: parsed.error.issues[0].message };
@@ -490,7 +489,7 @@ export async function updateMessage(id: string, content: string): Promise<{
     const result = extractMutationResult(response.data.updateChatMessage, "UpdateChatMessageResponse");
     if (!result.success) return result;
 
-    return { success: true };
+    return { success: true, updatedDate: result.data.chatMessage.updatedDate };
   } catch (error) {
     console.error("Failed to update message:", error);
     return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to update message" };

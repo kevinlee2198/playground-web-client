@@ -24,6 +24,7 @@ vi.mock("@/components/ui/scroll-area", () => ({
 }));
 vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
+import type { MembersChange } from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
@@ -60,7 +61,7 @@ function renderPanel(
   viewerCan: ChatRoomViewerCan,
   currentUserRole: ChatRoomRole,
   members = [member("1", currentUserRole), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)],
-  onRoomRefresh = vi.fn(),
+  onMembersChange = vi.fn<(change: MembersChange) => void>(),
 ) {
   renderWithMessages(
     <MemberListPanel
@@ -70,13 +71,18 @@ function renderPanel(
       members={members}
       currentUserId="1"
       isDirectMessage={false}
-      onMembersChange={vi.fn()}
       currentUserRole={currentUserRole}
       viewerCan={viewerCan}
-      onRoomRefresh={onRoomRefresh}
+      onMembersChange={onMembersChange}
     />,
   );
-  return onRoomRefresh;
+  return onMembersChange;
+}
+
+function rolesAfter(onMembersChange: ReturnType<typeof renderPanel>) {
+  const [change] = onMembersChange.mock.calls[0];
+  const before = [member("1", ChatRoomRole.OWNER), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)];
+  return change(before).map(({ node }) => node.role);
 }
 
 afterEach(cleanup);
@@ -125,20 +131,22 @@ describe("MemberListPanel viewerCan gating", () => {
     expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
   });
 
-  it("refreshes the room after transferring ownership", async () => {
+  it("reports the changed members after transferring ownership", async () => {
     mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
-    const onRoomRefresh = renderPanel(allTrue, ChatRoomRole.OWNER);
+    const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
     fireEvent.click(screen.getByText("Transfer Ownership"));
     const buttons = await screen.findAllByText("Transfer Ownership");
     fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() => expect(onRoomRefresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onMembersChange).toHaveBeenCalledTimes(1));
+    expect(rolesAfter(onMembersChange)).toEqual(["MEMBER", "MEMBER", "OWNER"]);
   });
 
-  it("refreshes the room after a promote", async () => {
+  it("reports the changed members after a promote", async () => {
     mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
-    const onRoomRefresh = renderPanel(allTrue, ChatRoomRole.OWNER);
+    const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
     fireEvent.click(screen.getByText("Promote to Admin"));
-    await waitFor(() => expect(onRoomRefresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onMembersChange).toHaveBeenCalledTimes(1));
+    expect(rolesAfter(onMembersChange)).toEqual(["OWNER", "ADMIN", "ADMIN"]);
   });
 
   it("shows the managed-room message on ManagedChatRoomError", async () => {
