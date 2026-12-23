@@ -3,15 +3,9 @@
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
+import { focusHeading } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef, useTransition } from "react";
-
-function focusHeading(id: string): void {
-  const heading = document.getElementById(id);
-  if (!heading) return;
-  heading.tabIndex = -1;
-  heading.focus();
-}
 
 interface LoadErrorProps {
   headingId: string;

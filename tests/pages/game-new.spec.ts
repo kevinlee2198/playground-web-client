@@ -1,14 +1,11 @@
+import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Create Game Page", () => {
-  test("[CRITICAL] unauthenticated: redirects to /", async ({
+  test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
-    next,
   }) => {
-    answerPublicHome(next);
-    await unauthenticatedPage.goto("/en/game");
-    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await openWithoutSession(unauthenticatedPage, "/en/game");
   });
 
   test("[CRITICAL] authenticated: renders Create Game heading", async ({

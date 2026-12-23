@@ -3,6 +3,7 @@ import { GameInfiniteList } from "@/components/game/game-infinite-list";
 import { GameListFilters } from "@/components/game/game-list-filters";
 import { GameListSort } from "@/components/game/game-list-sort";
 import { GamePageTabs } from "@/components/game/game-page-tabs";
+import { pageFor } from "@/components/playground/page-for";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Empty,
@@ -15,8 +16,7 @@ import {
 import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
-import { Link, redirect } from "@/i18n/navigation";
-import { currentSession } from "@/lib/graphql/access-token";
+import { Link } from "@/i18n/navigation";
 import { isGameStatus, isKnownSport } from "@/lib/constants";
 import { authRequest } from "@/lib/graphql/request";
 import {
@@ -27,26 +27,26 @@ import {
 import { cn } from "@/lib/utils";
 import { Gamepad2 } from "lucide-react";
 import type { Metadata } from "next";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { DiscoverGamesDocument, FilteredGamesDocument } from "./games-page.generated";
 
 export const metadata: Metadata = {
   title: "Games | Playground",
   description: "Browse and manage your games",
+  robots: { index: false },
 };
 
 interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function GamesPage({ searchParams }: PageProps) {
+export default function GamesPage({ searchParams }: PageProps) {
+  return pageFor("person", () => renderGames(searchParams));
+}
+
+async function renderGames(searchParams: PageProps["searchParams"]) {
   const queryParams = await searchParams;
   const t = await getTranslations();
-
-  const session = await currentSession();
-  if (!session?.user) {
-    redirect({ href: "/", locale: await getLocale() });
-  }
 
   const activeTab =
     typeof queryParams.tab === "string" &&

@@ -62,7 +62,7 @@ async function permissionFor(auth: Auth, query: string): Promise<Permission> {
     case "refused":
       return { kind: "signedOut", session: result.session };
     case "unavailable":
-      return result;
+      return { kind: "unavailable" };
     case "token":
       return owner != null && result.subject !== owner
         ? { kind: "someoneElse" }

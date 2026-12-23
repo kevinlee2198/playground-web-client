@@ -1,18 +1,14 @@
+import { settingsNav } from "../fixtures/settings-nav";
+import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerPublicHome } from "../fixtures/game-list-answers";
-import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockMeFailureResponse } from "../fixtures/mock-data/me";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings Pages", () => {
-  test("[CRITICAL] unauthenticated: redirects to /", async ({
+  test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
-    next,
   }) => {
-    next.onFetch(answerGraphQL(() => mockMeFailureResponse("FORBIDDEN")));
-    answerPublicHome(next);
-    await unauthenticatedPage.goto("/en/settings/display");
-    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await openWithoutSession(unauthenticatedPage, "/en/settings/display");
+    await expect(settingsNav(unauthenticatedPage)).toBeHidden();
   });
 
   test("[CRITICAL] /settings redirects to /settings/display", async ({
@@ -20,6 +16,93 @@ test.describe("Settings Pages", () => {
   }) => {
     await authenticatedPage.goto("/en/settings");
     await expect(authenticatedPage).toHaveURL(/\/en\/settings\/display/);
+  });
+
+  test("unauthenticated: /settings asks to sign in at /settings/display", async ({
+    unauthenticatedPage,
+  }) => {
+    await unauthenticatedPage.goto("/en/settings");
+    await expectSignInState(unauthenticatedPage, "/en/settings/display");
+  });
+
+  test("a visitor never sees the settings' navigation", async ({ unauthenticatedPage }) => {
+    await unauthenticatedPage.addInitScript(() => {
+      const look = () => {
+        const nav = document.querySelector('nav[aria-label="Settings"]');
+        if (nav?.getClientRects().length) document.documentElement.dataset.navSeen = "";
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+
+    await unauthenticatedPage.goto("/en/settings/display");
+
+    await expectSignInState(unauthenticatedPage, "/en/settings/display");
+    await expect(settingsNav(unauthenticatedPage)).toHaveCount(1);
+    await expect(unauthenticatedPage.locator("html")).not.toHaveAttribute("data-nav-seen");
+    await expect(unauthenticatedPage.locator("body")).toBeFocused();
+  });
+
+  test("a person sees the navigation and the skeleton before the form", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const held = Promise.withResolvers<void>();
+    answerPreferences(next);
+    next.onFetch(async () => {
+      await held.promise;
+      return undefined;
+    });
+    const skeleton = authenticatedPage.getByRole("status", { name: "Loading settings" });
+
+    await authenticatedPage.goto("/en/settings/games", { waitUntil: "commit" });
+    await expect(skeleton).toBeVisible();
+    await expect(settingsNav(authenticatedPage)).toBeVisible();
+    await expect(authenticatedPage.getByText("Measurement units")).toHaveCount(0);
+
+    held.resolve();
+    await expect(authenticatedPage.getByText("Measurement units")).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
+  });
+
+  test("a link inside the settings after the session has ended takes the navigation away", async ({
+    authenticatedPage,
+    context,
+  }) => {
+    await authenticatedPage.goto("/en/settings/display");
+    await expect(authenticatedPage.getByRole("heading", { name: "Display" })).toBeVisible();
+    await authenticatedPage.waitForLoadState("networkidle");
+    await context.clearCookies();
+
+    const link = settingsNav(authenticatedPage).getByRole("link", { name: "Privacy" });
+    await link.focus();
+    await link.press("Enter");
+
+    await expect(authenticatedPage).toHaveURL(/\/en\/settings\/privacy$/);
+    await expectSignInState(authenticatedPage, "/en/settings/privacy");
+    await expect(authenticatedPage.getByRole("button", { name: "Account menu" })).toBeVisible();
+    await expect(settingsNav(authenticatedPage)).toBeHidden();
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Sign in to see this." }),
+    ).toBeFocused();
+  });
+
+  test("the navigation stays the same element from page to page", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerPreferences(next);
+    await authenticatedPage.goto("/en/settings/display");
+    const nav = settingsNav(authenticatedPage);
+    await nav.evaluate((element) => element.setAttribute("data-mark", ""));
+
+    const link = nav.getByRole("link", { name: "Games" });
+    await link.focus();
+    await link.press("Enter");
+
+    await expect(authenticatedPage.getByRole("heading", { name: "Games" })).toBeVisible();
+    await expect(nav).toHaveAttribute("data-mark");
+    await expect(link).toBeFocused();
   });
 
   test("sidebar navigation renders all categories", async ({

@@ -1,31 +1,32 @@
+import { pageFor } from "@/components/playground/page-for";
+import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
-import { redirect } from "@/i18n/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { loadUserPreferences } from "../actions";
 import { GamesSettingsForm } from "./games-settings-form";
 
-export default async function GamesSettingsPage() {
-  const [locale, t, preferences] = await Promise.all([
-    getLocale(),
-    getTranslations("settings.games"),
-    loadUserPreferences(),
-  ]);
+export default function GamesSettingsPage() {
+  return pageFor("person", async () => {
+    const [t, preferences] = await Promise.all([
+      getTranslations("settings.games"),
+      loadUserPreferences(),
+    ]);
 
-  if (!preferences) {
-    redirect({ href: "/", locale });
-    return;
-  }
-
-  return (
-    <div>
-      <div className="mb-6">
-        <TypographyH2>{t("title")}</TypographyH2>
-        <TypographyMuted>{t("description")}</TypographyMuted>
+    return (
+      <div>
+        <div className="mb-6">
+          <TypographyH2 id="games-settings-heading">{t("title")}</TypographyH2>
+          <TypographyMuted>{t("description")}</TypographyMuted>
+        </div>
+        {preferences ? (
+          <GamesSettingsForm
+            measurementUnit={preferences.measurementUnit}
+            preferredSports={preferences.preferredSports}
+          />
+        ) : (
+          <PageLoadError headingId="games-settings-heading" />
+        )}
       </div>
-      <GamesSettingsForm
-        measurementUnit={preferences.measurementUnit}
-        preferredSports={preferences.preferredSports}
-      />
-    </div>
-  );
+    );
+  });
 }

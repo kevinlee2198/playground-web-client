@@ -47,6 +47,8 @@ const session = await currentSession(); // { user, session, subject, accessToken
 
 It writes no cookies. Do not call `auth.api.getSession` in `src/`: in a server action it writes cookies when it extends the session, and that renders the page again.
 
+In a render it shares one answer with `readToken()`, and is null for a refused session. Pages do not call it; they return `pageFor("person" | "anyone", render)` (`src/components/playground/page-for.tsx`), and a `loading.tsx` above a page for a person returns `loadingForPerson(skeleton)`. The settings' layout hides its side navigation from a visitor with a `:has()` rule on the sign-in state; that rule depends on `cacheComponents` being off, because Next would otherwise keep an earlier page's sign-in state in the document, hidden.
+
 **Client-side session access:**
 ```typescript
 import { useSession } from "@/lib/auth-client";
@@ -59,11 +61,11 @@ const { data: session } = useSession();
 import { readToken } from "@/lib/graphql/access-token";
 
 const token = await readToken();
-// { kind: "token", token, expiresAt, subject, session, keep } | { kind: "noSession" } | { kind: "refused", session } | { kind: "unavailable" }
+// { kind: "token", token, expiresAt, subject, session, name, keep } | { kind: "noSession" } | { kind: "refused", session } | { kind: "unavailable", viewer }
 ```
 
-- `refused` means the session is over (`SignedOutError` in the request helpers); `unavailable` means Keycloak or the cookies could not be read just now. Neither sends anything, and neither signs anyone out
-- A server action or route handler renews a token that is about to run out; a render cannot store cookies, so it uses the token it has, and reports `unavailable` once that has expired
+- `refused` means the session is over (`SignedOutError` in the request helpers); it is only said outside a render, and in a render such a session is `noSession`. `unavailable` means Keycloak or the cookies could not be read just now; its `viewer` is the person when only the token could not be fetched, null when the cookies could not be read. Neither sends anything, and neither signs anyone out
+- A server action or route handler renews a token that is about to run out; a render cannot store cookies, so it uses the token it has, and reports `unavailable` when that had expired at its first question; the first answer stands for the whole render
 - Call the token's `keep()` only after the server has accepted the token. It is the only place where an action stores the session, and it renews a token that ran out meanwhile
 - The GraphQL helpers do all of this themselves; see "Authentication" and "GraphQL" in `CLAUDE.md` before calling `readToken()` directly
 - `getKeycloakTokens(headers)` from `@/lib/auth` is only for the sign-out address (`src/components/auth/actions.ts`). It throws `KEYCLOAK_TIMEOUT` when Keycloak takes over five seconds. Its body must be `{ useAccountCookie: true }`: Better Auth 1.7 rejects `{ providerId }`

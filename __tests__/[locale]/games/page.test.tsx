@@ -8,16 +8,13 @@ const { authRequest, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
-vi.mock("@/lib/graphql/access-token", () => ({
-  currentSession: async () => ({ user: { id: "s1" } }),
-}));
+vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("next-intl/server", () => ({
-  getLocale: async () => "en",
   getTranslations: async () => (key: string) => key,
 }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
-  redirect: vi.fn(),
+  useRouter: vi.fn(),
 }));
 vi.mock("@/components/game/game-page-tabs", () => ({ GamePageTabs: () => null }));
 vi.mock("@/components/game/game-list-filters", () => ({ GameListFilters: () => null }));

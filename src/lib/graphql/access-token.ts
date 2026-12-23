@@ -10,22 +10,40 @@ import {
   type StoredSession,
 } from "@/lib/auth";
 
-interface PersonalToken {
+export interface Viewer {
+  subject: string;
+  session: string;
+  name: string;
+}
+
+interface PersonalToken extends Viewer {
   token: string;
   expiresAt: number | null;
-  subject: string | null;
-  session: string;
 }
 
 export type TokenResult =
   | ({ kind: "token"; keep: () => Promise<void> } & PersonalToken)
+  | { kind: "unavailable"; viewer: Viewer | null }
   | { kind: "noSession" }
-  | { kind: "unavailable" }
   | { kind: "refused"; session: string };
 
 type StoredToken =
-  | ({ kind: "stored" } & PersonalToken)
+  | ({ kind: "stored"; stored: StoredSession } & PersonalToken)
   | Exclude<TokenResult, { kind: "token" }>;
+
+type RenderResult = Exclude<TokenResult, { kind: "refused" }>;
+
+interface RenderAnswer {
+  result: RenderResult;
+  stored: StoredSession | null;
+}
+
+const RENDER_ANSWERS = Symbol.for("playground.render-answers");
+
+const globalStore = globalThis as {
+  [RENDER_ANSWERS]?: WeakMap<object, Promise<RenderAnswer>>;
+};
+const renderAnswers = (globalStore[RENDER_ANSWERS] ??= new WeakMap());
 
 export class SignedOutError extends Error {
   readonly #session: string | null;
@@ -46,10 +64,6 @@ export async function currentCookieHeaders(): Promise<Headers> {
     .filter(({ value }) => value)
     .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`);
   return new Headers({ cookie: pairs.join("; ") });
-}
-
-export async function currentSession(): Promise<StoredSession | null> {
-  return readStoredSession(await currentCookieHeaders());
 }
 
 export async function canStoreCookies(): Promise<boolean> {
@@ -83,50 +97,98 @@ async function keepSession(renewed: RenewedTokens | null) {
   }
 }
 
-function usable(personal: PersonalToken, renewed: RenewedTokens | null = null): TokenResult {
-  const { token, expiresAt, subject, session } = personal;
-  return { kind: "token", token, expiresAt, subject, session, keep: () => keepSession(renewed) };
+function usable(personal: PersonalToken, renewed: RenewedTokens | null = null): RenderResult {
+  const { token, expiresAt, subject, session, name } = personal;
+  return {
+    kind: "token",
+    token,
+    expiresAt,
+    subject,
+    session,
+    name,
+    keep: () => keepSession(renewed),
+  };
+}
+
+function withoutToken({ subject, session, name }: Viewer): RenderResult {
+  return { kind: "unavailable", viewer: { subject, session, name } };
 }
 
 async function readStoredToken(headers: Headers): Promise<StoredToken> {
   try {
     const stored = await readStoredSession(headers);
     if (!stored) return { kind: "noSession" };
-    const { accessToken: token, expiresAt, subject, session } = stored;
-    return token
-      ? { kind: "stored", token, expiresAt, subject, session }
+    const { accessToken: token, expiresAt, subject, session, user } = stored;
+    return token && subject
+      ? { kind: "stored", stored, token, expiresAt, subject, session, name: user.name }
       : { kind: "refused", session };
   } catch (error) {
     console.warn("[access-token] Reading the session failed:", reasonOf(error));
-    return { kind: "unavailable" };
+    return { kind: "unavailable", viewer: null };
   }
 }
 
 async function renewAtKeycloak(
   headers: Headers,
-  { subject, session }: PersonalToken,
+  viewer: Viewer,
   refusedToken?: string,
 ): Promise<TokenResult> {
   try {
     const renewed = await renewKeycloakTokens(headers, refusedToken);
     const expiresAt = renewed.accessTokenExpiresAt?.getTime() ?? null;
     return renewed.accessToken && !hasExpired(expiresAt)
-      ? usable({ token: renewed.accessToken, expiresAt, subject, session }, renewed)
-      : { kind: "unavailable" };
+      ? usable({ ...viewer, token: renewed.accessToken, expiresAt }, renewed)
+      : withoutToken(viewer);
   } catch (error) {
     console.warn("[access-token] Renewing the token failed:", reasonOf(error));
-    return endsSession(error) ? { kind: "refused", session } : { kind: "unavailable" };
+    return endsSession(error)
+      ? { kind: "refused", session: viewer.session }
+      : withoutToken(viewer);
   }
 }
 
+async function answerRender(): Promise<RenderAnswer> {
+  const found = await readStoredToken(await currentCookieHeaders());
+  switch (found.kind) {
+    case "stored":
+      return {
+        result: hasExpired(found.expiresAt) ? withoutToken(found) : usable(found),
+        stored: found.stored,
+      };
+    case "refused":
+      return { result: { kind: "noSession" }, stored: null };
+    default:
+      return { result: found, stored: null };
+  }
+}
+
+async function heldAnswer(): Promise<RenderAnswer | null> {
+  const renderKey = await cookies();
+  if (await canStoreCookies()) return null;
+  const held = renderAnswers.get(renderKey);
+  if (held) return held;
+  const answer = answerRender();
+  renderAnswers.set(renderKey, answer);
+  return answer;
+}
+
+export async function currentSession(): Promise<StoredSession | null> {
+  const held = await heldAnswer();
+  if (!held) return readStoredSession(await currentCookieHeaders());
+  const { result, stored } = held;
+  if (result.kind === "unavailable" && !result.viewer) {
+    throw new Error("The session could not be read");
+  }
+  return stored;
+}
+
 export async function readToken(): Promise<TokenResult> {
+  const held = await heldAnswer();
+  if (held) return held.result;
   const headers = await currentCookieHeaders();
   const stored = await readStoredToken(headers);
   if (stored.kind !== "stored") return stored;
-  const { expiresAt } = stored;
-  if (!isExpiring(expiresAt)) return usable(stored);
-  if (await canStoreCookies()) return renewAtKeycloak(headers, stored);
-  return hasExpired(expiresAt) ? { kind: "unavailable" } : usable(stored);
+  return isExpiring(stored.expiresAt) ? renewAtKeycloak(headers, stored) : usable(stored);
 }
 
 export async function renewToken(

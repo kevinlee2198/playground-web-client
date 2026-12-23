@@ -25,10 +25,16 @@ const ALICE = {
   expiresAt: null,
   subject: "alice",
   session: "alice-session",
+  name: "Alice",
   keep,
 };
 const NO_SESSION = { kind: "noSession" };
 const REFUSED = { kind: "refused", session: "alice-session" };
+const NO_TOKEN = {
+  kind: "unavailable",
+  viewer: { subject: "alice", session: "alice-session", name: "Alice" },
+};
+const UNREADABLE = { kind: "unavailable", viewer: null };
 
 const ANSWER = { kind: "answer", data: DATA, errors: [] };
 const SIGNED_OUT = { kind: "signedOut", session: null };
@@ -198,10 +204,13 @@ describe("who is asking", () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it("a token that cannot be fetched is never left out", async () => {
-      readToken.mockResolvedValue(UNAVAILABLE);
+    it.each([
+      ["a token that cannot be fetched", NO_TOKEN],
+      ["a session that cannot be read", UNREADABLE],
+    ])("%s sends nothing and names nobody", async (_what, result) => {
+      readToken.mockResolvedValue(result);
 
-      expect(await exchange(READ, { auth })).toEqual(UNAVAILABLE);
+      expect(await exchange(READ, { auth })).toStrictEqual(UNAVAILABLE);
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
@@ -390,7 +399,7 @@ describe("the log", () => {
   it.each([
     ["an answer", ALICE],
     ["a refused session", REFUSED],
-    ["a token that cannot be fetched, which its reader logs", UNAVAILABLE],
+    ["a token that cannot be fetched, which its reader logs", NO_TOKEN],
   ])("stays empty after %s", async (_what, session) => {
     readToken.mockResolvedValue(session);
 

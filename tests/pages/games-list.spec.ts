@@ -1,17 +1,34 @@
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
+import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerGames } from "../fixtures/game-list-answers";
 import { mockGameCard, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
 test.describe("Games List Page", () => {
-  test("[CRITICAL] unauthenticated: redirects to /", async ({
+  test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
-    next,
   }) => {
-    answerPublicHome(next);
-    await unauthenticatedPage.goto("/en/games");
-    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await openWithoutSession(unauthenticatedPage, "/en/games");
+  });
+
+  test("coming here after the session has ended asks to sign in, with the focus on the title", async ({
+    authenticatedPage,
+    context,
+  }) => {
+    await authenticatedPage.goto("/en/game");
+    const back = authenticatedPage.getByRole("button", { name: "Back to games" });
+    await expect(back).toBeVisible();
+    await authenticatedPage.waitForLoadState("networkidle");
+    await context.clearCookies();
+
+    await back.focus();
+    await back.press("Enter");
+
+    await expectSignInState(authenticatedPage, "/en/games");
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Sign in to see this." }),
+    ).toBeFocused();
   });
 
   test("[CRITICAL] authenticated: renders Games heading", async ({

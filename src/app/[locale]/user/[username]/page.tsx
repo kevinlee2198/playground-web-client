@@ -1,6 +1,7 @@
 import { fetchCurrentUser } from "@/components/auth/actions";
 import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
 import { GameHistory } from "@/components/profile/game-history";
+import { pageFor } from "@/components/playground/page-for";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import {
   Empty,
@@ -11,7 +12,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
-import { currentSession } from "@/lib/graphql/access-token";
+import type { Viewer } from "@/lib/graphql/access-token";
 import { resourceFragment } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
 import { authRequest } from "@/lib/graphql/request";
@@ -136,11 +137,13 @@ async function HiddenGameHistory({ displayName }: { displayName: string }) {
   );
 }
 
-export default async function UserProfilePage({ params }: PageProps) {
-  const { username } = await params;
+export default function UserProfilePage({ params }: PageProps) {
+  return pageFor("anyone", (viewer) => renderUserProfile(params, viewer));
+}
 
-  const session = await currentSession();
-  const isAuthenticated = !!session?.user?.id;
+async function renderUserProfile(params: PageProps["params"], viewer: Viewer | null) {
+  const { username } = await params;
+  const isAuthenticated = viewer !== null;
 
   const [currentUserResult, userResponse] = await Promise.all([
     isAuthenticated ? fetchCurrentUser() : Promise.resolve(null),

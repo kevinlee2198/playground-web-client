@@ -4,8 +4,8 @@ import {
   TypographyMuted,
 } from "@/components/ui/typography";
 import { Separator } from "@/components/ui/separator";
-import { redirect } from "@/i18n/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
+import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import type { BlockedUserEntry } from "../blocked/blocked-users-list";
 import { BlockedUsersList } from "../blocked/blocked-users-list";
@@ -13,20 +13,18 @@ import { loadBlockedUsers, loadUserPreferences } from "../actions";
 import { PrivacySettingsForm } from "./privacy-settings-form";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 
-export default async function PrivacySettingsPage() {
-  const [locale, t, tBlock, tFollow, preferences, blockedUsers] = await Promise.all([
-    getLocale(),
+export default function PrivacySettingsPage() {
+  return pageFor("person", renderPrivacySettings);
+}
+
+async function renderPrivacySettings() {
+  const [t, tBlock, tFollow, preferences, blockedUsers] = await Promise.all([
     getTranslations("settings"),
     getTranslations("block"),
     getTranslations("follow"),
     loadUserPreferences(),
     loadBlockedUsers(50),
   ]);
-
-  if (!preferences) {
-    redirect({ href: "/", locale });
-    return;
-  }
 
   const blockedEntries: BlockedUserEntry[] | undefined =
     blockedUsers?.edges.map((edge) => ({
@@ -38,16 +36,20 @@ export default async function PrivacySettingsPage() {
   return (
     <div>
       <div className="mb-6">
-        <TypographyH2>{t("privacy.title")}</TypographyH2>
+        <TypographyH2 id="privacy-settings-heading">{t("privacy.title")}</TypographyH2>
         <TypographyMuted>{t("privacy.description")}</TypographyMuted>
       </div>
 
-      <PrivacySettingsForm
-        profileVisibility={preferences.profileVisibility}
-        showOnlineStatus={preferences.showOnlineStatus}
-        showGameHistory={preferences.showGameHistory}
-        showStatistics={preferences.showStatistics}
-      />
+      {preferences ? (
+        <PrivacySettingsForm
+          profileVisibility={preferences.profileVisibility}
+          showOnlineStatus={preferences.showOnlineStatus}
+          showGameHistory={preferences.showGameHistory}
+          showStatistics={preferences.showStatistics}
+        />
+      ) : (
+        <PageLoadError headingId="privacy-settings-heading" />
+      )}
 
       <Separator className="my-6" />
 

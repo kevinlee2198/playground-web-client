@@ -1,27 +1,19 @@
 import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
-import {
-  BlockedUsersDocument,
-  UserPreferencesDocument,
-} from "@/app/[locale]/settings/settings.generated";
+import { BlockedUsersDocument } from "@/app/[locale]/settings/settings.generated";
+import { settingsNav } from "../fixtures/settings-nav";
+import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerPublicHome } from "../fixtures/game-list-answers";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
-import { mockMeFailureResponse } from "../fixtures/mock-data/me";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings: Privacy & Blocked Users", () => {
-  test("[CRITICAL] unauthenticated: redirects to /", async ({
+  test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
-    next,
   }) => {
-    next.onFetch(answerGraphQL(() => mockMeFailureResponse("FORBIDDEN")));
-    next.onFetch(answer(UserPreferencesDocument, () => ({ data: null }), { optional: true }));
-    next.onFetch(answer(BlockedUsersDocument, () => ({ data: null }), { optional: true }));
-    answerPublicHome(next);
-    await unauthenticatedPage.goto("/en/settings/privacy");
-    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await openWithoutSession(unauthenticatedPage, "/en/settings/privacy");
+    await expect(settingsNav(unauthenticatedPage)).toBeHidden();
   });
 
   test("[CRITICAL] authenticated: renders privacy heading", async ({

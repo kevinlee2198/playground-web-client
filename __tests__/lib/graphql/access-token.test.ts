@@ -1,10 +1,11 @@
 // @vitest-environment node
 import "next/dist/server/node-environment-baseline";
-import { inspect } from "node:util";
+import { inspect, isDeepStrictEqual } from "node:util";
+import { isDynamicServerError } from "next/dist/client/components/hooks-server-context";
 import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TokenResult } from "@/lib/graphql/access-token";
+import type { TokenResult, Viewer } from "@/lib/graphql/access-token";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import {
   KEYCLOAK_STUB_PROFILE,
@@ -36,6 +37,7 @@ import {
   runPageRender,
   runRouteHandler,
   runServerAction,
+  runStaticGeneration,
 } from "../../helpers/next-request";
 
 const MeDocument = "query Me{me{id}}" as TypedDocument<
@@ -82,6 +84,16 @@ async function storedToken(jar: CookieJar) {
 
 async function sessionOf(jar: CookieJar) {
   return (await authModule.readStoredSession(jar.headers()))?.session;
+}
+
+async function viewerOf(jar: CookieJar): Promise<Viewer> {
+  const stored = await authModule.readStoredSession(jar.headers());
+  if (!stored?.subject) throw new Error("There is no person");
+  return { subject: stored.subject, session: stored.session, name: stored.user.name };
+}
+
+async function isUnavailableFor(result: unknown, jar: CookieJar) {
+  return isDeepStrictEqual(result, { kind: "unavailable", viewer: await viewerOf(jar) });
 }
 
 async function isRefusal(result: TokenResult, jar: CookieJar) {
@@ -217,7 +229,7 @@ describe("readToken", () => {
   it("is unavailable when the session cannot be read", async () => {
     vi.spyOn(authModule.auth.api, "readStored").mockRejectedValueOnce(new Error("broken"));
     const { result } = await runServerAction(await signedIn(), tokens.readToken);
-    expect(result).toEqual({ kind: "unavailable" });
+    expect(isDeepStrictEqual(result, { kind: "unavailable", viewer: null })).toBe(true);
   });
 
   it("is refused when the session has no access token", async () => {
@@ -275,7 +287,9 @@ describe("readToken", () => {
     travel(5 * MINUTE - 3 * SECOND);
     expect(await readEverywhere()).toMatchObject(Array(3).fill({ kind: "token", token: old }));
     travel(3 * SECOND);
-    expect(await readEverywhere()).toEqual(Array(3).fill({ kind: "unavailable" }));
+    for (const result of await readEverywhere()) {
+      expect(await isUnavailableFor(result, jar)).toBe(true);
+    }
     expect(keycloak.refreshes).toBe(before);
   });
 
@@ -290,7 +304,7 @@ describe("readToken", () => {
     const jar = await signedInWithExpiredToken();
     keycloak.failRefresh = fail;
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toEqual({ kind: "unavailable" });
+    expect(await isUnavailableFor(result, jar)).toBe(true);
 
     keycloak.failRefresh = null;
     expect((await runServerAction(jar, tokens.readToken)).result.kind).toBe("token");
@@ -305,7 +319,7 @@ describe("readToken", () => {
       keycloak,
       runServerAction(jar, tokens.readToken),
     );
-    expect(result).toEqual({ kind: "unavailable" });
+    expect(await isUnavailableFor(result, jar)).toBe(true);
   });
 
   it.each([
@@ -325,7 +339,216 @@ describe("readToken", () => {
       ...change,
     });
     const { result } = await runServerAction(jar, tokens.readToken);
-    expect(result).toEqual({ kind: "unavailable" });
+    expect(await isUnavailableFor(result, jar)).toBe(true);
+  });
+});
+
+describe("one answer for one render", () => {
+  const settle = (work: Promise<unknown>) => work.catch((error: unknown) => error);
+  const leave = () => requests.authRequest(LeaveDocument);
+  const countSessionReads = () => vi.spyOn(authModule.auth.api, "readStored");
+  const tokenIn = (result: TokenResult | undefined) =>
+    result?.kind === "token" ? result.token : null;
+
+  const PEOPLE_WITHOUT_ACCOUNT: [string, () => Promise<CookieJar>][] = [
+    [
+      "without its account cookie",
+      async () => {
+        const jar = await signedIn();
+        dropAccountCookie(jar);
+        return jar;
+      },
+    ],
+    ["with another person's account cookie", () => mixTwoPeople(authModule, keycloak)],
+  ];
+
+  it("one render asks once", async () => {
+    const jar = await signedIn();
+    const reads = countSessionReads();
+
+    await runPageRender(jar.headers(), () =>
+      Promise.all([
+        tokens.currentSession(),
+        tokens.readToken(),
+        tokens.readToken(),
+        tokens.readToken(),
+        send(),
+      ]),
+    );
+
+    expect(reads).toHaveBeenCalledOnce();
+    expect(received).toEqual([`Bearer ${newestToken()}`]);
+  });
+
+  it("the first answer stands when the token runs out between two reads of a render", async () => {
+    const jar = await signedIn();
+
+    const { result } = await runPageRender(jar.headers(), async () => {
+      const first = await tokens.readToken();
+      travel(5 * MINUTE);
+      return [first, await tokens.readToken()].map(tokenIn);
+    });
+
+    expect(result).toEqual([newestToken(), newestToken()]);
+  });
+
+  describe.each(PEOPLE_WITHOUT_ACCOUNT)("a session %s", (_what, open) => {
+    const RENDERS: [string, <T>(jar: CookieJar, render: () => Promise<T>) => Promise<T>][] = [
+      ["a page render", async (jar, render) => (await runPageRender(jar.headers(), render)).result],
+      [
+        "the render behind an action",
+        async (jar, render) => {
+          const { rendered } = await runServerAction(jar, async () => {}, render);
+          return rendered!;
+        },
+      ],
+    ];
+
+    it.each(RENDERS)("is nobody in %s", async (_where, renderIn) => {
+      const jar = await open();
+
+      const { token, session, left } = await renderIn(jar, async () => ({
+        token: await tokens.readToken(),
+        session: await tokens.currentSession(),
+        read: await send(),
+        left: await settle(leave()),
+      }));
+
+      expect(isDeepStrictEqual(token, { kind: "noSession" })).toBe(true);
+      expect(session === null).toBe(true);
+      expect(left).toBeInstanceOf(tokens.SignedOutError);
+      expect((left as InstanceType<typeof tokens.SignedOutError>).session === null).toBe(true);
+      expect(received).toEqual([null]);
+    });
+
+    it("sends no read that needs a person, and names no session", async () => {
+      const { exchange } = await import("@/lib/graphql/exchange");
+      const jar = await open();
+
+      const { result } = await runPageRender(jar.headers(), () =>
+        exchange({ query: MeDocument }, { auth: "required" }),
+      );
+
+      expect(isDeepStrictEqual(result, { kind: "signedOut", session: null })).toBe(true);
+      expect(received).toEqual([]);
+    });
+  });
+
+  it("a token that cannot be fetched keeps its person", async () => {
+    const jar = await signedInWithExpiredToken();
+    keycloak.failRefresh = REFRESH_OUTAGES[0][1];
+
+    const { result: rendered } = await runPageRender(jar.headers(), async () => ({
+      token: await tokens.readToken(),
+      name: (await tokens.currentSession())?.user.name,
+      failures: [await settle(send()), await settle(leave())],
+    }));
+    const { result: acted } = await runServerAction(jar, tokens.readToken);
+
+    expect(await isUnavailableFor(rendered.token, jar)).toBe(true);
+    expect(await isUnavailableFor(acted, jar)).toBe(true);
+    expect(rendered.name).toBe("Test User");
+    expect(rendered.failures).toEqual([
+      new Error(UNAVAILABLE),
+      new Error("GraphQL request Leave failed: unavailable"),
+    ]);
+    expect(received).toEqual([]);
+  });
+
+  it("a session that cannot be read names nobody", async () => {
+    const jar = await signedIn();
+    countSessionReads().mockRejectedValue(new Error("broken"));
+
+    const { result: rendered } = await runPageRender(jar.headers(), async () => ({
+      token: await tokens.readToken(),
+      session: await settle(tokens.currentSession().then(() => "read")),
+      read: await settle(send()),
+    }));
+    const { result: acted } = await runServerAction(jar, tokens.readToken);
+
+    const { token, session, read } = rendered;
+    for (const result of [token, acted]) {
+      expect(isDeepStrictEqual(result, { kind: "unavailable", viewer: null })).toBe(true);
+    }
+    expect(session).toEqual(new Error("The session could not be read"));
+    expect(read).toEqual(new Error(UNAVAILABLE));
+    expect(received).toEqual([]);
+  });
+
+  it("in an action the second read sees what keep() stored", async () => {
+    const readTwice = async () => {
+      const first = await tokens.readToken();
+      if (first.kind === "token") await first.keep();
+      return [first, await tokens.readToken()].map(tokenIn);
+    };
+    const inAction = await signedInWithExpiredToken();
+    let before = keycloak.refreshes;
+    const { result } = await runServerAction(inAction, readTwice);
+    expect(result).toEqual([newestToken(), newestToken()]);
+    expect(await storedToken(inAction)).toBe(newestToken());
+    expect(keycloak.refreshes).toBe(before + 1);
+
+    const inRoute = await signedInWithExpiredToken();
+    before = keycloak.refreshes;
+    const response = await runRouteHandler(inRoute, async () => Response.json(await readTwice()));
+    expect(await response.json()).toEqual([newestToken(), newestToken()]);
+    expect(keycloak.refreshes).toBe(before + 1);
+  });
+
+  it("the next request asks again", async () => {
+    const jar = await signedIn();
+    const first = await runPageRender(jar.headers(), tokens.readToken);
+    expect(first.result.kind).toBe("token");
+    await signOut(authModule.auth, jar);
+
+    const second = await runPageRender(jar.headers(), tokens.readToken);
+
+    expect(second.result.kind).toBe("noSession");
+  });
+
+  it("the render behind an action asks again", async () => {
+    const jar = await signedInWithExpiredToken();
+    const old = newestToken();
+
+    const { result, rendered } = await runServerAction(
+      jar,
+      async () => {
+        const renewed = await tokens.readToken();
+        if (renewed.kind === "token") await renewed.keep();
+        return tokenIn(renewed);
+      },
+      tokens.readToken,
+    );
+
+    expect(result).toBe(newestToken());
+    expect(tokenIn(rendered)).toBe(newestToken());
+    expect(newestToken()).not.toBe(old);
+  });
+
+  it("two people rendered at the same moment each get their own answer", async () => {
+    const first = await signedIn();
+    const second = createCookieJar();
+    await signInAsSecondPerson(authModule.auth, keycloak, second);
+    const who = async () => {
+      const result = await tokens.readToken();
+      return [result.kind === "token" && result.name, (await tokens.currentSession())?.user.name];
+    };
+
+    const answers = await Promise.all(
+      [first, second].map((jar) => runPageRender(jar.headers(), who)),
+    );
+
+    expect(answers.map(({ result }) => result)).toEqual([
+      ["Test User", "Test User"],
+      ["Second Person", "Second Person"],
+    ]);
+  });
+
+  it("static generation is stopped, not answered", async () => {
+    for (const ask of [tokens.readToken, tokens.currentSession]) {
+      const error = await settle(runStaticGeneration<unknown>(ask));
+      expect(isDynamicServerError(error)).toBe(true);
+    }
   });
 });
 

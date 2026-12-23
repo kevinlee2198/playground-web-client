@@ -37,6 +37,8 @@
     },
     "errors": {
       "loadError": "Something went wrong",
+      "pageNotLoaded": "This page couldn't load.",
+      "signInToSee": "Sign in to see this.",
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
       "uploadRateLimited": "Too many uploads. Try again in {seconds}s."

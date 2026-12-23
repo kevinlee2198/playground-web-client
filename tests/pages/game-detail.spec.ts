@@ -13,11 +13,12 @@ import type {
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerPublicHome } from "../fixtures/game-list-answers";
+import { openWithoutSession } from "../fixtures/sign-in-state";
 import {
   answerGamePage,
   answerMissingGamePage,
   answerVisitedGamePage,
+  answerVisitedMissingGamePage,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { mockLivestreamMedia } from "../fixtures/mock-data/game-media";
@@ -52,14 +53,22 @@ const scoredTeams = buildConnection([
 ]);
 
 test.describe("Game Detail Page", () => {
-  test("[CRITICAL] unauthenticated: redirects to / for non-public game", async ({
+  test("[CRITICAL] unauthenticated: asks to sign in for a private game, at the same address", async ({
     unauthenticatedPage,
     next,
   }) => {
     answerVisitedGamePage(next, { visibility: "PRIVATE" });
-    answerPublicHome(next);
-    await unauthenticatedPage.goto("/en/game/game-1");
-    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await openWithoutSession(unauthenticatedPage, "/en/game/game-1");
+    await expect(unauthenticatedPage).toHaveTitle("Game Details");
+  });
+
+  test("[CRITICAL] unauthenticated: asks to sign in for a missing game in the same way", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    answerVisitedMissingGamePage(next);
+    await openWithoutSession(unauthenticatedPage, "/en/game/nonexistent");
+    await expect(unauthenticatedPage).toHaveTitle("Game Details");
   });
 
   test("[CRITICAL] authenticated: renders game hero", async ({

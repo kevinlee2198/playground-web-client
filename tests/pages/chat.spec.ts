@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
-import { answerPublicHome } from "../fixtures/game-list-answers";
+import { openWithoutSession } from "../fixtures/sign-in-state";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockMeResponse } from "../fixtures/mock-data/me";
@@ -249,13 +249,10 @@ async function padNewestMessage(viewport: Locator, pixels: number) {
 }
 
 test.describe("Chat Page", () => {
-  test("[CRITICAL] unauthenticated: redirects to /", async ({
+  test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
-    next,
   }) => {
-    answerPublicHome(next);
-    await unauthenticatedPage.goto("/en/chat");
-    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await openWithoutSession(unauthenticatedPage, "/en/chat");
   });
 
   test("[CRITICAL] authenticated: chat layout renders", async ({

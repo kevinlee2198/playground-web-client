@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
 import { UserPreferencesDocument } from "@/app/[locale]/settings/settings.generated";
-import { answerFeed } from "./game-list-answers";
 import { answer } from "./graphql-mock";
 import { mockFollowRequestsResponse } from "./mock-data/follow-requests";
 import { mockPreferencesResponse } from "./mock-data/preferences";
@@ -24,6 +23,13 @@ const test = base.extend<{ failsWith: string | null }>({
 async function openGamesSettings(page: Page) {
   await page.goto("/en/settings/games");
   await expect(page.getByRole("heading", { name: "Games" })).toBeVisible();
+}
+
+async function openGamesSettingsWithoutPreferences(page: Page) {
+  await openGamesSettings(page);
+  await expect(
+    page.locator("#main-content").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
 }
 
 const answerFollowRequests = (options?: { optional: boolean }) =>
@@ -59,11 +65,8 @@ test.describe("a typed request nobody answers", () => {
 
   test.fail("fails the test, although the app catches the error", async ({
     authenticatedPage,
-    next,
   }) => {
-    answerFeed(next);
-    await authenticatedPage.goto("/en/settings/games");
-    await expect(authenticatedPage).toHaveURL(/\/en\/?$/);
+    await openGamesSettingsWithoutPreferences(authenticatedPage);
   });
 });
 
@@ -84,13 +87,11 @@ test.describe("an answer that throws", () => {
     authenticatedPage,
     next,
   }) => {
-    answerFeed(next);
     next.onFetch(
       answer(UserPreferencesDocument, () => {
         throw new Error("broken mock");
       }),
     );
-    await authenticatedPage.goto("/en/settings/games");
-    await expect(authenticatedPage).toHaveURL(/\/en\/?$/);
+    await openGamesSettingsWithoutPreferences(authenticatedPage);
   });
 });

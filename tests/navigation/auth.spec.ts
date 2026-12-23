@@ -1,20 +1,28 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
 import { KEYCLOAK_STUB_PORT } from "../fixtures/keycloak-stub";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerDiscover, answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
+import { settingsNav } from "../fixtures/settings-nav";
+import { expectSignInState } from "../fixtures/sign-in-state";
 import { mockMeFailureResponse, mockMeResponse } from "../fixtures/mock-data/me";
 
 const avatarMenu = '[data-slot="dropdown-menu-trigger"]';
 
-async function signIn(page: Page) {
+async function signIn(page: Page, within: Page | Locator = page) {
   const callback = page.waitForRequest(
     (request) => new URL(request.url()).pathname === "/api/auth/callback/keycloak",
   );
-  await page.getByRole("button", { name: /sign in/i }).click();
+  await within.getByRole("button", { name: /sign in/i }).click();
   await callback;
   await expect(page.locator(avatarMenu)).toBeVisible({ timeout: 10_000 });
+}
+
+async function signOut(page: Page) {
+  await page.locator(avatarMenu).click();
+  await page.getByRole("menuitem", { name: "Sign Out" }).click();
+  await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible({ timeout: 10_000 });
 }
 
 test.describe("Signing in and out with Keycloak", () => {
@@ -44,13 +52,46 @@ test.describe("Signing in and out with Keycloak", () => {
     await unauthenticatedPage.goto("/en");
     await signIn(unauthenticatedPage);
 
-    await unauthenticatedPage.locator(avatarMenu).click();
-    await unauthenticatedPage.getByRole("menuitem", { name: "Sign Out" }).click();
-    await expect(unauthenticatedPage.getByRole("button", { name: /sign in/i })).toBeVisible({
-      timeout: 10_000,
-    });
+    await signOut(unauthenticatedPage);
 
     await signIn(unauthenticatedPage);
+  });
+
+  test("signing in from a page that needs a person comes back to that page", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    answerDiscover(next);
+    await unauthenticatedPage.goto("/en/games?tab=discover");
+
+    await signIn(unauthenticatedPage, unauthenticatedPage.locator("#main-content"));
+
+    await expect(unauthenticatedPage).toHaveURL(/\/en\/games\?tab=discover$/);
+    await expect(
+      unauthenticatedPage.getByRole("heading", { name: "Games", exact: true }),
+    ).toBeVisible();
+  });
+
+  test("the settings' navigation comes with signing in and goes with Sign Out", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    answerPublicHome(next);
+    const main = unauthenticatedPage.locator("#main-content");
+    const nav = settingsNav(unauthenticatedPage);
+    await unauthenticatedPage.goto("/en/settings/display");
+    await expectSignInState(unauthenticatedPage, "/en/settings/display");
+    await expect(nav).toBeHidden();
+
+    await signIn(unauthenticatedPage, main);
+    await expect(nav).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Display" })).toBeVisible();
+
+    await signOut(unauthenticatedPage);
+    await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);
+    await unauthenticatedPage.goto("/en/settings/display");
+    await expectSignInState(unauthenticatedPage, "/en/settings/display");
+    await expect(nav).toBeHidden();
   });
 
   test("signing in works over the cookies of a refused session", async ({

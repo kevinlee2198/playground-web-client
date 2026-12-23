@@ -27,6 +27,10 @@ function answerViewer(next: NextFixture) {
   );
 }
 
+export function answerVisitedMissingGamePage(next: NextFixture) {
+  answerGame(next, null);
+}
+
 export function answerMissingGamePage(next: NextFixture) {
   answerGame(next, null);
   answerViewer(next);

@@ -1,27 +1,25 @@
 import { ChatLayout } from "@/components/chat/chat-layout";
-import { redirect } from "@/i18n/navigation";
-import { currentSession } from "@/lib/graphql/access-token";
+import { pageFor } from "@/components/playground/page-for";
 import { authQuery } from "@/lib/graphql-request";
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
 import { loadChatRooms } from "./actions";
 
 export const metadata: Metadata = {
   title: "Chat | Playground",
   description: "Chat with people you follow",
+  robots: { index: false },
 };
 
 interface PageProps {
   searchParams: Promise<{ room?: string }>;
 }
 
-export default async function ChatPage({ searchParams }: PageProps) {
-  const { room } = await searchParams;
+export default function ChatPage({ searchParams }: PageProps) {
+  return pageFor("person", () => renderChat(searchParams));
+}
 
-  const session = await currentSession();
-  if (!session?.user) {
-    redirect({ href: "/", locale: await getLocale() });
-  }
+async function renderChat(searchParams: PageProps["searchParams"]) {
+  const { room } = await searchParams;
 
   const userResponse = await authQuery({
     me: {

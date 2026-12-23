@@ -1,34 +1,35 @@
+import { pageFor } from "@/components/playground/page-for";
+import { PageLoadError } from "@/components/playground/page-load-error";
 import {
   TypographyH2,
   TypographyMuted,
 } from "@/components/ui/typography";
-import { redirect } from "@/i18n/navigation";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { loadUserPreferences } from "../actions";
 import { NotificationsSettingsForm } from "./notifications-settings-form";
 
-export default async function NotificationsSettingsPage() {
-  const [locale, t, preferences] = await Promise.all([
-    getLocale(),
-    getTranslations("settings.notifications"),
-    loadUserPreferences(),
-  ]);
+export default function NotificationsSettingsPage() {
+  return pageFor("person", async () => {
+    const [t, preferences] = await Promise.all([
+      getTranslations("settings.notifications"),
+      loadUserPreferences(),
+    ]);
 
-  if (!preferences) {
-    redirect({ href: "/", locale });
-    return;
-  }
-
-  return (
-    <div>
-      <div className="mb-6">
-        <TypographyH2>{t("title")}</TypographyH2>
-        <TypographyMuted>{t("description")}</TypographyMuted>
+    return (
+      <div>
+        <div className="mb-6">
+          <TypographyH2 id="notifications-settings-heading">{t("title")}</TypographyH2>
+          <TypographyMuted>{t("description")}</TypographyMuted>
+        </div>
+        {preferences ? (
+          <NotificationsSettingsForm
+            notificationsEnabled={preferences.notificationsEnabled}
+            emailDigestFrequency={preferences.emailDigestFrequency}
+          />
+        ) : (
+          <PageLoadError headingId="notifications-settings-heading" />
+        )}
       </div>
-      <NotificationsSettingsForm
-        notificationsEnabled={preferences.notificationsEnabled}
-        emailDigestFrequency={preferences.emailDigestFrequency}
-      />
-    </div>
-  );
+    );
+  });
 }

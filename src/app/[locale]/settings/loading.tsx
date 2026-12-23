@@ -1,6 +1,11 @@
+import { loadingForPerson } from "@/components/playground/page-for";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SettingsLoading() {
+  return loadingForPerson(<SettingsSkeleton />);
+}
+
+function SettingsSkeleton() {
   return (
     <div className="space-y-6" role="status" aria-label="Loading settings">
       <div>

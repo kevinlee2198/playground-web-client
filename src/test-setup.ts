@@ -12,3 +12,9 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     dispatchEvent: () => false,
   });
 }
+
+if (typeof window !== "undefined" && !Element.prototype.checkVisibility) {
+  Element.prototype.checkVisibility = function (this: Element) {
+    return this.isConnected;
+  };
+}

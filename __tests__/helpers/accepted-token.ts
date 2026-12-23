@@ -8,6 +8,7 @@ export const readToken = vi.fn(
     expiresAt: null,
     subject: "subject",
     session: "session",
+    name: "Test User",
     keep: async () => {},
   }),
 );

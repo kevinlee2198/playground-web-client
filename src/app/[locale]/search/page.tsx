@@ -1,6 +1,7 @@
+import { pageFor } from "@/components/playground/page-for";
 import { searchUsers } from "@/components/search/actions";
 import { SearchResultsList } from "@/components/search/search-results-list";
-import { currentSession } from "@/lib/graphql/access-token";
+import type { Viewer } from "@/lib/graphql/access-token";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -14,19 +15,17 @@ interface PageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function SearchPage({ searchParams }: PageProps) {
-  const sessionPromise = currentSession();
+export default function SearchPage({ searchParams }: PageProps) {
+  return pageFor("anyone", (viewer) => renderSearch(searchParams, viewer));
+}
+
+async function renderSearch(searchParams: PageProps["searchParams"], viewer: Viewer | null) {
   const queryParams = await searchParams;
   const t = await getTranslations("search");
 
   const q = typeof queryParams.q === "string" ? queryParams.q.trim() : "";
 
-  const [session, initialResult] = await Promise.all([
-    sessionPromise,
-    q ? searchUsers(q, 20) : Promise.resolve(null),
-  ]);
-
-  const isAuthenticated = !!session?.user?.id;
+  const initialResult = q ? await searchUsers(q, 20) : null;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -38,7 +37,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
         initialError={
           initialResult?.success === false ? initialResult.error : null
         }
-        isAuthenticated={isAuthenticated}
+        isAuthenticated={viewer !== null}
       />
     </main>
   );

@@ -73,6 +73,10 @@ export async function runPageRender<T>(headers: Headers, render: () => Promise<T
   return { result, responseHeaders };
 }
 
+export function runStaticGeneration<T>(render: () => Promise<T>): Promise<T> {
+  return run(createWorkStore(), { type: "prerender-legacy", phase: "render" }, render);
+}
+
 export async function runRouteHandler(jar: CookieJar, handler: () => Promise<Response>) {
   const store = createRequestStoreForAPI(
     new Request(`${APP_URL}/api/route`, { headers: jar.headers() }),

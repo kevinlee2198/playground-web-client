@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { request, authRequest, discoverFeed } = vi.hoisted(() => ({
@@ -9,12 +8,15 @@ const { request, authRequest, discoverFeed } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/graphql/request", () => ({ request, authRequest }));
-vi.mock("@/lib/graphql/access-token", () => ({ currentSession: async () => null }));
+vi.mock("@/lib/graphql/access-token", () => ({
+  readToken: async () => ({ kind: "noSession" }),
+}));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
+  useRouter: vi.fn(),
 }));
 vi.mock("@/components/feed/activity-feed", () => ({ ActivityFeed: () => null }));
 vi.mock("@/components/home/integrated-hero", () => ({
@@ -33,16 +35,8 @@ import { basketballGameList } from "../helpers/basketball-game-card";
 
 const games = basketballGameList();
 
-type PublicPage = ReactElement<
-  { searchParams: Promise<Record<string, string>> },
-  (props: unknown) => Promise<ReactElement>
->;
-
 async function openPage(searchParams: Record<string, string> = {}) {
-  const page = (await HomePage({
-    searchParams: Promise.resolve(searchParams),
-  })) as unknown as PublicPage;
-  render(await page.type(page.props));
+  render(await HomePage({ searchParams: Promise.resolve(searchParams) }));
 }
 
 function sentVariables() {

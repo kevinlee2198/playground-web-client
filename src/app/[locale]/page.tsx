@@ -2,6 +2,7 @@ import { loadFeedGames } from "@/app/[locale]/feed/actions";
 import { DiscoverFeed } from "@/components/game/discover-feed";
 import { ActivityFeed } from "@/components/feed/activity-feed";
 import { IntegratedHero } from "@/components/home/integrated-hero";
+import { pageFor } from "@/components/playground/page-for";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Empty,
@@ -15,7 +16,6 @@ import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
-import { currentSession } from "@/lib/graphql/access-token";
 import { isGameStatus, isKnownSport } from "@/lib/constants";
 import { request } from "@/lib/graphql/request";
 import {
@@ -32,17 +32,11 @@ interface HomePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function HomePage({ searchParams }: HomePageProps) {
-  const session = await currentSession();
-
-  if (!session?.user) {
-    return <PublicHomePage searchParams={searchParams} />;
-  }
-
-  return <AuthenticatedHomePage />;
+export default function HomePage({ searchParams }: HomePageProps) {
+  return pageFor("anyone", (viewer) => (viewer ? renderFeed() : renderPublicHome(searchParams)));
 }
 
-async function AuthenticatedHomePage() {
+async function renderFeed() {
   const t = await getTranslations();
   const feedData = await loadFeedGames(10);
 
@@ -106,11 +100,7 @@ async function AuthenticatedHomePage() {
   );
 }
 
-async function PublicHomePage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
   const queryParams = await searchParams;
   const t = await getTranslations();
 
