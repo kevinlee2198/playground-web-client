@@ -145,7 +145,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                 {viewerCan.invite && (
                   <DropdownMenuItem onClick={() => setShowInviteDialog(true)}>
                     <UserPlus className="h-4 w-4" />
-                    {t("game.invitations.inviteUsers")}
+                    {t("invitations.inviteUsers")}
                   </DropdownMenuItem>
                 )}
                 {viewerCan.unfinalizeResults && (

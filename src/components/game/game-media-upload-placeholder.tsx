@@ -24,7 +24,7 @@ export function GameMediaUploadPlaceholder({
   status,
   onDismiss,
 }: GameMediaUploadPlaceholderProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const tCommon = useTranslations("common");
 
   return (

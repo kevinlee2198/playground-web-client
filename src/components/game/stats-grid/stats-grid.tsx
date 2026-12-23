@@ -86,7 +86,7 @@ export function StatsGrid<K extends StatCategoryKey>({
 }
 
 export function NoStats({ needsAccounts }: { needsAccounts: boolean }) {
-  const t = useTranslations("game.stats");
+  const t = useTranslations("stats");
   return needsAccounts ? t("grid.empty.noAccounts") : t("noStats");
 }
 
@@ -113,8 +113,8 @@ function GridTable<K extends StatCategoryKey>({
   onSort,
 }: GridTableProps<K>) {
   const { definition } = STAT_CATEGORIES[category];
-  const labelOf = useTranslations(`game.stats.${definition.namespace}`);
-  const nameOf = useTranslations(`game.stats.names.${definition.namespace}`);
+  const labelOf = useTranslations(`stats.${definition.namespace}`);
+  const nameOf = useTranslations(`stats.names.${definition.namespace}`);
   const container = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);

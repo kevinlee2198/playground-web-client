@@ -39,7 +39,7 @@ function Row<K extends StatCategoryKey>({
   const format = useFormatter();
 
   function spoken(target: NamedTarget<StatsFragment<K>>, text: string): string {
-    if (text === "") return t("game.stats.grid.noValue");
+    if (text === "") return t("stats.grid.noValue");
     return target.kind === "flag" ? t("common.labels.yes") : text;
   }
 
@@ -61,7 +61,7 @@ function Row<K extends StatCategoryKey>({
             targetId={target.id}
             kind={target.kind}
             text={text}
-            label={t("game.stats.grid.cell", {
+            label={t("stats.grid.cell", {
               player: player.displayName,
               stat: target.name,
               value: spoken(target, text),

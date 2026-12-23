@@ -107,8 +107,8 @@ function statTextKeys(): string[] {
       const label = columnLabel(column);
       const halves = column.kind === "madeAttempted" ? [column.made, column.attempted] : [];
       return [
-        `game.stats.${namespace}.${label}`,
-        ...[label, ...halves].map((name) => `game.stats.names.${namespace}.${name}`),
+        `stats.${namespace}.${label}`,
+        ...[label, ...halves].map((name) => `stats.names.${namespace}.${name}`),
       ];
     }),
   );

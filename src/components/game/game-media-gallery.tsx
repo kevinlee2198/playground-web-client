@@ -38,10 +38,10 @@ import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
 const UPLOAD_ERROR_KEYS = {
   invalidType: "common.errors.invalidFileType",
   fileTooLarge: "common.errors.fileTooLarge",
-  uploadRateLimited: "game.media.errors.uploadRateLimited",
-  notPermitted: "game.media.errors.notPermitted",
-  targetUnavailable: "game.media.errors.targetUnavailable",
-  targetNotFound: "game.media.errors.targetNotFound",
+  uploadRateLimited: "media.errors.uploadRateLimited",
+  notPermitted: "media.errors.notPermitted",
+  targetUnavailable: "media.errors.targetUnavailable",
+  targetNotFound: "media.errors.targetNotFound",
 } as const satisfies Record<UploadFailureReason, string>;
 
 interface GameMediaGalleryProps {
@@ -85,7 +85,7 @@ export function GameMediaGallery({
   onMediaDeleted,
   onMediaLoaded,
 }: GameMediaGalleryProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const tRoot = useTranslations();
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);

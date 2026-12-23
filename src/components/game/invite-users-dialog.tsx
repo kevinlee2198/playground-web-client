@@ -49,7 +49,7 @@ export function InviteUsersDialog({
   open,
   onOpenChange,
 }: InviteUsersDialogProps) {
-  const t = useTranslations("game.invitations");
+  const t = useTranslations("invitations");
   const titleId = useId();
 
   return (
@@ -77,7 +77,7 @@ function InviteUsersPanel({
   titleId: string;
   onDone: () => void;
 }) {
-  const t = useTranslations("game.invitations");
+  const t = useTranslations("invitations");
   const tParticipants = useTranslations("game.participants");
   const tCommon = useTranslations("common");
   const tSearch = useTranslations("search");

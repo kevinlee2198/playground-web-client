@@ -5,10 +5,10 @@ import messages from "../../messages/en.json";
 
 it("refuses a message without its value, in the compiler and at run time", () => {
   const onError = vi.fn();
-  const t: Translator<"profile.follow"> = createTranslator({
+  const t: Translator<"follow"> = createTranslator({
     locale: "en",
     messages,
-    namespace: "profile.follow",
+    namespace: "follow",
     onError,
   });
 

@@ -211,9 +211,9 @@ Stats are read-only in the client for now. Entry arrives with the stats grid's e
 
 A single-category sport uses the namespace `{sport}`; a multi-category one uses `{sport}.{name}` per category (e.g., `football.offensive`).
 
-- [ ] Add the column headers, as abbreviations, under `game.stats.{namespace}`
-- [ ] Add the full names under `game.stats.names.{namespace}`: one for every column, and one for each half of a made/attempted column
-- [ ] For multi-category sports, add section headings under `game.stats.{sport}.sections`
+- [ ] Add the column headers, as abbreviations, under `stats.{namespace}`
+- [ ] Add the full names under `stats.names.{namespace}`: one for every column, and one for each half of a made/attempted column
+- [ ] For multi-category sports, add section headings under `stats.{sport}.sections`
 
 A column without an abbreviation or a full name does not compile.
 
@@ -239,7 +239,7 @@ export const {category}StatsDefinition: StatsDefinition<{Category}StatsRowFragme
 
 - [ ] Add the namespace to `StatsNamespace` in `src/lib/stats/definition.ts`
 - [ ] `category` — the category's key in `STAT_CATEGORIES` (step 13e)
-- [ ] `namespace` — the namespace from step 13c, without `game.stats.`
+- [ ] `namespace` — the namespace from step 13c, without `stats.`
 - [ ] `columns` in display order. Every stat field of the fragment appears in exactly one column that is not `computed`:
   - `{ kind: "field", key }` for a stat the server returns. `highlight: true` marks a headline stat: it gets a sort button and best-value highlighting. Optional `format` (`{ style: "percent" }` or `{ style: "decimal", digits }`)
   - `{ kind: "flag", key }` for a boolean stat

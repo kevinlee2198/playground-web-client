@@ -18,17 +18,17 @@ function MeadowWave() {
 }
 
 const FOOTER_LINKS = [
-  { href: "/resource/get-started", labelKey: "footer.gettingStarted" },
-  { href: "/resource/about", labelKey: "footer.about" },
-  { href: "/resource/contact", labelKey: "footer.contact" },
+  { href: "/resource/get-started", labelKey: "gettingStarted" },
+  { href: "/resource/about", labelKey: "about" },
+  { href: "/resource/contact", labelKey: "contact" },
   {
     href: "/resource/frequently-asked-questions",
-    labelKey: "footer.faq",
+    labelKey: "faq",
   },
 ] as const;
 
 export default function Footer() {
-  const t = useTranslations();
+  const t = useTranslations("nav.footer");
   const now = useNow();
 
   return (
@@ -59,7 +59,7 @@ export default function Footer() {
           </nav>
 
           <TypographyMuted className="shrink-0 text-xs sm:order-2">
-            {t("footer.allRightsReserved", { currentDate: now })}
+            {t("allRightsReserved", { currentDate: now })}
           </TypographyMuted>
         </div>
       </div>

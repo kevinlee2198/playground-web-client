@@ -14,7 +14,7 @@ vi.mock("next-intl", () => ({
       "game.editors.title": "Manage Editors",
       "game.actions.finalizeResults": "Finalize Results",
       "game.actions.unfinalizeResults": "Unfinalize Results",
-      "game.invitations.inviteUsers": "Invite Users",
+      "invitations.inviteUsers": "Invite Users",
       "game.success.started": "Game started",
       "game.success.ended": "Game ended",
       "game.errors.startError": "Failed to start",

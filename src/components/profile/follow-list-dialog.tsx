@@ -58,7 +58,7 @@ export function FollowListDialog({
   type,
   isOwnProfile,
 }: FollowListDialogProps) {
-  const t = useTranslations("profile.follow");
+  const t = useTranslations("follow");
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   return (
@@ -100,7 +100,7 @@ function FollowList({
   titleRef,
   onClose,
 }: FollowListProps) {
-  const t = useTranslations("profile.follow");
+  const t = useTranslations("follow");
   const tCommon = useTranslations("common");
   const tPrivate = useTranslations("profile.privateProfile");
   const tErrors = useTranslations("profile.errors");

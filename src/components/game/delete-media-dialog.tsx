@@ -26,7 +26,7 @@ export function DeleteMediaDialog({
   onConfirm,
   isDeleting,
 }: DeleteMediaDialogProps) {
-  const t = useTranslations("game.media.delete");
+  const t = useTranslations("media.delete");
   const tCommon = useTranslations("common");
 
   return (

@@ -58,7 +58,7 @@ export function FollowActions({
   onFollowChange,
 }: FollowActionsProps) {
   const tProfile = useTranslations("profile");
-  const tBlock = useTranslations("profile.block");
+  const tBlock = useTranslations("block");
   const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);

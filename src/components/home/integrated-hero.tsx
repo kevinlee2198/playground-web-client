@@ -6,7 +6,7 @@ interface IntegratedHeroProps {
 }
 
 export async function IntegratedHero({ children }: IntegratedHeroProps) {
-  const t = await getTranslations("home.hero");
+  const t = await getTranslations("pages.home.hero");
 
   return (
     <div>

@@ -27,7 +27,7 @@ const STEPS = [
 ] as const;
 
 export default async function GetStartedPage() {
-  const t = await getTranslations("getStarted");
+  const t = await getTranslations("pages.getStarted");
 
   return (
     <main>
@@ -55,10 +55,10 @@ export default async function GetStartedPage() {
               <div className="flex flex-1 flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <Icon className="size-7 shrink-0 text-primary" aria-hidden="true" />
-                  <TypographyH3>{t(`steps.${key}.title`)}</TypographyH3>
+                  <TypographyH3>{t(`steps.${key}Title`)}</TypographyH3>
                 </div>
                 <TypographyP>
-                  {t(`steps.${key}.description`)}
+                  {t(`steps.${key}Description`)}
                 </TypographyP>
               </div>
 

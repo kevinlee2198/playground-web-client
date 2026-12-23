@@ -14,9 +14,11 @@ import { PrivacySettingsForm } from "./privacy-settings-form";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 
 export default async function PrivacySettingsPage() {
-  const [locale, t, preferences, blockedUsers] = await Promise.all([
+  const [locale, t, tBlock, tFollow, preferences, blockedUsers] = await Promise.all([
     getLocale(),
     getTranslations("settings"),
+    getTranslations("block"),
+    getTranslations("follow"),
     loadUserPreferences(),
     loadBlockedUsers(50),
   ]);
@@ -51,8 +53,8 @@ export default async function PrivacySettingsPage() {
 
       <div>
         <div className="mb-4">
-          <TypographyH3 id="blocked-users-heading">{t("privacy.blockedUsers")}</TypographyH3>
-          <TypographyMuted>{t("blocked.description")}</TypographyMuted>
+          <TypographyH3 id="blocked-users-heading">{tBlock("list.title")}</TypographyH3>
+          <TypographyMuted>{tBlock("list.description")}</TypographyMuted>
         </div>
         {blockedEntries ? (
           <BlockedUsersList entries={blockedEntries} />
@@ -65,8 +67,8 @@ export default async function PrivacySettingsPage() {
 
       <div id="follow-requests">
         <div className="mb-4">
-          <TypographyH3 id="follow-requests-heading">{t("followRequests.title")}</TypographyH3>
-          <TypographyMuted>{t("followRequests.description")}</TypographyMuted>
+          <TypographyH3 id="follow-requests-heading">{tFollow("requests.title")}</TypographyH3>
+          <TypographyMuted>{tFollow("requests.description")}</TypographyMuted>
         </div>
         <FollowRequestsList headingId="follow-requests-heading" />
       </div>

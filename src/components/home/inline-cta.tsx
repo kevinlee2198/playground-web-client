@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TypographyP } from "@/components/ui/typography";
 
 export function InlineCta() {
-  const t = useTranslations("home.cta");
+  const t = useTranslations("pages.home.cta");
 
   return (
     <div className="rounded-2xl border border-dashed border-border bg-gradient-to-br from-background to-muted p-6 text-center">
@@ -24,7 +24,7 @@ export function InlineCta() {
 }
 
 export function GetStartedLink() {
-  const t = useTranslations("home.cta");
+  const t = useTranslations("pages.home.cta");
 
   return (
     <div className="flex justify-end">

@@ -56,7 +56,7 @@ function VideoMediaItem({
 }: GameMediaItemProps & {
   media: Extract<GameMediaNode, { __typename: "VideoMedia" | "LivestreamMedia" }>;
 }) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const labels = useVideoLabels(media.title, media.source);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -138,7 +138,7 @@ function LinkCardFallback({
   canDelete: boolean;
   onDelete: (id: string) => void;
 }) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const provider = getMediaSiteName(media.source);
   const openText = provider ? t("openInProvider", { provider }) : t("openOnAnotherSite");
 
@@ -189,7 +189,7 @@ export function GameMediaItem({
   gameVisibility,
   onDelete,
 }: GameMediaItemProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
 
   if (
     media.__typename === "VideoMedia" ||

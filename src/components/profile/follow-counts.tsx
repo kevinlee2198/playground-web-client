@@ -27,7 +27,7 @@ export function FollowCounts({
   isOwnProfile,
   listsVisible,
 }: FollowCountsProps) {
-  const t = useTranslations("profile.follow");
+  const t = useTranslations("follow");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogType, setDialogType] = useState<"followers" | "following">(
     "followers",

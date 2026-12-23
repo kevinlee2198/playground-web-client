@@ -14,7 +14,7 @@ interface LiveStreamSectionProps {
 }
 
 export function LiveStreamSection({ media, gameVisibility }: LiveStreamSectionProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
 
   return (
     <div className="max-w-3xl mx-auto space-y-3">

@@ -10,7 +10,7 @@ interface FollowsYouBadgeProps {
 }
 
 export function FollowsYouBadge({ className }: FollowsYouBadgeProps) {
-  const t = useTranslations("profile.follow");
+  const t = useTranslations("follow");
 
   return (
     <Badge variant="secondary" className={cn("text-xs", className)}>

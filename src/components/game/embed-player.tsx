@@ -25,7 +25,7 @@ export function EmbedPlayer({
   autoLoad,
   gameVisibility,
 }: EmbedPlayerProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const [isPlaying, setIsPlaying] = useState(autoLoad);
   const disclosureId = useId();
 

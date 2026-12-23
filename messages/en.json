@@ -48,28 +48,23 @@
       "reload": "Reload"
     }
   },
-  "leagues": {
-    "team": {
-      "unnamed": "Unnamed Team"
-    }
-  },
-  "auth": {
-    "signIn": "Sign In",
-    "signOut": "Sign Out"
-  },
   "nav": {
     "feed": "Feed",
     "games": "Games",
     "messages": "Messages",
     "profile": "Profile",
-    "newGame": "New Game"
+    "newGame": "New Game",
+    "footer": {
+      "about": "About",
+      "contact": "Contact",
+      "gettingStarted": "Getting Started",
+      "faq": "FAQ",
+      "allRightsReserved": "© {currentDate, date, ::yyyy} Playground. All rights reserved."
+    }
   },
-  "footer": {
-    "about": "About",
-    "contact": "Contact",
-    "gettingStarted": "Getting Started",
-    "faq": "FAQ",
-    "allRightsReserved": "© {currentDate, date, ::yyyy} Playground. All rights reserved."
+  "auth": {
+    "signIn": "Sign In",
+    "signOut": "Sign Out"
   },
   "sports": {
     "BASKETBALL": "Basketball",
@@ -88,115 +83,6 @@
     "DOUBLES": "Doubles",
     "INDOOR": "Indoor",
     "BEACH": "Beach"
-  },
-  "profile": {
-    "viewProfile": "View Profile",
-    "settings": "Settings",
-    "editProfile": "Edit Profile",
-    "displayName": {
-      "editLabel": "Edit display name",
-      "saved": "Display name updated"
-    },
-    "biography": {
-      "editLabel": "Edit biography",
-      "placeholder": "Add a bio…",
-      "saved": "Biography updated",
-      "wordCount": "{count} / {max} words"
-    },
-    "message": "Message",
-    "cannotMessageBlocked": "Cannot message this user",
-    "games": {
-      "title": "Game History",
-      "emptyTitle": "No games yet.",
-      "emptyDescription": "Your story starts with the first whistle.",
-      "viewAll": "View all games",
-      "hiddenTitle": "Game history is hidden",
-      "hiddenDescription": "{name} doesn't show their games on their profile.",
-      "vs": "vs"
-    },
-    "follow": {
-      "follow": "Follow",
-      "following": "Following",
-      "unfollow": "Unfollow",
-      "followsYou": "Follows you",
-      "followers": "Followers",
-      "followingLabel": "Following",
-      "error": "Something went wrong. Please try again.",
-      "unfollowedUndo": "Unfollowed {name}. You can no longer message each other.",
-      "undo": "Undo",
-      "removeFollowerSuccess": "Removed from your followers",
-      "removeFollowerError": "Failed to remove follower",
-      "noFollowersYet": "No followers yet",
-      "notFollowingAnyone": "Not following anyone yet",
-      "nowFollowing": "Now following {name}",
-      "unfollowedName": "Unfollowed {name}",
-      "moreOptionsFor": "More options for {name}",
-      "loadMoreError": "Couldn't load more",
-      "requested": "Requested",
-      "cancelRequest": "Cancel follow request for {name}",
-      "requestSent": "Follow request sent to {name}",
-      "requestCancelled": "Follow request cancelled",
-      "approve": "Approve",
-      "approved": "Approved",
-      "declined": "Declined",
-      "requestNotAvailable": "Request no longer available",
-      "approveError": "Failed to approve request",
-      "declineError": "Failed to decline request"
-    },
-    "messageDisabled": {
-      "needsToFollowYou": "This person needs to follow you before you can message them",
-      "followEachOther": "Follow each other to send messages"
-    },
-    "picture": {
-      "upload": "Upload photo",
-      "remove": "Remove photo",
-      "removeConfirm": {
-        "title": "Remove Profile Picture",
-        "description": "Are you sure you want to remove your profile picture?"
-      },
-      "preview": {
-        "title": "Upload Profile Picture",
-        "confirm": "Upload"
-      },
-      "success": "Profile picture updated",
-      "removed": "Profile picture removed",
-      "errors": {
-        "uploadFailed": "Failed to upload profile picture",
-        "saveFailed": "Failed to save profile picture",
-        "removeFailed": "Failed to remove profile picture",
-        "fileTooLarge": "Image must be less than 5 MB",
-        "invalidType": "Please select a JPEG, PNG, or WebP image"
-      },
-      "rejection": {
-        "NOT_UPLOADED": "The photo didn't finish uploading. Try again.",
-        "CONTENT_MISMATCH": "This file isn't a valid JPEG, PNG, or WebP image."
-      }
-    },
-    "errors": {
-      "notFound": "User not found",
-      "loadError": "Failed to load profile"
-    },
-    "block": {
-      "blockUser": "Block User",
-      "unblockUser": "Unblock",
-      "confirmTitle": "Block {name}?",
-      "confirmDescription": "Blocking this user will prevent them from seeing your profile or contacting you.",
-      "success": "User blocked",
-      "unblockSuccess": "User unblocked",
-      "error": "Failed to process request",
-      "alreadyBlockedYou": "This user has already blocked you",
-      "cannotBlockSelf": "You cannot block yourself"
-    },
-    "privateProfile": {
-      "title": "This account is private",
-      "description": "This account's full profile is only visible to followers"
-    }
-  },
-  "location": {
-    "searchPlaceholder": "Search for an address\u2026",
-    "noResults": "No results found",
-    "error": "Could not load suggestions. Check your connection and try again.",
-    "clear": "Clear location"
   },
   "game": {
     "winner": "Winner",
@@ -311,453 +197,6 @@
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",
       "removeMemberConfirm": "Are you sure you want to remove {userName} from this team? This action cannot be undone."
-    },
-    "stats": {
-      "title": "Stats",
-      "noStats": "No stats yet",
-      "players": "Players",
-      "memberCount": "{count, plural, one {# member} other {# members}}",
-      "player": "Player",
-      "grid": {
-        "sortBy": "Sort by {stat}",
-        "cell": "{player}, {stat}, {value}",
-        "noValue": "no value",
-        "empty": {
-          "noAccounts": "Stats can be kept only for players with an account. Guests need an account first."
-        }
-      },
-      "names": {
-        "basketball": {
-          "points": "Points",
-          "assists": "Assists",
-          "totalRebounds": "Rebounds",
-          "offensiveRebounds": "Offensive rebounds",
-          "defensiveRebounds": "Defensive rebounds",
-          "steals": "Steals",
-          "blocks": "Blocks",
-          "turnovers": "Turnovers",
-          "personalFouls": "Personal fouls",
-          "fieldGoals": "Field goals",
-          "fieldGoalsMade": "Field goals made",
-          "fieldGoalsAttempted": "Field goals attempted",
-          "fieldGoalPercentage": "Field goal percentage",
-          "twoPointers": "Two-pointers",
-          "twoPointersMade": "Two-pointers made",
-          "twoPointersAttempted": "Two-pointers attempted",
-          "twoPointerPercentage": "Two-pointer percentage",
-          "threePointers": "Three-pointers",
-          "threePointersMade": "Three-pointers made",
-          "threePointersAttempted": "Three-pointers attempted",
-          "threePointerPercentage": "Three-pointer percentage",
-          "freeThrows": "Free throws",
-          "freeThrowsMade": "Free throws made",
-          "freeThrowsAttempted": "Free throws attempted",
-          "freeThrowPercentage": "Free throw percentage"
-        },
-        "pickleball": {
-          "pointsWon": "Points won",
-          "aces": "Aces",
-          "winners": "Winners",
-          "faults": "Faults",
-          "doubleFaults": "Double faults",
-          "unforcedErrors": "Unforced errors",
-          "forcedErrors": "Forced errors",
-          "dinks": "Dinks",
-          "drives": "Drives",
-          "drops": "Drops",
-          "lobs": "Lobs",
-          "volleys": "Volleys",
-          "overheads": "Overheads"
-        },
-        "tennis": {
-          "aces": "Aces",
-          "doubleFaults": "Double faults",
-          "firstServesIn": "First serves in",
-          "firstServeAttempts": "First serves attempted",
-          "firstServePointsWon": "First serve points won",
-          "firstServePointsPlayed": "First serve points played",
-          "secondServePointsWon": "Second serve points won",
-          "secondServePointsPlayed": "Second serve points played",
-          "breakPointsConverted": "Break points won",
-          "breakPointOpportunities": "Break point chances",
-          "breakPointsSaved": "Break points saved",
-          "breakPointsFaced": "Break points faced",
-          "returnPointsWon": "Return points won",
-          "returnPointsPlayed": "Return points played",
-          "winners": "Winners",
-          "unforcedErrors": "Unforced errors",
-          "totalPointsWon": "Points won",
-          "columns": {
-            "firstServeIn": "First serves in",
-            "firstServePercentage": "First serve percentage",
-            "firstServePointsWon": "First serve points won",
-            "firstServePointsWonPercentage": "First serve points won percentage",
-            "secondServePointsWon": "Second serve points won",
-            "secondServePointsWonPercentage": "Second serve points won percentage",
-            "breakPointsConverted": "Break points won",
-            "breakPointsConvertedPercentage": "Break points won percentage",
-            "breakPointsSaved": "Break points saved",
-            "breakPointsSavedPercentage": "Break points saved percentage",
-            "returnPointsWon": "Return points won",
-            "returnPointsWonPercentage": "Return points won percentage"
-          }
-        },
-        "volleyball": {
-          "kills": "Kills",
-          "aces": "Service aces",
-          "blocks": "Blocks",
-          "digs": "Digs",
-          "assists": "Assists",
-          "points": "Points",
-          "attackErrors": "Attack errors",
-          "attackAttempts": "Attack attempts",
-          "hittingPercentage": "Hitting percentage",
-          "serviceErrors": "Service errors",
-          "blockErrors": "Block errors",
-          "receptionErrors": "Reception errors"
-        },
-        "baseball": {
-          "batting": {
-            "atBats": "At bats",
-            "hits": "Hits",
-            "battingAverage": "Batting average",
-            "homeRuns": "Home runs",
-            "rbi": "Runs batted in",
-            "runs": "Runs",
-            "doubles": "Doubles",
-            "triples": "Triples",
-            "walks": "Walks",
-            "strikeouts": "Strikeouts",
-            "stolenBases": "Stolen bases",
-            "caughtStealing": "Caught stealing",
-            "hitByPitch": "Hit by pitch",
-            "sacrifices": "Sacrifices"
-          },
-          "pitching": {
-            "strikeouts": "Strikeouts",
-            "inningsPitched": "Innings pitched",
-            "hitsAllowed": "Hits allowed",
-            "runsAllowed": "Runs allowed",
-            "earnedRuns": "Earned runs",
-            "era": "Earned run average",
-            "walks": "Walks",
-            "homeRunsAllowed": "Home runs allowed",
-            "hitBatsmen": "Hit batters",
-            "wildPitches": "Wild pitches",
-            "pitchCount": "Pitch count",
-            "win": "Win",
-            "loss": "Loss",
-            "creditedSave": "Save"
-          },
-          "fielding": {
-            "putouts": "Putouts",
-            "assists": "Assists",
-            "errors": "Errors",
-            "fieldingPercentage": "Fielding percentage"
-          }
-        },
-        "football": {
-          "offensive": {
-            "completions": "Completions",
-            "passAttempts": "Pass attempts",
-            "completionPercentage": "Completion percentage",
-            "passingYards": "Passing yards",
-            "rushingYards": "Rushing yards",
-            "receivingYards": "Receiving yards",
-            "passingTouchdowns": "Passing touchdowns",
-            "rushingTouchdowns": "Rushing touchdowns",
-            "receivingTouchdowns": "Receiving touchdowns",
-            "interceptionsThrown": "Interceptions thrown",
-            "sacksTaken": "Sacks taken",
-            "sackYardsLost": "Sack yards lost",
-            "rushAttempts": "Rushing attempts",
-            "receptions": "Receptions",
-            "targets": "Targets",
-            "fumbles": "Fumbles",
-            "fumblesLost": "Fumbles lost"
-          },
-          "defensive": {
-            "totalTackles": "Total tackles",
-            "soloTackles": "Solo tackles",
-            "assistedTackles": "Assisted tackles",
-            "sacks": "Sacks",
-            "interceptions": "Interceptions",
-            "forcedFumbles": "Forced fumbles",
-            "tacklesForLoss": "Tackles for loss",
-            "passesDefended": "Passes defended",
-            "interceptionReturnYards": "Interception return yards",
-            "interceptionReturnTouchdowns": "Interception return touchdowns",
-            "fumbleRecoveries": "Fumble recoveries",
-            "fumbleReturnYards": "Fumble return yards",
-            "fumbleReturnTouchdowns": "Fumble return touchdowns",
-            "safeties": "Safeties"
-          },
-          "specialTeams": {
-            "fieldGoals": "Field goals",
-            "fieldGoalsMade": "Field goals made",
-            "fieldGoalsAttempted": "Field goals attempted",
-            "fieldGoalPercentage": "Field goal percentage",
-            "longestFieldGoal": "Longest field goal",
-            "extraPoints": "Extra points",
-            "extraPointsMade": "Extra points made",
-            "extraPointsAttempted": "Extra points attempted",
-            "punts": "Punts",
-            "puntYards": "Punt yards",
-            "puntAverage": "Punt average",
-            "longestPunt": "Longest punt",
-            "puntReturns": "Punt returns",
-            "puntReturnYards": "Punt return yards",
-            "puntReturnTouchdowns": "Punt return touchdowns",
-            "kickReturns": "Kick returns",
-            "kickReturnYards": "Kick return yards",
-            "kickReturnTouchdowns": "Kick return touchdowns"
-          }
-        }
-      },
-      "tennis": {
-        "aces": "ACE",
-        "doubleFaults": "DF",
-        "winners": "WIN",
-        "unforcedErrors": "UE",
-        "totalPointsWon": "PTS",
-        "columns": {
-          "firstServeIn": "1ST IN",
-          "firstServePercentage": "1ST%",
-          "firstServePointsWon": "1ST W",
-          "firstServePointsWonPercentage": "1ST W%",
-          "secondServePointsWon": "2ND W",
-          "secondServePointsWonPercentage": "2ND W%",
-          "breakPointsConverted": "BP W",
-          "breakPointsConvertedPercentage": "BP W%",
-          "breakPointsSaved": "BP SV",
-          "breakPointsSavedPercentage": "BP SV%",
-          "returnPointsWon": "RET W",
-          "returnPointsWonPercentage": "RET W%"
-        }
-      },
-      "pickleball": {
-        "aces": "ACE",
-        "faults": "FLT",
-        "doubleFaults": "DF",
-        "pointsWon": "PTS",
-        "winners": "WIN",
-        "unforcedErrors": "UE",
-        "forcedErrors": "FE",
-        "dinks": "DNK",
-        "drives": "DRV",
-        "drops": "DRP",
-        "lobs": "LOB",
-        "volleys": "VOL",
-        "overheads": "OH"
-      },
-      "basketball": {
-        "points": "PTS",
-        "assists": "AST",
-        "totalRebounds": "REB",
-        "offensiveRebounds": "OREB",
-        "defensiveRebounds": "DREB",
-        "steals": "STL",
-        "blocks": "BLK",
-        "turnovers": "TO",
-        "personalFouls": "PF",
-        "fieldGoals": "FG",
-        "fieldGoalPercentage": "FG%",
-        "threePointers": "3PT",
-        "threePointerPercentage": "3PT%",
-        "twoPointers": "2PT",
-        "twoPointerPercentage": "2PT%",
-        "freeThrows": "FT",
-        "freeThrowPercentage": "FT%"
-      },
-      "football": {
-        "offensive": {
-          "completions": "CMP",
-          "completionPercentage": "CMP%",
-          "passingYards": "PASS YDS",
-          "passingTouchdowns": "PASS TD",
-          "interceptionsThrown": "INT",
-          "sacksTaken": "SCK",
-          "sackYardsLost": "SCK YDS",
-          "rushAttempts": "CAR",
-          "rushingYards": "RUSH YDS",
-          "rushingTouchdowns": "RUSH TD",
-          "fumbles": "FUM",
-          "fumblesLost": "LOST",
-          "receptions": "REC",
-          "targets": "TGT",
-          "receivingYards": "REC YDS",
-          "receivingTouchdowns": "REC TD"
-        },
-        "defensive": {
-          "soloTackles": "SOLO",
-          "assistedTackles": "AST",
-          "totalTackles": "TOT",
-          "sacks": "SCK",
-          "tacklesForLoss": "TFL",
-          "passesDefended": "PD",
-          "interceptions": "INT",
-          "interceptionReturnYards": "INT YDS",
-          "interceptionReturnTouchdowns": "INT TD",
-          "forcedFumbles": "FF",
-          "fumbleRecoveries": "FR",
-          "fumbleReturnYards": "FR YDS",
-          "fumbleReturnTouchdowns": "FR TD",
-          "safeties": "SAF"
-        },
-        "specialTeams": {
-          "fieldGoals": "FG",
-          "fieldGoalPercentage": "FG%",
-          "longestFieldGoal": "LNG",
-          "extraPoints": "XP",
-          "punts": "PUNTS",
-          "puntYards": "YDS",
-          "puntAverage": "AVG",
-          "longestPunt": "LNG",
-          "puntReturns": "PR",
-          "puntReturnYards": "PR YDS",
-          "puntReturnTouchdowns": "PR TD",
-          "kickReturns": "KR",
-          "kickReturnYards": "KR YDS",
-          "kickReturnTouchdowns": "KR TD"
-        },
-        "sections": {
-          "offensive": "Offense",
-          "defensive": "Defense",
-          "specialTeams": "Special Teams"
-        }
-      },
-      "baseball": {
-        "batting": {
-          "atBats": "AB",
-          "runs": "R",
-          "hits": "H",
-          "doubles": "2B",
-          "triples": "3B",
-          "homeRuns": "HR",
-          "rbi": "RBI",
-          "walks": "BB",
-          "strikeouts": "K",
-          "stolenBases": "SB",
-          "caughtStealing": "CS",
-          "hitByPitch": "HBP",
-          "sacrifices": "SAC",
-          "battingAverage": "AVG"
-        },
-        "pitching": {
-          "inningsPitched": "IP",
-          "hitsAllowed": "H",
-          "runsAllowed": "R",
-          "earnedRuns": "ER",
-          "walks": "BB",
-          "strikeouts": "K",
-          "homeRunsAllowed": "HR",
-          "hitBatsmen": "HB",
-          "wildPitches": "WP",
-          "pitchCount": "PC",
-          "win": "W",
-          "loss": "L",
-          "creditedSave": "SV",
-          "era": "ERA"
-        },
-        "fielding": {
-          "putouts": "PO",
-          "assists": "A",
-          "errors": "E",
-          "fieldingPercentage": "FPCT"
-        },
-        "sections": {
-          "batting": "Batting",
-          "pitching": "Pitching",
-          "fielding": "Fielding"
-        }
-      },
-      "volleyball": {
-        "kills": "K",
-        "attackErrors": "AE",
-        "attackAttempts": "ATT",
-        "hittingPercentage": "HIT%",
-        "aces": "SA",
-        "serviceErrors": "SE",
-        "blocks": "BS",
-        "blockErrors": "BE",
-        "digs": "DIG",
-        "receptionErrors": "RE",
-        "assists": "AST",
-        "points": "PTS"
-      }
-    },
-    "media": {
-      "title": "Photos & Videos",
-      "uploadMedia": "Upload media",
-      "dismissUpload": "Dismiss {filename}",
-      "uploadFailed": "Upload failed",
-      "emptyUploadPrompt": "Upload photos or add a link to get started.",
-      "emptyTitle": "No media yet",
-      "addLink": "Add Link",
-      "linkAdded": "Link added",
-      "live": "LIVE",
-      "addedBy": "Added by @{username}",
-      "playVideo": "Play {title}",
-      "playSiteVideo": "Play {site} video",
-      "playUntitledVideo": "Play video",
-      "siteVideo": "{site} video",
-      "type": {
-        "IMAGE": "Image",
-        "VIDEO": "Video",
-        "LIVESTREAM": "Livestream",
-        "LINK": "Link"
-      },
-      "openInProvider": "Open in {provider}",
-      "openOnAnotherSite": "Open on another site",
-      "opensInNewTab": "(opens in new tab)",
-      "privacyDisclosure": "Loading this video will share data with {provider}.",
-      "privacyDisclosureAnotherSite": "Loading this video will share data with another site.",
-      "authRequiredNote": "Viewers may need to sign in to {provider} to watch this video.",
-      "rateLimitCleared": "You can now add links again.",
-      "delete": {
-        "title": "Delete Media",
-        "description": "Are you sure you want to delete this media? This action cannot be undone.",
-        "noPermission": "You don't have permission to delete this media."
-      },
-      "success": "Media uploaded",
-      "deleted": "Media deleted",
-      "addLinkDialog": {
-        "title": "Add a Link",
-        "urlLabel": "URL",
-        "urlPlaceholder": "Paste a YouTube, Hudl, or any URL",
-        "invalidUrl": "Please enter a valid URL",
-        "resolve": "Preview",
-        "resolving": "Resolving link…",
-        "confirm": "Add",
-        "adding": "Adding…",
-        "previewTitle": "Preview",
-        "rateLimitCountdown": "Try again in {seconds}s"
-      },
-      "errors": {
-        "uploadFailed": "Failed to upload {filename}",
-        "saveFailed": "Failed to save {filename}",
-        "deleteFailed": "Failed to delete media",
-        "uploadRateLimited": "Too many uploads. Wait a minute, then add the remaining files.",
-        "notPermitted": "You can't add media to this game.",
-        "targetUnavailable": "Media can't be added to this game right now.",
-        "targetNotFound": "This game is no longer available.",
-        "duplicateLink": "This link has already been added to this game.",
-        "urlCannotBeAccessed": "This URL cannot be added. Please check the URL and try a different one.",
-        "rateLimited": "Too many links added recently. Try again in {seconds} seconds.",
-        "gameNotFound": "Game not found.",
-        "gameNotInProgress": "This game is no longer accepting media."
-      },
-      "rejection": {
-        "NOT_UPLOADED": "{filename} didn't finish uploading. Try again.",
-        "CONTENT_MISMATCH": "{filename} isn't a valid image or video file."
-      },
-      "urlErrors": {
-        "INVALID_SCHEME": "Please use an https:// URL",
-        "SSRF_BLOCKED": "This URL cannot be added. Please check the URL and try a different one.",
-        "TIMEOUT": "The URL took too long to respond. Please try again.",
-        "UNREACHABLE": "Could not reach this URL. Please check it and try again.",
-        "UNSUPPORTED_FORMAT": "This URL format is not supported."
-      }
     },
     "filters": {
       "title": "Filters",
@@ -906,82 +345,494 @@
         "MANAGER_ONLY": "Only the game organizer can enter stats"
       }
     },
-    "badges": {
-      "invited": "Invited"
-    },
-    "invitations": {
-      "inviteUsers": "Invite Users",
-      "searchPlaceholder": "Search users to invite…",
-      "sendInvitations": "Send Invitations",
-      "cancelInvitation": "Cancel invitation",
-      "existingTitle": "Sent Invitations",
-      "noExisting": "No invitations sent yet",
-      "status": {
-        "PENDING": "Pending",
-        "ACCEPTED": "Accepted"
-      },
-      "pendingTitle": "You've been invited!",
-      "invitedBy": "Invited by {name}",
-      "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",
-      "acceptedGuidanceIndividual": "Invitation accepted \u2014 join the game below to participate",
-      "inviteMore": "Invite More",
-      "resultSuccess": "Invited",
-      "resultError": "Failed",
-      "success": {
-        "accepted": "Invitation accepted",
-        "declined": "Invitation declined",
-        "cancelled": "Invitation cancelled"
-      },
-      "errors": {
-        "sendFailed": "Failed to send invitations",
-        "acceptFailed": "Failed to accept invitation",
-        "declineFailed": "Failed to decline invitation",
-        "cancelFailed": "Failed to cancel invitation"
-      }
-    },
     "myGamesFilter": {
       "all": "All",
       "managing": "Managing",
       "invited": "Invited"
     }
   },
-  "search": {
-    "placeholder": "Search users…",
-    "submit": "Search",
-    "noResults": "No users found",
-    "noResultsFor": "No results for \"{query}\".",
-    "trySomethingElse": "Try a different search",
-    "recent": "Recent",
-    "clearAll": "Clear all",
-    "viewAllResults": "View all results",
-    "error": "Failed to search. Please try again.",
-    "title": "Search",
-    "openSearch": "Open search"
-  },
-  "notifications": {
-    "title": "Notifications",
-    "empty": "All caught up.",
-    "markAllRead": "Mark all read",
-    "error": "Failed to load notifications"
-  },
-  "notificationTemplates": {
-    "title": {
-      "NewFollowerNotification": "New Follower",
-      "GameStartedNotification": "Game Started",
-      "AddedToGameNotification": "Added to a Game",
-      "GameInvitationReceivedNotification": "Game Invitation",
-      "FollowRequestReceivedNotification": "Follow Request",
-      "FollowRequestApprovedNotification": "Follow Request Approved"
+  "stats": {
+    "title": "Stats",
+    "noStats": "No stats yet",
+    "players": "Players",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
+    "player": "Player",
+    "grid": {
+      "sortBy": "Sort by {stat}",
+      "cell": "{player}, {stat}, {value}",
+      "noValue": "no value",
+      "empty": {
+        "noAccounts": "Stats can be kept only for players with an account. Guests need an account first."
+      }
     },
-    "body": {
-      "NewFollowerNotification": "<link>{displayName}</link> started following you",
-      "GameStartedNotification": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}",
-      "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
-      "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
-      "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
-      "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request"
+    "names": {
+      "basketball": {
+        "points": "Points",
+        "assists": "Assists",
+        "totalRebounds": "Rebounds",
+        "offensiveRebounds": "Offensive rebounds",
+        "defensiveRebounds": "Defensive rebounds",
+        "steals": "Steals",
+        "blocks": "Blocks",
+        "turnovers": "Turnovers",
+        "personalFouls": "Personal fouls",
+        "fieldGoals": "Field goals",
+        "fieldGoalsMade": "Field goals made",
+        "fieldGoalsAttempted": "Field goals attempted",
+        "fieldGoalPercentage": "Field goal percentage",
+        "twoPointers": "Two-pointers",
+        "twoPointersMade": "Two-pointers made",
+        "twoPointersAttempted": "Two-pointers attempted",
+        "twoPointerPercentage": "Two-pointer percentage",
+        "threePointers": "Three-pointers",
+        "threePointersMade": "Three-pointers made",
+        "threePointersAttempted": "Three-pointers attempted",
+        "threePointerPercentage": "Three-pointer percentage",
+        "freeThrows": "Free throws",
+        "freeThrowsMade": "Free throws made",
+        "freeThrowsAttempted": "Free throws attempted",
+        "freeThrowPercentage": "Free throw percentage"
+      },
+      "pickleball": {
+        "pointsWon": "Points won",
+        "aces": "Aces",
+        "winners": "Winners",
+        "faults": "Faults",
+        "doubleFaults": "Double faults",
+        "unforcedErrors": "Unforced errors",
+        "forcedErrors": "Forced errors",
+        "dinks": "Dinks",
+        "drives": "Drives",
+        "drops": "Drops",
+        "lobs": "Lobs",
+        "volleys": "Volleys",
+        "overheads": "Overheads"
+      },
+      "tennis": {
+        "aces": "Aces",
+        "doubleFaults": "Double faults",
+        "firstServesIn": "First serves in",
+        "firstServeAttempts": "First serves attempted",
+        "firstServePointsWon": "First serve points won",
+        "firstServePointsPlayed": "First serve points played",
+        "secondServePointsWon": "Second serve points won",
+        "secondServePointsPlayed": "Second serve points played",
+        "breakPointsConverted": "Break points won",
+        "breakPointOpportunities": "Break point chances",
+        "breakPointsSaved": "Break points saved",
+        "breakPointsFaced": "Break points faced",
+        "returnPointsWon": "Return points won",
+        "returnPointsPlayed": "Return points played",
+        "winners": "Winners",
+        "unforcedErrors": "Unforced errors",
+        "totalPointsWon": "Points won",
+        "columns": {
+          "firstServeIn": "First serves in",
+          "firstServePercentage": "First serve percentage",
+          "firstServePointsWon": "First serve points won",
+          "firstServePointsWonPercentage": "First serve points won percentage",
+          "secondServePointsWon": "Second serve points won",
+          "secondServePointsWonPercentage": "Second serve points won percentage",
+          "breakPointsConverted": "Break points won",
+          "breakPointsConvertedPercentage": "Break points won percentage",
+          "breakPointsSaved": "Break points saved",
+          "breakPointsSavedPercentage": "Break points saved percentage",
+          "returnPointsWon": "Return points won",
+          "returnPointsWonPercentage": "Return points won percentage"
+        }
+      },
+      "volleyball": {
+        "kills": "Kills",
+        "aces": "Service aces",
+        "blocks": "Blocks",
+        "digs": "Digs",
+        "assists": "Assists",
+        "points": "Points",
+        "attackErrors": "Attack errors",
+        "attackAttempts": "Attack attempts",
+        "hittingPercentage": "Hitting percentage",
+        "serviceErrors": "Service errors",
+        "blockErrors": "Block errors",
+        "receptionErrors": "Reception errors"
+      },
+      "baseball": {
+        "batting": {
+          "atBats": "At bats",
+          "hits": "Hits",
+          "battingAverage": "Batting average",
+          "homeRuns": "Home runs",
+          "rbi": "Runs batted in",
+          "runs": "Runs",
+          "doubles": "Doubles",
+          "triples": "Triples",
+          "walks": "Walks",
+          "strikeouts": "Strikeouts",
+          "stolenBases": "Stolen bases",
+          "caughtStealing": "Caught stealing",
+          "hitByPitch": "Hit by pitch",
+          "sacrifices": "Sacrifices"
+        },
+        "pitching": {
+          "strikeouts": "Strikeouts",
+          "inningsPitched": "Innings pitched",
+          "hitsAllowed": "Hits allowed",
+          "runsAllowed": "Runs allowed",
+          "earnedRuns": "Earned runs",
+          "era": "Earned run average",
+          "walks": "Walks",
+          "homeRunsAllowed": "Home runs allowed",
+          "hitBatsmen": "Hit batters",
+          "wildPitches": "Wild pitches",
+          "pitchCount": "Pitch count",
+          "win": "Win",
+          "loss": "Loss",
+          "creditedSave": "Save"
+        },
+        "fielding": {
+          "putouts": "Putouts",
+          "assists": "Assists",
+          "errors": "Errors",
+          "fieldingPercentage": "Fielding percentage"
+        }
+      },
+      "football": {
+        "offensive": {
+          "completions": "Completions",
+          "passAttempts": "Pass attempts",
+          "completionPercentage": "Completion percentage",
+          "passingYards": "Passing yards",
+          "rushingYards": "Rushing yards",
+          "receivingYards": "Receiving yards",
+          "passingTouchdowns": "Passing touchdowns",
+          "rushingTouchdowns": "Rushing touchdowns",
+          "receivingTouchdowns": "Receiving touchdowns",
+          "interceptionsThrown": "Interceptions thrown",
+          "sacksTaken": "Sacks taken",
+          "sackYardsLost": "Sack yards lost",
+          "rushAttempts": "Rushing attempts",
+          "receptions": "Receptions",
+          "targets": "Targets",
+          "fumbles": "Fumbles",
+          "fumblesLost": "Fumbles lost"
+        },
+        "defensive": {
+          "totalTackles": "Total tackles",
+          "soloTackles": "Solo tackles",
+          "assistedTackles": "Assisted tackles",
+          "sacks": "Sacks",
+          "interceptions": "Interceptions",
+          "forcedFumbles": "Forced fumbles",
+          "tacklesForLoss": "Tackles for loss",
+          "passesDefended": "Passes defended",
+          "interceptionReturnYards": "Interception return yards",
+          "interceptionReturnTouchdowns": "Interception return touchdowns",
+          "fumbleRecoveries": "Fumble recoveries",
+          "fumbleReturnYards": "Fumble return yards",
+          "fumbleReturnTouchdowns": "Fumble return touchdowns",
+          "safeties": "Safeties"
+        },
+        "specialTeams": {
+          "fieldGoals": "Field goals",
+          "fieldGoalsMade": "Field goals made",
+          "fieldGoalsAttempted": "Field goals attempted",
+          "fieldGoalPercentage": "Field goal percentage",
+          "longestFieldGoal": "Longest field goal",
+          "extraPoints": "Extra points",
+          "extraPointsMade": "Extra points made",
+          "extraPointsAttempted": "Extra points attempted",
+          "punts": "Punts",
+          "puntYards": "Punt yards",
+          "puntAverage": "Punt average",
+          "longestPunt": "Longest punt",
+          "puntReturns": "Punt returns",
+          "puntReturnYards": "Punt return yards",
+          "puntReturnTouchdowns": "Punt return touchdowns",
+          "kickReturns": "Kick returns",
+          "kickReturnYards": "Kick return yards",
+          "kickReturnTouchdowns": "Kick return touchdowns"
+        }
+      }
     },
-    "unknown": "You have a new notification"
+    "tennis": {
+      "aces": "ACE",
+      "doubleFaults": "DF",
+      "winners": "WIN",
+      "unforcedErrors": "UE",
+      "totalPointsWon": "PTS",
+      "columns": {
+        "firstServeIn": "1ST IN",
+        "firstServePercentage": "1ST%",
+        "firstServePointsWon": "1ST W",
+        "firstServePointsWonPercentage": "1ST W%",
+        "secondServePointsWon": "2ND W",
+        "secondServePointsWonPercentage": "2ND W%",
+        "breakPointsConverted": "BP W",
+        "breakPointsConvertedPercentage": "BP W%",
+        "breakPointsSaved": "BP SV",
+        "breakPointsSavedPercentage": "BP SV%",
+        "returnPointsWon": "RET W",
+        "returnPointsWonPercentage": "RET W%"
+      }
+    },
+    "pickleball": {
+      "aces": "ACE",
+      "faults": "FLT",
+      "doubleFaults": "DF",
+      "pointsWon": "PTS",
+      "winners": "WIN",
+      "unforcedErrors": "UE",
+      "forcedErrors": "FE",
+      "dinks": "DNK",
+      "drives": "DRV",
+      "drops": "DRP",
+      "lobs": "LOB",
+      "volleys": "VOL",
+      "overheads": "OH"
+    },
+    "basketball": {
+      "points": "PTS",
+      "assists": "AST",
+      "totalRebounds": "REB",
+      "offensiveRebounds": "OREB",
+      "defensiveRebounds": "DREB",
+      "steals": "STL",
+      "blocks": "BLK",
+      "turnovers": "TO",
+      "personalFouls": "PF",
+      "fieldGoals": "FG",
+      "fieldGoalPercentage": "FG%",
+      "threePointers": "3PT",
+      "threePointerPercentage": "3PT%",
+      "twoPointers": "2PT",
+      "twoPointerPercentage": "2PT%",
+      "freeThrows": "FT",
+      "freeThrowPercentage": "FT%"
+    },
+    "football": {
+      "offensive": {
+        "completions": "CMP",
+        "completionPercentage": "CMP%",
+        "passingYards": "PASS YDS",
+        "passingTouchdowns": "PASS TD",
+        "interceptionsThrown": "INT",
+        "sacksTaken": "SCK",
+        "sackYardsLost": "SCK YDS",
+        "rushAttempts": "CAR",
+        "rushingYards": "RUSH YDS",
+        "rushingTouchdowns": "RUSH TD",
+        "fumbles": "FUM",
+        "fumblesLost": "LOST",
+        "receptions": "REC",
+        "targets": "TGT",
+        "receivingYards": "REC YDS",
+        "receivingTouchdowns": "REC TD"
+      },
+      "defensive": {
+        "soloTackles": "SOLO",
+        "assistedTackles": "AST",
+        "totalTackles": "TOT",
+        "sacks": "SCK",
+        "tacklesForLoss": "TFL",
+        "passesDefended": "PD",
+        "interceptions": "INT",
+        "interceptionReturnYards": "INT YDS",
+        "interceptionReturnTouchdowns": "INT TD",
+        "forcedFumbles": "FF",
+        "fumbleRecoveries": "FR",
+        "fumbleReturnYards": "FR YDS",
+        "fumbleReturnTouchdowns": "FR TD",
+        "safeties": "SAF"
+      },
+      "specialTeams": {
+        "fieldGoals": "FG",
+        "fieldGoalPercentage": "FG%",
+        "longestFieldGoal": "LNG",
+        "extraPoints": "XP",
+        "punts": "PUNTS",
+        "puntYards": "YDS",
+        "puntAverage": "AVG",
+        "longestPunt": "LNG",
+        "puntReturns": "PR",
+        "puntReturnYards": "PR YDS",
+        "puntReturnTouchdowns": "PR TD",
+        "kickReturns": "KR",
+        "kickReturnYards": "KR YDS",
+        "kickReturnTouchdowns": "KR TD"
+      },
+      "sections": {
+        "offensive": "Offense",
+        "defensive": "Defense",
+        "specialTeams": "Special Teams"
+      }
+    },
+    "baseball": {
+      "batting": {
+        "atBats": "AB",
+        "runs": "R",
+        "hits": "H",
+        "doubles": "2B",
+        "triples": "3B",
+        "homeRuns": "HR",
+        "rbi": "RBI",
+        "walks": "BB",
+        "strikeouts": "K",
+        "stolenBases": "SB",
+        "caughtStealing": "CS",
+        "hitByPitch": "HBP",
+        "sacrifices": "SAC",
+        "battingAverage": "AVG"
+      },
+      "pitching": {
+        "inningsPitched": "IP",
+        "hitsAllowed": "H",
+        "runsAllowed": "R",
+        "earnedRuns": "ER",
+        "walks": "BB",
+        "strikeouts": "K",
+        "homeRunsAllowed": "HR",
+        "hitBatsmen": "HB",
+        "wildPitches": "WP",
+        "pitchCount": "PC",
+        "win": "W",
+        "loss": "L",
+        "creditedSave": "SV",
+        "era": "ERA"
+      },
+      "fielding": {
+        "putouts": "PO",
+        "assists": "A",
+        "errors": "E",
+        "fieldingPercentage": "FPCT"
+      },
+      "sections": {
+        "batting": "Batting",
+        "pitching": "Pitching",
+        "fielding": "Fielding"
+      }
+    },
+    "volleyball": {
+      "kills": "K",
+      "attackErrors": "AE",
+      "attackAttempts": "ATT",
+      "hittingPercentage": "HIT%",
+      "aces": "SA",
+      "serviceErrors": "SE",
+      "blocks": "BS",
+      "blockErrors": "BE",
+      "digs": "DIG",
+      "receptionErrors": "RE",
+      "assists": "AST",
+      "points": "PTS"
+    }
+  },
+  "media": {
+    "title": "Photos & Videos",
+    "uploadMedia": "Upload media",
+    "dismissUpload": "Dismiss {filename}",
+    "uploadFailed": "Upload failed",
+    "emptyUploadPrompt": "Upload photos or add a link to get started.",
+    "emptyTitle": "No media yet",
+    "addLink": "Add Link",
+    "linkAdded": "Link added",
+    "live": "LIVE",
+    "addedBy": "Added by @{username}",
+    "playVideo": "Play {title}",
+    "playSiteVideo": "Play {site} video",
+    "playUntitledVideo": "Play video",
+    "siteVideo": "{site} video",
+    "type": {
+      "IMAGE": "Image",
+      "VIDEO": "Video",
+      "LIVESTREAM": "Livestream",
+      "LINK": "Link"
+    },
+    "openInProvider": "Open in {provider}",
+    "openOnAnotherSite": "Open on another site",
+    "opensInNewTab": "(opens in new tab)",
+    "privacyDisclosure": "Loading this video will share data with {provider}.",
+    "privacyDisclosureAnotherSite": "Loading this video will share data with another site.",
+    "authRequiredNote": "Viewers may need to sign in to {provider} to watch this video.",
+    "rateLimitCleared": "You can now add links again.",
+    "delete": {
+      "title": "Delete Media",
+      "description": "Are you sure you want to delete this media? This action cannot be undone.",
+      "noPermission": "You don't have permission to delete this media."
+    },
+    "success": "Media uploaded",
+    "deleted": "Media deleted",
+    "addLinkDialog": {
+      "title": "Add a Link",
+      "urlLabel": "URL",
+      "urlPlaceholder": "Paste a YouTube, Hudl, or any URL",
+      "invalidUrl": "Please enter a valid URL",
+      "resolve": "Preview",
+      "resolving": "Resolving link…",
+      "confirm": "Add",
+      "adding": "Adding…",
+      "previewTitle": "Preview",
+      "rateLimitCountdown": "Try again in {seconds}s"
+    },
+    "errors": {
+      "uploadFailed": "Failed to upload {filename}",
+      "saveFailed": "Failed to save {filename}",
+      "deleteFailed": "Failed to delete media",
+      "uploadRateLimited": "Too many uploads. Wait a minute, then add the remaining files.",
+      "notPermitted": "You can't add media to this game.",
+      "targetUnavailable": "Media can't be added to this game right now.",
+      "targetNotFound": "This game is no longer available.",
+      "duplicateLink": "This link has already been added to this game.",
+      "urlCannotBeAccessed": "This URL cannot be added. Please check the URL and try a different one.",
+      "rateLimited": "Too many links added recently. Try again in {seconds} seconds.",
+      "gameNotFound": "Game not found.",
+      "gameNotInProgress": "This game is no longer accepting media."
+    },
+    "rejection": {
+      "NOT_UPLOADED": "{filename} didn't finish uploading. Try again.",
+      "CONTENT_MISMATCH": "{filename} isn't a valid image or video file."
+    },
+    "urlErrors": {
+      "INVALID_SCHEME": "Please use an https:// URL",
+      "SSRF_BLOCKED": "This URL cannot be added. Please check the URL and try a different one.",
+      "TIMEOUT": "The URL took too long to respond. Please try again.",
+      "UNREACHABLE": "Could not reach this URL. Please check it and try again.",
+      "UNSUPPORTED_FORMAT": "This URL format is not supported."
+    }
+  },
+  "invitations": {
+    "invited": "Invited",
+    "inviteUsers": "Invite Users",
+    "searchPlaceholder": "Search users to invite…",
+    "sendInvitations": "Send Invitations",
+    "cancelInvitation": "Cancel invitation",
+    "existingTitle": "Sent Invitations",
+    "noExisting": "No invitations sent yet",
+    "status": {
+      "PENDING": "Pending",
+      "ACCEPTED": "Accepted"
+    },
+    "pendingTitle": "You've been invited!",
+    "invitedBy": "Invited by {name}",
+    "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",
+    "acceptedGuidanceIndividual": "Invitation accepted \u2014 join the game below to participate",
+    "inviteMore": "Invite More",
+    "resultSuccess": "Invited",
+    "resultError": "Failed",
+    "success": {
+      "accepted": "Invitation accepted",
+      "declined": "Invitation declined",
+      "cancelled": "Invitation cancelled"
+    },
+    "errors": {
+      "sendFailed": "Failed to send invitations",
+      "acceptFailed": "Failed to accept invitation",
+      "declineFailed": "Failed to decline invitation",
+      "cancelFailed": "Failed to cancel invitation"
+    }
+  },
+  "leagues": {
+    "team": {
+      "unnamed": "Unnamed Team"
+    }
   },
   "chat": {
     "newChat": "New Chat",
@@ -1087,26 +938,121 @@
       "yesterdayWithTime": "Yesterday {time}"
     }
   },
-  "feed": {
-    "title": "Activity Feed",
-    "played": "played",
-    "and": "and",
-    "others": "others",
-    "youPlayed": "You played",
-    "endOfFeed": "You're all caught up!",
-    "error": "Failed to load activity feed",
-    "empty": {
-      "title": "See what people are playing",
-      "description": "Follow people to see their games here.",
-      "findPeople": "Find people"
+  "profile": {
+    "viewProfile": "View Profile",
+    "settings": "Settings",
+    "editProfile": "Edit Profile",
+    "displayName": {
+      "editLabel": "Edit display name",
+      "saved": "Display name updated"
+    },
+    "biography": {
+      "editLabel": "Edit biography",
+      "placeholder": "Add a bio…",
+      "saved": "Biography updated",
+      "wordCount": "{count} / {max} words"
+    },
+    "message": "Message",
+    "cannotMessageBlocked": "Cannot message this user",
+    "games": {
+      "title": "Game History",
+      "emptyTitle": "No games yet.",
+      "emptyDescription": "Your story starts with the first whistle.",
+      "viewAll": "View all games",
+      "hiddenTitle": "Game history is hidden",
+      "hiddenDescription": "{name} doesn't show their games on their profile.",
+      "vs": "vs"
+    },
+    "messageDisabled": {
+      "needsToFollowYou": "This person needs to follow you before you can message them",
+      "followEachOther": "Follow each other to send messages"
+    },
+    "picture": {
+      "upload": "Upload photo",
+      "remove": "Remove photo",
+      "removeConfirm": {
+        "title": "Remove Profile Picture",
+        "description": "Are you sure you want to remove your profile picture?"
+      },
+      "preview": {
+        "title": "Upload Profile Picture",
+        "confirm": "Upload"
+      },
+      "success": "Profile picture updated",
+      "removed": "Profile picture removed",
+      "errors": {
+        "uploadFailed": "Failed to upload profile picture",
+        "saveFailed": "Failed to save profile picture",
+        "removeFailed": "Failed to remove profile picture",
+        "fileTooLarge": "Image must be less than 5 MB",
+        "invalidType": "Please select a JPEG, PNG, or WebP image"
+      },
+      "rejection": {
+        "NOT_UPLOADED": "The photo didn't finish uploading. Try again.",
+        "CONTENT_MISMATCH": "This file isn't a valid JPEG, PNG, or WebP image."
+      }
+    },
+    "errors": {
+      "notFound": "User not found",
+      "loadError": "Failed to load profile"
+    },
+    "privateProfile": {
+      "title": "This account is private",
+      "description": "This account's full profile is only visible to followers"
+    }
+  },
+  "follow": {
+    "follow": "Follow",
+    "following": "Following",
+    "unfollow": "Unfollow",
+    "followsYou": "Follows you",
+    "followers": "Followers",
+    "followingLabel": "Following",
+    "error": "Something went wrong. Please try again.",
+    "unfollowedUndo": "Unfollowed {name}. You can no longer message each other.",
+    "undo": "Undo",
+    "removeFollowerSuccess": "Removed from your followers",
+    "removeFollowerError": "Failed to remove follower",
+    "noFollowersYet": "No followers yet",
+    "notFollowingAnyone": "Not following anyone yet",
+    "nowFollowing": "Now following {name}",
+    "unfollowedName": "Unfollowed {name}",
+    "moreOptionsFor": "More options for {name}",
+    "loadMoreError": "Couldn't load more",
+    "requested": "Requested",
+    "cancelRequest": "Cancel follow request for {name}",
+    "requestSent": "Follow request sent to {name}",
+    "requestCancelled": "Follow request cancelled",
+    "requests": {
+      "title": "Follow Requests",
+      "description": "People who have requested to follow you",
+      "empty": "No pending follow requests",
+      "approve": "Approve",
+      "approved": "Approved",
+      "declined": "Declined",
+      "notAvailable": "Request no longer available",
+      "approveError": "Failed to approve request",
+      "declineError": "Failed to decline request"
+    }
+  },
+  "block": {
+    "blockUser": "Block User",
+    "unblockUser": "Unblock",
+    "confirmTitle": "Block {name}?",
+    "confirmDescription": "Blocking this user will prevent them from seeing your profile or contacting you.",
+    "success": "User blocked",
+    "unblockSuccess": "User unblocked",
+    "error": "Failed to process request",
+    "unblockError": "Failed to unblock user",
+    "alreadyBlockedYou": "This user has already blocked you",
+    "cannotBlockSelf": "You cannot block yourself",
+    "list": {
+      "title": "Blocked users",
+      "description": "Users you have blocked won't be able to see your profile or contact you.",
+      "empty": "You haven't blocked anyone"
     }
   },
   "settings": {
-    "blocked": {
-      "description": "Users you have blocked won't be able to see your profile or contact you.",
-      "empty": "You haven't blocked anyone",
-      "unblockError": "Failed to unblock user"
-    },
     "display": {
       "title": "Display",
       "description": "Customize your visual preferences",
@@ -1156,13 +1102,7 @@
       "showGameHistory": "Show game history",
       "showGameHistoryDescription": "Show your games on your profile and in your followers' Activity Feeds",
       "showStatistics": "Show statistics",
-      "showStatisticsDescription": "Display your performance stats on your profile",
-      "blockedUsers": "Blocked users"
-    },
-    "followRequests": {
-      "title": "Follow Requests",
-      "description": "People who have requested to follow you",
-      "empty": "No pending follow requests"
+      "showStatisticsDescription": "Display your performance stats on your profile"
     },
     "autoSaves": "Auto-saves",
     "saveChanges": "Save changes",
@@ -1170,128 +1110,152 @@
     "saveError": "Failed to save settings",
     "invalidField": "This value couldn't be saved. Check it and try again."
   },
-  "about": {
-    "hero": {
-      "subtitle": "Playground is your excuse to ditch the group chat and actually do something together. Pickup games, friendly competition, zero screen time required."
-    },
-    "features": {
-      "title": "What You Can Do",
-      "organize": {
-        "title": "Organize Pickup Games",
-        "description": "Stop texting \u201Cwho\u2019s in?\u201D into the void. Create a game, pick a sport, set a time, and watch your crew show up. It\u2019s like a group chat that actually leads somewhere."
+  "notifications": {
+    "title": "Notifications",
+    "empty": "All caught up.",
+    "markAllRead": "Mark all read",
+    "error": "Failed to load notifications",
+    "templates": {
+      "title": {
+        "NewFollowerNotification": "New Follower",
+        "GameStartedNotification": "Game Started",
+        "AddedToGameNotification": "Added to a Game",
+        "GameInvitationReceivedNotification": "Game Invitation",
+        "FollowRequestReceivedNotification": "Follow Request",
+        "FollowRequestApprovedNotification": "Follow Request Approved"
       },
-      "stats": {
-        "title": "Track Your Stats",
-        "description": "Every point, every assist, every questionable foul call \u2014 tracked. Build your profile and finally settle who\u2019s really the best on the court."
+      "body": {
+        "NewFollowerNotification": "<link>{displayName}</link> started following you",
+        "GameStartedNotification": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}",
+        "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
+        "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
+        "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
+        "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request"
       },
-      "friends": {
-        "title": "Play With Friends",
-        "description": "Find your people, follow them, and never wonder who\u2019s free to play again. Teams form fast when everyone\u2019s already connected."
-      },
-      "memories": {
-        "title": "Capture the Moments",
-        "description": "Upload photos, videos, and links from your games. Your best plays deserve more than a fading memory \u2014 save them for the highlight reel."
-      }
-    },
-    "team": {
-      "title": "The Crew",
-      "captain": {
-        "name": "Captain Kickball",
-        "role": "Chief Fun Officer",
-        "bio": "Hasn\u2019t lost a game of rock-paper-scissors since 2019."
-      },
-      "commissioner": {
-        "name": "The Commissioner",
-        "role": "Head of Making Things Happen",
-        "bio": "Will organize a tournament for literally anything."
-      },
-      "benchwarmer": {
-        "name": "Benchwarmer Prime",
-        "role": "Director of Moral Support",
-        "bio": "Undefeated at cheering from the sidelines."
-      }
+      "unknown": "You have a new notification"
     }
   },
-  "getStarted": {
-    "hero": {
-      "title": "Get in the Game",
-      "subtitle": "Five steps between you and never being bored on a Saturday again."
-    },
-    "steps": {
-      "title": "How It Works",
-      "signUp": {
-        "title": "1. Sign Up",
-        "description": "Create your account in about 10 seconds. We\u2019ll even let you skip the part where you pretend to read the terms of service."
-      },
-      "findPeople": {
-        "title": "2. Find Your People",
-        "description": "Search for people, follow them, and build your crew. Pro tip: follow that one person who always brings snacks."
-      },
-      "createGame": {
-        "title": "3. Create a Game",
-        "description": "Pick a sport, set a time and place, and invite your friends. No more endless \u201Cwhen works for everyone?\u201D threads."
-      },
-      "trackScores": {
-        "title": "4. Track Scores & Stats",
-        "description": "Keep score in real time and build your stats over time. Finally, proof that you\u2019re not as bad as your friends say."
-      },
-      "shareMemories": {
-        "title": "5. Share the Moments",
-        "description": "Upload photos and videos from your games. Because if it\u2019s not on Playground, did it even happen?"
-      }
+  "search": {
+    "placeholder": "Search users…",
+    "submit": "Search",
+    "noResults": "No users found",
+    "noResultsFor": "No results for \"{query}\".",
+    "trySomethingElse": "Try a different search",
+    "recent": "Recent",
+    "clearAll": "Clear all",
+    "viewAllResults": "View all results",
+    "error": "Failed to search. Please try again.",
+    "title": "Search",
+    "openSearch": "Open search"
+  },
+  "feed": {
+    "title": "Activity Feed",
+    "played": "played",
+    "and": "and",
+    "others": "others",
+    "youPlayed": "You played",
+    "endOfFeed": "You're all caught up!",
+    "error": "Failed to load activity feed",
+    "empty": {
+      "title": "See what people are playing",
+      "description": "Follow people to see their games here.",
+      "findPeople": "Find people"
     }
   },
-  "faq": {
-    "hero": {
-      "title": "Frequently Asked Questions",
-      "subtitle": "Everything you wanted to know but were too busy playing to ask."
-    },
-    "questions": {
-      "title": "The Answers",
-      "free": {
-        "question": "Is Playground free?",
-        "answer": "Yep. Free as in free. Free as in the water fountain at the park. We\u2019re not here to charge you for having fun with your friends."
+  "location": {
+    "searchPlaceholder": "Search for an address\u2026",
+    "noResults": "No results found",
+    "error": "Could not load suggestions. Check your connection and try again.",
+    "clear": "Clear location"
+  },
+  "pages": {
+    "home": {
+      "hero": {
+        "tagline": "Where Friends Come to Play",
+        "description": "Organize pickup games, track scores, and play with people near you."
       },
-      "sports": {
-        "question": "What sports are supported?",
-        "answer": "Basketball, football, tennis, pickleball, and baseball so far. We\u2019re adding more all the time \u2014 if your sport isn\u2019t here yet, it probably will be soon."
-      },
-      "competitive": {
-        "question": "Is this for competitive users?",
-        "answer": "It\u2019s for everyone. Whether you\u2019re training for a league or just trying to remember which end of the racket to hold, Playground is your spot."
-      },
-      "strangers": {
-        "question": "Can I play with strangers?",
-        "answer": "Public games are open to anyone. Protected games need an invite to join. Private games are invisible to non-members. You pick the vibe."
-      },
-      "intramural": {
-        "question": "Do you support intramural leagues?",
-        "answer": "Not yet, but it\u2019s coming. We\u2019re working on league support so you can run your own season with standings, schedules, and bragging rights."
-      },
-      "data": {
-        "question": "What happens to my stats?",
-        "answer": "They\u2019re yours forever. Every game, every stat, every highlight \u2014 all saved to your profile. Build your legacy one pickup game at a time."
+      "cta": {
+        "getStarted": "Get Started",
+        "inlineTitle": "Want to join a game?",
+        "inlineDescription": "Sign up to play with people near you",
+        "inlineButton": "Create Account"
       }
-    }
-  },
-  "contact": {
-    "hero": {
-      "title": "Say Hi",
-      "subtitle": "We\u2019d love to hear from you. Unless you\u2019re here to complain about losing \u2014 that\u2019s between you and the scoreboard."
     },
-    "email": "playgroundsocool@gmail.com",
-    "phone": "(Mr.)-Telephone-Man"
-  },
-  "home": {
-    "hero": {
-      "tagline": "Where Friends Come to Play",
-      "description": "Organize pickup games, track scores, and play with people near you."
+    "about": {
+      "hero": {
+        "subtitle": "Playground is your excuse to ditch the group chat and actually do something together. Pickup games, friendly competition, zero screen time required."
+      },
+      "features": {
+        "title": "What You Can Do",
+        "organizeTitle": "Organize Pickup Games",
+        "organizeDescription": "Stop texting \u201Cwho\u2019s in?\u201D into the void. Create a game, pick a sport, set a time, and watch your crew show up. It\u2019s like a group chat that actually leads somewhere.",
+        "statsTitle": "Track Your Stats",
+        "statsDescription": "Every point, every assist, every questionable foul call \u2014 tracked. Build your profile and finally settle who\u2019s really the best on the court.",
+        "friendsTitle": "Play With Friends",
+        "friendsDescription": "Find your people, follow them, and never wonder who\u2019s free to play again. Teams form fast when everyone\u2019s already connected.",
+        "memoriesTitle": "Capture the Moments",
+        "memoriesDescription": "Upload photos, videos, and links from your games. Your best plays deserve more than a fading memory \u2014 save them for the highlight reel."
+      },
+      "team": {
+        "title": "The Crew",
+        "captainName": "Captain Kickball",
+        "captainRole": "Chief Fun Officer",
+        "captainBio": "Hasn\u2019t lost a game of rock-paper-scissors since 2019.",
+        "commissionerName": "The Commissioner",
+        "commissionerRole": "Head of Making Things Happen",
+        "commissionerBio": "Will organize a tournament for literally anything.",
+        "benchwarmerName": "Benchwarmer Prime",
+        "benchwarmerRole": "Director of Moral Support",
+        "benchwarmerBio": "Undefeated at cheering from the sidelines."
+      }
     },
-    "cta": {
-      "getStarted": "Get Started",
-      "inlineTitle": "Want to join a game?",
-      "inlineDescription": "Sign up to play with people near you",
-      "inlineButton": "Create Account"
+    "faq": {
+      "hero": {
+        "title": "Frequently Asked Questions",
+        "subtitle": "Everything you wanted to know but were too busy playing to ask."
+      },
+      "questions": {
+        "title": "The Answers",
+        "freeQuestion": "Is Playground free?",
+        "freeAnswer": "Yep. Free as in free. Free as in the water fountain at the park. We\u2019re not here to charge you for having fun with your friends.",
+        "sportsQuestion": "What sports are supported?",
+        "sportsAnswer": "Basketball, football, tennis, pickleball, and baseball so far. We\u2019re adding more all the time \u2014 if your sport isn\u2019t here yet, it probably will be soon.",
+        "competitiveQuestion": "Is this for competitive users?",
+        "competitiveAnswer": "It\u2019s for everyone. Whether you\u2019re training for a league or just trying to remember which end of the racket to hold, Playground is your spot.",
+        "strangersQuestion": "Can I play with strangers?",
+        "strangersAnswer": "Public games are open to anyone. Protected games need an invite to join. Private games are invisible to non-members. You pick the vibe.",
+        "intramuralQuestion": "Do you support intramural leagues?",
+        "intramuralAnswer": "Not yet, but it\u2019s coming. We\u2019re working on league support so you can run your own season with standings, schedules, and bragging rights.",
+        "dataQuestion": "What happens to my stats?",
+        "dataAnswer": "They\u2019re yours forever. Every game, every stat, every highlight \u2014 all saved to your profile. Build your legacy one pickup game at a time."
+      }
+    },
+    "getStarted": {
+      "hero": {
+        "title": "Get in the Game",
+        "subtitle": "Five steps between you and never being bored on a Saturday again."
+      },
+      "steps": {
+        "title": "How It Works",
+        "signUpTitle": "1. Sign Up",
+        "signUpDescription": "Create your account in about 10 seconds. We\u2019ll even let you skip the part where you pretend to read the terms of service.",
+        "findPeopleTitle": "2. Find Your People",
+        "findPeopleDescription": "Search for people, follow them, and build your crew. Pro tip: follow that one person who always brings snacks.",
+        "createGameTitle": "3. Create a Game",
+        "createGameDescription": "Pick a sport, set a time and place, and invite your friends. No more endless \u201Cwhen works for everyone?\u201D threads.",
+        "trackScoresTitle": "4. Track Scores & Stats",
+        "trackScoresDescription": "Keep score in real time and build your stats over time. Finally, proof that you\u2019re not as bad as your friends say.",
+        "shareMemoriesTitle": "5. Share the Moments",
+        "shareMemoriesDescription": "Upload photos and videos from your games. Because if it\u2019s not on Playground, did it even happen?"
+      }
+    },
+    "contact": {
+      "hero": {
+        "title": "Say Hi",
+        "subtitle": "We\u2019d love to hear from you. Unless you\u2019re here to complain about losing \u2014 that\u2019s between you and the scoreboard."
+      },
+      "email": "playgroundsocool@gmail.com",
+      "phone": "(Mr.)-Telephone-Man"
     }
   }
 }

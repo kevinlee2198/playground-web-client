@@ -29,8 +29,8 @@ const TEAM_MEMBERS = [
 ] as const;
 
 export default async function AboutPage() {
-  const t = await getTranslations("about");
-  const tHero = await getTranslations("home.hero");
+  const t = await getTranslations("pages.about");
+  const tHero = await getTranslations("pages.home.hero");
 
   return (
     <main>
@@ -66,10 +66,10 @@ export default async function AboutPage() {
               <div className="flex flex-1 flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <Icon className="size-7 shrink-0 text-primary" aria-hidden="true" />
-                  <TypographyH3>{t(`features.${key}.title`)}</TypographyH3>
+                  <TypographyH3>{t(`features.${key}Title`)}</TypographyH3>
                 </div>
                 <TypographyP>
-                  {t(`features.${key}.description`)}
+                  {t(`features.${key}Description`)}
                 </TypographyP>
               </div>
 
@@ -99,10 +99,10 @@ export default async function AboutPage() {
                     <User className="size-8 text-muted-foreground" aria-hidden="true" />
                   </div>
                   <div>
-                    <TypographyH3 className="text-xl">{t(`team.${key}.name`)}</TypographyH3>
-                    <TypographyMuted>{t(`team.${key}.role`)}</TypographyMuted>
+                    <TypographyH3 className="text-xl">{t(`team.${key}Name`)}</TypographyH3>
+                    <TypographyMuted>{t(`team.${key}Role`)}</TypographyMuted>
                   </div>
-                  <TypographyP>{t(`team.${key}.bio`)}</TypographyP>
+                  <TypographyP>{t(`team.${key}Bio`)}</TypographyP>
                 </CardContent>
               </Card>
             ))}

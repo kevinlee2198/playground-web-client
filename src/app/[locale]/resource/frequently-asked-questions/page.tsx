@@ -20,7 +20,7 @@ const FAQ_KEYS = [
 ] as const;
 
 export default async function FaqPage() {
-  const t = await getTranslations("faq");
+  const t = await getTranslations("pages.faq");
 
   return (
     <main>
@@ -40,10 +40,10 @@ export default async function FaqPage() {
           {FAQ_KEYS.map((key) => (
             <div key={key} className="flex flex-col gap-2">
               <TypographyH3 className="text-xl">
-                {t(`questions.${key}.question`)}
+                {t(`questions.${key}Question`)}
               </TypographyH3>
               <TypographyP>
-                {t(`questions.${key}.answer`)}
+                {t(`questions.${key}Answer`)}
               </TypographyP>
             </div>
           ))}

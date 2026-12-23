@@ -34,7 +34,7 @@ function renderLink(chunks: React.ReactNode): React.ReactNode {
 
 function getKnownNotificationContent(
   notification: KnownNotification,
-  tNotif: Translator<"notificationTemplates">,
+  tNotif: Translator<"notifications.templates">,
   tSports: Translator<"sports">,
   format: GameDateFormatter,
 ): NotificationContent | null {
@@ -117,7 +117,7 @@ function getKnownNotificationContent(
 
 function getNotificationContent(
   notification: Notification,
-  tNotif: Translator<"notificationTemplates">,
+  tNotif: Translator<"notifications.templates">,
   tSports: Translator<"sports">,
   format: GameDateFormatter,
 ): NotificationContent {
@@ -139,9 +139,9 @@ export function NotificationItem({
   notification,
   onMarkAsRead,
 }: NotificationItemProps) {
-  const tNotif = useTranslations("notificationTemplates");
+  const tNotif = useTranslations("notifications.templates");
   const tSports = useTranslations("sports");
-  const tFollow = useTranslations("profile.follow");
+  const tFollow = useTranslations("follow.requests");
   const tCommon = useTranslations("common");
   const formatter = useFormatter();
   const now = useNow();
@@ -223,7 +223,7 @@ export function NotificationItem({
     if (content.followRequestId == null) {
       return (
         <TypographySmall className="mt-2 text-muted-foreground">
-          {tFollow("requestNotAvailable")}
+          {tFollow("notAvailable")}
         </TypographySmall>
       );
     }

@@ -32,7 +32,7 @@ export function StatsGridHeader<T>({
   activeCell,
   tooltip,
 }: StatsGridHeaderProps<T>) {
-  const t = useTranslations("game.stats");
+  const t = useTranslations("stats");
   return (
     <thead>
       <tr>
@@ -86,7 +86,7 @@ function HeaderCell({
   activeCell,
   tooltip,
 }: HeaderCellProps) {
-  const t = useTranslations("game.stats.grid");
+  const t = useTranslations("stats.grid");
   const tabIndex = useTabIndex(activeCell, HEADER_ROW, id);
   const SortIcon = direction ? SORT_ICONS[direction] : ArrowUpDown;
 

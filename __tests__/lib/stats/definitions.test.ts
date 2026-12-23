@@ -80,9 +80,9 @@ describe.each(CATEGORY_KEYS)("the %s definition", (category) => {
       const label = columnLabel(column);
       const halves = column.kind === "madeAttempted" ? [column.made, column.attempted] : [];
 
-      expect(message(`game.stats.${namespace}.${label}`)).toEqual(expect.any(String));
+      expect(message(`stats.${namespace}.${label}`)).toEqual(expect.any(String));
       for (const key of [label, ...halves]) {
-        expect(message(`game.stats.names.${namespace}.${key}`), key).toMatch(/^[A-Z][a-z]+/);
+        expect(message(`stats.names.${namespace}.${key}`), key).toMatch(/^[A-Z][a-z]+/);
       }
     }
   });

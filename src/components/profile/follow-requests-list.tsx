@@ -27,7 +27,7 @@ interface FollowRequestItemProps {
 }
 
 function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
-  const t = useTranslations("profile.follow");
+  const t = useTranslations("follow.requests");
   const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
   const { profilePicture } = item.requester;
@@ -115,7 +115,7 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
 }
 
 export function FollowRequestsList({ headingId }: { headingId: string }) {
-  const tSettings = useTranslations("settings.followRequests");
+  const t = useTranslations("follow.requests");
   const tCommon = useTranslations("common");
   const [items, setItems] = useState<FollowRequestItemFragment[]>([]);
   const [hasNextPage, setHasNextPage] = useState(false);
@@ -185,7 +185,7 @@ export function FollowRequestsList({ headingId }: { headingId: string }) {
       <div
         className="flex flex-col gap-2"
         aria-busy="true"
-        aria-label={tSettings("title")}
+        aria-label={t("title")}
       >
         {Array.from({ length: 3 }).map((_, i) => (
           <div
@@ -208,7 +208,7 @@ export function FollowRequestsList({ headingId }: { headingId: string }) {
   }
 
   if (items.length === 0) {
-    return <TypographyMuted>{tSettings("empty")}</TypographyMuted>;
+    return <TypographyMuted>{t("empty")}</TypographyMuted>;
   }
 
   return (

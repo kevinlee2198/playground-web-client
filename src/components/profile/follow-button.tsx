@@ -32,7 +32,7 @@ export function FollowButton({
   initialViewerSentFollowRequest = null,
   onFollowChange,
 }: FollowButtonProps) {
-  const t = useTranslations("profile.follow");
+  const t = useTranslations("follow");
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<FollowButtonState>(() => {
     if (initialViewerSentFollowRequest) {

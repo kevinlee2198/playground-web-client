@@ -24,7 +24,7 @@ export function InvitationActionCard({
   isParticipant,
   isTeamBased,
 }: InvitationActionCardProps) {
-  const t = useTranslations("game.invitations");
+  const t = useTranslations("invitations");
   const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
 

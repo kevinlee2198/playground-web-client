@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import messages from "../../messages/en.json";
 import { messageEntries } from "../helpers/message-entries";
 
-const STATS_PREFIX = "game.stats.";
+const STATS_PREFIX = "stats.";
 
 const ALLOWED: { keys: string[]; reason: string }[] = [
   {
@@ -22,8 +22,8 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "profile.follow.following",
-      "profile.follow.followingLabel",
+      "follow.following",
+      "follow.followingLabel",
     ],
     reason: "the state of the follow button; the list of people someone follows",
   },
@@ -51,21 +51,21 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   {
     keys: [
       "game.status.IN_PROGRESS",
-      "game.media.live",
+      "media.live",
     ],
     reason: "a game being played; a video stream on air",
   },
   {
     keys: [
-      "game.media.addLinkDialog.resolve",
-      "game.media.addLinkDialog.previewTitle",
+      "media.addLinkDialog.resolve",
+      "media.addLinkDialog.previewTitle",
     ],
     reason: "the verb on the button; the noun above the result",
   },
   {
     keys: [
-      "game.media.errors.urlCannotBeAccessed",
-      "game.media.urlErrors.SSRF_BLOCKED",
+      "media.errors.urlCannotBeAccessed",
+      "media.urlErrors.SSRF_BLOCKED",
     ],
     reason: "the fallback for an unknown reason; the text of one backend error code",
   },
@@ -79,7 +79,7 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   {
     keys: [
       "game.success.started",
-      "notificationTemplates.title.GameStartedNotification",
+      "notifications.templates.title.GameStartedNotification",
     ],
     reason: "the confirmation of an action; the title of a backend notification type",
   },
@@ -99,8 +99,8 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.badges.invited",
-      "game.invitations.resultSuccess",
+      "invitations.invited",
+      "invitations.resultSuccess",
       "game.myGamesFilter.invited",
     ],
     reason: "the viewer is invited; a person was just invited; games with an invitation",

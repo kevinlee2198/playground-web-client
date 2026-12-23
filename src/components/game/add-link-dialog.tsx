@@ -41,7 +41,7 @@ export function AddLinkDialog({
   onOpenChange,
   onMediaAdded,
 }: AddLinkDialogProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const tCommon = useTranslations("common");
 
   const [preview, setPreview] = useState<LinkPreviewFragment | null>(null);

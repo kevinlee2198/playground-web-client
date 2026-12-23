@@ -32,7 +32,7 @@ export function CollapsibleStats({
   onOpenChange,
   children,
 }: CollapsibleStatsProps) {
-  const t = useTranslations("game.stats");
+  const t = useTranslations("stats");
   const TeamHeading = headingLevel === 3 ? TypographyH3 : TypographyH4;
 
   return (

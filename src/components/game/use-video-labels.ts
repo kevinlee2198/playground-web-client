@@ -3,7 +3,7 @@ import { getMediaSiteName } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 
 export function useVideoLabels(title: string | null, source: MediaSource) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const site = getMediaSiteName(source);
 
   if (title !== null) return { name: title, play: t("playVideo", { title }) };

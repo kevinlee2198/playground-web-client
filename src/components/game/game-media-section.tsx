@@ -32,7 +32,7 @@ export function GameMediaSection({
   canModerateMedia,
   gameVisibility,
 }: GameMediaSectionProps) {
-  const t = useTranslations("game.media");
+  const t = useTranslations("media");
   const headingId = useId();
   const [addLinkOpen, setAddLinkOpen] = useState(false);
 

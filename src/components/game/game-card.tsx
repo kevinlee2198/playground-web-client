@@ -170,7 +170,7 @@ export function GameCard({
               ) : null}
               {game.viewerInvitation?.status === GameInvitationStatus.PENDING && (
                 <Badge variant="secondary" className="text-xs shrink-0">
-                  {t("game.badges.invited")}
+                  {t("invitations.invited")}
                 </Badge>
               )}
               {game.visibility !== GameVisibility.PUBLIC && (

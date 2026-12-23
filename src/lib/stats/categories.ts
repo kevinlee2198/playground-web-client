@@ -54,12 +54,12 @@ export type GameStatsSnapshot = {
 };
 
 type SectionKey =
-  | "game.stats.baseball.sections.batting"
-  | "game.stats.baseball.sections.pitching"
-  | "game.stats.baseball.sections.fielding"
-  | "game.stats.football.sections.offensive"
-  | "game.stats.football.sections.defensive"
-  | "game.stats.football.sections.specialTeams";
+  | "stats.baseball.sections.batting"
+  | "stats.baseball.sections.pitching"
+  | "stats.baseball.sections.fielding"
+  | "stats.football.sections.offensive"
+  | "stats.football.sections.defensive"
+  | "stats.football.sections.specialTeams";
 
 interface StatCategory<K extends StatCategoryKey> {
   definition: StatsDefinition<StatsFragment<K>>;
@@ -93,32 +93,32 @@ export const STAT_CATEGORIES: {
   BASEBALL_BATTING: {
     definition: baseballBattingStatsDefinition,
     typeName: "BaseballBattingStats",
-    sectionKey: "game.stats.baseball.sections.batting",
+    sectionKey: "stats.baseball.sections.batting",
   },
   BASEBALL_PITCHING: {
     definition: baseballPitchingStatsDefinition,
     typeName: "BaseballPitchingStats",
-    sectionKey: "game.stats.baseball.sections.pitching",
+    sectionKey: "stats.baseball.sections.pitching",
   },
   BASEBALL_FIELDING: {
     definition: baseballFieldingStatsDefinition,
     typeName: "BaseballFieldingStats",
-    sectionKey: "game.stats.baseball.sections.fielding",
+    sectionKey: "stats.baseball.sections.fielding",
   },
   FOOTBALL_OFFENSIVE: {
     definition: footballOffensiveStatsDefinition,
     typeName: "FootballOffensiveStats",
-    sectionKey: "game.stats.football.sections.offensive",
+    sectionKey: "stats.football.sections.offensive",
   },
   FOOTBALL_DEFENSIVE: {
     definition: footballDefensiveStatsDefinition,
     typeName: "FootballDefensiveStats",
-    sectionKey: "game.stats.football.sections.defensive",
+    sectionKey: "stats.football.sections.defensive",
   },
   FOOTBALL_SPECIAL_TEAMS: {
     definition: footballSpecialTeamsStatsDefinition,
     typeName: "FootballSpecialTeamsStats",
-    sectionKey: "game.stats.football.sections.specialTeams",
+    sectionKey: "stats.football.sections.specialTeams",
   },
 };
 

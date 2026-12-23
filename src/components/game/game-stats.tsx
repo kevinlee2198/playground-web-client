@@ -172,7 +172,7 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   );
   const { participants } = game;
   const groups = useMemo(
-    () => statsGroups(participants, t("game.stats.players"), t("leagues.team.unnamed")),
+    () => statsGroups(participants, t("stats.players"), t("leagues.team.unnamed")),
     [participants, t],
   );
   const categories: readonly StatCategoryKey[] = isKnownSport(game.sportType)
@@ -201,7 +201,7 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   return (
     <section id={sectionId} aria-labelledby={headingId} className="mt-8 space-y-6">
       <TypographyH2 id={headingId} className="border-b-0 pb-0 text-2xl">
-        {t("game.stats.title")}
+        {t("stats.title")}
       </TypographyH2>
       {sections.length === 0 ? (
         <TypographyMuted>

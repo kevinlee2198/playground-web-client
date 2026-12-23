@@ -20,12 +20,12 @@ type LabelsIn<Section> = MessageKeys<Section, NestedKeyOf<Section>>;
 
 type StatNames = {
   [Namespace in StatsNamespace]: LabelsIn<
-    NestedValueOf<Messages, `game.stats.names.${Namespace}`>
+    NestedValueOf<Messages, `stats.names.${Namespace}`>
   >;
 };
 
 type StatLabels = {
-  [Namespace in StatsNamespace]: LabelsIn<NestedValueOf<Messages, `game.stats.${Namespace}`>> &
+  [Namespace in StatsNamespace]: LabelsIn<NestedValueOf<Messages, `stats.${Namespace}`>> &
     StatNames[Namespace];
 };
 

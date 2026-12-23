@@ -11,7 +11,7 @@ import { getTranslations } from "next-intl/server";
 export const metadata: Metadata = { title: "Contact | Playground" };
 
 export default async function ContactPage() {
-  const t = await getTranslations("contact");
+  const t = await getTranslations("pages.contact");
 
   return (
     <main>
