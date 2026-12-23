@@ -3,6 +3,8 @@ import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fix
 import { KEYCLOAK_STUB_PORT } from "../fixtures/keycloak-stub";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerGraphQL } from "../fixtures/graphql-mock";
+import { mockMeFailureResponse, mockMeResponse } from "../fixtures/mock-data/me";
 
 const avatarMenu = '[data-slot="dropdown-menu-trigger"]';
 
@@ -84,4 +86,29 @@ test("a soft navigation renews a session that is about to lapse", async ({
     (cookie) => cookie.name === "better-auth.session_data",
   );
   expect(sessionData?.expires).toBeGreaterThan(Date.now() / 1000 + 55 * 60);
+});
+
+test("[CRITICAL] a backend failure while loading the current user keeps the person signed in", async ({
+  authenticatedPage,
+  next,
+}) => {
+  let backendFails = true;
+  next.onFetch(
+    answerGraphQL(({ field }) => {
+      if (field !== "me") return undefined;
+      return backendFails ? mockMeFailureResponse("INTERNAL_ERROR") : mockMeResponse();
+    }),
+  );
+  const heading = authenticatedPage.getByRole("heading", { name: "Display" });
+
+  await authenticatedPage.goto("/en/settings/display");
+  await expect(heading).toBeVisible();
+  await authenticatedPage.waitForLoadState("networkidle");
+  await expect(authenticatedPage.getByRole("button", { name: /sign in/i })).toHaveCount(0);
+
+  backendFails = false;
+  await authenticatedPage.reload();
+
+  await expect(authenticatedPage.locator(avatarMenu)).toBeVisible({ timeout: 10_000 });
+  await expect(heading).toBeVisible();
 });

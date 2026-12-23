@@ -22,6 +22,15 @@ function buildRequestObject(
   });
 }
 
+class GraphQLHttpError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`GraphQL request failed with status ${status} ${statusText}`);
+  }
+}
+
 async function fetchData<T>(
   data: string,
   inputHeaders?: object,
@@ -29,9 +38,7 @@ async function fetchData<T>(
 ): Promise<T> {
   const response = await fetch(buildRequestObject(data, inputHeaders), options);
   if (!response.ok) {
-    throw new Error(
-      `GraphQL request failed with status ${response.status} ${response.statusText}`,
-    );
+    throw new GraphQLHttpError(response.status, response.statusText);
   }
   return response.json();
 }
@@ -90,5 +97,13 @@ function hasUnauthorizedError(response: GraphQLResponse): boolean {
   );
 }
 
-export { authMutate, authQuery, ErrorClassification, hasUnauthorizedError, mutate, query };
+export {
+  authMutate,
+  authQuery,
+  ErrorClassification,
+  GraphQLHttpError,
+  hasUnauthorizedError,
+  mutate,
+  query,
+};
 export type { GraphQLResponse, NextFetchOptions };

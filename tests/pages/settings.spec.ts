@@ -1,6 +1,7 @@
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerPublicHome } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
+import { mockMeFailureResponse } from "../fixtures/mock-data/me";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings Pages", () => {
@@ -8,7 +9,7 @@ test.describe("Settings Pages", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
+    next.onFetch(answerGraphQL(() => mockMeFailureResponse("FORBIDDEN")));
     answerPublicHome(next);
     await unauthenticatedPage.goto("/en/settings/display");
     await expect(unauthenticatedPage).toHaveURL(/\/en\/?$/);

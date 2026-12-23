@@ -35,11 +35,20 @@ const ME = {
   displayName: "Test User",
   email: "testuser@example.com",
 };
+const NOT_SIGNED_IN = meFailure("FORBIDDEN");
 const realFetch = globalThis.fetch;
 
+let answerMe: (() => Response) | null = null;
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
 let signOut: MockInstance<AuthModule["auth"]["api"]["signOut"]>;
+
+function meFailure(classification: string, path: string[] = ["me"]) {
+  return {
+    data: null,
+    errors: [{ message: "Refused", path, extensions: { classification } }],
+  };
+}
 
 async function signedInJar() {
   const jar = createCookieJar();
@@ -66,8 +75,10 @@ beforeAll(async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const request = new Request(input, init);
     if (!request.url.startsWith("http://backend.test/")) return realFetch(input, init);
-    const signedIn = request.headers.get("authorization")?.startsWith("Bearer stub-access-");
-    return Response.json({ data: { me: signedIn ? ME : null } });
+    const signedIn =
+      request.headers.get("authorization")?.startsWith("Bearer stub-access-") ?? false;
+    if (answerMe) return answerMe();
+    return Response.json(signedIn ? { data: { me: ME } } : NOT_SIGNED_IN);
   });
 });
 
@@ -76,6 +87,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  answerMe = null;
   signOut.mockRestore();
   vi.useRealTimers();
   keycloak.available = true;
@@ -139,6 +151,69 @@ describe("fetchCurrentUser", () => {
 
     expect(await fetchCurrentUser()).toEqual({ status: "unauthenticated" });
     expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it("returns the person and keeps the session when the backend answers", async () => {
+    await signedInJar();
+    const { fetchCurrentUser } = await loadActions();
+
+    expect(await fetchCurrentUser()).toEqual({ status: "authenticated", user: ME });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["HTTP 401", () => new Response(null, { status: 401 })],
+    ["an UNAUTHORIZED error on me", () => Response.json(meFailure("UNAUTHORIZED"))],
+    ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
+  ])("signs the person out on %s", async (_answer, respond) => {
+    await signedInJar();
+    answerMe = respond;
+    const { fetchCurrentUser } = await loadActions();
+
+    expect(await fetchCurrentUser()).toEqual({ status: "unauthenticated" });
+    expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["an internal error on me", () => Response.json(meFailure("INTERNAL_ERROR"))],
+    ["a NOT_FOUND error on me", () => Response.json(meFailure("NOT_FOUND"))],
+    [
+      "a FORBIDDEN error on a field of me",
+      () => Response.json(meFailure("FORBIDDEN", ["me", "email"])),
+    ],
+    [
+      "an error without a path or a classification",
+      () => Response.json({ data: null, errors: [{ message: "Refused" }] }),
+    ],
+    ["a null me without errors", () => Response.json({ data: { me: null } })],
+    ["HTTP 403", () => new Response(null, { status: 403 })],
+    ["HTTP 500", () => new Response(null, { status: 500 })],
+    ["an answer that is not JSON", () => new Response("<html>")],
+    [
+      "a network failure",
+      () => {
+        throw new TypeError("fetch failed");
+      },
+    ],
+  ])("reports an error and keeps the session on %s", async (_answer, respond) => {
+    await signedInJar();
+    answerMe = respond;
+    const { fetchCurrentUser } = await loadActions();
+
+    expect(await fetchCurrentUser()).toEqual({ status: "error" });
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["HTTP 401", () => new Response(null, { status: 401 })],
+    ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
+  ])("reports an error when signing out fails after %s", async (_answer, respond) => {
+    await signedInJar();
+    answerMe = respond;
+    signOut.mockRejectedValue(new Error("sign-out failed"));
+    const { fetchCurrentUser } = await loadActions();
+
+    expect(await fetchCurrentUser()).toEqual({ status: "error" });
   });
 });
 

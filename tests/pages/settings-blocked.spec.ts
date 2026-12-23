@@ -8,6 +8,7 @@ import { answerPublicHome } from "../fixtures/game-list-answers";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
+import { mockMeFailureResponse } from "../fixtures/mock-data/me";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings: Privacy & Blocked Users", () => {
@@ -15,7 +16,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(answerGraphQL(() => ({ data: { me: null } })));
+    next.onFetch(answerGraphQL(() => mockMeFailureResponse("FORBIDDEN")));
     next.onFetch(answer(UserPreferencesDocument, () => ({ data: null }), { optional: true }));
     next.onFetch(answer(BlockedUsersDocument, () => ({ data: null }), { optional: true }));
     answerPublicHome(next);

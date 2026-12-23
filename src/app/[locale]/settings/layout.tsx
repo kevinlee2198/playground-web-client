@@ -18,7 +18,7 @@ export default async function SettingsLayout({ children }: LayoutProps) {
     fetchCurrentUser(),
   ]);
 
-  if (currentUserResult.status !== "authenticated") {
+  if (currentUserResult.status === "unauthenticated") {
     redirect({ href: "/", locale });
   }
 

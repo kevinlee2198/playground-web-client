@@ -2,7 +2,12 @@
 
 import { auth, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { authQuery } from "@/lib/graphql-request";
+import {
+  authQuery,
+  ErrorClassification,
+  GraphQLHttpError,
+  type GraphQLResponse,
+} from "@/lib/graphql-request";
 import { headers } from "next/headers";
 
 interface CurrentUserInfo {
@@ -79,6 +84,27 @@ export async function getAccessToken(): Promise<TokenInfo | null> {
   }
 }
 
+function refusesAnonymousCaller({ errors }: GraphQLResponse): boolean {
+  return (
+    errors?.some(
+      ({ path, extensions }) =>
+        path?.length === 1 &&
+        path[0] === "me" &&
+        (extensions?.classification === ErrorClassification.UNAUTHORIZED ||
+          extensions?.classification === ErrorClassification.FORBIDDEN),
+    ) ?? false
+  );
+}
+
+async function endSession(): Promise<FetchUserResult> {
+  try {
+    await auth.api.signOut({ headers: await headers() });
+    return { status: "unauthenticated" };
+  } catch {
+    return { status: "error" };
+  }
+}
+
 export async function fetchCurrentUser(): Promise<FetchUserResult> {
   try {
     const response = await authQuery({
@@ -96,10 +122,9 @@ export async function fetchCurrentUser(): Promise<FetchUserResult> {
       return { status: "authenticated", user: response.data.me };
     }
 
-    const reqHeaders = await headers();
-    await auth.api.signOut({ headers: reqHeaders });
-    return { status: "unauthenticated" };
-  } catch {
+    return refusesAnonymousCaller(response) ? await endSession() : { status: "error" };
+  } catch (error) {
+    if (error instanceof GraphQLHttpError && error.status === 401) return endSession();
     return { status: "error" };
   }
 }

@@ -18,3 +18,10 @@ export function mockMeResponse(overrides?: Record<string, unknown>) {
     },
   };
 }
+
+export function mockMeFailureResponse(classification: string) {
+  return {
+    data: null,
+    errors: [{ message: "Refused", path: ["me"], extensions: { classification } }],
+  };
+}
