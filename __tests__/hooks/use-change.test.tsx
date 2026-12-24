@@ -147,6 +147,18 @@ describe("useChange", () => {
     expect(readAgain).toHaveBeenCalledAfter(addToast);
   });
 
+  it("is saving until the data is read again", async () => {
+    const reading = Promise.withResolvers<void>();
+    readAgain.mockReturnValueOnce(reading.promise);
+    addLink.mockResolvedValue(refusedWith("RefusedError"));
+
+    await press(<AddLink />);
+    expect(button()).toBeDisabled();
+
+    await act(async () => reading.resolve());
+    expect(button()).toBeEnabled();
+  });
+
   it.each<[string, Outcome<Link, never>]>([
     ["worked", { kind: "worked", data: { id: "1" } }],
     ["InputError", refusedWith("InputError")],
