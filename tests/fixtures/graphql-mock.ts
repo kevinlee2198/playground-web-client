@@ -73,15 +73,18 @@ export function answer<TResult, TVariables>(
   resolve: (
     variables: TVariables,
     headers: Headers,
-  ) => NoInfer<GraphQLResult<TResult>> | Response,
+  ) =>
+    | NoInfer<GraphQLResult<TResult>>
+    | Response
+    | Promise<NoInfer<GraphQLResult<TResult>> | Response>,
   { optional = false } = {},
 ): Answer {
   const operationName = operationNameOf(document);
   const handler: Answer = Object.assign(
-    handleGraphQL((body, headers) => {
+    handleGraphQL(async (body, headers) => {
       if (body.operationName !== operationName) return undefined;
       try {
-        const response = resolve((body.variables ?? {}) as TVariables, headers);
+        const response = await resolve((body.variables ?? {}) as TVariables, headers);
         handler.used = true;
         return response;
       } catch (error) {

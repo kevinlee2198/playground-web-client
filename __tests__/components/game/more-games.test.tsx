@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { startTransition, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameCardFragment } from "@/components/game/game-card.generated";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
@@ -118,6 +119,34 @@ describe.each(Object.entries(lists))("%s, when the next page fails", (_name, lis
 
     expect(mockLoadMoreGames).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("does not hold back a new list while it asks again", async () => {
+    mockLoadMoreGames.mockResolvedValueOnce(null);
+    const oldList = list(edgesOf("1"), {});
+    const newList = list(edgesOf("8"), { myGames: true });
+    function Page() {
+      const [shown, setShown] = useState(oldList);
+      return (
+        <>
+          <button onClick={() => startTransition(() => setShown(newList))}>Filter</button>
+          {shown}
+        </>
+      );
+    }
+    renderWithMessages(<Page />);
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    const answer = Promise.withResolvers<unknown>();
+    mockLoadMoreGames.mockReturnValue(answer.promise);
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).toHaveAttribute("aria-busy", "true"));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+
+    expect(await screen.findByText("Game 8")).toBeInTheDocument();
+    expect(screen.queryByText("Game 1")).not.toBeInTheDocument();
+    await act(async () => answer.resolve({ edges: [], pageInfo: lastPage }));
   });
 
   it("forgets the failure and loads on when the filters change", async () => {

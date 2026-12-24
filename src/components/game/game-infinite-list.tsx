@@ -35,7 +35,7 @@ export function GameInfiniteList({
         className="mt-8 flex min-h-10 flex-col items-center justify-center"
       >
         <LoadingStatus
-          loading={isPending}
+          loading={isPending && !hasError}
           label={t("common.pending.loading")}
           size="lg"
         />
@@ -43,6 +43,7 @@ export function GameInfiniteList({
           <LoadError
             headingId={gameCardId(edges[edges.length - 1].node.id)}
             onRetry={loadNextPage}
+            isLoading={isPending}
           />
         )}
         {!hasNextPage && edges.length > 0 && (

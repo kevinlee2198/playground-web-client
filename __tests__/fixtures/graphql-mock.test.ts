@@ -103,7 +103,7 @@ describe("trackAnswers", () => {
   it("reports an answer that throws, even an optional one", async () => {
     const handler = answer(
       GameDocument,
-      () => {
+      async () => {
         throw new Error("broken mock");
       },
       { optional: true },

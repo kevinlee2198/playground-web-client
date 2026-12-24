@@ -2,14 +2,7 @@ import { loadMoreGames } from "@/app/[locale]/game/actions";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import type { GameSortParams } from "@/lib/types/game";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useTransition,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 interface GamePagesParams {
   initialEdges: GameListFragment["edges"];
@@ -23,8 +16,16 @@ interface GamePages {
   hasNextPage: boolean;
   isPending: boolean;
   hasError: boolean;
-  loadNextPage: () => Promise<void>;
+  loadNextPage: () => void;
   endOfListRef: RefObject<HTMLDivElement | null>;
+}
+
+interface ShownList {
+  initialEdges: GameListFragment["edges"];
+  edges: GameListFragment["edges"];
+  pageInfo: GameListFragment["pageInfo"];
+  request: symbol | null;
+  hasError: boolean;
 }
 
 export function useGamePages({
@@ -33,41 +34,53 @@ export function useGamePages({
   filters,
   sort,
 }: GamePagesParams): GamePages {
-  const [edges, setEdges] = useState(initialEdges);
-  const [pageInfo, setPageInfo] = useState(initialPageInfo);
-  const [hasError, setHasError] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const endOfListRef = useRef<HTMLDivElement>(null);
+  const firstPage: ShownList = {
+    initialEdges,
+    edges: initialEdges,
+    pageInfo: initialPageInfo,
+    request: null,
+    hasError: false,
+  };
+  const [list, setList] = useState(firstPage);
+  if (list.initialEdges !== initialEdges) setList(firstPage);
 
-  const [prevInitialEdges, setPrevInitialEdges] = useState(initialEdges);
-  if (prevInitialEdges !== initialEdges) {
-    setPrevInitialEdges(initialEdges);
-    setEdges(initialEdges);
-    setPageInfo(initialPageInfo);
-    setHasError(false);
-  }
+  const { edges, pageInfo, hasError } = list;
+  const isPending = list.request !== null;
+  const endOfListRef = useRef<HTMLDivElement>(null);
 
   const nextCursor = pageInfo.hasNextPage ? pageInfo.endCursor : null;
 
-  const loadNextPage = useCallback(async () => {
+  const loadNextPage = useCallback(() => {
     if (!nextCursor) return;
 
-    const result = await loadMoreGames(filters, sort, nextCursor).catch(() => null);
-    if (!result) {
-      setHasError(true);
-      return;
-    }
-    setEdges((prev) => [...prev, ...result.edges]);
-    setPageInfo(result.pageInfo);
-    setHasError(false);
-  }, [nextCursor, filters, sort]);
+    const request = Symbol();
+    setList((shown) =>
+      shown.initialEdges === initialEdges ? { ...shown, request } : shown,
+    );
+
+    void loadMoreGames(filters, sort, nextCursor)
+      .catch(() => null)
+      .then((result) =>
+        setList((shown) => {
+          if (shown.request !== request) return shown;
+          if (!result) return { ...shown, request: null, hasError: true };
+          return {
+            ...shown,
+            edges: [...shown.edges, ...result.edges],
+            pageInfo: result.pageInfo,
+            request: null,
+            hasError: false,
+          };
+        }),
+      );
+  }, [nextCursor, initialEdges, filters, sort]);
 
   useEffect(() => {
     if (!nextCursor || isPending || hasError || !endOfListRef.current) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) startTransition(loadNextPage);
+        if (entries[0].isIntersecting) loadNextPage();
       },
       { rootMargin: "100px" },
     );

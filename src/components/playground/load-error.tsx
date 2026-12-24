@@ -10,11 +10,13 @@ import { useLayoutEffect, useRef, useTransition } from "react";
 interface LoadErrorProps {
   headingId: string;
   onRetry: () => void;
+  isLoading?: boolean;
 }
 
-export function LoadError({ headingId, onRetry }: LoadErrorProps) {
+export function LoadError({ headingId, onRetry, isLoading = false }: LoadErrorProps) {
   const t = useTranslations("common");
-  const [isRetrying, startRetry] = useTransition();
+  const [isRetryPending, startRetry] = useTransition();
+  const isRetrying = isRetryPending || isLoading;
   const retryRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {

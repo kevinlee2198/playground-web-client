@@ -1,4 +1,8 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { answer } from "../fixtures/graphql-mock";
+import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
+import { MoreGamesDocument } from "@/app/[locale]/game/more-games.generated";
+import { DiscoverGamesDocument } from "@/app/[locale]/games/games-page.generated";
 import { answerDiscover, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Discover Feed", () => {
@@ -88,6 +92,62 @@ test.describe("Discover Feed", () => {
       await expect(
         authenticatedPage.getByText(/games everywhere|finding your location/i),
       ).toBeVisible();
+    });
+
+    test("a filter chosen while more games are loading shows its list at once", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const release = Promise.withResolvers<void>();
+      const listFor = (statuses: unknown) => (statuses ? "live" : "all");
+      next.onFetch(
+        answer(DiscoverGamesDocument, ({ input }) => {
+          const list = listFor(input.gameStatuses);
+          return {
+            data: {
+              games: {
+                ...mockGameList([mockGameCard({ id: `${list}-1` })]),
+                pageInfo: { hasNextPage: true, endCursor: `after-${list}-1` },
+              },
+            },
+          };
+        }),
+      );
+      next.onFetch(
+        answer(MoreGamesDocument, async ({ input }) => {
+          const list = listFor(input.gameStatuses);
+          if (list === "all") await release.promise;
+          return { data: { games: mockGameList([mockGameCard({ id: `${list}-2` })]) } };
+        }),
+      );
+      const lateAnswer = authenticatedPage.waitForResponse((response) => {
+        const { pathname, searchParams } = new URL(response.url());
+        return (
+          response.request().method() === "POST" &&
+          pathname === "/en/games" &&
+          !searchParams.has("gameStatus")
+        );
+      });
+      const cards = authenticatedPage.locator("main a[href*='/game/']");
+      const card = (id: string) => authenticatedPage.locator(`main a[href$='/game/${id}']`);
+      const live = authenticatedPage.getByRole("button", { name: "Live", exact: true });
+
+      await authenticatedPage.goto("/en/games?tab=discover&lat=30.27&lng=-97.74&loc=Austin");
+      await expect(card("all-1")).toBeVisible();
+      await expect(
+        authenticatedPage.locator("main").getByRole("status").getByText("Loading…"),
+      ).toBeAttached();
+
+      await live.click();
+
+      await expect(card("live-1")).toBeVisible();
+      await expect(card("live-2")).toBeVisible();
+      await expect(cards).toHaveCount(2);
+      await expect(live).toHaveAttribute("aria-pressed", "true");
+      await expect(authenticatedPage).toHaveURL(/gameStatus=IN_PROGRESS/);
+
+      release.resolve();
+      await (await lateAnswer).finished();
     });
 
     test("My Games tab is also accessible", async ({
