@@ -575,7 +575,7 @@ describe("deleteResource", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("selects a deleteResource document valid against the committed schema", async () => {
+  it("selects a deleteResource document valid against the schema", async () => {
     mockMutateGraphqlError("ignored");
 
     await deleteResource("res-del-1");

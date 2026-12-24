@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { UpdateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
+import { EndGameDocument, UpdateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
 import {
   AddUserToTeamInstanceDocument,
   UpdateGameParticipantsDocument,
@@ -755,6 +755,74 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByText(/Cannot exceed 0 sets/),
     ).toHaveCount(0);
+  });
+});
+
+test.describe("ending a game", () => {
+  test("authenticated: ending a game that was just cancelled brings the page up to date", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      revision: 1,
+      participants: scoredTeams,
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    const endButton = authenticatedPage.getByRole("button", { name: "End Game" });
+    await expect(endButton).toBeVisible();
+
+    answerGamePage(next, {
+      gameStatus: "CANCELLED",
+      revision: 2,
+      participants: scoredTeams,
+    });
+    next.onFetch(
+      answer(EndGameDocument, () => ({
+        data: { endGame: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      })),
+    );
+    await endButton.click();
+
+    await expect(
+      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole("main").getByText("Cancelled", { exact: true }),
+    ).toBeVisible();
+    await expect(endButton).toHaveCount(0);
+  });
+
+  test("authenticated: a lost connection while ending a game keeps the page", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      revision: 1,
+      participants: scoredTeams,
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    const endButton = authenticatedPage.getByRole("button", { name: "End Game" });
+    const status = authenticatedPage.getByRole("main").getByText("Live", { exact: true });
+    await expect(endButton).toBeVisible();
+    await expect(status).toBeVisible();
+
+    const pageRequests: string[] = [];
+    await authenticatedPage.route("**/en/game/game-1*", (route) => {
+      const request = route.request();
+      const isEndGame = request.method() === "POST" && request.postData()?.includes('"game-1"');
+      if (request.method() === "GET" || isEndGame) pageRequests.push(request.method());
+      return isEndGame ? route.abort() : route.fallback();
+    });
+    await endButton.click();
+
+    await expect(
+      authenticatedPage.getByText("Something went wrong. Try again."),
+    ).toBeVisible();
+    await expect(endButton).toBeEnabled();
+    await expect(status).toBeVisible();
+    expect(pageRequests).toEqual(["POST"]);
   });
 });
 

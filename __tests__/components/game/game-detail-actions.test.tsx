@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -16,9 +16,8 @@ vi.mock("next-intl", () => ({
       "game.actions.unfinalizeResults": "Unfinalize Results",
       "invitations.inviteUsers": "Invite Users",
       "game.success.started": "Game started",
-      "game.success.ended": "Game ended",
       "game.errors.startError": "Failed to start",
-      "game.errors.endError": "Failed to end",
+      refused: "That's no longer possible.",
     };
     return map[key] ?? key;
   },
@@ -30,8 +29,10 @@ vi.mock("@/components/game/live/game-detail-client", () => ({
 
 vi.mock("@/app/[locale]/game/actions", () => ({
   startGame: vi.fn(() => Promise.resolve({ success: true })),
-  endGame: vi.fn(() => Promise.resolve({ success: true })),
+  endGame: vi.fn(),
 }));
+
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
 vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
@@ -53,7 +54,9 @@ vi.mock("@/components/game/update-game-form", () => ({
   ),
 }));
 
+import { endGame, startGame } from "@/app/[locale]/game/actions";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
+import { toast } from "@/components/ui/toast";
 import {
   GameRole,
   GameStatus,
@@ -350,9 +353,6 @@ describe("GameDetailActions", () => {
   });
 
   it("calls startGame action and shows success toast when Start is clicked", async () => {
-    const { startGame } = await import("@/app/[locale]/game/actions");
-    const { toast } = await import("@/components/ui/toast");
-
     render(
       <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ start: true }) })} />,
     );
@@ -364,23 +364,54 @@ describe("GameDetailActions", () => {
     });
   });
 
-  it("calls endGame action and shows success toast when End is clicked", async () => {
-    const { endGame } = await import("@/app/[locale]/game/actions");
-    const { toast } = await import("@/components/ui/toast");
+  describe("End Game", () => {
+    function pressEnd() {
+      render(
+        <GameDetailActions
+          game={makeGame({
+            gameStatus: GameStatus.IN_PROGRESS,
+            viewerCan: gameViewerCan({ end: true, update: true }),
+          })}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "End Game" }));
+    }
 
-    render(
-      <GameDetailActions
-        game={makeGame({
-          gameStatus: GameStatus.IN_PROGRESS,
-          viewerCan: gameViewerCan({ end: true }),
-        })}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /End Game/i }));
+    it("ends the game without a message, because the page shows the change", async () => {
+      vi.mocked(endGame).mockResolvedValue({
+        kind: "worked",
+        data: { __typename: "EndGameResponse" },
+      });
 
-    await waitFor(() => {
-      expect(endGame).toHaveBeenCalledWith("1");
-      expect(toast.add).toHaveBeenCalledWith({ title: "Game ended", type: "success" });
+      pressEnd();
+
+      expect(await screen.findByRole("button", { name: "End Game" })).toBeEnabled();
+      expect(endGame).toHaveBeenCalledExactlyOnceWith("alice", "1");
+      expect(toast.add).not.toHaveBeenCalled();
+    });
+
+    it("cannot be pressed again while it is saving, and says when it is refused", async () => {
+      const answer = Promise.withResolvers<Awaited<ReturnType<typeof endGame>>>();
+      vi.mocked(endGame).mockReturnValue(answer.promise);
+
+      pressEnd();
+
+      expect(screen.getByRole("button", { name: "Ending…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "More options" })).toBeDisabled();
+
+      await act(async () =>
+        answer.resolve({
+          kind: "refused",
+          error: { __typename: "RefusedError", reference: "reference-1" },
+        }),
+      );
+
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "That's no longer possible.",
+        type: "error",
+      });
+      expect(screen.getByRole("button", { name: "End Game" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "More options" })).toBeEnabled();
     });
   });
 });

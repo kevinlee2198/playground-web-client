@@ -4,6 +4,7 @@ import type { GameMemberFragment } from "@/components/game/manage-editors-dialog
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { CreateGameInput, GameFilterInput } from "@/graphql/inputs.generated";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
+import { change, type Owner } from "@/lib/graphql/change";
 import { authRequest } from "@/lib/graphql/request";
 import {
   actionFailure,
@@ -12,7 +13,7 @@ import {
 } from "@/lib/graphql/result";
 import type { GameSortParams } from "@/lib/types/game";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import {
   AddGameEditorDocument,
   GameMembersDocument,
@@ -123,24 +124,10 @@ export async function startGame(
   }
 }
 
-export async function endGame(
-  gameId: string,
-  endDate?: string,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(EndGameDocument, { input: { id: gameId, endDate } }),
-      "endGame",
-      "EndGameResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameId };
-  } catch (error) {
-    console.error("Failed to end game:", error);
-    return unexpectedFailure("Failed to end game");
-  }
+export async function endGame(owner: Owner, id: string) {
+  const outcome = await change(owner, EndGameDocument, { input: { id } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function finalizeGameResults(

@@ -633,7 +633,7 @@ describe("updateUser", () => {
   it("selects Error and InvalidInputError on the result", async () => {
     mockMutateSuccess("updateUser", "UpdateUserResponse", { user: mockUser });
 
-    await updateUser({ displayName: "Alice" });
+    await updateUser({ displayName: "Alice", biography: "Bio" });
 
     const captured = mockAuthMutate.mock.calls[0][0];
     expect(validateOperation("mutation", captured)).toEqual([]);

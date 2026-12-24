@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { useChange } from "@/hooks/use-change";
 import { Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -33,6 +34,8 @@ interface GameDetailActionsProps {
 export function GameDetailActions({ game }: GameDetailActionsProps) {
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
+  const [isEnding, sendEnd] = useChange();
+  const isBusy = isPending || isEnding;
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
@@ -52,12 +55,10 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
     action: (id: string) => Promise<{ success: boolean; message?: string }>,
     successKey:
       | "game.success.started"
-      | "game.success.ended"
       | "game.success.resultsFinalized"
       | "game.success.resultsUnfinalized",
     errorKey:
       | "game.errors.startError"
-      | "game.errors.endError"
       | "game.errors.finalizeError"
       | "game.errors.unfinalizeError",
   ): void {
@@ -76,7 +77,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   }
 
   function handleEnd(): void {
-    handleGameAction(endGame, "game.success.ended", "game.errors.endError");
+    sendEnd((owner) => endGame(owner, game.id));
   }
 
   function handleFinalize(): void {
@@ -102,7 +103,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           {viewerCan.start && (
             <Button
               onClick={handleStart}
-              disabled={isPending}
+              disabled={isBusy}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Play className="mr-2 h-4 w-4" />
@@ -112,11 +113,11 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           {viewerCan.end && (
             <Button
               onClick={handleEnd}
-              disabled={isPending}
+              disabled={isBusy}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Square className="mr-2 h-4 w-4" />
-              {isPending ? t("game.actions.ending") : t("game.actions.end")}
+              {isEnding ? t("game.actions.ending") : t("game.actions.end")}
             </Button>
           )}
 
@@ -127,7 +128,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                   <Button
                     variant="outline"
                     size="icon"
-                    disabled={isPending}
+                    disabled={isBusy}
                     aria-label={t("common.actions.moreOptions")}
                     className="ml-auto min-h-11 min-w-11"
                   />
@@ -149,13 +150,13 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                   </DropdownMenuItem>
                 )}
                 {viewerCan.unfinalizeResults && (
-                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isPending}>
+                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isBusy}>
                     <LockOpen className="h-4 w-4" />
                     {isPending ? t("game.actions.unfinalizing") : t("game.actions.unfinalizeResults")}
                   </DropdownMenuItem>
                 )}
                 {viewerCan.finalizeResults && (
-                  <DropdownMenuItem onClick={handleFinalize} disabled={isPending}>
+                  <DropdownMenuItem onClick={handleFinalize} disabled={isBusy}>
                     <Lock className="h-4 w-4" />
                     {isPending ? t("game.actions.finalizing") : t("game.actions.finalizeResults")}
                   </DropdownMenuItem>

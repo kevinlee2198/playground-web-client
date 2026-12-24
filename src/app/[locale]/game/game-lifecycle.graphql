@@ -55,13 +55,8 @@ mutation StartGame($input: StartGameInput!) {
 mutation EndGame($input: EndGameInput!) {
   endGame(input: $input) {
     __typename
-    ... on EndGameResponse {
-      game {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }

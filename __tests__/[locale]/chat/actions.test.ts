@@ -703,7 +703,7 @@ describe("sendMediaMessage", () => {
   it("selects reason on UploadRejectedError", async () => {
     mockMutateGraphqlError("ignored");
 
-    await sendMediaMessage("room1", "resource1");
+    await sendMediaMessage("room1", "resource1", "Caption", "message1");
 
     const selection = mockAuthMutate.mock.calls[0][0];
     expect(validateOperation("mutation", selection)).toEqual([]);

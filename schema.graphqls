@@ -1,4 +1,4 @@
-# From the backend at 3b4e0ca3182718dab36a008a4da2609b0224a68f
+# From the backend at 2788df77f07f1af82a5e2a73dc06690bf462a650
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -498,9 +498,25 @@ Conventions:
   Shape-only validation stays a top-level BAD_REQUEST.
 - The statistics saves return the shared types instead: `NotFoundError`, `NotAllowedError`, `ReadOnlyError` and
   `InputViolationsError`.
+- A converted mutation answers a refusal only with `RefusedError`, `InputError` or `RateLimitedError`; permission,
+  not found and archived are all `RefusedError`. The other conventions here are for mutations not yet converted.
 """
 interface Error {
   message: String!
+}
+
+"""It can't be done now. Read again what you show."""
+type RefusedError implements Error {
+  message: String!
+  """Finds the server's log line."""
+  reference: String!
+}
+
+"""Something the person entered must be fixed."""
+type InputError implements Error {
+  message: String!
+  """Finds the server's log line."""
+  reference: String!
 }
 
 """The caller is authenticated but not permitted to perform this action."""
@@ -629,6 +645,8 @@ type RateLimitedError implements Error {
   message: String!
   """Seconds until the caller can try again."""
   retryAfterSeconds: Int!
+  """Finds the server's log line."""
+  reference: String!
 }
 
 type GameNotFoundError implements Error {
@@ -2533,7 +2551,7 @@ union LogGameResult = LogGameResponse | InvalidInputError | InvalidSportConfigEr
 union UpdateGameResult = UpdateGameResponse | GameNotFoundError | InvalidSportConfigError | InvalidDateRangeError | GameReadOnlyError | InvalidInputError
 union DeleteGameResult = DeleteGameResponse | GameNotFoundError | GameReadOnlyError
 union StartGameResult = StartGameResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
-union EndGameResult = EndGameResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
+union EndGameResult = EndGameResponse | RefusedError
 union FinalizeGameResultsResult = FinalizeGameResultsResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
 union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
 union CancelGameResult = CancelGameResponse | GameNotFoundError | InvalidGameStatusTransitionError | InsufficientGameRoleError | GameReadOnlyError
@@ -7691,7 +7709,7 @@ type Mutation {
   startGame(input: StartGameInput!): StartGameResult!
   """
   End a game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the game is not in progress, is archived, or would end before it started.
   """
   endGame(input: EndGameInput!): EndGameResult!
   """

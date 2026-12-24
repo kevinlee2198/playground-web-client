@@ -100,7 +100,7 @@ function exchangeOf<TResult>(
     : { kind: "unanswered", reference: null };
 }
 
-function isUnauthorized({ extensions }: GraphQLError) {
+export function isUnauthorized({ extensions }: GraphQLError) {
   return parseClassification(extensions?.classification) === "UNAUTHORIZED";
 }
 

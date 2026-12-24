@@ -1,13 +1,8 @@
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { buildSchema, parse, validate } from "graphql";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 
-const schema = buildSchema(
-  execFileSync("git", ["show", "HEAD:schema.graphqls"], {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  }),
-);
+const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));
 
 /** Validate a GraphQL document string against the schema. Returns error messages; [] = valid. */
 export function validateDocument(document: string): string[] {

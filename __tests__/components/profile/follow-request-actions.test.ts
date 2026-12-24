@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 import { mutationErrorShape } from "../../helpers/mutation-error";
+import { validateOperation } from "../../helpers/schema-contract";
 
 const { mockAuthMutate } = vi.hoisted(() => ({
   mockAuthMutate: vi.fn(),
@@ -105,6 +106,14 @@ describe.each(actions)(
       await fn("req-abc");
 
       expect(getMutationInput(key)).toEqual({ requestId: "req-abc" });
+    });
+
+    it("sends a mutation the schema accepts", async () => {
+      mockMutateSuccess(key, successTypeName, successFields);
+
+      await fn("req-1");
+
+      expect(validateOperation("mutation", mockAuthMutate.mock.calls[0][0])).toEqual([]);
     });
 
     it("returns GRAPHQL_ERROR on top-level GraphQL errors", async () => {

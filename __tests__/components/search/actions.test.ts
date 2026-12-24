@@ -113,7 +113,7 @@ describe("searchUsers", () => {
     mockAuthenticated();
     mockAuthQuery.mockResolvedValueOnce({ data: mockSearchData });
 
-    await searchUsers("alice", 10);
+    await searchUsers("alice", 10, "cursor");
 
     const [selection] = mockAuthQuery.mock.calls[0];
     expect(selection.searchUsers.edges.node).toMatchObject({

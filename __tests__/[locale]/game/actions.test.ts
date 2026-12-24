@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
+import { refresh, revalidatePath } from "next/cache";
 import {
   addGameEditor,
   createGame,
@@ -241,22 +242,39 @@ describeMutation("startGame with a date", {
   failure: "Failed to start game",
 });
 
-describeMutation("endGame", {
-  call: () => endGame("7"),
-  document: EndGameDocument,
-  answer: { endGame: { __typename: "EndGameResponse", game } },
-  input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to end game",
-});
+describe("endGame", () => {
+  it("sends its document and the game, and refreshes the page", async () => {
+    const endGameResponse = { __typename: "EndGameResponse" };
+    answerWith({ data: { endGame: endGameResponse } });
 
-describeMutation("endGame with a date", {
-  call: () => endGame("7", START),
-  document: EndGameDocument,
-  answer: { endGame: { __typename: "EndGameResponse", game } },
-  input: { id: "7", endDate: START },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to end game",
+    expect(await endGame("subject", "7")).toStrictEqual({ kind: "worked", data: endGameResponse });
+
+    expect(sentRequests()).toEqual([
+      expect.objectContaining({
+        query: EndGameDocument,
+        variables: { input: { id: "7" } },
+        headers: expect.objectContaining(signedIn),
+      }),
+    ]);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the page once when it is refused", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = { __typename: "RefusedError", reference: "reference-1" };
+    answerWith({ data: { endGame: error } });
+
+    expect(await endGame("subject", "7")).toStrictEqual({ kind: "refused", error });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the page alone when the request fails", async () => {
+    failRequest();
+
+    expect(await endGame("subject", "7")).toStrictEqual({ kind: "failed" });
+    expect(refresh).not.toHaveBeenCalled();
+  });
 });
 
 describeMutation("finalizeGameResults", {
