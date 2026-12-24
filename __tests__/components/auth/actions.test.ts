@@ -4,15 +4,14 @@ import { APIError } from "better-auth/api";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
 import {
+  createCookieJar,
   createSignedInJar,
   dropAccountCookie,
-  hasEnds,
   loadAuth,
   MINUTE,
   REFRESH_OUTAGES,
   resetKeycloak,
   runPastKeycloakTimeout,
-  sessionKeyOf,
   travel,
   type AuthModule,
   type CookieJar,
@@ -91,7 +90,6 @@ async function act<T>(jar: CookieJar, choose: (actions: Actions) => () => Promis
 
 const token = (jar: CookieJar) => act(jar, ({ getAccessToken }) => getAccessToken);
 const currentUser = (jar: CookieJar) => act(jar, ({ fetchCurrentUser }) => fetchCurrentUser);
-const logout = (jar: CookieJar) => act(jar, ({ getKeycloakLogoutUrl }) => getKeycloakLogoutUrl);
 
 const NOTHING_WRITTEN = { rendersPage: false, setCookies: [] };
 const SIGNED_IN = { value: { status: "authenticated", user: ME } };
@@ -205,38 +203,6 @@ describe("getAccessToken", () => {
   });
 });
 
-describe("the Sign Out button still ends the session", () => {
-  it("passes the ID token to Keycloak and signs out of the app", async () => {
-    const jar = await signedInJar();
-
-    const logoutUrl = new URL((await logout(jar)).value!);
-
-    expect(logoutUrl.searchParams.get("id_token_hint")).toBe(keycloak.lastIdToken);
-    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
-  });
-
-  it("writes the key of the session it ends into the cookie ended_sessions", async () => {
-    const jar = await signedInJar();
-    const ended = sessionKeyOf(jar);
-
-    await logout(jar);
-
-    expect(hasEnds(jar, [ended])).toBe(true);
-  });
-
-  it("also when the renewal is refused", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const jar = await signedInJar();
-    travel(5 * MINUTE);
-    keycloak.refuseRefresh = true;
-
-    const logoutUrl = new URL((await logout(jar)).value!);
-
-    expect(logoutUrl.pathname).toContain("/protocol/openid-connect/logout");
-    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
-  });
-});
-
 describe("fetchCurrentUser", () => {
   it.each(SESSION_STAYS)("reports an error and keeps the session when %s", async (_why, arrange) => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -264,13 +230,11 @@ describe("fetchCurrentUser", () => {
     expect(await currentUser(await signedInJar())).toMatchObject(SIGNED_IN);
   });
 
-  it.each([
-    ["an UNAUTHORIZED error on me", () => Response.json(meFailure("UNAUTHORIZED"))],
-    ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
-  ])("finds nobody signed in on %s, and writes no cookie", async (_answer, respond) => {
-    answerMe = respond;
+  it("finds nobody without a session, and asks the backend nothing", async () => {
+    answerMe = vi.fn(() => Response.json({ data: { me: ME } }));
 
-    expect(await currentUser(await signedInJar())).toMatchObject(SIGNED_OUT);
+    expect(await currentUser(createCookieJar())).toMatchObject(SIGNED_OUT);
+    expect(answerMe).not.toHaveBeenCalled();
   });
 
   it("reports an error on HTTP 401, and writes no cookie", async () => {
@@ -280,6 +244,8 @@ describe("fetchCurrentUser", () => {
   });
 
   it.each([
+    ["an UNAUTHORIZED error on me", () => Response.json(meFailure("UNAUTHORIZED"))],
+    ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
     ["an internal error on me", () => Response.json(meFailure("INTERNAL_ERROR"))],
     ["a NOT_FOUND error on me", () => Response.json(meFailure("NOT_FOUND"))],
     [

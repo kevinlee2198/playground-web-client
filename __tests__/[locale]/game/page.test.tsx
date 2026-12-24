@@ -15,7 +15,10 @@ vi.mock("@/lib/graphql/request", () => ({ authRequest }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
 vi.mock("next/navigation", () => ({ notFound, unstable_rethrow: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: vi.fn() }));
-vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
+vi.mock("@/lib/auth-client", () => ({
+  signInWithKeycloak: vi.fn(),
+  useSession: () => ({ data: null, isPending: true }),
+}));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));
@@ -36,6 +39,7 @@ import {
 import { GameBasketballStatsDocument } from "@/lib/stats/game-stats.generated";
 import GameDetailPage from "@/app/[locale]/game/[id]/page";
 import type { GameDetailClient } from "@/components/game/live/game-detail-client";
+import { PagePerson } from "@/components/auth/page-person";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
@@ -151,7 +155,11 @@ describe("the game page for a visitor", () => {
     const page = await openGame();
     renderWithMessages(<>{page}</>);
 
-    expect(page).toStrictEqual(<SignInState />);
+    expect(page).toStrictEqual(
+      <PagePerson key="nobody" subject={null}>
+        <SignInState />
+      </PagePerson>,
+    );
     expect(screen.getByRole("heading", { name: "Sign in to see this." })).toBeInTheDocument();
     expect(sentDocuments()).toEqual([GamePageDocument]);
     expect(notFound).not.toHaveBeenCalled();

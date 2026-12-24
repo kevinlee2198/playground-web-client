@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  KEYCLOAK_STUB_CLIENT_ID,
   KEYCLOAK_STUB_PROFILE,
   startKeycloakStub,
   type KeycloakStub,
@@ -9,10 +10,18 @@ import {
   APP_URL,
   answerWith,
   createCookieJar,
+  createSignedInJar,
+  dropAccountCookie,
+  getKeycloakTokens,
+  hasEnds,
   loadAuth,
   MINUTE,
+  mixTwoPeople,
+  readSessionOverHttp,
   REFRESH_OUTAGES,
   runPastKeycloakTimeout,
+  sessionKeyOf,
+  setCookie,
   signIn,
   signOut,
   travel,
@@ -86,13 +95,13 @@ describe("signing in with Keycloak", () => {
     const jar = createCookieJar();
     await signIn(authModule.auth, jar);
 
-    const answer = await authModule.auth.api.signOut({
-      headers: jar.headers(),
-      returnHeaders: true,
-    });
-    jar.absorb(answer.headers);
+    const answer = await signOut(authModule.auth, jar);
 
-    expect(answer.response).toEqual({ success: true });
+    const body = await answer.json();
+    expect(Object.keys(body).sort()).toEqual(["redirect", "subject", "success", "url"]);
+    expect([body.success, body.redirect]).toEqual([true, true]);
+    expect(typeof body.url).toBe("string");
+    expect(body.subject === KEYCLOAK_STUB_PROFILE.sub).toBe(true);
     expect(answer.headers.get("location")).toBeNull();
     expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
 
@@ -362,12 +371,173 @@ describe("the session", () => {
   });
 });
 
+async function jarWithoutAccountCookie() {
+  const jar = await createSignedInJar(authModule.auth);
+  dropAccountCookie(jar);
+  return jar;
+}
+
+describe("Sign Out", () => {
+  async function pressSignOut(jar: CookieJar) {
+    const response = await signOut(authModule.auth, jar);
+    const { url, subject } = (await response.json()) as { url: string; subject: string | null };
+    const { origin, pathname, searchParams } = new URL(url);
+    const { id_token_hint: hint = null, ...query } = Object.fromEntries(searchParams);
+    return { address: origin + pathname, query, hint, subject };
+  }
+
+  it("answers with Keycloak's address, the ID token and the person", async () => {
+    const answer = await pressSignOut(await createSignedInJar(authModule.auth));
+
+    expect(answer.address).toBe(`${authModule.keycloakIssuer}/protocol/openid-connect/logout`);
+    expect(answer.query).toEqual({
+      client_id: KEYCLOAK_STUB_CLIENT_ID,
+      post_logout_redirect_uri: APP_URL,
+    });
+    expect(answer.hint === keycloak.lastIdToken).toBe(true);
+    expect(answer.subject === KEYCLOAK_STUB_PROFILE.sub).toBe(true);
+  });
+
+  it.each<[string, () => void]>([
+    ["Keycloak answers", () => {}],
+    ["Keycloak refuses to renew", () => (keycloak.refuseRefresh = true)],
+    ["Keycloak is down", () => (keycloak.available = false)],
+  ])("sends an expired ID token without asking Keycloak first, when %s", async (_how, arrange) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    const refreshesBefore = keycloak.refreshes;
+    travel(10 * MINUTE);
+    arrange();
+
+    const answer = await pressSignOut(jar);
+
+    expect(answer.hint === keycloak.lastIdToken).toBe(true);
+    expect(answer.subject === KEYCLOAK_STUB_PROFILE.sub).toBe(true);
+    expect(keycloak.refreshes).toBe(refreshesBefore);
+    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
+  });
+
+  it("sends the ID token that another request has renewed meanwhile", async () => {
+    const jar = await createSignedInJar(authModule.auth);
+    const old = keycloak.lastIdToken;
+    await authModule.renewKeycloakTokens(jar.headers());
+    expect(keycloak.lastIdToken === old).toBe(false);
+
+    const answer = await pressSignOut(jar);
+
+    expect(answer.hint === keycloak.lastIdToken).toBe(true);
+  });
+
+  it("writes the key of the session it ends into the cookie ended_sessions", async () => {
+    const jar = await createSignedInJar(authModule.auth);
+    const ended = sessionKeyOf(jar);
+
+    await pressSignOut(jar);
+
+    expect(jar.names()).toEqual(["better-auth.ended_sessions"]);
+    expect(hasEnds(jar, [ended])).toBe(true);
+  });
+
+  it.each<[string, () => Promise<CookieJar>, string[]]>([
+    ["without a session", async () => createCookieJar(), []],
+    [
+      "with another person's account cookie",
+      () => mixTwoPeople(authModule, keycloak),
+      ["better-auth.ended_sessions"],
+    ],
+    [
+      "without the account cookie",
+      jarWithoutAccountCookie,
+      ["better-auth.ended_sessions"],
+    ],
+    [
+      "with session cookies that cannot be read",
+      async () => {
+        const jar = await createSignedInJar(authModule.auth);
+        setCookie(jar, "session_token", "spoiled");
+        setCookie(jar, "session_data", "spoiled");
+        return jar;
+      },
+      [],
+    ],
+  ])("%s: no hint, nobody named, and the cookies go", async (_what, prepare, left) => {
+    const jar = await prepare();
+
+    const answer = await pressSignOut(jar);
+
+    expect([answer.hint === null, answer.subject === null]).toEqual([true, true]);
+    expect(answer.query.client_id).toBe(KEYCLOAK_STUB_CLIENT_ID);
+    expect(jar.names()).toEqual(left);
+  });
+
+  it("a second press after the session has ended still leads to Keycloak", async () => {
+    const jar = await createSignedInJar(authModule.auth);
+    const late = createCookieJar();
+    for (const pair of (jar.headers().get("cookie") ?? "").split("; ")) {
+      late.absorb(new Headers({ "set-cookie": pair }));
+    }
+    await pressSignOut(jar);
+
+    const { hint, subject } = await pressSignOut(late);
+    expect([hint === null, subject === null]).toEqual([true, true]);
+    expect(late.names()).toEqual(["better-auth.ended_sessions"]);
+  });
+});
+
+describe("/get-session", () => {
+  async function readsSession(jar: CookieJar) {
+    const response = await readSessionOverHttp(authModule.auth, jar.headers());
+    return { answer: await response.json(), setCookies: response.headers.getSetCookie() };
+  }
+
+  it("names the person", async () => {
+    const jar = await createSignedInJar(authModule.auth);
+
+    const { answer } = await readsSession(jar);
+
+    expect(Object.keys(answer).sort()).toEqual(["session", "subject", "user"]);
+    expect(answer.subject === KEYCLOAK_STUB_PROFILE.sub).toBe(true);
+    expect(answer.user.email).toBe(KEYCLOAK_STUB_PROFILE.email);
+  });
+
+  it.each<[string, () => Promise<CookieJar>]>([
+    ["without the account cookie", jarWithoutAccountCookie],
+    ["with another person's account cookie", () => mixTwoPeople(authModule, keycloak)],
+  ])("names nobody %s", async (_what, prepare) => {
+    const { answer } = await readsSession(await prepare());
+
+    expect(typeof answer.user.id).toBe("string");
+    expect(answer.subject === null).toBe(true);
+  });
+
+  it("is still null when nobody is signed in", async () => {
+    expect((await readsSession(createCookieJar())).answer === null).toBe(true);
+  });
+
+  it.each([
+    ["not due to be renewed", 4, []],
+    [
+      "due to be renewed",
+      6,
+      ["better-auth.account_data", "better-auth.session_data", "better-auth.session_token"],
+    ],
+  ])("sends each cookie once with a session %s", async (_age, minutes, names) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const jar = await createSignedInJar(authModule.auth);
+    travel(minutes * MINUTE);
+
+    const { setCookies } = await readsSession(jar);
+
+    expect(setCookies.map((cookie) => cookie.split("=")[0]).sort()).toEqual(names);
+  });
+});
+
 describe("getKeycloakTokens", () => {
   it("reads the access token from the account cookie", async () => {
     const jar = createCookieJar();
     await signIn(authModule.auth, jar);
 
-    const tokens = await authModule.getKeycloakTokens(jar.headers());
+    const tokens = await getKeycloakTokens(authModule, jar.headers());
 
     expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
     expect(tokens.idToken).toBe(keycloak.lastIdToken);
@@ -380,7 +550,7 @@ describe("getKeycloakTokens", () => {
     const refreshesBefore = keycloak.refreshes;
 
     travel(5 * MINUTE);
-    const tokens = await authModule.getKeycloakTokens(jar.headers());
+    const tokens = await getKeycloakTokens(authModule, jar.headers());
 
     expect(keycloak.refreshes).toBe(refreshesBefore + 1);
     expect(keycloak.lastTokenRequest.get("grant_type")).toBe("refresh_token");
@@ -395,7 +565,7 @@ describe("getKeycloakTokens", () => {
     travel(5 * MINUTE);
 
     await expect(
-      runPastKeycloakTimeout(keycloak, authModule.getKeycloakTokens(jar.headers())),
+      runPastKeycloakTimeout(keycloak, getKeycloakTokens(authModule, jar.headers())),
     ).rejects.toMatchObject({ body: { code: "KEYCLOAK_TIMEOUT" } });
   });
 
@@ -413,7 +583,7 @@ describe("getKeycloakTokens", () => {
     travel(5 * MINUTE);
 
     await expect(
-      runPastKeycloakTimeout(keycloak, authModule.getKeycloakTokens(jar.headers())),
+      runPastKeycloakTimeout(keycloak, getKeycloakTokens(authModule, jar.headers())),
     ).rejects.toMatchObject({ body: { code: "KEYCLOAK_TIMEOUT" } });
     slowFetch.mockRestore();
     expect(keycloak.lastTokenRequest.get("grant_type")).toBe("refresh_token");
@@ -427,7 +597,7 @@ describe("getKeycloakTokens", () => {
 
     travel(5 * MINUTE);
 
-    await expect(authModule.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+    await expect(getKeycloakTokens(authModule, jar.headers())).rejects.toMatchObject({
       body: { code: "KEYCLOAK_REFRESH_REFUSED" },
     });
   });
@@ -443,12 +613,12 @@ describe("getKeycloakTokens when the refresh fails without a refusal", () => {
       keycloak.failRefresh = failRefresh;
       travel(5 * MINUTE);
 
-      await expect(authModule.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+      await expect(getKeycloakTokens(authModule, jar.headers())).rejects.toMatchObject({
         body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
       });
 
       keycloak.failRefresh = null;
-      const tokens = await authModule.getKeycloakTokens(jar.headers());
+      const tokens = await getKeycloakTokens(authModule, jar.headers());
       expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
     },
   );
@@ -463,7 +633,7 @@ describe("getKeycloakTokens when the refresh fails without a refusal", () => {
       answerWith(answers.shift() ?? 500, '{"error":"invalid_grant"}')(res);
 
     const results = await Promise.allSettled(
-      jars.map((jar) => authModule.getKeycloakTokens(jar.headers())),
+      jars.map((jar) => getKeycloakTokens(authModule, jar.headers())),
     );
 
     const codes = results.map((result) =>
@@ -482,7 +652,7 @@ describe("getKeycloakTokens when the refresh fails without a refusal", () => {
     keycloak.refuseRefresh = true;
     travel(5 * MINUTE);
 
-    await expect(startedDuringOutage.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+    await expect(getKeycloakTokens(startedDuringOutage, jar.headers())).rejects.toMatchObject({
       body: { code: "KEYCLOAK_REFRESH_REFUSED" },
     });
   });
@@ -495,14 +665,14 @@ describe("when Keycloak is down while the server starts", () => {
     keycloak.available = false;
     const startedDuringOutage = await loadAuth(keycloak);
 
-    await expect(startedDuringOutage.getKeycloakTokens(jar.headers())).rejects.toMatchObject({
+    await expect(getKeycloakTokens(startedDuringOutage, jar.headers())).rejects.toMatchObject({
       body: { code: "PROVIDER_NOT_SUPPORTED" },
     });
     const session = await startedDuringOutage.auth.api.getSession({ headers: jar.headers() });
     expect(session?.user.email).toBe("testuser@example.com");
 
     keycloak.available = true;
-    const tokens = await startedDuringOutage.getKeycloakTokens(jar.headers());
+    const tokens = await getKeycloakTokens(startedDuringOutage, jar.headers());
     expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
   });
 });

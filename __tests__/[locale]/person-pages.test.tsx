@@ -17,7 +17,10 @@ vi.mock("@/lib/graphql/access-token", () => ({
   SignedOutError: class extends Error {},
 }));
 vi.mock("@/lib/auth", () => ({}));
-vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
+vi.mock("@/lib/auth-client", () => ({
+  signInWithKeycloak: vi.fn(),
+  useSession: () => ({ data: null, isPending: true }),
+}));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { children: ReactNode }) => children,
   redirect,

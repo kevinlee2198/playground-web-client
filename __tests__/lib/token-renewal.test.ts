@@ -20,6 +20,7 @@ import {
   endedSessions,
   endsIn,
   finishSignIn,
+  getKeycloakTokens,
   hasEnds,
   keptRenewals,
   loadAuth,
@@ -122,8 +123,8 @@ describe("forcing a new token before the stored expiry", () => {
   it("getAccessToken never refreshes a token it believes valid", async () => {
     const jar = await signedIn();
     const before = keycloak.refreshes;
-    await authModule.getKeycloakTokens(jar.headers());
-    await authModule.getKeycloakTokens(jar.headers());
+    await getKeycloakTokens(authModule, jar.headers());
+    await getKeycloakTokens(authModule, jar.headers());
     expect(keycloak.refreshes).toBe(before);
   });
 
@@ -141,7 +142,7 @@ describe("forcing a new token before the stored expiry", () => {
     const jar = await signedIn();
     const old = await storedToken(jar);
     travel(4.5 * MINUTE);
-    expect((await authModule.getKeycloakTokens(jar.headers())).accessToken).toBe(old);
+    expect((await getKeycloakTokens(authModule, jar.headers())).accessToken === old).toBe(true);
     expect(await renewedToken(jar.headers())).not.toBe(old);
   });
 
@@ -203,7 +204,7 @@ describe("one renewal for everyone who asks", () => {
     travel(5 * MINUTE);
     const before = keycloak.refreshes;
     const [ordinary, forced] = await Promise.all([
-      authModule.getKeycloakTokens(jar.headers()),
+      getKeycloakTokens(authModule, jar.headers()),
       authModule.renewKeycloakTokens(jar.headers()),
     ]);
     expect(ordinary.accessToken).toBe(forced.accessToken);
@@ -637,8 +638,11 @@ describe("an account cookie of someone else", () => {
       accessToken: null,
       expiresAt: null,
     });
-    for (const fetchTokens of [authModule.renewKeycloakTokens, authModule.getKeycloakTokens]) {
-      const error = await fetchTokens(jar.headers()).catch((reason) => reason);
+    for (const fetchTokens of [
+      () => authModule.renewKeycloakTokens(jar.headers()),
+      () => getKeycloakTokens(authModule, jar.headers()),
+    ]) {
+      const error = await fetchTokens().catch((reason) => reason);
       expect(error).toMatchObject({ body: { code: "ACCOUNT_NOT_FOUND" } });
       expect(authModule.endsSession(error)).toBe(true);
     }
@@ -728,7 +732,10 @@ describe("a session that was signed out", () => {
 
   it("still loses its cookies when it cannot be read", async () => {
     const jar = await signedIn();
-    vi.spyOn(crypto.subtle, "importKey").mockRejectedValueOnce(new Error("The operation failed"));
+    const failure = new Error("The operation failed");
+    vi.spyOn(crypto.subtle, "importKey")
+      .mockRejectedValueOnce(failure)
+      .mockRejectedValueOnce(failure);
     await signOut(authModule.auth, jar);
     expect(jar.names()).toEqual([]);
   });

@@ -2,17 +2,23 @@ import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FetchUserResult } from "@/components/auth/actions";
 
-const { fetchCurrentUser, signOut, useSession } = vi.hoisted(() => ({
+const { fetchCurrentUser, notify, useSession } = vi.hoisted(() => ({
   fetchCurrentUser: vi.fn<() => Promise<FetchUserResult>>(),
-  signOut: vi.fn(),
+  notify: vi.fn(),
   useSession: vi.fn(),
 }));
 
 vi.mock("@/components/auth/actions", () => ({ fetchCurrentUser }));
-vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn(), signOut, useSession }));
+vi.mock("@/lib/auth-client", () => ({
+  signInWithKeycloak: vi.fn(),
+  $store: { notify },
+  useSession,
+}));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("@/components/playground/user-avatar-menu", () => ({
-  UserAvatarMenu: ({ user }: { user: { username: string } }) => <p>{user.username}</p>,
+  UserAvatarMenu: ({ user }: { user: { username?: string; name: string } }) => (
+    <p>{user.username ?? user.name}</p>
+  ),
 }));
 
 import AuthButton from "@/components/auth/auth-button";
@@ -33,7 +39,7 @@ let view: ReturnType<typeof render>;
 
 function hasSession(isSignedIn: boolean) {
   useSession.mockReturnValue({
-    data: isSignedIn ? { user: { id: "session-user" } } : null,
+    data: isSignedIn ? { session: { id: "session" }, user: { id: "session-user", name: "Alice Smith" } } : null,
     isPending: false,
   });
 }
@@ -53,10 +59,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   hasSession(true);
   fetchCurrentUser.mockResolvedValue(ALICE);
-  signOut.mockImplementation(async () => {
-    hasSession(false);
-    view.rerender(<AuthButton />);
-  });
 });
 
 describe("AuthButton", () => {
@@ -67,9 +69,31 @@ describe("AuthButton", () => {
 
     await returnToTheTab();
 
-    expect(signOut).toHaveBeenCalledOnce();
+    expect(notify.mock.calls).toEqual([["$sessionSignal"]]);
+    hasSession(false);
+    await act(async () => view.rerender(<AuthButton />));
     expect(screen.getByRole("button", { name: "auth.signIn" })).toBeInTheDocument();
     expect(screen.queryByText("alice")).not.toBeInTheDocument();
+  });
+
+  it("a late 'signed out' about the old session ends nothing", async () => {
+    await open();
+    fetchCurrentUser.mockResolvedValue({ status: "unauthenticated" });
+
+    await returnToTheTab();
+
+    expect(notify.mock.calls).toEqual([["$sessionSignal"]]);
+    expect(screen.getByText("alice")).toBeInTheDocument();
+  });
+
+  it("a person the backend refuses keeps their menu", async () => {
+    fetchCurrentUser.mockResolvedValue({ status: "error" });
+
+    await open();
+
+    expect(screen.getByText("Alice Smith")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "auth.signIn" })).not.toBeInTheDocument();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("returning after an outage shows the person", async () => {
@@ -81,6 +105,6 @@ describe("AuthButton", () => {
     await returnToTheTab();
 
     expect(screen.getByText("alice")).toBeInTheDocument();
-    expect(signOut).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 });

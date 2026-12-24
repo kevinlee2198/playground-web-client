@@ -57,21 +57,22 @@ async function encryptJWE(
 
 export async function forgeSessionDataCookie(
   expiresIn: number = 3600,
+  token: string = TEST_SESSION.token,
 ): Promise<string> {
   return encryptJWE(
-    { session: TEST_SESSION, user: TEST_USER, updatedAt: Date.now(), version: "1" },
+    { session: { ...TEST_SESSION, token }, user: TEST_USER, updatedAt: Date.now(), version: "1" },
     SECRET,
     "better-auth-session",
     expiresIn,
   );
 }
 
-export async function forgeAccountDataCookie(): Promise<string> {
+export async function forgeAccountDataCookie(tokenExpiresIn: number = 3600): Promise<string> {
   return encryptJWE(
     {
       accessToken: "mock-keycloak-access-token",
       refreshToken: "mock-keycloak-refresh-token",
-      accessTokenExpiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      accessTokenExpiresAt: new Date(Date.now() + tokenExpiresIn * 1000).toISOString(),
       refreshTokenExpiresAt: new Date(Date.now() + 86400 * 1000).toISOString(),
       providerId: "keycloak",
       accountId: TEST_USER.id,
@@ -114,16 +115,29 @@ export const authCookieDefaults = {
 
 export async function setAuthCookies(
   context: import("@playwright/test").BrowserContext,
+  token: string = TEST_SESSION.token,
 ): Promise<void> {
   const [sessionData, accountData, signedSessionToken] = await Promise.all([
-    forgeSessionDataCookie(),
+    forgeSessionDataCookie(undefined, token),
     forgeAccountDataCookie(),
-    signCookieValue(TEST_SESSION.token, SECRET),
+    signCookieValue(token, SECRET),
   ]);
 
   await context.addCookies([
     { ...authCookieDefaults, name: "better-auth.session_token", value: signedSessionToken },
     { ...authCookieDefaults, name: "better-auth.session_data", value: sessionData },
     { ...authCookieDefaults, name: "better-auth.account_data", value: accountData },
+  ]);
+}
+
+export async function letKeycloakRefuseTheSession(
+  context: import("@playwright/test").BrowserContext,
+): Promise<void> {
+  await context.addCookies([
+    {
+      ...authCookieDefaults,
+      name: "better-auth.account_data",
+      value: await forgeAccountDataCookie(-60),
+    },
   ]);
 }

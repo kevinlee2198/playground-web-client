@@ -158,6 +158,17 @@ export async function signOut(auth: AuthModule["auth"], jar: CookieJar, appUrl =
   return response;
 }
 
+export function getKeycloakTokens({ auth, withinKeycloakTimeout }: AuthModule, headers: Headers) {
+  return withinKeycloakTimeout(
+    auth.api.getAccessToken({
+      headers,
+      body: { useAccountCookie: true },
+      // genericOAuth retries a discovery that failed at start-up only for requests that name the provider.
+      query: { provider: "keycloak" },
+    }),
+  );
+}
+
 export function readSessionOverHttp(auth: AuthModule["auth"], headers: Headers) {
   return auth.handler(new Request(`${APP_URL}/api/auth/get-session`, { headers }));
 }

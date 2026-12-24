@@ -823,6 +823,28 @@ test.describe("Chat Page", () => {
     await expectReaderAtTheEnd(viewport);
   });
 
+  test("on a phone the message about a failed send leaves the text field and Send free", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    serveRoomWithOlderHistory(next, { sendChatMessage: chatRoomsError() });
+    await authenticatedPage.setViewportSize({ width: 375, height: 667 });
+    await openRoomWithOlderHistory(authenticatedPage);
+    const field = authenticatedPage.getByPlaceholder("Type a message…");
+    const send = authenticatedPage.getByRole("button", { name: "Send" });
+    await field.fill("Not sent");
+    await send.click();
+
+    const toast = authenticatedPage.locator("[data-slot=toast]");
+    await expect(toast).toBeInViewport({ ratio: 1 });
+    await expect(field).toHaveValue("Not sent");
+    await expect(async () => {
+      const { y, height } = (await toast.boundingBox())!;
+      const tops = [(await field.boundingBox())!.y, (await send.boundingBox())!.y];
+      expect(Math.min(...tops)).toBeGreaterThanOrEqual(y + height);
+    }).toPass({ timeout: 4000 });
+  });
+
   test("sending a photo from far up brings the reader to it", async ({
     authenticatedPage,
     next,

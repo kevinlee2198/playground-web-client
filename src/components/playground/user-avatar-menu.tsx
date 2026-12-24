@@ -1,6 +1,5 @@
 "use client";
 
-import { getKeycloakLogoutUrl } from "@/components/auth/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -11,9 +10,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LogOut, Settings, User } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { RefObject } from "react";
 import { Link } from "@/i18n/navigation";
 
 interface UserAvatarMenuProps {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onSignOut: () => void;
   user: {
     username?: string;
     name?: string | null;
@@ -22,7 +24,7 @@ interface UserAvatarMenuProps {
   };
 }
 
-export function UserAvatarMenu({ user }: UserAvatarMenuProps) {
+export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuProps) {
   const t = useTranslations();
 
   const getInitials = (): string => {
@@ -39,16 +41,12 @@ export function UserAvatarMenu({ user }: UserAvatarMenuProps) {
     return "U";
   };
 
-  const handleSignOut = async () => {
-    const logoutUrl = await getKeycloakLogoutUrl();
-    window.location.href = logoutUrl;
-  };
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <button
+            ref={buttonRef}
             aria-label={t("auth.accountMenu")}
             className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
@@ -82,7 +80,7 @@ export function UserAvatarMenu({ user }: UserAvatarMenuProps) {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onClick={handleSignOut}
+          onClick={onSignOut}
           className="flex items-center text-destructive focus:text-destructive"
         >
           <LogOut className="mr-2 h-4 w-4" />

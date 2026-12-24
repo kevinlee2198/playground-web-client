@@ -3,14 +3,17 @@ import { BailoutToCSRError } from "next/dist/shared/lib/lazy-dynamic/bailout-to-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runWithFetchCache } from "../../helpers/next-request";
 
-const { readToken, fetchMock, keep } = vi.hoisted(() => ({
+const { readToken, currentCookieHeaders, rememberSessionEnd, fetchMock, keep } = vi.hoisted(() => ({
   readToken: vi.fn(),
+  currentCookieHeaders: vi.fn(),
+  rememberSessionEnd: vi.fn(),
   fetchMock: vi.fn(),
   keep: vi.fn(),
 }));
 
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
-vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
+vi.mock("@/lib/auth", () => ({ rememberSessionEnd }));
+vi.mock("@/lib/graphql/access-token", () => ({ readToken, currentCookieHeaders }));
 
 import { exchange } from "@/lib/graphql/exchange";
 
@@ -85,6 +88,8 @@ afterEach(() => {
   fetchMock.mockReset();
   readToken.mockReset();
   keep.mockReset();
+  currentCookieHeaders.mockReset();
+  rememberSessionEnd.mockReset();
 });
 
 describe("what came back", () => {
@@ -172,6 +177,7 @@ describe("who is asking", () => {
 
     expect(await exchange(body, { auth })).toEqual(expected);
     expect(sentWith()).toEqual(sent);
+    expect(rememberSessionEnd).not.toHaveBeenCalled();
   });
 
   it("none reads no session", async () => {
@@ -194,7 +200,9 @@ describe("who is asking", () => {
     ["{ owner }", { owner: "alice" }],
     ["{ owner: null }", { owner: null }],
   ] as const)("%s", (_name, auth) => {
-    it("a refused session is signed out and says which session it was", async () => {
+    it("a refused session is signed out, says which session it was, and is remembered as ended", async () => {
+      const cookies = new Headers({ cookie: "of-this-request" });
+      currentCookieHeaders.mockResolvedValue(cookies);
       readToken.mockResolvedValue(REFUSED);
 
       expect(await exchange(READ, { auth })).toEqual({
@@ -202,6 +210,7 @@ describe("who is asking", () => {
         session: "alice-session",
       });
       expect(fetchMock).not.toHaveBeenCalled();
+      expect(rememberSessionEnd.mock.calls).toEqual([[cookies]]);
     });
 
     it.each([

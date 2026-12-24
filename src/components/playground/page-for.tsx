@@ -1,4 +1,5 @@
 import "server-only";
+import { PagePerson } from "@/components/auth/page-person";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
 import type { Viewer } from "@/lib/graphql/access-token";
@@ -16,7 +17,13 @@ export async function pageFor(
     if (needs === "anyone") return render(viewer);
     return viewer ? render(viewer) : <SignInState />;
   });
-  return asked.kind === "asked" ? asked.value : <PageNotLoaded />;
+  if (asked.kind === "unreadable") return <PageNotLoaded />;
+  const subject = asked.viewer?.subject ?? null;
+  return (
+    <PagePerson key={subject ?? "nobody"} subject={subject}>
+      {asked.value}
+    </PagePerson>
+  );
 }
 
 export async function loadingForPerson(skeleton: ReactElement): Promise<ReactElement> {

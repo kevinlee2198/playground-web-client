@@ -1,3 +1,4 @@
+import { accountMenu, signInInTheBar } from "../fixtures/app-bar";
 import { settingsNav } from "../fixtures/settings-nav";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -80,7 +81,8 @@ test.describe("Settings Pages", () => {
 
     await expect(authenticatedPage).toHaveURL(/\/en\/settings\/privacy$/);
     await expectSignInState(authenticatedPage, "/en/settings/privacy");
-    await expect(authenticatedPage.getByRole("button", { name: "Account menu" })).toBeVisible();
+    await expect(signInInTheBar(authenticatedPage)).toBeVisible();
+    await expect(accountMenu(authenticatedPage)).toHaveCount(0);
     await expect(settingsNav(authenticatedPage)).toBeHidden();
     await expect(
       authenticatedPage.getByRole("heading", { name: "Sign in to see this." }),

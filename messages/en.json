@@ -67,6 +67,9 @@
   "auth": {
     "signIn": "Sign In",
     "signOut": "Sign Out",
+    "signOutFailed": "Sign-out didn't finish.",
+    "signingOut": "Signing you out…",
+    "pageOutOfDate": "This page is out of date.",
     "accountMenu": "Account menu"
   },
   "sports": {

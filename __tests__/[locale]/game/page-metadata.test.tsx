@@ -7,7 +7,10 @@ const { authRequest, readToken } = vi.hoisted(() => ({ authRequest: vi.fn(), rea
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
-vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
+vi.mock("@/lib/auth-client", () => ({
+  signInWithKeycloak: vi.fn(),
+  useSession: () => ({ data: null, isPending: true }),
+}));
 vi.mock("@/i18n/navigation", () => ({ useRouter: vi.fn() }));
 vi.mock("@/components/game/live/game-detail-client", () => ({ GameDetailClient: () => null }));
 vi.mock("@/components/game/game-detail-hero", () => ({ GameDetailHero: () => null }));

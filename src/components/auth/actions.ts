@@ -1,11 +1,8 @@
 "use server";
 
-import { auth, getKeycloakTokens, keycloakIssuer } from "@/lib/auth";
-import { env } from "@/lib/env";
-import { readToken, SignedOutError } from "@/lib/graphql/access-token";
-import { parseClassification } from "@/lib/graphql/error-classification";
-import { authQuery, type GraphQLResponse } from "@/lib/graphql-request";
-import { headers } from "next/headers";
+import { readToken } from "@/lib/graphql/access-token";
+import { exchange } from "@/lib/graphql/exchange";
+import { jsonToGraphQLQuery } from "json-to-graphql-query";
 
 interface CurrentUserInfo {
   id: string;
@@ -20,32 +17,6 @@ export type FetchUserResult =
   | { status: "authenticated"; user: CurrentUserInfo }
   | { status: "unauthenticated" }
   | { status: "error" };
-
-export async function getKeycloakLogoutUrl(): Promise<string> {
-  const clientId = env.KEYCLOAK_CLIENT_ID;
-  const redirectUri = env.BETTER_AUTH_URL;
-  const reqHeaders = await headers();
-
-  // Retrieve the id_token before signing out so Keycloak can skip the
-  // "Do you want to log out?" confirmation screen.
-  let idToken: string | undefined;
-  try {
-    const tokens = await getKeycloakTokens(reqHeaders);
-    idToken = tokens?.idToken;
-  } catch {
-  }
-
-  await auth.api.signOut({ headers: reqHeaders });
-
-  const logoutUrl = new URL(`${keycloakIssuer}/protocol/openid-connect/logout`);
-  logoutUrl.searchParams.set("client_id", clientId);
-  logoutUrl.searchParams.set("post_logout_redirect_uri", redirectUri);
-  if (idToken) {
-    logoutUrl.searchParams.set("id_token_hint", idToken);
-  }
-
-  return logoutUrl.toString();
-}
 
 export interface TokenInfo {
   token: string;
@@ -66,36 +37,25 @@ export async function getAccessToken(): Promise<TokenInfo | null> {
   }
 }
 
-function refusesAnonymousCaller({ errors }: GraphQLResponse): boolean {
-  return (
-    errors?.some(
-      ({ path, extensions }) =>
-        path?.length === 1 &&
-        path[0] === "me" &&
-        ["UNAUTHORIZED", "FORBIDDEN"].includes(parseClassification(extensions?.classification)),
-    ) ?? false
-  );
-}
+const CURRENT_USER = jsonToGraphQLQuery({
+  query: {
+    me: {
+      id: true,
+      username: true,
+      firstName: true,
+      lastName: true,
+      displayName: true,
+      email: true,
+    },
+  },
+});
 
 export async function fetchCurrentUser(): Promise<FetchUserResult> {
-  try {
-    const response = await authQuery({
-      me: {
-        id: true,
-        username: true,
-        firstName: true,
-        lastName: true,
-        displayName: true,
-        email: true,
-      },
-    });
-
-    if (response.data?.me) {
-      return { status: "authenticated", user: response.data.me };
-    }
-
-    return { status: refusesAnonymousCaller(response) ? "unauthenticated" : "error" };
-  } catch (error) {
-    return { status: error instanceof SignedOutError ? "unauthenticated" : "error" };
-  }
+  const answer = await exchange<{ me: CurrentUserInfo | null }>(
+    { query: CURRENT_USER },
+    { auth: "required" },
+  );
+  if (answer.kind === "signedOut") return { status: "unauthenticated" };
+  const user = answer.kind === "answer" ? answer.data?.me : null;
+  return user ? { status: "authenticated", user } : { status: "error" };
 }

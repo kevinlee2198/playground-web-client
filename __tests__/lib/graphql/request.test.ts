@@ -7,8 +7,10 @@ const { mockReadToken, mockFetch, keep } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
+vi.mock("@/lib/auth", () => ({ rememberSessionEnd: async () => {} }));
 vi.mock("@/lib/graphql/access-token", () => ({
   readToken: mockReadToken,
+  currentCookieHeaders: async () => new Headers(),
   SignedOutError: class extends Error {
     constructor(readonly session: string | null) {
       super("The session has ended");

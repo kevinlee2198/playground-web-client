@@ -3,6 +3,7 @@
 import { DiscardChangesDialog } from "@/components/game/discard-changes-dialog";
 import { useRouter } from "@/i18n/navigation";
 import { registerNavigationGuard } from "@/lib/navigation-guard";
+import { isLeaving } from "@/lib/who-is-here";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
@@ -191,7 +192,7 @@ export function useUnsavedChangesGuard({ dirty, formRef }: UnsavedChangesGuardOp
       ask({ kind: "link", path });
     }
     function onBeforeUnload(event: BeforeUnloadEvent) {
-      if (releasedRef.current) return;
+      if (releasedRef.current || isLeaving()) return;
       event.preventDefault();
     }
     document.addEventListener("click", onClick, true);

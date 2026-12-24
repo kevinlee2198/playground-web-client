@@ -173,11 +173,8 @@ async function hasEnded(ctx: GenericEndpointContext, session: string) {
   return endedSessions.has(session) || (await endsInCookie(ctx)).includes(session);
 }
 
-function logNotNoted(error: unknown) {
-  console.error(
-    "[auth] Ended session not noted:",
-    error instanceof Error ? error.name : "unknown error",
-  );
+function logFailure(what: string, error: unknown) {
+  console.error(`[auth] ${what}:`, error instanceof Error ? error.name : "unknown error");
 }
 
 async function rememberSessionOf(ctx: GenericEndpointContext) {
@@ -185,7 +182,7 @@ async function rememberSessionOf(ctx: GenericEndpointContext) {
     const session = await sessionInCookies(ctx);
     if (session) rememberEnded(session);
   } catch (error) {
-    logNotNoted(error);
+    logFailure("Ended session not noted", error);
   }
 }
 
@@ -199,7 +196,7 @@ async function endSession(ctx: GenericEndpointContext) {
     const { name, attributes } = endedSessionsCookie(ctx);
     await ctx.setSignedCookie(name, newest.join(), ctx.context.secret, attributes);
   } catch (error) {
-    logNotNoted(error);
+    logFailure("Ended session not noted", error);
   }
 }
 
@@ -235,8 +232,41 @@ function accountOf<T extends { userId: string }>(
   return account?.userId === session.user.id ? account : null;
 }
 
+type Account = NonNullable<Awaited<ReturnType<typeof getAccountCookie>>>;
+
+interface SignedOutPerson {
+  subject: string;
+  idToken: string | null;
+}
+
+async function idTokenHint({ context }: GenericEndpointContext, account: Account) {
+  const refreshToken = await decryptOAuthToken(account.refreshToken ?? "", context);
+  return newestRenewal(refreshToken)?.idToken ?? account.idToken ?? null;
+}
+
+async function whoSignsOut(ctx: GenericEndpointContext): Promise<SignedOutPerson | null> {
+  try {
+    const session = await readSession(ctx);
+    const account = session && accountOf(session, await getAccountCookie(ctx));
+    return account && { subject: account.accountId, idToken: await idTokenHint(ctx, account) };
+  } catch (error) {
+    logFailure("Signed-out person not read", error);
+    return null;
+  }
+}
+
+function keycloakLogoutUrl(idToken: string | null | undefined) {
+  const url = new URL(`${keycloakIssuer}/protocol/openid-connect/logout`);
+  url.searchParams.set("client_id", env.KEYCLOAK_CLIENT_ID);
+  url.searchParams.set("post_logout_redirect_uri", env.BETTER_AUTH_URL);
+  if (idToken) url.searchParams.set("id_token_hint", idToken);
+  return url.href;
+}
+
 function keycloakSession() {
   const refusals = new WeakSet<object>();
+  const signOuts = new WeakMap<object, SignedOutPerson | null>();
+  const isSignOut = ({ path }: { path?: string }) => path === "/sign-out";
   const isSignIn = ({ path }: { path?: string }) => path === "/callback/:id";
   const isRenewal = ({ path }: { path?: string }) => path === "/refresh-token";
   const usesTokens = ({ path }: { path?: string }) =>
@@ -306,8 +336,11 @@ function keycloakSession() {
     hooks: {
       before: [
         {
-          matcher: ({ path }) => path === "/sign-out",
-          handler: createAuthMiddleware(endSession),
+          matcher: isSignOut,
+          handler: createAuthMiddleware(async (ctx) => {
+            signOuts.set(ctx.context, await whoSignsOut(ctx));
+            await endSession(ctx);
+          }),
         },
         {
           matcher: usesTokens,
@@ -337,6 +370,18 @@ function keycloakSession() {
       ],
       after: [
         {
+          matcher: isSignOut,
+          handler: createAuthMiddleware(async ({ context }) => {
+            const person = signOuts.get(context);
+            return {
+              success: true,
+              url: keycloakLogoutUrl(person?.idToken),
+              redirect: true,
+              subject: person?.subject ?? null,
+            };
+          }),
+        },
+        {
           matcher: isSignIn,
           handler: createAuthMiddleware(async (ctx) => {
             if (ctx.context.newSession) await endSession(ctx);
@@ -348,9 +393,13 @@ function keycloakSession() {
             const { returned, session, responseHeaders } = ctx.context;
             const isOver =
               returned === null || (session && (await hasEnded(ctx, keyOf(session))));
-            if (!isOver) return;
-            responseHeaders?.delete("set-cookie");
-            return null;
+            if (isOver) {
+              responseHeaders?.delete("set-cookie");
+              return null;
+            }
+            if (!session) return;
+            const account = accountOf(session, await getAccountCookie(ctx));
+            return { ...session, subject: account?.accountId ?? null };
           }),
         },
         {
@@ -478,17 +527,6 @@ export async function withinKeycloakTimeout<T>(work: Promise<T>) {
   } finally {
     clearTimeout(timer);
   }
-}
-
-export function getKeycloakTokens(headers: Headers) {
-  return withinKeycloakTimeout(
-    auth.api.getAccessToken({
-      headers,
-      body: { useAccountCookie: true },
-      // genericOAuth retries a discovery that failed at start-up only for requests that name the provider.
-      query: { provider: "keycloak" },
-    }),
-  );
 }
 
 export async function renewKeycloakTokens(

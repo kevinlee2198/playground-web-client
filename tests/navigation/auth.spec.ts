@@ -1,37 +1,21 @@
-import type { Locator, Page } from "@playwright/test";
-import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
-import { KEYCLOAK_STUB_PORT } from "../fixtures/keycloak-stub";
+import { randomUUID } from "node:crypto";
+import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
+import {
+  authCookieDefaults,
+  forgeSessionDataCookie,
+  letKeycloakRefuseTheSession,
+  setAuthCookies,
+} from "../fixtures/auth.fixture";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerDiscover, answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { settingsNav } from "../fixtures/settings-nav";
+import { letKeycloakAnswer, recordDocuments, signIn, signOut } from "../fixtures/sign-in";
 import { expectSignInState } from "../fixtures/sign-in-state";
 import { mockMeFailureResponse, mockMeResponse } from "../fixtures/mock-data/me";
 
-const avatarMenu = '[data-slot="dropdown-menu-trigger"]';
-
-async function signIn(page: Page, within: Page | Locator = page) {
-  const callback = page.waitForRequest(
-    (request) => new URL(request.url()).pathname === "/api/auth/callback/keycloak",
-  );
-  await within.getByRole("button", { name: /sign in/i }).click();
-  await callback;
-  await expect(page.locator(avatarMenu)).toBeVisible({ timeout: 10_000 });
-}
-
-async function signOut(page: Page) {
-  await page.locator(avatarMenu).click();
-  await page.getByRole("menuitem", { name: "Sign Out" }).click();
-  await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible({ timeout: 10_000 });
-}
-
 test.describe("Signing in and out with Keycloak", () => {
-  test.beforeEach(({ next }) => {
-    // Not "continue": Next's test proxy then re-sends a POST body it has already read.
-    next.onFetch((request) =>
-      request.url.startsWith(`http://localhost:${KEYCLOAK_STUB_PORT}/`) ? fetch(request) : undefined,
-    );
-  });
+  test.beforeEach(({ next }) => letKeycloakAnswer(next));
 
   test("[CRITICAL] signing in comes back through /api/auth/callback/keycloak to the same page", async ({
     unauthenticatedPage,
@@ -70,6 +54,25 @@ test.describe("Signing in and out with Keycloak", () => {
     await expect(
       unauthenticatedPage.getByRole("heading", { name: "Games", exact: true }),
     ).toBeVisible();
+  });
+
+  test("signed in in another tab: a visitor's page becomes the person's", async ({
+    unauthenticatedPage,
+    context,
+  }) => {
+    await unauthenticatedPage.goto("/en/settings/display");
+    await expectSignInState(unauthenticatedPage, "/en/settings/display");
+    const otherTab = await context.newPage();
+    await otherTab.goto("/en/settings/display");
+    await signIn(otherTab, otherTab.locator("#main-content"));
+    await expectSignInState(unauthenticatedPage, "/en/settings/display");
+
+    await unauthenticatedPage.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+
+    await expect(unauthenticatedPage.getByRole("heading", { name: "Display" })).toBeVisible();
+    await expect(accountMenu(unauthenticatedPage)).toBeVisible({ timeout: 10_000 });
   });
 
   test("the settings' navigation comes with signing in and goes with Sign Out", async ({
@@ -132,14 +135,58 @@ test.describe("Signing in and out with Keycloak", () => {
     await unauthenticatedPage.goto("/en");
     await signIn(unauthenticatedPage);
 
-    await unauthenticatedPage.locator(avatarMenu).click();
+    await accountMenu(unauthenticatedPage).click();
     await expect(unauthenticatedPage.getByRole("menuitem", { name: "Settings" })).toBeVisible();
     await expect(unauthenticatedPage.getByRole("menuitem", { name: "View Profile" })).toHaveCount(0);
-    await unauthenticatedPage.getByRole("menuitem", { name: "Sign Out" }).click();
+    await unauthenticatedPage.keyboard.press("Escape");
+    await expect(unauthenticatedPage.getByRole("menu")).toHaveCount(0);
 
-    await expect(unauthenticatedPage.getByRole("button", { name: /sign in/i })).toBeVisible({
-      timeout: 10_000,
-    });
+    await signOut(unauthenticatedPage);
+  });
+});
+
+test.describe("Keycloak refuses the session, and the person follows a link", () => {
+  test.beforeEach(async ({ unauthenticatedPage, context, next }) => {
+    letKeycloakAnswer(next);
+    await setAuthCookies(context, randomUUID());
+    await unauthenticatedPage.goto("/en/settings/display");
+    await expect(accountMenu(unauthenticatedPage)).toBeVisible({ timeout: 10_000 });
+    await unauthenticatedPage.waitForLoadState("networkidle");
+    await letKeycloakRefuseTheSession(context);
+  });
+
+  test("a refused session met by a link ends in one full load: sign-in state, and Sign In in the bar", async ({
+    unauthenticatedPage,
+  }) => {
+    const documents = recordDocuments(unauthenticatedPage);
+
+    const link = settingsNav(unauthenticatedPage).getByRole("link", { name: "Privacy" });
+    await link.focus();
+    await link.press("Enter");
+
+    await expect(signInInTheBar(unauthenticatedPage)).toBeVisible({ timeout: 10_000 });
+    await expectSignInState(unauthenticatedPage, "/en/settings/privacy");
+    await expect(accountMenu(unauthenticatedPage)).toHaveCount(0);
+    await unauthenticatedPage.waitForLoadState("networkidle");
+    expect(documents).toEqual(["/en/settings/privacy"]);
+  });
+
+  test("after a refusal nothing on the page looks signed in", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    answerPublicHome(next);
+
+    const link = appBar(unauthenticatedPage).getByRole("link", { name: "Playground" });
+    await link.focus();
+    await link.press("Enter");
+
+    await expect(signInInTheBar(unauthenticatedPage)).toBeVisible({ timeout: 10_000 });
+    await expect(accountMenu(unauthenticatedPage)).toHaveCount(0);
+    await expect(unauthenticatedPage.locator('nav a[href="/en/game"]')).toHaveCount(0);
+    await expect(
+      unauthenticatedPage.getByRole("navigation", { name: "Main navigation" }),
+    ).toHaveCount(0);
   });
 });
 
@@ -198,6 +245,6 @@ test("[CRITICAL] a backend failure while loading the current user keeps the pers
   backendFails = false;
   await authenticatedPage.reload();
 
-  await expect(authenticatedPage.locator(avatarMenu)).toBeVisible({ timeout: 10_000 });
+  await expect(accountMenu(authenticatedPage)).toBeVisible({ timeout: 10_000 });
   await expect(heading).toBeVisible();
 });

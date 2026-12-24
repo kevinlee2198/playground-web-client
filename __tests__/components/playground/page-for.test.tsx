@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { RENDER_STOPS } from "../../helpers/render-stops";
@@ -14,11 +14,17 @@ import {
 const { readToken } = vi.hoisted(() => ({ readToken: vi.fn() }));
 
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
-vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
+vi.mock("@/lib/auth-client", () => ({
+  signInWithKeycloak: vi.fn(),
+  useSession: () => ({ data: null, isPending: true }),
+}));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next-intl/server", () => import("../../helpers/server-translations"));
 
+import { PagePerson, usePageSubject } from "@/components/auth/page-person";
 import { pageFor } from "@/components/playground/page-for";
+
+const SubjectOfThePage = () => <output>{usePageSubject() ?? "nobody"}</output>;
 
 const page = vi.fn(async (_viewer: unknown) => <p>the page</p>);
 
@@ -46,6 +52,41 @@ describe("pageFor", () => {
 
     expect(screen.getByText("the page")).toBeInTheDocument();
     expect(page.mock.calls).toStrictEqual([[viewer]]);
+  });
+
+  it.each([
+    ["the person", SIGNED_IN, VIEWER.subject],
+    ["the person without a token just now", WITHOUT_TOKEN, VIEWER.subject],
+    ["nobody", NOBODY, "nobody"],
+  ])("says that the page belongs to %s", async (_whose, result, subject) => {
+    readToken.mockResolvedValue(result);
+
+    const answer = await pageFor("anyone", async () => <SubjectOfThePage />);
+    renderWithMessages(<>{answer}</>);
+
+    expect(screen.getByRole("status")).toHaveTextContent(subject);
+  });
+
+  it("is keyed by the person, not by the session", async () => {
+    const keyOf = async (viewer: Partial<typeof VIEWER>) => {
+      readToken.mockResolvedValue({ ...SIGNED_IN, ...viewer });
+      const answer = await pageFor("person", page);
+      return isValidElement(answer) ? answer.key : null;
+    };
+
+    expect(await keyOf({ session: "one" })).toBe(VIEWER.subject);
+    expect(await keyOf({ session: "two" })).toBe(VIEWER.subject);
+    expect(await keyOf({ subject: "somebody else" })).toBe("somebody else");
+  });
+
+  it("wraps the sign-in state too, as nobody's page", async () => {
+    readToken.mockResolvedValue(NOBODY);
+
+    expect(await pageFor("person", page)).toMatchObject({
+      type: PagePerson,
+      key: "nobody",
+      props: { subject: null },
+    });
   });
 
   it("person, without a session, asks to sign in and does not run the page", async () => {

@@ -27,6 +27,7 @@ export function NewGameFab(): ReactNode {
 
   return (
     <div
+      data-slot="new-game"
       className={cn(
         "lg:hidden",
         "fixed right-4 z-50",

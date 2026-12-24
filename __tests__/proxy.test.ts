@@ -12,6 +12,7 @@ import {
   createSignedInJar,
   dropAccountCookie,
   endedSessions,
+  getKeycloakTokens,
   loadAuth,
   MINUTE,
   mixTwoPeople,
@@ -136,8 +137,8 @@ describe("proxy", () => {
     expect(keycloak.refreshes).toBe(refreshesBefore + 1);
     expect(setCookieNames(response)).toContain("better-auth.account_data");
 
-    const rendered = await authModule.getKeycloakTokens(renderHeaders(response));
-    const stored = await authModule.getKeycloakTokens(jar.headers());
+    const rendered = await getKeycloakTokens(authModule, renderHeaders(response));
+    const stored = await getKeycloakTokens(authModule, jar.headers());
     expect(keycloak.refreshes).toBe(refreshesBefore + 1);
     expect(rendered.accessToken).toBe(`stub-access-${keycloak.issued}`);
     expect(stored.accessToken).toBe(`stub-access-${keycloak.issued}`);
@@ -159,7 +160,7 @@ describe("proxy", () => {
     expect(jar.names()).toContain("better-auth.account_data");
     expect(jar.names().filter((name) => chunks.includes(name))).toEqual([]);
     expect(renderCookieNames(response).filter((name) => chunks.includes(name))).toEqual([]);
-    const rendered = await authModule.getKeycloakTokens(renderHeaders(response));
+    const rendered = await getKeycloakTokens(authModule, renderHeaders(response));
     expect(rendered.accessToken).toBe(`stub-access-${keycloak.issued}`);
   });
 
@@ -208,13 +209,13 @@ describe("proxy", () => {
       expect(response.headers.get("x-middleware-next")).toBe("1");
       expect(setCookieNames(response)).toContain("better-auth.session_data");
       expect(deletedCookieNames(response)).toEqual([]);
-      await expect(authModule.getKeycloakTokens(renderHeaders(response))).rejects.toMatchObject({
+      await expect(getKeycloakTokens(authModule, renderHeaders(response))).rejects.toMatchObject({
         body: { code: "FAILED_TO_GET_ACCESS_TOKEN" },
       });
 
       keycloak.failRefresh = null;
       await followLink(jar, "/en/games");
-      const tokens = await authModule.getKeycloakTokens(jar.headers());
+      const tokens = await getKeycloakTokens(authModule, jar.headers());
       expect(tokens.accessToken).toBe(`stub-access-${keycloak.issued}`);
     },
   );

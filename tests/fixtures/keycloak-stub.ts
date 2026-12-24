@@ -18,7 +18,7 @@ export async function startKeycloakStub(port = 0) {
   const jwk = { ...(await exportJWK(publicKey)), kid: "stub", alg: "RS256", use: "sig" };
   const realmPath = `/realms/${KEYCLOAK_STUB_REALM}`;
   let issuer = "";
-  const codes = new Map<string, { challenge: string; redirectUri: string; nonce: string }>();
+  const codes = new Map<string, { challenge: string; redirectUri: string; nonce: string; person: string | null }>();
   const refreshTokens = new Set<string>();
 
   const stub = {
@@ -42,9 +42,11 @@ export async function startKeycloakStub(port = 0) {
       }),
   };
 
-  async function issueTokens(nonce: string | undefined) {
+  async function issueTokens(nonce: string | undefined, person: string | null = null) {
     const issue = ++stub.issued;
-    const { sub, ...claims } = stub.profile;
+    const { sub, ...claims } = person
+      ? { sub: person, name: person, email: `${person}@example.com` }
+      : stub.profile;
     stub.lastIdToken = await new SignJWT({
       ...claims,
       email_verified: true,
@@ -108,6 +110,7 @@ export async function startKeycloakStub(port = 0) {
           challenge: query.get("code_challenge") ?? "",
           redirectUri: query.get("redirect_uri") ?? "",
           nonce: query.get("nonce") ?? "",
+          person: query.get("person"),
         });
         const callback = new URL(query.get("redirect_uri") ?? "");
         callback.searchParams.set("code", code);
@@ -135,9 +138,13 @@ export async function startKeycloakStub(port = 0) {
         if (!grant || grant.challenge !== challenge || grant.redirectUri !== params.get("redirect_uri")) {
           return json(400, { error: "invalid_grant" });
         }
-        return json(200, await issueTokens(grant.nonce || undefined));
+        return json(200, await issueTokens(grant.nonce || undefined, grant.person));
       }
       case `${realmPath}/protocol/openid-connect/logout`:
+        if (url.searchParams.has("stay")) {
+          res.writeHead(204);
+          return res.end();
+        }
         return redirect(url.searchParams.get("post_logout_redirect_uri") ?? "/");
       default:
         return json(404, { error: "not_found" });

@@ -5,6 +5,7 @@ import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import messages from "../../messages/en.json";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { confirmNavigation } from "@/lib/navigation-guard";
+import { setLeaving } from "@/lib/who-is-here";
 
 const push = vi.hoisted(() => vi.fn());
 
@@ -231,6 +232,17 @@ afterEach(() => {
 });
 
 describe("links, chrome and reload", () => {
+  it("asks no question while the tab is leaving, and asks again when it stayed", () => {
+    renderHarness(true);
+    expect(isArmed()).toBe(true);
+
+    setLeaving(true);
+    expect(isArmed()).toBe(false);
+
+    setLeaving(false);
+    expect(isArmed()).toBe(true);
+  });
+
   it("does not arm while clean: beforeunload passes, links pass, confirmNavigation calls go at once", () => {
     renderHarness(false);
 

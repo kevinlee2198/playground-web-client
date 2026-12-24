@@ -9,6 +9,9 @@ const { authRequest, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest }));
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
+vi.mock("@/lib/auth-client", () => ({
+  useSession: () => ({ data: null, isPending: true }),
+}));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));

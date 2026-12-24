@@ -21,6 +21,7 @@ import {
   loadAuth,
   MINUTE,
   mixTwoPeople,
+  readSessionOverHttp,
   REFRESH_OUTAGES,
   resetKeycloak,
   runPastKeycloakTimeout,
@@ -719,19 +720,33 @@ describe("where the new tokens go", () => {
 describe("authRequest", () => {
   const settle = (work: Promise<unknown>) => work.catch((error: unknown) => error);
 
+  it("a refused session reads as nobody at /get-session afterwards, and no cookie is written", async () => {
+    const jar = await signedInWithExpiredToken();
+    keycloak.refuseRefresh = true;
+    const whoIsHere = async () =>
+      (await readSessionOverHttp(authModule.auth, jar.headers())).json();
+    expect((await whoIsHere())?.subject === KEYCLOAK_STUB_PROFILE.sub).toBe(true);
+
+    const { responseHeaders } = await runServerAction(jar, () => send().catch(() => null));
+
+    expect(responseHeaders.has("set-cookie")).toBe(false);
+    expect((await whoIsHere()) === null).toBe(true);
+  });
+
   it("sends a visitor's request without a token", async () => {
     await runServerAction(createCookieJar(), send);
     expect(received).toEqual([null]);
   });
 
   it("sends nothing when the session is refused or the token cannot be fetched", async () => {
-    const jar = await signedInWithExpiredToken();
     keycloak.refuseRefresh = true;
-    const { result: refused } = await runServerAction(jar, () => settle(send()));
+    const refusedJar = await signedInWithExpiredToken();
+    const { result: refused } = await runServerAction(refusedJar, () => settle(send()));
     expect(refused).toBeInstanceOf(tokens.SignedOutError);
 
     keycloak.refuseRefresh = false;
     keycloak.failRefresh = REFRESH_OUTAGES[0][1];
+    const jar = await signedInWithExpiredToken();
     const { result: unavailable } = await runServerAction(jar, () => settle(send()));
     expect(unavailable).toEqual(new Error(UNAVAILABLE));
     expect(received).toEqual([]);
@@ -959,11 +974,6 @@ describe("signing out while an action is still running", () => {
     return new Headers({ cookie: response.headers.get("x-middleware-request-cookie") ?? "" });
   }
 
-  async function pressSignOut(jar: CookieJar) {
-    const { getKeycloakLogoutUrl } = await import("@/components/auth/actions");
-    await runServerAction(jar, getKeycloakLogoutUrl);
-  }
-
   async function signOutThroughRoute(jar: CookieJar) {
     const { POST } = await import("@/app/api/auth/[...all]/route");
     const response = await POST(
@@ -983,7 +993,6 @@ describe("signing out while an action is still running", () => {
 
   const SESSION_LEFT_BY_PROXY = ["better-auth.session_data", "better-auth.session_token"];
   const WAYS: [string, (jar: CookieJar) => Promise<unknown>, string[]][] = [
-    ["the Sign Out button", pressSignOut, [ENDED_SESSIONS]],
     ["the browser's own call", (jar) => signOut(authModule.auth, jar), [ENDED_SESSIONS]],
     ["the auth route", signOutThroughRoute, [ENDED_SESSIONS]],
     ["the proxy, which ends a refused session", loseSessionInProxy, SESSION_LEFT_BY_PROXY],

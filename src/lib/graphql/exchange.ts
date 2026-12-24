@@ -1,7 +1,8 @@
 import { unstable_rethrow } from "next/navigation";
+import { rememberSessionEnd } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
-import { readToken } from "./access-token";
+import { currentCookieHeaders, readToken } from "./access-token";
 import { parseClassification } from "./error-classification";
 import { isMutation } from "./typed-document";
 
@@ -60,6 +61,7 @@ async function permissionFor(auth: Auth, query: string): Promise<Permission> {
     case "noSession":
       return needsSession ? { kind: "signedOut", session: null } : { kind: "send" };
     case "refused":
+      await rememberSessionEnd(await currentCookieHeaders());
       return { kind: "signedOut", session: result.session };
     case "unavailable":
       return { kind: "unavailable" };

@@ -141,7 +141,7 @@ export function MessageInput({
   }, [isSending, attachmentPreviewUrl]);
 
   return (
-    <div className="border-t bg-background p-4">
+    <div data-slot="message-input" className="border-t bg-background p-4">
       {replyTo && (
         <div className="mb-2">
           <ReplyPreview

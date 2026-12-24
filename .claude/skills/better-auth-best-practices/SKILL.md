@@ -20,12 +20,12 @@ Use the `mcp__better-auth__search_docs` and `mcp__better-auth__get_doc` tools (r
 - A `hooks.before` refuses `/sign-in/social` with a posted `idToken` (404 `ID_TOKEN_NOT_SUPPORTED`): `genericOAuth` gives Keycloak that sign-in, which skips PKCE, state and nonce, and has no option to turn it off
 - `disabledPaths` answers 404 for routes the browser never needs: `/refresh-token`, `/account-info`, `/list-accounts`, `/list-sessions` hand out tokens or account data; `/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions` have no stored sessions to act on; `/update-user`, `/update-session`, `/link-social`, `/unlink-account` would change the identity Keycloak gave; `/sign-in/email`, `/sign-up/email`, `/send-verification-email`, `/verify-email`, `/verify-password`, `/change-email`, `/change-password`, `/request-password-reset`, `/reset-password`, `/delete-user`, `/delete-user/callback` belong to e-mail and password accounts, which this app does not have, and could write or delete session cookies. `/reset-password/:token` cannot be closed this way (the whole path is compared); it only redirects back with an error and sends no cookie. The proxy needs `/get-session` and `/get-access-token` through the handler, so those stay. A disabled path is closed only over HTTP: server code still calls `auth.api.refreshToken`
 - Rate limiting (on in production only) is off for `/sign-in/social` (it only starts the Keycloak redirect) and for `/get-session` and `/get-access-token`, which the proxy calls on every page request without the visitor's address
-- Discovery runs when the server starts; if Keycloak is down, the provider is retried on requests that name it (`getKeycloakTokens` and the proxy do)
+- Discovery runs when the server starts; if Keycloak is down, the provider is retried on requests that name it (the proxy does)
 - The project's own plugin `keycloakSession()` (in the same file) holds the rules for a session's tokens:
   - **One renewal per refresh token.** Requests that carry the same refresh token share one call to Keycloak, and its result is kept in process memory for 61 minutes, so a later request with the old cookie gets the same tokens instead of spending the refresh token again
   - **A refused refresh has its own code.** When Keycloak answers `invalid_grant`, `/get-access-token` and `/refresh-token` fail with 401 `KEYCLOAK_REFRESH_REFUSED`. `endsSession(error)` and `isSessionEnding(status, code)` say whether a failure means the session is over (that code, a 401, a missing account or refresh token); every other failure is an outage and signs nobody out
-  - **An ended session stays ended.** Each session is known by its key, a hash of the token in its `session_token` cookie. Sign-out, a new sign-in that replaces a session, and the proxy ending a refused session are remembered per process for 61 minutes. The first two also stand in the signed cookie `ended_sessions` (the newest five, 61 minutes), which outlasts a restart. An ended session reads as no session, and nothing stores cookies for it, so a slow request cannot bring it back
-  - **Four server-only endpoints**, reached through the helpers `readStoredSession(headers)`, `storeSession(headers, renewed)`, `rememberSessionEnd(headers)` and `hasSessionEnded(headers)`: read the session and its access token without writing a cookie; write the account cookie with renewed tokens; remember that the proxy ended a refused session, which writes no cookie; say whether the session has ended
+  - **An ended session stays ended.** Each session is known by its key, a hash of the token in its `session_token` cookie. Sign-out, a new sign-in that replaces a session, and a session that the proxy or a GraphQL request finds refused are remembered per process for 61 minutes. The first two also stand in the signed cookie `ended_sessions` (the newest five, 61 minutes), which outlasts a restart. An ended session reads as no session, and nothing stores cookies for it, so a slow request cannot bring it back
+  - **Four server-only endpoints**, reached through the helpers `readStoredSession(headers)`, `storeSession(headers, renewed)`, `rememberSessionEnd(headers)` and `hasSessionEnded(headers)`: read the session and its access token without writing a cookie; write the account cookie with renewed tokens; remember that a session was found refused, which writes no cookie; say whether the session has ended
   - **Only `/sign-out` deletes session cookies.** `/get-session` sends no cookies when it finds nobody: the library would delete them all, with the state of a sign-in in progress
 - `nextCookies()` plugin — must be last in the plugins array
 
@@ -33,7 +33,7 @@ Use the `mcp__better-auth__search_docs` and `mcp__better-auth__get_doc` tools (r
 
 **Client config** (`src/lib/auth-client.ts`):
 - `createAuthClient()` with no plugins
-- Exports: `signIn`, `signUp`, `signOut`, `useSession` (the library's own; it renders the server snapshot during hydration)
+- Exports: `useSession` and `getSession` (the library's own, with the person's `subject`; `useSession` renders the server snapshot during hydration), `$store`, `signOut` (for `src/lib/sign-out.ts` alone) and `signInWithKeycloak`
 - Sign in with `signInWithKeycloak()`, which calls `signIn.social({ provider: "keycloak", callbackURL: window.location.href })`; the callback address is `/api/auth/callback/keycloak`
 
 ## Auth Patterns
@@ -68,8 +68,7 @@ const token = await readToken();
 - A server action or route handler renews a token that is about to run out; a render cannot store cookies, so it uses the token it has, and reports `unavailable` when that had expired at its first question; the first answer stands for the whole render
 - Call the token's `keep()` only after the server has accepted the token. It is the only place where an action stores the session, and it renews a token that ran out meanwhile
 - The GraphQL helpers do all of this themselves; see "Authentication" and "GraphQL" in `CLAUDE.md` before calling `readToken()` directly
-- `getKeycloakTokens(headers)` from `@/lib/auth` is only for the sign-out address (`src/components/auth/actions.ts`). It throws `KEYCLOAK_TIMEOUT` when Keycloak takes over five seconds. Its body must be `{ useAccountCookie: true }`: Better Auth 1.7 rejects `{ providerId }`
-- The Sign Out button's action is the only action that signs anyone out
+- No action signs anyone out. The Sign Out button calls `signOutEverywhere()` (`src/lib/sign-out.ts`)
 
 ## Key Constraints
 
