@@ -106,6 +106,37 @@ Review subagents should use them as part of their review criteria. The `implemen
 - `design.md` - Technical design from design agent
 - `qa-report.md` - Verification report from QA agent
 
+## App-wide rules
+
+These hold on every screen. New and changed code follows them; existing code is being brought in line. A feature that has to break one says so in its design, with the reason.
+
+- **The person's next step.** Add a separate outcome, message, state or setting only where the person's next step differs and the app cannot take that step for them. Otherwise use the general one.
+- **Explicit types.** Simplify by removing cases nobody reads, never by turning types into codes, strings to parse or field/value pairs. The one exception is what a person may do, which has one general shape for every kind of thing.
+
+**After an action** a person meets one of these, and nothing else:
+
+1. It worked. The screen shows the change; add a message only if nothing else on the screen changes.
+2. Something they entered must be fixed: one sentence.
+3. They are not signed in: "Sign in, then try again."
+4. It can't be done, whether not allowed, gone, full or archived: one sentence for all of these, and the app reads the page again by itself.
+5. Something went wrong or no answer came: "Something went wrong. Try again." Do not reload the page.
+6. Too many in a short time: one sentence, without a countdown.
+7. It worked for some people only: name those who were left out.
+
+Tell these apart by type. No screen or action branches on a code or a text, and the server's `message` is never shown. Only `src/lib/graphql` reads an error's classification.
+
+- **Forms.** A failed action keeps everything the person entered. A form sends one save at a time, and only the fields the person changed since it opened. A value may show in its own field while it is being saved; the rest of the screen changes when the server has answered.
+- **Two people at once.** The last save wins, without a version check or a conflict message. "+" and "−" on a counted number send an amount to add, never the new total.
+- **Creating something** sends a `requestId` where the input has one, and keeps it for every retry.
+- **Live events** carry the current state. Replace the whole thing the event is about, and never combine old and new parts. Ignore an event with a lower `revision` than the one shown. In a list, replace the entry with the same id or add it.
+- **Loading** a page or list ends in its content, "nothing here" (`Empty`), "couldn't load" with Retry (`LoadError`, `PageLoadError`), "sign in" (`SignInState`) or not found. Something hidden from the person looks the same as something that does not exist.
+- **Lists.** Never count or filter only the entries loaded so far; ask the server.
+- **Permissions.** Show a button only if the server says the person may use it. Never work that out from a role.
+- **Scores.** A score nobody entered is shown as missing, never as 0–0. A tie is a result.
+- **Nothing without a reader.** Request only fields the app reads, and offer a setting only if it changes something. Remove what your change leaves unread.
+- **Texts and dates.** General texts live under `common` in the messages file; a special one needs a reason. Format dates with next-intl's formatter, and a game's date with `formatGameDate`, which keeps a day without a time the same in every time zone.
+- **Tests.** Test a behaviour once, at the lowest level that can see it. Who may see or do something may be tested again in the browser.
+
 ## Architecture
 
 This is a Next.js 16 application using the App Router with TypeScript strict mode.
@@ -142,7 +173,7 @@ To add an operation:
 3. Send it: `authRequest(SomeDocument, variables, options)` adds the Bearer token when there is a session; without one a read is sent without a token, and a mutation is not sent and throws `SignedOutError`. `request(...)` never reads cookies, and is for reads only. Import documents and types straight from `./x.generated`, enums from `@/graphql/enums.generated`.
 4. Mutations: `mutationResult(response, field, successType)` for a union with one success, `mutationUnion(response, field)` for a `switch` over several outcomes. Spread `ErrorFields` on `Error`, and `AuthorizationErrorFields` on `AuthorizationError` when the union has one; `mutationResult` does not compile without them. Do not return the failure's `error` member to the browser; pick the fields the caller needs.
 5. Reads: if the requested field is null, the read failed. If there is data as well as errors, show the data; `request` has already logged the errors with the operation name.
-6. Subscriptions: `subscribeLive(client, SomeDocument, variables, { next, onState })` (`src/lib/graphql/subscribe-live.ts`). It subscribes again after an error and reports one state, which the page shows with `NotLive` (`src/components/playground/not-live.tsx`). Its waits and limits are in `live-timing.ts`. Read again what the page shows after every new start, because events in between are lost. Any part of an event may be null; keep the state you have rather than assume it is there. Chat and notifications do not use it yet.
+6. Subscriptions: `subscribeLive(client, SomeDocument, variables, { next, onState })` (`src/lib/graphql/subscribe-live.ts`). It subscribes again after an error and reports one state, which the page shows with `NotLive` (`src/components/playground/not-live.tsx`). Its waits and limits are in `live-timing.ts`. Read again what the page shows after every new start, because events in between are lost. Any part of an event may be null. Where the schema gives null a meaning, such as no score yet, show that; otherwise the part failed to load, so keep the one you have. Chat and notifications do not use it yet.
 
 - Error format follows Spring GraphQL convention (`extensions.classification`)
 - **`schema.graphqls`** is a copy of the backend's schema, never edited by hand; its first line names the source commit. `schema:sync` and `schema:check` fetch first and read a git revision, never the backend's working tree. `schema:check` works in a temporary copy of the app, so it never touches your generated files. The backend folder is `BACKEND_PATH` (default `../playground-backend`). Pass a ref such as `-- origin/some-branch` when both repositories change together
