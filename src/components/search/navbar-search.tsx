@@ -9,18 +9,20 @@ import {
 import { TypographyMuted } from "@/components/ui/typography";
 import { useRecentSearches } from "@/hooks/use-recent-searches";
 import { useSearchResults } from "@/hooks/use-search-results";
-import { Link, useRouter } from "@/i18n/navigation";
+import { getPathname, Link, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { RecentSearchesList } from "./recent-searches-list";
 import { SearchSkeletons } from "./search-skeletons";
 import { UserSearchResult } from "./user-search-result";
 
 export function NavbarSearch() {
   const t = useTranslations("search");
+  const locale = useLocale();
   const router = useRouter();
+  const boxRef = useRef<HTMLInputElement>(null);
 
   const { recentSearches, addSearch, removeSearch, clearSearches } =
     useRecentSearches();
@@ -40,9 +42,9 @@ export function NavbarSearch() {
     }
   }
 
-  const showRecentSearches =
-    !debouncedValue && recentSearches.length > 0 && isFocused;
+  const showRecentSearches = !debouncedValue && recentSearches.length > 0;
   const showResults = !!debouncedValue;
+  const isListShown = isOpen && (showRecentSearches || showResults);
 
   function addSearchAndClose() {
     if (inputValue.trim()) {
@@ -56,19 +58,32 @@ export function NavbarSearch() {
     router.push(`/user/${username}`);
   }
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter") {
-      if (highlightedIndex >= 0 && highlightedIndex < results.length) {
-        handleNavigateToResult(results[highlightedIndex].node.username);
-      } else if (inputValue.trim()) {
-        addSearch(inputValue.trim());
-        router.push(`/search?q=${encodeURIComponent(inputValue.trim())}`);
-        setIsOpen(false);
-      }
+  function search(query: string) {
+    addSearch(query);
+    router.push(`/search?q=${encodeURIComponent(query)}`);
+    setIsOpen(false);
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const query = String(new FormData(e.currentTarget).get("q")).trim();
+    if (query) search(query);
+  }
+
+  function handleKeyDown(e: KeyboardEvent) {
+    if (
+      e.key === "Enter" &&
+      isListShown &&
+      highlightedIndex >= 0 &&
+      highlightedIndex < results.length
+    ) {
+      e.preventDefault();
+      handleNavigateToResult(results[highlightedIndex].node.username);
     } else if (e.key === "Escape") {
       setIsOpen(false);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
+      setIsOpen(true);
       setHighlightedIndex((prev) => Math.min(prev + 1, results.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
@@ -77,42 +92,49 @@ export function NavbarSearch() {
   }
 
   function handleRecentSearchClick(query: string) {
+    if (boxRef.current) boxRef.current.value = query;
     setInputValue(query);
-    addSearch(query);
-    router.push(`/search?q=${encodeURIComponent(query)}`);
-    setIsOpen(false);
+    search(query);
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger
-        nativeButton={false}
-        render={
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder={t("placeholder")}
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              onKeyDown={handleKeyDown}
-              onFocus={() => {
-                setIsFocused(true);
-                if (debouncedValue && (results.length > 0 || hasError)) {
+    <Popover
+      open={isListShown}
+      onOpenChange={(open, { reason }) => setIsOpen(open || reason === "trigger-press")}
+    >
+      <form action={getPathname({ href: "/search", locale })} onSubmit={handleSubmit}>
+        <PopoverTrigger
+          nativeButton={false}
+          tabIndex={-1}
+          render={
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                ref={boxRef}
+                name="q"
+                placeholder={t("placeholder")}
+                aria-label={t("placeholder")}
+                autoComplete="off"
+                onChange={(e) => {
+                  setInputValue(e.target.value);
                   setIsOpen(true);
-                } else if (!debouncedValue && recentSearches.length > 0) {
-                  setIsOpen(true);
-                }
-              }}
-              onBlur={() => setIsFocused(false)}
-              className={cn(
-                "h-9 pl-8 transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-default)]",
-                isFocused ? "w-64 lg:w-96" : "w-48 lg:w-64",
-              )}
-            />
-          </div>
-        }
-      />
-      <PopoverContent align="start" className="w-80 p-0">
+                }}
+                onKeyDown={handleKeyDown}
+                onFocus={() => setIsFocused(true)}
+                onBlur={() => {
+                  setIsFocused(false);
+                  if (!isListShown) setIsOpen(false);
+                }}
+                className={cn(
+                  "h-9 pl-8 transition-[width] duration-[var(--duration-normal)] ease-[var(--ease-default)]",
+                  isFocused ? "w-64 lg:w-96" : "w-48 lg:w-64",
+                )}
+              />
+            </div>
+          }
+        />
+      </form>
+      <PopoverContent align="start" initialFocus={false} className="w-80 p-0">
         {isPending && <SearchSkeletons />}
 
         {!isPending && hasError && (

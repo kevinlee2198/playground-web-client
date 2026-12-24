@@ -1,13 +1,13 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SearchUsersResult } from "@/lib/types/user";
 import { ErrorPage } from "../../helpers/error-page";
+import { found } from "../../helpers/found-users";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { searchUsers, router } = vi.hoisted(() => ({
   searchUsers: vi.fn(),
-  router: { push: vi.fn(), replace: vi.fn() },
+  router: { push: vi.fn() },
 }));
 
 vi.mock("@/components/search/actions", () => ({ searchUsers }));
@@ -16,36 +16,14 @@ vi.mock("@/components/search/user-search-result", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
+  getPathname: () => "/en/search",
   Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 
 import { MobileSearchOverlay } from "@/components/search/mobile-search-overlay";
 import { NavbarSearch } from "@/components/search/navbar-search";
-import { SearchResultsList } from "@/components/search/search-results-list";
 
 const FAILURE = "Failed to search. Please try again.";
-
-function found(username: string, displayName: string, endCursor: string | null = null) {
-  return {
-    success: true,
-    edges: [
-      {
-        cursor: username,
-        node: {
-          id: username,
-          username,
-          firstName: displayName,
-          lastName: "",
-          displayName,
-          viewerFollowsUser: false,
-          userFollowsViewer: false,
-          viewerSentFollowRequest: null,
-        },
-      },
-    ],
-    pageInfo: { hasNextPage: endCursor !== null, endCursor },
-  } satisfies SearchUsersResult;
-}
 
 function noAnswer() {
   return Promise.reject(new TypeError("Failed to fetch"));
@@ -66,18 +44,6 @@ function searchBox() {
 
 function renderPage(content: ReactNode) {
   renderWithMessages(<ErrorPage>{content}</ErrorPage>);
-}
-
-function renderResults() {
-  const { edges, pageInfo } = found("alice", "Alice", "cursor-1");
-  renderPage(
-    <SearchResultsList
-      initialQuery="ali"
-      initialEdges={edges}
-      initialPageInfo={pageInfo}
-      initialHasError={false}
-    />,
-  );
 }
 
 function expectFailureOnPage() {
@@ -124,36 +90,5 @@ it("keeps the typed text when the search on a small screen gets no answer, and T
   await press("Try again");
 
   expect(screen.getByText("Alice")).toBeInTheDocument();
-  expect(screen.queryByText(FAILURE)).not.toBeInTheDocument();
-});
-
-it("keeps the search page and the typed text when a search gets no answer", async () => {
-  searchUsers.mockImplementation(noAnswer);
-  renderResults();
-  fireEvent.change(searchBox(), { target: { value: "bob" } });
-
-  await press("Search");
-
-  expectFailureOnPage();
-  expect(screen.getByRole("alert")).toHaveTextContent(FAILURE);
-  expect(screen.queryByText("Alice")).not.toBeInTheDocument();
-  expect(searchBox()).toHaveValue("bob");
-  expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-});
-
-it("keeps the results when Load More gets no answer, and pressing it again adds the next ones", async () => {
-  searchUsers.mockImplementationOnce(noAnswer);
-  renderResults();
-
-  await press("Load More");
-
-  expectFailureOnPage();
-  expect(screen.getByText("Alice")).toBeInTheDocument();
-
-  searchUsers.mockResolvedValueOnce(found("bob", "Bob"));
-  await press("Load More");
-
-  expect(screen.getByText("Alice")).toBeInTheDocument();
-  expect(screen.getByText("Bob")).toBeInTheDocument();
   expect(screen.queryByText(FAILURE)).not.toBeInTheDocument();
 });

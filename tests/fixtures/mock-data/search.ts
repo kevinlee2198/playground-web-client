@@ -1,5 +1,5 @@
 import { TEST_BACKEND_USER_ID } from "../test-ids";
-import { buildConnection, emptyConnection } from "./connection";
+import { buildConnection } from "./connection";
 
 const defaultUser = {
   id: TEST_BACKEND_USER_ID,
@@ -16,8 +16,4 @@ export function mockSearchUsersResponse(users?: Record<string, unknown>[]) {
       searchUsers: buildConnection(users ?? [defaultUser]),
     },
   };
-}
-
-export function mockEmptySearchResponse() {
-  return { data: { searchUsers: emptyConnection() } };
 }

@@ -1,6 +1,47 @@
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockEmptySearchResponse } from "../fixtures/mock-data/search";
+import { mockSearchUsersResponse } from "../fixtures/mock-data/search";
+
+const alice = { id: "alice", username: "alice", displayName: "Alice" };
+const bob = { id: "bob", username: "bob", displayName: "Bob" };
+
+const answerSearches = answerGraphQL(({ field, query }) => {
+  if (field !== "searchUsers") return undefined;
+  return mockSearchUsersResponse([query.includes('"bob"') ? bob : alice]);
+});
+
+async function waitUntilSubmitIsHandled(box: Locator) {
+  await box.fill("");
+  await expect
+    .poll(() =>
+      box.evaluate((input: HTMLInputElement) => {
+        let isHandled = false;
+        window.addEventListener(
+          "submit",
+          (event) => {
+            isHandled = event.defaultPrevented;
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        input.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+        return isHandled;
+      }),
+    )
+    .toBe(true);
+}
+
+async function openAboutWithRecentSearches(page: Page, searches: string[]) {
+  await page.addInitScript((recent) => {
+    localStorage.setItem("playground-recent-searches", JSON.stringify(recent));
+  }, searches);
+  await page.goto("/en/resource/about");
+  const box = page.getByRole("navigation").getByPlaceholder("Search users…");
+  await waitUntilSubmitIsHandled(box);
+  await box.blur();
+  return box;
+}
 
 test.describe("Search Page", () => {
   test("[CRITICAL] renders without auth", async ({ unauthenticatedPage }) => {
@@ -26,12 +67,161 @@ test.describe("Search Page", () => {
     await expect(unauthenticatedPage.getByText("Found User")).toBeVisible();
   });
 
-  test("empty results show no results message", async ({
-    unauthenticatedPage,
+  test("a search from the navbar shows its results and its text in the box", async ({
+    unauthenticatedPage: page,
     next,
   }) => {
-    next.onFetch(answerGraphQL(() => mockEmptySearchResponse()));
-    await unauthenticatedPage.goto("/en/search?q=nonexistent");
-    await expect(unauthenticatedPage.getByText(/no users found/i)).toBeVisible();
+    next.onFetch(answerSearches);
+    await page.goto("/en/search?q=ali");
+    const main = page.getByRole("main");
+    await expect(main.getByText("Alice", { exact: true })).toBeVisible();
+
+    const navbarBox = page.getByRole("navigation").getByPlaceholder("Search users…");
+    await waitUntilSubmitIsHandled(navbarBox);
+    await navbarBox.fill("bob");
+    await navbarBox.press("Enter");
+
+    await expect(main.getByText("Bob", { exact: true })).toBeVisible();
+    await expect(main.getByText("Alice", { exact: true })).toBeHidden();
+    await expect(main.getByPlaceholder("Search users…")).toHaveValue("bob");
+
+    await page.goBack();
+
+    await expect(main.getByText("Alice", { exact: true })).toBeVisible();
+    await expect(main.getByPlaceholder("Search users…")).toHaveValue("ali");
+  });
+
+  test("a search made before the page is ready shows its results", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(answerSearches);
+    await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+    await page.goto("/en/search?q=ali");
+    const main = page.getByRole("main");
+    const box = main.getByPlaceholder("Search users…");
+
+    await box.fill("bob");
+    await box.press("Enter");
+
+    await expect(main.getByText("Bob", { exact: true })).toBeVisible();
+    await expect(box).toHaveValue("bob");
+  });
+
+  test("a navbar search made before the page is ready opens the search page with its results", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(answerSearches);
+    await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+    await page.goto("/en/resource/about");
+    const box = page.getByRole("navigation").getByPlaceholder("Search users…");
+
+    await box.fill("bob");
+    await box.press("Enter");
+
+    await expect(page).toHaveURL(/\/en\/search\?q=bob$/);
+    await expect(page.getByRole("main").getByText("Bob", { exact: true })).toBeVisible();
+  });
+
+  for (const recentSearches of [[], ["carol"]]) {
+    test(`text typed after a click into the navbar box stays there and shows live results, with ${recentSearches.length} recent searches`, async ({
+      unauthenticatedPage: page,
+      next,
+    }) => {
+      next.onFetch(answerSearches);
+      const box = await openAboutWithRecentSearches(page, recentSearches);
+      const list = page.getByRole("dialog");
+
+      await box.click({ position: { x: 18, y: 18 } });
+      await expect(list).toHaveCount(recentSearches.length);
+      await expect(list.getByRole("button", { name: "carol", exact: true })).toHaveCount(
+        recentSearches.length,
+      );
+      await page.keyboard.type("ali");
+
+      await expect(list.getByText("Alice", { exact: true })).toBeVisible();
+      await expect(box).toHaveValue("ali");
+      await expect(box).toBeFocused();
+
+      await page.keyboard.press("Tab");
+      await expect(list.getByRole("link", { name: "Alice" })).toBeFocused();
+      await page.keyboard.press("Escape");
+
+      await expect(list).toBeHidden();
+      await expect(box).toBeFocused();
+    });
+  }
+
+  test("the navbar box reached with the keyboard shows live results", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(answerSearches);
+    const box = await openAboutWithRecentSearches(page, ["carol"]);
+
+    await page.getByRole("navigation").getByRole("link").first().focus();
+    await page.keyboard.press("Tab");
+    await expect(box).toBeFocused();
+    await page.keyboard.type("ali");
+
+    await expect(page.getByRole("dialog").getByText("Alice", { exact: true })).toBeVisible();
+    await expect(box).toHaveValue("ali");
+  });
+
+  test("a search from the box shows its results and leaves the box alone", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    const bobMayAnswer = Promise.withResolvers<void>();
+    next.onFetch(answerSearches);
+    next.onFetch(
+      answerGraphQL(async ({ query }) => {
+        if (!query.includes('"bob"')) return undefined;
+        await bobMayAnswer.promise;
+        return mockSearchUsersResponse([bob]);
+      }),
+    );
+    await page.goto("/en/search?q=ali");
+    const main = page.getByRole("main");
+    const box = main.getByPlaceholder("Search users…");
+    await expect(main.getByText("Alice", { exact: true })).toBeVisible();
+
+    await waitUntilSubmitIsHandled(box);
+    await box.fill("bob");
+    await box.press("Enter");
+    await expect(main.locator('[data-slot="skeleton"]').first()).toBeVisible();
+    await expect(main.getByText("Alice", { exact: true })).toBeHidden();
+    await expect(main.getByRole("status")).toHaveText("Searching…");
+    await box.pressSequentially("by");
+    bobMayAnswer.resolve();
+
+    await expect(main.getByText("Bob", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/search\?q=bob$/);
+    await expect(box).toBeFocused();
+    await expect(box).toHaveValue("bobby");
+  });
+
+  test("searching the same text again reads the results again", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    let user = alice;
+    next.onFetch(answerGraphQL(({ field }) =>
+      field === "searchUsers" ? mockSearchUsersResponse([user]) : undefined,
+    ));
+    await page.goto("/en/search?q=ali");
+    const main = page.getByRole("main");
+    await expect(main.getByText("Alice", { exact: true })).toBeVisible();
+
+    user = { ...alice, displayName: "Alice Cooper" };
+    const box = main.getByPlaceholder("Search users…");
+    await waitUntilSubmitIsHandled(box);
+    await box.fill("ali");
+    const searchButton = main.getByRole("button", { name: "Search" });
+    await searchButton.press("Enter");
+
+    await expect(main.getByText("Alice Cooper", { exact: true })).toBeVisible();
+    await expect(searchButton).toBeFocused();
   });
 });

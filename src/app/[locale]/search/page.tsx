@@ -1,5 +1,7 @@
 import { pageFor } from "@/components/playground/page-for";
 import { searchUsers } from "@/components/search/actions";
+import { SearchError } from "@/components/search/search-error";
+import { SearchForm } from "@/components/search/search-form";
 import { SearchResultsList } from "@/components/search/search-results-list";
 import type { Viewer } from "@/lib/graphql/access-token";
 import type { Metadata } from "next";
@@ -30,13 +32,18 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="mb-6 text-3xl font-bold tracking-tight">{t("title")}</h1>
-      <SearchResultsList
-        initialQuery={q}
-        initialEdges={initialResult?.edges ?? null}
-        initialPageInfo={initialResult?.pageInfo ?? null}
-        initialHasError={initialResult?.success === false}
-        isAuthenticated={viewer !== null}
-      />
+      <SearchForm query={q}>
+        {initialResult?.success && (
+          <SearchResultsList
+            key={q}
+            query={q}
+            initialEdges={initialResult.edges ?? []}
+            initialPageInfo={initialResult.pageInfo}
+            isAuthenticated={viewer !== null}
+          />
+        )}
+        {initialResult?.success === false && <SearchError />}
+      </SearchForm>
     </main>
   );
 }
