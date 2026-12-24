@@ -10,6 +10,7 @@ import type {
   GameVisibility,
   SportType,
 } from "@/graphql/enums.generated";
+import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -21,6 +22,7 @@ import {
   answerVisitedMissingGamePage,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
@@ -51,6 +53,23 @@ const scoredTeams = buildConnection([
     metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
   }),
 ]);
+
+const rosteredGame: Partial<MockGame> = {
+  gameStatus: "COMPLETE",
+  participants: buildConnection([
+    mockTeam({
+      id: "p1",
+      name: "Team A",
+      roster: [mockUserRef("user-alice", "Alice Example")],
+      metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
+    }),
+    mockTeam({
+      id: "p2",
+      name: "Team B",
+      metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
+    }),
+  ]),
+};
 
 test.describe("Game Detail Page", () => {
   test("[CRITICAL] unauthenticated: asks to sign in for a private game, at the same address", async ({
@@ -133,23 +152,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const game: Partial<MockGame> = {
-      gameStatus: "COMPLETE",
-      participants: buildConnection([
-        mockTeam({
-          id: "p1",
-          name: "Team A",
-          roster: [mockUserRef("user-alice", "Alice Example")],
-          metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
-        }),
-        mockTeam({
-          id: "p2",
-          name: "Team B",
-          metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
-        }),
-      ]),
-    };
-    answerGamePage(next, game, { BASKETBALL: null });
+    answerGamePage(next, rosteredGame, { BASKETBALL: null });
     await authenticatedPage.goto("/en/game/game-1");
 
     const main = authenticatedPage.getByRole("main");
@@ -157,12 +160,41 @@ test.describe("Game Detail Page", () => {
     await expect(main.getByText("Final", { exact: true })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveText("Something went wrong");
 
-    answerGamePage(next, game);
+    answerGamePage(next, rosteredGame);
     await stats.getByRole("button", { name: "Try again" }).click();
 
     await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveCount(0);
     await expect(stats).toBeFocused();
+  });
+
+  test("stats: Try again does not wait for the current user", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    next.onFetch(
+      answer(CurrentUserDocument, async () => {
+        await release.promise;
+        return { data: { me: mockCurrentUser() } };
+      }),
+    );
+    const request = authenticatedPage.waitForRequest(/\/api\/read\/current-user/);
+    const currentUser = authenticatedPage.waitForResponse(/\/api\/read\/current-user/);
+    answerGamePage(next, rosteredGame, { BASKETBALL: null });
+    await authenticatedPage.goto("/en/game/game-1");
+    const stats = authenticatedPage
+      .getByRole("main")
+      .getByRole("region", { name: "Stats", exact: true });
+    await expect(stats.getByRole("alert")).toBeVisible();
+    await request;
+
+    answerGamePage(next, rosteredGame);
+    await stats.getByRole("button", { name: "Try again" }).click();
+
+    await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
+    release.resolve();
+    await (await currentUser).finished();
   });
 
   test("authenticated: a retry that finds no stats says so where the keyboard is", async ({

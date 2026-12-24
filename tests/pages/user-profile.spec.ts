@@ -2,10 +2,10 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
+import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
-import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
   mockOwnUserResponse,
   mockUserNotFoundResponse,
@@ -28,6 +28,10 @@ function hiddenHistoryHandler(userOverrides: Record<string, unknown> = {}) {
   return withMeGuardMap({
     user: mockUserResponse({ gameHistoryVisible: false, ...userOverrides }),
   });
+}
+
+function editName(page: Page) {
+  return page.getByRole("main").getByRole("button", { name: "Edit display name" });
 }
 
 async function expectHiddenGameHistory(page: Page) {
@@ -55,7 +59,6 @@ test.describe("User Profile Page", () => {
   }) => {
     next.onFetch(
       answerGraphQL(({ query }) => {
-        if (/\bme\s*\{/.test(query)) return mockMeResponse();
         if (/\buser\s*[\({]/.test(query)) return mockOwnUserResponse();
         return { data: {} };
       }),
@@ -63,6 +66,19 @@ test.describe("User Profile Page", () => {
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/testuser");
     await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
+    await expect(editName(authenticatedPage)).toBeVisible();
+  });
+
+  test("a current user that cannot be read leaves the profile there, without editing", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(answerGraphQL(({ field }) => (field === "user" ? mockOwnUserResponse() : undefined)));
+    next.onFetch(answer(CurrentUserDocument, () => new Response(null, { status: 500 })));
+    answerProfileGames(next);
+    await authenticatedPage.goto("/en/user/testuser");
+    await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
+    await expect(editName(authenticatedPage)).toHaveCount(0);
   });
 
   test("authenticated other profile: renders", async ({
@@ -236,7 +252,6 @@ test.describe("User Profile Page", () => {
   }) => {
     next.onFetch(
       answerGraphQL(({ field, query }) => {
-        if (field === "me") return mockMeResponse();
         if (field === "user" && /\bfollowers\s*[({]/.test(query)) {
           return { data: { user: { followers: null } } };
         }
@@ -303,7 +318,6 @@ test.describe("User Profile Page", () => {
     });
     next.onFetch(
       answerGraphQL(async ({ field, query }) => {
-        if (field === "me") return mockMeResponse();
         if (field === "user" && /\bfollowing\s*[({]/.test(query)) {
           return {
             data: {

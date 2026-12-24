@@ -1,3 +1,4 @@
+import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
 import { TEST_USER } from "../auth.fixture";
 import { TEST_BACKEND_USER_ID } from "../test-ids";
 
@@ -19,9 +20,14 @@ export function mockMeResponse(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockMeFailureResponse(classification: string) {
+export function mockCurrentUser(
+  overrides?: Partial<CurrentUserQuery["me"]>,
+): CurrentUserQuery["me"] {
   return {
-    data: null,
-    errors: [{ message: "Refused", path: ["me"], extensions: { classification } }],
+    username: TEST_USER.username,
+    firstName: "Test",
+    lastName: "User",
+    email: TEST_USER.email,
+    ...overrides,
   };
 }

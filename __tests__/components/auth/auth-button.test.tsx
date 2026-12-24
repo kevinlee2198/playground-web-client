@@ -1,14 +1,17 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FetchUserResult } from "@/components/auth/actions";
+import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
+import type { ReadResult } from "@/lib/graphql/read-for";
 
-const { fetchCurrentUser, notify, useSession } = vi.hoisted(() => ({
-  fetchCurrentUser: vi.fn<() => Promise<FetchUserResult>>(),
+type Read = ReadResult<CurrentUserQuery["me"]>;
+
+const { readCurrentUser, notify, useSession } = vi.hoisted(() => ({
+  readCurrentUser: vi.fn<() => Promise<Read>>(),
   notify: vi.fn(),
   useSession: vi.fn(),
 }));
 
-vi.mock("@/components/auth/actions", () => ({ fetchCurrentUser }));
+vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
   $store: { notify },
@@ -22,20 +25,22 @@ vi.mock("@/components/playground/user-avatar-menu", () => ({
 }));
 
 import AuthButton from "@/components/auth/auth-button";
+import { CurrentUserProvider } from "@/components/auth/current-user";
 
-const ALICE: FetchUserResult = {
-  status: "authenticated",
-  user: {
-    id: "1",
-    username: "alice",
-    firstName: "Alice",
-    lastName: "Smith",
-    displayName: "Alice Smith",
-    email: "alice@example.com",
-  },
+const ALICE: Read = {
+  kind: "loaded",
+  data: { username: "alice", firstName: "Alice", lastName: "Smith", email: "alice@example.com" },
 };
 
 let view: ReturnType<typeof render>;
+
+function Bar() {
+  return (
+    <CurrentUserProvider>
+      <AuthButton />
+    </CurrentUserProvider>
+  );
+}
 
 function hasSession(isSignedIn: boolean) {
   useSession.mockReturnValue({
@@ -46,61 +51,41 @@ function hasSession(isSignedIn: boolean) {
 
 async function open() {
   await act(async () => {
-    view = render(<AuthButton />);
+    view = render(<Bar />);
   });
 }
 
 async function returnToTheTab() {
   hasSession(true);
-  await act(async () => view.rerender(<AuthButton />));
+  await act(async () => view.rerender(<Bar />));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   hasSession(true);
-  fetchCurrentUser.mockResolvedValue(ALICE);
+  readCurrentUser.mockResolvedValue(ALICE);
 });
 
 describe("AuthButton", () => {
   it("returning to the tab after a refusal shows Sign In", async () => {
     await open();
     expect(screen.getByText("alice")).toBeInTheDocument();
-    fetchCurrentUser.mockResolvedValue({ status: "unauthenticated" });
+    readCurrentUser.mockResolvedValue({ kind: "signIn" });
 
     await returnToTheTab();
 
     expect(notify.mock.calls).toEqual([["$sessionSignal"]]);
     hasSession(false);
-    await act(async () => view.rerender(<AuthButton />));
+    await act(async () => view.rerender(<Bar />));
     expect(screen.getByRole("button", { name: "auth.signIn" })).toBeInTheDocument();
     expect(screen.queryByText("alice")).not.toBeInTheDocument();
   });
 
-  it("a late 'signed out' about the old session ends nothing", async () => {
-    await open();
-    fetchCurrentUser.mockResolvedValue({ status: "unauthenticated" });
-
-    await returnToTheTab();
-
-    expect(notify.mock.calls).toEqual([["$sessionSignal"]]);
-    expect(screen.getByText("alice")).toBeInTheDocument();
-  });
-
-  it("a person the backend refuses keeps their menu", async () => {
-    fetchCurrentUser.mockResolvedValue({ status: "error" });
-
-    await open();
-
-    expect(screen.getByText("Alice Smith")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "auth.signIn" })).not.toBeInTheDocument();
-    expect(notify).not.toHaveBeenCalled();
-  });
-
   it("returning after an outage shows the person", async () => {
-    fetchCurrentUser.mockResolvedValue({ status: "error" });
+    readCurrentUser.mockResolvedValue({ kind: "failed" });
     await open();
     expect(screen.queryByText("alice")).not.toBeInTheDocument();
-    fetchCurrentUser.mockResolvedValue(ALICE);
+    readCurrentUser.mockResolvedValue(ALICE);
 
     await returnToTheTab();
 

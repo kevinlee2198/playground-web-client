@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
 import {
   authCookieDefaults,
@@ -8,11 +9,11 @@ import {
 } from "../fixtures/auth.fixture";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerDiscover, answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { settingsNav } from "../fixtures/settings-nav";
 import { letKeycloakAnswer, recordDocuments, signIn, signOut } from "../fixtures/sign-in";
 import { expectSignInState } from "../fixtures/sign-in-state";
-import { mockMeFailureResponse, mockMeResponse } from "../fixtures/mock-data/me";
+import { mockCurrentUser } from "../fixtures/mock-data/me";
 
 test.describe("Signing in and out with Keycloak", () => {
   test.beforeEach(({ next }) => letKeycloakAnswer(next));
@@ -128,9 +129,7 @@ test.describe("Signing in and out with Keycloak", () => {
     answerPublicHome(next);
     answerFeed(next);
     next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "me" ? new Response(null, { status: 401 }) : undefined,
-      ),
+      answer(CurrentUserDocument, () => new Response(null, { status: 401 })),
     );
     await unauthenticatedPage.goto("/en");
     await signIn(unauthenticatedPage);
@@ -230,10 +229,9 @@ test("[CRITICAL] a backend failure while loading the current user keeps the pers
 }) => {
   let backendFails = true;
   next.onFetch(
-    answerGraphQL(({ field }) => {
-      if (field !== "me") return undefined;
-      return backendFails ? mockMeFailureResponse("INTERNAL_ERROR") : mockMeResponse();
-    }),
+    answer(CurrentUserDocument, () =>
+      backendFails ? new Response(null, { status: 500 }) : { data: { me: mockCurrentUser() } },
+    ),
   );
   const heading = authenticatedPage.getByRole("heading", { name: "Display" });
 

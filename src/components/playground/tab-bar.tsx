@@ -1,13 +1,13 @@
 "use client";
 
-import { fetchCurrentUser } from "@/components/auth/actions";
+import { useCurrentUser } from "@/components/auth/current-user";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { Gamepad2, Home, MessageCircle, User } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { TypographySmall } from "../ui/typography";
 import { useScrollDirectionContext } from "./scroll-direction-provider";
 
@@ -37,23 +37,11 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
   const pathname = usePathname();
   const t = useTranslations();
   const direction = useScrollDirectionContext();
-  const [username, setUsername] = useState<string | null>(null);
+  const username = useCurrentUser()?.user?.username ?? null;
   const [isSignedIn, setIsSignedIn] = useState(signedInOnServer);
   if (!isPending && isSignedIn !== !!session?.user) {
     setIsSignedIn(!isSignedIn);
   }
-
-  const userId = session?.user?.id;
-
-  useEffect(() => {
-    if (userId) {
-      void fetchCurrentUser()
-        .catch(() => null)
-        .then((result) => {
-          if (result?.status === "authenticated") setUsername(result.user.username);
-        });
-    }
-  }, [userId]);
 
   if (!isSignedIn) return null;
 

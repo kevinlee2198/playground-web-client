@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Viewer } from "@/lib/graphql/access-token";
-import { validateDocument, validateOperation } from "../helpers/schema-contract";
+import { validateOperation } from "../helpers/schema-contract";
 
 const { query, authQuery, authMutate, exchange } = vi.hoisted(() => ({
   query: vi.fn(),
@@ -21,7 +21,6 @@ import ChatPage from "@/app/[locale]/chat/page";
 import * as upload from "@/app/[locale]/upload/actions";
 import * as user from "@/app/[locale]/user/[username]/actions";
 import UserProfilePage, { generateMetadata } from "@/app/[locale]/user/[username]/page";
-import { fetchCurrentUser } from "@/components/auth/actions";
 
 const params = Promise.resolve({ locale: "en", username: "bob" });
 
@@ -52,13 +51,6 @@ describe("requests without a typed document match the schema", () => {
 
     expect(authQuery).toHaveBeenCalledTimes(1);
     expect(validateOperation("query", authQuery.mock.calls[0][0])).toEqual([]);
-  });
-
-  it("the current user", async () => {
-    await fetchCurrentUser();
-
-    expect(exchange).toHaveBeenCalledTimes(1);
-    expect(validateDocument(exchange.mock.calls[0][0].query)).toEqual([]);
   });
 
   it.each<[string, () => Promise<unknown>]>([

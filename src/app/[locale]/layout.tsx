@@ -1,4 +1,5 @@
 import "@/app/globals.css";
+import { CurrentUserProvider } from "@/components/auth/current-user";
 import Footer from "@/components/playground/footer";
 import { Navbar } from "@/components/playground/navbar";
 import { NewGameFab } from "@/components/playground/new-game-fab";
@@ -77,8 +78,10 @@ export default async function RootLayout({
             <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
               <ScrollDirectionProvider>
                 <SkipNavLink />
-                <Navbar />
-                <TabBar signedInOnServer={!!session?.user} />
+                <CurrentUserProvider>
+                  <Navbar />
+                  <TabBar signedInOnServer={!!session?.user} />
+                </CurrentUserProvider>
                 <main id="main-content" className="flex-1">
                   {children}
                 </main>

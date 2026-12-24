@@ -18,7 +18,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "src/app/[locale]/upload/actions.ts",
   "src/app/[locale]/user/[username]/actions.ts",
   "src/app/[locale]/user/[username]/page.tsx",
-  "src/components/auth/actions.ts",
   "src/components/notification/actions.ts",
   "src/components/profile/follow-request-actions.ts",
   "src/components/search/actions.ts",

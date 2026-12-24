@@ -7,10 +7,11 @@ const { fetchMock } = vi.hoisted(() => {
   return { fetchMock };
 });
 
-vi.mock("@/components/auth/actions", () => ({ fetchCurrentUser: vi.fn() }));
+vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser: vi.fn() }));
 vi.mock("@/components/playground/user-avatar-menu", () => ({ UserAvatarMenu: () => null }));
 
 import AuthButton from "@/components/auth/auth-button";
+import { CurrentUserProvider } from "@/components/auth/current-user";
 import { PagePerson } from "@/components/auth/page-person";
 import { useSession } from "@/lib/auth-client";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -24,11 +25,11 @@ function IsPending() {
 it("A's page, nobody here: `focus` leaves the Sign In button in place, the same element", async () => {
   fetchMock.mockImplementation(async () => nobody());
   renderWithMessages(
-    <>
+    <CurrentUserProvider>
       <AuthButton />
       <IsPending />
       <PagePerson subject="a">the page</PagePerson>
-    </>,
+    </CurrentUserProvider>,
   );
   const signIn = await screen.findByRole("button", { name: "Sign In" });
   signIn.focus();

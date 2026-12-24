@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { fetchCurrentUser } = vi.hoisted(() => ({ fetchCurrentUser: vi.fn() }));
+const { readCurrentUser } = vi.hoisted(() => ({ readCurrentUser: vi.fn() }));
 
-vi.mock("@/components/auth/actions", () => ({ fetchCurrentUser }));
+vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
 
 vi.mock("@/lib/auth-client", () => ({
   useSession: vi.fn(),
@@ -43,6 +43,7 @@ vi.mock("@/components/playground/scroll-direction-provider", () => ({
   useScrollDirectionContext: () => "idle",
 }));
 
+import { CurrentUserProvider } from "@/components/auth/current-user";
 import { TabBar } from "@/components/playground/tab-bar";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
@@ -69,43 +70,56 @@ function setupUnauthenticated(options: { isPending?: boolean } = {}): void {
 }
 
 beforeEach(() => {
-  fetchCurrentUser.mockResolvedValue({ status: "error" });
+  readCurrentUser.mockResolvedValue({ kind: "failed" });
 });
+
+function renderInApp(tabBar: ReactElement) {
+  return render(tabBar, { wrapper: CurrentUserProvider });
+}
 
 describe("TabBar", () => {
   it("keeps all four tabs when the username gets no answer", async () => {
-    const onUnhandled = vi.fn();
-    process.on("unhandledRejection", onUnhandled);
-    fetchCurrentUser.mockRejectedValue(new TypeError("Failed to fetch"));
     setupAuthenticated("/games");
 
-    render(<TabBar signedInOnServer />);
-    await act(() => new Promise((resolve) => setTimeout(resolve)));
-    process.off("unhandledRejection", onUnhandled);
+    await act(async () => renderInApp(<TabBar signedInOnServer />));
 
-    expect(fetchCurrentUser).toHaveBeenCalledOnce();
-    expect(onUnhandled).not.toHaveBeenCalled();
-    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(screen.getAllByRole("link").map((tab) => tab.textContent)).toEqual([
+      "Feed",
+      "Games",
+      "Messages",
+      "Profile",
+    ]);
+  });
+
+  it("links Profile to the current user's page", async () => {
+    readCurrentUser.mockResolvedValue({ kind: "loaded", data: { username: "alice" } });
+    setupAuthenticated("/user/alice");
+
+    await act(async () => renderInApp(<TabBar signedInOnServer />));
+
+    const profileLink = screen.getByRole("link", { name: "Profile" });
+    expect(profileLink).toHaveAttribute("href", "/user/alice");
+    expect(profileLink).toHaveAttribute("aria-current", "page");
   });
 
   it("renders null when the session turns out to be signed out", () => {
     setupUnauthenticated();
 
-    const { container } = render(<TabBar signedInOnServer />);
+    const { container } = renderInApp(<TabBar signedInOnServer />);
     expect(container.firstChild).toBeNull();
   });
 
   it("renders null while session is pending for a signed-out visitor", () => {
     setupUnauthenticated({ isPending: true });
 
-    const { container } = render(<TabBar signedInOnServer={false} />);
+    const { container } = renderInApp(<TabBar signedInOnServer={false} />);
     expect(container.firstChild).toBeNull();
   });
 
   it("is already there while session is pending for a signed-in user", () => {
     setupUnauthenticated({ isPending: true });
 
-    render(<TabBar signedInOnServer />);
+    renderInApp(<TabBar signedInOnServer />);
     expect(
       screen.getByRole("navigation", { name: /main/i }),
     ).toBeInTheDocument();
@@ -113,7 +127,7 @@ describe("TabBar", () => {
 
   it("stays hidden when a signed-out session is fetched again", () => {
     setupUnauthenticated();
-    const { container, rerender } = render(<TabBar signedInOnServer />);
+    const { container, rerender } = renderInApp(<TabBar signedInOnServer />);
 
     setupUnauthenticated({ isPending: true });
     rerender(<TabBar signedInOnServer />);
@@ -123,27 +137,16 @@ describe("TabBar", () => {
   it("appears when the user signed in after the server rendered", () => {
     setupAuthenticated();
 
-    render(<TabBar signedInOnServer={false} />);
+    renderInApp(<TabBar signedInOnServer={false} />);
     expect(
       screen.getByRole("navigation", { name: /main/i }),
     ).toBeInTheDocument();
   });
 
-  it("renders all four tabs when authenticated", () => {
-    setupAuthenticated();
-
-    render(<TabBar signedInOnServer />);
-
-    expect(screen.getByText("Feed")).toBeInTheDocument();
-    expect(screen.getByText("Games")).toBeInTheDocument();
-    expect(screen.getByText("Messages")).toBeInTheDocument();
-    expect(screen.getByText("Profile")).toBeInTheDocument();
-  });
-
   it("marks Feed tab as active on root path", () => {
     setupAuthenticated("/");
 
-    render(<TabBar signedInOnServer />);
+    renderInApp(<TabBar signedInOnServer />);
 
     const feedLink = screen.getByText("Feed").closest("a");
     expect(feedLink).toHaveAttribute("aria-current", "page");
@@ -152,7 +155,7 @@ describe("TabBar", () => {
   it("does not mark Profile as current before the username is known", () => {
     setupAuthenticated("/");
 
-    render(<TabBar signedInOnServer />);
+    renderInApp(<TabBar signedInOnServer />);
 
     const profileLink = screen.getByText("Profile").closest("a");
     expect(profileLink).not.toHaveAttribute("aria-current");
@@ -161,7 +164,7 @@ describe("TabBar", () => {
   it("marks Games tab as active on /games path", () => {
     setupAuthenticated("/games");
 
-    render(<TabBar signedInOnServer />);
+    renderInApp(<TabBar signedInOnServer />);
 
     const gamesLink = screen.getByText("Games").closest("a");
     expect(gamesLink).toHaveAttribute("aria-current", "page");
@@ -189,7 +192,7 @@ describe("TabBar", () => {
       const scrollTo = vi.fn();
       vi.stubGlobal("scrollTo", scrollTo);
 
-      render(<TabBar signedInOnServer />);
+      renderInApp(<TabBar signedInOnServer />);
       fireEvent.click(screen.getByRole("link", { name: "Games" }));
 
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
@@ -201,7 +204,7 @@ describe("TabBar", () => {
       const scrollTo = vi.fn();
       vi.stubGlobal("scrollTo", scrollTo);
 
-      render(<TabBar signedInOnServer />);
+      renderInApp(<TabBar signedInOnServer />);
       fireEvent.click(screen.getByRole("link", { name: "Games" }));
 
       expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "auto" });
@@ -211,7 +214,7 @@ describe("TabBar", () => {
   it("has navigation role and aria-label", () => {
     setupAuthenticated();
 
-    render(<TabBar signedInOnServer />);
+    renderInApp(<TabBar signedInOnServer />);
 
     expect(
       screen.getByRole("navigation", { name: /main/i }),

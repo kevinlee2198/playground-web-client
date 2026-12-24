@@ -19,21 +19,9 @@ import { UserAvatarMenu } from "../playground/user-avatar-menu";
 import { Skeleton } from "../ui/skeleton";
 import { toast } from "../ui/toast";
 import { TypographyMuted, TypographyP } from "../ui/typography";
-import { fetchCurrentUser } from "./actions";
+import { useCurrentUser } from "./current-user";
 
 const SIGN_OUT_FAILED_TOAST = "sign-out-failed";
-
-interface CurrentUser {
-  username: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-}
-
-interface CurrentUserRead {
-  sessionUserId: string;
-  user: CurrentUser | null;
-}
 
 function focusUnlessTaken(button: HTMLButtonElement | null) {
   if (document.activeElement === document.body) button?.focus();
@@ -43,7 +31,7 @@ export default function AuthButton() {
   const t = useTranslations();
   const session = useSession();
   const isLeaving = useIsLeaving();
-  const [lastRead, setLastRead] = useState<CurrentUserRead | null>(null);
+  const currentUserRead = useCurrentUser();
   const unfinishedLogout = useUnfinishedLogout();
   const hasPagePerson = useHasPagePerson();
   const [hasAnswer, setHasAnswer] = useState(false);
@@ -51,9 +39,8 @@ export default function AuthButton() {
   const [failure, setFailure] = useState<{ sessionId: string } | null>(null);
   const barButton = useRef<HTMLButtonElement>(null);
   const returnsFocus = useRef(false);
-  const sessionUser = session?.data?.user;
   const sessionId = session?.data?.session.id;
-  const isSignedIn = !!sessionUser;
+  const isSignedIn = !!session?.data?.user;
   const logoutUrl = hasPagePerson ? null : unfinishedLogout;
   const offersLogout = logoutUrl !== null;
   const isSigningOut = isLeaving && signOutStep === "running";
@@ -75,42 +62,6 @@ export default function AuthButton() {
       toast.close(SIGN_OUT_FAILED_TOAST);
     }
   }, [failure, sessionId]);
-
-  useEffect(() => {
-    if (!sessionUser) return;
-    const sessionUserId = sessionUser.id;
-    let isStale = false;
-
-    function keepLastUser() {
-      setLastRead((last) =>
-        last?.sessionUserId === sessionUserId ? last : { sessionUserId, user: null },
-      );
-    }
-
-    fetchCurrentUser().then(
-      (result) => {
-        if (isStale) return;
-        switch (result.status) {
-          case "authenticated":
-            setLastRead({ sessionUserId, user: result.user });
-            break;
-          case "unauthenticated":
-            recheck();
-            break;
-          case "error":
-            keepLastUser();
-            break;
-        }
-      },
-      () => {
-        if (!isStale) keepLastUser();
-      },
-    );
-
-    return () => {
-      isStale = true;
-    };
-  }, [sessionUser]);
 
   async function signOut(shown: Here, isRetry = false) {
     if (isTabLeaving()) return;
@@ -173,11 +124,9 @@ export default function AuthButton() {
       );
     }
 
-    if (lastRead?.sessionUserId !== session.data.user.id) {
-      return <Skeleton className="h-9 w-9 rounded-full" />;
-    }
+    if (!currentUserRead) return <Skeleton className="h-9 w-9 rounded-full" />;
 
-    const { user: currentUser } = lastRead;
+    const { user: currentUser } = currentUserRead;
     const shown = session.data;
     const { name, email } = shown.user;
 

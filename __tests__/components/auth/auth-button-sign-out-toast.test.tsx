@@ -14,8 +14,8 @@ const { signOutEverywhere, getSession, notify, bar } = vi.hoisted(() => ({
   bar: { data: null as unknown },
 }));
 
-vi.mock("@/components/auth/actions", () => ({
-  fetchCurrentUser: async () => ({ status: "error" }),
+vi.mock("@/app/api/read/current-user/read-current-user", () => ({
+  readCurrentUser: async () => ({ kind: "failed" }),
 }));
 vi.mock("@/components/playground/user-avatar-menu", () => ({
   UserAvatarMenu: ({ onSignOut }: { onSignOut: () => void }) => (
@@ -31,6 +31,7 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 import AuthButton from "@/components/auth/auth-button";
+import { CurrentUserProvider } from "@/components/auth/current-user";
 import { Toaster } from "@/components/ui/toast";
 import { isLeaving, setLeaving } from "@/lib/who-is-here";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -53,7 +54,9 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 const page = () => (
   <Toaster>
-    <AuthButton />
+    <CurrentUserProvider>
+      <AuthButton />
+    </CurrentUserProvider>
   </Toaster>
 );
 

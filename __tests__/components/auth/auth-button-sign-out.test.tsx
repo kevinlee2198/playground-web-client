@@ -1,9 +1,12 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FetchUserResult } from "@/components/auth/actions";
+import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
+import type { ReadResult } from "@/lib/graphql/read-for";
 
-const { fetchCurrentUser, signOutEverywhere, notify, toastAdd, session } = vi.hoisted(() => ({
-  fetchCurrentUser: vi.fn<() => Promise<FetchUserResult>>(),
+type Read = ReadResult<CurrentUserQuery["me"]>;
+
+const { readCurrentUser, signOutEverywhere, notify, toastAdd, session } = vi.hoisted(() => ({
+  readCurrentUser: vi.fn<() => Promise<Read>>(),
   signOutEverywhere: vi.fn<(shown: string | null) => Promise<boolean>>(),
   notify: vi.fn(),
   toastAdd: vi.fn(),
@@ -17,7 +20,7 @@ const { fetchCurrentUser, signOutEverywhere, notify, toastAdd, session } = vi.ho
   },
 }));
 
-vi.mock("@/components/auth/actions", () => ({ fetchCurrentUser }));
+vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/lib/sign-out", () => ({ signOutEverywhere }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: toastAdd, close: vi.fn() } }));
 vi.mock("@/lib/auth-client", () => ({
@@ -32,35 +35,37 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 import AuthButton from "@/components/auth/auth-button";
+import { CurrentUserProvider } from "@/components/auth/current-user";
 import { PagePerson } from "@/components/auth/page-person";
 import { expectLogout, setLeaving } from "@/lib/who-is-here";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const TESS: FetchUserResult = {
-  status: "authenticated",
-  user: {
-    id: "1",
-    username: "tess",
-    firstName: "Tess",
-    lastName: "Unger",
-    displayName: "Tess Unger",
-    email: "test@example.com",
-  },
+const TESS: Read = {
+  kind: "loaded",
+  data: { username: "tess", firstName: "Tess", lastName: "Unger", email: "test@example.com" },
 };
 
 const TESS_SESSION = { id: "session-user", name: "Test User", email: "test@example.com" };
 
 let view: ReturnType<typeof renderWithMessages>;
 
+function Bar() {
+  return (
+    <CurrentUserProvider>
+      <AuthButton />
+    </CurrentUserProvider>
+  );
+}
+
 async function open() {
   await act(async () => {
-    view = renderWithMessages(<AuthButton />);
+    view = renderWithMessages(<Bar />);
   });
 }
 
 async function changeSession(user: typeof session.data.user) {
   session.data = { subject: user.id, session: { id: user.id }, user };
-  await act(async () => view.rerender(<AuthButton />));
+  await act(async () => view.rerender(<Bar />));
 }
 
 function openMenu() {
@@ -78,24 +83,19 @@ beforeEach(() => {
   signOutEverywhere.mockResolvedValue(true);
 });
 
-describe("a person the backend refuses, or whose read fails, keeps Sign Out", () => {
-  it.each([
-    ["the read fails", () => fetchCurrentUser.mockResolvedValue({ status: "error" })],
-    ["the app does not answer", () => fetchCurrentUser.mockRejectedValue(new Error("offline"))],
-  ])("because %s", async (_why, fail) => {
-    fail();
-    await open();
+it("a person whose read fails keeps Sign Out", async () => {
+  readCurrentUser.mockResolvedValue({ kind: "failed" });
+  await open();
 
-    const signOutItem = await openMenu();
-    expect(screen.queryByText("View Profile")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  const signOutItem = await openMenu();
+  expect(screen.queryByText("View Profile")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
 
-    await act(async () => fireEvent.click(signOutItem));
+  await act(async () => fireEvent.click(signOutItem));
 
-    expect(signOutEverywhere.mock.calls).toEqual([["subject"]]);
-    expect(toastAdd).not.toHaveBeenCalled();
-    expect(notify).not.toHaveBeenCalled();
-  });
+  expect(signOutEverywhere.mock.calls).toEqual([["subject"]]);
+  expect(toastAdd).not.toHaveBeenCalled();
+  expect(notify).not.toHaveBeenCalled();
 });
 
 describe("after a press on Sign Out", () => {
@@ -109,7 +109,7 @@ describe("after a press on Sign Out", () => {
   });
 
   async function press() {
-    fetchCurrentUser.mockResolvedValue(TESS);
+    readCurrentUser.mockResolvedValue(TESS);
     await open();
     const signOutItem = await openMenu();
     await act(async () => fireEvent.click(signOutItem));
@@ -130,7 +130,7 @@ describe("after a press on Sign Out", () => {
 
   it("the bar's one status is there before the press and says what is going on, to a screen reader only", async () => {
     const fail = holdTheAnswer();
-    fetchCurrentUser.mockResolvedValue(TESS);
+    readCurrentUser.mockResolvedValue(TESS);
     await open();
     const before = status();
     expect(before).toBeEmptyDOMElement();
@@ -148,7 +148,7 @@ describe("after a press on Sign Out", () => {
   });
 
   it("a tab that leaves without a press says nothing", async () => {
-    fetchCurrentUser.mockResolvedValue(TESS);
+    readCurrentUser.mockResolvedValue(TESS);
     await open();
 
     act(() => setLeaving(true));
@@ -200,7 +200,7 @@ describe("after a press on Sign Out", () => {
     expect(field).toHaveFocus();
     field.remove();
     Object.assign(session, { data: null });
-    await act(async () => view.rerender(<AuthButton />));
+    await act(async () => view.rerender(<Bar />));
     expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
     expect(document.body).toHaveFocus();
   });
@@ -210,7 +210,7 @@ describe("after a press on Sign Out", () => {
 
     async function becomesNobody() {
       Object.assign(session, { data: null });
-      await act(async () => view.rerender(<AuthButton />));
+      await act(async () => view.rerender(<Bar />));
     }
 
     async function failAfterAPress() {
@@ -229,7 +229,7 @@ describe("after a press on Sign Out", () => {
       expect(signIn()).toHaveFocus();
       act(() => signIn().blur());
       session.data = { subject: "subject", session: { id: "session" }, user: { ...TESS_SESSION } };
-      await act(async () => view.rerender(<AuthButton />));
+      await act(async () => view.rerender(<Bar />));
       await becomesNobody();
       expect(document.body).toHaveFocus();
     });
@@ -272,7 +272,7 @@ describe("after a press on Sign Out", () => {
     await act(async () =>
       view.rerender(
         <>
-          <AuthButton />
+          <Bar />
           {page}
         </>,
       ),
@@ -321,7 +321,7 @@ describe("after a press on Sign Out", () => {
     await act(async () =>
       view.rerender(
         <>
-          <AuthButton />
+          <Bar />
           <p>About</p>
         </>,
       ),
@@ -351,12 +351,12 @@ describe("while the tab is leaving", () => {
     ["the person", () => {}],
     ["nobody any more", () => Object.assign(session, { data: null })],
   ])("the bar offers no Sign In and no menu, with %s here", async (_who, arrange) => {
-    fetchCurrentUser.mockResolvedValue(TESS);
+    readCurrentUser.mockResolvedValue(TESS);
     await open();
 
     act(() => setLeaving(true));
     arrange();
-    await act(async () => view.rerender(<AuthButton />));
+    await act(async () => view.rerender(<Bar />));
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(view.container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
@@ -364,85 +364,30 @@ describe("while the tab is leaving", () => {
 });
 
 it("shows no menu while the current user is being read", async () => {
-  fetchCurrentUser.mockReturnValue(new Promise(() => {}));
+  readCurrentUser.mockReturnValue(new Promise(() => {}));
   await open();
 
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
 it("links to the profile when the current user can be read", async () => {
-  fetchCurrentUser.mockResolvedValue(TESS);
+  readCurrentUser.mockResolvedValue(TESS);
   await open();
   await openMenu();
 
   expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute("href", "/user/tess");
 });
 
-describe("when the session becomes another person's", () => {
-  const BOB = { id: "bob-session", name: "Bob Jones", email: "bob@example.com" };
-
-  it("shows the name of the session, not the person before, when the new read fails", async () => {
-    fetchCurrentUser.mockResolvedValue(TESS);
-    await open();
-    expect(screen.getByText("TU")).toBeInTheDocument();
-    fetchCurrentUser.mockResolvedValue({ status: "error" });
-
-    await changeSession(BOB);
-
-    expect(screen.getByText("BJ")).toBeInTheDocument();
-    expect(screen.queryByText("TU")).not.toBeInTheDocument();
-    expect(await openMenu()).toBeInTheDocument();
-    expect(screen.queryByText("View Profile")).not.toBeInTheDocument();
-  });
-
-  it("shows nobody while the new person is being read", async () => {
-    fetchCurrentUser.mockResolvedValue(TESS);
-    await open();
-    expect(screen.getByText("TU")).toBeInTheDocument();
-    fetchCurrentUser.mockReturnValue(new Promise(() => {}));
-
-    await changeSession(BOB);
-
-    expect(screen.queryByText("TU")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(view.container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
-  });
-
-  it("ignores a call about the person before that fails late", async () => {
-    const late = Promise.withResolvers<FetchUserResult>();
-    fetchCurrentUser.mockReturnValueOnce(late.promise);
-    await open();
-    fetchCurrentUser.mockResolvedValue(TESS);
-    await changeSession(BOB);
-
-    await act(async () => late.reject(new Error("offline")));
-
-    expect(screen.getByText("TU")).toBeInTheDocument();
-    expect(await openMenu()).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute("href", "/user/tess");
-  });
-
-  it("ignores an answer about the person before that arrives late", async () => {
-    const late = Promise.withResolvers<FetchUserResult>();
-    fetchCurrentUser.mockReturnValueOnce(late.promise);
-    await open();
-    fetchCurrentUser.mockResolvedValue({ status: "error" });
-    await changeSession(BOB);
-
-    await act(async () => late.resolve({ status: "unauthenticated" }));
-
-    expect(notify).not.toHaveBeenCalled();
-    expect(screen.getByText("BJ")).toBeInTheDocument();
-  });
-});
-
-it("keeps the person when a later read for the same session fails", async () => {
-  fetchCurrentUser.mockResolvedValue(TESS);
+it("shows the name of the session, not the person before, when the read for another person fails", async () => {
+  readCurrentUser.mockResolvedValue(TESS);
   await open();
-  fetchCurrentUser.mockResolvedValue({ status: "error" });
+  expect(screen.getByText("TU")).toBeInTheDocument();
+  readCurrentUser.mockResolvedValue({ kind: "failed" });
 
-  await changeSession({ ...session.data.user });
-  await openMenu();
+  await changeSession({ id: "bob-session", name: "Bob Jones", email: "bob@example.com" });
 
-  expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute("href", "/user/tess");
+  expect(screen.getByText("BJ")).toBeInTheDocument();
+  expect(screen.queryByText("TU")).not.toBeInTheDocument();
+  expect(await openMenu()).toBeInTheDocument();
+  expect(screen.queryByText("View Profile")).not.toBeInTheDocument();
 });

@@ -4,7 +4,6 @@ import { APIError } from "better-auth/api";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
 import {
-  createCookieJar,
   createSignedInJar,
   dropAccountCookie,
   loadAuth,
@@ -18,28 +17,9 @@ import {
 } from "../../helpers/keycloak-auth";
 import { runServerAction } from "../../helpers/next-request";
 
-const ME = {
-  id: "user-1",
-  username: "testuser",
-  firstName: "Test",
-  lastName: "User",
-  displayName: "Test User",
-  email: "testuser@example.com",
-};
-const NOT_SIGNED_IN = meFailure("FORBIDDEN");
-const realFetch = globalThis.fetch;
-
-let answerMe: (() => Response) | null = null;
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
 let restoreTokenCall = () => {};
-
-function meFailure(classification: string, path: string[] = ["me"]) {
-  return {
-    data: null,
-    errors: [{ message: "Refused", path, extensions: { classification } }],
-  };
-}
 
 function signedInJar() {
   return createSignedInJar(authModule.auth);
@@ -75,12 +55,10 @@ const SESSION_STAYS: [string, () => void][] = [
   ["the token call fails for an unknown reason", () => failTokenCall(new Error("unknown"))],
 ];
 
-type Actions = typeof import("@/components/auth/actions");
-
-async function act<T>(jar: CookieJar, choose: (actions: Actions) => () => Promise<T>) {
-  const action = choose(await import("@/components/auth/actions"));
+async function token(jar: CookieJar) {
+  const { getAccessToken } = await import("@/components/auth/actions");
   const { result, rendersPage, responseHeaders } = await runServerAction(jar, () =>
-    action().then(
+    getAccessToken().then(
       (value) => ({ value, error: null }),
       (error: unknown) => ({ value: null, error }),
     ),
@@ -88,31 +66,16 @@ async function act<T>(jar: CookieJar, choose: (actions: Actions) => () => Promis
   return { ...result, rendersPage, setCookies: responseHeaders.getSetCookie() };
 }
 
-const token = (jar: CookieJar) => act(jar, ({ getAccessToken }) => getAccessToken);
-const currentUser = (jar: CookieJar) => act(jar, ({ fetchCurrentUser }) => fetchCurrentUser);
-
 const NOTHING_WRITTEN = { rendersPage: false, setCookies: [] };
-const SIGNED_IN = { value: { status: "authenticated", user: ME } };
-const SIGNED_OUT = { value: { status: "unauthenticated" }, ...NOTHING_WRITTEN };
-const FAILED = { value: { status: "error" } };
 const NO_TOKEN = { value: null, error: null, ...NOTHING_WRITTEN };
 const TOKEN_FAILED = { error: expect.any(Error), ...NOTHING_WRITTEN };
 
 beforeAll(async () => {
   keycloak = await startKeycloakStub();
   authModule = await loadAuth(keycloak);
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const request = new Request(input, init);
-    if (!request.url.startsWith("http://backend.test/")) return realFetch(input, init);
-    const signedIn =
-      request.headers.get("authorization")?.startsWith("Bearer stub-access-") ?? false;
-    if (answerMe) return answerMe();
-    return Response.json(signedIn ? { data: { me: ME } } : NOT_SIGNED_IN);
-  });
 });
 
 afterEach(() => {
-  answerMe = null;
   restoreTokenCall();
   vi.useRealTimers();
   resetKeycloak(keycloak);
@@ -203,111 +166,7 @@ describe("getAccessToken", () => {
   });
 });
 
-describe("fetchCurrentUser", () => {
-  it.each(SESSION_STAYS)("reports an error and keeps the session when %s", async (_why, arrange) => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    const jar = await signedInJar();
-    travel(5 * MINUTE);
-    arrange();
-
-    expect(await currentUser(jar)).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
-    expect(await currentUser(jar)).toMatchObject(SIGNED_IN);
-  });
-
-  it.each(SESSION_ENDS)(
-    "the current user of a refused session is unauthenticated, and no cookie is written, when %s",
-    async (_why, arrange) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      const jar = await signedInJar();
-      travel(5 * MINUTE);
-      arrange(jar);
-
-      expect(await currentUser(jar)).toMatchObject(SIGNED_OUT);
-    },
-  );
-
-  it("returns the person and keeps the session when the backend answers", async () => {
-    expect(await currentUser(await signedInJar())).toMatchObject(SIGNED_IN);
-  });
-
-  it("finds nobody without a session, and asks the backend nothing", async () => {
-    answerMe = vi.fn(() => Response.json({ data: { me: ME } }));
-
-    expect(await currentUser(createCookieJar())).toMatchObject(SIGNED_OUT);
-    expect(answerMe).not.toHaveBeenCalled();
-  });
-
-  it("reports an error on HTTP 401, and writes no cookie", async () => {
-    answerMe = () => new Response(null, { status: 401 });
-
-    expect(await currentUser(await signedInJar())).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
-  });
-
-  it.each([
-    ["an UNAUTHORIZED error on me", () => Response.json(meFailure("UNAUTHORIZED"))],
-    ["a FORBIDDEN error on me", () => Response.json(meFailure("FORBIDDEN"))],
-    ["an internal error on me", () => Response.json(meFailure("INTERNAL_ERROR"))],
-    ["a NOT_FOUND error on me", () => Response.json(meFailure("NOT_FOUND"))],
-    [
-      "a FORBIDDEN error on a field of me",
-      () => Response.json(meFailure("FORBIDDEN", ["me", "email"])),
-    ],
-    [
-      "an error without a path or a classification",
-      () => Response.json({ data: null, errors: [{ message: "Refused" }] }),
-    ],
-    ["a null me without errors", () => Response.json({ data: { me: null } })],
-    ["HTTP 403", () => new Response(null, { status: 403 })],
-    ["HTTP 500", () => new Response(null, { status: 500 })],
-    ["an answer that is not JSON", () => new Response("<html>")],
-    [
-      "a network failure",
-      () => {
-        throw new TypeError("fetch failed");
-      },
-    ],
-  ])("reports an error and keeps the session on %s", async (_answer, respond) => {
-    const jar = await signedInJar();
-    const names = jar.names();
-    answerMe = respond;
-
-    expect(await currentUser(jar)).toMatchObject(FAILED);
-    expect(jar.names()).toEqual(names);
-  });
-});
-
-describe("fetchCurrentUser when the refresh fails without a refusal", () => {
-  it.each(REFRESH_OUTAGES)(
-    "reports an error on %s and finds the person again once Keycloak recovers",
-    async (_answer, failRefresh) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      const jar = await signedInJar();
-      keycloak.failRefresh = failRefresh;
-      travel(5 * MINUTE);
-
-      expect(await currentUser(jar)).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
-
-      keycloak.failRefresh = null;
-      expect(await currentUser(jar)).toMatchObject(SIGNED_IN);
-    },
-  );
-});
-
-describe("fetchCurrentUser when Keycloak does not answer", () => {
-  it("reports an error the person can retry and keeps them signed in", async () => {
-    const jar = await signedInJar();
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    keycloak.tokenDelay = 60 * 1000;
-    travel(5 * MINUTE);
-
-    expect(await runPastKeycloakTimeout(keycloak, currentUser(jar))).toMatchObject({
-      ...FAILED,
-      ...NOTHING_WRITTEN,
-    });
-  });
-});
-
-describe("fetchCurrentUser when Keycloak was down while the server started", () => {
+describe("getAccessToken when Keycloak was down while the server started", () => {
   let jar: CookieJar;
 
   beforeAll(async () => {
@@ -320,9 +179,9 @@ describe("fetchCurrentUser when Keycloak was down while the server started", () 
     vi.useFakeTimers({ toFake: ["Date"] });
     travel(5 * MINUTE);
 
-    expect(await currentUser(jar)).toMatchObject({ ...FAILED, ...NOTHING_WRITTEN });
+    expect(await token(jar)).toMatchObject(TOKEN_FAILED);
 
     keycloak.available = true;
-    expect(await currentUser(jar)).toMatchObject(SIGNED_IN);
+    expect((await token(jar)).value?.token).toBe(`stub-access-${keycloak.issued}`);
   });
 });

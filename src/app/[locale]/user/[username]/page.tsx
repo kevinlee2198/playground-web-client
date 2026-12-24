@@ -1,4 +1,4 @@
-import { fetchCurrentUser } from "@/components/auth/actions";
+import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
 import { GameHistory } from "@/components/profile/game-history";
 import { pageFor } from "@/components/playground/page-for";
@@ -15,6 +15,7 @@ import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { resourceFragment } from "@/lib/graphql-fragments";
 import { authQuery, query } from "@/lib/graphql-request";
+import { readFor } from "@/lib/graphql/read-for";
 import { authRequest } from "@/lib/graphql/request";
 import { canSeeFullProfile } from "@/lib/types/follow";
 import { EyeOff, Lock } from "lucide-react";
@@ -145,18 +146,15 @@ async function renderUserProfile(params: PageProps["params"], viewer: Viewer | n
   const { username } = await params;
   const isAuthenticated = viewer !== null;
 
-  const [currentUserResult, userResponse] = await Promise.all([
-    isAuthenticated ? fetchCurrentUser() : Promise.resolve(null),
+  const [currentUser, userResponse] = await Promise.all([
+    isAuthenticated ? readFor("person", CurrentUserDocument, {}, ({ me }) => me) : null,
     isAuthenticated
       ? authQuery(buildUserQuery(username))
       : query(buildUserQuery(username)),
   ]);
 
-  const currentUser =
-    currentUserResult?.status === "authenticated"
-      ? currentUserResult.user
-      : null;
-  const isOwnProfile = currentUser?.username === username;
+  const isOwnProfile =
+    currentUser?.kind === "loaded" && currentUser.data.username === username;
 
   const user = userResponse.data?.user;
 
