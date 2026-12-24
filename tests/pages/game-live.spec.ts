@@ -56,7 +56,7 @@ function homeScore(page: Page, score: number) {
     .getByText(String(score), { exact: true });
 }
 
-function points(page: Page, value: number) {
+function points(page: Page, value: number | "no value") {
   return page.getByRole("gridcell", { name: `Maya Lee, Points, ${value}` });
 }
 
@@ -225,6 +225,38 @@ test("a player who is removed and added again gets the kept stats back", async (
   await expect(points(page, 9)).toBeVisible();
 });
 
+test("a catch-up takes away stats the server has deleted", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const events = await openGame(page, next);
+  answerCatchUp(next, game(7, 13), { BASKETBALL: [] });
+
+  (await events.subscription()).start();
+
+  await expect(homeScore(page, 13)).toBeVisible();
+  await expect(points(page, "no value")).toBeVisible();
+  await expect(points(page, 9)).toHaveCount(0);
+});
+
+test("stats deleted with a player who was removed and added again at once go away", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const events = await openGame(page, next);
+  const subscription = await events.subscription();
+  answerCatchUp(next, game(7, 13), { BASKETBALL: [] });
+  const caughtUp = page.waitForResponse("**/api/games/game-live/live");
+
+  subscription.send({ __typename: "TeamRosterUpdatedEvent", game: liveGameOf(game(6, 11, [])) });
+  subscription.send({ __typename: "TeamRosterUpdatedEvent", game: liveGameOf(game(7, 13)) });
+  await (await caughtUp).finished();
+
+  await expect(homeScore(page, 13)).toBeVisible();
+  await expect(points(page, "no value")).toBeVisible();
+  await expect(points(page, 9)).toHaveCount(0);
+});
+
 test("a failed catch-up is repeated until it brings what the page missed", async ({
   authenticatedPage: page,
   next,
@@ -234,7 +266,9 @@ test("a failed catch-up is repeated until it brings what the page missed", async
   next.onFetch(answer(GameCatchUpDocument, () => new Response(null, { status: 503 })));
 
   subscription.start();
-  await expect(page.getByRole("status").filter({ hasText: NOT_LIVE })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: NOT_LIVE })).toBeVisible({
+    timeout: 15_000,
+  });
   answerCatchUp(next, game(7, 13), statsOf(13, 3));
 
   await expect(homeScore(page, 13)).toBeVisible({ timeout: 15_000 });

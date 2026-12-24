@@ -2,7 +2,9 @@ import { act, renderHook } from "@testing-library/react";
 import { parse, print, visit } from "graphql";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
+import { buildConnection } from "../../tests/fixtures/mock-data/connection";
 import { mockBasketballStatsRow } from "../../tests/fixtures/mock-data/game-stats";
+import { mockTeam, mockUserRef } from "../../tests/fixtures/mock-data/games";
 
 const { subscribeLive, unsubscribe, fetchMock, client } = vi.hoisted(() => ({
   subscribeLive: vi.fn(),
@@ -39,12 +41,23 @@ function snapshot(revision: number, __typename = "GameScoreUpdatedEvent") {
   return { __typename, game: { revision } };
 }
 
+function withPlayers(revision: number, players: string[], typename?: string) {
+  const { __typename, game } = snapshot(revision, typename);
+  const roster = players.map((id) => mockUserRef(id, id));
+  return { __typename, game: { ...game, participants: buildConnection([mockTeam({ roster })]) } };
+}
+
 function saved(...rows: unknown[]) {
   return { __typename: "BasketballStatsSavedEvent", basketballStats: rows };
 }
 
 function watchGame() {
-  const handlers = { onGame: vi.fn<(game: { revision: number }) => boolean>(() => true), onBasketballStats: vi.fn(), onCatchUp: vi.fn(() => true) };
+  const onCatchUp = vi.fn(() => true);
+  const handlers = {
+    onGame: vi.fn<(game: { revision: number }) => boolean>(() => true),
+    onBasketballStats: vi.fn(),
+    onCatchUpStart: vi.fn(() => onCatchUp),
+  };
   const view = renderHook(({ gameId }) => useGameSubscription(gameId, handlers), {
     initialProps: { gameId: "42" },
   });
@@ -52,6 +65,7 @@ function watchGame() {
   return {
     ...view,
     ...handlers,
+    onCatchUp,
     receive: (gameEvents: unknown) => act(() => sink().next({ data: { gameEvents } })),
     receiveResult: (result: unknown) => act(() => sink().next(result)),
     report: (state: LiveState) => act(() => sink().onState(state)),
@@ -257,6 +271,109 @@ describe("a catch-up", () => {
     expect(onCatchUp).toHaveBeenCalledTimes(1);
     await pass(1);
     expect(onCatchUp).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells the page when each read starts, before its answer, a repeat after a failure included", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const second = Promise.withResolvers<Response>();
+    fetchMock
+      .mockImplementationOnce(async () => new Response(null, { status: 502 }))
+      .mockReturnValueOnce(second.promise);
+    const { receive, onCatchUpStart, onCatchUp } = watchGame();
+
+    receive(STARTED);
+    expect(onCatchUpStart).toHaveBeenCalledTimes(1);
+    await pass(1500);
+    expect(onCatchUpStart).toHaveBeenCalledTimes(2);
+    expect(onCatchUp).not.toHaveBeenCalled();
+
+    second.resolve(Response.json(CAUGHT_UP));
+    await pass(0);
+    expect(onCatchUp).toHaveBeenCalledExactlyOnceWith(CAUGHT_UP);
+  });
+
+  describe("for a player who was removed and added again before the page saw it", () => {
+    const BOTH = ["alice", "bob"];
+
+    it.each([
+      ["in two events", [withPlayers(1, ["bob"]), withPlayers(2, BOTH)]],
+      [
+        "after an event with everyone",
+        [withPlayers(1, BOTH), withPlayers(2, ["bob"]), withPlayers(3, BOTH)],
+      ],
+      [
+        "when only the last of three events differs",
+        [withPlayers(1, ["bob"]), withPlayers(2, ["bob"]), withPlayers(3, BOTH)],
+      ],
+      ["in two events, the later one first", [withPlayers(2, BOTH), withPlayers(1, ["bob"])]],
+      ["in two updates", [
+        withPlayers(1, ["bob"], "GameUpdatedEvent"),
+        withPlayers(2, BOTH, "GameUpdatedEvent"),
+      ]],
+      ["by an update after an event", [
+        withPlayers(1, ["bob"]),
+        withPlayers(2, BOTH, "GameUpdatedEvent"),
+      ]],
+      ["by an update, the event before it coming late", [
+        withPlayers(2, BOTH, "GameUpdatedEvent"),
+        withPlayers(1, ["bob"]),
+      ]],
+    ])("comes once, with the game: %s", async (_what, events) => {
+      const { receive, onGame } = watchGame();
+
+      events.forEach(receive);
+      await pass(299);
+      expect(fetchMock).not.toHaveBeenCalled();
+      await pass(1);
+      expect(onGame).toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      receive(withPlayers(4, BOTH));
+      await pass(60_000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("comes when a hidden tab is shown again", async () => {
+      const { receive } = watchGame();
+      setHidden(true);
+      receive(withPlayers(1, ["bob"]));
+      await pass(1000);
+      receive(withPlayers(2, BOTH));
+      await pass(1000);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      setHidden(false);
+      await pass(60_000);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("is left to the page when the page saw the removal", async () => {
+      const { receive, revisions } = watchGame();
+      receive(withPlayers(1, ["bob"]));
+      await pass(300);
+
+      receive(withPlayers(2, BOTH));
+      await pass(60_000);
+
+      expect(revisions()).toEqual([1, 2]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["the players stay the same", [withPlayers(1, BOTH), withPlayers(2, BOTH)]],
+      ["an older event with the same players comes late", [withPlayers(2, BOTH), withPlayers(1, BOTH)]],
+      ["a player is only removed", [withPlayers(1, BOTH), withPlayers(2, ["bob"])]],
+      ["an event's players are missing", [snapshot(1), withPlayers(2, BOTH), snapshot(3)]],
+    ])("does not come when %s", async (_what, events) => {
+      const { receive, onGame } = watchGame();
+
+      events.forEach(receive);
+      await pass(60_000);
+
+      expect(onGame).toHaveBeenCalledTimes(1);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 
   const errors = [{ message: "INTERNAL_ERROR" }];

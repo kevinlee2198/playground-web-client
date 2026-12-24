@@ -10,7 +10,7 @@ export interface CatchUps {
 }
 
 interface CatchUpHandlers {
-  onCaughtUp: (catchUp: GameCatchUp) => boolean;
+  onReadStart: () => (catchUp: GameCatchUp) => boolean;
   onState: (state: CatchUpState) => void;
 }
 
@@ -20,7 +20,7 @@ function hasAllStats({ stats }: GameCatchUp): boolean {
 
 export function createCatchUps(
   gameId: string,
-  { onCaughtUp, onState }: CatchUpHandlers,
+  { onReadStart, onState }: CatchUpHandlers,
 ): CatchUps {
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let waitEndsAt = Infinity;
@@ -73,6 +73,7 @@ export function createCatchUps(
     waitEndsAt = Infinity;
     hasRead = true;
     isRequestedAgain = false;
+    const applyCatchUp = onReadStart();
     const reading = new AbortController();
     underway = reading;
     const limit = setTimeout(
@@ -87,7 +88,7 @@ export function createCatchUps(
         stop();
         return onState(catchUp);
       }
-      const isApplied = onCaughtUp(catchUp);
+      const isApplied = applyCatchUp(catchUp);
       underway = null;
       if (isApplied && !hasAllStats(catchUp)) return fail();
       if (!isApplied || isRequestedAgain) return readSoon();

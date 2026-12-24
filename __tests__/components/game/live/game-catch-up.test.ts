@@ -16,11 +16,13 @@ function pendingAnswer() {
 
 function catchUps(onCaughtUp = vi.fn(() => true)) {
   const onState = vi.fn();
-  const { request, requestAfterStart, stop } = createCatchUps("a/b", { onCaughtUp, onState });
+  const onReadStart = vi.fn(() => onCaughtUp);
+  const { request, requestAfterStart, stop } = createCatchUps("a/b", { onReadStart, onState });
   return {
     request,
     requestAfterStart,
     stop,
+    onReadStart,
     onCaughtUp,
     states: () => onState.mock.calls.map(([state]) => state),
   };
@@ -61,6 +63,27 @@ it("reads at once the first time, and after a random part of two seconds from th
   expect(fetchMock).toHaveBeenCalledTimes(1);
   await pass(1);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("tells the start of every read, repeats included, and gives an answer to what its own start returned", async () => {
+  fetchMock.mockImplementationOnce(failed);
+  const answerSecond = pendingAnswer();
+  const { request, onReadStart, onCaughtUp } = catchUps();
+  const onSecondCaughtUp = vi.fn(() => true);
+  onReadStart.mockReturnValueOnce(onCaughtUp).mockReturnValueOnce(onSecondCaughtUp);
+
+  request();
+  expect(onReadStart).toHaveBeenCalledTimes(1);
+  await pass(1249);
+  expect(onReadStart).toHaveBeenCalledTimes(1);
+  await pass(1);
+  expect(onReadStart).toHaveBeenCalledTimes(2);
+  expect(onSecondCaughtUp).not.toHaveBeenCalled();
+
+  answerSecond("game");
+  await pass(0);
+  expect(onSecondCaughtUp).toHaveBeenCalledExactlyOnceWith(answerOf("game"));
+  expect(onCaughtUp).not.toHaveBeenCalled();
 });
 
 it("reads once for requests that come while a read is waiting to start", async () => {

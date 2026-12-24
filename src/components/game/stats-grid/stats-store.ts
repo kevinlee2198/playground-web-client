@@ -25,11 +25,14 @@ export interface StatsStore {
   subscribeCategory: (category: StatCategoryKey, listener: () => void) => () => void;
   applySaved: <K extends StatCategoryKey>(category: K, event: { rows: StatsRows<K> }) => void;
   applySnapshot: (snapshot: StatsStoreSnapshot) => SnapshotOutcome;
+  startCatchUp: () => (snapshot: StatsStoreSnapshot) => SnapshotOutcome;
 }
 
 type RowViews = {
   [K in StatCategoryKey]?: Map<string, RowView<K>>;
 };
+
+type RowIds = ReadonlyMap<StatCategoryKey, ReadonlySet<string>>;
 
 function rowKey(category: StatCategoryKey, userId: string): string {
   return `${category} ${userId}`;
@@ -78,22 +81,70 @@ export function createStatsStore(initial: StatsStoreSnapshot): StatsStore {
     return changedUserIds.length > 0;
   }
 
+  function drop(category: StatCategoryKey, userIds: string[]) {
+    const dropped = userIds.filter((userId) => views[category]?.delete(userId));
+    for (const userId of dropped) notify(rowKey(category, userId));
+    return dropped.length > 0;
+  }
+
+  function dropDeleted<K extends StatCategoryKey>(
+    category: K,
+    rows: StatsRows<K>,
+    rowIdsAtStart: RowIds,
+  ) {
+    const userIdsInRead = new Set(rows.map(({ user }) => user.id));
+    const deletedUserIds = store
+      .getServerRows(category)
+      .filter(({ id, user }) => rowIdsAtStart.get(category)?.has(id) && !userIdsInRead.has(user.id))
+      .map(({ user }) => user.id);
+    return drop(category, deletedUserIds);
+  }
+
   function onRosterChanged(userIdsOnRoster: ReadonlySet<string>) {
     const removed = [...roster].filter((userId) => !userIdsOnRoster.has(userId));
     roster = userIdsOnRoster;
     for (const category of Object.keys(views) as StatCategoryKey[]) {
-      const dropped = removed.filter((userId) => views[category]?.delete(userId));
-      for (const userId of dropped) notify(rowKey(category, userId));
-      if (dropped.length > 0) notify(category);
+      if (drop(category, removed)) notify(category);
     }
   }
 
-  function applyRead<K extends StatCategoryKey>(category: K, rows: StatsRows<K> | null) {
+  function applyRead<K extends StatCategoryKey>(
+    category: K,
+    rows: StatsRows<K> | null,
+    rowIdsAtStart: RowIds,
+  ) {
     const before = reads.get(category);
     if (rows !== null) reads.set(category, "loaded");
     else if (before !== "loaded") reads.set(category, "failed");
+    const hasDropped = rows !== null && dropDeleted(category, rows, rowIdsAtStart);
     const hasNewRows = merge(category, rows?.filter(({ user }) => roster.has(user.id)) ?? []);
-    if (hasNewRows || reads.get(category) !== before) notify(category);
+    if (hasDropped || hasNewRows || reads.get(category) !== before) notify(category);
+  }
+
+  function heldRowIds(): RowIds {
+    const categories = Object.keys(views) as StatCategoryKey[];
+    return new Map(
+      categories.map((category) => [
+        category,
+        new Set(store.getServerRows(category).map(({ id }) => id)),
+      ]),
+    );
+  }
+
+  function apply(
+    { revision: newRevision, rosterUserIds: newRoster, stats }: StatsStoreSnapshot,
+    rowIdsAtStart: RowIds,
+  ): SnapshotOutcome {
+    if (newRevision < revision) return { isApplied: false, hasNewPlayers: false };
+    revision = newRevision;
+    const rosterUserIds = newRoster ?? roster;
+    const hasNewPlayers = [...rosterUserIds].some((userId) => !roster.has(userId));
+    onRosterChanged(rosterUserIds);
+    for (const category of Object.keys(stats) as StatCategoryKey[]) {
+      const rows = stats[category];
+      if (rows !== undefined) applyRead(category, rows, rowIdsAtStart);
+    }
+    return { isApplied: true, hasNewPlayers };
   }
 
   const store: StatsStore = {
@@ -106,17 +157,10 @@ export function createStatsStore(initial: StatsStoreSnapshot): StatsStore {
     applySaved(category, { rows }) {
       if (merge(category, rows)) notify(category);
     },
-    applySnapshot({ revision: newRevision, rosterUserIds: newRoster, stats }) {
-      if (newRevision < revision) return { isApplied: false, hasNewPlayers: false };
-      revision = newRevision;
-      const rosterUserIds = newRoster ?? roster;
-      const hasNewPlayers = [...rosterUserIds].some((userId) => !roster.has(userId));
-      onRosterChanged(rosterUserIds);
-      for (const category of Object.keys(stats) as StatCategoryKey[]) {
-        const rows = stats[category];
-        if (rows !== undefined) applyRead(category, rows);
-      }
-      return { isApplied: true, hasNewPlayers };
+    applySnapshot: (snapshot) => apply(snapshot, new Map()),
+    startCatchUp() {
+      const rowIdsAtStart = heldRowIds();
+      return (snapshot) => apply(snapshot, rowIdsAtStart);
     },
   };
   store.applySnapshot(initial);

@@ -1,7 +1,14 @@
-import { createStatsStore, type StatsStoreSnapshot } from "@/components/game/stats-grid/stats-store";
+import {
+  createStatsStore,
+  type StatsStore,
+  type StatsStoreSnapshot,
+} from "@/components/game/stats-grid/stats-store";
 import type { StatsRows } from "@/lib/stats/categories";
 import { describe, expect, it, vi } from "vitest";
-import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import {
+  mockBasketballStatsRow,
+  mockTennisStatsRow,
+} from "../../../../tests/fixtures/mock-data/game-stats";
 import { mockUserRef } from "../../../../tests/fixtures/mock-data/games";
 
 type Row = StatsRows<"BASKETBALL">[number];
@@ -64,7 +71,7 @@ describe("which of two rows of a player wins", () => {
 });
 
 describe("a snapshot", () => {
-  it("adds and renews rows, and never deletes one", () => {
+  it("adds and renews rows, and deletes none when it is page data", () => {
     const store = storeWith([row("alice", { points: 10 })]);
 
     store.applySnapshot(snapshot([row("bob", { points: 5 })]));
@@ -111,6 +118,117 @@ describe("a snapshot", () => {
     store.applySnapshot(snapshot([row("bob")], { roster: ["alice"] }));
 
     expect(store.getServerRows("BASKETBALL").map(({ user }) => user.id)).toEqual(["alice"]);
+  });
+});
+
+describe("a catch-up", () => {
+  const alice = row("alice", { id: "5", points: 10 });
+  const bob = row("bob", { id: "6" });
+
+  function startCatchUp(store: StatsStore) {
+    const apply = store.startCatchUp();
+    return (...args: Parameters<typeof snapshot>) => apply(snapshot(...args));
+  }
+
+  it("takes away a row that was held when its read began and is not in it, and tells its listeners", () => {
+    const store = storeWith([alice, bob]);
+    const catchUp = startCatchUp(store);
+    const heard = { alice: vi.fn(), bob: vi.fn(), basketball: vi.fn() };
+    store.subscribeRow("BASKETBALL", "alice", heard.alice);
+    store.subscribeRow("BASKETBALL", "bob", heard.bob);
+    store.subscribeCategory("BASKETBALL", heard.basketball);
+
+    catchUp([bob]);
+
+    expect(store.getServerRows("BASKETBALL")).toEqual([bob]);
+    expect(heard.alice).toHaveBeenCalledTimes(1);
+    expect(heard.bob).not.toHaveBeenCalled();
+    expect(heard.basketball).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a row that came live during its read", () => {
+    const store = storeWith([]);
+    const catchUp = startCatchUp(store);
+    store.save(row("alice", { id: "7", points: 20 }));
+
+    catchUp([]);
+
+    expect(store.pointsOf("alice")).toBe(20);
+  });
+
+  it("keeps a row that replaced the held one during its read", () => {
+    const store = storeWith([alice, bob]);
+    const catchUp = startCatchUp(store);
+    store.save(row("alice", { id: "7", points: 20 }));
+
+    catchUp([bob]);
+
+    expect(store.pointsOf("alice")).toBe(20);
+  });
+
+  it("goes by what was held at its own start, although another one started later", () => {
+    const store = storeWith([]);
+    const catchUp = startCatchUp(store);
+    store.save(alice);
+    const laterCatchUp = startCatchUp(store);
+
+    catchUp([]);
+    expect(store.pointsOf("alice")).toBe(10);
+
+    laterCatchUp([]);
+    expect(store.pointsOf("alice")).toBeUndefined();
+  });
+
+  it("tells a player's listeners once when its read has another row for them", () => {
+    const store = storeWith([alice]);
+    const catchUp = startCatchUp(store);
+    const onAlice = vi.fn();
+    store.subscribeRow("BASKETBALL", "alice", onAlice);
+
+    catchUp([row("alice", { id: "7", points: 20 })]);
+
+    expect(store.pointsOf("alice")).toBe(20);
+    expect(onAlice).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes nothing away from a category that could not be read", () => {
+    const store = storeWith([alice, bob]);
+    const catchUp = startCatchUp(store);
+
+    catchUp(null);
+
+    expect(store.pointsOf("alice")).toBe(10);
+  });
+
+  it("takes nothing away when its revision is lower", () => {
+    const store = storeWith([alice, bob]);
+    const catchUp = startCatchUp(store);
+
+    catchUp([], { revision: 0 });
+
+    expect(store.pointsOf("alice")).toBe(10);
+  });
+
+  it("keeps a row its read has, although the player is not on its roster yet", () => {
+    const carol = row("carol", { points: 4 });
+    const store = storeWith([]);
+    store.save(carol);
+    const catchUp = startCatchUp(store);
+
+    catchUp([carol]);
+
+    expect(store.pointsOf("carol")).toBe(4);
+  });
+
+  it("tells a held row from a live row of another category with the same id", () => {
+    const store = storeWith([alice]);
+    const apply = store.startCatchUp();
+    const tennis = { ...mockTennisStatsRow({ id: "5" }), user: mockUserRef("alice", "alice") };
+    store.applySaved("TENNIS", { rows: [tennis] });
+
+    apply({ ...snapshot([]), stats: { BASKETBALL: [], TENNIS: [] } });
+
+    expect(store.getServerRows("TENNIS")).toEqual([tennis]);
   });
 });
 

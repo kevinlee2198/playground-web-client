@@ -8,6 +8,7 @@ import {
   createCatchUps,
 } from "@/components/game/live/game-catch-up";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { rosterUserIds } from "@/components/game/score/participant-utils";
 import type { GameLiveFragment } from "@/graphql/game.generated";
 import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
@@ -24,7 +25,7 @@ const SNAPSHOT_INTERVAL_MS = 300;
 interface GameSubscriptionHandlers {
   onGame: (game: GameLiveFragment) => boolean;
   onBasketballStats: (rows: StatsRows<"BASKETBALL">) => void;
-  onCatchUp: (catchUp: GameCatchUp) => boolean;
+  onCatchUpStart: () => (catchUp: GameCatchUp) => boolean;
 }
 
 interface GameSubscription {
@@ -43,6 +44,12 @@ function newerOf<TGame extends GameLiveFragment>(held: TGame | null, game: TGame
   return held && held.revision > game.revision ? held : game;
 }
 
+function addsPlayer(before: GameLiveFragment, after: GameLiveFragment): boolean {
+  if (!before.participants || !after.participants) return false;
+  const known = rosterUserIds(before.participants);
+  return [...rosterUserIds(after.participants)].some((userId) => !known.has(userId));
+}
+
 export function useGameSubscription(
   gameId: string,
   handlers: GameSubscriptionHandlers,
@@ -52,11 +59,11 @@ export function useGameSubscription(
   const catchUpsRef = useRef<CatchUps>(null);
   const onGame = useEffectEvent(handlers.onGame);
   const onBasketballStats = useEffectEvent(handlers.onBasketballStats);
-  const onCatchUp = useEffectEvent(handlers.onCatchUp);
+  const onCatchUpStart = useEffectEvent(handlers.onCatchUpStart);
 
   useEffect(() => {
     const catchUps = createCatchUps(gameId, {
-      onCaughtUp: (catchUp) => onCatchUp(catchUp),
+      onReadStart: () => onCatchUpStart(),
       onState(state) {
         if (state === "gone" || state === "signedOut") leave();
         setCatchUpState(state);
@@ -65,19 +72,28 @@ export function useGameSubscription(
     catchUpsRef.current = catchUps;
     let wholeGame: GameDetailFragment | null = null;
     let liveGame: GameLiveFragment | null = null;
+    let newestGame: GameLiveFragment | null = null;
+    let isPlayerAdded = false;
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
     function flush() {
       clearTimeout(flushTimer);
       flushTimer = undefined;
       if (document.hidden) return;
-      if (wholeGame && !onGame(wholeGame)) catchUps.request();
+      const isUpdateTooLate = wholeGame !== null && !onGame(wholeGame);
       if (liveGame) onGame(liveGame);
+      if (isUpdateTooLate || isPlayerAdded) catchUps.request();
       wholeGame = null;
       liveGame = null;
+      newestGame = null;
+      isPlayerAdded = false;
     }
 
-    function flushSoon() {
+    function flushSoon(game: GameLiveFragment) {
+      const before = newestGame;
+      newestGame = newerOf(before, game);
+      const dropped = newestGame === game ? before : game;
+      if (dropped && addsPlayer(dropped, newestGame)) isPlayerAdded = true;
       flushTimer ??= setTimeout(flush, SNAPSHOT_INTERVAL_MS);
     }
 
@@ -94,11 +110,11 @@ export function useGameSubscription(
         case "GameUpdatedEvent":
           if (!event.game) break;
           wholeGame = newerOf(wholeGame, event.game);
-          return flushSoon();
+          return flushSoon(event.game);
         default:
           if (!event.game) break;
           liveGame = newerOf(liveGame, event.game);
-          return flushSoon();
+          return flushSoon(event.game);
       }
       catchUps.request();
     }

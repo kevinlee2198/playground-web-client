@@ -202,12 +202,19 @@ describe("GameDetailClient snapshots", () => {
     expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 2");
   });
 
+  function startCatchUp() {
+    const apply = live().onCatchUpStart();
+    return (game: GameDetailFragment, stats: GameStatsSnapshot) => {
+      let isApplied: boolean | undefined;
+      act(() => {
+        isApplied = apply({ game, stats });
+      });
+      return isApplied;
+    };
+  }
+
   function catchUp(game: GameDetailFragment, stats: GameStatsSnapshot) {
-    let isApplied: boolean | undefined;
-    act(() => {
-      isApplied = live().onCatchUp({ game, stats });
-    });
-    return isApplied;
+    return startCatchUp()(game, stats);
   }
 
   it("applies a catch-up's game and stats, and says so", () => {
@@ -225,6 +232,26 @@ describe("GameDetailClient snapshots", () => {
     expect(catchUp(at(7), { TENNIS: aces(3, 1) })).toBe(false);
 
     expect(shown()).toBe("FINALIZED, failed: , Alice's aces: 1");
+  });
+
+  it("takes away stats a catch-up no longer has, unless they came during its read", () => {
+    render(client(at(5), { TENNIS: aces(1) }));
+
+    catchUp(at(5), { TENNIS: [] });
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: undefined");
+
+    const applySlower = startCatchUp();
+    catchUp(at(5), { TENNIS: aces(4) });
+    applySlower(at(5), { TENNIS: [] });
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 4");
+  });
+
+  it("keeps stats that new page data does not have", () => {
+    const { rerender } = render(client(at(5), { TENNIS: aces(1) }));
+
+    rerender(client(at(6), { TENNIS: [] }));
+
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 1");
   });
 
   it("drops page data older than what came live, and asks for a catch-up in its place", () => {

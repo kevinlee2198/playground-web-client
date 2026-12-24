@@ -24,7 +24,6 @@ import { useTranslations } from "next-intl";
 import {
   createContext,
   type ReactNode,
-  useCallback,
   useContext,
   useEffect,
   useReducer,
@@ -72,14 +71,6 @@ export function GameDetailClient({
   const [state, dispatch] = useReducer(gameLiveReducer, { game });
   const [statsStore] = useState(() => createStatsStore(statsSnapshot(game, initialStats)));
 
-  const applySnapshot = useCallback(
-    (nextGame: GameDetailFragment, stats: GameStatsSnapshot) => {
-      dispatch({ type: "SYNC_FROM_SERVER", game: nextGame });
-      return statsStore.applySnapshot(statsSnapshot(nextGame, stats)).isApplied;
-    },
-    [statsStore],
-  );
-
   const { state: liveState, requestCatchUp } = useGameSubscription(game.id, {
     onGame: (liveGame) => {
       dispatch({ type: "GAME_EVENT", game: liveGame });
@@ -88,16 +79,24 @@ export function GameDetailClient({
       return isApplied;
     },
     onBasketballStats: (rows) => statsStore.applySaved("BASKETBALL", { rows }),
-    onCatchUp: (catchUp) => applySnapshot(catchUp.game, catchUp.stats),
+    onCatchUpStart: () => {
+      const applyToStore = statsStore.startCatchUp();
+      return ({ game: nextGame, stats }) => {
+        dispatch({ type: "SYNC_FROM_SERVER", game: nextGame });
+        return applyToStore(statsSnapshot(nextGame, stats)).isApplied;
+      };
+    },
   });
 
   const prevGameRef = useRef(game);
   useEffect(() => {
     if (prevGameRef.current !== game) {
       prevGameRef.current = game;
-      if (!applySnapshot(game, initialStats)) requestCatchUp();
+      dispatch({ type: "SYNC_FROM_SERVER", game });
+      const { isApplied } = statsStore.applySnapshot(statsSnapshot(game, initialStats));
+      if (!isApplied) requestCatchUp();
     }
-  }, [game, initialStats, applySnapshot, requestCatchUp]);
+  }, [game, initialStats, statsStore, requestCatchUp]);
 
   const prevStateRef = useRef(state);
   const announcerRef = useRef<HTMLDivElement>(null);
