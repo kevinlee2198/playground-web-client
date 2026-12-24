@@ -5,7 +5,7 @@ import {
   declineFollowRequest,
 } from "@/components/profile/follow-request-actions";
 import { Button } from "@/components/ui/button";
-import { TypographySmall } from "@/components/ui/typography";
+import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
 import type { Translator } from "@/i18n/translator";
 import { formatGameDate, type GameDateFormatter } from "@/lib/game-date";
@@ -204,7 +204,7 @@ export function NotificationItem({
     }
 
     return (
-      <div className="mt-2 flex gap-2">
+      <span className="mt-2 flex gap-2">
         <Button
           size="sm"
           disabled={isActionPending}
@@ -222,21 +222,26 @@ export function NotificationItem({
         >
           {tCommon("actions.decline")}
         </Button>
-      </div>
+      </span>
     );
   }
 
   const innerContent = (
-    <div className="min-w-0 w-full">
+    <span className="block min-w-0 w-full">
       {content.title && <TypographySmall>{content.title}</TypographySmall>}
-      <p className="text-sm">{content.body}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{relativeTime}</p>
+      <TypographyP as="span" className="block text-sm">
+        {content.body}
+      </TypographyP>
+      <TypographyMuted as="span" className="mt-1 block text-xs">
+        {relativeTime}
+      </TypographyMuted>
       {isFollowRequestReceived && renderFollowRequestActions()}
-    </div>
+    </span>
   );
 
   const sharedClasses = cn(
     "flex items-start border-l-[3px] px-4 py-3 min-h-11 transition-colors touch-manipulation",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     notification.isRead ? "border-transparent" : "border-live bg-secondary/50",
     content.href && "cursor-pointer hover:bg-secondary",
     !content.href && !notification.isRead && "cursor-pointer",
@@ -255,8 +260,13 @@ export function NotificationItem({
   }
 
   return (
-    <div className={sharedClasses} onClick={markAsRead}>
+    <button
+      type="button"
+      className={cn(sharedClasses, "w-full text-left")}
+      aria-disabled={notification.isRead}
+      onClick={markAsRead}
+    >
       {innerContent}
-    </div>
+    </button>
   );
 }

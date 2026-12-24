@@ -13,10 +13,10 @@ interface LoadErrorProps {
   isLoading?: boolean;
 }
 
-export function LoadError({ headingId, onRetry, isLoading = false }: LoadErrorProps) {
+export function LoadError({ headingId, onRetry, isLoading }: LoadErrorProps) {
   const t = useTranslations("common");
   const [isRetryPending, startRetry] = useTransition();
-  const isRetrying = isRetryPending || isLoading;
+  const isRetrying = isLoading ?? isRetryPending;
   const retryRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
@@ -35,7 +35,7 @@ export function LoadError({ headingId, onRetry, isLoading = false }: LoadErrorPr
         ref={retryRef}
         variant="outline"
         size="sm"
-        onClick={() => startRetry(onRetry)}
+        onClick={() => (isLoading === undefined ? startRetry(onRetry) : onRetry())}
         disabled={isRetrying}
         focusableWhenDisabled
         aria-busy={isRetrying}

@@ -1,4 +1,5 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { MoreGamesDocument } from "@/app/[locale]/game/more-games.generated";
@@ -148,6 +149,61 @@ test.describe("Discover Feed", () => {
 
       release.resolve();
       await (await lateAnswer).finished();
+    });
+
+    test("opening the bell with cookies about to lapse leaves the loaded games in place", async ({
+      authenticatedPage,
+      context,
+      next,
+    }) => {
+      let firstPageReads = 0;
+      next.onFetch(
+        answer(DiscoverGamesDocument, () => {
+          firstPageReads += 1;
+          return {
+            data: {
+              games: {
+                ...mockGameList([mockGameCard({ id: "all-1" })]),
+                pageInfo: { hasNextPage: true, endCursor: "after-all-1" },
+              },
+            },
+          };
+        }),
+      );
+      next.onFetch(
+        answer(MoreGamesDocument, () => ({
+          data: { games: mockGameList([mockGameCard({ id: "all-2" })]) },
+        })),
+      );
+      const card = (id: string) => authenticatedPage.locator(`main a[href$='/game/${id}']`);
+      const sessionDataExpiry = async () =>
+        (await context.cookies()).find(({ name }) => name === "better-auth.session_data")
+          ?.expires ?? 0;
+
+      await authenticatedPage.goto("/en/games?tab=discover&lat=30.27&lng=-97.74&loc=Austin");
+      await expect(card("all-2")).toBeVisible();
+      await authenticatedPage.waitForLoadState("networkidle");
+      await context.addCookies([
+        {
+          ...authCookieDefaults,
+          name: "better-auth.session_data",
+          value: await forgeSessionDataCookie(3 * 60),
+        },
+      ]);
+
+      const renewal = authenticatedPage.waitForResponse(async (response) =>
+        ((await response.headerValue("set-cookie")) ?? "").includes("better-auth.session_data="),
+      );
+      await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+      await (await renewal).finished();
+      await expect
+        .poll(sessionDataExpiry)
+        .toBeGreaterThan(Date.now() / 1000 + 55 * 60);
+      await authenticatedPage.waitForLoadState("networkidle");
+
+      expect(firstPageReads).toBe(1);
+      await expect(card("all-1")).toBeVisible();
+      await expect(card("all-2")).toBeVisible();
     });
 
     test("My Games tab is also accessible", async ({

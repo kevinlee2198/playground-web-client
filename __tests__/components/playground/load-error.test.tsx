@@ -81,3 +81,30 @@ it("leaves the focus alone when it is somewhere else", async () => {
 
   expect(document.body).toHaveFocus();
 });
+
+function ListThatSaysItIsLoading({ load }: { load: () => Promise<void> }) {
+  const [isLoading, setIsLoading] = useState(false);
+
+  function retry() {
+    setIsLoading(true);
+    void load().then(() => setIsLoading(false));
+  }
+
+  return <LoadError headingId="people" onRetry={retry} isLoading={isLoading} />;
+}
+
+it("can be pressed again as soon as the list says it is done, also while an action elsewhere is running", async () => {
+  const answer = Promise.withResolvers<void>();
+  const elsewhere = Promise.withResolvers<void>();
+  renderWithMessages(<ListThatSaysItIsLoading load={() => answer.promise} />);
+  await act(async () => startTransition(() => elsewhere.promise));
+  const button = screen.getByRole("button", { name: "Try again" });
+
+  fireEvent.click(button);
+  expect(button).toHaveAttribute("aria-busy", "true");
+  await act(async () => answer.resolve());
+
+  expect(button).toHaveAttribute("aria-busy", "false");
+  expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+  await act(async () => elsewhere.resolve());
+});

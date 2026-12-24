@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/playground/load-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -16,6 +17,7 @@ import type { RefObject } from "react";
 import { NotificationItem } from "./notification-item";
 
 interface NotificationListProps {
+  headingId: string;
   notifications: Notification[];
   isLoading: boolean;
   isLoadingMore: boolean;
@@ -28,6 +30,7 @@ interface NotificationListProps {
 }
 
 export function NotificationList({
+  headingId,
   notifications,
   isLoading,
   isLoadingMore,
@@ -41,7 +44,7 @@ export function NotificationList({
   const t = useTranslations("notifications");
   const tCommon = useTranslations("common");
 
-  if (isLoading) {
+  if (isLoading && !hasError) {
     return (
       <div className="divide-y">
         {Array.from({ length: 3 }).map((_, i) => (
@@ -55,18 +58,11 @@ export function NotificationList({
     );
   }
 
-  if (hasError && notifications.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-2 px-4 py-8">
-        <p role="alert" className="text-sm text-destructive">
-          {t("error")}
-        </p>
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          {tCommon("actions.retry")}
-        </Button>
-      </div>
-    );
-  }
+  const loadError = hasError ? (
+    <LoadError headingId={headingId} onRetry={onRetry} isLoading={isLoading || isLoadingMore} />
+  ) : null;
+
+  if (loadError && notifications.length === 0) return loadError;
 
   if (notifications.length === 0) {
     return (
@@ -93,26 +89,22 @@ export function NotificationList({
         />
       ))}
 
-      {(hasError || hasNextPage) && (
-        <div className="flex items-center justify-center gap-2 px-4 py-3">
-          {hasError && (
-            <p role="alert" className="text-xs text-destructive">
-              {t("error")}
-            </p>
-          )}
+      {loadError}
+      {hasNextPage && !loadError ? (
+        <div className="flex justify-center px-4 py-3">
           <Button
             ref={loadMoreRef}
-            variant={hasError ? "outline" : "ghost"}
+            variant="ghost"
             size="sm"
-            onClick={hasError ? onRetry : onLoadMore}
+            onClick={onLoadMore}
             disabled={isLoadingMore}
             focusableWhenDisabled
           >
             {isLoadingMore && <Spinner data-icon="inline-start" />}
-            {tCommon(hasError ? "actions.retry" : "actions.loadMore")}
+            {tCommon("actions.loadMore")}
           </Button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

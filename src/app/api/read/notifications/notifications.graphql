@@ -1,0 +1,73 @@
+query Notifications($first: Int!, $after: String) {
+  notifications(first: $first, after: $after) {
+    edges {
+      node {
+        __typename
+        id
+        isRead
+        createdDate
+        ... on NewFollowerNotification {
+          follower {
+            id
+            username
+            displayName
+          }
+        }
+        ... on GameStartedNotification {
+          game {
+            id
+            sportType
+          }
+        }
+        ... on AddedToGameNotification {
+          game {
+            id
+            sportType
+            startDate
+            startDay
+          }
+          addedBy {
+            id
+            username
+            displayName
+          }
+        }
+        ... on GameInvitationReceivedNotification {
+          inviter {
+            id
+            username
+            displayName
+          }
+          game {
+            id
+            sportType
+          }
+          invitation {
+            id
+          }
+        }
+        ... on FollowRequestReceivedNotification {
+          requester {
+            id
+            username
+            displayName
+          }
+          followRequest {
+            id
+          }
+        }
+        ... on FollowRequestApprovedNotification {
+          approver {
+            id
+            username
+            displayName
+          }
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

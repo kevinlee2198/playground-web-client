@@ -1,9 +1,7 @@
 "use client";
 
-import {
-  fetchNotifications,
-  markNotificationsAsRead,
-} from "@/components/notification/actions";
+import { readNotifications } from "@/app/api/read/notifications/read-notifications";
+import { markNotificationsAsRead } from "@/components/notification/actions";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -14,27 +12,37 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotificationSubscription } from "@/hooks/use-notification-subscription";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
-import type {
-  Notification,
-  NotificationPageInfo,
-} from "@/lib/types/notification";
+import { focusHeading } from "@/lib/focus-heading";
+import type { ForwardPageInfo } from "@/lib/graphql-connection";
+import type { Notification } from "@/lib/types/notification";
 import { cn } from "@/lib/utils";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { NotificationList } from "./notification-list";
+
+const PAGE_SIZE = 10;
+
+interface ShownNotifications {
+  notifications: Notification[];
+  pageInfo: ForwardPageInfo | null;
+  loading: "list" | "more" | null;
+  failed: "list" | "more" | null;
+}
 
 export function NotificationBell() {
   const { data: session } = useSession();
   const t = useTranslations("notifications");
   const pathname = usePathname();
 
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [pageInfo, setPageInfo] = useState<NotificationPageInfo | null>(null);
+  const [shown, setShown] = useState<ShownNotifications>({
+    notifications: [],
+    pageInfo: null,
+    loading: "list",
+    failed: null,
+  });
+  const { notifications, pageInfo, loading, failed } = shown;
   const [isOpen, setIsOpen] = useState(false);
-  const [failedLoad, setFailedLoad] = useState<"list" | "more" | null>(null);
-  const [isLoading, startLoadTransition] = useTransition();
-  const [isLoadingMore, startLoadMore] = useTransition();
 
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (prevPathname !== pathname) {
@@ -44,28 +52,45 @@ export function NotificationBell() {
     }
   }
 
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const newestRequestRef = useRef<symbol | null>(null);
+  const titleId = useId();
   const loadMoreRef = useRef<HTMLButtonElement>(null);
   const markingInFlightRef = useRef(new Set<string>());
 
-  const loadNotifications = useCallback(() => {
-    startLoadTransition(async () => {
-      const result = await fetchNotifications(10).catch(() => null);
-      if (result?.success) {
-        setFailedLoad(null);
-        setNotifications(result.edges?.map((e) => e.node) ?? []);
-        setPageInfo(result.pageInfo);
-      } else {
-        setFailedLoad("list");
+  const readList = useCallback(() => {
+    const request = Symbol();
+    newestRequestRef.current = request;
+
+    void readNotifications({ first: PAGE_SIZE }).then((result) => {
+      if (newestRequestRef.current !== request) return;
+      if (result.kind !== "loaded") {
+        setShown((prev) => ({ ...prev, loading: null, failed: "list" }));
+        return;
       }
+      const { edges, pageInfo } = result.data;
+      setShown({
+        notifications: edges.map(({ node }) => node),
+        pageInfo,
+        loading: null,
+        failed: null,
+      });
     });
   }, []);
 
+  const loadNotifications = useCallback(() => {
+    setShown((prev) => ({ ...prev, loading: "list" }));
+    readList();
+  }, [readList]);
+
+  const changeNotifications = useCallback(
+    (change: (notifications: Notification[]) => Notification[]) =>
+      setShown((prev) => ({ ...prev, notifications: change(prev.notifications) })),
+    [],
+  );
+
   useEffect(() => {
-    if (session?.user) {
-      loadNotifications();
-    }
-  }, [session?.user, loadNotifications]);
+    if (session?.user) readList();
+  }, [session?.user, readList]);
 
   useEffect(() => {
     if (!session?.user) return;
@@ -80,14 +105,14 @@ export function NotificationBell() {
 
   const handleIncomingNotification = useCallback(
     (notification: Notification) => {
-      setNotifications((prev) => {
+      changeNotifications((prev) => {
         if (prev.some((n) => n.id === notification.id)) {
           return prev;
         }
         return [notification, ...prev];
       });
     },
-    [],
+    [changeNotifications],
   );
 
   useNotificationSubscription({
@@ -100,7 +125,7 @@ export function NotificationBell() {
     if (markingInFlightRef.current.has(id)) return;
     markingInFlightRef.current.add(id);
 
-    setNotifications((prev) =>
+    changeNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
     );
 
@@ -108,11 +133,11 @@ export function NotificationBell() {
     markingInFlightRef.current.delete(id);
 
     if (!result?.success && !markingInFlightRef.current.has(id)) {
-      setNotifications((prev) =>
+      changeNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)),
       );
     }
-  }, []);
+  }, [changeNotifications]);
 
   const handleMarkAllAsRead = useCallback(async (): Promise<void> => {
     const unreadIds = notifications
@@ -124,7 +149,7 @@ export function NotificationBell() {
 
     for (const id of unreadIds) markingInFlightRef.current.add(id);
 
-    setNotifications((prev) =>
+    changeNotifications((prev) =>
       prev.map((n) => (unreadIds.includes(n.id) ? { ...n, isRead: true } : n)),
     );
 
@@ -132,7 +157,7 @@ export function NotificationBell() {
     for (const id of unreadIds) markingInFlightRef.current.delete(id);
 
     if (!result?.success) {
-      setNotifications((prev) =>
+      changeNotifications((prev) =>
         prev.map((n) =>
           unreadIds.includes(n.id) && !markingInFlightRef.current.has(n.id)
             ? { ...n, isRead: false }
@@ -140,7 +165,7 @@ export function NotificationBell() {
         ),
       );
     }
-  }, [notifications]);
+  }, [notifications, changeNotifications]);
 
   if (!session?.user) return null;
 
@@ -153,28 +178,29 @@ export function NotificationBell() {
     }
   }
 
-  function handleLoadMore() {
-    const cursor = pageInfo?.endCursor;
-    if (!cursor) return;
-    setFailedLoad(null);
-    startLoadMore(async () => {
-      const result = await fetchNotifications(10, cursor).catch(() => null);
-      if (result?.success) {
-        if (
-          !result.pageInfo?.hasNextPage &&
-          document.activeElement === loadMoreRef.current
-        ) {
-          titleRef.current?.focus();
-        }
-        setNotifications((prev) => [
-          ...prev,
-          ...(result.edges?.map((e) => e.node) ?? []),
-        ]);
-        setPageInfo(result.pageInfo);
-      } else {
-        setFailedLoad("more");
-      }
-    });
+  async function handleLoadMore() {
+    const after = pageInfo?.endCursor;
+    if (!after) return;
+    const request = Symbol();
+    newestRequestRef.current = request;
+    setShown((prev) => ({ ...prev, loading: "more" }));
+
+    const result = await readNotifications({ first: PAGE_SIZE, after });
+    if (newestRequestRef.current !== request) return;
+    const next = result.kind === "loaded" ? result.data : null;
+    if (!next?.pageInfo.hasNextPage && document.activeElement === loadMoreRef.current) {
+      focusHeading(titleId);
+    }
+    if (!next) {
+      setShown((prev) => ({ ...prev, loading: null, failed: "more" }));
+      return;
+    }
+    setShown((prev) => ({
+      notifications: [...prev.notifications, ...next.edges.map(({ node }) => node)],
+      pageInfo: next.pageInfo,
+      loading: null,
+      failed: null,
+    }));
   }
 
   const displayCount = unreadCount > 99 ? "99+" : unreadCount.toString();
@@ -201,7 +227,7 @@ export function NotificationBell() {
       />
       <PopoverContent align="end" className="w-[360px] p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h3 ref={titleRef} tabIndex={-1} className="text-sm font-semibold">
+          <h3 id={titleId} className="text-sm font-semibold">
             {t("title")}
           </h3>
           {unreadCount > 0 && (
@@ -216,15 +242,16 @@ export function NotificationBell() {
         </div>
         <ScrollArea className="max-h-[400px] overscroll-contain">
           <NotificationList
+            headingId={titleId}
             notifications={notifications}
-            isLoading={isLoading}
-            isLoadingMore={isLoadingMore}
-            hasError={failedLoad !== null}
+            isLoading={loading === "list"}
+            isLoadingMore={loading === "more"}
+            hasError={failed !== null}
             hasNextPage={pageInfo?.hasNextPage ?? false}
             loadMoreRef={loadMoreRef}
             onLoadMore={handleLoadMore}
             onMarkAsRead={handleMarkAsRead}
-            onRetry={failedLoad === "more" ? handleLoadMore : loadNotifications}
+            onRetry={failed === "more" ? handleLoadMore : loadNotifications}
           />
         </ScrollArea>
       </PopoverContent>

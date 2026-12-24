@@ -1,12 +1,9 @@
 "use server";
 
 import { errorFragment, notificationInlineFragments } from "@/lib/graphql-fragments";
-import { authMutate, authQuery } from "@/lib/graphql-request";
+import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
-import type {
-  FetchNotificationsResult,
-  MarkNotificationsAsReadResult,
-} from "@/lib/types/notification";
+import type { MarkNotificationsAsReadResult } from "@/lib/types/notification";
 
 const notificationNodeSelection = {
   __typename: true,
@@ -15,59 +12,6 @@ const notificationNodeSelection = {
   createdDate: true,
   __on: notificationInlineFragments,
 };
-
-function buildNotificationsQuery(first: number, after?: string) {
-  const args: Record<string, unknown> = { first };
-  if (after) {
-    args.after = after;
-  }
-
-  return {
-    notifications: {
-      __args: args,
-      edges: {
-        cursor: true,
-        node: notificationNodeSelection,
-      },
-      pageInfo: {
-        hasNextPage: true,
-        endCursor: true,
-      },
-    },
-  };
-}
-
-export async function fetchNotifications(
-  first: number,
-  after?: string,
-): Promise<FetchNotificationsResult> {
-  try {
-    const queryObj = buildNotificationsQuery(first, after);
-    const response = await authQuery(queryObj);
-
-    if (response.errors?.length > 0) {
-      return {
-        success: false,
-        edges: null,
-        pageInfo: null,
-      };
-    }
-
-    const data = response.data?.notifications;
-    return {
-      success: true,
-      edges: data?.edges ?? [],
-      pageInfo: data?.pageInfo ?? { hasNextPage: false, endCursor: null },
-    };
-  } catch (error) {
-    console.error("Failed to fetch notifications:", error);
-    return {
-      success: false,
-      edges: null,
-      pageInfo: null,
-    };
-  }
-}
 
 export async function markNotificationsAsRead(
   ids: string[],

@@ -81,24 +81,8 @@ export function isKnownNotificationType(
   );
 }
 
-export interface NotificationEdge {
-  cursor: string;
-  node: Notification;
-}
-
-export interface NotificationPageInfo {
-  hasNextPage: boolean;
-  endCursor: string | null;
-}
-
 export interface NotificationEvent {
   notification: Notification | null;
-}
-
-export interface FetchNotificationsResult {
-  success: boolean;
-  edges: NotificationEdge[] | null;
-  pageInfo: NotificationPageInfo | null;
 }
 
 export interface MarkNotificationsAsReadResult {

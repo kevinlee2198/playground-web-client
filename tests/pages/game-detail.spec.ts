@@ -11,6 +11,7 @@ import type {
   SportType,
 } from "@/graphql/enums.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -33,7 +34,7 @@ import {
   mockUserRef,
   type MockGame,
 } from "../fixtures/mock-data/games";
-import { buildConnection } from "../fixtures/mock-data/connection";
+import { buildConnection, emptyConnection } from "../fixtures/mock-data/connection";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 
 const longNamed = mockUserRef(
@@ -70,6 +71,27 @@ const rosteredGame: Partial<MockGame> = {
     }),
   ]),
 };
+
+const HEADER_READS = [
+  {
+    read: "the current user",
+    address: /\/api\/read\/current-user/,
+    answerAfter: (released: Promise<void>) =>
+      answer(CurrentUserDocument, async () => {
+        await released;
+        return { data: { me: mockCurrentUser() } };
+      }),
+  },
+  {
+    read: "the notifications",
+    address: /\/api\/read\/notifications/,
+    answerAfter: (released: Promise<void>) =>
+      answer(NotificationsDocument, async () => {
+        await released;
+        return { data: { notifications: emptyConnection() } };
+      }),
+  },
+];
 
 test.describe("Game Detail Page", () => {
   test("[CRITICAL] unauthenticated: asks to sign in for a private game, at the same address", async ({
@@ -168,34 +190,28 @@ test.describe("Game Detail Page", () => {
     await expect(stats).toBeFocused();
   });
 
-  test("stats: Try again does not wait for the current user", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    const release = Promise.withResolvers<void>();
-    next.onFetch(
-      answer(CurrentUserDocument, async () => {
-        await release.promise;
-        return { data: { me: mockCurrentUser() } };
-      }),
-    );
-    const request = authenticatedPage.waitForRequest(/\/api\/read\/current-user/);
-    const currentUser = authenticatedPage.waitForResponse(/\/api\/read\/current-user/);
-    answerGamePage(next, rosteredGame, { BASKETBALL: null });
-    await authenticatedPage.goto("/en/game/game-1");
-    const stats = authenticatedPage
-      .getByRole("main")
-      .getByRole("region", { name: "Stats", exact: true });
-    await expect(stats.getByRole("alert")).toBeVisible();
-    await request;
+  for (const { read, address, answerAfter } of HEADER_READS) {
+    test(`stats: Try again does not wait for ${read}`, async ({ authenticatedPage, next }) => {
+      const release = Promise.withResolvers<void>();
+      next.onFetch(answerAfter(release.promise));
+      const request = authenticatedPage.waitForRequest(address);
+      const response = authenticatedPage.waitForResponse(address);
+      answerGamePage(next, rosteredGame, { BASKETBALL: null });
+      await authenticatedPage.goto("/en/game/game-1");
+      const stats = authenticatedPage
+        .getByRole("main")
+        .getByRole("region", { name: "Stats", exact: true });
+      await expect(stats.getByRole("alert")).toBeVisible();
+      await request;
 
-    answerGamePage(next, rosteredGame);
-    await stats.getByRole("button", { name: "Try again" }).click();
+      answerGamePage(next, rosteredGame);
+      await stats.getByRole("button", { name: "Try again" }).click();
 
-    await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
-    release.resolve();
-    await (await currentUser).finished();
-  });
+      await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
+      release.resolve();
+      await (await response).finished();
+    });
+  }
 
   test("authenticated: a retry that finds no stats says so where the keyboard is", async ({
     authenticatedPage,

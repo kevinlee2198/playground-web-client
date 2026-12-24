@@ -2,9 +2,11 @@
 import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { setAuthCookies } from "./auth.fixture";
 import { defaultFetchHandler } from "./graphql-handlers";
 import { answer, answerGraphQL, trackAnswers } from "./graphql-mock";
+import { emptyConnection } from "./mock-data/connection";
 import { mockCurrentUser, mockMeResponse } from "./mock-data/me";
 
 type TestFixtures = {
@@ -19,6 +21,7 @@ export const test = base.extend<TestFixtures>({
     next.onFetch(defaultFetchHandler);
     next.onFetch(answers.refuseUnanswered);
     next.onFetch(answer(CurrentUserDocument, () => ({ data: { me: mockCurrentUser() } })));
+    next.onFetch(answer(NotificationsDocument, () => ({ data: { notifications: emptyConnection() } })));
 
     await use({
       onFetch(handler) {

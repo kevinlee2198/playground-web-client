@@ -1,18 +1,18 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  FetchNotificationsResult,
-  FollowRequestReceivedNotification,
-  Notification,
-} from "@/lib/types/notification";
+import type { NotificationsQuery } from "@/app/api/read/notifications/notifications.generated";
+import type { ReadResult } from "@/lib/graphql/read-for";
+import type { FollowRequestReceivedNotification } from "@/lib/types/notification";
 import { ErrorPage } from "../../helpers/error-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { session, fetchNotifications, markNotificationsAsRead, approveFollowRequest, toast } =
+type Read = ReadResult<NotificationsQuery["notifications"]>;
+
+const { session, readNotifications, markNotificationsAsRead, approveFollowRequest, toast } =
   vi.hoisted(() => ({
-    session: { user: { name: "Test User" } },
-    fetchNotifications: vi.fn(),
+    session: { subject: "a", user: { name: "Test User" } },
+    readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
     markNotificationsAsRead: vi.fn(),
     approveFollowRequest: vi.fn(),
     toast: { add: vi.fn() },
@@ -28,17 +28,19 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
   Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
-vi.mock("@/components/notification/actions", () => ({
-  fetchNotifications,
-  markNotificationsAsRead,
-}));
+vi.mock("@/app/api/read/notifications/read-notifications", () => ({ readNotifications }));
+vi.mock("@/components/notification/actions", () => ({ markNotificationsAsRead }));
 vi.mock("@/components/profile/follow-request-actions", () => ({
   approveFollowRequest,
   declineFollowRequest: vi.fn(),
 }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
+vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
+vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));
+vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
 import { NotificationBell } from "@/components/notification/notification-bell";
+import { Navbar } from "@/components/playground/navbar";
 
 const POLL_INTERVAL = 5 * 60 * 1000;
 
@@ -55,12 +57,18 @@ function followRequest(id: string, displayName: string): FollowRequestReceivedNo
 
 const alice = followRequest("alice", "Alice");
 const bob = followRequest("bob", "Bob");
+const FAILED: Read = { kind: "failed" };
 
-function loaded(nodes: Notification[], endCursor: string | null = null): FetchNotificationsResult {
+function loaded(
+  nodes: FollowRequestReceivedNotification[],
+  endCursor: string | null = null,
+): Read {
   return {
-    success: true,
-    edges: nodes.map((node) => ({ cursor: node.id, node })),
-    pageInfo: { hasNextPage: endCursor !== null, endCursor },
+    kind: "loaded",
+    data: {
+      edges: nodes.map((node) => ({ node })),
+      pageInfo: { hasNextPage: endCursor !== null, endCursor },
+    },
   };
 }
 
@@ -105,6 +113,7 @@ function expectPageKept() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
+  Object.assign(session, { subject: "a", user: { name: "Test User" } });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -115,7 +124,7 @@ afterEach(() => {
 
 describe("NotificationBell when no answer comes", () => {
   it("keeps the page when the first load gets no answer", async () => {
-    fetchNotifications.mockImplementation(noAnswer);
+    readNotifications.mockResolvedValue(FAILED);
 
     await renderPage();
 
@@ -125,123 +134,154 @@ describe("NotificationBell when no answer comes", () => {
   });
 
   it("keeps the page and the count when the five-minute load gets no answer, and loads again after five more", async () => {
-    fetchNotifications.mockResolvedValueOnce(loaded([alice]));
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
     await renderPage();
-    fetchNotifications.mockImplementationOnce(noAnswer);
+    readNotifications.mockResolvedValueOnce(FAILED);
 
     await settle(POLL_INTERVAL);
 
-    expect(fetchNotifications).toHaveBeenCalledTimes(2);
+    expect(readNotifications).toHaveBeenCalledTimes(2);
     expectPageKept();
     expect(bell()).toHaveTextContent("1");
     expect(toast.add).not.toHaveBeenCalled();
 
-    fetchNotifications.mockResolvedValueOnce(loaded([bob, alice]));
+    readNotifications.mockResolvedValueOnce(loaded([bob, alice]));
     await settle(POLL_INTERVAL);
 
     expect(bell()).toHaveTextContent("2");
   });
 
-  it("offers Try again in the list when the load after a press gets no answer", async () => {
-    fetchNotifications.mockResolvedValueOnce(loaded([]));
-    await renderPage();
-    fetchNotifications.mockImplementationOnce(noAnswer);
+  it.each<Read>([FAILED, { kind: "signIn" }])(
+    "offers Try again in the list when the load after a press ends in $kind",
+    async (answer) => {
+      readNotifications.mockResolvedValueOnce(loaded([]));
+      await renderPage();
+      readNotifications.mockResolvedValueOnce(answer);
 
-    await pressBell();
+      await pressBell();
 
-    expectPageKept();
-    expect(screen.getByText("Failed to load notifications")).toBeInTheDocument();
-    expect(screen.queryByText("All caught up.")).not.toBeInTheDocument();
+      expectPageKept();
+      expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+      expect(screen.queryByText("All caught up.")).not.toBeInTheDocument();
 
-    fetchNotifications.mockResolvedValueOnce(loaded([alice]));
-    await press("Try again");
+      readNotifications.mockResolvedValueOnce(loaded([alice]));
+      await press("Try again");
 
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.queryByText("Failed to load notifications")).not.toBeInTheDocument();
-  });
+      expect(screen.getByText("Alice")).toBeInTheDocument();
+      expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+    },
+  );
 
   it("keeps the entries when the load after a press gets no answer, and Try again reads the list again", async () => {
-    fetchNotifications.mockResolvedValueOnce(loaded([alice]));
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
     await renderPage();
-    fetchNotifications.mockImplementationOnce(noAnswer);
+    readNotifications.mockResolvedValueOnce(FAILED);
 
     await pressBell();
 
     expectPageKept();
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByText("Failed to load notifications")).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
 
-    fetchNotifications.mockResolvedValueOnce(loaded([bob, alice]));
+    readNotifications.mockResolvedValueOnce(loaded([bob, alice]));
     await press("Try again");
 
     expect(screen.getByText("Bob")).toBeInTheDocument();
-    expect(screen.queryByText("Failed to load notifications")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
   });
 
   it("shows no failure when the load after a press succeeds and only the one before it failed", async () => {
-    const first = Promise.withResolvers<FetchNotificationsResult>();
-    const second = Promise.withResolvers<FetchNotificationsResult>();
-    fetchNotifications.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const first = Promise.withResolvers<Read>();
+    const second = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     await renderPage();
     await pressBell();
 
-    first.reject(new TypeError("Failed to fetch"));
+    first.resolve(FAILED);
     await settle();
     second.resolve(loaded([alice]));
     await settle();
 
     expectPageKept();
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.queryByText("Failed to load notifications")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
   });
 
   it("keeps the entries when Load more gets no answer, and Try again adds the next ones", async () => {
-    fetchNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
-    fetchNotifications.mockImplementationOnce(noAnswer);
+    readNotifications.mockResolvedValueOnce(FAILED);
 
     await press("Load More");
 
     expectPageKept();
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Failed to load notifications");
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
 
-    fetchNotifications.mockResolvedValueOnce(loaded([bob]));
+    readNotifications.mockResolvedValueOnce(loaded([bob]));
     await press("Try again");
 
-    expect(fetchNotifications).toHaveBeenLastCalledWith(10, "cursor-1");
+    expect(readNotifications).toHaveBeenLastCalledWith({ first: 10, after: "cursor-1" });
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("Bob")).toBeInTheDocument();
-    expect(screen.queryByText("Failed to load notifications")).not.toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
   });
 
-  it("keeps the focus on the button when Try again loads more, so that Enter cannot mark everything read", async () => {
-    fetchNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+  it("keeps the focus on Try again while it loads more, then moves it to the title, so that Enter cannot mark everything read", async () => {
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
-    fetchNotifications.mockImplementationOnce(noAnswer);
+    readNotifications.mockResolvedValueOnce(FAILED);
     await press("Load More");
-    const answer = Promise.withResolvers<FetchNotificationsResult>();
-    fetchNotifications.mockReturnValueOnce(answer.promise);
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
     const tryAgain = screen.getByRole("button", { name: "Try again" });
     tryAgain.focus();
 
     await press("Try again");
     expect(tryAgain).toHaveFocus();
     expect(tryAgain).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
 
     answer.resolve(loaded([bob], "cursor-2"));
     await settle();
-    expect(tryAgain).toHaveFocus();
-    expect(tryAgain).toHaveTextContent("Load More");
+    expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
+  });
+
+  it("keeps the entries and Try again in place while the list is read again after a failure", async () => {
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
+    await renderPage();
+    readNotifications.mockResolvedValueOnce(FAILED);
+    await pressBell();
+    readNotifications.mockReturnValueOnce(new Promise(() => {}));
+
+    await press("Try again");
+
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");
+    expect(readNotifications).toHaveBeenCalledTimes(3);
+  });
+
+  it("moves the focus to the title when Load More gets no answer", async () => {
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    readNotifications.mockResolvedValueOnce(FAILED);
+    screen.getByRole("button", { name: "Load More" }).focus();
+
+    await press("Load More");
+
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
   });
 
   it("moves the focus to the title when Load More brings the last entries, so that Enter cannot mark everything read", async () => {
-    fetchNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
-    fetchNotifications.mockResolvedValueOnce(loaded([bob]));
+    readNotifications.mockResolvedValueOnce(loaded([bob]));
     screen.getByRole("button", { name: "Load More" }).focus();
 
     await press("Load More");
@@ -251,18 +291,18 @@ describe("NotificationBell when no answer comes", () => {
   });
 
   it("announces a five-minute load that gets no answer while the list is open", async () => {
-    fetchNotifications.mockResolvedValue(loaded([]));
+    readNotifications.mockResolvedValue(loaded([]));
     await renderPage();
     await pressBell();
-    fetchNotifications.mockImplementationOnce(noAnswer);
+    readNotifications.mockResolvedValueOnce(FAILED);
 
     await settle(POLL_INTERVAL);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Failed to load notifications");
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
   });
 
   it("shows an entry as unread again when marking it read gets no answer, and can mark it later", async () => {
-    fetchNotifications.mockResolvedValue(loaded([alice]));
+    readNotifications.mockResolvedValue(loaded([alice]));
     markNotificationsAsRead.mockImplementation(noAnswer);
     await renderPage();
     await pressBell();
@@ -286,7 +326,7 @@ describe("NotificationBell when no answer comes", () => {
   });
 
   it("keeps the page and the buttons when approving a follow request gets no answer", async () => {
-    fetchNotifications.mockResolvedValue(loaded([alice]));
+    readNotifications.mockResolvedValue(loaded([alice]));
     approveFollowRequest.mockImplementation(noAnswer);
     await renderPage();
     await pressBell();
@@ -300,4 +340,59 @@ describe("NotificationBell when no answer comes", () => {
       type: "error",
     });
   });
+});
+
+describe("NotificationBell when answers overlap", () => {
+  it("leaves out an older answer that arrives after a newer one", async () => {
+    const older = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(older.promise).mockResolvedValueOnce(loaded([bob]));
+    await renderPage();
+    await pressBell();
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+
+    older.resolve(loaded([alice]));
+    await settle();
+
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(screen.queryByText("Alice")).not.toBeInTheDocument();
+  });
+
+  it("leaves out Load More when the list was read again meanwhile", async () => {
+    const more = Promise.withResolvers<Read>();
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    readNotifications.mockReturnValueOnce(more.promise);
+    await press("Load More");
+    await settle(POLL_INTERVAL);
+
+    more.resolve(loaded([bob]));
+    await settle();
+
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
+  });
+});
+
+it.each([
+  ["is held", () => new Promise<Read>(() => {})],
+  ["fails", async () => FAILED],
+])("shows another person nothing of the person before when their read %s", async (_how, answer) => {
+  readNotifications.mockResolvedValue(loaded([alice]));
+  const view = renderWithMessages(<Navbar />);
+  await pressBell();
+  expect(bell()).toHaveTextContent("1");
+  expect(screen.getByText("Alice")).toBeInTheDocument();
+  readNotifications.mockImplementation(answer);
+
+  Object.assign(session, { subject: "b", user: { name: "Bob" } });
+  view.rerender(<Navbar />);
+  await settle();
+
+  expect(bell()).toHaveTextContent(/^Notifications$/);
+  expect(screen.queryByText("Alice")).not.toBeInTheDocument();
+  await pressBell();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(screen.queryByText("Alice")).not.toBeInTheDocument();
 });

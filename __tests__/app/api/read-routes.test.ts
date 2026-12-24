@@ -19,7 +19,10 @@ afterAll(async () => {
   await keycloak.close();
 });
 
-it.each([["current-user", () => import("@/app/api/read/current-user/route")]])(
+it.each([
+  ["current-user", () => import("@/app/api/read/current-user/route")],
+  ["notifications", () => import("@/app/api/read/notifications/route")],
+])(
   "%s asks for a sign-in and sends nothing when there is no session",
   async (path, load) => {
     const { GET } = await load();

@@ -1,45 +1,57 @@
-import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
+import type { Page } from "@playwright/test";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
+import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { OTHER_USER_ID } from "../fixtures/test-ids";
+
+function answerTwoWithoutLinks(next: NextFixture) {
+  const createdDate = new Date().toISOString();
+  next.onFetch(
+    answer(NotificationsDocument, () => ({
+      data: {
+        notifications: buildConnection([
+          {
+            __typename: "GameStartedNotification" as const,
+            id: "notif-started",
+            isRead: false,
+            createdDate,
+            game: null,
+          },
+          {
+            __typename: "GameInvitationReceivedNotification" as const,
+            id: "notif-invitation",
+            isRead: false,
+            createdDate,
+            inviter: {
+              id: OTHER_USER_ID,
+              username: "otheruser",
+              displayName: "Other User",
+            },
+            game: null,
+            invitation: null,
+          },
+        ]),
+      },
+    })),
+  );
+}
+
+async function marking(page: Page, id: string) {
+  const response = await page.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes(id)),
+  );
+  expect(await response.text()).toContain('"success":true');
+}
 
 test.describe("Notifications", () => {
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({
     authenticatedPage,
     next,
   }) => {
-    const createdDate = new Date().toISOString();
-    next.onFetch(
-      withMeGuardMap({
-        notifications: {
-          data: {
-            notifications: buildConnection([
-              {
-                __typename: "GameStartedNotification",
-                id: "notif-started",
-                isRead: false,
-                createdDate,
-                game: null,
-              },
-              {
-                __typename: "GameInvitationReceivedNotification",
-                id: "notif-invitation",
-                isRead: false,
-                createdDate,
-                inviter: {
-                  id: OTHER_USER_ID,
-                  username: "otheruser",
-                  displayName: "Other User",
-                },
-                game: null,
-                invitation: null,
-              },
-            ]),
-          },
-        },
-      }),
-    );
-
+    answerTwoWithoutLinks(next);
     answerFeed(next);
     await authenticatedPage.goto("/en");
     await authenticatedPage
@@ -55,5 +67,43 @@ test.describe("Notifications", () => {
     ).toBeVisible();
     await expect(panel.getByText("You have a new notification")).toHaveCount(0);
     await expect(panel.getByRole("link")).toHaveCount(0);
+  });
+
+  test("a notification without a link is marked as read with Enter and with Space", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerTwoWithoutLinks(next);
+    next.onFetch(
+      answerGraphQL(({ field }) =>
+        field === "readNotifications"
+          ? {
+              data: {
+                readNotifications: { __typename: "ReadNotificationsResponse", notifications: [] },
+              },
+            }
+          : undefined,
+      ),
+    );
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    const bell = authenticatedPage.getByRole("button", { name: "Notifications" });
+    await bell.click();
+    const panel = authenticatedPage.getByRole("dialog");
+    const started = panel.getByRole("button", { name: /A game has started/ });
+    const invitation = panel.getByRole("button", { name: /invited you to a game/ });
+
+    const marksStarted = marking(authenticatedPage, "notif-started");
+    await started.press("Enter");
+    await marksStarted;
+    await expect(started).toHaveAttribute("aria-disabled", "true");
+    await expect(started).toBeFocused();
+    await expect(invitation).toHaveAttribute("aria-disabled", "false");
+
+    const marksInvitation = marking(authenticatedPage, "notif-invitation");
+    await invitation.press("Space");
+    await marksInvitation;
+    await expect(invitation).toHaveAttribute("aria-disabled", "true");
+    await expect(panel.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   });
 });

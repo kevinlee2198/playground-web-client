@@ -1091,7 +1091,6 @@
     "title": "Notifications",
     "empty": "All caught up.",
     "markAllRead": "Mark all read",
-    "error": "Failed to load notifications",
     "templates": {
       "title": {
         "NewFollowerNotification": "New Follower",
