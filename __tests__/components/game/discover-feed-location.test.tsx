@@ -1,0 +1,115 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const { push, replace, address } = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  address: { search: new URLSearchParams() },
+}));
+
+vi.mock("@/app/[locale]/game/actions", () => ({ loadMoreGames: vi.fn() }));
+vi.mock("@/components/location/location-autocomplete", () => ({
+  LocationAutocomplete: () => null,
+}));
+vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push, replace }),
+  Link: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
+
+import { DiscoverFeed } from "@/components/game/discover-feed";
+import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import { stubIntersectionObserver } from "../../helpers/intersection-observer";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+
+const feed = () => (
+  <DiscoverFeed
+    initialEdges={[]}
+    initialPageInfo={{ hasNextPage: false, endCursor: null }}
+    initialFilters={{}}
+    statusChoice={null}
+    initialSort={{ field: GameSortField.START_DATE, direction: SortDirection.DESC }}
+    locationName={null}
+    hasLocation={false}
+    distanceMiles={25}
+  />
+);
+
+const getCurrentPosition = vi.fn<(found: PositionCallback) => void>();
+
+async function browserAsks() {
+  await waitFor(() => expect(getCurrentPosition).toHaveBeenCalled());
+}
+
+async function answerWithLocation() {
+  const [found] = getCurrentPosition.mock.lastCall!;
+  await act(async () =>
+    found({ coords: { latitude: 30.2672, longitude: -97.7431 } } as GeolocationPosition),
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  address.search = new URLSearchParams();
+  stubIntersectionObserver();
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    geolocation: { getCurrentPosition },
+    permissions: { query: vi.fn().mockResolvedValue({ state: "prompt" }) },
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it("keeps the filters chosen while the browser still asks for the location, even before their games have loaded", async () => {
+  renderWithMessages(feed());
+  await browserAsks();
+
+  fireEvent.click(screen.getByRole("button", { name: "Tennis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Final" }));
+  expect(push).toHaveBeenLastCalledWith("/?sportType=TENNIS&gameStatus=COMPLETE");
+
+  await answerWithLocation();
+  expect(replace).toHaveBeenCalledExactlyOnceWith(
+    "/?sportType=TENNIS&gameStatus=COMPLETE&lat=30.2672&lng=-97.7431",
+    { scroll: false },
+  );
+});
+
+it("adds the location to the address as it is when the location arrives", async () => {
+  const { rerender } = renderWithMessages(feed());
+  await browserAsks();
+
+  address.search = new URLSearchParams("gameStatus=SCHEDULED");
+  rerender(feed());
+
+  await answerWithLocation();
+  expect(replace).toHaveBeenCalledExactlyOnceWith(
+    "/?gameStatus=SCHEDULED&lat=30.2672&lng=-97.7431",
+    { scroll: false },
+  );
+});
+
+it("adds the place name of the IP lookup when the browser refuses the location", async () => {
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) },
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      Response.json({ latitude: 30.2672, longitude: -97.7431, locationName: "Austin" }),
+    ),
+  );
+
+  renderWithMessages(feed());
+
+  await waitFor(() =>
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/?lat=30.2672&lng=-97.7431&loc=Austin", {
+      scroll: false,
+    }),
+  );
+});

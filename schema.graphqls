@@ -1,4 +1,4 @@
-# From the backend at a047064e6e7df93a2fd2e518a946ec5b52620b4b
+# From the backend at 623d8eafaaa97f51e6390f8647f39b04501b6955
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1670,10 +1670,8 @@ input GameFilterInput {
   Returns no games unless that user's game list is visible to the viewer (User.gameHistoryVisible); your own id always lists.
   """
   userId: ID
-  """
-  Equals
-  """
-  gameStatus: GameStatus
+  """Only games in one of these statuses. Null or empty: every status."""
+  gameStatuses: [GameStatus!]
   """
   When true, only returns games where the current viewer is an OWNER or EDITOR.
   """

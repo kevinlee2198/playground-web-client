@@ -26,7 +26,7 @@ describe("GameStatus", () => {
     [GameStatus.SCHEDULED, "Upcoming", "Game not yet started"],
     [GameStatus.IN_PROGRESS, "Live", "Game in progress"],
     [GameStatus.COMPLETE, "Final", "Game finished, final score"],
-    [GameStatus.FINALIZED, "Finalized", "Game results finalized"],
+    [GameStatus.FINALIZED, "Final", "Game finished, final score"],
     [GameStatus.CANCELLED, "Cancelled", "Game cancelled"],
     [GameStatus.FORFEITED, "Forfeited", "Game forfeited"],
   ])("%s reads %s, and %s to a screen reader", (status, name, ariaLabel) => {

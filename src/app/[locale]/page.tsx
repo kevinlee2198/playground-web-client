@@ -16,7 +16,7 @@ import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
-import { isGameStatus, isKnownSport } from "@/lib/constants";
+import { FeedStatusChoices, isKnownSport, StatusesByChoice } from "@/lib/constants";
 import { request } from "@/lib/graphql/request";
 import {
   milesToMeters,
@@ -112,11 +112,11 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
     ? queryParams.sportType
     : undefined;
 
-  const validGameStatus = isGameStatus(queryParams.gameStatus)
-    ? queryParams.gameStatus
-    : undefined;
+  const statusChoice =
+    FeedStatusChoices.find((choice) => choice === queryParams.gameStatus) ?? null;
+  const gameStatuses = statusChoice ? StatusesByChoice[statusChoice] : undefined;
 
-  const lookbackDays = validGameStatus === GameStatus.COMPLETE ? 30 : 7;
+  const lookbackDays = statusChoice === GameStatus.COMPLETE ? 30 : 7;
   const startAfterDate = new Date();
   startAfterDate.setDate(startAfterDate.getDate() - lookbackDays);
 
@@ -126,7 +126,7 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
   const filters: GameFilterInput = {
     startAfter: startAfterDate.toISOString(),
     sportType: validSportType,
-    gameStatus: validGameStatus,
+    gameStatuses,
     nearLocation: parsedLocation
       ? {
           latitude: parsedLocation.latitude,
@@ -178,6 +178,7 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
           initialEdges={games.edges}
           initialPageInfo={games.pageInfo}
           initialFilters={filters}
+          statusChoice={statusChoice}
           initialSort={{ field: sortField, direction: sortDirection }}
           locationName={parsedLocation?.locationName ?? null}
           hasLocation={hasNearLocation}

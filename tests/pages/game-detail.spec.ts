@@ -349,24 +349,6 @@ test.describe("Game Detail Page", () => {
     await expect(authenticatedPage).toHaveTitle("Game Details");
   });
 
-  test("authenticated: completed game with finalized results shows badge", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerGamePage(next, {
-      gameStatus: "FINALIZED",
-      viewerGameRole: "OWNER",
-      participants: buildConnection([
-        mockTeam({ id: "p1", name: "Team A" }),
-        mockTeam({ id: "p2", name: "Team B" }),
-      ]),
-    });
-    await authenticatedPage.goto("/en/game/game-1");
-    await expect(
-      authenticatedPage.getByText(/results finalized/i),
-    ).toBeVisible();
-  });
-
   test("authenticated: owner sees finalize option for completed game", async ({
     authenticatedPage,
     next,

@@ -17,9 +17,24 @@ function isValueOf<T extends string>(
   return Object.values<unknown>(values).includes(value);
 }
 
-export function isGameStatus(value: unknown): value is GameStatus {
-  return isValueOf(GameStatus, value);
-}
+export const StatusChoices = Object.values(GameStatus).filter(
+  (status) => status !== GameStatus.FINALIZED,
+);
+export type StatusChoice = (typeof StatusChoices)[number];
+
+export const FeedStatusChoices = [
+  GameStatus.SCHEDULED,
+  GameStatus.IN_PROGRESS,
+  GameStatus.COMPLETE,
+] as const;
+
+export const StatusesByChoice: Record<StatusChoice, GameStatus[]> = {
+  SCHEDULED: [GameStatus.SCHEDULED],
+  IN_PROGRESS: [GameStatus.IN_PROGRESS],
+  COMPLETE: [GameStatus.COMPLETE, GameStatus.FINALIZED],
+  CANCELLED: [GameStatus.CANCELLED],
+  FORFEITED: [GameStatus.FORFEITED],
+};
 
 export function isKnownSport(value: unknown): value is SportType {
   return isValueOf(SportType, value);

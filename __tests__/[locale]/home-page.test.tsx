@@ -80,6 +80,21 @@ describe("the home page of a visitor", () => {
     });
   });
 
+  it("asks for the finished games of the last 30 days", async () => {
+    await openPage({ gameStatus: "COMPLETE" });
+
+    const { startAfter, gameStatuses } = sentVariables().input;
+    expect(gameStatuses).toEqual(["COMPLETE", "FINALIZED"]);
+    expect((Date.now() - Date.parse(startAfter)) / 86_400_000).toBeCloseTo(30, 0);
+  });
+
+  it.each(["CANCELLED", "FORFEITED"])("takes %s, which no chip shows, for no filter", async (gameStatus) => {
+    await openPage({ gameStatus });
+
+    expect(sentVariables().input).not.toHaveProperty("gameStatuses");
+    expect(discoverFeed).toHaveBeenCalledWith(expect.objectContaining({ statusChoice: null }));
+  });
+
   it("shows the games when errors came with them", async () => {
     request.mockResolvedValue({ data: { games }, errors: [{ message: "part of it failed" }] });
 

@@ -2,12 +2,17 @@
 
 import type { IpGeocodeResponse } from "@/app/api/geocode/ip/route";
 import { isValidCoordinates } from "@/lib/location-detection";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+
+interface FoundLocation {
+  latitude: number;
+  longitude: number;
+  locationName: string | null;
+}
 
 interface UseUserLocationOptions {
-  skip?: boolean;
+  skip: boolean;
+  onFound: (location: FoundLocation) => void;
 }
 
 interface UseUserLocationResult {
@@ -16,8 +21,7 @@ interface UseUserLocationResult {
 
 /**
  * Detects user location via Browser Geolocation → IP fallback.
- * When a location is detected, updates URL search params (lat, lng, loc)
- * which triggers a Server Component re-render.
+ * When a location is detected, calls `onFound` with it.
  *
  * Returns `{ completed }` so the caller can distinguish "still detecting"
  * from "detection finished, no location found".
@@ -27,13 +31,12 @@ interface UseUserLocationResult {
  * - Detection has already finished in this component instance
  */
 export function useUserLocation({
-  skip = false,
-}: UseUserLocationOptions = {}): UseUserLocationResult {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const detectionFinished = useRef(false);
+  skip,
+  onFound,
+}: UseUserLocationOptions): UseUserLocationResult {
+  const detectionFinished = useRef(skip);
   const [completed, setCompleted] = useState(skip);
+  const reportFound = useEffectEvent(onFound);
 
   useEffect(() => {
     if (skip || detectionFinished.current) return;
@@ -43,14 +46,14 @@ export function useUserLocation({
     async function detect() {
       const browserLoc = await detectBrowserLocation();
       if (!cancelled && browserLoc) {
-        updateUrlWithLocation(browserLoc.latitude, browserLoc.longitude, null);
+        reportFound({ ...browserLoc, locationName: null });
         finish();
         return;
       }
 
       const ipLoc = await detectIpLocation();
       if (!cancelled && ipLoc) {
-        updateUrlWithLocation(ipLoc.latitude, ipLoc.longitude, ipLoc.locationName);
+        reportFound(ipLoc);
         finish();
         return;
       }
@@ -65,22 +68,11 @@ export function useUserLocation({
       setCompleted(true);
     }
 
-    function updateUrlWithLocation(lat: number, lng: number, loc: string | null) {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("lat", lat.toFixed(4));
-      params.set("lng", lng.toFixed(4));
-      if (loc) {
-        params.set("loc", loc);
-      }
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-    }
-
     detect();
 
     return () => {
       cancelled = true;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skip]);
 
   return { completed };

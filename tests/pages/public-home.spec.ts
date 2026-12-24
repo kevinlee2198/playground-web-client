@@ -80,6 +80,30 @@ test.describe("Unauthenticated Home Page", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("while the location is being found, choosing Final asks for both finished statuses and shows a confirmed game", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    next.onFetch(
+      answer(HomeGamesDocument, ({ input }) => ({
+        data: {
+          games: mockGameList(
+            input.gameStatuses?.join() === "COMPLETE,FINALIZED"
+              ? [mockGameCard({ gameStatus: "FINALIZED" })]
+              : [],
+          ),
+        },
+      })),
+    );
+    await unauthenticatedPage.route("**/api/geocode/ip", () => {});
+    await unauthenticatedPage.goto("/en");
+    await expect(unauthenticatedPage.getByText("Finding your location…")).toBeVisible();
+    const final = unauthenticatedPage.getByRole("button", { name: "Final" });
+    await final.click();
+    await expect(final).toHaveAttribute("aria-pressed", "true");
+    await expect(unauthenticatedPage.getByRole("img", { name: "Confirmed" })).toBeVisible();
+  });
+
   test("shows Get Started link", async ({ unauthenticatedPage, next }) => {
     answerPublicHome(next);
     await unauthenticatedPage.goto("/en");

@@ -15,9 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { GameStatus, SportType } from "@/graphql/enums.generated";
+import { SportType } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { StatusChoices, type StatusChoice } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
@@ -26,9 +27,10 @@ import { useSearchParams } from "next/navigation";
 
 interface GameListFiltersProps {
   currentFilters: GameFilterInput;
+  statusChoice: StatusChoice | null;
 }
 
-export function GameListFilters({ currentFilters }: GameListFiltersProps) {
+export function GameListFilters({ currentFilters, statusChoice }: GameListFiltersProps) {
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
@@ -65,7 +67,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
     currentFilters.startAfter ||
     currentFilters.startBefore ||
     currentFilters.sportType ||
-    currentFilters.gameStatus;
+    statusChoice;
 
   const parseDate = (dateString: string | null | undefined) => {
     if (!dateString) return undefined;
@@ -124,11 +126,11 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
       <div className="space-y-2">
         <Label>{t("game.filters.gameStatus")}</Label>
         <Select
-          value={currentFilters.gameStatus ?? null}
+          value={statusChoice}
           onValueChange={(value) =>
             updateFilter("gameStatus", value || undefined)
           }
-          items={Object.values(GameStatus).map((status) => ({
+          items={StatusChoices.map((status) => ({
             value: status,
             label: t(`game.status.${status}`),
           }))}
@@ -137,7 +139,7 @@ export function GameListFilters({ currentFilters }: GameListFiltersProps) {
             <SelectValue placeholder={t("game.filters.allStatuses")} />
           </SelectTrigger>
           <SelectContent>
-            {Object.values(GameStatus).map((status) => (
+            {StatusChoices.map((status) => (
               <SelectItem key={status} value={status}>
                 {t(`game.status.${status}`)}
               </SelectItem>

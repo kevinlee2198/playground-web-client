@@ -40,7 +40,7 @@ describe("loadMoreGames", () => {
   it("sends the filters, the sort and the cursor as variables", async () => {
     const filters = {
       sportType: SportType.TENNIS,
-      gameStatus: GameStatus.COMPLETE,
+      gameStatuses: [GameStatus.COMPLETE, GameStatus.FINALIZED],
       startAfter: "2026-01-01T00:00:00Z",
       startBefore: undefined,
       nearLocation: { latitude: 30.27, longitude: -97.74, radiusMeters: 40234 },
@@ -54,7 +54,7 @@ describe("loadMoreGames", () => {
     expect(body.variables).toEqual({
       input: {
         sportType: "TENNIS",
-        gameStatus: "COMPLETE",
+        gameStatuses: ["COMPLETE", "FINALIZED"],
         startAfter: "2026-01-01T00:00:00Z",
         nearLocation: { latitude: 30.27, longitude: -97.74, radiusMeters: 40234 },
       },

@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Pencil } from "lucide-react";
+import { CircleCheck, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
@@ -241,10 +241,10 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     );
   }
 
-  const finalizedBadge = game.gameStatus === GameStatus.FINALIZED && (
+  const confirmedBadge = game.gameStatus === GameStatus.FINALIZED && (
     <Badge variant="secondary">
-      <Lock className="h-3 w-3" aria-hidden="true" />
-      {t("game.scoreboard.resultsFinalized")}
+      <CircleCheck className="h-3 w-3" aria-hidden="true" />
+      {t("game.scoreboard.confirmed")}
     </Badge>
   );
 
@@ -252,7 +252,6 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     return (
       <div aria-live="polite" aria-atomic={true}>
         {renderScoreArea()}
-        {finalizedBadge}
       </div>
     );
   }
@@ -260,7 +259,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   return (
     <>
       {renderScoreArea()}
-      {finalizedBadge}
+      {confirmedBadge}
     </>
   );
 }

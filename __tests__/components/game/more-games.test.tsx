@@ -49,6 +49,7 @@ const lists = {
       initialEdges={edges}
       initialPageInfo={nextPage}
       initialFilters={filters}
+      statusChoice={null}
       initialSort={sort}
       locationName={null}
       hasLocation={false}

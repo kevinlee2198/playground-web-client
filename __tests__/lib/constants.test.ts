@@ -6,23 +6,22 @@ import {
   getSportMaxParticipants,
   getSportParticipationType,
   getSportWashClass,
-  isGameStatus,
   isKnownSport,
   ParticipationType,
   SportFormat,
+  StatusesByChoice,
 } from "@/lib/constants";
 import { unknownSport } from "../helpers/unknown-sport";
 
-describe("isGameStatus", () => {
-  it("accepts every real status", () => {
-    expect(isGameStatus("FINALIZED")).toBe(true);
-    expect(isGameStatus("SCHEDULED")).toBe(true);
-  });
-
-  it("rejects non-statuses", () => {
-    expect(isGameStatus("END_DATE")).toBe(false);
-    expect(isGameStatus(undefined)).toBe(false);
-    expect(isGameStatus("constructor")).toBe(false);
+describe("the status filter", () => {
+  it("asks for the statuses of each choice", () => {
+    expect(StatusesByChoice).toEqual({
+      SCHEDULED: ["SCHEDULED"],
+      IN_PROGRESS: ["IN_PROGRESS"],
+      COMPLETE: ["COMPLETE", "FINALIZED"],
+      CANCELLED: ["CANCELLED"],
+      FORFEITED: ["FORFEITED"],
+    });
   });
 });
 

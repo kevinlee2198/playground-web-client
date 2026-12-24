@@ -17,7 +17,12 @@ import { TypographyH1, TypographyP } from "@/components/ui/typography";
 import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
-import { isGameStatus, isKnownSport } from "@/lib/constants";
+import {
+  FeedStatusChoices,
+  isKnownSport,
+  StatusChoices,
+  StatusesByChoice,
+} from "@/lib/constants";
 import { authRequest } from "@/lib/graphql/request";
 import {
   milesToMeters,
@@ -58,16 +63,17 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
     ? queryParams.sportType
     : undefined;
 
-  const validGameStatus = isGameStatus(queryParams.gameStatus)
-    ? queryParams.gameStatus
-    : undefined;
+  const offeredChoices = activeTab === "discover" ? FeedStatusChoices : StatusChoices;
+  const statusChoice =
+    offeredChoices.find((choice) => choice === queryParams.gameStatus) ?? null;
+  const gameStatuses = statusChoice ? StatusesByChoice[statusChoice] : undefined;
 
   if (activeTab === "discover") {
     const parsedLocation = parseLocationParams(queryParams);
     const distanceMiles = parseRadiusParam(queryParams.radius);
     const hasNearLocation = !!parsedLocation;
 
-    const lookbackDays = validGameStatus === GameStatus.COMPLETE ? 30 : 7;
+    const lookbackDays = statusChoice === GameStatus.COMPLETE ? 30 : 7;
     const discoverStartAfterDate = new Date();
     discoverStartAfterDate.setDate(
       discoverStartAfterDate.getDate() - lookbackDays,
@@ -79,7 +85,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
     const discoverFilters: GameFilterInput = {
       startAfter: discoverStartAfterDate.toISOString(),
       sportType: validSportType,
-      gameStatus: validGameStatus,
+      gameStatuses,
       nearLocation: parsedLocation
         ? {
             latitude: parsedLocation.latitude,
@@ -151,6 +157,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
             initialEdges={discoverGames.edges}
             initialPageInfo={discoverGames.pageInfo}
             initialFilters={discoverFilters}
+            statusChoice={statusChoice}
             initialSort={{
               field: discoverSortField,
               direction: discoverSortDirection,
@@ -176,7 +183,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
         ? queryParams.startBefore
         : undefined,
     sportType: validSportType,
-    gameStatus: validGameStatus,
+    gameStatuses,
     myGames: queryParams.myGames === "true" ? true : undefined,
     invitedToMe: queryParams.invitedToMe === "true" ? true : undefined,
   };
@@ -250,7 +257,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
 
       <div className="mt-6 flex flex-col lg:flex-row gap-6">
         <aside className="lg:w-64 shrink-0">
-          <GameListFilters currentFilters={filters} />
+          <GameListFilters currentFilters={filters} statusChoice={statusChoice} />
         </aside>
 
         <div className="flex-1">

@@ -133,7 +133,7 @@
       "SCHEDULED": "Upcoming",
       "IN_PROGRESS": "Live",
       "COMPLETE": "Final",
-      "FINALIZED": "Finalized",
+      "FINALIZED": "Final",
       "CANCELLED": "Cancelled",
       "FORFEITED": "Forfeited"
     },
@@ -141,7 +141,7 @@
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
       "COMPLETE": "Game finished, final score",
-      "FINALIZED": "Game results finalized",
+      "FINALIZED": "Game finished, final score",
       "CANCELLED": "Game cancelled",
       "FORFEITED": "Game forfeited"
     },
@@ -269,7 +269,7 @@
       "noParticipants": "Add participants to track scores",
       "noScores": "No scores recorded",
       "edit": "Edit Score",
-      "resultsFinalized": "Results Finalized",
+      "confirmed": "Confirmed",
       "save": "Save Score",
       "scoreUpdated": "Score updated",
       "scoreUpdateError": "Failed to update score",
@@ -296,7 +296,7 @@
       "resultsUnfinalized": "Results have been unfinalized",
       "participantAdded": "{name} joined the game",
       "participantRemoved": "A participant left the game",
-      "resultsFinalizedWhileEditing": "Results have been finalized. Your edits were not saved."
+      "resultsFinalizedWhileEditing": "The result was confirmed. Your edits were not saved."
     },
     "hero": {
       "showMore": "Show more",

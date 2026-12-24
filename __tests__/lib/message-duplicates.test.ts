@@ -57,10 +57,17 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.scoreboard.resultsFinalized",
-      "game.success.resultsFinalized",
+      "game.status.COMPLETE",
+      "game.status.FINALIZED",
     ],
-    reason: "the state of a game; the confirmation of an action",
+    reason: "two backend statuses that are one word to a person",
+  },
+  {
+    keys: [
+      "game.statusAriaLabel.COMPLETE",
+      "game.statusAriaLabel.FINALIZED",
+    ],
+    reason: "two backend statuses that are one word to a person",
   },
   {
     keys: [

@@ -3,8 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
-import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
-import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import type { StatusChoice } from "@/lib/constants";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
 const { gameCard, mockLoadMoreGames } = vi.hoisted(() => ({
@@ -37,13 +37,18 @@ const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };
 
 const edge = { distance: null, node: basketballGameCard() };
 
-function renderFeed(initialEdges = [edge], initialFilters: GameFilterInput = {}, showFollowing?: boolean) {
+function renderFeed(
+  initialEdges = [edge],
+  statusChoice: StatusChoice | null = null,
+  showFollowing?: boolean,
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <DiscoverFeed
         initialEdges={initialEdges}
         initialPageInfo={pageInfo}
-        initialFilters={initialFilters}
+        initialFilters={{}}
+        statusChoice={statusChoice}
         initialSort={sort}
         locationName={null}
         hasLocation={false}
@@ -81,14 +86,11 @@ describe("DiscoverFeed", () => {
     await waitFor(() => expect(status).toBeEmptyDOMElement());
   });
 
-  it.each([
-    [GameStatus.COMPLETE, "No Final games found"],
-    [GameStatus.FINALIZED, "No Finalized games found"],
-  ])("names the %s status in the empty message", (gameStatus, message) => {
+  it("names the chosen status in the empty message", () => {
     stubIntersectionObserver();
-    renderFeed([], { gameStatus });
+    renderFeed([], "COMPLETE");
 
-    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByText("No Final games found")).toBeInTheDocument();
   });
 
   it("offers the statuses to filter by under the names the game cards use", () => {
@@ -114,7 +116,7 @@ describe("DiscoverFeed", () => {
     [true, true],
   ])("with showFollowing %s, passes %s to its cards", (showFollowing, expected) => {
     stubIntersectionObserver();
-    renderFeed([edge], {}, showFollowing);
+    renderFeed([edge], null, showFollowing);
 
     expect(gameCard).toHaveBeenCalledWith(
       expect.objectContaining({ game: edge.node, showFollowing: expected }),

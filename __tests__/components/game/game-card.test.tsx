@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,6 +57,17 @@ describe("GameCard", () => {
     expect(screen.getByText("Team Alpha")).toBeInTheDocument();
     expect(screen.getByText("Team Beta")).toBeInTheDocument();
     expect(screen.getByText("Winner")).toBeInTheDocument();
+  });
+
+  it.each([
+    [GameStatus.COMPLETE, 0],
+    [GameStatus.FINALIZED, 1],
+  ])("says Final once for a %s game, and Confirmed %i times", (gameStatus, marks) => {
+    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus })} />);
+    const status = screen.getByRole("img", { name: "Game finished, final score" });
+    expect(status).toHaveTextContent(/^Final$/);
+    expect(within(status).queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("img", { name: "Confirmed" })).toHaveLength(marks);
   });
 
   it("shows no status text or label for a status it does not know", () => {

@@ -22,7 +22,7 @@ import {
 import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
-import { Calendar, Lock, MapPin } from "lucide-react";
+import { Calendar, CircleCheck, Lock, MapPin } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
@@ -110,11 +110,21 @@ export function GameCard({
     );
   } else {
     statusIndicator = (
-      <span
-        aria-label={statusAriaLabel}
-        className="font-heading text-xs font-bold uppercase tracking-wider text-muted-foreground"
-      >
-        {t(`game.status.${game.gameStatus}`)}
+      <span className="inline-flex items-center gap-1 text-muted-foreground">
+        <span
+          role={statusAriaLabel ? "img" : undefined}
+          aria-label={statusAriaLabel}
+          className="font-heading text-xs font-bold uppercase tracking-wider"
+        >
+          {t(`game.status.${game.gameStatus}`)}
+        </span>
+        {game.gameStatus === GameStatus.FINALIZED ? (
+          <CircleCheck
+            role="img"
+            aria-label={t("game.scoreboard.confirmed")}
+            className="size-3"
+          />
+        ) : null}
       </span>
     );
   }

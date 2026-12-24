@@ -11,12 +11,13 @@ import { LoadError } from "@/components/playground/load-error";
 import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
-import type { GameStatus, SportType } from "@/graphql/enums.generated";
+import type { SportType } from "@/graphql/enums.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useGamePages } from "@/hooks/use-game-pages";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import type { StatusChoice } from "@/lib/constants";
 import type { LocationValue } from "@/lib/types/location";
 import type { GameSortParams } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
@@ -27,6 +28,7 @@ interface DiscoverFeedProps {
   initialEdges: GameListFragment["edges"];
   initialPageInfo: GameListFragment["pageInfo"];
   initialFilters: GameFilterInput;
+  statusChoice: StatusChoice | null;
   initialSort: GameSortParams;
   locationName: string | null;
   hasLocation: boolean;
@@ -40,6 +42,7 @@ export function DiscoverFeed({
   initialEdges,
   initialPageInfo,
   initialFilters,
+  statusChoice,
   initialSort,
   locationName,
   hasLocation,
@@ -54,7 +57,32 @@ export function DiscoverFeed({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const { completed: detectionCompleted } = useUserLocation({ skip: hasLocation });
+  const latestParams = useRef<URLSearchParams>(searchParams);
+  useEffect(() => {
+    latestParams.current = searchParams;
+  }, [searchParams]);
+
+  function addressWith(changes: Record<string, string | null>) {
+    const params = new URLSearchParams(latestParams.current);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) {
+        params.set(key, value);
+      } else {
+        params.delete(key);
+      }
+    }
+    latestParams.current = params;
+    return `${pathname}?${params.toString()}`;
+  }
+
+  const { completed: detectionCompleted } = useUserLocation({
+    skip: hasLocation,
+    onFound: ({ latitude, longitude, locationName: loc }) =>
+      router.replace(
+        addressWith({ lat: latitude.toFixed(4), lng: longitude.toFixed(4), loc }),
+        { scroll: false },
+      ),
+  });
 
   const isMounted = useSyncExternalStore(
     () => () => {},
@@ -82,46 +110,23 @@ export function DiscoverFeed({
     });
 
   function updateLocationInUrl(lat: number, lng: number, loc: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("lat", lat.toFixed(4));
-    params.set("lng", lng.toFixed(4));
-    params.set("loc", loc);
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(addressWith({ lat: lat.toFixed(4), lng: lng.toFixed(4), loc }));
   }
 
   function clearLocationInUrl() {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("lat");
-    params.delete("lng");
-    params.delete("loc");
-    params.delete("radius");
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(addressWith({ lat: null, lng: null, loc: null, radius: null }));
   }
 
   function updateRadiusInUrl(miles: number) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("radius", String(miles));
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(addressWith({ radius: String(miles) }));
   }
 
   function updateSportTypeInUrl(sportType: SportType | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (sportType) {
-      params.set("sportType", sportType);
-    } else {
-      params.delete("sportType");
-    }
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(addressWith({ sportType }));
   }
 
-  function updateGameStatusInUrl(gameStatus: GameStatus | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (gameStatus) {
-      params.set("gameStatus", gameStatus);
-    } else {
-      params.delete("gameStatus");
-    }
-    router.push(`${pathname}?${params.toString()}`);
+  function updateStatusChoiceInUrl(gameStatus: StatusChoice | null) {
+    router.push(addressWith({ gameStatus }));
   }
 
   function handleLocationSelect(loc: LocationValue) {
@@ -141,13 +146,10 @@ export function DiscoverFeed({
   }
 
   const activeSportType = initialFilters.sportType ?? null;
-  const activeGameStatus = initialFilters.gameStatus ?? null;
 
   function buildEmptyMessage(): string {
     const sportName = activeSportType ? tSports(activeSportType) : null;
-    const statusLabel = activeGameStatus
-      ? t(`game.status.${activeGameStatus}`)
-      : null;
+    const statusLabel = statusChoice ? t(`game.status.${statusChoice}`) : null;
     const namedLocation = hasLocation ? locationName : null;
 
     if (sportName && statusLabel && namedLocation) {
@@ -246,12 +248,10 @@ export function DiscoverFeed({
         <SportFilterPills
           selected={activeSportType}
           onSelect={updateSportTypeInUrl}
-          disabled={isDetecting}
         />
         <StatusFilterChips
-          selected={activeGameStatus}
-          onSelect={updateGameStatusInUrl}
-          disabled={isDetecting}
+          selected={statusChoice}
+          onSelect={updateStatusChoiceInUrl}
         />
       </div>
 
