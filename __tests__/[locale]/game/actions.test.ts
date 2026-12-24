@@ -285,7 +285,7 @@ describeMutation("finalizeGameResults", {
   },
   input: { id: "7" },
   result: { success: true, gameId: "7" },
-  failure: "Failed to finalize game results",
+  failure: "Failed to confirm game results",
 });
 
 describeMutation("unfinalizeGameResults", {
@@ -296,7 +296,7 @@ describeMutation("unfinalizeGameResults", {
   },
   input: { id: "7" },
   result: { success: true, gameId: "7" },
-  failure: "Failed to unfinalize game results",
+  failure: "Failed to reopen game results",
 });
 
 describeMutation("addGameEditor", {

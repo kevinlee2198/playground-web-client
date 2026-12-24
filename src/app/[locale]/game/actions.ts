@@ -145,7 +145,7 @@ export async function finalizeGameResults(
     return { success: true, gameId };
   } catch (error) {
     console.error("Failed to finalize game results:", error);
-    return unexpectedFailure("Failed to finalize game results");
+    return unexpectedFailure("Failed to confirm game results");
   }
 }
 
@@ -164,7 +164,7 @@ export async function unfinalizeGameResults(
     return { success: true, gameId };
   } catch (error) {
     console.error("Failed to unfinalize game results:", error);
-    return unexpectedFailure("Failed to unfinalize game results");
+    return unexpectedFailure("Failed to reopen game results");
   }
 }
 

@@ -349,7 +349,7 @@ test.describe("Game Detail Page", () => {
     await expect(authenticatedPage).toHaveTitle("Game Details");
   });
 
-  test("authenticated: owner sees finalize option for completed game", async ({
+  test("authenticated: owner sees Confirm Results for a finished game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -360,11 +360,11 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /finalize results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).toBeVisible();
   });
 
-  test("authenticated: owner sees unfinalize option for finalized game", async ({
+  test("authenticated: owner sees Reopen Results for a confirmed game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -375,11 +375,11 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /unfinalize results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /reopen results/i }),
     ).toBeVisible();
   });
 
-  test("authenticated: finalize option hidden for scheduled game", async ({
+  test("authenticated: Confirm Results hidden for scheduled game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -390,11 +390,11 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /finalize results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).not.toBeVisible();
   });
 
-  test("authenticated: editor sees finalize option for completed game", async ({
+  test("authenticated: editor sees Confirm Results for a finished game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -405,7 +405,7 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /more options/i }).click();
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /finalize results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).toBeVisible();
   });
 

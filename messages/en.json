@@ -173,10 +173,10 @@
       "end": "End Game",
       "starting": "Starting…",
       "ending": "Ending…",
-      "finalizeResults": "Finalize Results",
-      "unfinalizeResults": "Unfinalize Results",
-      "finalizing": "Finalizing…",
-      "unfinalizing": "Unfinalizing…",
+      "finalizeResults": "Confirm Results",
+      "unfinalizeResults": "Reopen Results",
+      "finalizing": "Confirming…",
+      "unfinalizing": "Reopening…",
       "createPrompt": "Create a game"
     },
     "deleteConfirmation": {
@@ -292,8 +292,8 @@
       "gameStarted": "Game is now live",
       "gameEnded": "Game has ended",
       "gameCancelled": "This game has been cancelled",
-      "resultsFinalized": "Results have been finalized",
-      "resultsUnfinalized": "Results have been unfinalized",
+      "resultsFinalized": "Results have been confirmed",
+      "resultsUnfinalized": "Results have been reopened",
       "participantAdded": "{name} joined the game",
       "participantRemoved": "A participant left the game",
       "resultsFinalizedWhileEditing": "The result was confirmed. Your edits were not saved."
@@ -309,8 +309,8 @@
       "started": "Game started",
       "participantAdded": "Participant added",
       "participantRemoved": "Participant removed",
-      "resultsFinalized": "Results finalized",
-      "resultsUnfinalized": "Results unfinalized"
+      "resultsFinalized": "Results confirmed",
+      "resultsUnfinalized": "Results reopened"
     },
     "errors": {
       "loadError": "Failed to load games",
@@ -318,8 +318,8 @@
       "updateError": "Failed to update game",
       "deleteError": "Failed to delete game",
       "startError": "Failed to start game",
-      "finalizeError": "Failed to finalize results",
-      "unfinalizeError": "Failed to unfinalize results",
+      "finalizeError": "Failed to confirm results",
+      "unfinalizeError": "Failed to reopen results",
       "participantError": "Failed to update participants"
     },
     "endOfList": "You've reached the end",

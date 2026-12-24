@@ -12,8 +12,8 @@ vi.mock("next-intl", () => ({
       "game.actions.delete": "Delete",
       "common.actions.moreOptions": "More options",
       "game.editors.title": "Manage Editors",
-      "game.actions.finalizeResults": "Finalize Results",
-      "game.actions.unfinalizeResults": "Unfinalize Results",
+      "game.actions.finalizeResults": "Confirm Results",
+      "game.actions.unfinalizeResults": "Reopen Results",
       "invitations.inviteUsers": "Invite Users",
       "game.success.started": "Game started",
       "game.errors.startError": "Failed to start",
@@ -197,7 +197,7 @@ describe("GameDetailActions", () => {
     expect(screen.getByRole("menuitem", { name: /Invite Users/i })).toBeInTheDocument();
   });
 
-  it("shows Finalize only when finalizeResults", () => {
+  it("shows Confirm Results only when finalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
         game={makeGame({
@@ -207,7 +207,7 @@ describe("GameDetailActions", () => {
       />,
     );
     openMenu();
-    expect(screen.queryByRole("menuitem", { name: /Finalize Results/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Confirm Results/i })).not.toBeInTheDocument();
     rerender(
       <GameDetailActions
         game={makeGame({
@@ -216,11 +216,11 @@ describe("GameDetailActions", () => {
         })}
       />,
     );
-    expect(screen.getByRole("menuitem", { name: /^Finalize Results/i })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /Unfinalize/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Confirm Results/i })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Reopen Results/i })).not.toBeInTheDocument();
   });
 
-  it("shows Unfinalize only when unfinalizeResults", () => {
+  it("shows Reopen Results only when unfinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
         game={makeGame({
@@ -230,7 +230,7 @@ describe("GameDetailActions", () => {
       />,
     );
     openMenu();
-    expect(screen.queryByRole("menuitem", { name: /Unfinalize/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Reopen Results/i })).not.toBeInTheDocument();
     rerender(
       <GameDetailActions
         game={makeGame({
@@ -239,7 +239,7 @@ describe("GameDetailActions", () => {
         })}
       />,
     );
-    expect(screen.getByRole("menuitem", { name: /Unfinalize Results/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Reopen Results/i })).toBeInTheDocument();
   });
 
   it("shows Manage Editors and Delete only from their flags", () => {
