@@ -80,7 +80,7 @@ test.describe("Unauthenticated Home Page", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("while the location is being found, choosing Final asks for both finished statuses and shows a confirmed game", async ({
+  test("while the location is being found, choosing Final asks for every finished status and shows a confirmed game", async ({
     unauthenticatedPage,
     next,
   }) => {
@@ -88,7 +88,7 @@ test.describe("Unauthenticated Home Page", () => {
       answer(HomeGamesDocument, ({ input }) => ({
         data: {
           games: mockGameList(
-            input.gameStatuses?.join() === "COMPLETE,FINALIZED"
+            input.gameStatuses?.join() === "COMPLETE,FINALIZED,FORFEITED"
               ? [mockGameCard({ gameStatus: "FINALIZED" })]
               : [],
           ),

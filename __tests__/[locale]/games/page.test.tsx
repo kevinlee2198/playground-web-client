@@ -75,8 +75,8 @@ describe("the discover tab", () => {
     );
   });
 
-  it.each(["CANCELLED", "FORFEITED"])("takes %s, which no chip shows, for no filter", async (gameStatus) => {
-    await openPage({ tab: "discover", gameStatus });
+  it("takes CANCELLED, which no chip shows, for no filter", async () => {
+    await openPage({ tab: "discover", gameStatus: "CANCELLED" });
 
     expect(sentVariables().input).not.toHaveProperty("gameStatuses");
     expect(discoverFeed).toHaveBeenCalledWith(expect.objectContaining({ statusChoice: null }));
@@ -86,7 +86,7 @@ describe("the discover tab", () => {
     await openPage({ tab: "discover", gameStatus: "COMPLETE" });
 
     const { startAfter, gameStatuses } = sentVariables().input;
-    expect(gameStatuses).toEqual(["COMPLETE", "FINALIZED"]);
+    expect(gameStatuses).toEqual(["COMPLETE", "FINALIZED", "FORFEITED"]);
     expect((Date.now() - Date.parse(startAfter)) / 86_400_000).toBeCloseTo(30, 0);
   });
 });
@@ -100,13 +100,13 @@ describe("the games tab", () => {
       { sportType: "TENNIS", gameStatus: "COMPLETE", startAfter: "2026-01-01T00:00:00Z" },
       {
         sportType: "TENNIS",
-        gameStatuses: ["COMPLETE", "FINALIZED"],
+        gameStatuses: ["COMPLETE", "FINALIZED", "FORFEITED"],
         startAfter: "2026-01-01T00:00:00Z",
       },
     ],
     [{ gameStatus: "FINALIZED" }, {}],
     [{ gameStatus: "CANCELLED" }, { gameStatuses: ["CANCELLED"] }],
-    [{ gameStatus: "FORFEITED" }, { gameStatuses: ["FORFEITED"] }],
+    [{ gameStatus: "FORFEITED" }, {}],
     [{ myGames: "true" }, { myGames: true }],
     [{ myGames: "true", myGamesFilter: "invited" }, { invitedToMe: true }],
     [{ myGames: "true", myGamesFilter: "managing" }, { organizedByMe: true }],

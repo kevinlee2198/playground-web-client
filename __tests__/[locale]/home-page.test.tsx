@@ -84,12 +84,12 @@ describe("the home page of a visitor", () => {
     await openPage({ gameStatus: "COMPLETE" });
 
     const { startAfter, gameStatuses } = sentVariables().input;
-    expect(gameStatuses).toEqual(["COMPLETE", "FINALIZED"]);
+    expect(gameStatuses).toEqual(["COMPLETE", "FINALIZED", "FORFEITED"]);
     expect((Date.now() - Date.parse(startAfter)) / 86_400_000).toBeCloseTo(30, 0);
   });
 
-  it.each(["CANCELLED", "FORFEITED"])("takes %s, which no chip shows, for no filter", async (gameStatus) => {
-    await openPage({ gameStatus });
+  it("takes CANCELLED, which no chip shows, for no filter", async () => {
+    await openPage({ gameStatus: "CANCELLED" });
 
     expect(sentVariables().input).not.toHaveProperty("gameStatuses");
     expect(discoverFeed).toHaveBeenCalledWith(expect.objectContaining({ statusChoice: null }));

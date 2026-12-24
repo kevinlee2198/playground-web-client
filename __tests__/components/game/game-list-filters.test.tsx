@@ -24,7 +24,6 @@ it("offers every status under one word each, and puts the choice in the address"
     "Live",
     "Final",
     "Cancelled",
-    "Forfeited",
   ]);
 
   fireEvent.pointerDown(final, { pointerType: "mouse" });

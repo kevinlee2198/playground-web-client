@@ -18,9 +18,8 @@ describe("the status filter", () => {
     expect(StatusesByChoice).toEqual({
       SCHEDULED: ["SCHEDULED"],
       IN_PROGRESS: ["IN_PROGRESS"],
-      COMPLETE: ["COMPLETE", "FINALIZED"],
+      COMPLETE: ["COMPLETE", "FINALIZED", "FORFEITED"],
       CANCELLED: ["CANCELLED"],
-      FORFEITED: ["FORFEITED"],
     });
   });
 });
