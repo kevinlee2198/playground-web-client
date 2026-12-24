@@ -1,4 +1,5 @@
 import { SignedOutError } from "./access-token";
+import { parseClassification } from "./error-classification";
 import {
   type Auth,
   exchange,
@@ -26,7 +27,10 @@ export async function authExchange<TResult, TVariables>(
   const operationName = operationNameOf(document);
   const answer = await exchange<TResult>({ query: document, operationName, variables }, options);
   if (answer.kind === "answer" && answer.errors.length) {
-    console.error(`GraphQL errors in ${operationName}:`, answer.errors);
+    console.error(
+      `GraphQL errors in ${operationName}:`,
+      answer.errors.map(({ extensions }) => parseClassification(extensions?.classification)),
+    );
   }
   return answer;
 }

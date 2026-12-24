@@ -96,7 +96,7 @@ describe("change", () => {
     answerWith(partly, error);
 
     expect(await addLink()).toEqual({ kind: "worked", data: partly });
-    expect(console.error).toHaveBeenCalledWith("GraphQL errors in AddLink:", [error]);
+    expect(console.error).toHaveBeenCalledWith("GraphQL errors in AddLink:", ["UNAUTHORIZED"]);
   });
 
   it("brings the page up to date when it is refused, and logs the reference once", async () => {

@@ -108,13 +108,13 @@ describe("request", () => {
     await expect(request(MeDocument)).rejects.toThrow("GraphQL request Me failed: unanswered");
   });
 
-  it("returns data and errors together and logs the errors with the operation name", async () => {
+  it("returns data and errors together and logs the operation name and the classifications only", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const errors = [{ message: "boom" }];
+    const errors = [{ message: "boom", extensions: { classification: "FORBIDDEN" } }];
     mockFetch.mockResolvedValue(Response.json({ data: { me: { id: "1" } }, errors }));
 
     expect(await request(MeDocument)).toEqual({ data: { me: { id: "1" } }, errors });
-    expect(log).toHaveBeenCalledWith("GraphQL errors in Me:", errors);
+    expect(log).toHaveBeenCalledWith("GraphQL errors in Me:", ["FORBIDDEN"]);
   });
 
   it("checks the variables against the document", () => {
@@ -192,9 +192,9 @@ describe("authRequest", () => {
 });
 
 describe("authExchange", () => {
-  it("returns what came back and logs the errors with the operation name", async () => {
+  it("returns what came back and logs the operation name and the classifications only", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const errors = [{ message: "boom" }];
+    const errors = [{ message: "boom", extensions: { classification: "FORBIDDEN" } }];
     mockFetch.mockResolvedValue(Response.json({ data: null, errors }));
 
     expect(await authExchange(MeDocument, {}, { auth: "required" })).toEqual({
@@ -202,7 +202,7 @@ describe("authExchange", () => {
       data: null,
       errors,
     });
-    expect(log).toHaveBeenCalledWith("GraphQL errors in Me:", errors);
+    expect(log).toHaveBeenCalledWith("GraphQL errors in Me:", ["FORBIDDEN"]);
   });
 
   it("does not throw when nothing was sent", async () => {

@@ -73,14 +73,14 @@ describe.each([
     mockFetch.mockResolvedValue(Response.json({ data, errors }));
 
     expect(await load()).toEqual(loaded);
-    expect(log.mock.calls).toEqual([[`GraphQL errors in ${operation}:`, errors]]);
+    expect(log.mock.calls).toEqual([[`GraphQL errors in ${operation}:`, ["INTERNAL_ERROR"]]]);
   });
 
   it("returns null and logs the errors when the server sends no data", async () => {
     mockFetch.mockResolvedValue(Response.json({ data: null, errors }));
 
     expect(await load()).toBeNull();
-    expect(log.mock.calls).toEqual([[`GraphQL errors in ${operation}:`, errors]]);
+    expect(log.mock.calls).toEqual([[`GraphQL errors in ${operation}:`, ["INTERNAL_ERROR"]]]);
   });
 
   it("returns null and logs the operation and the status, without variables, when the request fails", async () => {
