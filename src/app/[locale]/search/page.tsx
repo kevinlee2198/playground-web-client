@@ -34,9 +34,7 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
         initialQuery={q}
         initialEdges={initialResult?.edges ?? null}
         initialPageInfo={initialResult?.pageInfo ?? null}
-        initialError={
-          initialResult?.success === false ? initialResult.error : null
-        }
+        initialHasError={initialResult?.success === false}
         isAuthenticated={viewer !== null}
       />
     </main>

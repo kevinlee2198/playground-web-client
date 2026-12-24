@@ -51,7 +51,6 @@ describe("searchUsers", () => {
     success: true,
     edges: [],
     pageInfo: { hasNextPage: false, endCursor: null },
-    error: null,
   };
 
   it("returns empty result without calling query when search query is empty", async () => {
@@ -81,7 +80,6 @@ describe("searchUsers", () => {
     expect(result.success).toBe(true);
     expect(result.edges).toEqual(mockSearchData.searchUsers.edges);
     expect(result.pageInfo).toEqual(mockSearchData.searchUsers.pageInfo);
-    expect(result.error).toBeNull();
   });
 
   it("uses query when user is not authenticated", async () => {
@@ -161,7 +159,6 @@ describe("searchUsers", () => {
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Search failed",
     });
   });
 
@@ -178,7 +175,6 @@ describe("searchUsers", () => {
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Service unavailable",
     });
   });
 
@@ -192,7 +188,6 @@ describe("searchUsers", () => {
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Failed to search. Please try again.",
     });
   });
 

@@ -1,6 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { fetchCurrentUser } = vi.hoisted(() => ({ fetchCurrentUser: vi.fn() }));
+
+vi.mock("@/components/auth/actions", () => ({ fetchCurrentUser }));
 
 vi.mock("@/lib/auth-client", () => ({
   useSession: vi.fn(),
@@ -64,7 +68,26 @@ function setupUnauthenticated(options: { isPending?: boolean } = {}): void {
   mockUsePathname.mockReturnValue("/");
 }
 
+beforeEach(() => {
+  fetchCurrentUser.mockResolvedValue({ status: "error" });
+});
+
 describe("TabBar", () => {
+  it("keeps all four tabs when the username gets no answer", async () => {
+    const onUnhandled = vi.fn();
+    process.on("unhandledRejection", onUnhandled);
+    fetchCurrentUser.mockRejectedValue(new TypeError("Failed to fetch"));
+    setupAuthenticated("/games");
+
+    render(<TabBar signedInOnServer />);
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    process.off("unhandledRejection", onUnhandled);
+
+    expect(fetchCurrentUser).toHaveBeenCalledOnce();
+    expect(onUnhandled).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("link")).toHaveLength(4);
+  });
+
   it("renders null when the session turns out to be signed out", () => {
     setupUnauthenticated();
 

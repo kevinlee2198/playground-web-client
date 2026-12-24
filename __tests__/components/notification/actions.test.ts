@@ -124,7 +124,6 @@ describe("fetchNotifications", () => {
       success: true,
       edges: mockEdges,
       pageInfo: mockPageInfo,
-      error: null,
     });
     expect(mockAuthQuery).toHaveBeenCalledOnce();
   });
@@ -186,12 +185,11 @@ describe("fetchNotifications", () => {
       success: true,
       edges: [],
       pageInfo: { hasNextPage: false, endCursor: null },
-      error: null,
     });
   });
 
-  it("returns error result on GraphQL errors", async () => {
-    mockQueryGraphqlError("Unauthorized");
+  it("keeps the server's text of a GraphQL error from the browser", async () => {
+    mockQueryGraphqlError("User 42 may not read this");
 
     const result = await fetchNotifications(10);
 
@@ -199,7 +197,6 @@ describe("fetchNotifications", () => {
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Unauthorized",
     });
   });
 
@@ -212,7 +209,6 @@ describe("fetchNotifications", () => {
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Failed to load notifications",
     });
   });
 });

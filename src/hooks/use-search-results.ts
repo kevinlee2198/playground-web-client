@@ -7,13 +7,12 @@ interface UseSearchResultsOptions {
   inputValue: string;
   delay?: number;
   limit?: number;
-  fallbackError: string;
 }
 
 interface UseSearchResultsReturn {
   debouncedValue: string;
   results: UserSearchEdge[];
-  error: string | null;
+  hasError: boolean;
   isPending: boolean;
   retry: () => void;
 }
@@ -22,28 +21,27 @@ export function useSearchResults({
   inputValue,
   delay = 300,
   limit = 5,
-  fallbackError,
 }: UseSearchResultsOptions): UseSearchResultsReturn {
   const debouncedValue = useDebounce(inputValue.trim(), delay);
 
   const [results, setResults] = useState<UserSearchEdge[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [hasError, setHasError] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const fetchResults = useCallback(
     (query: string) => {
       startTransition(async () => {
-        const result = await searchUsers(query, limit);
-        if (result.success) {
+        const result = await searchUsers(query, limit).catch(() => null);
+        if (result?.success) {
           setResults(result.edges ?? []);
-          setError(null);
+          setHasError(false);
         } else {
           setResults([]);
-          setError(result.error ?? fallbackError);
+          setHasError(true);
         }
       });
     },
-    [limit, fallbackError],
+    [limit],
   );
 
   const [prevDebouncedValue, setPrevDebouncedValue] = useState(debouncedValue);
@@ -51,7 +49,7 @@ export function useSearchResults({
     setPrevDebouncedValue(debouncedValue);
     if (!debouncedValue) {
       setResults([]);
-      setError(null);
+      setHasError(false);
     }
   }
 
@@ -62,10 +60,10 @@ export function useSearchResults({
 
   const retry = useCallback(() => {
     if (debouncedValue) {
-      setError(null);
+      setHasError(false);
       fetchResults(debouncedValue);
     }
   }, [debouncedValue, fetchResults]);
 
-  return { debouncedValue, results, error, isPending, retry };
+  return { debouncedValue, results, hasError, isPending, retry };
 }

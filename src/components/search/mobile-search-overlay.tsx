@@ -34,11 +34,8 @@ export function MobileSearchOverlay({
   const { recentSearches, addSearch, removeSearch, clearSearches } =
     useRecentSearches();
 
-  const { debouncedValue, results, error, isPending, retry } =
-    useSearchResults({
-      inputValue,
-      fallbackError: t("error"),
-    });
+  const { debouncedValue, results, hasError, isPending, retry } =
+    useSearchResults({ inputValue });
 
   const [prevOpen, setPrevOpen] = useState(open);
   if (prevOpen !== open) {
@@ -188,10 +185,10 @@ export function MobileSearchOverlay({
           >
             {isPending && <SearchSkeletons count={4} />}
 
-            {!isPending && error && (
+            {!isPending && hasError && (
               <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
                 <TypographyMuted className="text-destructive">
-                  {error}
+                  {t("error")}
                 </TypographyMuted>
                 <button
                   type="button"
@@ -203,7 +200,7 @@ export function MobileSearchOverlay({
               </div>
             )}
 
-            {!isPending && !error && results.length === 0 && (
+            {!isPending && !hasError && results.length === 0 && (
               <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
                 <TypographySmall className="text-foreground">
                   {t("noResultsFor", { query: debouncedValue })}
@@ -212,7 +209,7 @@ export function MobileSearchOverlay({
               </div>
             )}
 
-            {!isPending && !error && results.length > 0 && (
+            {!isPending && !hasError && results.length > 0 && (
               <ul className="divide-y">
                 {results.map((edge) => (
                   <li key={edge.node.id}>

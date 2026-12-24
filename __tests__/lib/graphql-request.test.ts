@@ -1,6 +1,6 @@
 // @vitest-environment node
 import "next/dist/server/node-environment-baseline";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../tests/fixtures/keycloak-stub";
 import {
   createSignedInJar,
@@ -18,6 +18,7 @@ import { runServerAction } from "../helpers/next-request";
 
 const UNAVAILABLE = new Error("GraphQL request failed: unavailable");
 const backendAuthorizations: (string | null)[] = [];
+let backendAnswer: object;
 const realFetch = globalThis.fetch;
 
 let keycloak: KeycloakStub;
@@ -46,8 +47,12 @@ beforeAll(async () => {
     const request = new Request(input, init);
     if (!request.url.startsWith("http://backend.test/")) return realFetch(input, init);
     backendAuthorizations.push(request.headers.get("authorization"));
-    return Response.json({ data: { me: null } });
+    return Response.json(backendAnswer);
   });
+});
+
+beforeEach(() => {
+  backendAnswer = { data: { me: null } };
 });
 
 afterEach(() => {
@@ -77,6 +82,24 @@ describe("authQuery", () => {
 
     expect(await queryMe(jar)).toBeInstanceOf(await signedOutError());
     expect(backendAuthorizations).toEqual([]);
+  });
+});
+
+describe("an answer with errors", () => {
+  it("logs only the kinds of the errors, once", async () => {
+    const errors = [
+      { message: "User 42 may not read this", extensions: { classification: "FORBIDDEN" } },
+      { message: "Token abc is broken" },
+    ];
+    backendAnswer = { data: { me: null }, errors };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await queryMe(createCookieJar());
+    const logged = log.mock.calls;
+    log.mockRestore();
+
+    expect(result).toEqual({ data: { me: null }, errors });
+    expect(logged).toEqual([["GraphQL errors:", ["FORBIDDEN", "INTERNAL_ERROR"]]]);
   });
 });
 

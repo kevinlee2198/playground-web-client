@@ -52,7 +52,6 @@ export async function searchUsers(
       success: true,
       edges: [],
       pageInfo: { hasNextPage: false, endCursor: null },
-      error: null,
     };
   }
 
@@ -71,7 +70,6 @@ export async function searchUsers(
         success: false,
         edges: null,
         pageInfo: null,
-        error: response.errors[0].message,
       };
     }
 
@@ -80,14 +78,12 @@ export async function searchUsers(
       success: true,
       edges: data?.edges ?? [],
       pageInfo: data?.pageInfo ?? { hasNextPage: false, endCursor: null },
-      error: null,
     };
   } catch {
     return {
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Failed to search. Please try again.",
     };
   }
 }

@@ -12,14 +12,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Notification } from "@/lib/types/notification";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { RefObject } from "react";
 import { NotificationItem } from "./notification-item";
 
 interface NotificationListProps {
   notifications: Notification[];
   isLoading: boolean;
   isLoadingMore: boolean;
-  error: string | null;
+  hasError: boolean;
   hasNextPage: boolean;
+  loadMoreRef: RefObject<HTMLButtonElement | null>;
   onLoadMore: () => void;
   onMarkAsRead: (id: string) => Promise<void>;
   onRetry: () => void;
@@ -29,8 +31,9 @@ export function NotificationList({
   notifications,
   isLoading,
   isLoadingMore,
-  error,
+  hasError,
   hasNextPage,
+  loadMoreRef,
   onLoadMore,
   onMarkAsRead,
   onRetry,
@@ -52,10 +55,12 @@ export function NotificationList({
     );
   }
 
-  if (error && notifications.length === 0) {
+  if (hasError && notifications.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-4 py-8">
-        <p className="text-sm text-destructive">{t("error")}</p>
+        <p role="alert" className="text-sm text-destructive">
+          {t("error")}
+        </p>
         <Button variant="outline" size="sm" onClick={onRetry}>
           {tCommon("actions.retry")}
         </Button>
@@ -88,25 +93,23 @@ export function NotificationList({
         />
       ))}
 
-      {error && notifications.length > 0 && (
+      {(hasError || hasNextPage) && (
         <div className="flex items-center justify-center gap-2 px-4 py-3">
-          <p className="text-xs text-destructive">{t("error")}</p>
-          <Button variant="outline" size="sm" onClick={onLoadMore}>
-            {tCommon("actions.retry")}
-          </Button>
-        </div>
-      )}
-
-      {hasNextPage && !error && (
-        <div className="flex justify-center px-4 py-3">
+          {hasError && (
+            <p role="alert" className="text-xs text-destructive">
+              {t("error")}
+            </p>
+          )}
           <Button
-            variant="ghost"
+            ref={loadMoreRef}
+            variant={hasError ? "outline" : "ghost"}
             size="sm"
-            onClick={onLoadMore}
+            onClick={hasError ? onRetry : onLoadMore}
             disabled={isLoadingMore}
+            focusableWhenDisabled
           >
             {isLoadingMore && <Spinner data-icon="inline-start" />}
-            {tCommon("actions.loadMore")}
+            {tCommon(hasError ? "actions.retry" : "actions.loadMore")}
           </Button>
         </div>
       )}

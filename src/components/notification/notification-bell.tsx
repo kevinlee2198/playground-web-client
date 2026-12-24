@@ -32,7 +32,7 @@ export function NotificationBell() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [pageInfo, setPageInfo] = useState<NotificationPageInfo | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failedLoad, setFailedLoad] = useState<"list" | "more" | null>(null);
   const [isLoading, startLoadTransition] = useTransition();
   const [isLoadingMore, startLoadMore] = useTransition();
 
@@ -44,17 +44,19 @@ export function NotificationBell() {
     }
   }
 
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const loadMoreRef = useRef<HTMLButtonElement>(null);
   const markingInFlightRef = useRef(new Set<string>());
 
   const loadNotifications = useCallback(() => {
     startLoadTransition(async () => {
-      setError(null);
-      const result = await fetchNotifications(10);
-      if (result.success) {
+      const result = await fetchNotifications(10).catch(() => null);
+      if (result?.success) {
+        setFailedLoad(null);
         setNotifications(result.edges?.map((e) => e.node) ?? []);
         setPageInfo(result.pageInfo);
       } else {
-        setError(result.error);
+        setFailedLoad("list");
       }
     });
   }, []);
@@ -102,10 +104,10 @@ export function NotificationBell() {
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
     );
 
-    const result = await markNotificationsAsRead([id]);
+    const result = await markNotificationsAsRead([id]).catch(() => null);
     markingInFlightRef.current.delete(id);
 
-    if (!result.success && !markingInFlightRef.current.has(id)) {
+    if (!result?.success && !markingInFlightRef.current.has(id)) {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)),
       );
@@ -126,10 +128,10 @@ export function NotificationBell() {
       prev.map((n) => (unreadIds.includes(n.id) ? { ...n, isRead: true } : n)),
     );
 
-    const result = await markNotificationsAsRead(unreadIds);
+    const result = await markNotificationsAsRead(unreadIds).catch(() => null);
     for (const id of unreadIds) markingInFlightRef.current.delete(id);
 
-    if (!result.success) {
+    if (!result?.success) {
       setNotifications((prev) =>
         prev.map((n) =>
           unreadIds.includes(n.id) && !markingInFlightRef.current.has(n.id)
@@ -154,16 +156,23 @@ export function NotificationBell() {
   function handleLoadMore() {
     const cursor = pageInfo?.endCursor;
     if (!cursor) return;
+    setFailedLoad(null);
     startLoadMore(async () => {
-      const result = await fetchNotifications(10, cursor);
-      if (result.success) {
+      const result = await fetchNotifications(10, cursor).catch(() => null);
+      if (result?.success) {
+        if (
+          !result.pageInfo?.hasNextPage &&
+          document.activeElement === loadMoreRef.current
+        ) {
+          titleRef.current?.focus();
+        }
         setNotifications((prev) => [
           ...prev,
           ...(result.edges?.map((e) => e.node) ?? []),
         ]);
         setPageInfo(result.pageInfo);
       } else {
-        setError(result.error);
+        setFailedLoad("more");
       }
     });
   }
@@ -192,7 +201,9 @@ export function NotificationBell() {
       />
       <PopoverContent align="end" className="w-[360px] p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
-          <h3 className="text-sm font-semibold">{t("title")}</h3>
+          <h3 ref={titleRef} tabIndex={-1} className="text-sm font-semibold">
+            {t("title")}
+          </h3>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -208,11 +219,12 @@ export function NotificationBell() {
             notifications={notifications}
             isLoading={isLoading}
             isLoadingMore={isLoadingMore}
-            error={error}
+            hasError={failedLoad !== null}
             hasNextPage={pageInfo?.hasNextPage ?? false}
+            loadMoreRef={loadMoreRef}
             onLoadMore={handleLoadMore}
             onMarkAsRead={handleMarkAsRead}
-            onRetry={loadNotifications}
+            onRetry={failedLoad === "more" ? handleLoadMore : loadNotifications}
           />
         </ScrollArea>
       </PopoverContent>

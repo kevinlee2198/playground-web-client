@@ -30,10 +30,7 @@ export function NavbarSearch() {
   const [isFocused, setIsFocused] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
-  const { debouncedValue, results, error, isPending } = useSearchResults({
-    inputValue,
-    fallbackError: t("error"),
-  });
+  const { debouncedValue, results, hasError, isPending } = useSearchResults({ inputValue });
 
   const [prevDebouncedValue, setPrevDebouncedValue] = useState(debouncedValue);
   if (prevDebouncedValue !== debouncedValue) {
@@ -100,7 +97,7 @@ export function NavbarSearch() {
               onKeyDown={handleKeyDown}
               onFocus={() => {
                 setIsFocused(true);
-                if (debouncedValue && (results.length > 0 || error)) {
+                if (debouncedValue && (results.length > 0 || hasError)) {
                   setIsOpen(true);
                 } else if (!debouncedValue && recentSearches.length > 0) {
                   setIsOpen(true);
@@ -118,11 +115,13 @@ export function NavbarSearch() {
       <PopoverContent align="start" className="w-80 p-0">
         {isPending && <SearchSkeletons />}
 
-        {!isPending && error && (
-          <div className="px-4 py-3 text-sm text-destructive">{error}</div>
+        {!isPending && hasError && (
+          <div role="alert" className="px-4 py-3 text-sm text-destructive">
+            {t("error")}
+          </div>
         )}
 
-        {!isPending && !error && showResults && results.length === 0 && (
+        {!isPending && !hasError && showResults && results.length === 0 && (
           <div className="px-4 py-4 text-center">
             <TypographyMuted>
               {t("noResultsFor", { query: debouncedValue })}
@@ -142,7 +141,7 @@ export function NavbarSearch() {
           />
         )}
 
-        {!isPending && !error && showResults && results.length > 0 && (
+        {!isPending && !hasError && showResults && results.length > 0 && (
           <div className="divide-y">
             {results.map((edge, index) => (
               <UserSearchResult

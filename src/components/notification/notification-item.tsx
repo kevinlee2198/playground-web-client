@@ -160,8 +160,8 @@ export function NotificationItem({
     const errorKey = action === "approved" ? "approveError" : "declineError";
 
     startActionTransition(async () => {
-      const result = await execute(requestId);
-      if (result.success) {
+      const result = await execute(requestId).catch(() => null);
+      if (result?.success) {
         setRequestAction(action);
         markAsRead();
       } else {

@@ -14,7 +14,6 @@ export interface SearchUsersResult {
   success: boolean;
   edges: UserSearchEdge[] | null;
   pageInfo: SearchPageInfo | null;
-  error: string | null;
 }
 
 export interface UserSearchEdge {

@@ -50,7 +50,6 @@ export async function fetchNotifications(
         success: false,
         edges: null,
         pageInfo: null,
-        error: response.errors[0].message,
       };
     }
 
@@ -59,7 +58,6 @@ export async function fetchNotifications(
       success: true,
       edges: data?.edges ?? [],
       pageInfo: data?.pageInfo ?? { hasNextPage: false, endCursor: null },
-      error: null,
     };
   } catch (error) {
     console.error("Failed to fetch notifications:", error);
@@ -67,7 +65,6 @@ export async function fetchNotifications(
       success: false,
       edges: null,
       pageInfo: null,
-      error: "Failed to load notifications",
     };
   }
 }

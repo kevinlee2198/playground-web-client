@@ -1,4 +1,5 @@
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
+import { parseClassification } from "./graphql/error-classification";
 import { type Auth, exchange, type GraphQLError, type RequestOptions } from "./graphql/exchange";
 import { resultOf } from "./graphql/request";
 
@@ -19,6 +20,12 @@ async function send(
     "GraphQL request",
     options?.signal,
   );
+  if (errors.length) {
+    console.error(
+      "GraphQL errors:",
+      errors.map(({ extensions }) => parseClassification(extensions?.classification)),
+    );
+  }
   return { data, errors };
 }
 

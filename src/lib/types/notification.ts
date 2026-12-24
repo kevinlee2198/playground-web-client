@@ -99,7 +99,6 @@ export interface FetchNotificationsResult {
   success: boolean;
   edges: NotificationEdge[] | null;
   pageInfo: NotificationPageInfo | null;
-  error: string | null;
 }
 
 export interface MarkNotificationsAsReadResult {

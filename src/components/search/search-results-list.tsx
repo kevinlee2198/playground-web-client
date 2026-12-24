@@ -17,7 +17,7 @@ interface SearchResultsListProps {
   initialQuery: string;
   initialEdges: UserSearchEdge[] | null;
   initialPageInfo: SearchPageInfo | null;
-  initialError: string | null;
+  initialHasError: boolean;
   isAuthenticated?: boolean;
 }
 
@@ -25,7 +25,7 @@ export function SearchResultsList({
   initialQuery,
   initialEdges,
   initialPageInfo,
-  initialError,
+  initialHasError,
   isAuthenticated = false,
 }: SearchResultsListProps) {
   const t = useTranslations("search");
@@ -37,7 +37,7 @@ export function SearchResultsList({
   const [pageInfo, setPageInfo] = useState<SearchPageInfo | null>(
     initialPageInfo,
   );
-  const [error, setError] = useState<string | null>(initialError ?? null);
+  const [hasError, setHasError] = useState(initialHasError);
   const [hasSearched, setHasSearched] = useState(!!initialQuery);
   const [isSearching, startSearch] = useTransition();
   const [isLoadingMore, startLoadMore] = useTransition();
@@ -50,16 +50,16 @@ export function SearchResultsList({
     router.replace(`/search?q=${encodeURIComponent(trimmed)}`);
 
     startSearch(async () => {
-      const result = await searchUsers(trimmed, 20);
+      const result = await searchUsers(trimmed, 20).catch(() => null);
       setHasSearched(true);
-      if (result.success) {
+      if (result?.success) {
         setEdges(result.edges ?? []);
         setPageInfo(result.pageInfo ?? null);
-        setError(null);
+        setHasError(false);
       } else {
         setEdges([]);
         setPageInfo(null);
-        setError(result.error ?? t("error"));
+        setHasError(true);
       }
     });
   }
@@ -67,12 +67,17 @@ export function SearchResultsList({
   function handleLoadMore() {
     if (!pageInfo?.endCursor) return;
     startLoadMore(async () => {
-      const result = await searchUsers(query.trim(), 20, pageInfo.endCursor!);
-      if (result.success) {
+      const result = await searchUsers(
+        query.trim(),
+        20,
+        pageInfo.endCursor!,
+      ).catch(() => null);
+      if (result?.success) {
         setEdges((prev) => [...prev, ...(result.edges ?? [])]);
         setPageInfo(result.pageInfo ?? null);
+        setHasError(false);
       } else {
-        setError(result.error ?? t("error"));
+        setHasError(true);
       }
     });
   }
@@ -95,9 +100,12 @@ export function SearchResultsList({
         </Button>
       </form>
 
-      {error && (
-        <div className="mb-4 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
+      {hasError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          {t("error")}
         </div>
       )}
 
@@ -115,7 +123,7 @@ export function SearchResultsList({
         </div>
       )}
 
-      {!isSearching && hasSearched && edges.length === 0 && !error && (
+      {!isSearching && hasSearched && edges.length === 0 && !hasError && (
         <Empty className="border-none py-12">
           <EmptyHeader>
             <EmptyDescription>{t("noResults")}</EmptyDescription>

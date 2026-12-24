@@ -47,9 +47,11 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
 
   useEffect(() => {
     if (userId) {
-      fetchCurrentUser().then((result) => {
-        if (result.status === "authenticated") setUsername(result.user.username);
-      });
+      void fetchCurrentUser()
+        .catch(() => null)
+        .then((result) => {
+          if (result?.status === "authenticated") setUsername(result.user.username);
+        });
     }
   }, [userId]);
 
