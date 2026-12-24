@@ -6,6 +6,19 @@ import graphql from "@graphql-eslint/eslint-plugin";
 const USE_TYPED_OPERATIONS =
   "Write the operation in a .graphql file and send it with @/lib/graphql/request.";
 
+const NO_OLD_REQUESTS = {
+  selector:
+    "ImportExpression[source.value=/(^|\\u002F)(graphql-request|graphql-fragments|json-to-graphql-query)$/]",
+  message: USE_TYPED_OPERATIONS,
+};
+
+const NO_READ_IN_A_TRANSITION = {
+  selector:
+    "CallExpression[callee.name=/^start[A-Z]/] CallExpression[callee.name=/^read[A-Z]/]",
+  message:
+    "Show a read's loading with plain state. A read awaited in a transition holds back what a person presses.",
+};
+
 const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/[locale]/chat/actions.test.ts",
   "__tests__/[locale]/user/[username]/actions.test.ts",
@@ -78,12 +91,15 @@ const eslintConfig = defineConfig([
       ],
       "no-restricted-syntax": [
         "error",
-        {
-          selector:
-            "ImportExpression[source.value=/(^|\\u002F)(graphql-request|graphql-fragments|json-to-graphql-query)$/]",
-          message: USE_TYPED_OPERATIONS,
-        },
+        NO_OLD_REQUESTS,
+        NO_READ_IN_A_TRANSITION,
       ],
+    },
+  },
+  {
+    files: STILL_ON_THE_OLD_REQUESTS,
+    rules: {
+      "no-restricted-syntax": ["error", NO_READ_IN_A_TRANSITION],
     },
   },
   {

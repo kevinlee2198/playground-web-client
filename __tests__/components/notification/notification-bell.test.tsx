@@ -9,18 +9,27 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Read = ReadResult<NotificationsQuery["notifications"]>;
 
-const { session, readNotifications, markNotificationsAsRead, approveFollowRequest, toast } =
-  vi.hoisted(() => ({
-    session: { subject: "a", user: { name: "Test User" } },
-    readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
-    markNotificationsAsRead: vi.fn(),
-    approveFollowRequest: vi.fn(),
-    toast: { add: vi.fn() },
-  }));
-
-vi.mock("@/lib/auth-client", () => ({
-  useSession: () => ({ data: session }),
+const {
+  session,
+  useSession,
+  readCurrentUser,
+  readNotifications,
+  markNotificationsAsRead,
+  approveFollowRequest,
+  toast,
+} = vi.hoisted(() => ({
+  session: { subject: "a", user: { name: "Test User" } },
+  useSession: vi.fn(),
+  readCurrentUser: vi.fn(),
+  readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
+  markNotificationsAsRead: vi.fn(),
+  approveFollowRequest: vi.fn(),
+  toast: { add: vi.fn() },
 }));
+
+vi.mock("@/lib/auth-client", () => ({ useSession }));
+vi.mock("@/lib/who-is-here", () => ({ recheck: vi.fn() }));
+vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/hooks/use-notification-subscription", () => ({
   useNotificationSubscription: vi.fn(),
 }));
@@ -39,6 +48,7 @@ vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
 vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));
 vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
+import { CurrentUserProvider } from "@/components/auth/current-user";
 import { NotificationBell } from "@/components/notification/notification-bell";
 import { Navbar } from "@/components/playground/navbar";
 
@@ -114,6 +124,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   Object.assign(session, { subject: "a", user: { name: "Test User" } });
+  useSession.mockReturnValue({ data: session });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -395,4 +406,20 @@ it.each([
   await pressBell();
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(screen.queryByText("Alice")).not.toBeInTheDocument();
+});
+
+it("reads nothing for a visitor", async () => {
+  useSession.mockReturnValue({ data: null });
+  readCurrentUser.mockResolvedValue(FAILED);
+  readNotifications.mockResolvedValue(FAILED);
+
+  renderWithMessages(
+    <CurrentUserProvider>
+      <Navbar />
+    </CurrentUserProvider>,
+  );
+  await settle();
+
+  expect(readCurrentUser).not.toHaveBeenCalled();
+  expect(readNotifications).not.toHaveBeenCalled();
 });
