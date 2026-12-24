@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
+vi.mock("@/lib/graphql/access-token", () => ({ readToken: async () => ({ kind: "noSession" }) }));
+
+import { readRoute, type ReadResult } from "@/lib/graphql/read-for";
+import { readFrom } from "@/lib/read-from";
+
+interface Search {
+  text: string;
+  filter: { sports: string[]; after: string | null };
+}
+
+const PATH = "/api/read/search";
+const SEARCH: Search = {
+  text: 'Tom & "Jerry" 東京',
+  filter: { sports: ["GOLF", "TENNIS"], after: null },
+};
+
+const read = vi.fn<(variables: Search) => Promise<ReadResult<{ found: string }>>>();
+const GET = readRoute(read);
+const readSearch = readFrom<typeof GET>(PATH);
+const mockFetch = vi.fn<(address: string, init: { signal: AbortSignal }) => Promise<Response>>();
+
+function requestTo(address: string) {
+  return new NextRequest(new URL(address, "http://app.test"));
+}
+
+function neverAnswers(_address: string, { signal }: { signal: AbortSignal }) {
+  return new Promise<Response>((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason));
+  });
+}
+
+describe("reading from a route", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", mockFetch);
+    mockFetch.mockImplementation((address) => GET(requestTo(address)));
+    read.mockResolvedValue({ kind: "loaded", data: { found: "東京" } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    mockFetch.mockReset();
+    read.mockReset();
+  });
+
+  it("brings the variables to the route unchanged and its result back", async () => {
+    expect(await readSearch(SEARCH)).toEqual({ kind: "loaded", data: { found: "東京" } });
+    expect(read.mock.calls).toEqual([[SEARCH]]);
+  });
+
+  it("lets nobody keep the answer", async () => {
+    const response = await GET(requestTo(`${PATH}?variables={}`));
+
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it.each([
+    {
+      reason: "the route answers HTTP 500",
+      answer: async () => Response.json({ kind: "loaded", data: {} }, { status: 500 }),
+    },
+    { reason: "the answer is not JSON", answer: async () => new Response("<html></html>") },
+    {
+      reason: "the connection is lost",
+      answer: () => Promise.reject(new TypeError("Failed to fetch")),
+    },
+  ])("calls it failed when $reason", async ({ answer }) => {
+    mockFetch.mockImplementation(answer);
+
+    expect(await readSearch(SEARCH)).toEqual({ kind: "failed" });
+  });
+
+  it("calls it failed when the caller's signal is aborted", async () => {
+    mockFetch.mockImplementation(neverAnswers);
+    const caller = new AbortController();
+
+    const result = readSearch(SEARCH, caller.signal);
+    caller.abort();
+
+    expect(await result).toEqual({ kind: "failed" });
+  });
+
+  it("calls it failed when the limit is reached", async () => {
+    mockFetch.mockImplementation(neverAnswers);
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+
+    const result = readSearch(SEARCH, new AbortController().signal);
+    limit.abort();
+
+    expect(await result).toEqual({ kind: "failed" });
+    expect(timeout.mock.calls).toEqual([[40_000]]);
+  });
+});
