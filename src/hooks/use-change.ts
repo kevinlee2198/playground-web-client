@@ -10,13 +10,14 @@ type ErrorWithoutInput = ChangeError & { __typename: "RefusedError" | "RateLimit
 type Send = {
   <TData, TError extends ErrorWithoutInput>(
     action: (owner: Owner) => Promise<Outcome<TData, TError>>,
-    handlers?: { worked?: (data: TData) => void; input?: never },
+    handlers?: { worked?: (data: TData) => void; input?: never; readAgain?: () => void },
   ): void;
   <TData, TError extends ChangeError>(
     action: (owner: Owner) => Promise<Outcome<TData, TError>>,
     handlers: {
       worked?: (data: TData) => void;
       input: "InputError" extends TError["__typename"] ? () => void : never;
+      readAgain?: () => void;
     },
   ): void;
 };
@@ -32,7 +33,11 @@ export function useChange(): [isSaving: boolean, send: Send] {
 
   function send<TData>(
     action: (owner: Owner) => Promise<Outcome<TData, ChangeError>>,
-    { worked, input }: { worked?: (data: TData) => void; input?: () => void } = {},
+    {
+      worked,
+      input,
+      readAgain,
+    }: { worked?: (data: TData) => void; input?: () => void; readAgain?: () => void } = {},
   ) {
     if (isSaving) return;
     startTransition(async () => {
@@ -59,7 +64,9 @@ export function useChange(): [isSaving: boolean, send: Send] {
 
       switch (outcome.error.__typename) {
         case "RefusedError":
-          return say("refused");
+          say("refused");
+          if (readAgain) startTransition(readAgain);
+          return;
         case "RateLimitedError":
           return say("tooMany");
         case "InputError":
