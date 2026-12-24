@@ -59,7 +59,6 @@ const actions = [
     successFields: { follow: { id: "follow-1" } },
     unionErrors: [
       { type: "FollowRequestNotFoundError", message: "Follow request not found" },
-      { type: "NotFollowRequestTargetError", message: "You are not the target of this follow request" },
     ],
     unexpectedMessage: "Failed to approve follow request",
   },
@@ -71,7 +70,6 @@ const actions = [
     successFields: { id: "req-2" },
     unionErrors: [
       { type: "FollowRequestNotFoundError", message: "Follow request not found" },
-      { type: "NotFollowRequestTargetError", message: "You are not the target of this follow request" },
     ],
     unexpectedMessage: "Failed to decline follow request",
   },
@@ -83,7 +81,6 @@ const actions = [
     successFields: { id: "req-3" },
     unionErrors: [
       { type: "FollowRequestNotFoundError", message: "Follow request not found" },
-      { type: "NotFollowRequestRequesterError", message: "You are not the requester of this follow request" },
     ],
     unexpectedMessage: "Failed to cancel follow request",
   },

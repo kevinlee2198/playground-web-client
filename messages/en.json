@@ -745,7 +745,6 @@
     "type": {
       "IMAGE": "Image",
       "VIDEO": "Video",
-      "LIVESTREAM": "Livestream",
       "LINK": "Link"
     },
     "openInProvider": "Open in {provider}",

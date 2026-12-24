@@ -2,11 +2,11 @@
 
 ## Overview
 
-Evolve the existing game media gallery from a simple photo/video upload feature into a unified content hub that supports direct uploads, external video embeds, livestreams, and rich link previews. The gallery should serve both casual pickup games (friends sharing phone photos and clips) and structured intramural leagues (automated game recordings, league photographer albums, livestreams, film links).
+Evolve the existing game media gallery from a simple photo/video upload feature into a unified content hub that supports direct uploads, external video embeds, and rich link previews. The gallery should serve both casual pickup games (friends sharing phone photos and clips) and structured intramural leagues (automated game recordings, league photographer albums, film links).
 
 ## Core Concept
 
-Every piece of content associated with a game — whether it's a phone photo, a YouTube livestream, a Hudl film link, or a league recap article — is a **GameMedia** item. The gallery renders each item based on its type and source. One model, one gallery, many content sources.
+Every piece of content associated with a game — whether it's a phone photo, a Hudl film link, or a league recap article — is a **GameMedia** item. The gallery renders each item based on its type and source. One model, one gallery, many content sources.
 
 ## Media Types
 
@@ -14,16 +14,15 @@ Every piece of content associated with a game — whether it's a phone photo, a 
 |------|-----------|----------------|
 | `IMAGE` | Photo or screenshot | Direct render in gallery grid |
 | `VIDEO` | Recorded video (uploaded or external) | Video player — native for uploads, embedded iframe for external providers |
-| `LIVESTREAM` | Real-time video stream | Embedded player with live indicator, pinned above the gallery while active. When the stream ends, the `type` transitions to `VIDEO` and `status` to `ACTIVE`, making it a regular video in the gallery. |
-| `LINK` | External resource (article, stats page, social post) | Rich preview card with thumbnail, title, and description |
+| `LINK` | External resource (article, stats page, social post) | Rich preview card with thumbnail and title |
 
 ## Media Sources
 
 | Source | Provider | Expected content types | Embed method |
 |--------|----------|----------------------|--------------|
 | `UPLOAD` | Self-hosted (S3) | Image, Video | Direct render / native player |
-| `YOUTUBE` | YouTube | Video, Livestream | Sandboxed iframe via `youtube-nocookie.com` |
-| `TWITCH` | Twitch | Livestream, Video (VOD) | Sandboxed iframe |
+| `YOUTUBE` | YouTube | Video | Sandboxed iframe via `youtube-nocookie.com` |
+| `TWITCH` | Twitch | Video (VOD) | Sandboxed iframe |
 | `HUDL` | Hudl | Video (game film) | Link card with thumbnail (Hudl content is often auth-gated; see "Auth-Required Content" below) |
 | `VIMEO` | Vimeo | Video | Sandboxed iframe (oEmbed) |
 | `TIKTOK` | TikTok | Video | Sandboxed iframe (oEmbed) |
@@ -40,19 +39,14 @@ New sources can be added over time by adding an enum value and an embed resolver
 |-------|------|-------------|
 | `id` | ID | Unique identifier |
 | `game` | Game | The game this media belongs to |
-| `type` | MediaType | `IMAGE`, `VIDEO`, `LIVESTREAM`, `LINK` |
+| `type` | MediaType | `IMAGE`, `VIDEO`, `LINK` |
 | `source` | MediaSource | `UPLOAD`, `YOUTUBE`, `TWITCH`, `HUDL`, `VIMEO`, `TIKTOK`, `INSTAGRAM`, `CUSTOM_URL` |
-| `status` | MediaStatus | `ACTIVE` (default), `LIVE` (livestream in progress) |
+| `status` | MediaStatus | `ACTIVE` (default) |
 | `url` | String | Content URL — S3 URL for uploads, external URL for everything else |
 | `embedUrl` | String? | The iframe `src` URL extracted from the oEmbed response. Only the URL is stored — never raw HTML. |
-| `embedWidth` | Int? | Embed width from oEmbed response |
-| `embedHeight` | Int? | Embed height from oEmbed response |
 | `thumbnailUrl` | String? | Gallery thumbnail — auto-generated for uploads, fetched via oEmbed for external |
 | `title` | String? | Display name — auto-populated from oEmbed/meta tags for external, optional for uploads |
-| `description` | String? | Auto-populated from oEmbed/meta tags for external links |
 | `addedBy` | User | Who contributed this media |
-| `createdAt` | DateTime | When it was added |
-| `updatedAt` | DateTime | When it was last modified (e.g., livestream status transition) |
 | `resource` | Resource? | Reference to the existing Resource entity for `UPLOAD` source items. `null` for external sources. This preserves compatibility with the current file storage system. |
 
 **Note on `embedHtml`**: Raw HTML from oEmbed responses is intentionally NOT stored. Only the extracted `embedUrl` is persisted. The frontend constructs sandboxed iframes using the `embedUrl` and an allowlist of trusted provider domains. This eliminates stored XSS risk from malicious or compromised oEmbed endpoints.
@@ -60,12 +54,10 @@ New sources can be added over time by adding an enum value and an embed resolver
 ### Enums
 
 ```
-enum MediaType { IMAGE, VIDEO, LIVESTREAM, LINK }
+enum MediaType { IMAGE, VIDEO, LINK }
 enum MediaSource { UPLOAD, YOUTUBE, TWITCH, HUDL, VIMEO, TIKTOK, INSTAGRAM, CUSTOM_URL }
-enum MediaStatus { ACTIVE, LIVE }
+enum MediaStatus { ACTIVE }
 ```
-
-**Note**: `ENDED` is not a status. When a livestream ends, the item transitions from `type: LIVESTREAM, status: LIVE` to `type: VIDEO, status: ACTIVE`. This avoids ambiguity — ended livestreams ARE videos, not a special third state.
 
 ### Relationship with Existing `Resource` Type
 
@@ -94,7 +86,7 @@ The current backend uses a `Resource` type (with `ImageResource` and `FileResour
 3. Backend resolves the URL (see "URL Resolution Service" below):
    - Follow redirects (up to 3) to resolve shorteners (`youtu.be`, `bit.ly`, `t.co`) to the final URL
    - Check the final URL's domain against known providers (youtube.com → `YOUTUBE`, hudl.com → `HUDL`, etc.)
-   - Fetch oEmbed data if the provider supports it (title, thumbnail, embed URL + dimensions)
+   - Fetch oEmbed data if the provider supports it (title, thumbnail, embed URL)
    - Fall back to Open Graph / meta tag extraction for unknown URLs (title, description, image)
    - Auto-detect type: video providers → `VIDEO`, unknown → `LINK`
 4. **Duplicate check**: If the resolved URL already exists as a GameMedia item in the same game, return an error: "This link has already been added to this game" with a reference to the existing item.
@@ -108,7 +100,7 @@ The current backend uses a `Resource` type (with `ImageResource` and `FileResour
 | `https://youtube.com/watch?v=abc` | `type: VIDEO, source: YOUTUBE` |
 | `https://youtu.be/abc` | Redirect resolved → `type: VIDEO, source: YOUTUBE` |
 | `https://bit.ly/xyz` | Redirect resolved → detected based on final URL domain |
-| `https://youtube.com/live/abc` | `type: LIVESTREAM, source: YOUTUBE` (if currently live) or `type: VIDEO` (if VOD) |
+| `https://youtube.com/live/abc` | `type: VIDEO, source: YOUTUBE` |
 | `https://www.hudl.com/video/3/abc/123` | `type: VIDEO, source: HUDL` |
 | `https://vimeo.com/123456` | `type: VIDEO, source: VIMEO` |
 | `https://www.tiktok.com/@user/video/123` | `type: VIDEO, source: TIKTOK` |
@@ -117,18 +109,6 @@ The current backend uses a `Resource` type (with `ImageResource` and `FileResour
 
 **Rate limiting**: Max 10 link submissions per game per user per hour. Max 30 per user per day across all games. Each submission triggers a server-side fetch, so rate limiting prevents abuse of the URL resolution service.
 
-### Adding Content: Start a Livestream
-
-1. User taps "Go Live" on the game detail page (mobile app only for v1 — the web client does not show a "Go Live" button)
-2. Mobile app handles YouTube OAuth, broadcast creation, and RTMP streaming
-3. Mobile app calls a mutation to create a GameMedia item with `type: LIVESTREAM, source: YOUTUBE, status: LIVE`, including the YouTube broadcast URL and embed URL
-4. The web client detects the LIVE media item and pins the YouTube embed above the gallery
-5. Mobile app sends a heartbeat mutation at least every 60 seconds while streaming
-6. When the stream ends, the mobile app calls a mutation to transition the item to `type: VIDEO, status: ACTIVE`
-7. The item becomes a regular video in the gallery (YouTube VOD is automatically available)
-
-**Orphan protection**: If no heartbeat is received within 3 minutes, the backend auto-transitions the item to `type: VIDEO, status: ACTIVE`. Additionally, any `LIVE` items older than 4 hours are auto-transitioned regardless of heartbeat. When a game transitions to COMPLETE, any remaining LIVE items are also auto-transitioned.
-
 ### Viewing Content
 
 The gallery renders items based on type. **All external video embeds use a click-to-play pattern by default**: the gallery shows a static thumbnail with a play button overlay and provider icon. The iframe loads only when the user clicks. This prevents performance issues from loading many iframes simultaneously.
@@ -136,8 +116,7 @@ The gallery renders items based on type. **All external video embeds use a click
 - **Images**: Thumbnail grid. Click to open full-size lightbox.
 - **Videos (uploaded)**: Thumbnail with play button overlay. Click to play in an inline player or lightbox.
 - **Videos (external)**: Thumbnail with provider icon overlay (YouTube, Hudl, etc.). Click loads the sandboxed iframe embed.
-- **Livestreams (LIVE)**: Pinned above the gallery grid in a prominent card with a "LIVE" badge. The iframe auto-loads (exception to the click-to-play rule since live content is time-sensitive). Only one livestream can be pinned at a time (if multiple, most recent takes priority).
-- **Links**: Rich preview card with thumbnail, title, and description. Click opens the URL in a new tab.
+- **Links**: Rich preview card with thumbnail and title. Click opens the URL in a new tab.
 
 **Auth-required content**: Some providers (notably Hudl) require the viewer to be authenticated on the provider's platform. If an embed fails to load, the gallery should fall back to a link card with the cached thumbnail, title, and an "Open in [Provider]" button. The "Add Link" preview step should display a note: "Viewers may need to sign in to [Provider] to watch this video."
 
@@ -152,9 +131,8 @@ The gallery renders items based on type. **All external video embeds use a click
 
 ### Sections (top to bottom)
 
-1. **Live section** (conditional): Only visible when a LIVE stream exists. Prominent embedded player with live indicator. Collapses when no active stream.
-2. **Content grid**: All other media in reverse chronological order. Mixed content types in a responsive grid — images, video thumbnails, and link cards all coexist.
-3. **Add content controls**: "Upload" button + "Add Link" button. Visible only to participants and editors when the game is IN_PROGRESS or COMPLETE. No "Go Live" button on web (mobile only for v1).
+1. **Content grid**: All media in reverse chronological order. Mixed content types in a responsive grid — images, video thumbnails, and link cards all coexist.
+2. **Add content controls**: "Upload" button + "Add Link" button. Visible only to participants and editors when the game is IN_PROGRESS or COMPLETE.
 
 ### Pagination
 
@@ -171,7 +149,6 @@ Infinite scroll or "Load more", consistent with current behavior.
 | View media | Anyone who can view the game (respects game visibility) |
 | Upload files | Game participants and editors (`viewerGameRole != null`), when game is IN_PROGRESS or COMPLETE |
 | Add links | Game participants and editors (`viewerGameRole != null`), when game is IN_PROGRESS or COMPLETE |
-| Start livestream | Game participants, when game is IN_PROGRESS (mobile only for v1) |
 | Delete own media | The user who added it |
 | Delete any media | Game organizer and editors |
 
@@ -205,7 +182,7 @@ The URL resolution service fetches arbitrary user-supplied URLs server-side. Thi
 ### Embed Rendering — XSS Prevention
 
 - **Never render raw HTML** from oEmbed responses. The `embedHtml` field does not exist in the data model.
-- The backend extracts only the `embedUrl` (iframe `src`), `embedWidth`, and `embedHeight` from oEmbed responses.
+- The backend extracts only the `embedUrl` (iframe `src`) from oEmbed responses.
 - The frontend constructs iframes using a **hardcoded template** with `sandbox="allow-scripts allow-same-origin"` and the `embedUrl` as `src`.
 - The iframe `src` domain must match a **frontend allowlist** of trusted embed domains: `youtube-nocookie.com`, `player.vimeo.com`, `www.tiktok.com`, `player.twitch.tv`, `www.instagram.com`, etc. If the domain is not in the allowlist, fall back to a link card (never render an iframe).
 - `CUSTOM_URL` / `LINK` items are rendered as rich preview cards using only text and images extracted from Open Graph meta tags — never as iframes.
@@ -237,9 +214,9 @@ When a user submits a URL, the backend needs to:
 2. Follow redirects (up to 3) to resolve shorteners to the final URL
 3. Check for duplicate: if the resolved URL already exists for this game, return `DuplicateMediaError`
 4. Identify the provider from the final URL's domain
-5. For known providers: fetch oEmbed data and extract `embedUrl`, dimensions, `title`, `thumbnailUrl`
+5. For known providers: fetch oEmbed data and extract `embedUrl`, `title`, `thumbnailUrl`
 6. For unknown URLs: fetch HTML `<head>` and extract Open Graph meta tags (`og:title`, `og:description`, `og:image`)
-7. Return: `type`, `source`, `title`, `description`, `thumbnailUrl`, `embedUrl`, `embedWidth`, `embedHeight`
+7. Return: `type`, `source`, `title`, `description`, `thumbnailUrl`, `embedUrl`
 
 This can be a dedicated endpoint or part of the "add media" mutation (resolve + create in one call). The resolution should happen server-side to avoid CORS issues and to cache oEmbed responses.
 
@@ -254,15 +231,6 @@ This can be a dedicated endpoint or part of the "add media" mutation (resolve + 
 
 For providers without oEmbed (Hudl, generic URLs), fall back to Open Graph meta tag extraction.
 
-### Livestream Management
-
-- Mutation to create a LIVE media item (called by mobile app when stream starts)
-- Heartbeat mutation (called by mobile app every 60 seconds while streaming)
-- Mutation to end a livestream: transitions `type: LIVESTREAM → VIDEO`, `status: LIVE → ACTIVE`
-- **Auto-transition**: If no heartbeat received within 3 minutes, auto-transition to VIDEO/ACTIVE
-- **Max duration**: LIVE items older than 4 hours auto-transition regardless of heartbeat
-- **Game completion**: When a game transitions to COMPLETE, any remaining LIVE items auto-transition
-
 ### Migration
 
 Existing `Resource` items in the `game.media` connection should be migrated to `GameMedia` entries:
@@ -273,8 +241,6 @@ The `game.media` connection return type changes from `Connection<Resource>` to `
 
 ## Out of Scope (v1)
 
-- Broadcasting from the web client (mobile only for v1)
-- Multiple simultaneous livestreams per game (one at a time for simplicity)
 - Media albums or folders (flat chronological gallery for now)
 - Comments or reactions on individual media items
 - Media tagging (tag players in photos)

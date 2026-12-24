@@ -5,7 +5,6 @@ const shared = {
     ID: "string",
     DateTime: "string",
     Date: "string",
-    JSON: "unknown",
     Long: "number",
   },
   strictScalars: true,

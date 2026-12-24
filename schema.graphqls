@@ -1,4 +1,4 @@
-# From the backend at 2788df77f07f1af82a5e2a73dc06690bf462a650
+# From the backend at a047064e6e7df93a2fd2e518a946ec5b52620b4b
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -898,19 +898,9 @@ type FollowRequestAlreadyExistsError implements Error {
     requestId: ID!
 }
 
-type NotFollowRequestTargetError implements Error {
-    message: String!
-    requestId: ID!
-}
-
-type NotFollowRequestRequesterError implements Error {
-    message: String!
-    requestId: ID!
-}
-
-union ApproveFollowRequestResult = ApproveFollowRequestResponse | FollowRequestNotFoundError | NotFollowRequestTargetError
-union DeclineFollowRequestResult = DeclineFollowRequestResponse | FollowRequestNotFoundError | NotFollowRequestTargetError
-union CancelFollowRequestResult = CancelFollowRequestResponse | FollowRequestNotFoundError | NotFollowRequestRequesterError
+union ApproveFollowRequestResult = ApproveFollowRequestResponse | FollowRequestNotFoundError
+union DeclineFollowRequestResult = DeclineFollowRequestResponse | FollowRequestNotFoundError
+union CancelFollowRequestResult = CancelFollowRequestResponse | FollowRequestNotFoundError
 
 """
 Used ONLY on ResolveUrlResponse to tell the client what type of media was
@@ -920,7 +910,6 @@ concrete type -- __typename is the type discriminator for persisted entities.
 enum MediaType {
   IMAGE
   VIDEO
-  LIVESTREAM
   LINK
 }
 
@@ -939,9 +928,7 @@ enum MediaSource {
 Common fields shared by all game media items. Clients query the interface
 for gallery listings and use inline fragments for type-specific fields:
 
-    ... on VideoMedia { embedUrl embedWidth embedHeight }
-    ... on LivestreamMedia { embedUrl embedWidth embedHeight }
-    ... on LinkMedia { description }
+    ... on VideoMedia { embedUrl }
 """
 interface GameMedia implements Node {
   id: ID!
@@ -962,10 +949,6 @@ interface GameMedia implements Node {
   title: String
   """The user who added this media."""
   addedBy: User!
-  """When this media was added."""
-  createdAt: DateTime!
-  """When this media was last updated."""
-  updatedAt: DateTime
 }
 
 """An uploaded or externally-sourced image."""
@@ -976,56 +959,18 @@ type ImageMedia implements GameMedia & Node {
   thumbnailUrl: String
   title: String
   addedBy: User!
-  createdAt: DateTime!
-  updatedAt: DateTime
 }
 
-"""
-An uploaded or externally-sourced video. When a livestream ends, the backend
-transitions the entity's type from LIVESTREAM to VIDEO -- the GraphQL layer
-then returns a VideoMedia instead of LivestreamMedia.
-"""
+"""An uploaded or externally-sourced video."""
 type VideoMedia implements GameMedia & Node {
   id: ID!
   source: MediaSource!
   url: String!
   thumbnailUrl: String
   title: String
-  """Description from oEmbed/meta tags, or carried over from the livestream."""
-  description: String
   addedBy: User!
-  createdAt: DateTime!
-  updatedAt: DateTime
   """Iframe src URL from oEmbed. Null for uploaded videos."""
   embedUrl: String
-  """Embed width from oEmbed response."""
-  embedWidth: Int
-  """Embed height from oEmbed response."""
-  embedHeight: Int
-}
-
-"""
-A live stream. Always live by definition -- when it ends, the entity becomes
-a VideoMedia. The embedUrl is always present because livestreams require an
-embeddable player URL.
-"""
-type LivestreamMedia implements GameMedia & Node {
-  id: ID!
-  source: MediaSource!
-  url: String!
-  thumbnailUrl: String
-  title: String
-  """Description provided when starting the stream."""
-  description: String
-  addedBy: User!
-  createdAt: DateTime!
-  updatedAt: DateTime
-  """Iframe src URL for the stream player. Always present for livestreams."""
-  embedUrl: String!
-  """Embed width from oEmbed response."""
-  embedWidth: Int
-  """Embed height from oEmbed response."""
-  embedHeight: Int
 }
 
 """
@@ -1039,10 +984,6 @@ type LinkMedia implements GameMedia & Node {
   thumbnailUrl: String
   title: String
   addedBy: User!
-  createdAt: DateTime!
-  updatedAt: DateTime
-  """Description from oEmbed/meta tags."""
-  description: String
 }
 
 type GameMediaEdge implements Edge {
@@ -1085,10 +1026,6 @@ type ResolveUrlResponse {
   thumbnailUrl: String
   """Iframe embed URL from oEmbed (null for links and uploads)."""
   embedUrl: String
-  """Embed width from oEmbed."""
-  embedWidth: Int
-  """Embed height from oEmbed."""
-  embedHeight: Int
 }
 
 union ResolveUrlResult =
@@ -1127,80 +1064,6 @@ type DeleteGameMediaResponse implements DeleteResponse {
 
 union DeleteGameMediaResult =
     DeleteGameMediaResponse
-  | GameMediaNotFoundError
-
-input StartLivestreamInput {
-  gameId: ID!
-  """YouTube or Twitch."""
-  source: LivestreamSource!
-  title: String!
-  description: String
-  """The stream/broadcast URL (e.g., youtube.com/live/abc)."""
-  url: String!
-  """The embeddable URL for the stream player."""
-  embedUrl: String!
-}
-
-"""
-Restricted to providers that support livestreaming.
-"""
-enum LivestreamSource {
-  YOUTUBE
-  TWITCH
-}
-
-type StartLivestreamResponse {
-  """The created livestream. Always a LivestreamMedia."""
-  gameMedia: LivestreamMedia!
-}
-
-union StartLivestreamResult =
-    StartLivestreamResponse
-  | GameNotFoundError
-  | GameNotInProgressError
-
-input EndLivestreamInput {
-  """The GameMedia ID of the livestream."""
-  id: ID!
-}
-
-type EndLivestreamResponse {
-  """The transitioned media. Now a VideoMedia (was LivestreamMedia)."""
-  gameMedia: VideoMedia!
-}
-
-union EndLivestreamResult =
-    EndLivestreamResponse
-  | GameMediaNotFoundError
-  | InvalidInputError
-
-input UpdateLivestreamInput {
-  """The GameMedia ID of the livestream."""
-  id: ID!
-  title: String
-  description: String
-}
-
-type UpdateLivestreamResponse {
-  gameMedia: GameMedia!
-}
-
-union UpdateLivestreamResult =
-    UpdateLivestreamResponse
-  | GameMediaNotFoundError
-
-input LivestreamHeartbeatInput {
-  """The GameMedia ID of the livestream."""
-  id: ID!
-}
-
-type LivestreamHeartbeatResponse {
-  """Echoes back the GameMedia to confirm it's still live."""
-  gameMedia: GameMedia!
-}
-
-union LivestreamHeartbeatResult =
-    LivestreamHeartbeatResponse
   | GameMediaNotFoundError
 
 input ConfirmGameMediaUploadInput {
@@ -1663,7 +1526,7 @@ type Game implements Node & HasLocation {
     before: String
   ): GameParticipantConnection!
   """
-  Media (images, videos, livestreams, links) attached to this game.
+  Media (images, videos, links) attached to this game.
   """
   media(
     first: Int
@@ -3554,8 +3417,7 @@ extend type Mutation {
   """
   Create a Group. Atomic: Group row + `CasualGroupChatRoom` + creator's
   `GroupMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
-  together, or rolled back together. Emits `GroupCreatedEvent` and
-  `GroupMembershipChangedEvent`.
+  together, or rolled back together. Emits `GroupMembershipChangedEvent`.
   """
   createGroup(input: CreateGroupInput!): CreateGroupResult!
   """
@@ -5946,17 +5808,6 @@ type InsufficientLeagueRoleError implements Error & AuthorizationError {
   leagueId: ID!
 }
 
-"""
-Attempted to change an immutable League field (`sportType`, `sportSubtype`,
-`slug`). Returned from `updateLeague` if client violates the immutability
-contract (the mutation input doesn't expose these fields, so this is
-defense-in-depth).
-"""
-type SportTypeImmutableError implements Error {
-  message: String!
-  leagueId: ID!
-}
-
 union CreateLeagueResult =
     CreateLeagueResponse
   | OrganizationNotFoundError
@@ -6048,8 +5899,8 @@ extend type Mutation {
   """
   Create a League. Atomic: League row + `LeagueChatRoom` + creator's
   `LeagueMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
-  committed together, or rolled back together. Emits `LeagueCreatedEvent`
-  and `LeagueMembershipChangedEvent`.
+  committed together, or rolled back together. Emits
+  `LeagueMembershipChangedEvent`.
   Returns OrganizationArchivedError when the Organization is archived (only
   to a caller who may create leagues in it).
   """
@@ -6956,15 +6807,6 @@ type SeasonNotFoundError implements Error {
 }
 
 """
-The Season cannot accept the requested mutation in its current status.
-"""
-type SeasonNotMutableError implements Error {
-  message: String!
-  seasonId: ID!
-  currentStatus: SeasonStatus!
-}
-
-"""
 `setSeasonStatus(ACTIVE)` on a Season whose `endDate` has passed in the
 league's timezone. It would be completed again within the hour — extend
 `endDate` with `updateSeason` first.
@@ -6973,15 +6815,6 @@ type SeasonEndDatePassedError implements Error {
   message: String!
   seasonId: ID!
   endDate: Date!
-}
-
-"""
-Never returned: `deleteSeason` also deletes a Season that has Games.
-"""
-type SeasonHasReferencedGamesError implements Error {
-  message: String!
-  seasonId: ID!
-  referencedGameCount: Int!
 }
 
 union CreateSeasonResult =
@@ -6995,7 +6828,6 @@ union UpdateSeasonResult =
     UpdateSeasonResponse
   | SeasonNotFoundError
   | LeagueArchivedError
-  | SeasonNotMutableError
   | InsufficientLeagueRoleError
   | InvalidDateRangeError
   | StaleWriteError
@@ -7011,7 +6843,6 @@ union DeleteSeasonResult =
     DeleteSeasonResponse
   | SeasonNotFoundError
   | LeagueArchivedError
-  | SeasonHasReferencedGamesError
   | InsufficientLeagueRoleError
 
 extend type Mutation {
@@ -7093,16 +6924,6 @@ type FileResource implements Resource & Node {
   mimeType: String!
   downloadUrl: String!
   createdDate: DateTime!
-}
-
-type ResourceEdge implements Edge {
-  cursor: String!
-  node: Resource!
-}
-
-type ResourceConnection implements Connection {
-  edges: [ResourceEdge!]!
-  pageInfo: PageInfo!
 }
 
 """
@@ -7224,7 +7045,6 @@ union ConfirmUploadResult = ConfirmUploadResponse | ResourceNotFoundError | Uplo
 union DeleteResourceResult = DeleteResourceResponse | ResourceNotFoundError | UploadNotPermittedError
 
 scalar DateTime
-scalar JSON
 """
 A 64-bit signed integer. Represents values from -(2^63) to 2^63-1.
 Serialized as a JSON number when within safe integer range, otherwise as a string.
@@ -7424,11 +7244,6 @@ type Query {
     last: Int
     before: String
   ): ChatRoomConnection!
-  """
-  Find the direct message chat room between the current user and another user.
-  Returns null if no DM exists.
-  """
-  directMessageChatRoom(userId: ID!): ChatRoom
   """
   Query and filter basketball stats. Leaves out the rows of anyone you are in a block with.
   """
@@ -7745,20 +7560,6 @@ type Mutation {
   """
   transferGameOwnership(input: TransferGameOwnershipInput!): TransferGameOwnershipResult!
   """
-  Start a livestream on a game. Creates a LivestreamMedia item.
-  """
-  startLivestream(input: StartLivestreamInput!): StartLivestreamResult!
-  """
-  End a livestream on a game. Transitions LivestreamMedia to VideoMedia.
-  A VideoMedia, such as a livestream that has already ended, is returned unchanged. An image or a link returns
-  InvalidInputError with code NOT_A_LIVESTREAM.
-  """
-  endLivestream(input: EndLivestreamInput!): EndLivestreamResult!
-  """
-  Update a livestream's title or description. Only the streamer can do this.
-  """
-  updateLivestream(input: UpdateLivestreamInput!): UpdateLivestreamResult!
-  """
   Add an external link (URL) as a GameMedia item to a game.
   Phase 2 of the Add Link flow -- call resolveUrl first to obtain the preview.
   """
@@ -7767,11 +7568,6 @@ type Mutation {
   Delete a GameMedia item. For uploads, also deletes the backing Resource and S3 object.
   """
   deleteGameMedia(input: DeleteGameMediaInput!): DeleteGameMediaResult!
-  """
-  Send a heartbeat for an active livestream to keep it alive.
-  Missed heartbeats trigger auto-transition to VideoMedia.
-  """
-  livestreamHeartbeat(input: LivestreamHeartbeatInput!): LivestreamHeartbeatResult!
   """
   Follow a user. Idempotent.
   """
@@ -9322,17 +9118,6 @@ extend type Mutation {
     rotateIcalToken: RotateIcalTokenResult!
 }
 
-enum MeasurementUnit {
-    METRIC
-    IMPERIAL
-}
-
-enum EmailDigestFrequency {
-    DAILY
-    WEEKLY
-    NEVER
-}
-
 enum ProfileVisibility {
     PUBLIC
     PRIVATE
@@ -9340,29 +9125,17 @@ enum ProfileVisibility {
 
 type UserPreferences implements Node {
     id: ID!
-    measurementUnit: MeasurementUnit!
-    notificationsEnabled: Boolean!
-    emailDigestFrequency: EmailDigestFrequency!
     profileVisibility: ProfileVisibility!
-    showOnlineStatus: Boolean!
     """
     When false, other people see no game list on your profile, your games stop reaching your followers' Activity
     Feeds through you, and you are not listed among the people they follow on a game. You always see your own.
     """
     showGameHistory: Boolean!
-    showStatistics: Boolean!
-    preferredSports: [SportType!]!
 }
 
 input UpdateUserPreferencesInput {
-    measurementUnit: MeasurementUnit
-    notificationsEnabled: Boolean
-    emailDigestFrequency: EmailDigestFrequency
     profileVisibility: ProfileVisibility
-    showOnlineStatus: Boolean
     showGameHistory: Boolean
-    showStatistics: Boolean
-    preferredSports: [SportType!]
 }
 
 type UpdateUserPreferencesResponse {
