@@ -1,4 +1,4 @@
-# From the backend at f2c7053c6c350510a7d480c7502b14a538c2209e
+# From the backend at 3b4e0ca3182718dab36a008a4da2609b0224a68f
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -496,6 +496,8 @@ Conventions:
   denied, never which of the two.
 - `InvalidInputError` reports server-only input and target-state rules (for example clearing a non-nullable field).
   Shape-only validation stays a top-level BAD_REQUEST.
+- The statistics saves return the shared types instead: `NotFoundError`, `NotAllowedError`, `ReadOnlyError` and
+  `InputViolationsError`.
 """
 interface Error {
   message: String!
@@ -513,6 +515,113 @@ type InvalidInputError implements Error {
   field: String
   """Stable machine code, e.g. NULL_NOT_ALLOWED."""
   code: String!
+}
+
+"""The input breaks one or more rules. Nothing was saved."""
+type InputViolationsError implements Error {
+  message: String!
+  """At least one. Every violation that could be found together."""
+  violations: [InputViolation!]!
+}
+
+type InputViolation {
+  """
+  Path from the mutation's `input`, for example ["recipients", "3", "userId"]. List positions are zero-based
+  decimal strings. Empty when the rule is about the input as a whole.
+  """
+  path: [String!]!
+  code: ViolationCode!
+  """Smallest allowed number, length or count."""
+  min: Float
+  """Largest allowed number, length or count."""
+  max: Float
+  """First allowed calendar date."""
+  earliest: Date
+  """Last allowed calendar date."""
+  latest: Date
+}
+
+enum ViolationCode {
+  """Fewer entries than `min`."""
+  TOO_FEW
+  """More entries than `max`."""
+  TOO_MANY
+  """A number outside `min` and `max`."""
+  OUT_OF_RANGE
+  """Not in the expected form, for example an unknown time zone."""
+  INVALID_FORMAT
+  """Belongs to another sport than the target."""
+  WRONG_SPORT
+  """The same entry appears more than once."""
+  DUPLICATE
+  """Names something that is not part of the target. Says nothing about whether it exists elsewhere."""
+  NOT_PART_OF_TARGET
+  """Two changes in this request contradict each other."""
+  CONFLICTING_CHANGE
+  """An expected value was sent for a field that is not being set."""
+  EXPECT_WITHOUT_SET
+  """The request id was already used by someone else or for something else."""
+  REQUEST_ID_REUSED
+
+  # Statistics
+
+  """More made than attempted."""
+  MADE_EXCEEDS_ATTEMPTED
+  """More kills and attack errors than attack attempts."""
+  ATTACKS_EXCEED_ATTEMPTS
+  """More hits than at-bats."""
+  HITS_EXCEED_AT_BATS
+  """More doubles, triples and home runs than hits."""
+  EXTRA_BASE_HITS_EXCEED_HITS
+  """More earned runs than runs allowed."""
+  EARNED_RUNS_EXCEED_RUNS
+  """More than one of win, loss and save for one pitcher."""
+  MORE_THAN_ONE_DECISION
+  """More fumbles lost than fumbles."""
+  FUMBLES_LOST_EXCEED_FUMBLES
+  """More receptions than targets."""
+  RECEPTIONS_EXCEED_TARGETS
+}
+
+"""
+The thing does not exist or is not visible to the caller. The two are never distinguished.
+"""
+type NotFoundError implements Error {
+  message: String!
+  subject: NotFoundSubject!
+  """The ids from the request that were not found. Empty when the caller did not name the thing by an id."""
+  ids: [ID!]!
+}
+
+"""The kind of thing that was not found."""
+enum NotFoundSubject {
+  GAME
+}
+
+"""The caller can see the target but may not do this to it."""
+type NotAllowedError implements Error {
+  message: String!
+  reason: NotAllowedReason!
+}
+
+enum NotAllowedReason {
+  """
+  The caller's role on the target does not permit it, or not in the target's present state where one permission
+  rule decides both, or the target is not open to the caller.
+  """
+  ROLE_REQUIRED
+}
+
+"""The target cannot be changed because it, or something it belongs to, is archived or closed."""
+type ReadOnlyError implements Error {
+  message: String!
+  """What the caller tried to change, or an archived parent the caller may know about."""
+  subject: ReadOnlySubject!
+}
+
+"""The kind of thing that is read-only."""
+enum ReadOnlySubject {
+  GAME
 }
 
 """Rate limit exceeded. Retry after retryAfterSeconds."""
@@ -666,12 +775,6 @@ type MessageNotEditableError implements Error {
 
 type NotificationNotFoundError implements Error {
   message: String!
-}
-
-type InvalidSportTypeError implements Error {
-  message: String!
-  expectedSportType: SportType!
-  actualSportType: SportType!
 }
 
 type ResourceNotFoundError implements Error {
@@ -1194,15 +1297,18 @@ Entry is open while the Game is IN_PROGRESS or COMPLETE, and while it is SCHEDUL
 or not. While it is FINALIZED, only the people who run it can enter statistics. Nobody can while it is SCHEDULED without
 a result, CANCELLED or FORFEITED.
 
-A save this does not allow fails with a top-level FORBIDDEN error, also when the Game's League or Group is archived.
-A save it allows returns GameReadOnlyError when the League or Group is archived.
-Other checks come before this one, in this order:
-1. A save with no rows, with more than 200 or with a player twice returns InvalidInputError with code NO_ROWS,
-   TOO_MANY_ROWS or DUPLICATE_PLAYER.
-2. A Game that does not exist or that the caller cannot see returns GameNotFoundError.
-3. A Game of another sport returns InvalidSportTypeError.
-4. A player who is not in the Game, or not available to the caller, returns InvalidInputError with code
-   PLAYER_NOT_IN_GAME, which does not say which. One such player refuses the whole save.
+A save is checked in this order, and the first check that fails gives the answer:
+1. The rules on the input alone: InputViolationsError.
+2. A Game that does not exist or that the caller cannot see, two cases with the same answer: NotFoundError with
+   subject GAME.
+3. A request id used by someone else or for another Game or category: InputViolationsError with code REQUEST_ID_REUSED.
+   A repeat of a save that was applied is answered here, so nothing below can refuse it.
+4. A save this mode does not allow: NotAllowedError with reason ROLE_REQUIRED, also when the Game's League or Group is
+   archived.
+5. An archived League or Group: ReadOnlyError with subject GAME.
+6. The Game's sport, its players and the values together: InputViolationsError with every violation. A player who is not
+   in the Game, or not available to the caller, is NOT_PART_OF_TARGET, which does not say which of the two.
+Each of these answers leaves every value as it was.
 
 Game.viewerCan.enterStats and Game.viewerCan.enterOwnStats give the outcome for the viewer.
 """
@@ -7731,80 +7837,70 @@ type Mutation {
   deleteChatMessage(input: DeleteChatMessageInput!): DeleteChatMessageResult!
   """
   Save stats for one or more players in a basketball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveBasketballStats(
     input: SaveBasketballStatsInput!
   ): SaveBasketballStatsResult!
   """
   Save offensive stats for one or more players in a football game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveFootballOffensiveStats(
     input: SaveFootballOffensiveStatsInput!
   ): SaveFootballOffensiveStatsResult!
   """
   Save defensive stats for one or more players in a football game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveFootballDefensiveStats(
     input: SaveFootballDefensiveStatsInput!
   ): SaveFootballDefensiveStatsResult!
   """
   Save special teams stats for one or more players in a football game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveFootballSpecialTeamsStats(
     input: SaveFootballSpecialTeamsStatsInput!
   ): SaveFootballSpecialTeamsStatsResult!
   """
   Save stats for one or more players in a pickleball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   savePickleballStats(
     input: SavePickleballStatsInput!
   ): SavePickleballStatsResult!
   """
   Save stats for one or more players in a tennis match.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveTennisStats(
     input: SaveTennisStatsInput!
   ): SaveTennisStatsResult!
   """
   Save batting stats for one or more players in a baseball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveBaseballBattingStats(
     input: SaveBaseballBattingStatsInput!
   ): SaveBaseballBattingStatsResult!
   """
   Save pitching stats for one or more players in a baseball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveBaseballPitchingStats(
     input: SaveBaseballPitchingStatsInput!
   ): SaveBaseballPitchingStatsResult!
   """
   Save fielding stats for one or more players in a baseball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveBaseballFieldingStats(
     input: SaveBaseballFieldingStatsInput!
   ): SaveBaseballFieldingStatsResult!
   """
   Save stats for one or more players in a volleyball game.
-  StatEntryMode says who may save and when; a save it does not allow fails with a top-level FORBIDDEN error.
-  Returns GameReadOnlyError when the caller could save, but the Game's League or Group is archived.
+  StatEntryMode says who may save and when, and which refusal comes first.
   """
   saveVolleyballStats(
     input: SaveVolleyballStatsInput!
@@ -7978,17 +8074,53 @@ input BasketballStatsSortInput {
     direction: SortDirection = ASC
 }
 
-input SaveBasketballStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveBasketballStatsData!]!
+"""One field that was left as it is, because its value was no longer the expected one."""
+type RefusedStatChange {
+    userId: ID!
+    """Input field name."""
+    field: String!
 }
 
-"""
-Stats data for one player in a save (gameId is at parent level).
-"""
-input SaveBasketballStatsData {
+input SaveBasketballStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [BasketballStatsChange!]!
+}
+
+input BasketballStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: BasketballStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [BasketballStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: BasketballStatsValues
+}
+
+input BasketballStatIncrement {
+    field: BasketballStatField!
+    by: Int!
+}
+
+enum BasketballStatField {
+    DEFENSIVE_REBOUNDS
+    OFFENSIVE_REBOUNDS
+    ASSISTS
+    STEALS
+    BLOCKS
+    TURNOVERS
+    PERSONAL_FOULS
+    THREE_POINTERS_MADE
+    THREE_POINTERS_ATTEMPTED
+    TWO_POINTERS_MADE
+    TWO_POINTERS_ATTEMPTED
+    FREE_THROWS_MADE
+    FREE_THROWS_ATTEMPTED
+}
+
+input BasketballStatsValues {
     defensiveRebounds: Int
     offensiveRebounds: Int
     assists: Int
@@ -8005,10 +8137,13 @@ input SaveBasketballStatsData {
 }
 
 type SaveBasketballStatsResponse {
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
     stats: [BasketballStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveBasketballStatsResult = SaveBasketballStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveBasketballStatsResult = SaveBasketballStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for football offensive stats by game and/or user.
@@ -8077,11 +8212,49 @@ input FootballOffensiveStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Offensive stats data for one player in a save (gameId is at parent level).
-"""
-input SaveFootballOffensiveStatsData {
+input SaveFootballOffensiveStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [FootballOffensiveStatsChange!]!
+}
+
+input FootballOffensiveStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: FootballOffensiveStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [FootballOffensiveStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: FootballOffensiveStatsValues
+}
+
+input FootballOffensiveStatIncrement {
+    field: FootballOffensiveStatField!
+    by: Int!
+}
+
+enum FootballOffensiveStatField {
+    COMPLETIONS
+    PASS_ATTEMPTS
+    PASSING_YARDS
+    PASSING_TOUCHDOWNS
+    INTERCEPTIONS_THROWN
+    SACKS_TAKEN
+    SACK_YARDS_LOST
+    RUSH_ATTEMPTS
+    RUSHING_YARDS
+    RUSHING_TOUCHDOWNS
+    FUMBLES
+    FUMBLES_LOST
+    RECEPTIONS
+    TARGETS
+    RECEIVING_YARDS
+    RECEIVING_TOUCHDOWNS
+}
+
+input FootballOffensiveStatsValues {
     completions: Int
     passAttempts: Int
     passingYards: Int
@@ -8100,17 +8273,14 @@ input SaveFootballOffensiveStatsData {
     receivingTouchdowns: Int
 }
 
-input SaveFootballOffensiveStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveFootballOffensiveStatsData!]!
-}
-
 type SaveFootballOffensiveStatsResponse {
-    offensiveStats: [FootballOffensiveStats!]!
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [FootballOffensiveStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for football defensive stats by game and/or user.
@@ -8174,11 +8344,46 @@ input FootballDefensiveStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Defensive stats data for one player in a save (gameId is at parent level).
-"""
-input SaveFootballDefensiveStatsData {
+input SaveFootballDefensiveStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [FootballDefensiveStatsChange!]!
+}
+
+input FootballDefensiveStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: FootballDefensiveStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [FootballDefensiveStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: FootballDefensiveStatsValues
+}
+
+input FootballDefensiveStatIncrement {
+    field: FootballDefensiveStatField!
+    by: Int!
+}
+
+enum FootballDefensiveStatField {
+    SOLO_TACKLES
+    ASSISTED_TACKLES
+    SACKS
+    TACKLES_FOR_LOSS
+    PASSES_DEFENDED
+    INTERCEPTIONS
+    INTERCEPTION_RETURN_YARDS
+    INTERCEPTION_RETURN_TOUCHDOWNS
+    FORCED_FUMBLES
+    FUMBLE_RECOVERIES
+    FUMBLE_RETURN_YARDS
+    FUMBLE_RETURN_TOUCHDOWNS
+    SAFETIES
+}
+
+input FootballDefensiveStatsValues {
     soloTackles: Int
     assistedTackles: Int
     sacks: Int
@@ -8194,17 +8399,14 @@ input SaveFootballDefensiveStatsData {
     safeties: Int
 }
 
-input SaveFootballDefensiveStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveFootballDefensiveStatsData!]!
-}
-
 type SaveFootballDefensiveStatsResponse {
-    defensiveStats: [FootballDefensiveStats!]!
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [FootballDefensiveStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for football special teams stats by game and/or user.
@@ -8270,11 +8472,47 @@ input FootballSpecialTeamsStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Special teams stats data for one player in a save (gameId is at parent level).
-"""
-input SaveFootballSpecialTeamsStatsData {
+input SaveFootballSpecialTeamsStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [FootballSpecialTeamsStatsChange!]!
+}
+
+input FootballSpecialTeamsStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: FootballSpecialTeamsStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [FootballSpecialTeamsStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: FootballSpecialTeamsStatsValues
+}
+
+input FootballSpecialTeamsStatIncrement {
+    field: FootballSpecialTeamsStatField!
+    by: Int!
+}
+
+enum FootballSpecialTeamsStatField {
+    FIELD_GOALS_MADE
+    FIELD_GOALS_ATTEMPTED
+    LONGEST_FIELD_GOAL
+    EXTRA_POINTS_MADE
+    EXTRA_POINTS_ATTEMPTED
+    PUNTS
+    PUNT_YARDS
+    LONGEST_PUNT
+    PUNT_RETURNS
+    PUNT_RETURN_YARDS
+    PUNT_RETURN_TOUCHDOWNS
+    KICK_RETURNS
+    KICK_RETURN_YARDS
+    KICK_RETURN_TOUCHDOWNS
+}
+
+input FootballSpecialTeamsStatsValues {
     fieldGoalsMade: Int
     fieldGoalsAttempted: Int
     longestFieldGoal: Int
@@ -8291,17 +8529,14 @@ input SaveFootballSpecialTeamsStatsData {
     kickReturnTouchdowns: Int
 }
 
-input SaveFootballSpecialTeamsStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveFootballSpecialTeamsStatsData!]!
-}
-
 type SaveFootballSpecialTeamsStatsResponse {
-    specialTeamsStats: [FootballSpecialTeamsStats!]!
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [FootballSpecialTeamsStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for pickleball stats by game and/or user.
@@ -8364,11 +8599,46 @@ input PickleballStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Pickleball stats data for one player in a save (gameId is at parent level).
-"""
-input SavePickleballStatsData {
+input SavePickleballStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [PickleballStatsChange!]!
+}
+
+input PickleballStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: PickleballStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [PickleballStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: PickleballStatsValues
+}
+
+input PickleballStatIncrement {
+    field: PickleballStatField!
+    by: Int!
+}
+
+enum PickleballStatField {
+    ACES
+    FAULTS
+    DOUBLE_FAULTS
+    POINTS_WON
+    WINNERS
+    UNFORCED_ERRORS
+    FORCED_ERRORS
+    DINKS
+    DRIVES
+    DROPS
+    LOBS
+    VOLLEYS
+    OVERHEADS
+}
+
+input PickleballStatsValues {
     aces: Int
     faults: Int
     doubleFaults: Int
@@ -8384,17 +8654,14 @@ input SavePickleballStatsData {
     overheads: Int
 }
 
-input SavePickleballStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SavePickleballStatsData!]!
-}
-
 type SavePickleballStatsResponse {
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
     stats: [PickleballStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SavePickleballStatsResult = SavePickleballStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SavePickleballStatsResult = SavePickleballStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for tennis stats by game and/or user.
@@ -8479,11 +8746,50 @@ input TennisStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Tennis stats data for one player in a save (gameId is at parent level).
-"""
-input SaveTennisStatsData {
+input SaveTennisStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [TennisStatsChange!]!
+}
+
+input TennisStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: TennisStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [TennisStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: TennisStatsValues
+}
+
+input TennisStatIncrement {
+    field: TennisStatField!
+    by: Int!
+}
+
+enum TennisStatField {
+    ACES
+    DOUBLE_FAULTS
+    FIRST_SERVES_IN
+    FIRST_SERVE_ATTEMPTS
+    FIRST_SERVE_POINTS_WON
+    FIRST_SERVE_POINTS_PLAYED
+    SECOND_SERVE_POINTS_WON
+    SECOND_SERVE_POINTS_PLAYED
+    BREAK_POINTS_CONVERTED
+    BREAK_POINT_OPPORTUNITIES
+    BREAK_POINTS_SAVED
+    BREAK_POINTS_FACED
+    RETURN_POINTS_WON
+    RETURN_POINTS_PLAYED
+    WINNERS
+    UNFORCED_ERRORS
+    TOTAL_POINTS_WON
+}
+
+input TennisStatsValues {
     aces: Int
     doubleFaults: Int
     firstServesIn: Int
@@ -8507,17 +8813,14 @@ input SaveTennisStatsData {
     totalPointsWon: Int
 }
 
-input SaveTennisStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveTennisStatsData!]!
-}
-
 type SaveTennisStatsResponse {
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
     stats: [TennisStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveTennisStatsResult = SaveTennisStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveTennisStatsResult = SaveTennisStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for baseball batting stats by game and/or user.
@@ -8581,11 +8884,46 @@ input BaseballBattingStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Batting stats data for one player in a save (gameId is at parent level).
-"""
-input SaveBaseballBattingStatsData {
+input SaveBaseballBattingStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [BaseballBattingStatsChange!]!
+}
+
+input BaseballBattingStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: BaseballBattingStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [BaseballBattingStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: BaseballBattingStatsValues
+}
+
+input BaseballBattingStatIncrement {
+    field: BaseballBattingStatField!
+    by: Int!
+}
+
+enum BaseballBattingStatField {
+    AT_BATS
+    RUNS
+    HITS
+    DOUBLES
+    TRIPLES
+    HOME_RUNS
+    RBI
+    WALKS
+    STRIKEOUTS
+    STOLEN_BASES
+    CAUGHT_STEALING
+    HIT_BY_PITCH
+    SACRIFICES
+}
+
+input BaseballBattingStatsValues {
     atBats: Int
     runs: Int
     hits: Int
@@ -8601,17 +8939,14 @@ input SaveBaseballBattingStatsData {
     sacrifices: Int
 }
 
-input SaveBaseballBattingStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveBaseballBattingStatsData!]!
-}
-
 type SaveBaseballBattingStatsResponse {
-    battingStats: [BaseballBattingStats!]!
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [BaseballBattingStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for baseball pitching stats by game and/or user.
@@ -8675,11 +9010,45 @@ input BaseballPitchingStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Pitching stats data for one player in a save (gameId is at parent level).
-"""
-input SaveBaseballPitchingStatsData {
+input SaveBaseballPitchingStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [BaseballPitchingStatsChange!]!
+}
+
+input BaseballPitchingStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: BaseballPitchingStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [BaseballPitchingStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: BaseballPitchingStatsValues
+}
+
+input BaseballPitchingStatIncrement {
+    field: BaseballPitchingStatField!
+    """For INNINGS_PITCHED the number of outs."""
+    by: Int!
+}
+
+enum BaseballPitchingStatField {
+    INNINGS_PITCHED
+    HITS_ALLOWED
+    RUNS_ALLOWED
+    EARNED_RUNS
+    WALKS
+    STRIKEOUTS
+    HOME_RUNS_ALLOWED
+    HIT_BATSMEN
+    WILD_PITCHES
+    PITCH_COUNT
+}
+
+input BaseballPitchingStatsValues {
+    """A whole number, or ending in .1 or .2 for one or two outs more."""
     inningsPitched: Float
     hitsAllowed: Int
     runsAllowed: Int
@@ -8695,17 +9064,14 @@ input SaveBaseballPitchingStatsData {
     creditedSave: Boolean
 }
 
-input SaveBaseballPitchingStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveBaseballPitchingStatsData!]!
-}
-
 type SaveBaseballPitchingStatsResponse {
-    pitchingStats: [BaseballPitchingStats!]!
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [BaseballPitchingStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for baseball fielding stats by game and/or user.
@@ -8758,27 +9124,49 @@ input BaseballFieldingStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Fielding stats data for one player in a save (gameId is at parent level).
-"""
-input SaveBaseballFieldingStatsData {
+input SaveBaseballFieldingStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [BaseballFieldingStatsChange!]!
+}
+
+input BaseballFieldingStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: BaseballFieldingStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [BaseballFieldingStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: BaseballFieldingStatsValues
+}
+
+input BaseballFieldingStatIncrement {
+    field: BaseballFieldingStatField!
+    by: Int!
+}
+
+enum BaseballFieldingStatField {
+    PUTOUTS
+    ASSISTS
+    ERRORS
+}
+
+input BaseballFieldingStatsValues {
     putouts: Int
     assists: Int
     errors: Int
 }
 
-input SaveBaseballFieldingStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveBaseballFieldingStatsData!]!
-}
-
 type SaveBaseballFieldingStatsResponse {
-    fieldingStats: [BaseballFieldingStats!]!
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [BaseballFieldingStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 """
 Filter for volleyball stats by game and/or user.
@@ -8841,11 +9229,43 @@ input VolleyballStatsSortInput {
     direction: SortDirection = ASC
 }
 
-"""
-Volleyball stats data for one player in a save (gameId is at parent level).
-"""
-input SaveVolleyballStatsData {
+input SaveVolleyballStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [VolleyballStatsChange!]!
+}
+
+input VolleyballStatsChange {
     userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: VolleyballStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [VolleyballStatIncrement!]
+    """Values the fields must still have for this row's set of the same field to apply. A field whose value differs is refused (see refused) and the rest of the row is applied. Null expects an empty value."""
+    expect: VolleyballStatsValues
+}
+
+input VolleyballStatIncrement {
+    field: VolleyballStatField!
+    by: Int!
+}
+
+enum VolleyballStatField {
+    KILLS
+    ATTACK_ERRORS
+    ATTACK_ATTEMPTS
+    ACES
+    SERVICE_ERRORS
+    BLOCKS
+    BLOCK_ERRORS
+    DIGS
+    RECEPTION_ERRORS
+    ASSISTS
+}
+
+input VolleyballStatsValues {
     kills: Int
     attackErrors: Int
     attackAttempts: Int
@@ -8858,17 +9278,14 @@ input SaveVolleyballStatsData {
     assists: Int
 }
 
-input SaveVolleyballStatsInput {
-    gameId: ID!
-    """One entry per player, 1 to 200. InvalidInputError codes: NO_ROWS, TOO_MANY_ROWS, DUPLICATE_PLAYER, PLAYER_NOT_IN_GAME."""
-    stats: [SaveVolleyballStatsData!]!
-}
-
 type SaveVolleyballStatsResponse {
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
     stats: [VolleyballStats!]!
+    """Fields whose expected value no longer held. The rest of the save was applied."""
+    refused: [RefusedStatChange!]!
 }
 
-union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | GameNotFoundError | InvalidSportTypeError | GameReadOnlyError | InvalidInputError
+union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
 
 type RotateIcalTokenResponse {
     """When the new secret took effect. Personal `calendarFeed` URLs issued before this stop working."""
