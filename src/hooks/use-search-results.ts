@@ -1,69 +1,53 @@
 import { searchUsers } from "@/components/search/actions";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { UserSearchEdge } from "@/lib/types/user";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 
-interface UseSearchResultsOptions {
-  inputValue: string;
-  delay?: number;
-  limit?: number;
-}
+const DELAY_MS = 300;
+const LIMIT = 5;
 
 interface UseSearchResultsReturn {
   debouncedValue: string;
   results: UserSearchEdge[];
   hasError: boolean;
   isPending: boolean;
-  retry: () => void;
 }
 
-export function useSearchResults({
-  inputValue,
-  delay = 300,
-  limit = 5,
-}: UseSearchResultsOptions): UseSearchResultsReturn {
-  const debouncedValue = useDebounce(inputValue.trim(), delay);
+interface SearchAnswer {
+  query: string;
+  edges: UserSearchEdge[] | null;
+}
 
-  const [results, setResults] = useState<UserSearchEdge[]>([]);
-  const [hasError, setHasError] = useState(false);
-  const [isPending, startTransition] = useTransition();
-
-  const fetchResults = useCallback(
-    (query: string) => {
-      startTransition(async () => {
-        const result = await searchUsers(query, limit).catch(() => null);
-        if (result?.success) {
-          setResults(result.edges ?? []);
-          setHasError(false);
-        } else {
-          setResults([]);
-          setHasError(true);
-        }
-      });
-    },
-    [limit],
-  );
-
-  const [prevDebouncedValue, setPrevDebouncedValue] = useState(debouncedValue);
-  if (prevDebouncedValue !== debouncedValue) {
-    setPrevDebouncedValue(debouncedValue);
-    if (!debouncedValue) {
-      setResults([]);
-      setHasError(false);
-    }
-  }
+export function useSearchResults(inputValue: string): UseSearchResultsReturn {
+  const debouncedValue = useDebounce(inputValue.trim(), DELAY_MS);
+  const [answer, setAnswer] = useState<SearchAnswer | null>(null);
 
   useEffect(() => {
     if (!debouncedValue) return;
-    fetchResults(debouncedValue);
-  }, [debouncedValue, fetchResults]);
+    let isCurrent = true;
 
-  const retry = useCallback(() => {
-    if (debouncedValue) {
-      setHasError(false);
-      fetchResults(debouncedValue);
-    }
-  }, [debouncedValue, fetchResults]);
+    void searchUsers(debouncedValue, LIMIT)
+      .catch(() => null)
+      .then((result) => {
+        if (!isCurrent) return;
+        setAnswer({
+          query: debouncedValue,
+          edges: result?.success ? result.edges : null,
+        });
+      });
 
-  return { debouncedValue, results, hasError, isPending, retry };
+    return () => {
+      isCurrent = false;
+      setAnswer(null);
+    };
+  }, [debouncedValue]);
+
+  const currentAnswer = answer?.query === debouncedValue ? answer : null;
+
+  return {
+    debouncedValue,
+    results: currentAnswer?.edges ?? [],
+    hasError: currentAnswer !== null && currentAnswer.edges === null,
+    isPending: debouncedValue !== "" && currentAnswer === null,
+  };
 }

@@ -36,7 +36,6 @@ export function forgetRecentSearches(): void {
 export interface UseRecentSearches {
   recentSearches: string[];
   addSearch: (query: string) => void;
-  removeSearch: (query: string) => void;
   clearSearches: () => void;
 }
 
@@ -56,18 +55,10 @@ export function useRecentSearches(): UseRecentSearches {
     });
   }, []);
 
-  const removeSearch = useCallback((query: string) => {
-    setRecentSearches((prev) => {
-      const next = prev.filter((entry) => entry !== query);
-      writeToStorage(next);
-      return next;
-    });
-  }, []);
-
   const clearSearches = useCallback(() => {
     setRecentSearches([]);
     forgetRecentSearches();
   }, []);
 
-  return { recentSearches, addSearch, removeSearch, clearSearches };
+  return { recentSearches, addSearch, clearSearches };
 }

@@ -124,7 +124,8 @@ test("[CRITICAL] Sign Out always gets to Keycloak", async ({
 
   const logout = logoutRequest(page);
   await keepFocusingAndWatchTheBar(page);
-  await pressSignOut(page);
+  await page.getByRole("button", { name: "Account menu", includeHidden: true }).click();
+  await page.getByRole("menuitem", { name: "Sign Out" }).click();
   await logout;
   answered.resolve();
 

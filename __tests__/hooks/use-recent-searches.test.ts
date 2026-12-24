@@ -50,14 +50,6 @@ describe("useRecentSearches", () => {
     expect(result.current.recentSearches[0]).toBe("search-6");
   });
 
-  it("removes a specific search", () => {
-    const { result } = renderHook(() => useRecentSearches());
-    act(() => result.current.addSearch("keep"));
-    act(() => result.current.addSearch("remove"));
-    act(() => result.current.removeSearch("remove"));
-    expect(result.current.recentSearches).toEqual(["keep"]);
-  });
-
   it("clears all searches", () => {
     const { result } = renderHook(() => useRecentSearches());
     act(() => result.current.addSearch("one"));

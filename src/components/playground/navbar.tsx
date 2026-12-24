@@ -21,7 +21,7 @@ export function Navbar() {
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
-    <nav className="w-full border-b bg-background/95 backdrop-blur-sm">
+    <nav className="relative z-40 w-full border-b bg-background/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center px-6">
         <Link href="/" className="mr-4 flex items-center gap-2">
           <Image

@@ -22,7 +22,7 @@ vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) 
 
 import SearchPage from "@/app/[locale]/search/page";
 
-const FAILURE = "Failed to search. Please try again.";
+const FAILURE = "Something went wrong. Try again.";
 const FAILED: SearchUsersResult = { success: false, edges: null, pageInfo: null };
 
 async function pageAt(query: string | undefined, result?: SearchUsersResult) {

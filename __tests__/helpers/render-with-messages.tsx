@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from "react";
 import { getMessageFallback } from "@/i18n/message-fallback";
 import messages from "../../messages/en.json";
 
-function WithMessages({ children }: { children: ReactNode }) {
+export function WithMessages({ children }: { children: ReactNode }) {
   return (
     <NextIntlClientProvider
       locale="en"

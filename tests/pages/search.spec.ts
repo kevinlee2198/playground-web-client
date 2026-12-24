@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerFeed, answerProfileGames } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockSearchUsersResponse } from "../fixtures/mock-data/search";
 
@@ -30,6 +31,13 @@ async function waitUntilSubmitIsHandled(box: Locator) {
       }),
     )
     .toBe(true);
+}
+
+function isOnTop(element: Locator) {
+  return element.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  });
 }
 
 async function openAboutWithRecentSearches(page: Page, searches: string[]) {
@@ -131,21 +139,19 @@ test.describe("Search Page", () => {
     }) => {
       next.onFetch(answerSearches);
       const box = await openAboutWithRecentSearches(page, recentSearches);
-      const list = page.getByRole("dialog");
+      const list = page.getByRole("listbox");
 
       await box.click({ position: { x: 18, y: 18 } });
       await expect(list).toHaveCount(recentSearches.length);
-      await expect(list.getByRole("button", { name: "carol", exact: true })).toHaveCount(
+      await expect(list.getByRole("option", { name: "carol", exact: true })).toHaveCount(
         recentSearches.length,
       );
       await page.keyboard.type("ali");
 
-      await expect(list.getByText("Alice", { exact: true })).toBeVisible();
+      await expect(list.getByRole("option", { name: "Alice" })).toBeVisible();
       await expect(box).toHaveValue("ali");
       await expect(box).toBeFocused();
 
-      await page.keyboard.press("Tab");
-      await expect(list.getByRole("link", { name: "Alice" })).toBeFocused();
       await page.keyboard.press("Escape");
 
       await expect(list).toBeHidden();
@@ -165,8 +171,31 @@ test.describe("Search Page", () => {
     await expect(box).toBeFocused();
     await page.keyboard.type("ali");
 
-    await expect(page.getByRole("dialog").getByText("Alice", { exact: true })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Alice" })).toBeVisible();
     await expect(box).toHaveValue("ali");
+  });
+
+  test("the recent searches can be cleared with the keyboard", async ({
+    unauthenticatedPage: page,
+  }) => {
+    const box = await openAboutWithRecentSearches(page, ["carol"]);
+    const list = page.getByRole("listbox", { name: "Recent" });
+    const clearAll = page.getByRole("button", { name: "Clear all" });
+    await box.click();
+    await expect(list).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    await expect(clearAll).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(list).toBeHidden();
+
+    await box.click();
+    await page.keyboard.press("Tab");
+    await expect(clearAll).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(list).toBeHidden();
+    await expect(box).toBeFocused();
   });
 
   test("a search from the box shows its results and leaves the box alone", async ({
@@ -223,5 +252,62 @@ test.describe("Search Page", () => {
 
     await expect(main.getByText("Alice Cooper", { exact: true })).toBeVisible();
     await expect(searchButton).toBeFocused();
+  });
+
+  test("the phone search fills the screen and opens the person found", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const viewport = { width: 390, height: 844 };
+    await page.setViewportSize(viewport);
+    answerFeed(next);
+    answerProfileGames(next);
+    next.onFetch(answerSearches);
+    await page.goto("/en");
+    const newGame = page.getByRole("link", { name: "New game", includeHidden: true });
+    await expect(newGame).toBeVisible();
+
+    await page.getByRole("button", { name: "Open search" }).click();
+    const search = page.getByRole("dialog", { name: "Search" });
+    await expect(search).toBeVisible();
+    expect(await search.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+    expect(await isOnTop(newGame)).toBe(false);
+    expect(
+      await isOnTop(page.getByRole("link", { name: "Profile", exact: true, includeHidden: true })),
+    ).toBe(false);
+
+    await search.getByPlaceholder("Search users…").fill("ali");
+    const person = search.getByRole("option", { name: "Alice" });
+    await expect(person).toBeInViewport({ ratio: 1 });
+    await person.click();
+
+    await expect(page).toHaveURL(/\/en\/user\/alice$/);
+    await expect(page.getByText("No games yet.")).toBeVisible();
+    await expect(search).toBeHidden();
+  });
+
+  test("the phone search takes the focus and gives it back on Escape", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    answerFeed(next);
+    next.onFetch(answerSearches);
+    await page.goto("/en");
+    await expect(page.getByRole("link", { name: "New game" })).toBeVisible();
+    const openSearch = page.getByRole("button", { name: "Open search" });
+
+    await openSearch.click();
+    const search = page.getByRole("dialog", { name: "Search" });
+    await expect(search.getByPlaceholder("Search users…")).toBeFocused();
+    await page.keyboard.type("ali");
+    await expect(search.getByRole("option", { name: "Alice" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await expect(search).toBeHidden();
+    await expect(openSearch).toBeFocused();
+
+    await openSearch.click();
+    await expect(search.getByPlaceholder("Search users…")).toHaveValue("");
   });
 });

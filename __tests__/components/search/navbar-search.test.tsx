@@ -1,97 +1,263 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import type { SearchUsersResult } from "@/lib/types/user";
+import { ErrorPage } from "../../helpers/error-page";
 import { found } from "../../helpers/found-users";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
 const { searchUsers, router } = vi.hoisted(() => ({
-  searchUsers: vi.fn(),
+  searchUsers: vi.fn<(query: string) => Promise<SearchUsersResult>>(),
   router: { push: vi.fn() },
 }));
 
 vi.mock("@/components/search/actions", () => ({ searchUsers }));
-vi.mock("@/components/search/user-search-result", () => ({
-  UserSearchResult: ({ user }: { user: { displayName: string } }) => <p>{user.displayName}</p>,
-}));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",
-  Link: ({ children }: { children: ReactNode }) => children,
+  Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 
 import { NavbarSearch } from "@/components/search/navbar-search";
 
+const followedLink = vi.fn();
+
+function followLink(event: MouseEvent) {
+  const link = event.target instanceof Element ? event.target.closest("a") : null;
+  if (!link) return;
+  event.preventDefault();
+  followedLink(link.getAttribute("href"));
+}
+
 function searchBox() {
-  return screen.getByPlaceholderText<HTMLInputElement>("Search users…");
+  return screen.getByRole<HTMLInputElement>("combobox", { name: "Search users…" });
+}
+
+function storeRecentSearches(...searches: string[]) {
+  localStorage.setItem("playground-recent-searches", JSON.stringify(searches));
+}
+
+function storedRecentSearches() {
+  return JSON.parse(localStorage.getItem("playground-recent-searches") ?? "[]");
+}
+
+function enter(value: string) {
+  fireEvent.input(searchBox(), { target: { value }, inputType: "insertText" });
+}
+
+async function wait(milliseconds: number) {
+  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
+}
+
+async function type(value: string) {
+  enter(value);
+  await wait(300);
+}
+
+async function press(key: string) {
+  const isDefaultAllowed = fireEvent.keyDown(searchBox(), { key });
+  await wait(0);
+  return isDefaultAllowed;
+}
+
+function expectHighlighted(name: string | RegExp) {
+  const option = screen.getByRole("option", { name });
+  expect(searchBox()).toHaveAttribute("aria-activedescendant", option.id);
+}
+
+function expectNothingHighlighted() {
+  expect(searchBox()).not.toHaveAttribute("aria-activedescendant");
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
   localStorage.clear();
+  document.addEventListener("click", followLink);
 });
 
 afterEach(() => {
+  document.removeEventListener("click", followLink);
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
-it("keeps the text typed before the page was ready and searches it", () => {
-  renderWithMessages(<NavbarSearch />);
+it("keeps the text typed before the page was ready and searches it", async () => {
+  const consoleError = vi.spyOn(console, "error");
+  const page = (
+    <WithMessages>
+      <NavbarSearch />
+    </WithMessages>
+  );
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(page);
+  document.body.append(container);
   searchBox().value = "bob & co";
+  storeRecentSearches("carol");
 
-  fireEvent.focus(searchBox());
+  const root = await act(async () => hydrateRoot(container, page));
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+  act(() => searchBox().focus());
   fireEvent.submit(searchBox());
 
   expect(searchBox()).toHaveValue("bob & co");
   expect(router.push).toHaveBeenCalledExactlyOnceWith("/search?q=bob%20%26%20co");
+  expect(consoleError).not.toHaveBeenCalled();
 });
 
 it("goes nowhere without a text", () => {
   renderWithMessages(<NavbarSearch />);
-  fireEvent.change(searchBox(), { target: { value: "  " } });
+  enter("  ");
 
   fireEvent.submit(searchBox());
 
   expect(router.push).not.toHaveBeenCalled();
 });
 
-it("opens the highlighted person on Enter instead of searching", async () => {
+it("moves through the people found with the arrows and opens the highlighted one on Enter", async () => {
   searchUsers.mockResolvedValue(found("alice", "Alice"));
   renderWithMessages(<NavbarSearch />);
-  fireEvent.change(searchBox(), { target: { value: "ali" } });
-  await act(() => vi.advanceTimersByTimeAsync(300));
-  fireEvent.keyDown(searchBox(), { key: "ArrowDown" });
+  await type("ali");
+  expect(screen.getByRole("listbox", { name: "Results" })).toBeInTheDocument();
+  expectNothingHighlighted();
 
-  const mayStillSubmit = fireEvent.keyDown(searchBox(), { key: "Enter" });
+  await press("ArrowDown");
+  expectHighlighted(/^Alice/);
+  await press("ArrowDown");
+  expectHighlighted("View all results");
+  await press("ArrowUp");
+  expectHighlighted(/^Alice/);
 
-  expect(mayStillSubmit).toBe(false);
-  expect(router.push).toHaveBeenCalledExactlyOnceWith("/user/alice");
-});
+  expect(await press("Enter")).toBe(false);
 
-it("searches the text on Enter once Escape has closed the list with a highlighted person", async () => {
-  searchUsers.mockResolvedValue(found("alice", "Alice"));
-  renderWithMessages(<NavbarSearch />);
-  fireEvent.change(searchBox(), { target: { value: "ali" } });
-  await act(() => vi.advanceTimersByTimeAsync(300));
-  fireEvent.keyDown(searchBox(), { key: "ArrowDown" });
-  fireEvent.keyDown(searchBox(), { key: "Escape" });
-
-  const maySubmit = fireEvent.keyDown(searchBox(), { key: "Enter" });
-
-  expect(maySubmit).toBe(true);
+  expect(followedLink).toHaveBeenCalledExactlyOnceWith("/user/alice");
   expect(router.push).not.toHaveBeenCalled();
+  expect(storedRecentSearches()).toEqual(["ali"]);
+  expect(searchBox()).toHaveAttribute("aria-expanded", "false");
 });
 
-it("puts a recent search in the box and searches it", () => {
+it("opens the recent searches with the first arrow and searches the highlighted one on Enter", async () => {
+  storeRecentSearches("carol", "bob");
   renderWithMessages(<NavbarSearch />);
-  fireEvent.change(searchBox(), { target: { value: "bob" } });
-  fireEvent.submit(searchBox());
-  fireEvent.change(searchBox(), { target: { value: "" } });
-  act(() => vi.advanceTimersByTime(300));
-  fireEvent.click(searchBox());
 
-  fireEvent.click(screen.getByRole("button", { name: "bob" }));
+  await press("ArrowDown");
+  expect(screen.getByRole("listbox", { name: "Recent" })).toBeInTheDocument();
+  expectNothingHighlighted();
 
+  await press("ArrowDown");
+  expectHighlighted("carol");
+  await press("ArrowDown");
+  expectHighlighted("bob");
+  await press("Enter");
+
+  expect(followedLink).toHaveBeenCalledExactlyOnceWith("/search?q=bob");
   expect(searchBox()).toHaveValue("bob");
-  expect(router.push).toHaveBeenLastCalledWith("/search?q=bob");
+  expect(storedRecentSearches()).toEqual(["bob", "carol"]);
+});
+
+it("searches the text on Enter when a new search has replaced the highlighted person", async () => {
+  searchUsers.mockResolvedValueOnce(found("alice", "Alice"));
+  searchUsers.mockReturnValueOnce(new Promise(() => {}));
+  renderWithMessages(<NavbarSearch />);
+  await type("ali");
+  enter("alic");
+  await press("ArrowDown");
+  expectHighlighted(/^Alice/);
+
+  await wait(300);
+  expectNothingHighlighted();
+
+  expect(await press("Enter")).toBe(true);
+  expect(followedLink).not.toHaveBeenCalled();
+});
+
+it("closes the list on Escape and keeps the text, also on a second Escape", async () => {
+  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  renderWithMessages(<NavbarSearch />);
+  await type("ali");
+  await press("ArrowDown");
+
+  await press("Escape");
+  expect(searchBox()).toHaveAttribute("aria-expanded", "false");
+  await press("Escape");
+
+  expect(searchBox()).toHaveValue("ali");
+  expect(await press("Enter")).toBe(true);
+  expect(followedLink).not.toHaveBeenCalled();
+});
+
+it("stays closed after an Escape pressed before the search began", async () => {
+  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  renderWithMessages(<NavbarSearch />);
+  enter("ali");
+
+  await press("Escape");
+  await wait(400);
+
+  expect(searchBox()).toHaveAttribute("aria-expanded", "false");
+  expect(searchBox()).toHaveValue("ali");
+});
+
+it("does not highlight the person under the pointer", async () => {
+  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  renderWithMessages(<NavbarSearch />);
+  await type("ali");
+
+  const alice = screen.getByRole("option", { name: /^Alice/ });
+  fireEvent.pointerMove(alice);
+  fireEvent.mouseMove(alice);
+  await wait(0);
+
+  expectNothingHighlighted();
+});
+
+it("clears the recent searches and leaves the focus in the box", async () => {
+  storeRecentSearches("carol");
+  renderWithMessages(<NavbarSearch />);
+  await press("ArrowDown");
+  const clearAll = screen.getByRole("button", { name: "Clear all" });
+  act(() => clearAll.focus());
+
+  fireEvent.click(clearAll);
+
+  expect(storedRecentSearches()).toEqual([]);
+  expect(searchBox()).toHaveFocus();
+  expect(searchBox()).toHaveAttribute("aria-expanded", "false");
+});
+
+it("says that it searches, then what came of it", async () => {
+  const answer = Promise.withResolvers<SearchUsersResult>();
+  searchUsers.mockReturnValueOnce(answer.promise);
+  renderWithMessages(<NavbarSearch />);
+
+  await type("ali");
+  expect(screen.getByRole("status")).toHaveTextContent("Searching…");
+
+  await act(async () => answer.resolve(found("alice", "Alice")));
+  expect(screen.getByRole("status")).toHaveTextContent("Results");
+
+  searchUsers.mockResolvedValueOnce({ ...found("alice", "Alice"), edges: [] });
+  await type("zzz");
+  expect(screen.getByRole("status")).toHaveTextContent('No results for "zzz".');
+});
+
+it("keeps the page and the typed text when the search gets no answer", async () => {
+  searchUsers.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderWithMessages(
+    <ErrorPage>
+      <NavbarSearch />
+    </ErrorPage>,
+  );
+
+  await type("ali");
+
+  expect(searchUsers).toHaveBeenCalledOnce();
+  expect(screen.queryByText("Error page")).not.toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Something went wrong. Try again.");
+  expect(searchBox()).toHaveValue("ali");
 });

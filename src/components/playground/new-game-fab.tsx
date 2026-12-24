@@ -30,7 +30,7 @@ export function NewGameFab(): ReactNode {
       data-slot="new-game"
       className={cn(
         "lg:hidden",
-        "fixed right-4 z-50",
+        "fixed right-4 z-40",
         "bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]",
         "transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.25,0.1,0.25,1)]",
         isHidden && "pointer-events-none translate-y-24 opacity-0",

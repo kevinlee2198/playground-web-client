@@ -1,229 +1,52 @@
 "use client";
 
-import { UserSearchResult } from "@/components/search/user-search-result";
-import { Input } from "@/components/ui/input";
-import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { useRecentSearches } from "@/hooks/use-recent-searches";
-import { useSearchResults } from "@/hooks/use-search-results";
-import { useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
-import { Search } from "lucide-react";
+import { Dialog, DialogClose, DialogPortal, DialogTitle } from "@/components/ui/dialog";
+import { useSearchBox } from "@/hooks/use-search-box";
+import { Autocomplete } from "@base-ui/react/autocomplete";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { RecentSearchesList } from "./recent-searches-list";
-import { SearchSkeletons } from "./search-skeletons";
+import { useRef } from "react";
+import { SearchField } from "./search-field";
+import { SearchList } from "./search-list";
+
+function PhoneSearch({ onLeave }: { onLeave: () => void }) {
+  const tCommon = useTranslations("common");
+  const boxRef = useRef<HTMLInputElement>(null);
+  const box = useSearchBox(boxRef, onLeave);
+
+  return (
+    <Autocomplete.Root {...box.rootProps} items={box.optionHrefs} inline open>
+      <div className="flex items-center gap-3 border-b px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
+        <form {...box.formProps} className="flex-1">
+          <SearchField ref={boxRef} type="search" className="h-11 md:text-base" />
+        </form>
+        <DialogClose className="min-h-11 min-w-11 shrink-0 rounded text-sm font-medium text-primary transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+          {tCommon("actions.cancel")}
+        </DialogClose>
+      </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
+        <SearchList box={box} />
+      </div>
+    </Autocomplete.Root>
+  );
+}
 
 interface MobileSearchOverlayProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function MobileSearchOverlay({
-  open,
-  onOpenChange,
-}: MobileSearchOverlayProps) {
+export function MobileSearchOverlay({ open, onOpenChange }: MobileSearchOverlayProps) {
   const t = useTranslations("search");
-  const tCommon = useTranslations("common");
-  const router = useRouter();
-
-  const inputRef = useRef<HTMLInputElement>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  const [inputValue, setInputValue] = useState("");
-
-  const { recentSearches, addSearch, removeSearch, clearSearches } =
-    useRecentSearches();
-
-  const { debouncedValue, results, hasError, isPending, retry } =
-    useSearchResults({ inputValue });
-
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (prevOpen !== open) {
-    setPrevOpen(open);
-    if (!open) {
-      setInputValue("");
-    }
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const id = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
-    return () => {
-      document.body.style.overflow = prev;
-      cancelAnimationFrame(id);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onOpenChange(false);
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handleFocusTrap(e: KeyboardEvent) {
-      if (e.key !== "Tab" || !overlayRef.current) return;
-
-      const focusable = overlayRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (e.shiftKey) {
-        if (document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        }
-      } else {
-        if (document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
-    }
-
-    document.addEventListener("keydown", handleFocusTrap);
-    return () => document.removeEventListener("keydown", handleFocusTrap);
-  }, [open]);
-
-  const close = useCallback(() => onOpenChange(false), [onOpenChange]);
-
-  function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" && inputValue.trim()) {
-      const query = inputValue.trim();
-      addSearch(query);
-      router.push(`/search?q=${encodeURIComponent(query)}`);
-      close();
-    }
-  }
-
-  function handleResultClick() {
-    if (inputValue.trim()) {
-      addSearch(inputValue.trim());
-    }
-    close();
-  }
-
-  function handleRecentClick(term: string) {
-    setInputValue(term);
-    requestAnimationFrame(() => inputRef.current?.focus());
-  }
-
-  const showRecent = !debouncedValue && recentSearches.length > 0;
-  const showResults = !!debouncedValue;
-
-  if (!open) return null;
 
   return (
-    <div
-      ref={overlayRef}
-      role="dialog"
-      aria-label={t("title")}
-      aria-modal="true"
-      className={cn(
-        "fixed inset-0 z-50 flex flex-col bg-background",
-        "animate-in fade-in duration-[250ms]",
-      )}
-    >
-      <div className="flex items-center gap-3 border-b px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top,0px))]">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={inputRef}
-            type="search"
-            placeholder={t("placeholder")}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleInputKeyDown}
-            className="h-10 pl-9 pr-4 text-base"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={close}
-          className="shrink-0 rounded text-sm font-medium text-primary transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          {tCommon("actions.cancel")}
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom,0px)]">
-        {showRecent && (
-          <section aria-label={t("recent")}>
-            <RecentSearchesList
-              searches={recentSearches}
-              onSelect={handleRecentClick}
-              onRemove={removeSearch}
-              onClearAll={clearSearches}
-            />
-          </section>
-        )}
-
-        {showResults && (
-          <section
-            aria-label={t("title")}
-            aria-live="polite"
-            aria-busy={isPending}
-          >
-            {isPending && <SearchSkeletons count={4} />}
-
-            {!isPending && hasError && (
-              <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-                <TypographyMuted className="text-destructive">
-                  {t("error")}
-                </TypographyMuted>
-                <button
-                  type="button"
-                  onClick={retry}
-                  className="rounded text-sm text-primary transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  {tCommon("actions.retry")}
-                </button>
-              </div>
-            )}
-
-            {!isPending && !hasError && results.length === 0 && (
-              <div className="flex flex-col items-center gap-1 px-4 py-10 text-center">
-                <TypographySmall className="text-foreground">
-                  {t("noResultsFor", { query: debouncedValue })}
-                </TypographySmall>
-                <TypographyMuted>{t("trySomethingElse")}</TypographyMuted>
-              </div>
-            )}
-
-            {!isPending && !hasError && results.length > 0 && (
-              <ul className="divide-y">
-                {results.map((edge) => (
-                  <li key={edge.node.id}>
-                    <UserSearchResult
-                      user={edge.node}
-                      onClick={handleResultClick}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-      </div>
-    </div>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogPortal>
+        <DialogPrimitive.Popup className="fixed inset-0 z-50 flex flex-col bg-background outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0">
+          <DialogTitle className="sr-only">{t("title")}</DialogTitle>
+          <PhoneSearch onLeave={() => onOpenChange(false)} />
+        </DialogPrimitive.Popup>
+      </DialogPortal>
+    </Dialog>
   );
 }
