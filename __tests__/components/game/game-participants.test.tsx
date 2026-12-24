@@ -127,6 +127,30 @@ describe("GameParticipants hidden team member", () => {
   });
 });
 
+describe("GameParticipants guests", () => {
+  const gus = { __typename: "GuestParticipant", id: "1", displayName: "Gus" } as const;
+
+  it("lists a team's guests after its members, without a link or a remove control, and counts them", () => {
+    renderParticipants({ addParticipants: true }, [{ ...myTeam, guests: [gus] }]);
+
+    const guestName = screen.getByText("Gus");
+    expect(
+      screen.getByRole("link", { name: "Me" }).compareDocumentPosition(guestName),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(guestName.closest("a")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Remove member" })).toHaveLength(1);
+    expect(screen.getByText("2 members")).toBeInTheDocument();
+  });
+
+  it("lists a team of only guests instead of showing the empty state", () => {
+    renderParticipants({}, [{ ...myTeam, roster: [], guests: [gus] }]);
+
+    expect(screen.getByText("Gus")).toBeInTheDocument();
+    expect(screen.getByText("1 member")).toBeInTheDocument();
+    expect(screen.queryByText("This team is waiting for members")).toBeNull();
+  });
+});
+
 describe("GameParticipants busy words", () => {
   it("says Removing… on the Remove button while a team member is removed", async () => {
     vi.mocked(leaveTeam).mockReturnValueOnce(new Promise(() => {}));

@@ -27,6 +27,12 @@ function writeToStorage(searches: string[]): void {
   } catch {}
 }
 
+export function forgetRecentSearches(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {}
+}
+
 export interface UseRecentSearches {
   recentSearches: string[];
   addSearch: (query: string) => void;
@@ -60,9 +66,7 @@ export function useRecentSearches(): UseRecentSearches {
 
   const clearSearches = useCallback(() => {
     setRecentSearches([]);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {}
+    forgetRecentSearches();
   }, []);
 
   return { recentSearches, addSearch, removeSearch, clearSearches };

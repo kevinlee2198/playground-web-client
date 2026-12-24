@@ -16,6 +16,7 @@ vi.mock("@/lib/graphql/access-token", () => ({
 }));
 
 import { searchUsers } from "@/components/search/actions";
+import { validateOperation } from "../../helpers/schema-contract";
 
 function mockAuthenticated(userId = "user-123") {
   mockCurrentSession.mockResolvedValue({
@@ -106,6 +107,19 @@ describe("searchUsers", () => {
       callArg.searchUsers as { __args: { input: { query: string } } }
     ).__args.input;
     expect(searchArgs.query).toBe("alice");
+  });
+
+  it("asks for a follow request the viewer has already sent", async () => {
+    mockAuthenticated();
+    mockAuthQuery.mockResolvedValueOnce({ data: mockSearchData });
+
+    await searchUsers("alice", 10);
+
+    const [selection] = mockAuthQuery.mock.calls[0];
+    expect(selection.searchUsers.edges.node).toMatchObject({
+      viewerSentFollowRequest: { id: true },
+    });
+    expect(validateOperation("query", selection)).toEqual([]);
   });
 
   it("passes after cursor when provided", async () => {

@@ -191,6 +191,7 @@ export function getMaxParticipants(sportFormat: SportFormat): number {
 }
 
 export const CHAT_MESSAGE_MAX_LENGTH = 5000;
+export const BIOGRAPHY_MAX_LENGTH = 6000;
 
 export const ChatRoomRoleBadgeVariant = {
   OWNER: "default",

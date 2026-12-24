@@ -51,13 +51,15 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
   const canEdit =
     game.viewerCan.update &&
+    isKnownSport(game.sportType) &&
     (game.gameStatus === GameStatus.IN_PROGRESS ||
       game.gameStatus === GameStatus.COMPLETE);
 
   useEffect(() => {
     if (isEditing) {
       requestAnimationFrame(() => {
-        formContainerRef.current?.querySelector<HTMLElement>("input")?.focus();
+        const form = formContainerRef.current;
+        (form?.querySelector("input") ?? form?.querySelector("button"))?.focus();
       });
     }
   }, [isEditing]);
@@ -194,6 +196,19 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     }
   }
 
+  const editButton = canEdit ? (
+    <Button
+      ref={editButtonRef}
+      variant="ghost"
+      size="icon"
+      className="min-h-11 min-w-11"
+      aria-label={t("game.scoreboard.edit")}
+      onClick={() => setIsEditing(true)}
+    >
+      <Pencil className="h-4 w-4" />
+    </Button>
+  ) : null;
+
   function renderScoreArea(): ReactNode {
     if (isEditing) {
       return <div ref={formContainerRef}>{renderScoreForm()}</div>;
@@ -208,6 +223,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
           {game.scoreRecorded ? null : (
             <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
           )}
+          {editButton}
         </div>
       );
     }
@@ -220,18 +236,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
           size="lg"
           showWinner={!isLive}
         />
-        {canEdit && (
-          <Button
-            ref={editButtonRef}
-            variant="ghost"
-            size="icon"
-            className="min-h-11 min-w-11"
-            aria-label={t("game.scoreboard.edit")}
-            onClick={() => setIsEditing(true)}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-        )}
+        {editButton}
       </>
     );
   }

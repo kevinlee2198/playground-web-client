@@ -4,19 +4,12 @@ import { updateUser } from "@/app/[locale]/user/[username]/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { BIOGRAPHY_MAX_LENGTH } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
-
-const MAX_WORDS = 1000;
-
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
 
 interface EditableBiographyProps {
   initialBiography: string | null;
@@ -35,7 +28,8 @@ export function EditableBiography({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
 
-  const wordCount = countWords(inputValue);
+  const characterCount = inputValue.trim().length;
+  const isOverLimit = characterCount > BIOGRAPHY_MAX_LENGTH;
 
   const handleEdit = () => {
     setInputValue(biography ?? "");
@@ -50,6 +44,8 @@ export function EditableBiography({
   };
 
   const handleSave = () => {
+    if (isOverLimit) return;
+
     const trimmed = inputValue.trim();
     const newBiography = trimmed || null;
 
@@ -85,7 +81,6 @@ export function EditableBiography({
     }
   };
 
-  const isOverLimit = wordCount > MAX_WORDS;
   const isSaveDisabled = isPending || isOverLimit;
 
   if (isEditing) {
@@ -107,9 +102,9 @@ export function EditableBiography({
             isOverLimit ? "text-destructive" : "text-muted-foreground",
           )}
         >
-          {t("biography.wordCount", {
-            count: wordCount.toLocaleString(),
-            max: MAX_WORDS.toLocaleString(),
+          {t("biography.characterCount", {
+            count: characterCount.toLocaleString(),
+            max: BIOGRAPHY_MAX_LENGTH.toLocaleString(),
           })}
         </p>
         <div className="flex gap-2">

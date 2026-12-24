@@ -42,7 +42,7 @@ for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
   });
 }
 
-test("owner sees the matchup and No score recorded, with no Edit Score", async ({
+test("owner sees the matchup and No score recorded, and can add the score", async ({
   authenticatedPage,
   next,
 }) => {
@@ -53,9 +53,10 @@ test("owner sees the matchup and No score recorded, with no Edit Score", async (
     authenticatedPage.getByText("Alice Example vs Bob Example"),
   ).toBeVisible();
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+  await authenticatedPage.getByRole("button", { name: "Edit Score" }).click();
   await expect(
-    authenticatedPage.getByRole("button", { name: "Edit Score" }),
-  ).toHaveCount(0);
+    authenticatedPage.getByRole("button", { name: "Add Set" }),
+  ).toBeFocused();
 });
 
 test("a non-member sees No score recorded", async ({
@@ -69,6 +70,9 @@ test("a non-member sees No score recorded", async ({
   await authenticatedPage.goto("/en/game/game-logged-1");
 
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+  await expect(
+    authenticatedPage.getByRole("button", { name: "Edit Score" }),
+  ).toHaveCount(0);
 });
 
 test.describe("logged game page on a 320px-wide phone", () => {

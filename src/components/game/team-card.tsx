@@ -141,7 +141,7 @@ export function TeamCard({
             <TypographySmall className="font-bold truncate">{teamName}</TypographySmall>
             <Badge variant="secondary" className="shrink-0">
               {t("game.participants.memberCount", {
-                count: team.roster.length,
+                count: team.roster.length + team.guests.length,
               })}
             </Badge>
           </div>
@@ -200,7 +200,7 @@ export function TeamCard({
         </div>
 
         <div className="px-4 pb-4">
-          {team.roster.length > 0 ? (
+          {team.roster.length + team.guests.length > 0 ? (
             <div className="divide-y divide-border">
               {team.roster.map((member, index) =>
                 isUserRef(member) ? (
@@ -213,9 +213,15 @@ export function TeamCard({
                     onRemove={() => setUserToRemove(member)}
                   />
                 ) : (
-                  <HiddenRosterRow key={`HiddenUser:${index}`} />
+                  <NameOnlyRow
+                    key={`HiddenUser:${index}`}
+                    name={t("game.participants.hiddenPlayer")}
+                  />
                 ),
               )}
+              {team.guests.map((guest) => (
+                <NameOnlyRow key={`GuestParticipant:${guest.id}`} name={guest.displayName} />
+              ))}
             </div>
           ) : (
             <div className="py-8 flex flex-col items-center gap-3">
@@ -341,14 +347,12 @@ export function TeamCard({
   );
 }
 
-function HiddenRosterRow() {
-  const t = useTranslations();
-
+function NameOnlyRow({ name }: { name: string }) {
   return (
     <div className="flex items-center gap-3 py-2.5 px-1">
       <HiddenUserAvatar size="default" />
       <TypographyMuted as="span" className="truncate">
-        {t("game.participants.hiddenPlayer")}
+        {name}
       </TypographyMuted>
     </div>
   );

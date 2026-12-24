@@ -61,6 +61,25 @@ describe("the note", () => {
   });
 });
 
+describe("the recent searches", () => {
+  const RECENT_SEARCHES = "playground-recent-searches";
+  const signedIn = (subject: string) => ({ subject, session: { id: "1" } });
+
+  it.each([
+    ["go when another person is here", "a", "b", null],
+    ["stay when the page's person is here", "a", "a", '["alice"]'],
+    ["stay when a visitor has signed in", null, "a", '["alice"]'],
+  ])("%s", async (_what, page, subject, left) => {
+    localStorage.setItem(RECENT_SEARCHES, '["alice"]');
+    const here = signedIn(subject);
+    getSession.mockResolvedValue({ data: here, error: null });
+
+    await mustLeave(page, here);
+
+    expect(localStorage.getItem(RECENT_SEARCHES)).toBe(left);
+  });
+});
+
 describe("a browser without storage", () => {
   it.each([
     [

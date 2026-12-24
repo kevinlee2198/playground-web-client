@@ -47,6 +47,7 @@ export function UserSearchResult({
             userId={user.id}
             displayName={user.displayName}
             initialViewerFollowsUser={user.viewerFollowsUser!}
+            initialViewerSentFollowRequest={user.viewerSentFollowRequest}
           />
         </div>
       )}

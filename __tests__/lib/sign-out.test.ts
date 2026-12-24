@@ -14,6 +14,7 @@ import { isLeaving, setLeaving, useUnfinishedLogout } from "@/lib/who-is-here";
 const SECOND = 1000;
 const KEYCLOAK = "https://keycloak.test/logout?client_id=app";
 const NOTE = "playground.signed-out.";
+const RECENT_SEARCHES = "playground-recent-searches";
 const LIBRARY_MESSAGE = "better-auth.message";
 const ANSWER = { success: true, url: KEYCLOAK, redirect: true, subject: "a" };
 const PERSON = { user: { id: "1" }, session: { id: "1" }, subject: "a" };
@@ -165,6 +166,14 @@ describe("the server answers", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("the recent searches go", async () => {
+    localStorage.setItem(RECENT_SEARCHES, '["alice"]');
+
+    await signOutEverywhere("a");
+
+    expect(localStorage.getItem(RECENT_SEARCHES)).toBeNull();
+  });
+
   it("storage throws: the way to Keycloak is still taken", async () => {
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("No", "QuotaExceededError");
@@ -181,14 +190,16 @@ describe("it does not work", () => {
   it.each<[string, Reply]>([
     ["the server fails", fails],
     ["the connection is lost, for which the client throws", isLost],
-  ])("%s and the person is still here: told, and the note stays", async (_what, reply) => {
+  ])("%s and the person is still here: told, and the note and the recent searches stay", async (_what, reply) => {
     onSignOut = reply;
+    localStorage.setItem(RECENT_SEARCHES, '["alice"]');
 
     expect(await signOutEverywhere("a")).toBe(false);
 
     expect(signOutRequests()).toBe(1);
     expect(isLeaving()).toBe(false);
     expect(noted()).toEqual(["a"]);
+    expect(localStorage.getItem(RECENT_SEARCHES)).toBe('["alice"]');
     expect(reread).toHaveBeenCalledOnce();
   });
 

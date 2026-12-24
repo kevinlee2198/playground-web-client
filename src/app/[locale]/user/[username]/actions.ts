@@ -1,5 +1,6 @@
 "use server";
 
+import { BIOGRAPHY_MAX_LENGTH } from "@/lib/constants";
 import {
   errorFragment,
   followUserRefFragment,
@@ -285,7 +286,7 @@ interface UpdateUserResult {
 
 const updateUserSchema = z.object({
   displayName: z.string().min(1).max(50).optional(),
-  biography: z.string().max(500).nullable().optional(),
+  biography: z.string().max(BIOGRAPHY_MAX_LENGTH).nullable().optional(),
 });
 
 export async function updateUser(

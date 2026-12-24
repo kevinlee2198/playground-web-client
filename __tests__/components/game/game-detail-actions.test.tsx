@@ -48,7 +48,9 @@ vi.mock("@/components/game/manage-editors-dialog", () => ({
 }));
 
 vi.mock("@/components/game/update-game-form", () => ({
-  UpdateGameForm: () => <div data-testid="update-form">Update Form</div>,
+  UpdateGameForm: ({ isStartEditable }: { isStartEditable: boolean }) => (
+    <div data-testid="update-form">{isStartEditable ? "Start editable" : "Start fixed"}</div>
+  ),
 }));
 
 import { GameDetailActions } from "@/components/game/game-detail-actions";
@@ -327,6 +329,25 @@ describe("GameDetailActions", () => {
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["editable for a planned game", null, "Start editable"],
+    [
+      "fixed for a game recorded after it was played",
+      { recordedAt: "2026-03-11T02:00:00Z", recordedBy: null },
+      "Start fixed",
+    ],
+  ])("keeps the start date %s", (_what, recording, shown) => {
+    render(
+      <GameDetailActions
+        game={makeGame({ recording, viewerCan: gameViewerCan({ update: true }) })}
+      />,
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+
+    expect(screen.getByTestId("update-form")).toHaveTextContent(shown);
   });
 
   it("calls startGame action and shows success toast when Start is clicked", async () => {

@@ -212,6 +212,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           </DialogHeader>
           <UpdateGameForm
             gameId={game.id}
+            isStartEditable={game.recording === null}
             currentStartDate={game.startDate}
             metadata={game.metadata}
             sportType={game.sportType}

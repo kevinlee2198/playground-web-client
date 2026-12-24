@@ -7,6 +7,7 @@ export interface UserSearchNode {
   /** null when unauthenticated */
   viewerFollowsUser: boolean | null;
   userFollowsViewer: boolean | null;
+  viewerSentFollowRequest: { id: string } | null;
 }
 
 export interface SearchUsersResult {

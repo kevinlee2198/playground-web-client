@@ -1,3 +1,4 @@
+import { forgetRecentSearches } from "@/hooks/use-recent-searches";
 import { useSyncExternalStore } from "react";
 import { $store, getSession } from "./auth-client";
 
@@ -130,7 +131,10 @@ export async function mustLeave(page: string | null, here: Here | null): Promise
   const askedAt = Date.now();
   const found = await askWhoIsHere();
   if (found === undefined) return false;
-  if (found?.subject) removeNoteIfOld(found.subject, askedAt);
+  if (found?.subject) {
+    removeNoteIfOld(found.subject, askedAt);
+    if (page !== null && found.subject !== page) forgetRecentSearches();
+  }
   if (isWrongPage(page, found, signedOutAt(page) !== null)) return true;
 
   forgetLoad();

@@ -10,11 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type {
-  GameParticipant_IndividualParticipant_Fragment,
-  GameParticipantFragment,
-  GameUserFragment,
-} from "@/graphql/game.generated";
+import type { GameParticipantFragment } from "@/graphql/game.generated";
 import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
@@ -45,11 +41,7 @@ export function IndividualParticipantList({
   const [isPending, startTransition] = useTransition();
 
   const listedParticipants = participants.filter(
-    (p): p is GameParticipant_IndividualParticipant_Fragment & {
-      participant: GameUserFragment | null;
-    } =>
-      p.__typename === "IndividualParticipant" &&
-      p.participant?.__typename !== "GuestParticipant",
+    (p) => p.__typename === "IndividualParticipant",
   );
 
   const currentUserParticipant = listedParticipants.find(

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -104,7 +104,9 @@ vi.mock("@/components/game/scoreboard/tennis-score-form", () => ({
 
 vi.mock("@/components/game/scoreboard/pickleball-score-form", () => ({
   PickleballScoreForm: ({ bestOf }: { bestOf: number }) => (
-    <div data-testid="pickleball-score-form" data-best-of={bestOf} />
+    <div data-testid="pickleball-score-form" data-best-of={bestOf}>
+      <button>Add Game</button>
+    </div>
   ),
 }));
 
@@ -531,7 +533,7 @@ describe("GameScoreBlock", () => {
     expect(screen.getByTestId("volleyball-score-form")).toBeInTheDocument();
   });
 
-  it("shows the matchup and No score recorded, without a score or an edit button", () => {
+  it("shows the matchup and No score recorded, without a score", () => {
     render(
       <GameScoreBlock
         game={makeGame({
@@ -550,9 +552,33 @@ describe("GameScoreBlock", () => {
     expect(screen.getByText("No score recorded")).toBeInTheDocument();
     expect(screen.getByText("Final")).toBeInTheDocument();
     expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Edit Score" }),
-    ).not.toBeInTheDocument();
+  });
+
+  it("lets someone who may update the game add the missing score", () => {
+    const game = makeGame({ gameStatus: GameStatus.COMPLETE, scoreRecorded: false });
+
+    expect(openScoreForm(game, "basketball-score-form")).toBeInTheDocument();
+  });
+
+  it("focuses the first button of a score form that has no input yet", async () => {
+    openScoreForm(makePickleballGame(3, 0), "pickleball-score-form");
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add Game" })).toHaveFocus());
+  });
+
+  it("offers no edit button for a missing score to someone who may not update the game", () => {
+    render(
+      <GameScoreBlock
+        game={makeGame({
+          gameStatus: GameStatus.COMPLETE,
+          scoreRecorded: false,
+          viewerCan: gameViewerCan(),
+        })}
+        statusPill={<span>Final</span>}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Edit Score" })).not.toBeInTheDocument();
   });
 
   it("opens the tennis form with best of 3 when the stored best-of reads back as 0", () => {

@@ -30,6 +30,7 @@ function buildSearchUsersQuery(
           displayName: true,
           viewerFollowsUser: true,
           userFollowsViewer: true,
+          viewerSentFollowRequest: { id: true },
         },
       },
       pageInfo: {

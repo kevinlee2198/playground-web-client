@@ -42,6 +42,7 @@ function searched(id: string, displayName: string): UserSearchNode {
     displayName,
     viewerFollowsUser: false,
     userFollowsViewer: true,
+    viewerSentFollowRequest: null,
   };
 }
 

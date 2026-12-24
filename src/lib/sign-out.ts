@@ -1,3 +1,4 @@
+import { forgetRecentSearches } from "@/hooks/use-recent-searches";
 import { signOut } from "./auth-client";
 import { askWhoIsHere, expectLogout, noteSignOut, recheck, setLeaving } from "./who-is-here";
 
@@ -16,6 +17,7 @@ async function goToKeycloak(shown: string | null): Promise<boolean> {
         signal: AbortSignal.timeout(SIGN_OUT_LIMIT_MS),
         onSuccess: ({ data }: { data: SignOutAnswer }) => {
           noteSignOut([data.subject, shown]);
+          forgetRecentSearches();
           expectLogout(data.url);
         },
       },

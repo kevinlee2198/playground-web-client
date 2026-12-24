@@ -956,7 +956,7 @@
       "editLabel": "Edit biography",
       "placeholder": "Add a bio…",
       "saved": "Biography updated",
-      "wordCount": "{count} / {max} words"
+      "characterCount": "{count} / {max} characters"
     },
     "message": "Message",
     "cannotMessageBlocked": "Cannot message this user",

@@ -69,6 +69,7 @@ function renderForm(overrides: Partial<Parameters<typeof UpdateGameForm>[0]> = {
   return renderWithMessages(
     <UpdateGameForm
       gameId="1"
+      isStartEditable
       currentStartDate="2026-03-10T19:00:00.000Z"
       metadata={basketball}
       sportType={SportType.BASKETBALL}
@@ -204,7 +205,6 @@ describe("UpdateGameForm for a sport the app does not know", () => {
 
     expect(await savedInput()).toEqual({
       id: "1",
-      startDate: "2026-03-10T19:00:00.000Z",
       visibility: "PRIVATE",
     });
   });
@@ -253,5 +253,34 @@ describe("UpdateGameForm with a current value the app does not know", () => {
     fireEvent.click(screen.getByRole("switch", { name: /win by/i }));
 
     expect((await savedInput()).metadata).toEqual({ pickleball: { winByTwo: false } });
+  });
+});
+
+describe("UpdateGameForm's start date", () => {
+  it("is sent when it changed", async () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
+    fireEvent.change(await screen.findByLabelText("Start Time"), { target: { value: "05:30" } });
+
+    const { startDate } = await savedInput();
+
+    const changed = new Date("2026-03-10T19:00:00.000Z");
+    changed.setHours(5, 30);
+    expect(startDate).toBe(changed.toISOString());
+  });
+
+  it("is not sent when it did not change", async () => {
+    renderForm();
+    changePeriods("2");
+
+    expect(await savedInput()).not.toHaveProperty("startDate");
+  });
+
+  it("is not offered for a game recorded after it was played", async () => {
+    renderForm({ isStartEditable: false });
+    expect(screen.queryByRole("button", { name: /Start Date/ })).toBeNull();
+    changePeriods("2");
+
+    expect(await savedInput()).not.toHaveProperty("startDate");
   });
 });

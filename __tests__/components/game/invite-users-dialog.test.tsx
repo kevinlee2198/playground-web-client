@@ -33,6 +33,7 @@ function user(id: string, displayName: string): UserSearchNode {
     displayName,
     viewerFollowsUser: false,
     userFollowsViewer: false,
+    viewerSentFollowRequest: null,
   };
 }
 

@@ -67,3 +67,35 @@ describe("a profile change the server refuses", () => {
     expect(screen.getByText("Old bio")).toBeInTheDocument();
   });
 });
+
+describe("the length of a biography", () => {
+  function type(value: string) {
+    fireEvent.click(screen.getByRole("button", { name: "Edit biography" }));
+    const field = screen.getByRole("textbox", { name: "Edit biography" });
+    fireEvent.change(field, { target: { value } });
+    return field;
+  }
+
+  it("may be 6,000 characters", async () => {
+    const biography = "a ".repeat(2999) + "aa";
+    renderWithMessages(<EditableBiography initialBiography={null} />);
+
+    type(biography);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mockAuthMutate).toHaveBeenCalledTimes(1));
+    expect(mockAuthMutate.mock.calls[0][0].updateUser.__args.input).toEqual({ biography });
+    await waitFor(() => expect(mockToastAdd).toHaveBeenCalled());
+  });
+
+  it("may not be 6,001 characters: the count says so and nothing is sent", () => {
+    renderWithMessages(<EditableBiography initialBiography={null} />);
+
+    const field = type("a".repeat(6001));
+    fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
+
+    expect(screen.getByText("6,001 / 6,000 characters")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(mockAuthMutate).not.toHaveBeenCalled();
+  });
+});

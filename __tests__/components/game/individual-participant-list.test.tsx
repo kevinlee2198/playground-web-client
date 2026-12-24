@@ -217,6 +217,12 @@ describe("IndividualParticipantList", () => {
     expect(screen.getByText("Join Game")).toBeTruthy();
   });
 
+  it("lists a guest by name, without a profile link", () => {
+    renderList({ participants: [guestSide] });
+    expect(screen.getByText("Gus").closest("a")).toBeNull();
+    expect(screen.queryByText("No participants")).toBeNull();
+  });
+
   it("tells two hidden sides' remove buttons apart by position and removes the one chosen", async () => {
     renderList({
       participants: [guestSide, hiddenSide, { ...hiddenSide, id: "15" }],
@@ -225,9 +231,13 @@ describe("IndividualParticipantList", () => {
 
     expect(
       screen.getAllByRole("button", { name: /^Remove member/ }).map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Remove member Hidden player (1 of 2)", "Remove member Hidden player (2 of 2)"]);
+    ).toEqual([
+      "Remove member Gus",
+      "Remove member Hidden player (2 of 3)",
+      "Remove member Hidden player (3 of 3)",
+    ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove member Hidden player (2 of 2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove member Hidden player (3 of 3)" }));
     await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: "15" }));
   });
 });

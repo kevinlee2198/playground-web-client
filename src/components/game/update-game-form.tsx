@@ -55,6 +55,7 @@ function validateUpdateGameForm({ value }: { value: unknown }) {
 
 interface UpdateGameFormProps {
   gameId: string;
+  isStartEditable: boolean;
   currentStartDate: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
@@ -124,6 +125,7 @@ function buildDefaultValues(
 
 export function UpdateGameForm({
   gameId,
+  isStartEditable,
   currentStartDate,
   metadata,
   sportType,
@@ -158,10 +160,11 @@ export function UpdateGameForm({
       setError(null);
 
       startTransition(async () => {
-        const input: GameUpdate = {
-          id: gameId,
-          startDate: value.startDate.toISOString(),
-        };
+        const input: GameUpdate = { id: gameId };
+
+        if (value.startDate.getTime() !== new Date(currentStartDate).getTime()) {
+          input.startDate = value.startDate.toISOString();
+        }
 
         const originalPeriods =
           metadata.__typename === "BasketballGameMetadata" ||
@@ -323,18 +326,20 @@ export function UpdateGameForm({
       }}
       className="space-y-4"
     >
-      <form.Field name="startDate">
-        {(field) => (
-          <FormDateTimeField
-            field={field}
-            label={t("game.form.startDate")}
-            timeLabel={t("game.form.startTime")}
-            required
-            disabled={isPending}
-            placeholder={t("game.form.selectDate")}
-          />
-        )}
-      </form.Field>
+      {isStartEditable && (
+        <form.Field name="startDate">
+          {(field) => (
+            <FormDateTimeField
+              field={field}
+              label={t("game.form.startDate")}
+              timeLabel={t("game.form.startTime")}
+              required
+              disabled={isPending}
+              placeholder={t("game.form.selectDate")}
+            />
+          )}
+        </form.Field>
+      )}
 
       <form.Field name="visibility">
         {(field) => (
