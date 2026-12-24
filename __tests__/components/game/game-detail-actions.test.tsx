@@ -71,7 +71,6 @@ function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     id: "1",
     description: null,
     startDate: "2026-03-10T19:00:00Z",
-    endDate: null,
     sportType: SportType.BASKETBALL,
     metadata: {
       __typename: "BasketballGameMetadata",

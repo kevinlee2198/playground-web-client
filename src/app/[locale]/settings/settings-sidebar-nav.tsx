@@ -2,13 +2,11 @@
 
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
-import { Bell, Gamepad2, Lock, Monitor } from "lucide-react";
+import { Lock, Monitor } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 const navItems = [
   { key: "display.title", icon: Monitor, href: "/settings/display" },
-  { key: "games.title", icon: Gamepad2, href: "/settings/games" },
-  { key: "notifications.title", icon: Bell, href: "/settings/notifications" },
   { key: "privacy.title", icon: Lock, href: "/settings/privacy" },
 ] as const;
 

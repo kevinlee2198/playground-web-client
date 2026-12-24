@@ -604,55 +604,6 @@ describe("whose token it is", () => {
   });
 });
 
-describe("renewToken", () => {
-  it("gives the stored token without a renewal when it is not the refused one", async () => {
-    const jar = await signedIn();
-    const before = keycloak.refreshes;
-    const { result } = await runServerAction(jar, () => tokens.renewToken("stub-access-old"));
-    expect(result).toMatchObject({ kind: "token", token: newestToken() });
-    expect(keycloak.refreshes).toBe(before);
-  });
-
-  it("renews when the stored token differs but has expired", async () => {
-    const jar = await signedInWithExpiredToken();
-    const before = keycloak.refreshes;
-    const { result } = await runServerAction(jar, () => tokens.renewToken("stub-access-old"));
-    expect(result).toMatchObject({ kind: "token", token: newestToken() });
-    expect(keycloak.refreshes).toBe(before + 1);
-  });
-
-  it("renews the refused token although it has not expired", async () => {
-    const jar = await signedIn();
-    const refused = newestToken();
-    const { result } = await runServerAction(jar, () => tokens.renewToken(refused));
-    expect(result).toMatchObject({ kind: "token", token: newestToken() });
-    expect(newestToken()).not.toBe(refused);
-  });
-
-  it("a page render notices that it cannot store cookies and leaves the refresh token alone", async () => {
-    const jar = await signedIn();
-    const before = keycloak.refreshes;
-    const { result, responseHeaders } = await runPageRender(jar.headers(), () =>
-      tokens.renewToken(newestToken()),
-    );
-    expect(result).toEqual({ kind: "cannotStore" });
-    expect(keycloak.refreshes).toBe(before);
-    expect(responseHeaders.getSetCookie()).toEqual([]);
-  });
-
-  it("tells a missing session, a refusal and an outage apart", async () => {
-    const jar = await signedIn();
-    const renew = async (person: CookieJar) =>
-      (await runServerAction(person, () => tokens.renewToken(newestToken()))).result.kind;
-    expect(await renew(createCookieJar())).toBe("noSession");
-    keycloak.refuseRefresh = true;
-    expect(await renew(jar)).toBe("refused");
-    keycloak.refuseRefresh = false;
-    keycloak.failRefresh = REFRESH_OUTAGES[0][1];
-    expect(await renew(jar)).toBe("unavailable");
-  });
-});
-
 describe("where the new tokens go", () => {
   it("a server action stores them and the next request uses them", async () => {
     const jar = await signedInWithExpiredToken();
@@ -675,7 +626,7 @@ describe("where the new tokens go", () => {
   });
 
   it("headers() keeps the old cookies for the rest of the action and its render, cookies() has the new ones", async () => {
-    const jar = await signedIn();
+    const jar = await signedInWithExpiredToken();
     const old = newestToken();
     const tokenIn = async (source: Headers) =>
       (await authModule.readStoredSession(source))?.accessToken;
@@ -686,7 +637,7 @@ describe("where the new tokens go", () => {
     const { result, rendered } = await runServerAction(
       jar,
       async () => {
-        const renewed = await tokens.renewToken(old);
+        const renewed = await tokens.readToken();
         if (renewed.kind === "token") await renewed.keep();
         return read();
       },
@@ -696,24 +647,6 @@ describe("where the new tokens go", () => {
     expect(fresh).not.toBe(old);
     expect(result).toEqual({ viaHeaders: old, viaCookies: fresh });
     expect(rendered).toEqual({ viaHeaders: old, viaCookies: fresh });
-  });
-
-  it("a later request of the same action does not meet the 401 again", async () => {
-    const jar = await signedIn();
-    const refused = newestToken();
-    const before = keycloak.refreshes;
-    await runServerAction(
-      jar,
-      async () => {
-        const renewed = await tokens.renewToken(refused);
-        if (renewed.kind === "token") await renewed.keep();
-        await send();
-        await send();
-      },
-      send,
-    );
-    expect(keycloak.refreshes).toBe(before + 1);
-    expect(received).toEqual(Array(3).fill(`Bearer ${newestToken()}`));
   });
 });
 

@@ -108,7 +108,6 @@ export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
       sendMessage: true,
       addMember: false,
       removeMember: false,
-      rename: false,
       leave: false,
       updateMemberRole: false,
     },

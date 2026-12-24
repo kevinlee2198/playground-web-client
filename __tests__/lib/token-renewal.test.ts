@@ -73,8 +73,8 @@ async function storedToken(jar: CookieJar) {
   return (await authModule.readStoredSession(jar.headers()))?.accessToken;
 }
 
-async function renewedToken(headers: Headers, refusedToken?: string) {
-  return (await authModule.renewKeycloakTokens(headers, refusedToken)).accessToken;
+async function renewedToken(headers: Headers) {
+  return (await authModule.renewKeycloakTokens(headers)).accessToken;
 }
 
 function renewAndStore(jar: CookieJar) {
@@ -286,56 +286,30 @@ describe("one renewal for everyone who asks", () => {
     expect(keycloak.refreshes).toBe(before + 2);
   });
 
-  it("a refused access token never comes back from the map", async () => {
-    const jar = await signedIn();
-    const first = await renewedToken(jar.headers());
-    const before = keycloak.refreshes;
-    const second = await renewedToken(jar.headers(), first);
-    expect(second).not.toBe(first);
-    expect(keycloak.refreshes).toBe(before + 1);
-    expect(await renewedToken(jar.headers(), first)).toBe(second);
-    expect(keycloak.refreshes).toBe(before + 1);
-  });
-
-  it("a browser cannot make the ordinary call renew by naming a refused token", async () => {
+  it("a failed follow-up renewal keeps the result it started from", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const jar = await signedIn();
-    travel(5 * MINUTE);
-    const kept = await renewedToken(jar.headers());
-    const before = keycloak.refreshes;
-    const response = await authModule.auth.handler(
-      new Request(
-        `${APP_URL}/api/auth/get-access-token?provider=keycloak&refusedToken=${kept}`,
-        {
-          method: "POST",
-          headers: jar.headers({ "content-type": "application/json", origin: APP_URL }),
-          body: JSON.stringify({ useAccountCookie: true }),
-        },
-      ),
-    );
-    expect((await response.json()).accessToken).toBe(kept);
-    expect(keycloak.refreshes).toBe(before);
-  });
-
-  it("a failed follow-up renewal keeps the result it started from", async () => {
-    const jar = await signedIn();
     const first = await renewedToken(jar.headers());
+    travel(5 * MINUTE - 3 * SECOND);
     keycloak.failRefresh = REFRESH_OUTAGES[0][1];
-    await expect(renewedToken(jar.headers(), first)).rejects.toMatchObject({
+    await expect(renewedToken(jar.headers())).rejects.toMatchObject({
       body: { code: "FAILED_TO_REFRESH_ACCESS_TOKEN" },
     });
     keycloak.failRefresh = null;
-    expect(await renewedToken(jar.headers())).toBe(first);
-    expect(await renewedToken(jar.headers(), first)).toBe(newestToken());
+    const second = await renewedToken(jar.headers());
+    expect(second).not.toBe(first);
+    expect(second).toBe(newestToken());
   });
 
   it("a refresh token that Keycloak does not replace is used again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     const issue = keycloak.issued;
     const jar = await signedIn();
     keycloak.singleUseRefresh = false;
     keycloak.keepsRefreshToken = true;
     const first = await renewedToken(jar.headers());
-    const second = await renewedToken(jar.headers(), first);
+    travel(5 * MINUTE);
+    const second = await renewedToken(jar.headers());
     expect([first, second]).toEqual([`stub-access-${issue + 2}`, `stub-access-${issue + 3}`]);
     expect(await renewedToken(jar.headers())).toBe(second);
   });

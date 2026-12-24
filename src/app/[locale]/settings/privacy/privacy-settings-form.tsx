@@ -18,22 +18,16 @@ import { setServerFieldError } from "@/lib/form-server-errors";
 
 interface PrivacySettingsFormProps {
   profileVisibility: ProfileVisibility;
-  showOnlineStatus: boolean;
   showGameHistory: boolean;
-  showStatistics: boolean;
 }
 
 export function PrivacySettingsForm({
   profileVisibility,
-  showOnlineStatus,
   showGameHistory,
-  showStatistics,
 }: PrivacySettingsFormProps) {
   const t = useTranslations("settings");
   const [isSavePending, startSaveTransition] = useTransition();
-  const [isOnlinePending, startOnlineTransition] = useTransition();
   const [isHistoryPending, startHistoryTransition] = useTransition();
-  const [isStatsPending, startStatsTransition] = useTransition();
 
   const visibilityOptions = Object.values(ProfileVisibility).map((value) => ({
     value,
@@ -44,9 +38,7 @@ export function PrivacySettingsForm({
     canSubmitWhenInvalid: true,
     defaultValues: {
       profileVisibility,
-      showOnlineStatus,
       showGameHistory,
-      showStatistics,
     },
     onSubmit: async ({ value }) => {
       startSaveTransition(async () => {
@@ -69,17 +61,12 @@ export function PrivacySettingsForm({
     },
   });
 
-  const autoSave = useCallback(
-    (
-      fieldName: "showOnlineStatus" | "showGameHistory" | "showStatistics",
-      newValue: boolean,
-      startTransition: typeof startOnlineTransition,
-    ) => {
-      const previousValue = !newValue;
-      startTransition(async () => {
-        const result = await updatePreferences({ [fieldName]: newValue });
+  const handleGameHistoryChange = useCallback(
+    (newValue: boolean) => {
+      startHistoryTransition(async () => {
+        const result = await updatePreferences({ showGameHistory: newValue });
         if (!result.success) {
-          form.setFieldValue(fieldName, previousValue);
+          form.setFieldValue("showGameHistory", !newValue);
           toast.add({ title: t("saveError"), type: "error" });
         } else {
           toast.add({ title: t("saveSuccess"), type: "success" });
@@ -87,19 +74,6 @@ export function PrivacySettingsForm({
       });
     },
     [form, t],
-  );
-
-  const handleOnlineStatusChange = useCallback(
-    (v: boolean) => autoSave("showOnlineStatus", v, startOnlineTransition),
-    [autoSave],
-  );
-  const handleGameHistoryChange = useCallback(
-    (v: boolean) => autoSave("showGameHistory", v, startHistoryTransition),
-    [autoSave],
-  );
-  const handleStatisticsChange = useCallback(
-    (v: boolean) => autoSave("showStatistics", v, startStatsTransition),
-    [autoSave],
   );
 
   return (
@@ -141,18 +115,6 @@ export function PrivacySettingsForm({
           </TypographySmall>
         </div>
 
-        <form.Field name="showOnlineStatus">
-          {(field) => (
-            <FormSwitchField
-              field={field}
-              label={t("privacy.showOnlineStatus")}
-              description={t("privacy.showOnlineStatusDescription")}
-              disabled={isOnlinePending}
-              onChange={handleOnlineStatusChange}
-            />
-          )}
-        </form.Field>
-
         <form.Field name="showGameHistory">
           {(field) => (
             <FormSwitchField
@@ -161,18 +123,6 @@ export function PrivacySettingsForm({
               description={t("privacy.showGameHistoryDescription")}
               disabled={isHistoryPending}
               onChange={handleGameHistoryChange}
-            />
-          )}
-        </form.Field>
-
-        <form.Field name="showStatistics">
-          {(field) => (
-            <FormSwitchField
-              field={field}
-              label={t("privacy.showStatistics")}
-              description={t("privacy.showStatisticsDescription")}
-              disabled={isStatsPending}
-              onChange={handleStatisticsChange}
             />
           )}
         </form.Field>

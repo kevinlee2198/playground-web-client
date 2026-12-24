@@ -13,12 +13,10 @@ import type { KnownNotification, Notification } from "@/lib/types/notification";
 import { isKnownNotificationType } from "@/lib/types/notification";
 import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 type FollowRequestAction = "approved" | "declined";
-
-const HOVER_READ_DELAY_MS = 600;
 
 interface NotificationContent {
   title: string | null;
@@ -145,11 +143,14 @@ export function NotificationItem({
   const tCommon = useTranslations("common");
   const formatter = useFormatter();
   const now = useNow();
-  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [requestAction, setRequestAction] = useState<FollowRequestAction | null>(null);
   const [isActionPending, startActionTransition] = useTransition();
 
   const content = getNotificationContent(notification, tNotif, tSports, formatter);
+
+  function markAsRead() {
+    if (!notification.isRead) void onMarkAsRead(notification.id);
+  }
 
   function handleFollowRequestAction(
     requestId: string,
@@ -162,6 +163,7 @@ export function NotificationItem({
       const result = await execute(requestId);
       if (result.success) {
         setRequestAction(action);
+        markAsRead();
       } else {
         toast.add({ title: tFollow(errorKey), type: "error" });
       }
@@ -172,41 +174,6 @@ export function NotificationItem({
     new Date(notification.createdDate),
     now,
   );
-
-  useEffect(() => {
-    return () => {
-      if (hoverTimerRef.current) {
-        clearTimeout(hoverTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleMouseEnter = useCallback(() => {
-    if (notification.isRead) return;
-    if (hoverTimerRef.current) {
-      clearTimeout(hoverTimerRef.current);
-    }
-    hoverTimerRef.current = setTimeout(() => {
-      void onMarkAsRead(notification.id);
-    }, HOVER_READ_DELAY_MS);
-  }, [notification.isRead, notification.id, onMarkAsRead]);
-
-  const handleMouseLeave = useCallback(() => {
-    if (hoverTimerRef.current) {
-      clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-  }, []);
-
-  const handleClick = useCallback(() => {
-    if (!notification.isRead) {
-      if (hoverTimerRef.current) {
-        clearTimeout(hoverTimerRef.current);
-        hoverTimerRef.current = null;
-      }
-      void onMarkAsRead(notification.id);
-    }
-  }, [notification.isRead, notification.id, onMarkAsRead]);
 
   const isFollowRequestReceived =
     notification.__typename === "FollowRequestReceivedNotification";
@@ -280,9 +247,7 @@ export function NotificationItem({
       <Link
         href={content.href}
         className={sharedClasses}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onClick={handleClick}
+        onClick={markAsRead}
       >
         {innerContent}
       </Link>
@@ -290,12 +255,7 @@ export function NotificationItem({
   }
 
   return (
-    <div
-      className={sharedClasses}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onClick={handleClick}
-    >
+    <div className={sharedClasses} onClick={markAsRead}>
       {innerContent}
     </div>
   );

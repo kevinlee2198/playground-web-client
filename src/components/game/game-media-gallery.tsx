@@ -19,7 +19,7 @@ import {
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { uploadFailureReason, type UploadFailureReason } from "@/lib/upload-errors";
 import {
   getAcceptAttribute,
@@ -47,17 +47,17 @@ const UPLOAD_ERROR_KEYS = {
 interface GameMediaGalleryProps {
   gameId: string;
   headingId: string;
-  media: Edge<GameMediaNode>[];
+  media: Edge<GameMediaFragment>[];
   pageInfo: ForwardPageInfo;
   canContribute: boolean;
   currentUserId: string | null;
   canModerateMedia: boolean;
   gameVisibility: GameVisibility;
   onFileInputReady?: (click: () => void) => void;
-  onMediaAdded: (node: GameMediaNode) => void;
+  onMediaAdded: (node: GameMediaFragment) => void;
   onMediaDeleted: (mediaId: string) => void;
   onMediaLoaded: (
-    newEdges: Edge<GameMediaNode>[],
+    newEdges: Edge<GameMediaFragment>[],
     newPageInfo: ForwardPageInfo,
   ) => void;
 }
@@ -282,7 +282,7 @@ export function GameMediaGallery({
     });
   }
 
-  function canDeleteMedia(mediaNode: GameMediaNode): boolean {
+  function canDeleteMedia(mediaNode: GameMediaFragment): boolean {
     return (
       canModerateMedia ||
       (currentUserId != null && mediaNode.addedBy.id === currentUserId)

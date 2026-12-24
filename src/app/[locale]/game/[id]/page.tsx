@@ -4,7 +4,6 @@ import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { pageFor } from "@/components/playground/page-for";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
-import { normalizeGameMediaEdges } from "@/lib/game-media";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
 import { formatAddress } from "@/lib/location-utils";
@@ -80,7 +79,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
 
       <GameDetailClient
         game={game}
-        initialMedia={normalizeGameMediaEdges(media.edges)}
+        initialMedia={media.edges}
         initialMediaPageInfo={media.pageInfo}
         initialStats={stats}
         currentUserId={currentUserId}

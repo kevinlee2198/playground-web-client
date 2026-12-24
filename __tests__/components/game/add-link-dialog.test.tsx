@@ -16,7 +16,7 @@ vi.mock("@/components/ui/toast", () => ({
 import { AddLinkDialog } from "@/components/game/add-link-dialog";
 import type { MediaSource, MediaType, UrlResolutionErrorCode } from "@/graphql/enums.generated";
 import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 
 function makePreview(
   overrides: Partial<LinkPreviewFragment> = {},
@@ -32,7 +32,7 @@ function makePreview(
   };
 }
 
-function makeGameMedia(overrides: Partial<GameMediaNode> = {}): GameMediaNode {
+function makeGameMedia(overrides: Partial<GameMediaFragment> = {}): GameMediaFragment {
   return {
     __typename: "VideoMedia",
     id: "media-1",
@@ -40,25 +40,16 @@ function makeGameMedia(overrides: Partial<GameMediaNode> = {}): GameMediaNode {
     url: "https://youtube.com/watch?v=abc123",
     thumbnailUrl: "https://img.youtube.com/vi/abc123/hqdefault.jpg",
     title: "Sample Video Title",
-    description: "A sample description",
     embedUrl: "https://www.youtube.com/embed/abc123",
-    embedWidth: 560,
-    embedHeight: 315,
-    addedBy: {
-      id: "1",
-      displayName: "Alice",
-      username: "alice",
-    },
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: "1" },
     ...overrides,
-  } as GameMediaNode;
+  } as GameMediaFragment;
 }
 
 interface RenderProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  onMediaAdded?: (media: GameMediaNode) => void;
+  onMediaAdded?: (media: GameMediaFragment) => void;
 }
 
 function renderDialog(props: RenderProps = {}) {

@@ -91,11 +91,6 @@ export interface NotificationPageInfo {
   endCursor: string | null;
 }
 
-export interface NotificationConnection {
-  edges: NotificationEdge[];
-  pageInfo: NotificationPageInfo;
-}
-
 export interface NotificationEvent {
   notification: Notification | null;
 }

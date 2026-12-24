@@ -36,7 +36,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
   const { data: session, isPending } = useSession();
   const pathname = usePathname();
   const t = useTranslations();
-  const { direction, isPullGestureActive } = useScrollDirectionContext();
+  const direction = useScrollDirectionContext();
   const [username, setUsername] = useState<string | null>(null);
   const [isSignedIn, setIsSignedIn] = useState(signedInOnServer);
   if (!isPending && isSignedIn !== !!session?.user) {
@@ -62,7 +62,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
     { labelKey: "nav.profile", href: profileHref, icon: User },
   ];
 
-  const isHidden = !isPullGestureActive && direction === "down";
+  const isHidden = direction === "down";
 
   return (
     <nav

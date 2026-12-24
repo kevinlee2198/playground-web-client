@@ -36,11 +36,7 @@ vi.mock("next-intl", () => ({
 }));
 
 vi.mock("@/components/playground/scroll-direction-provider", () => ({
-  useScrollDirectionContext: () => ({
-    direction: "idle" as const,
-    scrollTop: 0,
-    isAtTop: true,
-  }),
+  useScrollDirectionContext: () => "idle",
 }));
 
 import { TabBar } from "@/components/playground/tab-bar";

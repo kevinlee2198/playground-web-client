@@ -1,30 +1,17 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-const { gameCard, mockLoadFeedGames, pullToRefresh } = vi.hoisted(() => ({
+const { gameCard, mockLoadFeedGames } = vi.hoisted(() => ({
   gameCard: vi.fn(() => null),
   mockLoadFeedGames: vi.fn(),
-  pullToRefresh: { onRefresh: null as null | (() => Promise<void>) },
 }));
 
 vi.mock("@/app/[locale]/feed/actions", () => ({ loadFeedGames: mockLoadFeedGames }));
 vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
-vi.mock("@/components/playground/pull-to-refresh", () => ({
-  PullToRefresh: ({
-    children,
-    onRefresh,
-  }: {
-    children: React.ReactNode;
-    onRefresh: () => Promise<void>;
-  }) => {
-    pullToRefresh.onRefresh = onRefresh;
-    return children;
-  },
-}));
 
 import { ActivityFeed } from "@/components/feed/activity-feed";
 
@@ -67,18 +54,42 @@ describe("ActivityFeed", () => {
     await waitFor(() => expect(status).toBeEmptyDOMElement());
   });
 
-  it("does not say it is loading more games while the feed refreshes", async () => {
-    const firstPage = Promise.withResolvers<unknown>();
-    mockLoadFeedGames.mockReturnValue(firstPage.promise);
-    stubIntersectionObserver();
-    renderFeed();
-    const status = screen.getByRole("status");
+  it.each([
+    ["answers with a failure", () => mockLoadFeedGames.mockResolvedValueOnce(null)],
+    ["is lost", () => mockLoadFeedGames.mockRejectedValueOnce(new Error("offline"))],
+  ])("offers a retry below what is loaded when the next page %s, and loads that page again", async (_case, fail) => {
+    fail();
+    const later = basketballGameCard({ id: "later" });
+    mockLoadFeedGames.mockResolvedValueOnce({
+      edges: [{ distance: null, node: later }],
+      pageInfo: { hasNextPage: false, endCursor: null },
+    });
+    const { intersect, intersectIfObserved } = stubIntersectionObserver();
+    const { container } = renderFeed();
+    const shownCards = () => [...container.querySelectorAll("[id^=game-card-]")].map(({ id }) => id);
 
-    act(() => void pullToRefresh.onRefresh?.());
+    await intersect();
 
-    await waitFor(() => expect(mockLoadFeedGames).toHaveBeenCalledWith(10));
-    expect(status).toBeEmptyDOMElement();
-    await act(async () => firstPage.resolve({ edges: [edge], pageInfo }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(shownCards()).toEqual([`game-card-${edge.node.id}`]);
+    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+    intersectIfObserved();
+    expect(mockLoadFeedGames).toHaveBeenCalledTimes(1);
+
+    retry.focus();
+    fireEvent.click(retry);
+
+    await waitFor(() =>
+      expect(shownCards()).toEqual([`game-card-${edge.node.id}`, "game-card-later"]),
+    );
+    expect(mockLoadFeedGames.mock.calls).toEqual([
+      [10, "c-1"],
+      [10, "c-1"],
+    ]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(container.querySelector(`#game-card-${edge.node.id}`)).toHaveFocus();
   });
 
   it("shows who you follow on its cards", () => {

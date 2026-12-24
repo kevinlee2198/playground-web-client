@@ -10,7 +10,7 @@ import { loadBlockedUsers, loadUserPreferences } from "@/app/[locale]/settings/a
 
 const SECRET_CURSOR = "secret-cursor";
 const pageInfo = { hasNextPage: false, endCursor: null };
-const preferences = { measurementUnit: "METRIC", preferredSports: ["TENNIS"] };
+const preferences = { profileVisibility: "PUBLIC", showGameHistory: true };
 const blockedUsers = {
   edges: [{ cursor: "c", node: { id: "2", displayName: "Bob", username: "bob" } }],
   pageInfo,

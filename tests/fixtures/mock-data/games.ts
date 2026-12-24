@@ -43,7 +43,7 @@ export function mockGameViewerCan(
 function managerCan({
   viewerGameRole,
   gameStatus,
-  origin,
+  recording,
   metadata,
   participants,
 }: Omit<MockGame, "viewerCan">): MockGame["viewerCan"] {
@@ -53,7 +53,7 @@ function managerCan({
     );
   }
   const isOwner = viewerGameRole === "OWNER";
-  const isPlanned = origin === "PLANNED";
+  const isPlanned = recording === null;
   const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
   const isScheduled = gameStatus === "SCHEDULED";
   const isInProgress = gameStatus === "IN_PROGRESS";
@@ -88,8 +88,6 @@ export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): M
     id: "game-1",
     revision: 0,
     startDate: new Date().toISOString(),
-    endDate: null,
-    origin: "PLANNED",
     startDay: null,
     recording: null,
     scoreRecorded: true,
@@ -151,7 +149,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
       tiebreakFinalSet: true,
     },
     gameStatus: "COMPLETE",
-    origin: "LOGGED",
     startDate: "2026-11-22T06:00:00Z",
     startDay: "2026-11-22",
     recording: {

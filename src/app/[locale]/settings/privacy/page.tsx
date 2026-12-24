@@ -43,9 +43,7 @@ async function renderPrivacySettings() {
       {preferences ? (
         <PrivacySettingsForm
           profileVisibility={preferences.profileVisibility}
-          showOnlineStatus={preferences.showOnlineStatus}
           showGameHistory={preferences.showGameHistory}
-          showStatistics={preferences.showStatistics}
         />
       ) : (
         <PageLoadError headingId="privacy-settings-heading" />

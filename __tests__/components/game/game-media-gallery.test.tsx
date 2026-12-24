@@ -13,9 +13,6 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/components/game/delete-media-dialog", () => ({
   DeleteMediaDialog: () => null,
 }));
-vi.mock("@/components/game/live-stream-section", () => ({
-  LiveStreamSection: () => null,
-}));
 vi.mock("@/components/game/game-media-item", () => ({
   GameMediaItem: ({
     media,
@@ -37,19 +34,17 @@ import { uploadToS3 } from "@/lib/s3-upload";
 import { toast } from "@/components/ui/toast";
 import { GameMediaGallery } from "@/components/game/game-media-gallery";
 import { GameMediaSection } from "@/components/game/game-media-section";
-import type { GameMediaNode, ImageMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 
 function edge(id: string, addedById: string) {
-  const node: ImageMediaNode = {
+  const node: GameMediaFragment = {
     __typename: "ImageMedia",
     id,
     source: "UPLOAD",
     url: `https://s3.example.com/${id}.jpg`,
     thumbnailUrl: null,
     title: id,
-    addedBy: { id: addedById, displayName: `User ${addedById}`, username: `u${addedById}` },
-    createdAt: "2025-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: addedById },
   };
   return { cursor: id, node };
 }
@@ -242,16 +237,7 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     pageInfo: { hasNextPage: false, endCursor: null },
   };
 
-  const livestream: GameMediaNode = {
-    ...edge("live", "7").node,
-    __typename: "LivestreamMedia",
-    description: null,
-    embedUrl: "https://example.com/embed/live",
-    embedWidth: null,
-    embedHeight: null,
-  };
-
-  function renderSection(nodes: GameMediaNode[], canContribute = false) {
+  function renderSection(nodes: GameMediaFragment[], canContribute = false) {
     renderWithMessages(
       <GameMediaSection
         gameId="1"
@@ -266,7 +252,7 @@ describe("GameMediaSection when more media cannot be loaded", () => {
   }
 
   async function failToLoadMore(
-    nodes: GameMediaNode[] = [edge("own", "7").node, edge("other", "8").node],
+    nodes: GameMediaFragment[] = [edge("own", "7").node, edge("other", "8").node],
     canContribute = false,
   ) {
     renderSection(nodes, canContribute);
@@ -291,10 +277,10 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
   });
 
-  it("does not say that there is no media when the first page held only a livestream", async () => {
+  it("does not say that there is no media while a page is left", async () => {
     vi.mocked(loadGameMedia).mockResolvedValueOnce(null);
 
-    await failToLoadMore([livestream], true);
+    await failToLoadMore([], true);
 
     expect(screen.queryByText("No media yet")).not.toBeInTheDocument();
   });
@@ -325,7 +311,7 @@ describe("GameMediaSection when more media cannot be loaded", () => {
 
   it("moves the focus to the heading when the gallery had no item before the retry", async () => {
     vi.mocked(loadGameMedia).mockResolvedValueOnce(null).mockResolvedValueOnce(nextPage);
-    const retry = await failToLoadMore([livestream]);
+    const retry = await failToLoadMore([]);
     retry.focus();
 
     fireEvent.click(retry);

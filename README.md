@@ -58,8 +58,7 @@ Create a **public** client in Keycloak (Client authentication: **Off**, Standard
 ## Features
 
 This project is a NextJS webapp that makes playing sports with friends easier. It contains aspects of Facebook, Twitch, and Strava.
-Users can friend other users, schedule sporting events like basketball games with their friends, and track their stats. Users can also livestream their
-sporting event. Live chat with friends is also available.
+Users can friend other users, schedule sporting events like basketball games with their friends, and track their stats. Live chat with friends is also available.
 
 ## Server
 

@@ -2,7 +2,8 @@
 
 import { loadFeedGames } from "@/app/[locale]/feed/actions";
 import { GameCard } from "@/components/game/game-card";
-import { PullToRefresh } from "@/components/playground/pull-to-refresh";
+import { gameCardId } from "@/components/game/game-card-grid";
+import { LoadError } from "@/components/playground/load-error";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { GameListFragment } from "@/graphql/game-list.generated";
@@ -22,100 +23,71 @@ export function ActivityFeed({
   const [edges, setEdges] = useState(initialEdges);
   const [pageInfo, setPageInfo] = useState(initialPageInfo);
   const [isPending, startTransition] = useTransition();
-  const [, startRefreshTransition] = useTransition();
-  const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const [hasError, setHasError] = useState(false);
-  const isLoadingRef = useRef(false);
 
-  const loadMore = useCallback(() => {
-    if (
-      !pageInfo.hasNextPage ||
-      isLoadingRef.current ||
-      !pageInfo.endCursor ||
-      hasError
-    )
+  const nextCursor = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+
+  const loadNextPage = useCallback(async () => {
+    if (!nextCursor) return;
+
+    const result = await loadFeedGames(10, nextCursor).catch(() => null);
+    if (!result) {
+      setHasError(true);
       return;
-    isLoadingRef.current = true;
-
-    startTransition(async () => {
-      try {
-        const result = await loadFeedGames(10, pageInfo.endCursor!);
-        if (result?.edges && result?.pageInfo) {
-          setEdges((prev) => [...prev, ...result.edges]);
-          setPageInfo(result.pageInfo);
-        } else {
-          setHasError(true);
-        }
-      } finally {
-        isLoadingRef.current = false;
-      }
-    });
-  }, [pageInfo, hasError]);
-
-  const refresh = useCallback((): Promise<void> => {
-    return new Promise((resolve) => {
-      startRefreshTransition(async () => {
-        try {
-          const result = await loadFeedGames(10);
-          if (result?.edges && result?.pageInfo) {
-            setEdges(result.edges);
-            setPageInfo(result.pageInfo);
-            setHasError(false);
-          } else {
-            setHasError(true);
-          }
-        } finally {
-          resolve();
-        }
-      });
-    });
-  }, []);
+    }
+    setEdges((prev) => [...prev, ...result.edges]);
+    setPageInfo(result.pageInfo);
+    setHasError(false);
+  }, [nextCursor]);
 
   useEffect(() => {
-    observerRef.current = new IntersectionObserver(
+    if (!nextCursor || isPending || hasError || !loadMoreRef.current) return;
+
+    const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) {
-          loadMore();
-        }
+        if (entries[0].isIntersecting) startTransition(loadNextPage);
       },
       { rootMargin: "100px" },
     );
+    observer.observe(loadMoreRef.current);
 
-    if (loadMoreRef.current) {
-      observerRef.current.observe(loadMoreRef.current);
-    }
-
-    return () => observerRef.current?.disconnect();
-  }, [loadMore]);
+    return () => observer.disconnect();
+  }, [nextCursor, isPending, hasError, loadNextPage]);
 
   return (
-    <PullToRefresh onRefresh={refresh}>
+    <>
       <div className="space-y-4">
         {edges.map((edge) => (
-          <GameCard
-            key={edge.node.id}
-            game={edge.node}
-            showFollowing
-            viewerPlayed={edge.node.viewerFollowingUsers.nodes.length === 0}
-          />
+          <div key={edge.node.id} id={gameCardId(edge.node.id)}>
+            <GameCard
+              game={edge.node}
+              showFollowing
+              viewerPlayed={edge.node.viewerFollowingUsers.nodes.length === 0}
+            />
+          </div>
         ))}
       </div>
 
       <div
         ref={loadMoreRef}
-        className="mt-8 flex h-10 items-center justify-center"
+        className="mt-8 flex min-h-10 flex-col items-center justify-center"
       >
         <LoadingStatus
           loading={isPending}
           label={t("common.pending.loading")}
           size="lg"
         />
+        {hasError && (
+          <LoadError
+            headingId={gameCardId(edges[edges.length - 1].node.id)}
+            onRetry={loadNextPage}
+          />
+        )}
         {!pageInfo.hasNextPage && edges.length > 0 && (
           <TypographyMuted>{t("feed.endOfFeed")}</TypographyMuted>
         )}
-        {hasError && <TypographyMuted>{t("feed.error")}</TypographyMuted>}
       </div>
-    </PullToRefresh>
+    </>
   );
 }

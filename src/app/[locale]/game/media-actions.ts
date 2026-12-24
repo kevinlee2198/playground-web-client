@@ -1,6 +1,5 @@
 "use server";
 
-import { normalizeGameMedia } from "@/lib/game-media";
 import { authRequest } from "@/lib/graphql/request";
 import {
   actionFailure,
@@ -77,7 +76,7 @@ export async function addGameMediaLink(
 
     const { union } = result;
     return union.__typename === "AddGameMediaLinkResponse"
-      ? { success: true, gameMedia: normalizeGameMedia(union.gameMedia) }
+      ? { success: true, gameMedia: union.gameMedia }
       : linkFailure(union);
   } catch (error) {
     console.error("Failed to add game media link:", error);

@@ -137,13 +137,11 @@ Same search page as unauthenticated, but results include follow status and follo
 
 ### Settings (`/settings`)
 
-Sidebar navigation with five sections:
+Sidebar navigation with these sections:
 
 | Section | Route | Purpose |
 |---------|-------|---------|
 | Display | `/settings/display` | Theme, language, appearance |
-| Games | `/settings/games` | Game preferences, favorite sports |
-| Notifications | `/settings/notifications` | Notification frequency and channels |
 | Privacy | `/settings/privacy` | Profile visibility, messaging permissions |
 | Blocked Users | `/settings/blocked` | Manage blocked/muted users |
 
@@ -186,8 +184,6 @@ Default route (`/settings`) redirects to Display.
 | `/games` | Yes | My Games + Discover tabs |
 | `/chat` | Yes | Direct messaging |
 | `/settings/display` | Yes | Display preferences |
-| `/settings/games` | Yes | Game preferences |
-| `/settings/notifications` | Yes | Notification preferences |
 | `/settings/privacy` | Yes | Privacy controls |
 | `/settings/blocked` | Yes | Blocked users management |
 
@@ -225,6 +221,5 @@ These features have GraphQL schema support but no frontend implementation:
 
 | # | Feature | Schema Evidence | Notes |
 |---|---------|-----------------|-------|
-| 11 | **Livestreaming** | `addGameMediaLink` supports livestream type | Backend supports attaching livestreams to games. No dedicated livestream UI (start/stop/embed) exists. |
 | 12 | **Game result finalization** | `resultsFinalized` field queried on game detail | Backend has `finalizeGameResults`/`unfinalizeGameResults` mutations. The field is read but it's unclear if organizer-facing lock/unlock buttons are exposed. |
 | 13 | **Stat entry mode** | `StatEntryMode` enum: `OPEN` vs `SELF_REPORT` | Controls whether anyone or only participants can enter stats. May not be exposed in the create/update game forms. |

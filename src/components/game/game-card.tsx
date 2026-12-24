@@ -70,7 +70,7 @@ export function GameCard({
   const participants = game.participants.edges.map((e) => e.node);
   const locationText = game.location ? getLocationText(game.location) : null;
   const distanceText =
-    distance != null && distance > 0 ? formatDistance(distance, "IMPERIAL") : null;
+    distance != null && distance > 0 ? formatDistance(distance) : null;
   const sportFormat = getFormatFromMetadata(game.metadata);
   const knownSport = isKnownSport(game.sportType);
   const sportFgClass = getSportFgClass(game.sportType);

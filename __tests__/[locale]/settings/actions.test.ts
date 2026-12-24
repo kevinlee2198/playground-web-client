@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { SportType } from "@/graphql/enums.generated";
 
 const { mockAuthRequest, mockCurrentSession } = vi.hoisted(() => ({
   mockAuthRequest: vi.fn(),
@@ -49,14 +48,8 @@ function mockUpdatePreferencesSuccess() {
 }
 
 const mockPreferences = {
-  measurementUnit: "METRIC",
-  notificationsEnabled: true,
-  emailDigestFrequency: "WEEKLY",
   profileVisibility: "PUBLIC",
-  showOnlineStatus: true,
   showGameHistory: true,
-  showStatistics: true,
-  preferredSports: ["BASKETBALL"],
 };
 
 beforeEach(() => {
@@ -157,7 +150,7 @@ describe("updatePreferences", () => {
   it("returns unauthenticated error when no session", async () => {
     mockCurrentSession.mockResolvedValue(null);
 
-    const result = await updatePreferences({ notificationsEnabled: false });
+    const result = await updatePreferences({ showGameHistory: false });
 
     expect(result).toMatchObject({
       success: false,
@@ -170,38 +163,15 @@ describe("updatePreferences", () => {
   it("returns success with preferences on successful mutation", async () => {
     mockUpdatePreferencesSuccess();
 
-    const result = await updatePreferences({ notificationsEnabled: true });
+    const result = await updatePreferences({ showGameHistory: true });
 
     expect(result).toEqual({ success: true, preferences: mockPreferences });
-  });
-
-  it("accepts VOLLEYBALL in preferredSports", async () => {
-    mockUpdatePreferencesSuccess();
-
-    const result = await updatePreferences({ preferredSports: ["VOLLEYBALL"] });
-
-    expect(result.success).toBe(true);
-    expect(mockAuthRequest).toHaveBeenCalledWith(UpdateUserPreferencesDocument, {
-      input: { preferredSports: ["VOLLEYBALL"] },
-    });
-  });
-
-  it("sends back a preferred sport the app does not know", async () => {
-    mockUpdatePreferencesSuccess();
-    const preferredSports = ["CRICKET" as SportType, SportType.TENNIS];
-
-    const result = await updatePreferences({ preferredSports });
-
-    expect(result.success).toBe(true);
-    expect(mockAuthRequest).toHaveBeenCalledWith(UpdateUserPreferencesDocument, {
-      input: { preferredSports },
-    });
   });
 
   it("returns GraphQL error on mutation errors", async () => {
     mockGraphQLError({ message: "Permission denied" });
 
-    const result = await updatePreferences({ notificationsEnabled: true });
+    const result = await updatePreferences({ showGameHistory: true });
 
     expect(result).toMatchObject({
       success: false,
@@ -215,19 +185,19 @@ describe("updatePreferences", () => {
       updateUserPreferences: {
         __typename: "InvalidInputError",
         message: "m",
-        field: "measurementUnit",
+        field: "profileVisibility",
         code: "NULL_NOT_ALLOWED",
       },
     });
 
-    const result = await updatePreferences({ notificationsEnabled: true });
+    const result = await updatePreferences({ showGameHistory: true });
 
     expect(result).toEqual({
       success: false,
       errorType: "InvalidInputError",
       message: "m",
       isAuthorizationError: false,
-      field: "measurementUnit",
+      field: "profileVisibility",
       code: "NULL_NOT_ALLOWED",
     });
   });
@@ -238,7 +208,7 @@ describe("updatePreferences", () => {
       extensions: { classification: "FORBIDDEN" },
     });
 
-    const result = await updatePreferences({ notificationsEnabled: true });
+    const result = await updatePreferences({ showGameHistory: true });
 
     expect(result).toMatchObject({
       success: false,
@@ -255,7 +225,7 @@ describe("updatePreferences", () => {
       },
     });
 
-    const result = await updatePreferences({ notificationsEnabled: true });
+    const result = await updatePreferences({ showGameHistory: true });
 
     expect(result).toMatchObject({
       success: false,
@@ -267,7 +237,7 @@ describe("updatePreferences", () => {
   it("returns unexpected error on thrown exception", async () => {
     mockNetworkError();
 
-    const result = await updatePreferences({ notificationsEnabled: true });
+    const result = await updatePreferences({ showGameHistory: true });
 
     expect(result).toMatchObject({
       success: false,
@@ -280,21 +250,21 @@ describe("updatePreferences", () => {
     mockUpdatePreferencesSuccess();
 
     await updatePreferences({
-      notificationsEnabled: false,
-      measurementUnit: "IMPERIAL",
+      showGameHistory: false,
+      profileVisibility: "PRIVATE",
     });
 
     expect(mockAuthRequest.mock.calls).toEqual([
       [
         UpdateUserPreferencesDocument,
-        { input: { notificationsEnabled: false, measurementUnit: "IMPERIAL" } },
+        { input: { showGameHistory: false, profileVisibility: "PRIVATE" } },
       ],
     ]);
   });
 
   it("refuses null, which the server does not allow, without asking it", async () => {
     const result = await updatePreferences({
-      notificationsEnabled: null,
+      showGameHistory: null,
     } as never);
 
     expect(result.success).toBe(false);

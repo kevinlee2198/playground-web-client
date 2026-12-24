@@ -19,7 +19,7 @@ import {
 } from "@/lib/constants";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { useTranslations } from "next-intl";
 import {
   createContext,
@@ -52,7 +52,7 @@ function statsSnapshot(
 
 interface GameDetailClientProps {
   game: GameDetailFragment;
-  initialMedia: Edge<GameMediaNode>[];
+  initialMedia: Edge<GameMediaFragment>[];
   initialMediaPageInfo: ForwardPageInfo;
   initialStats: GameStatsSnapshot;
   currentUserId: string | null;

@@ -13,11 +13,10 @@ export function answerPreferences(next: NextFixture) {
   next.onFetch(answer(UserPreferencesDocument, () => mockPreferencesResponse()));
 }
 
-export function answerPrivacyPage(
+export function answerPrivacyLists(
   next: NextFixture,
   blockedUsers: Parameters<typeof mockBlockedUsersResponse>[0] = [],
 ) {
-  answerPreferences(next);
   next.onFetch(
     answer(BlockedUsersDocument, () => mockBlockedUsersResponse(blockedUsers)),
   );
@@ -26,4 +25,12 @@ export function answerPrivacyPage(
       optional: true,
     }),
   );
+}
+
+export function answerPrivacyPage(
+  next: NextFixture,
+  blockedUsers?: Parameters<typeof mockBlockedUsersResponse>[0],
+) {
+  answerPreferences(next);
+  answerPrivacyLists(next, blockedUsers);
 }

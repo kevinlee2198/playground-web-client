@@ -11,7 +11,6 @@ function renderEmbedPlayer(props: Partial<Parameters<typeof EmbedPlayer>[0]> = {
     thumbnailUrl: "https://example.com/thumb.jpg",
     title: "Test Video",
     source: "YOUTUBE" as const,
-    autoLoad: false,
     gameVisibility: GameVisibility.PUBLIC,
   };
 
@@ -23,15 +22,15 @@ function renderEmbedPlayer(props: Partial<Parameters<typeof EmbedPlayer>[0]> = {
 }
 
 describe("EmbedPlayer", () => {
-  it("shows thumbnail and play button when autoLoad is false", () => {
-    renderEmbedPlayer({ autoLoad: false });
+  it("shows thumbnail and play button at first", () => {
+    renderEmbedPlayer();
 
     expect(screen.getByRole("button", { name: /play/i })).toBeInTheDocument();
     expect(screen.queryByTitle(/video/i)).not.toBeInTheDocument();
   });
 
   it("loads iframe on click", () => {
-    renderEmbedPlayer({ autoLoad: false });
+    renderEmbedPlayer();
 
     const playButton = screen.getByRole("button", { name: /play/i });
     fireEvent.click(playButton);
@@ -40,16 +39,8 @@ describe("EmbedPlayer", () => {
     expect(screen.queryByRole("button", { name: /play/i })).not.toBeInTheDocument();
   });
 
-  it("auto-loads iframe when autoLoad is true", () => {
-    renderEmbedPlayer({ autoLoad: true, title: "Auto Video" });
-
-    expect(screen.getByTitle("Auto Video")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /play/i })).not.toBeInTheDocument();
-  });
-
   it("shows privacy disclosure for PRIVATE games", () => {
     renderEmbedPlayer({
-      autoLoad: false,
       gameVisibility: GameVisibility.PRIVATE,
       source: "YOUTUBE",
     });
@@ -59,7 +50,6 @@ describe("EmbedPlayer", () => {
 
   it("does not show privacy disclosure for PUBLIC games", () => {
     renderEmbedPlayer({
-      autoLoad: false,
       gameVisibility: GameVisibility.PUBLIC,
       source: "YOUTUBE",
     });
@@ -69,7 +59,6 @@ describe("EmbedPlayer", () => {
 
   it("uses portrait aspect ratio class for TikTok source", () => {
     const { container } = renderEmbedPlayer({
-      autoLoad: false,
       source: "TIKTOK",
     });
 

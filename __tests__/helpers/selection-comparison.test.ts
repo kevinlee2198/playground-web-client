@@ -25,15 +25,15 @@ it("finds nothing lost or added when inline selections move to fragments and a l
 it("names each field that was lost or added, for the type it was selected on", () => {
   expect(
     compareSelections(
-      "{ me { id preferences { measurementUnit } } }",
-      "query Me { me { userId: id preferences { measurementUnit showStatistics } } }",
+      "{ me { id preferences { profileVisibility } } }",
+      "query Me { me { userId: id preferences { profileVisibility showGameHistory } } }",
     ),
   ).toEqual({
-    same: ["/Query.me/CurrentUser.preferences/UserPreferences.measurementUnit"],
+    same: ["/Query.me/CurrentUser.preferences/UserPreferences.profileVisibility"],
     lost: ["/Query.me/CurrentUser.id"],
     added: [
       "/Query.me/CurrentUser.userId:id",
-      "/Query.me/CurrentUser.preferences/UserPreferences.showStatistics",
+      "/Query.me/CurrentUser.preferences/UserPreferences.showGameHistory",
     ],
     nowVariable: [],
   });

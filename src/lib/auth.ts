@@ -107,19 +107,13 @@ function startRenewal(key: string, refreshToken: string, renew: Renew) {
   return call;
 }
 
-async function shareRenewal(
-  refreshToken: string,
-  refusedToken: string | undefined,
-  renew: Renew,
-): Promise<SharedTokens> {
+async function shareRenewal(refreshToken: string, renew: Renew): Promise<SharedTokens> {
   const key = renewalKey(refreshToken);
   const kept = renewals.kept.get(key)?.tokens;
   if (kept) {
-    const isUsable =
-      kept.accessToken !== refusedToken && !isExpiring(kept.accessTokenExpiresAt?.getTime());
-    if (isUsable) return kept;
+    if (!isExpiring(kept.accessTokenExpiresAt?.getTime())) return kept;
     if (kept.refreshToken !== refreshToken) {
-      return shareRenewal(kept.refreshToken, refusedToken, renew);
+      return shareRenewal(kept.refreshToken, renew);
     }
   }
   return renewals.running.get(key) ?? startRenewal(key, refreshToken, renew);
@@ -345,18 +339,17 @@ function keycloakSession() {
         {
           matcher: usesTokens,
           handler: createAuthMiddleware(async (ctx) => {
-            const { context, path, query } = ctx;
+            const { context } = ctx;
             const session = await readSession(ctx);
             if (!session) throw new APIError("UNAUTHORIZED");
             if (!accountOf(session, await getAccountCookie(ctx))) {
               throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.ACCOUNT_NOT_FOUND);
             }
-            const refusedToken = isRenewal({ path }) ? query?.refusedToken : undefined;
             context.socialProviders = context.socialProviders.map((provider) => ({
               ...provider,
               refreshAccessToken: async (refreshToken, ctx) => {
                 try {
-                  return await shareRenewal(refreshToken, refusedToken, (token) =>
+                  return await shareRenewal(refreshToken, (token) =>
                     provider.refreshAccessToken!(token, ctx),
                   );
                 } catch (error) {
@@ -529,15 +522,12 @@ export async function withinKeycloakTimeout<T>(work: Promise<T>) {
   }
 }
 
-export async function renewKeycloakTokens(
-  headers: Headers,
-  refusedToken?: string,
-): Promise<RenewedTokens> {
+export async function renewKeycloakTokens(headers: Headers): Promise<RenewedTokens> {
   const tokens = await withinKeycloakTimeout(
     auth.api.refreshToken({
       headers,
       body: { useAccountCookie: true },
-      query: { provider: "keycloak", refusedToken },
+      query: { provider: "keycloak" },
     }),
   );
   return {

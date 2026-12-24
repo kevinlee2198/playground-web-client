@@ -63,7 +63,6 @@ export function ProfileInteractiveSection({
           viewerFollowsUser={viewerFollowsUser}
           userFollowsViewer={initialUserFollowsViewer}
           initialViewerSentFollowRequest={initialViewerSentFollowRequest}
-          showMessageButton
           onFollowChange={handleFollowChange}
         />
       ) : null}

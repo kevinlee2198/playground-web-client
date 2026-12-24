@@ -1,10 +1,11 @@
 import type { Page } from "@playwright/test";
-import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
-import { UserPreferencesDocument } from "@/app/[locale]/settings/settings.generated";
+import {
+  UpdateUserPreferencesDocument,
+  UserPreferencesDocument,
+} from "@/app/[locale]/settings/settings.generated";
 import { answer } from "./graphql-mock";
-import { mockFollowRequestsResponse } from "./mock-data/follow-requests";
 import { mockPreferencesResponse } from "./mock-data/preferences";
-import { answerPreferences } from "./settings-answers";
+import { answerPrivacyLists, answerPrivacyPage } from "./settings-answers";
 import { expect, test as base } from "./test-fixtures";
 
 const test = base.extend<{ failsWith: string | null }>({
@@ -20,44 +21,50 @@ const test = base.extend<{ failsWith: string | null }>({
   },
 });
 
-async function openGamesSettings(page: Page) {
-  await page.goto("/en/settings/games");
-  await expect(page.getByRole("heading", { name: "Games" })).toBeVisible();
+async function openPrivacySettings(page: Page) {
+  await page.goto("/en/settings/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  await expect(page.getByText("No pending follow requests")).toBeVisible();
 }
 
-async function openGamesSettingsWithoutPreferences(page: Page) {
-  await openGamesSettings(page);
+async function openPrivacySettingsWithoutPreferences(page: Page) {
+  await openPrivacySettings(page);
   await expect(
     page.locator("#main-content").getByRole("button", { name: "Try again" }),
   ).toBeVisible();
 }
 
-const answerFollowRequests = (options?: { optional: boolean }) =>
-  answer(FollowRequestsDocument, () => mockFollowRequestsResponse(), options);
+const answerSaving = (options?: { optional: boolean }) =>
+  answer(UpdateUserPreferencesDocument, () => new Response(), options);
 
 test("passes when every typed request has an answer and every answer is used", async ({
   authenticatedPage,
   next,
 }) => {
-  answerPreferences(next);
-  await openGamesSettings(authenticatedPage);
+  answerPrivacyPage(next);
+  await openPrivacySettings(authenticatedPage);
 });
 
 test("passes with an unused answer marked optional", async ({ authenticatedPage, next }) => {
-  answerPreferences(next);
-  next.onFetch(answerFollowRequests({ optional: true }));
-  await openGamesSettings(authenticatedPage);
+  answerPrivacyPage(next);
+  next.onFetch(answerSaving({ optional: true }));
+  await openPrivacySettings(authenticatedPage);
 });
 
 test("gives the newest answer for the same operation", async ({ authenticatedPage, next }) => {
+  answerPrivacyLists(next);
   next.onFetch(
     answer(UserPreferencesDocument, () => mockPreferencesResponse(), { optional: true }),
   );
   next.onFetch(
-    answer(UserPreferencesDocument, () => mockPreferencesResponse({ preferredSports: ["TENNIS"] })),
+    answer(UserPreferencesDocument, () =>
+      mockPreferencesResponse({ profileVisibility: "PRIVATE" }),
+    ),
   );
-  await openGamesSettings(authenticatedPage);
-  await expect(authenticatedPage.getByRole("button", { pressed: true })).toHaveText("Tennis");
+  await openPrivacySettings(authenticatedPage);
+  await expect(
+    authenticatedPage.locator("#main-content").getByRole("combobox"),
+  ).toContainText("Private");
 });
 
 test.describe("a typed request nobody answers", () => {
@@ -65,18 +72,20 @@ test.describe("a typed request nobody answers", () => {
 
   test.fail("fails the test, although the app catches the error", async ({
     authenticatedPage,
+    next,
   }) => {
-    await openGamesSettingsWithoutPreferences(authenticatedPage);
+    answerPrivacyLists(next);
+    await openPrivacySettingsWithoutPreferences(authenticatedPage);
   });
 });
 
 test.describe("an answer nobody asks for", () => {
-  test.use({ failsWith: "Unused answer for FollowRequests" });
+  test.use({ failsWith: "Unused answer for UpdateUserPreferences" });
 
   test.fail("fails the test", async ({ authenticatedPage, next }) => {
-    answerPreferences(next);
-    next.onFetch(answerFollowRequests());
-    await openGamesSettings(authenticatedPage);
+    answerPrivacyPage(next);
+    next.onFetch(answerSaving());
+    await openPrivacySettings(authenticatedPage);
   });
 });
 
@@ -87,11 +96,12 @@ test.describe("an answer that throws", () => {
     authenticatedPage,
     next,
   }) => {
+    answerPrivacyLists(next);
     next.onFetch(
       answer(UserPreferencesDocument, () => {
         throw new Error("broken mock");
       }),
     );
-    await openGamesSettingsWithoutPreferences(authenticatedPage);
+    await openPrivacySettingsWithoutPreferences(authenticatedPage);
   });
 });

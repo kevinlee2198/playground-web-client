@@ -3,7 +3,6 @@
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { CreateGameInput, GameFilterInput } from "@/graphql/inputs.generated";
-import { normalizeGameMediaEdges } from "@/lib/game-media";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import { authRequest } from "@/lib/graphql/request";
 import {
@@ -12,7 +11,7 @@ import {
   unexpectedFailure,
 } from "@/lib/graphql/result";
 import type { GameSortParams } from "@/lib/types/game";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { revalidatePath } from "next/cache";
 import {
   AddGameEditorDocument,
@@ -276,13 +275,12 @@ export async function loadGameMedia(
   gameId: string,
   first: number,
   after?: string,
-): Promise<{ edges: Edge<GameMediaNode>[]; pageInfo: ForwardPageInfo } | null> {
+): Promise<{ edges: Edge<GameMediaFragment>[]; pageInfo: ForwardPageInfo } | null> {
   try {
     const { data } = await authRequest(MoreGameMediaDocument, { gameId, first, after });
     if (!data?.game) return null;
 
-    const { edges, pageInfo } = data.game.media;
-    return { edges: normalizeGameMediaEdges(edges), pageInfo };
+    return data.game.media;
   } catch (error) {
     console.error("Failed to load game media:", error);
     return null;

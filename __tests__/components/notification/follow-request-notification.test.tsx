@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const {
@@ -92,6 +92,10 @@ function renderReceived(
   );
 }
 
+beforeEach(() => {
+  mockOnMarkAsRead.mockClear();
+});
+
 describe("FollowRequestReceivedNotification", () => {
   it("renders title and requester display name", () => {
     renderReceived();
@@ -155,6 +159,33 @@ describe("FollowRequestReceivedNotification", () => {
     expect(screen.queryByRole("button", { name: /Decline Alice/i })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["Approve", "Approved", mockApproveFollowRequest],
+    ["Decline", "Declined", mockDeclineFollowRequest],
+  ])("%s marks the notification read once the server has answered", async (action, done, request) => {
+    const answer = Promise.withResolvers<{ success: boolean }>();
+    request.mockReturnValue(answer.promise);
+    renderReceived();
+
+    fireEvent.click(screen.getByRole("button", { name: `${action} Alice` }));
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(mockOnMarkAsRead).not.toHaveBeenCalled();
+    answer.resolve({ success: true });
+
+    expect(await screen.findByText(done)).toBeInTheDocument();
+    expect(mockOnMarkAsRead).toHaveBeenCalledExactlyOnceWith("notif-1");
+  });
+
+  it("does not mark a notification that is already read again", async () => {
+    mockApproveFollowRequest.mockResolvedValue({ success: true });
+    renderReceived({ isRead: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve Alice" }));
+
+    expect(await screen.findByText("Approved")).toBeInTheDocument();
+    expect(mockOnMarkAsRead).not.toHaveBeenCalled();
+  });
+
   it("shows error toast when approve fails", async () => {
     mockApproveFollowRequest.mockResolvedValue({ success: false });
     renderReceived();
@@ -164,6 +195,7 @@ describe("FollowRequestReceivedNotification", () => {
     await waitFor(() => {
       expect(mockToast.add).toHaveBeenCalledWith({ title: "Failed to approve request", type: "error" });
     });
+    expect(mockOnMarkAsRead).not.toHaveBeenCalled();
   });
 
   it("shows error toast when decline fails", async () => {
@@ -175,6 +207,7 @@ describe("FollowRequestReceivedNotification", () => {
     await waitFor(() => {
       expect(mockToast.add).toHaveBeenCalledWith({ title: "Failed to decline request", type: "error" });
     });
+    expect(mockOnMarkAsRead).not.toHaveBeenCalled();
   });
 
   it("shows 'Request no longer available' when followRequest is null", () => {
@@ -289,5 +322,18 @@ describe("FollowRequestApprovedNotification", () => {
     );
 
     expect(screen.getByRole("link")).toHaveAttribute("href", "/user/bob");
+  });
+
+  it("is marked as read when it is opened", () => {
+    renderWithMessages(
+      <NotificationItem
+        notification={makeApprovedNotification()}
+        onMarkAsRead={mockOnMarkAsRead}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("link"));
+
+    expect(mockOnMarkAsRead).toHaveBeenCalledExactlyOnceWith("notif-2");
   });
 });

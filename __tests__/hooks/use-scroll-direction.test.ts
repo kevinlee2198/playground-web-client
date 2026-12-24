@@ -31,11 +31,9 @@ describe("useScrollDirection", () => {
     }
   }
 
-  it("returns idle direction and isAtTop=true initially", () => {
+  it("returns idle direction initially", () => {
     const { result } = renderHook(() => useScrollDirection());
-    expect(result.current.direction).toBe("idle");
-    expect(result.current.isAtTop).toBe(true);
-    expect(result.current.scrollTop).toBe(0);
+    expect(result.current).toBe("idle");
   });
 
   it("detects scroll-down direction after passing threshold", () => {
@@ -43,8 +41,7 @@ describe("useScrollDirection", () => {
 
     act(() => simulateScroll(15));
 
-    expect(result.current.direction).toBe("down");
-    expect(result.current.isAtTop).toBe(false);
+    expect(result.current).toBe("down");
   });
 
   it("does not change direction within threshold", () => {
@@ -52,7 +49,7 @@ describe("useScrollDirection", () => {
 
     act(() => simulateScroll(5));
 
-    expect(result.current.direction).toBe("idle");
+    expect(result.current).toBe("idle");
   });
 
   it("detects scroll-up direction", () => {
@@ -61,16 +58,16 @@ describe("useScrollDirection", () => {
     act(() => simulateScroll(100));
     act(() => simulateScroll(80));
 
-    expect(result.current.direction).toBe("up");
+    expect(result.current).toBe("up");
   });
 
-  it("reports isAtTop when scrolled back to 0", () => {
+  it("does not report down when a pull past the top springs back", () => {
     const { result } = renderHook(() => useScrollDirection({ threshold: 10 }));
 
-    act(() => simulateScroll(50));
+    act(() => simulateScroll(-60));
     act(() => simulateScroll(0));
 
-    expect(result.current.isAtTop).toBe(true);
+    expect(result.current).toBe("idle");
   });
 
   it("cleans up event listener on unmount", () => {

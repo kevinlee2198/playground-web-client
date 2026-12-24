@@ -116,7 +116,6 @@ export async function loadChatRoom(
           sendMessage: true,
           addMember: true,
           removeMember: true,
-          rename: true,
           leave: true,
           updateMemberRole: true,
         },
@@ -219,28 +218,6 @@ export async function loadMutualFollows(first: number, after?: string) {
     return response.data?.mutualFollows || null;
   } catch (error) {
     console.error("Failed to load mutual follows:", error);
-    return null;
-  }
-}
-
-export async function findDirectMessageRoom(
-  userId: string,
-): Promise<ChatRoomListNode | null> {
-  try {
-    const response = await authQuery({
-      directMessageChatRoom: {
-        __args: { userId },
-        ...chatRoomListNodeSelection,
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    return response.data?.directMessageChatRoom || null;
-  } catch (error) {
-    console.error("Failed to find direct message room:", error);
     return null;
   }
 }

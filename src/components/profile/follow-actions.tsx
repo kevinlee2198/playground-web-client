@@ -44,7 +44,6 @@ interface FollowActionsProps {
   viewerFollowsUser: boolean;
   userFollowsViewer: boolean;
   initialViewerSentFollowRequest?: { id: string } | null;
-  showMessageButton?: boolean;
   onFollowChange?: (change: FollowStateChange) => void;
 }
 
@@ -54,7 +53,6 @@ export function FollowActions({
   viewerFollowsUser: initialViewerFollowsUser,
   userFollowsViewer,
   initialViewerSentFollowRequest,
-  showMessageButton = false,
   onFollowChange,
 }: FollowActionsProps) {
   const tProfile = useTranslations("profile");
@@ -85,8 +83,6 @@ export function FollowActions({
         toast.add({ title: tBlock("success"), type: "success" });
         setBlockDialogOpen(false);
         router.refresh();
-      } else if (result.errorType === "UserBlockedYouError") {
-        toast.add({ title: tBlock("alreadyBlockedYou"), type: "error" });
       } else if (result.errorType === "SelfActionError") {
         toast.add({ title: tBlock("cannotBlockSelf"), type: "error" });
       } else {
@@ -120,8 +116,6 @@ export function FollowActions({
   const isMutualFollow = localViewerFollowsUser && userFollowsViewer;
 
   function renderMessageButton() {
-    if (!showMessageButton) return null;
-
     if (isMutualFollow) {
       return <MessageButton userId={userId} />;
     }

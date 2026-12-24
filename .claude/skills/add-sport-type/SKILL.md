@@ -30,13 +30,12 @@ Gather these details from the user (or research via web search if ambiguous):
 1. **Sport name** — e.g., "Volleyball"
 2. **Formats** — e.g., "Indoor 6v6" and "Beach 2v2"
 3. **Participation model** — team-based or individual (per format)
-4. **Team size limits** — max roster size per format (if team-based)
-5. **Max participants** — how many teams/individuals compete in a game (usually 2)
-6. **Scoring model** — how scores are tracked per participant. Look at the GraphQL schema (`schema.graphqls`) to understand existing patterns. Read the existing `ParticipantMetadata` types to see what patterns are already in use (simple score, set-based, game-based, etc.)
-7. **Game configuration fields** — sport-specific settings on the game itself (periods, best-of-N, etc.)
-8. **SVG icon** — add a Lucide-style 24x24 SVG icon to `public/sports/{sport}.svg` and inline its paths in `src/components/game/sport-icon.tsx`
-9. **Color theme** — pick oklch values for the sport accent color. Follow the existing pattern in `src/app/globals.css`: a light tint for backgrounds and a deeper foreground variant. Choose a hue angle that feels natural for the sport and distinct from existing sports. Check the existing `--sport-*` variables to see which hue angles are taken.
-10. **Per-player stats** — what stats should be tracked per player? This may not exist yet in the schema — check and ask.
+4. **Max participants** — how many teams/individuals compete in a game (usually 2)
+5. **Scoring model** — how scores are tracked per participant. Look at the GraphQL schema (`schema.graphqls`) to understand existing patterns. Read the existing `ParticipantMetadata` types to see what patterns are already in use (simple score, set-based, game-based, etc.)
+6. **Game configuration fields** — sport-specific settings on the game itself (periods, best-of-N, etc.)
+7. **SVG icon** — draw a Lucide-style 24x24 icon and add its paths to `src/components/game/sport-icon.tsx`
+8. **Color theme** — pick oklch values for the sport accent color. Follow the existing pattern in `src/app/globals.css`: a light tint for backgrounds and a deeper foreground variant. Choose a hue angle that feels natural for the sport and distinct from existing sports. Check the existing `--sport-*` variables to see which hue angles are taken.
+9. **Per-player stats** — what stats should be tracked per player? This may not exist yet in the schema — check and ask.
     - **Single-category**: one flat set of stats per player (like basketball, pickleball)
     - **Multi-category**: multiple independent stat groups per player (like football's offensive/defensive/special teams), each with its own row fragment, query, and stats definition
 
@@ -70,8 +69,8 @@ Everything downstream depends on this foundation: enums, config records, input t
 `SportType` and the format enums are generated into `src/graphql/enums.generated.ts` by `npm run generate`; never write them by hand.
 
 - [ ] Spread the generated `{Sport}Format` into `SportFormat`
-- [ ] Add entries to `SportFormatConfig` with `participation`, `maxTeamSize` (if team), and `maxParticipants`
-- [ ] Add entry to `SportTypeConfig` with `formats`, `icon`, `bgClass`, `fgClass` and `washClass`. A sport without formats has `formats: []` and sets `participation`, `maxTeamSize` and `maxParticipants` here (see `BASEBALL`)
+- [ ] Add entries to `SportFormatConfig` with `participation` and `maxParticipants`
+- [ ] Add entry to `SportTypeConfig` with `formats`, `bgClass`, `fgClass` and `washClass`. A sport without formats has `formats: []` and sets `participation` and `maxParticipants` here (see `BASEBALL`)
 - [ ] Update `getFormatFromMetadata()` — add `{Sport}GameMetadata` to the parameter's union, and a case to the switch that reads the aliased format field (`{sport}Format`). A sport without formats needs only the union member
 - [ ] In `src/lib/stats/categories.ts`, add `{SPORT}: []` to `SPORT_CATEGORIES`. The game page then shows no stats; Commit 5 fills it in
 
@@ -122,11 +121,7 @@ A missing sport or format name does not compile. A key that no code uses fails `
 
 **Nothing checks** that these match the class names in `SportTypeConfig`.
 
-### 7. Sport Icon — `public/sports/`
-
-- [ ] Add `{sport}.svg` icon file. Check if one already exists.
-
-### 8. Inline Icon — `src/components/game/sport-icon.tsx`
+### 7. Sport Icon — `src/components/game/sport-icon.tsx`
 
 - [ ] Add the SVG paths to the `sportPaths` lookup. It does not compile without an entry for every sport
 
@@ -136,16 +131,16 @@ A missing sport or format name does not compile. A key that no code uses fails `
 
 ## Commit 3: Scoring — score display, score form, score block
 
-### 9. Score Display — `src/components/game/score/game-score.tsx`
+### 8. Score Display — `src/components/game/score/game-score.tsx`
 
 - [ ] Add a case to the `switch (sportType)` statement. The compiler requires a case for every sport. Reuse `SimpleScore` for simple numeric scores, or create a new component for unique scoring structures.
 - [ ] If you reuse `SimpleScore`, add `{Sport}ParticipantMetadata` to `getSimpleScore()` in `src/components/game/score/simple-score.tsx`. **Nothing checks this**: without it the score is missing
 
-### 10. Score Form — `src/components/game/scoreboard/`
+### 9. Score Form — `src/components/game/scoreboard/`
 
 - [ ] Create `{sport}-score-form.tsx` following the pattern of existing score forms in that directory.
 
-### 11. Score Block — `src/components/game/game-score-block.tsx`
+### 10. Score Block — `src/components/game/game-score-block.tsx`
 
 - [ ] Add a case to `renderScoreForm()` switch and import the new form. The compiler requires a case for every sport
 - [ ] If the score is a list of sets or games, add a case to `savedSetCount()` and pass the form `bestOf` through `editableBestOf()`. **Nothing checks** `savedSetCount()`
@@ -156,7 +151,7 @@ A missing sport or format name does not compile. A key that no code uses fails `
 
 ## Commit 4: Game forms — create and update flows
 
-### 12. Game Forms
+### 11. Game Forms
 
 **Create form — `src/components/game/create-game-form.tsx`:**
 - [ ] Add a branch in `onSubmit` for the new sport type, before the final `else`, which builds a tennis game
@@ -198,16 +193,16 @@ The instructions below use `{Category}` for the schema type's name without `Stat
 
 Stats are read-only in the client for now. Entry arrives with the stats grid's editing piece, which will use the definition's `inputs` and `rules`; there are no forms or save actions to write.
 
-### 13a. Row Fragments — `src/lib/stats/{sport}.graphql`
+### 12a. Row Fragments — `src/lib/stats/{sport}.graphql`
 
 - [ ] One fragment per category, `{Category}StatsRow on {Category}Stats`, with `id`, `version`, `user { ...GameUser }` and every stat field. **Nothing checks** the fragment against the schema for a stat you left out
 - [ ] Run `npm run generate`. The generated `{Category}StatsRowFragment` is the row type; write no stat types by hand
 
-### 13b. Queries — `src/lib/stats/game-stats.graphql`
+### 12b. Queries — `src/lib/stats/game-stats.graphql`
 
 - [ ] One query per category, `Game{Category}Stats`, shaped like the others: `$gameId`, `$first`, `$after`, the field aliased as `stats`, and `pageInfo`
 
-### 13c. Translation Keys — `messages/en.json`
+### 12c. Translation Keys — `messages/en.json`
 
 A single-category sport uses the namespace `{sport}`; a multi-category one uses `{sport}.{name}` per category (e.g., `football.offensive`).
 
@@ -219,7 +214,7 @@ A column without an abbreviation or a full name does not compile.
 
 **Disambiguation:** If stats repeat across a category (e.g., "yards" and "touchdowns" in passing, rushing, and receiving), use distinct abbreviations — `"PASS YDS"`, `"RUSH YDS"`, `"REC YDS"` instead of `"YDS"` repeated. Otherwise column headers become indistinguishable.
 
-### 13d. Stats Definition — `src/lib/stats/{sport}.ts`
+### 12d. Stats Definition — `src/lib/stats/{sport}.ts`
 
 There are no per-sport table components. Every sport renders through `StatsGrid` (`src/components/game/stats-grid/stats-grid.tsx`). Each stat category gets one definition, typed as `StatsDefinition<{Category}StatsRowFragment>` from `src/lib/stats/definition.ts` (see `src/lib/stats/volleyball.ts`):
 
@@ -238,8 +233,8 @@ export const {category}StatsDefinition: StatsDefinition<{Category}StatsRowFragme
 ```
 
 - [ ] Add the namespace to `StatsNamespace` in `src/lib/stats/definition.ts`
-- [ ] `category` — the category's key in `STAT_CATEGORIES` (step 13e)
-- [ ] `namespace` — the namespace from step 13c, without `stats.`
+- [ ] `category` — the category's key in `STAT_CATEGORIES` (step 12e)
+- [ ] `namespace` — the namespace from step 12c, without `stats.`
 - [ ] `columns` in display order. Every stat field of the fragment appears in exactly one column that is not `computed`:
   - `{ kind: "field", key }` for a stat the server returns. `highlight: true` marks a headline stat: it gets a sort button and best-value highlighting. Optional `format` (`{ style: "percent" }` or `{ style: "decimal", digits }`)
   - `{ kind: "flag", key }` for a boolean stat
@@ -256,7 +251,7 @@ Keys and column options are checked against the row type: a key that is not a nu
 
 Definitions hold only data and pure functions — no components or server actions — so other views can reuse them.
 
-### 13e. Registry — `src/lib/stats/categories.ts` and `src/lib/stats/queries.ts`
+### 12e. Registry — `src/lib/stats/categories.ts` and `src/lib/stats/queries.ts`
 
 In `categories.ts`:
 - [ ] Add the row fragment to `StatsRowFragments`
@@ -268,7 +263,7 @@ In `queries.ts`:
 
 Once a category is in `StatsRowFragments`, `STAT_CATEGORIES` and `STATS_QUERIES` do not compile without it. A category missing from `SPORT_CATEGORIES` fails the definitions test. `game-stats.tsx`, `load-game-stats.ts` and the game page read the registry and need no change.
 
-### 13f. Stats Tests
+### 12f. Stats Tests
 
 `__tests__/lib/stats/definitions.test.ts` and `selections.test.ts` pick up every registered category. In `definitions.test.ts`:
 - [ ] List the fields the server computes in `SERVER_COMPUTED`
@@ -286,10 +281,9 @@ Written by hand for each category; **nothing checks** that they exist:
 
 ## Commit 6: Tests and verification
 
-### 14. Tests
+### 13. Tests
 
 - [ ] `__tests__/components/game/sport-badge.test.tsx` — add the sport's name to the mocked messages and to `expected`
-- [ ] `__tests__/[locale]/settings/games-settings-form.test.tsx` — add it to the list of sports, in the schema's order
 - [ ] `__tests__/lib/constants.test.ts` — add new formats to the `SportFormat` list
 - [ ] `__tests__/components/game/game-score-block.test.tsx` — mock the new score form and test that the block opens it
 - [ ] Add tests for the new score form, and for the score display if you wrote one (in `__tests__/components/game/score/`)
@@ -297,7 +291,7 @@ Written by hand for each category; **nothing checks** that they exist:
 - [ ] Browser tests build a game of the sport with `mockGame({ sportType, metadata })` from `tests/fixtures/mock-data/games.ts`
 - [ ] Add the sport to the tables in `docs/ux-walkthrough.md` and, if it has stats, `docs/authorization.md`
 
-### 15. Verify
+### 14. Verify
 
 - [ ] `npm run typecheck` — catches every place that must handle all sports and doesn't
 - [ ] `npm run build` — production build

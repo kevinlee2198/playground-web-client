@@ -18,7 +18,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toFieldErrors } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { getMediaSiteName } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { Link as LinkIcon } from "lucide-react";
@@ -32,7 +32,7 @@ interface AddLinkDialogProps {
   gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onMediaAdded: (media: GameMediaNode) => void;
+  onMediaAdded: (media: GameMediaFragment) => void;
 }
 
 export function AddLinkDialog({

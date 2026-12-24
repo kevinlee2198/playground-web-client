@@ -80,7 +80,6 @@ export interface ChatRoomMemberNode {
 interface ChatRoomListBase {
   id: string;
   createdDate: string;
-  lastModifiedDate: string | null;
   members: {
     edges: { node: { user: ChatUser } }[];
   };
@@ -106,7 +105,6 @@ export interface ChatRoomViewerCan {
   sendMessage: boolean;
   addMember: boolean;
   removeMember: boolean;
-  rename: boolean;
   leave: boolean;
   updateMemberRole: boolean;
 }
@@ -114,7 +112,6 @@ export interface ChatRoomViewerCan {
 interface ChatRoomDetailBase {
   id: string;
   createdDate: string;
-  lastModifiedDate: string | null;
   viewerCan: ChatRoomViewerCan;
   members: {
     edges: { cursor: string; node: ChatRoomMemberNode }[];

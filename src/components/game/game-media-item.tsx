@@ -4,7 +4,10 @@ import { Button } from "@/components/ui/button";
 import { getMediaSiteName } from "@/lib/constants";
 import { isEmbeddable } from "@/lib/embed-config";
 import type { GameVisibility } from "@/graphql/enums.generated";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type {
+  GameMedia_VideoMedia_Fragment,
+  GameMediaFragment,
+} from "@/graphql/game-media.generated";
 import { Film, Link as LinkIcon, Play, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -15,7 +18,7 @@ const cardClass =
   "group relative aspect-square overflow-hidden rounded-xl border touch-manipulation motion-safe:hover:shadow-card-hover transition-shadow";
 
 interface GameMediaItemProps {
-  media: GameMediaNode;
+  media: GameMediaFragment;
   canDelete: boolean;
   gameVisibility: GameVisibility;
   onDelete: (mediaId: string) => void;
@@ -54,7 +57,7 @@ function VideoMediaItem({
   gameVisibility,
   onDelete,
 }: GameMediaItemProps & {
-  media: Extract<GameMediaNode, { __typename: "VideoMedia" | "LivestreamMedia" }>;
+  media: GameMedia_VideoMedia_Fragment;
 }) {
   const t = useTranslations("media");
   const labels = useVideoLabels(media.title, media.source);
@@ -93,7 +96,6 @@ function VideoMediaItem({
           thumbnailUrl={media.thumbnailUrl}
           title={media.title}
           source={media.source}
-          autoLoad={false}
           gameVisibility={gameVisibility}
         />
       );
@@ -134,7 +136,7 @@ function LinkCardFallback({
   canDelete,
   onDelete,
 }: {
-  media: GameMediaNode;
+  media: GameMediaFragment;
   canDelete: boolean;
   onDelete: (id: string) => void;
 }) {
@@ -191,15 +193,8 @@ export function GameMediaItem({
 }: GameMediaItemProps) {
   const t = useTranslations("media");
 
-  if (
-    media.__typename === "VideoMedia" ||
-    media.__typename === "LivestreamMedia"
-  ) {
-    if (
-      media.__typename === "VideoMedia" &&
-      media.embedUrl &&
-      !isEmbeddable(media.embedUrl)
-    ) {
+  if (media.__typename === "VideoMedia") {
+    if (media.embedUrl && !isEmbeddable(media.embedUrl)) {
       return (
         <LinkCardFallback
           media={media}

@@ -21,7 +21,7 @@ import {
   answerVisitedMissingGamePage,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
-import { mockLivestreamMedia } from "../fixtures/mock-data/game-media";
+import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   mockGameViewerCan,
@@ -198,11 +198,8 @@ test.describe("Game Detail Page", () => {
       sportType: "BASEBALL",
       gameStatus: "COMPLETE",
       participants: buildConnection([mockTeam({ id: "p1", name: "Team A", roster: [alice] })]),
-      media: buildConnection([mockLivestreamMedia({ title: "Live Game Stream" })]),
+      media: buildConnection([mockVideoMedia()]),
     });
-    await authenticatedPage.route("https://www.youtube-nocookie.com/**", (route) =>
-      route.fulfill({ status: 200, contentType: "text/html", body: "" }),
-    );
     await authenticatedPage.goto("/en/game/game-1");
     await expect(authenticatedPage.getByRole("heading", { name: "Fielding" })).toBeVisible();
 
@@ -219,7 +216,6 @@ test.describe("Game Detail Page", () => {
       expect.arrayContaining([
         { level: 2, text: "Participants" },
         { level: 2, text: "Photos & Videos" },
-        { level: 3, text: "Live Game Stream" },
         { level: 2, text: "Stats" },
         { level: 3, text: "Batting" },
       ]),

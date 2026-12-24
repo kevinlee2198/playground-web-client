@@ -15,7 +15,6 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
     id: "1",
     description: null,
     startDate: "2026-03-10T19:00:00Z",
-    endDate: "2026-03-10T21:00:00Z",
     sportType: SportType.BASKETBALL,
     metadata: {
       __typename: "BasketballGameMetadata",

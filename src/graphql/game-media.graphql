@@ -7,24 +7,8 @@ fragment GameMedia on GameMedia {
   title
   addedBy {
     id
-    displayName
-    username
   }
-  createdAt
-  updatedAt
   ... on VideoMedia {
-    description
-    embedWidth
-    embedHeight
-    videoEmbedUrl: embedUrl
-  }
-  ... on LivestreamMedia {
-    description
-    embedWidth
-    embedHeight
-    livestreamEmbedUrl: embedUrl
-  }
-  ... on LinkMedia {
-    description
+    embedUrl
   }
 }

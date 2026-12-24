@@ -80,12 +80,10 @@ describe("ConversationView refused media", () => {
       __typename: "DirectMessageChatRoom",
       id: "1",
       createdDate: "2026-01-01T00:00:00Z",
-      lastModifiedDate: null,
       viewerCan: {
         sendMessage: true,
         addMember: false,
         removeMember: false,
-        rename: false,
         leave: false,
         updateMemberRole: false,
       },

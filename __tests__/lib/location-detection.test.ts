@@ -6,7 +6,6 @@ import {
   formatDistance,
   milesToMeters,
   metersToMiles,
-  metersToKm,
   DISTANCE_PRESETS_MILES,
   DEFAULT_DISTANCE_MILES,
 } from "@/lib/location-detection";
@@ -94,24 +93,12 @@ describe("metersToMiles", () => {
   });
 });
 
-describe("metersToKm", () => {
-  it("converts 1000 meters to 1 km", () => {
-    expect(metersToKm(1000)).toBe(1);
-  });
-});
-
 describe("formatDistance", () => {
-  it("formats meters as miles for IMPERIAL", () => {
-    expect(formatDistance(8046.7, "IMPERIAL")).toBe("5.0 mi");
+  it("formats meters as miles", () => {
+    expect(formatDistance(8046.7)).toBe("5.0 mi");
   });
-  it("formats meters as km for METRIC", () => {
-    expect(formatDistance(3700, "METRIC")).toBe("3.7 km");
-  });
-  it("shows < 0.1 mi for very short distances in IMPERIAL", () => {
-    expect(formatDistance(100, "IMPERIAL")).toBe("< 0.1 mi");
-  });
-  it("shows < 0.1 km for very short distances in METRIC", () => {
-    expect(formatDistance(50, "METRIC")).toBe("< 0.1 km");
+  it("shows < 0.1 mi for very short distances", () => {
+    expect(formatDistance(100)).toBe("< 0.1 mi");
   });
 });
 

@@ -1,22 +1,11 @@
 "use client";
 
-import type { ScrollDirectionState } from "@/hooks/use-scroll-direction";
+import type { ScrollDirection } from "@/hooks/use-scroll-direction";
 import { useScrollDirection } from "@/hooks/use-scroll-direction";
 import type { ReactNode } from "react";
-import { createContext, useCallback, useContext, useState } from "react";
+import { createContext, useContext } from "react";
 
-interface ScrollDirectionContextValue extends ScrollDirectionState {
-  isPullGestureActive: boolean;
-  setPullGestureActive: (active: boolean) => void;
-}
-
-const ScrollDirectionContext = createContext<ScrollDirectionContextValue>({
-  direction: "idle",
-  scrollTop: 0,
-  isAtTop: true,
-  isPullGestureActive: false,
-  setPullGestureActive: () => {},
-});
+const ScrollDirectionContext = createContext<ScrollDirection>("idle");
 
 interface ScrollDirectionProviderProps {
   children: ReactNode;
@@ -25,21 +14,14 @@ interface ScrollDirectionProviderProps {
 export function ScrollDirectionProvider({
   children,
 }: ScrollDirectionProviderProps): ReactNode {
-  const scrollState = useScrollDirection({ threshold: 10 });
-  const [isPullGestureActive, setIsPullGestureActive] = useState(false);
-  const setPullGestureActive = useCallback(
-    (active: boolean) => setIsPullGestureActive(active),
-    [],
-  );
+  const direction = useScrollDirection({ threshold: 10 });
   return (
-    <ScrollDirectionContext
-      value={{ ...scrollState, isPullGestureActive, setPullGestureActive }}
-    >
+    <ScrollDirectionContext value={direction}>
       {children}
     </ScrollDirectionContext>
   );
 }
 
-export function useScrollDirectionContext(): ScrollDirectionContextValue {
+export function useScrollDirectionContext(): ScrollDirection {
   return useContext(ScrollDirectionContext);
 }

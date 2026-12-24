@@ -5,7 +5,6 @@ import {
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { getFormats, SportFormat } from "@/lib/constants";
-import type { LocationValue } from "@/lib/types/location";
 import { z } from "zod";
 
 const locationSchema = z
@@ -75,24 +74,6 @@ export const createGameFormSchema = z
     },
   );
 
-export interface CreateGameFormValues {
-  sportType: SportType;
-  format?: SportFormat;
-  startDate: Date;
-  periods?: number;
-  bestOf?: number;
-  tiebreakFinalSet?: boolean;
-  pointsPerGame?: number;
-  winByTwo?: boolean;
-  scoringType?: PickleballScoringType;
-  innings?: number;
-  pointsPerSet?: number;
-  pointsPerFinalSet?: number;
-  location?: LocationValue;
-  visibility: GameVisibility;
-  statEntryMode: StatEntryMode;
-}
-
 export const updateGameFormSchema = z.object({
   startDate: z.date({ message: "Required" }),
   periods: z.number().int().positive("Must be positive").optional(),
@@ -108,19 +89,3 @@ export const updateGameFormSchema = z.object({
   pointsPerFinalSet: z.number().int().positive("Must be positive").optional(),
   location: locationSchema.nullable(),
 });
-
-export interface UpdateGameFormValues {
-  startDate: Date;
-  periods?: number;
-  bestOf?: number;
-  tiebreakFinalSet?: boolean;
-  pointsPerGame?: number;
-  winByTwo?: boolean;
-  scoringType?: PickleballScoringType;
-  innings?: number;
-  pointsPerSet?: number;
-  pointsPerFinalSet?: number;
-  location?: LocationValue | null;
-  visibility?: GameVisibility;
-  statEntryMode?: StatEntryMode;
-}

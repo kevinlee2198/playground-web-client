@@ -1,54 +1,6 @@
 import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
-import type {
-  MediaSource,
-  UrlResolutionErrorCode,
-} from "@/graphql/enums.generated";
-
-interface GameMediaBase {
-  id: string;
-  source: MediaSource;
-  url: string;
-  thumbnailUrl: string | null;
-  title: string | null;
-  addedBy: {
-    id: string;
-    displayName: string;
-    username: string;
-  };
-  createdAt: string;
-  updatedAt: string | null;
-}
-
-export interface ImageMediaNode extends GameMediaBase {
-  __typename: "ImageMedia";
-}
-
-export interface VideoMediaNode extends GameMediaBase {
-  __typename: "VideoMedia";
-  description: string | null;
-  embedUrl: string | null;
-  embedWidth: number | null;
-  embedHeight: number | null;
-}
-
-export interface LivestreamMediaNode extends GameMediaBase {
-  __typename: "LivestreamMedia";
-  description: string | null;
-  embedUrl: string;
-  embedWidth: number | null;
-  embedHeight: number | null;
-}
-
-export interface LinkMediaNode extends GameMediaBase {
-  __typename: "LinkMedia";
-  description: string | null;
-}
-
-export type GameMediaNode =
-  | ImageMediaNode
-  | VideoMediaNode
-  | LivestreamMediaNode
-  | LinkMediaNode;
+import type { UrlResolutionErrorCode } from "@/graphql/enums.generated";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 
 export interface ResolveUrlActionResult {
   success: boolean;
@@ -62,7 +14,7 @@ export interface ResolveUrlActionResult {
 
 export interface AddGameMediaLinkActionResult {
   success: boolean;
-  gameMedia?: GameMediaNode;
+  gameMedia?: GameMediaFragment;
   errorType?: string;
   errorCode?: UrlResolutionErrorCode;
   message?: string;

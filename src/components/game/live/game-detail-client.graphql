@@ -3,8 +3,6 @@ fragment GameDetail on Game {
   description
   startDate
   startDay
-  endDate
-  origin
   recording {
     recordedAt
     recordedBy {

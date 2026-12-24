@@ -13,7 +13,6 @@ interface EmbedPlayerProps {
   thumbnailUrl: string | null;
   title: string | null;
   source: MediaSource;
-  autoLoad: boolean;
   gameVisibility: GameVisibility;
 }
 
@@ -22,11 +21,10 @@ export function EmbedPlayer({
   thumbnailUrl,
   title,
   source,
-  autoLoad,
   gameVisibility,
 }: EmbedPlayerProps) {
   const t = useTranslations("media");
-  const [isPlaying, setIsPlaying] = useState(autoLoad);
+  const [isPlaying, setIsPlaying] = useState(false);
   const disclosureId = useId();
 
   const siteName = getMediaSiteName(source);
@@ -46,7 +44,7 @@ export function EmbedPlayer({
           sandbox="allow-scripts allow-same-origin allow-popups"
           allow="autoplay; encrypted-media; fullscreen"
           allowFullScreen
-          loading={autoLoad ? "eager" : "lazy"}
+          loading="lazy"
           referrerPolicy="no-referrer"
         />
       </div>

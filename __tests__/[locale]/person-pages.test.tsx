@@ -38,8 +38,6 @@ import GamesPage from "@/app/[locale]/games/page";
 import HomePage from "@/app/[locale]/page";
 import SearchPage from "@/app/[locale]/search/page";
 import DisplaySettingsPage from "@/app/[locale]/settings/display/page";
-import GamesSettingsPage from "@/app/[locale]/settings/games/page";
-import NotificationsSettingsPage from "@/app/[locale]/settings/notifications/page";
 import PrivacySettingsPage from "@/app/[locale]/settings/privacy/page";
 import UserProfilePage from "@/app/[locale]/user/[username]/page";
 
@@ -49,8 +47,6 @@ const PAGES: [string, () => Promise<ReactNode>][] = [
   ["game", CreateGamePage],
   ["chat", () => ChatPage({ searchParams })],
   ["settings/display", DisplaySettingsPage],
-  ["settings/games", GamesSettingsPage],
-  ["settings/notifications", NotificationsSettingsPage],
   ["settings/privacy", PrivacySettingsPage],
 ];
 
@@ -157,16 +153,12 @@ describe("a person whose preferences do not load", () => {
     );
   });
 
-  it.each([
-    ["games", GamesSettingsPage, "Games", "Configure your game experience"],
-    ["notifications", NotificationsSettingsPage, "Notifications", "Control how you receive updates"],
-    ["privacy", PrivacySettingsPage, "Privacy", "Control who can see your information"],
-  ] as const)("stays on the %s settings and can try again", async (name, page, title, description) => {
-    await open(page);
+  it("stays on the privacy settings and can try again", async () => {
+    await open(PrivacySettingsPage);
 
-    const heading = screen.getByRole("heading", { level: 2, name: title });
-    expect(heading).toHaveAttribute("id", `${name}-settings-heading`);
-    expect(screen.getByText(description)).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { level: 2, name: "Privacy" });
+    expect(heading).toHaveAttribute("id", "privacy-settings-heading");
+    expect(screen.getByText("Control who can see your information")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
     expect(signInState()).not.toBeInTheDocument();
     expect(redirect).not.toHaveBeenCalled();

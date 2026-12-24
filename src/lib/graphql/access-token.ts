@@ -128,13 +128,9 @@ async function readStoredToken(headers: Headers): Promise<StoredToken> {
   }
 }
 
-async function renewAtKeycloak(
-  headers: Headers,
-  viewer: Viewer,
-  refusedToken?: string,
-): Promise<TokenResult> {
+async function renewAtKeycloak(headers: Headers, viewer: Viewer): Promise<TokenResult> {
   try {
-    const renewed = await renewKeycloakTokens(headers, refusedToken);
+    const renewed = await renewKeycloakTokens(headers);
     const expiresAt = renewed.accessTokenExpiresAt?.getTime() ?? null;
     return renewed.accessToken && !hasExpired(expiresAt)
       ? usable({ ...viewer, token: renewed.accessToken, expiresAt }, renewed)
@@ -189,17 +185,4 @@ export async function readToken(): Promise<TokenResult> {
   const stored = await readStoredToken(headers);
   if (stored.kind !== "stored") return stored;
   return isExpiring(stored.expiresAt) ? renewAtKeycloak(headers, stored) : usable(stored);
-}
-
-export async function renewToken(
-  refusedToken: string,
-): Promise<TokenResult | { kind: "cannotStore" }> {
-  const headers = await currentCookieHeaders();
-  const stored = await readStoredToken(headers);
-  if (stored.kind !== "stored") return stored;
-  const { token, expiresAt } = stored;
-  if (token !== refusedToken && !hasExpired(expiresAt)) return usable(stored);
-  return (await canStoreCookies())
-    ? renewAtKeycloak(headers, stored, refusedToken)
-    : { kind: "cannotStore" };
 }

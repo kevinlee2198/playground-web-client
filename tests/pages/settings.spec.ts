@@ -2,7 +2,7 @@ import { accountMenu, signInInTheBar } from "../fixtures/app-bar";
 import { settingsNav } from "../fixtures/settings-nav";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
+import { answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings Pages", () => {
   test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
@@ -49,20 +49,20 @@ test.describe("Settings Pages", () => {
     next,
   }) => {
     const held = Promise.withResolvers<void>();
-    answerPreferences(next);
+    answerPrivacyPage(next);
     next.onFetch(async () => {
       await held.promise;
       return undefined;
     });
     const skeleton = authenticatedPage.getByRole("status", { name: "Loading settings" });
 
-    await authenticatedPage.goto("/en/settings/games", { waitUntil: "commit" });
+    await authenticatedPage.goto("/en/settings/privacy", { waitUntil: "commit" });
     await expect(skeleton).toBeVisible();
     await expect(settingsNav(authenticatedPage)).toBeVisible();
-    await expect(authenticatedPage.getByText("Measurement units")).toHaveCount(0);
+    await expect(authenticatedPage.getByText("Profile visibility")).toHaveCount(0);
 
     held.resolve();
-    await expect(authenticatedPage.getByText("Measurement units")).toBeVisible();
+    await expect(authenticatedPage.getByText("Profile visibility")).toBeVisible();
     await expect(skeleton).toHaveCount(0);
   });
 
@@ -93,16 +93,16 @@ test.describe("Settings Pages", () => {
     authenticatedPage,
     next,
   }) => {
-    answerPreferences(next);
+    answerPrivacyPage(next);
     await authenticatedPage.goto("/en/settings/display");
     const nav = settingsNav(authenticatedPage);
     await nav.evaluate((element) => element.setAttribute("data-mark", ""));
 
-    const link = nav.getByRole("link", { name: "Games" });
+    const link = nav.getByRole("link", { name: "Privacy" });
     await link.focus();
     await link.press("Enter");
 
-    await expect(authenticatedPage.getByRole("heading", { name: "Games" })).toBeVisible();
+    await expect(authenticatedPage.getByRole("heading", { name: "Privacy" })).toBeVisible();
     await expect(nav).toHaveAttribute("data-mark");
     await expect(link).toBeFocused();
   });
@@ -113,10 +113,7 @@ test.describe("Settings Pages", () => {
     await authenticatedPage.goto("/en/settings/display");
     const nav = authenticatedPage.locator('nav[aria-label="Settings"]');
     await expect(nav).toBeVisible();
-    await expect(nav.getByText("Display")).toBeVisible();
-    await expect(nav.getByText("Games")).toBeVisible();
-    await expect(nav.getByText("Notifications")).toBeVisible();
-    await expect(nav.getByText("Privacy")).toBeVisible();
+    await expect(nav.getByRole("link")).toHaveText(["Display", "Privacy"]);
   });
 
   test("sidebar highlights active page", async ({
@@ -138,32 +135,6 @@ test.describe("Settings Pages", () => {
     ).toBeVisible();
     await expect(authenticatedPage.getByText("Theme")).toBeVisible();
     await expect(authenticatedPage.getByText("Language")).toBeVisible();
-  });
-
-  test("games page renders measurement units and preferred sports", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerPreferences(next);
-    await authenticatedPage.goto("/en/settings/games");
-    await expect(
-      authenticatedPage.getByRole("heading", { name: "Games" }),
-    ).toBeVisible();
-    await expect(authenticatedPage.getByText("Measurement units")).toBeVisible();
-    await expect(authenticatedPage.getByText("Preferred sports")).toBeVisible();
-  });
-
-  test("notifications page renders toggle and email digest", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerPreferences(next);
-    await authenticatedPage.goto("/en/settings/notifications");
-    await expect(
-      authenticatedPage.getByRole("heading", { name: "Notifications" }),
-    ).toBeVisible();
-    await expect(authenticatedPage.getByText("Enable notifications")).toBeVisible();
-    await expect(authenticatedPage.getByText("Email digest")).toBeVisible();
   });
 
   test("privacy page renders all three sections", async ({

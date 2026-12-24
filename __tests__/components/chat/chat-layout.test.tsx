@@ -197,7 +197,6 @@ function listRoom(id: string, name: string, last?: ChatMessageNode): ChatRoomLis
     id,
     name,
     createdDate: "2026-01-01T00:00:00Z",
-    lastModifiedDate: null,
     members: { edges: [{ node: { user: me } }, { node: { user: other } }] },
     chatMessages: { edges: last ? [{ node: last }] : [] },
   } as ChatRoomListNode;
@@ -209,12 +208,10 @@ function detailRoom(id: string, name: string): ChatRoomDetailNode {
     id,
     name,
     createdDate: "2026-01-01T00:00:00Z",
-    lastModifiedDate: null,
     viewerCan: {
       sendMessage: true,
       addMember: false,
       removeMember: false,
-      rename: false,
       leave: false,
       updateMemberRole: false,
     },

@@ -108,12 +108,6 @@ export function formatRelativeTime(
   }
 }
 
-export function isDirectMessageRoom(
-  room: ChatRoomListNode | ChatRoomDetailNode,
-): boolean {
-  return room.__typename === "DirectMessageChatRoom";
-}
-
 export function getChatRoomDisplayName(
   room: ChatRoomListNode | ChatRoomDetailNode,
   currentUserId: string,

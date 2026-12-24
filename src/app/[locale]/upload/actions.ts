@@ -1,7 +1,6 @@
 "use server";
 
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
-import { normalizeGameMedia } from "@/lib/game-media";
 import {
   authorizationErrorFragment,
   errorFragment,
@@ -11,7 +10,7 @@ import {
 } from "@/lib/graphql-fragments";
 import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
-import type { GameMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import type { Resource, UploadHeader } from "@/lib/types/resource";
 import { z } from "zod";
 
@@ -41,7 +40,7 @@ export type ConfirmUploadResult =
     };
 
 export type ConfirmGameMediaUploadResult =
-  | { success: true; gameMedia: GameMediaNode }
+  | { success: true; gameMedia: GameMediaFragment }
   | {
       success: false;
       errorType: string;
@@ -232,7 +231,7 @@ export async function confirmGameMediaUpload(
       return { ...result, rejectionReason: response.data.confirmGameMediaUpload.reason ?? null };
     }
 
-    return { success: true, gameMedia: normalizeGameMedia(result.data.gameMedia) };
+    return { success: true, gameMedia: result.data.gameMedia };
   } catch {
     return {
       success: false,

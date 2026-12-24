@@ -5,17 +5,16 @@ import { Button } from "@/components/ui/button";
 import { TypographyH3 } from "@/components/ui/typography";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
-import type { GameMediaNode, LivestreamMediaNode } from "@/lib/types/game-media";
+import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { Link as LinkIcon, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useId, useState } from "react";
 import { AddLinkDialog } from "./add-link-dialog";
 import { GameMediaGallery } from "./game-media-gallery";
-import { LiveStreamSection } from "./live-stream-section";
 
 interface GameMediaSectionProps {
   gameId: string;
-  initialMedia: Edge<GameMediaNode>[];
+  initialMedia: Edge<GameMediaFragment>[];
   initialPageInfo: ForwardPageInfo;
   canContribute: boolean;
   currentUserId: string | null;
@@ -36,22 +35,7 @@ export function GameMediaSection({
   const headingId = useId();
   const [addLinkOpen, setAddLinkOpen] = useState(false);
 
-  const [livestream] = useState(() =>
-    initialMedia.reduce<LivestreamMediaNode | null>(
-      (latest, edge) => {
-        if (edge.node.__typename !== "LivestreamMedia") return latest;
-        if (!latest) return edge.node;
-        return edge.node.createdAt > latest.createdAt ? edge.node : latest;
-      },
-      null,
-    ),
-  );
-
-  const [media, setMedia] = useState(() =>
-    initialMedia.filter(
-      (edge) => edge.node.__typename !== "LivestreamMedia",
-    ),
-  );
+  const [media, setMedia] = useState(initialMedia);
   const [pageInfo, setPageInfo] = useState(initialPageInfo);
 
   const [galleryFileInputClick, setGalleryFileInputClick] = useState<
@@ -62,7 +46,7 @@ export function GameMediaSection({
     setGalleryFileInputClick(() => click);
   }, []);
 
-  const handleMediaAdded = useCallback((node: GameMediaNode) => {
+  const handleMediaAdded = useCallback((node: GameMediaFragment) => {
     setMedia((prev) => [{ cursor: node.id, node }, ...prev]);
   }, []);
 
@@ -71,14 +55,14 @@ export function GameMediaSection({
   }, []);
 
   const handleMediaLoaded = useCallback(
-    (newEdges: Edge<GameMediaNode>[], newPageInfo: ForwardPageInfo) => {
+    (newEdges: Edge<GameMediaFragment>[], newPageInfo: ForwardPageInfo) => {
       setMedia((prev) => [...prev, ...newEdges]);
       setPageInfo(newPageInfo);
     },
     [],
   );
 
-  const isEmpty = media.length === 0 && !livestream && !pageInfo.hasNextPage;
+  const isEmpty = media.length === 0 && !pageInfo.hasNextPage;
 
   if (isEmpty && !canContribute) {
     return null;
@@ -92,15 +76,6 @@ export function GameMediaSection({
           <Badge variant="secondary">{media.length}</Badge>
         )}
       </div>
-
-      {livestream && (
-        <div role="status" aria-live="polite">
-          <LiveStreamSection
-            media={livestream}
-            gameVisibility={gameVisibility}
-          />
-        </div>
-      )}
 
       {canContribute && (
         <div className="flex items-center gap-2">

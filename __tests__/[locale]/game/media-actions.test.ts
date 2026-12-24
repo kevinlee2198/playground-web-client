@@ -41,14 +41,9 @@ const video = {
   url: URL,
   thumbnailUrl: null,
   title: "Final minutes",
-  description: null,
-  embedWidth: 560,
-  embedHeight: 315,
-  addedBy: { id: "10", displayName: "Bob J", username: "bob" },
-  createdAt: "2026-03-10T19:00:00.000Z",
-  updatedAt: null,
+  embedUrl: "https://example.com/embed/v1",
+  addedBy: { id: "10" },
 };
-const embedUrl = "https://example.com/embed/v1";
 
 stubBackend();
 
@@ -67,9 +62,9 @@ describe.each([
     document: AddGameMediaLinkDocument,
     answer: {
       __typename: "AddGameMediaLinkResponse",
-      gameMedia: { ...video, videoEmbedUrl: embedUrl },
+      gameMedia: video,
     },
-    result: { success: true, gameMedia: { ...video, embedUrl } },
+    result: { success: true, gameMedia: video },
     failure: "Failed to add media link",
   },
 ])("$name", ({ name, call, document, answer, result, failure }) => {

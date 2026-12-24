@@ -10,12 +10,6 @@ import {
   VolleyballFormat,
 } from "@/graphql/enums.generated";
 
-export enum FormMode {
-  VIEW = "VIEW",
-  CREATE = "CREATE",
-  EDIT = "EDIT",
-}
-
 function isValueOf<T extends string>(
   values: Record<string, T>,
   value: unknown,
@@ -47,40 +41,33 @@ export type SportFormat = (typeof SportFormat)[keyof typeof SportFormat];
 
 interface SportFormatSettings {
   participation: ParticipationType;
-  maxTeamSize?: number;
   maxParticipants: number;
 }
 
 /**
  * Configuration for each sport format including participation type and limits.
- * maxTeamSize is only defined for team sports and includes bench users.
  * maxParticipants is the max number of teams (team sports) or individual users (individual sports).
  */
 export const SportFormatConfig = {
   FIVE_ON_FIVE: {
     participation: ParticipationType.TEAM,
-    maxTeamSize: 15,
     maxParticipants: 2,
   },
   THREE_ON_THREE: {
     participation: ParticipationType.TEAM,
-    maxTeamSize: 6,
     maxParticipants: 2,
   },
   FLAG_FOOTBALL: {
     participation: ParticipationType.TEAM,
-    maxTeamSize: 15,
     maxParticipants: 2,
   },
   AMERICAN_FOOTBALL: {
     participation: ParticipationType.TEAM,
-    maxTeamSize: 53,
     maxParticipants: 2,
   },
   SINGLES: { participation: ParticipationType.INDIVIDUAL, maxParticipants: 2 },
   DOUBLES: {
     participation: ParticipationType.TEAM,
-    maxTeamSize: 2,
     maxParticipants: 2,
   },
   INDOOR: {
@@ -89,16 +76,13 @@ export const SportFormatConfig = {
   },
   BEACH: {
     participation: ParticipationType.TEAM,
-    maxTeamSize: 2,
     maxParticipants: 2,
   },
 } as const satisfies Record<SportFormat, SportFormatSettings>;
 
 interface SportTypeSettings {
   formats: readonly SportFormat[];
-  icon: string;
   participation?: ParticipationType;
-  maxTeamSize?: number;
   maxParticipants?: number;
   bgClass: string;
   fgClass: string;
@@ -108,9 +92,7 @@ interface SportTypeSettings {
 export const SportTypeConfig = {
   BASEBALL: {
     formats: [],
-    icon: "/sports/baseball.svg",
     participation: ParticipationType.TEAM,
-    maxTeamSize: 25,
     maxParticipants: 2,
     bgClass: "bg-sport-baseball",
     fgClass: "text-sport-baseball-foreground",
@@ -118,35 +100,30 @@ export const SportTypeConfig = {
   },
   BASKETBALL: {
     formats: Object.values(BasketballFormat),
-    icon: "/sports/basketball.svg",
     bgClass: "bg-sport-basketball",
     fgClass: "text-sport-basketball-foreground",
     washClass: "bg-linear-150 from-sport-basketball from-0% to-card to-58%",
   },
   FOOTBALL: {
     formats: Object.values(FootballFormat),
-    icon: "/sports/football.svg",
     bgClass: "bg-sport-football",
     fgClass: "text-sport-football-foreground",
     washClass: "bg-linear-150 from-sport-football from-0% to-card to-58%",
   },
   TENNIS: {
     formats: Object.values(TennisFormat),
-    icon: "/sports/tennis.svg",
     bgClass: "bg-sport-tennis",
     fgClass: "text-sport-tennis-foreground",
     washClass: "bg-linear-150 from-sport-tennis from-0% to-card to-58%",
   },
   PICKLEBALL: {
     formats: Object.values(PickleballFormat),
-    icon: "/sports/pickleball.svg",
     bgClass: "bg-sport-pickleball",
     fgClass: "text-sport-pickleball-foreground",
     washClass: "bg-linear-150 from-sport-pickleball from-0% to-card to-58%",
   },
   VOLLEYBALL: {
     formats: Object.values(VolleyballFormat),
-    icon: "/sports/volleyball.svg",
     bgClass: "bg-sport-volleyball",
     fgClass: "text-sport-volleyball-foreground",
     washClass: "bg-linear-150 from-sport-volleyball from-0% to-card to-58%",
@@ -161,10 +138,6 @@ export function getFormats(sport: SportType): readonly SportFormat[] {
   return SportTypeConfig[sport].formats;
 }
 
-export function getSportIconPath(sport: SportType) {
-  return SportTypeConfig[sport].icon;
-}
-
 export function getSportBgClass(sport: SportType): string {
   return knownSportSettings(sport)?.bgClass ?? "bg-card";
 }
@@ -175,19 +148,6 @@ export function getSportFgClass(sport: SportType): string {
 
 export function getSportWashClass(sport: SportType): string {
   return knownSportSettings(sport)?.washClass ?? "bg-card";
-}
-
-export function getParticipationType(sportFormat: SportFormat) {
-  return SportFormatConfig[sportFormat].participation;
-}
-
-export function getMaxTeamSize(sportFormat: SportFormat): number | undefined {
-  const config = SportFormatConfig[sportFormat];
-  return "maxTeamSize" in config ? config.maxTeamSize : undefined;
-}
-
-export function getMaxParticipants(sportFormat: SportFormat): number {
-  return SportFormatConfig[sportFormat].maxParticipants;
 }
 
 export const CHAT_MESSAGE_MAX_LENGTH = 5000;

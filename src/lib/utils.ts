@@ -5,10 +5,6 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function camelToSnake(input: string): string {
-  return input.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
-}
-
 export function getInitials(user: {
   firstName?: string | null;
   lastName?: string | null;

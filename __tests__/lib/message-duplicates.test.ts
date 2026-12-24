@@ -8,13 +8,6 @@ const STATS_PREFIX = "stats.";
 const ALLOWED: { keys: string[]; reason: string }[] = [
   {
     keys: [
-      "nav.games",
-      "settings.games.title",
-    ],
-    reason: "the games of the app; the settings about games",
-  },
-  {
-    keys: [
       "nav.messages",
       "chat.thread.ariaLabel",
     ],
@@ -47,13 +40,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
       "game.sort.field.DISTANCE",
     ],
     reason: "a filter; a backend sort field",
-  },
-  {
-    keys: [
-      "game.status.IN_PROGRESS",
-      "media.live",
-    ],
-    reason: "a game being played; a video stream on air",
   },
   {
     keys: [
@@ -111,13 +97,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
       "search.title",
     ],
     reason: "the verb on the button; the noun of the page title",
-  },
-  {
-    keys: [
-      "notifications.title",
-      "settings.notifications.title",
-    ],
-    reason: "the list of notifications; the settings about them",
   },
 ];
 

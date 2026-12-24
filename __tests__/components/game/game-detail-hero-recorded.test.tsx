@@ -54,7 +54,7 @@ vi.mock("@/components/game/sport-badge", () => ({
 }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
-import { GameOrigin, GameStatus } from "@/graphql/enums.generated";
+import { GameStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
@@ -69,7 +69,6 @@ const recording: NonNullable<GameDetailFragment["recording"]> = {
 };
 
 const loggedDateOnly: Partial<GameDetailFragment> = {
-  origin: GameOrigin.LOGGED,
   recording,
   startDay: "2026-11-22",
   startDate: "2026-11-21T11:00:00Z",

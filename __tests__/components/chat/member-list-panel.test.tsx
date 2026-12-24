@@ -32,7 +32,6 @@ const allTrue: ChatRoomViewerCan = {
   sendMessage: true,
   addMember: true,
   removeMember: true,
-  rename: true,
   leave: true,
   updateMemberRole: true,
 };
@@ -40,7 +39,6 @@ const allFalse: ChatRoomViewerCan = {
   sendMessage: false,
   addMember: false,
   removeMember: false,
-  rename: false,
   leave: false,
   updateMemberRole: false,
 };

@@ -15,7 +15,6 @@ import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
 import {
   mockImageMedia,
   mockVideoMedia,
-  mockLivestreamMedia,
   mockLinkMedia,
   mockLinkPreview,
 } from "../fixtures/mock-data/game-media";
@@ -158,31 +157,6 @@ test.describe("Game Media Gallery", () => {
     await expect(lastLoadedBefore).toBeFocused();
     await expect(lastLoadedBefore).toBeInViewport();
     await expect(heading).not.toBeInViewport();
-  });
-});
-
-test.describe("Livestream Display", () => {
-  test("renders livestream section above gallery", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerGameWithMedia(
-      next,
-      mockLivestreamMedia({ title: "Live Game Stream" }),
-      mockImageMedia({ id: "img-1" }),
-    );
-    // The livestream iframe loads on render, and goto waits for its "load";
-    // stub the embed so the test doesn't depend on reaching YouTube.
-    await authenticatedPage.route("https://www.youtube-nocookie.com/**", (route) =>
-      route.fulfill({ status: 200, contentType: "text/html", body: "" }),
-    );
-    await authenticatedPage.goto("/en/game/game-1");
-    await expect(
-      authenticatedPage.getByText("LIVE").first(),
-    ).toBeVisible();
-    await expect(
-      authenticatedPage.getByText("Live Game Stream").first(),
-    ).toBeVisible();
   });
 });
 

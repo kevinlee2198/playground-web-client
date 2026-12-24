@@ -4,50 +4,31 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type ScrollDirection = "up" | "down" | "idle";
 
-export interface ScrollDirectionState {
-  direction: ScrollDirection;
-  scrollTop: number;
-  isAtTop: boolean;
-}
-
 interface UseScrollDirectionOptions {
   threshold?: number;
 }
 
 export function useScrollDirection(
   options: UseScrollDirectionOptions = {},
-): ScrollDirectionState {
+): ScrollDirection {
   const { threshold = 10 } = options;
 
-  const [state, setState] = useState<ScrollDirectionState>({
-    direction: "idle",
-    scrollTop: 0,
-    isAtTop: true,
-  });
+  const [direction, setDirection] = useState<ScrollDirection>("idle");
 
   const lastScrollY = useRef(0);
-  const lastDirection = useRef<ScrollDirection>("idle");
   const rafId = useRef<number | null>(null);
 
   const handleScroll = useCallback(() => {
     if (rafId.current !== null) return;
 
     rafId.current = requestAnimationFrame(() => {
-      const currentY = window.scrollY;
+      const currentY = Math.max(0, window.scrollY);
       const diff = currentY - lastScrollY.current;
 
-      let newDirection: ScrollDirection = lastDirection.current;
       if (Math.abs(diff) >= threshold) {
-        newDirection = diff > 0 ? "down" : "up";
         lastScrollY.current = currentY;
-        lastDirection.current = newDirection;
+        setDirection(diff > 0 ? "down" : "up");
       }
-
-      setState({
-        direction: newDirection,
-        scrollTop: currentY,
-        isAtTop: currentY <= 0,
-      });
 
       rafId.current = null;
     });
@@ -63,5 +44,5 @@ export function useScrollDirection(
     };
   }, [handleScroll]);
 
-  return state;
+  return direction;
 }

@@ -1,9 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  formatAddress,
-  formatLocationShort,
-  locationToValue,
-} from "@/lib/location-utils";
+import { formatAddress, locationToValue } from "@/lib/location-utils";
 import type { LocationFieldsFragment } from "@/graphql/location.generated";
 
 function makeLocation(overrides: Partial<LocationFieldsFragment> = {}): LocationFieldsFragment {
@@ -54,52 +50,6 @@ describe("formatAddress", () => {
       country: "US",
     });
     expect(result).toBe("US");
-  });
-});
-
-describe("formatLocationShort", () => {
-  it("returns city and state when both present", () => {
-    const loc = makeLocation();
-    expect(formatLocationShort(loc)).toBe("Springfield, IL");
-  });
-
-  it("returns city only when state is missing", () => {
-    const loc = makeLocation({
-      address: {
-        street: "123 Main St",
-        city: "Springfield",
-        state: null,
-        postalCode: null,
-        country: "US",
-      },
-    });
-    expect(formatLocationShort(loc)).toBe("Springfield");
-  });
-
-  it("returns state and country when city is empty", () => {
-    const loc = makeLocation({
-      address: {
-        street: null,
-        city: "",
-        state: "IL",
-        postalCode: null,
-        country: "US",
-      },
-    });
-    expect(formatLocationShort(loc)).toBe("IL, US");
-  });
-
-  it("returns country only when city is empty and state is missing", () => {
-    const loc = makeLocation({
-      address: {
-        street: null,
-        city: "",
-        state: null,
-        postalCode: null,
-        country: "US",
-      },
-    });
-    expect(formatLocationShort(loc)).toBe("US");
   });
 });
 

@@ -51,13 +51,7 @@ function setup({
     error: null,
   } as unknown as ReturnType<typeof useSession>);
   mockUsePathname.mockReturnValue(pathname);
-  mockUseScrollDirection.mockReturnValue({
-    direction,
-    scrollTop: 0,
-    isAtTop: true,
-    isPullGestureActive: false,
-    setPullGestureActive: vi.fn(),
-  });
+  mockUseScrollDirection.mockReturnValue(direction);
 }
 
 describe("NewGameFab", () => {

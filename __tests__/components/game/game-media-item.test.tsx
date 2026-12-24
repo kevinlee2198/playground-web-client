@@ -4,13 +4,13 @@ import { NextIntlClientProvider } from "next-intl";
 import { GameMediaItem } from "@/components/game/game-media-item";
 import { GameVisibility, type MediaSource } from "@/graphql/enums.generated";
 import type {
-  ImageMediaNode,
-  VideoMediaNode,
-  LinkMediaNode,
-} from "@/lib/types/game-media";
+  GameMedia_ImageMedia_Fragment,
+  GameMedia_LinkMedia_Fragment,
+  GameMedia_VideoMedia_Fragment,
+} from "@/graphql/game-media.generated";
 import messages from "../../../messages/en.json";
 
-function createImageMedia(overrides: Partial<ImageMediaNode> = {}): ImageMediaNode {
+function createImageMedia(overrides: Partial<GameMedia_ImageMedia_Fragment> = {}): GameMedia_ImageMedia_Fragment {
   return {
     __typename: "ImageMedia",
     id: "img-1",
@@ -18,14 +18,12 @@ function createImageMedia(overrides: Partial<ImageMediaNode> = {}): ImageMediaNo
     url: "https://s3.example.com/photo.jpg",
     thumbnailUrl: "https://s3.example.com/thumb.jpg",
     title: "Game photo",
-    addedBy: { id: "1", displayName: "Test User", username: "testuser" },
-    createdAt: "2025-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: "1" },
     ...overrides,
   };
 }
 
-function createUploadVideoMedia(overrides: Partial<VideoMediaNode> = {}): VideoMediaNode {
+function createUploadVideoMedia(overrides: Partial<GameMedia_VideoMedia_Fragment> = {}): GameMedia_VideoMedia_Fragment {
   return {
     __typename: "VideoMedia",
     id: "vid-1",
@@ -33,18 +31,13 @@ function createUploadVideoMedia(overrides: Partial<VideoMediaNode> = {}): VideoM
     url: "https://s3.example.com/video.mp4",
     thumbnailUrl: null,
     title: "Game video",
-    description: null,
     embedUrl: null,
-    embedWidth: null,
-    embedHeight: null,
-    addedBy: { id: "1", displayName: "Test User", username: "testuser" },
-    createdAt: "2025-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: "1" },
     ...overrides,
   };
 }
 
-function createEmbeddableVideoMedia(overrides: Partial<VideoMediaNode> = {}): VideoMediaNode {
+function createEmbeddableVideoMedia(overrides: Partial<GameMedia_VideoMedia_Fragment> = {}): GameMedia_VideoMedia_Fragment {
   return {
     __typename: "VideoMedia",
     id: "vid-2",
@@ -52,18 +45,13 @@ function createEmbeddableVideoMedia(overrides: Partial<VideoMediaNode> = {}): Vi
     url: "https://www.youtube.com/watch?v=abc123",
     thumbnailUrl: "https://img.youtube.com/vi/abc123/hqdefault.jpg",
     title: "YouTube video",
-    description: null,
     embedUrl: "https://www.youtube-nocookie.com/embed/abc123",
-    embedWidth: 560,
-    embedHeight: 315,
-    addedBy: { id: "1", displayName: "Test User", username: "testuser" },
-    createdAt: "2025-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: "1" },
     ...overrides,
   };
 }
 
-function createNonEmbeddableVideoMedia(overrides: Partial<VideoMediaNode> = {}): VideoMediaNode {
+function createNonEmbeddableVideoMedia(overrides: Partial<GameMedia_VideoMedia_Fragment> = {}): GameMedia_VideoMedia_Fragment {
   return {
     __typename: "VideoMedia",
     id: "vid-3",
@@ -71,18 +59,13 @@ function createNonEmbeddableVideoMedia(overrides: Partial<VideoMediaNode> = {}):
     url: "https://www.hudl.com/video/3/12345/abc123",
     thumbnailUrl: "https://www.hudl.com/thumb.jpg",
     title: "Hudl video",
-    description: null,
     embedUrl: "https://www.hudl.com/embed/video/3/12345/abc123",
-    embedWidth: null,
-    embedHeight: null,
-    addedBy: { id: "1", displayName: "Test User", username: "testuser" },
-    createdAt: "2025-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: "1" },
     ...overrides,
   };
 }
 
-function createLinkMedia(overrides: Partial<LinkMediaNode> = {}): LinkMediaNode {
+function createLinkMedia(overrides: Partial<GameMedia_LinkMedia_Fragment> = {}): GameMedia_LinkMedia_Fragment {
   return {
     __typename: "LinkMedia",
     id: "link-1",
@@ -90,10 +73,7 @@ function createLinkMedia(overrides: Partial<LinkMediaNode> = {}): LinkMediaNode 
     url: "https://example.com/article",
     thumbnailUrl: "https://example.com/og-image.jpg",
     title: "Interesting article",
-    description: null,
-    addedBy: { id: "1", displayName: "Test User", username: "testuser" },
-    createdAt: "2025-01-01T00:00:00Z",
-    updatedAt: null,
+    addedBy: { id: "1" },
     ...overrides,
   };
 }

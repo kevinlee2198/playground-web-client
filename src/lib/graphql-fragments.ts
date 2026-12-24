@@ -24,21 +24,6 @@ export const resourceFragment = {
   ],
 };
 
-const embedMediaFields = {
-  description: true,
-  embedWidth: true,
-  embedHeight: true,
-};
-
-/**
- * Inline fragments for the GameMedia interface.
- * ImageMedia has no extra fields so it needs no __on entry.
- *
- * VideoMedia.embedUrl is nullable (String) while LivestreamMedia.embedUrl is
- * non-null (String!). graphql-java rejects merging fields with different
- * nullability shapes, so each type aliases embedUrl to a unique response key.
- * Use normalizeGameMedia() to map the aliased keys back to embedUrl.
- */
 export const gameMediaFragment = {
   __typename: true,
   id: true,
@@ -46,26 +31,8 @@ export const gameMediaFragment = {
   url: true,
   thumbnailUrl: true,
   title: true,
-  addedBy: {
-    id: true,
-    displayName: true,
-    username: true,
-  },
-  createdAt: true,
-  updatedAt: true,
-  __on: [
-    {
-      __typeName: "VideoMedia",
-      ...embedMediaFields,
-      videoEmbedUrl: { __aliasFor: "embedUrl" },
-    },
-    {
-      __typeName: "LivestreamMedia",
-      ...embedMediaFields,
-      livestreamEmbedUrl: { __aliasFor: "embedUrl" },
-    },
-    { __typeName: "LinkMedia", description: true },
-  ],
+  addedBy: { id: true },
+  __on: [{ __typeName: "VideoMedia", embedUrl: true }],
 };
 
 export const chatUserFragment = {

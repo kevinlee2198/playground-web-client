@@ -1,12 +1,6 @@
 fragment PreferencesFields on UserPreferences {
-  measurementUnit
-  notificationsEnabled
-  emailDigestFrequency
   profileVisibility
-  showOnlineStatus
   showGameHistory
-  showStatistics
-  preferredSports
 }
 
 query UserPreferences {

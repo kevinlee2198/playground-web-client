@@ -17,7 +17,6 @@ import {
   loadChatRoom,
   loadMessages,
   loadMutualFollows,
-  findDirectMessageRoom,
   createDirectMessage,
   createGroupChat,
   sendMessage,
@@ -319,45 +318,6 @@ describe("loadMutualFollows", () => {
     mockQueryNetworkError();
 
     const result = await loadMutualFollows(10);
-
-    expect(result).toBeNull();
-  });
-});
-
-describe("findDirectMessageRoom", () => {
-  it("returns chat room on success", async () => {
-    const mockRoom = {
-      id: "dm1",
-      __typename: "DirectMessageChatRoom",
-      createdDate: "2025-01-01",
-    };
-    mockQuerySuccess({ directMessageChatRoom: mockRoom });
-
-    const result = await findDirectMessageRoom("1");
-
-    expect(result).toEqual(mockRoom);
-  });
-
-  it("returns null on GraphQL errors", async () => {
-    mockQueryGraphqlError("Not found");
-
-    const result = await findDirectMessageRoom("1");
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null when no room exists", async () => {
-    mockQuerySuccess({ directMessageChatRoom: null });
-
-    const result = await findDirectMessageRoom("1");
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    mockQueryNetworkError();
-
-    const result = await findDirectMessageRoom("1");
 
     expect(result).toBeNull();
   });

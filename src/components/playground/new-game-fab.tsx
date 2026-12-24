@@ -18,12 +18,12 @@ export function NewGameFab(): ReactNode {
   const { data: session } = useSession();
   const pathname = usePathname();
   const t = useTranslations();
-  const { direction, isPullGestureActive } = useScrollDirectionContext();
+  const direction = useScrollDirectionContext();
 
   if (!session?.user) return null;
   if (!isFabPage(pathname)) return null;
 
-  const isHidden = !isPullGestureActive && direction === "down";
+  const isHidden = direction === "down";
 
   return (
     <div

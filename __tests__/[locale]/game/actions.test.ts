@@ -357,7 +357,6 @@ describe("loadGameMembers", () => {
 });
 
 describe("loadGameMedia", () => {
-  const addedBy = { id: "10", displayName: "Bob J", username: "bob" };
   const video = {
     __typename: "VideoMedia",
     id: "v1",
@@ -365,27 +364,12 @@ describe("loadGameMedia", () => {
     url: "https://example.com/v1",
     thumbnailUrl: null,
     title: "Final minutes",
-    description: null,
-    embedWidth: 560,
-    embedHeight: 315,
-    addedBy,
-    createdAt: START,
-    updatedAt: null,
+    embedUrl: "https://example.com/embed/v1",
+    addedBy: { id: "10" },
   };
   const pageInfo = { hasNextPage: true, endCursor: "c1" };
-  const embedUrl = "https://example.com/embed/v1";
-  const data = {
-    game: {
-      media: {
-        edges: [{ cursor: "c1", node: { ...video, videoEmbedUrl: embedUrl } }],
-        pageInfo,
-      },
-    },
-  };
-  const media = {
-    edges: [{ cursor: "c1", node: { ...video, embedUrl } }],
-    pageInfo,
-  };
+  const media = { edges: [{ cursor: "c1", node: video }], pageInfo };
+  const data = { game: { media } };
 
   it("asks for the page after the cursor", async () => {
     answerWith({ data });

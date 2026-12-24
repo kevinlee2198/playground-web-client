@@ -19,17 +19,6 @@ export function formatAddress(address: {
     .join(", ");
 }
 
-export function formatLocationShort(location: LocationFieldsFragment): string {
-  const { city, state, country } = location.address;
-  if (city) {
-    return state ? `${city}, ${state}` : city;
-  }
-  if (state) {
-    return `${state}, ${country}`;
-  }
-  return country;
-}
-
 export function locationToValue(location: LocationFieldsFragment): LocationValue {
   return {
     address: {

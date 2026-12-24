@@ -18,7 +18,7 @@ A handful of concrete bugs on top.
   `oklch(0.60 0.12 45)`, radius `0.875rem`.
 - Fonts: Nunito (body, `--font-sans`) + Quicksand (headings, `--font-heading`).
 - Warm brown-tinted 4-level shadow system; per-sport accent token pairs (6 sports); `--live` token.
-- Custom motion language: breathe / shimmer / score-pop / ptr-bounce with easing + duration scale,
+- Custom motion language: breathe / shimmer / score-pop with easing + duration scale,
   reduced-motion aware.
 - Dark mode stays warm brown (hue 55) rather than generic gray. `next-themes`, class attribute,
   system default; toggle only in Settings › Display.
@@ -81,8 +81,8 @@ A handful of concrete bugs on top.
 9. **Hover-only affordances**: `message-bubble.tsx:245-268` action menu + timestamp are
    `opacity-0 group-hover:opacity-100` — unreachable on touch, absent on focus.
 10. **Focus not restored** after `mobile-search-overlay` closes (`mobile-search-overlay.tsx:80-107`).
-11. `transition-all` in `button-variants.ts:4`, `badge.tsx:8`, `switch.tsx:19`, `tabs.tsx:61`,
-    `navigation-menu.tsx:59,135` (anti-pattern; list properties explicitly).
+11. `transition-all` in `button-variants.ts:4`, `badge.tsx:8`, `switch.tsx:19`, `tabs.tsx:61`
+    (anti-pattern; list properties explicitly).
 
 ## 3. Visual/UX findings (from screenshots)
 

@@ -3,7 +3,7 @@ import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
 import { answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { mockSearchUsersResponse } from "../fixtures/mock-data/search";
-import { answerPreferences } from "../fixtures/settings-answers";
+import { answerPrivacyPage } from "../fixtures/settings-answers";
 import { settingsNav } from "../fixtures/settings-nav";
 import {
   isLogout,
@@ -71,6 +71,14 @@ function halfAMinuteLater(page: Page) {
       hasSettingsNav: !!document.querySelector('nav[aria-label="Settings"]')?.getClientRects().length,
       hasSettings: document.querySelectorAll("#main-content h2").length > 0,
     }));
+  });
+}
+
+function showEnoughTextForWebKitToRunScriptsWhileLoading(page: Page) {
+  return page.addInitScript(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`body::after { content: "${"text ".repeat(100)}" }`);
+    document.adoptedStyleSheets = [sheet];
   });
 }
 
@@ -173,7 +181,7 @@ test("a page that was loading during Sign Out is loaded anew", async ({
   next,
 }) => {
   answerPublicHome(next);
-  answerPreferences(next);
+  answerPrivacyPage(next);
   await signInAt(SETTINGS, page);
   const held = Promise.withResolvers<void>();
   next.onFetch(async () => {
@@ -181,7 +189,8 @@ test("a page that was loading during Sign Out is loaded anew", async ({
     return undefined;
   });
   const otherTab = await context.newPage();
-  await otherTab.goto("/en/settings/games", { waitUntil: "commit" });
+  await showEnoughTextForWebKitToRunScriptsWhileLoading(otherTab);
+  await otherTab.goto("/en/settings/privacy", { waitUntil: "commit" });
   await expect(otherTab.getByRole("status", { name: "Loading settings" })).toBeVisible();
 
   const logout = logoutRequest(page);
@@ -190,8 +199,8 @@ test("a page that was loading during Sign Out is loaded anew", async ({
   await expect(signInInTheBar(otherTab)).toBeVisible({ timeout: 10_000 });
   held.resolve();
 
-  await expectSignInState(otherTab, "/en/settings/games");
-  await expect(otherTab.getByText("Measurement units")).toHaveCount(0);
+  await expectSignInState(otherTab, "/en/settings/privacy");
+  await expect(otherTab.getByText("Profile visibility")).toHaveCount(0);
   await expect(signInInTheBar(page)).toBeVisible({ timeout: 10_000 });
 });
 
