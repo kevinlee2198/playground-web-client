@@ -741,6 +741,40 @@ test.describe("Game Detail Page", () => {
 });
 
 test.describe("ending a game", () => {
+  async function confirmEnd(page: Page) {
+    await page.getByRole("button", { name: "End Game" }).click();
+    await page
+      .getByRole("alertdialog", { name: "End this game?" })
+      .getByRole("button", { name: "End Game" })
+      .click();
+  }
+
+  test("authenticated: ending a game moves the focus to its status", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, {
+      gameStatus: "IN_PROGRESS",
+      revision: 1,
+      participants: scoredTeams,
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toBeVisible();
+
+    answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, participants: scoredTeams });
+    next.onFetch(
+      answer(EndGameDocument, () => ({
+        data: { endGame: { __typename: "EndGameResponse" as const } },
+      })),
+    );
+    await confirmEnd(authenticatedPage);
+
+    await expect(
+      authenticatedPage.getByRole("main").getByText("Final", { exact: true }),
+    ).toBeFocused();
+    await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toHaveCount(0);
+  });
+
   test("authenticated: ending a game that was just cancelled brings the page up to date", async ({
     authenticatedPage,
     next,
@@ -764,7 +798,7 @@ test.describe("ending a game", () => {
         data: { endGame: { __typename: "RefusedError" as const, reference: "reference-1" } },
       })),
     );
-    await endButton.click();
+    await confirmEnd(authenticatedPage);
 
     await expect(
       authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
@@ -785,8 +819,9 @@ test.describe("ending a game", () => {
       participants: scoredTeams,
     });
     await authenticatedPage.goto("/en/game/game-1");
-    const endButton = authenticatedPage.getByRole("button", { name: "End Game" });
-    const status = authenticatedPage.getByRole("main").getByText("Live", { exact: true });
+    const main = authenticatedPage.getByRole("main");
+    const endButton = main.getByRole("button", { name: "End Game" });
+    const status = main.getByText("Live", { exact: true });
     await expect(endButton).toBeVisible();
     await expect(status).toBeVisible();
 
@@ -797,7 +832,7 @@ test.describe("ending a game", () => {
       if (request.method() === "GET" || isEndGame) pageRequests.push(request.method());
       return isEndGame ? route.abort() : route.fallback();
     });
-    await endButton.click();
+    await confirmEnd(authenticatedPage);
 
     await expect(
       authenticatedPage.getByText("Something went wrong. Try again."),

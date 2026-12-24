@@ -26,6 +26,8 @@ export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
 
   const statusPill = t.has(`game.status.${liveGame.gameStatus}`) ? (
     <Badge
+      id="game-status"
+      tabIndex={-1}
       variant={badgeVariant}
       aria-label={
         t(`game.statusAriaLabel.${liveGame.gameStatus}`) || undefined

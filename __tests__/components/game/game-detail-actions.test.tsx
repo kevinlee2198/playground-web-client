@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -11,6 +11,8 @@ vi.mock("next-intl", () => ({
       "game.actions.edit": "Edit",
       "game.actions.delete": "Delete",
       "common.actions.moreOptions": "More options",
+      "common.actions.cancel": "Cancel",
+      "game.endConfirmation.title": "End this game?",
       "game.editors.title": "Manage Editors",
       "game.actions.finalizeResults": "Confirm Results",
       "game.actions.unfinalizeResults": "Reopen Results",
@@ -375,43 +377,93 @@ describe("GameDetailActions", () => {
         />,
       );
       fireEvent.click(screen.getByRole("button", { name: "End Game" }));
+      return within(screen.getByRole("alertdialog", { name: "End this game?" }));
     }
 
-    it("ends the game without a message, because the page shows the change", async () => {
+    it("ends the game once it is confirmed, without a message, because the page shows the change", async () => {
       vi.mocked(endGame).mockResolvedValue({
         kind: "worked",
         data: { __typename: "EndGameResponse" },
       });
 
-      pressEnd();
+      const dialog = pressEnd();
+      expect(endGame).not.toHaveBeenCalled();
+      fireEvent.click(dialog.getByRole("button", { name: "End Game" }));
 
-      expect(await screen.findByRole("button", { name: "End Game" })).toBeEnabled();
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(endGame).toHaveBeenCalledExactlyOnceWith("alice", "1");
       expect(toast.add).not.toHaveBeenCalled();
     });
 
-    it("cannot be pressed again while it is saving, and says when it is refused", async () => {
+    it("sends nothing when it is cancelled, and gives the focus back", async () => {
+      const dialog = pressEnd();
+      fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(endGame).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.getByRole("button", { name: "End Game" })).toHaveFocus());
+    });
+
+    it("moves the focus into the page when the ended game shows no status", async () => {
+      const answer = Promise.withResolvers<Awaited<ReturnType<typeof endGame>>>();
+      vi.mocked(endGame).mockReturnValue(answer.promise);
+      const page = (gameStatus: GameStatus, end: boolean) => (
+        <main id="main-content">
+          <button>Back to Games</button>
+          <GameDetailActions game={makeGame({ gameStatus, viewerCan: gameViewerCan({ end }) })} />
+        </main>
+      );
+      const { rerender } = render(page(GameStatus.IN_PROGRESS, true));
+      fireEvent.click(screen.getByRole("button", { name: "End Game" }));
+      fireEvent.click(
+        within(screen.getByRole("alertdialog")).getByRole("button", { name: "End Game" }),
+      );
+
+      rerender(page(GameStatus.COMPLETE, false));
+      await act(async () =>
+        answer.resolve({ kind: "worked", data: { __typename: "EndGameResponse" } }),
+      );
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Back to Games" })).toHaveFocus(),
+      );
+    });
+
+    it("stays open and takes no second press while it is saving", async () => {
       const answer = Promise.withResolvers<Awaited<ReturnType<typeof endGame>>>();
       vi.mocked(endGame).mockReturnValue(answer.promise);
 
-      pressEnd();
+      const dialog = pressEnd();
+      fireEvent.click(dialog.getByRole("button", { name: "End Game" }));
 
-      expect(screen.getByRole("button", { name: "Ending…" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "More options" })).toBeDisabled();
+      const ending = dialog.getByRole("button", { name: "Ending…" });
+      expect(ending).toHaveAttribute("aria-disabled", "true");
+      expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      fireEvent.click(ending);
+      fireEvent.keyDown(ending, { key: "Escape" });
+      expect(endGame).toHaveBeenCalledOnce();
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 
       await act(async () =>
-        answer.resolve({
-          kind: "refused",
-          error: { __typename: "RefusedError", reference: "reference-1" },
-        }),
+        answer.resolve({ kind: "worked", data: { __typename: "EndGameResponse" } }),
       );
+    });
 
+    it("closes and says so when it is refused", async () => {
+      vi.mocked(endGame).mockResolvedValue({
+        kind: "refused",
+        error: { __typename: "RefusedError", reference: "reference-1" },
+      });
+
+      const dialog = pressEnd();
+      fireEvent.click(dialog.getByRole("button", { name: "End Game" }));
+
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(toast.add).toHaveBeenCalledExactlyOnceWith({
         title: "That's no longer possible.",
         type: "error",
       });
       expect(screen.getByRole("button", { name: "End Game" })).toBeEnabled();
-      expect(screen.getByRole("button", { name: "More options" })).toBeEnabled();
     });
   });
 });

@@ -1,6 +1,16 @@
 "use client";
 
 import { endGame, finalizeGameResults, startGame, unfinalizeGameResults } from "@/app/[locale]/game/actions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,7 +30,7 @@ import type { GameDetailFragment } from "@/components/game/live/game-detail-clie
 import { useChange } from "@/hooks/use-change";
 import { Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
@@ -35,7 +45,8 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
   const [isEnding, sendEnd] = useChange();
-  const isBusy = isPending || isEnding;
+  const [showEndDialog, setShowEndDialog] = useState(false);
+  const endButtonRef = useRef<HTMLButtonElement>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
@@ -77,6 +88,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   }
 
   function handleEnd(): void {
+    setShowEndDialog(false);
     sendEnd((owner) => endGame(owner, game.id));
   }
 
@@ -103,7 +115,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           {viewerCan.start && (
             <Button
               onClick={handleStart}
-              disabled={isBusy}
+              disabled={isPending}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Play className="mr-2 h-4 w-4" />
@@ -112,12 +124,13 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           )}
           {viewerCan.end && (
             <Button
-              onClick={handleEnd}
-              disabled={isBusy}
+              ref={endButtonRef}
+              onClick={() => setShowEndDialog(true)}
+              disabled={isPending}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Square className="mr-2 h-4 w-4" />
-              {isEnding ? t("game.actions.ending") : t("game.actions.end")}
+              {t("game.actions.end")}
             </Button>
           )}
 
@@ -128,7 +141,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                   <Button
                     variant="outline"
                     size="icon"
-                    disabled={isBusy}
+                    disabled={isPending}
                     aria-label={t("common.actions.moreOptions")}
                     className="ml-auto min-h-11 min-w-11"
                   />
@@ -150,13 +163,13 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                   </DropdownMenuItem>
                 )}
                 {viewerCan.unfinalizeResults && (
-                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isBusy}>
+                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isPending}>
                     <LockOpen className="h-4 w-4" />
                     {isPending ? t("game.actions.unfinalizing") : t("game.actions.unfinalizeResults")}
                   </DropdownMenuItem>
                 )}
                 {viewerCan.finalizeResults && (
-                  <DropdownMenuItem onClick={handleFinalize} disabled={isBusy}>
+                  <DropdownMenuItem onClick={handleFinalize} disabled={isPending}>
                     <Lock className="h-4 w-4" />
                     {isPending ? t("game.actions.finalizing") : t("game.actions.finalizeResults")}
                   </DropdownMenuItem>
@@ -184,6 +197,35 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           )}
         </div>
       )}
+
+      <AlertDialog open={showEndDialog || isEnding} onOpenChange={setShowEndDialog}>
+        <AlertDialogContent
+          finalFocus={() =>
+            endButtonRef.current ??
+            document.getElementById("game-status") ??
+            document.getElementById("main-content")
+          }
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("game.endConfirmation.title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("game.endConfirmation.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isEnding}>
+              {t("common.actions.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleEnd}
+              disabled={isEnding}
+              focusableWhenDisabled
+            >
+              {isEnding ? t("game.actions.ending") : t("game.actions.end")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <DeleteGameDialog
         gameId={game.id}
