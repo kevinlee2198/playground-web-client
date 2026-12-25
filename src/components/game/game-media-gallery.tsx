@@ -20,8 +20,8 @@ import {
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
-import { outcomeOf, sentenceOf, useChange } from "@/hooks/use-change";
-import { uploadFile } from "@/lib/upload-file";
+import { outcomeOf, useChange } from "@/hooks/use-change";
+import { uploadFailureMessage, uploadFile } from "@/lib/upload-file";
 import {
   getAcceptAttribute,
   getMaxSizeLabel,
@@ -165,12 +165,8 @@ export function GameMediaGallery({
       const failed = outcomes.find(({ kind }) => kind !== "worked");
       if (!failed) return;
 
-      const sentence = sentenceOf(failed);
-      if (sentence) {
-        toast.add({ title: tRoot(`common.outcomes.${sentence}`), type: "error" });
-      } else if (failed.kind === "refused") {
-        toast.add({ title: tRoot("common.errors.invalidFile"), type: "error" });
-      }
+      const message = uploadFailureMessage(failed);
+      if (message) toast.add({ title: tRoot(message), type: "error" });
     } finally {
       onUploadingChange(false);
     }

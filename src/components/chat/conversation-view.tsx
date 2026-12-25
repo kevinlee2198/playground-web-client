@@ -11,7 +11,7 @@ import { usePageSubject } from "@/components/auth/page-person";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
-import { outcomeOf, sentenceOf } from "@/hooks/use-change";
+import { outcomeOf } from "@/hooks/use-change";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
 import { uploadToS3 } from "@/lib/s3-upload";
@@ -22,6 +22,7 @@ import type {
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
+import { uploadFailureMessage } from "@/lib/upload-file";
 import { useTranslations } from "next-intl";
 import {
   useEffect,
@@ -267,13 +268,11 @@ export function ConversationView({
       ),
     );
     if (requested.kind !== "worked") {
-      const sentence = sentenceOf(requested);
-      if (sentence) {
-        toast.add({ title: tRoot(`common.outcomes.${sentence}`), type: "error" });
-      } else if (requested.kind === "refused") {
-        toast.add({ title: tRoot("common.errors.invalidFile"), type: "error" });
+      const message = uploadFailureMessage(requested);
+      if (message) toast.add({ title: tRoot(message), type: "error" });
+      if (requested.kind === "refused" && requested.error.__typename === "RefusedError") {
+        await readRoomAgain();
       }
-      if (sentence === "refused") await readRoomAgain();
       throw new Error("Request upload failed");
     }
 
