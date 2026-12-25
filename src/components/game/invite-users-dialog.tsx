@@ -169,7 +169,7 @@ function InviteUsersPanel({
           setNotInvited(
             stagedUsers.filter((u) => sent.notInvited.includes(u.id)).map(getFullName),
           );
-          setStagedUsers([]);
+          setStagedUsers((prev) => prev.filter((u) => !stagedUsers.includes(u)));
         },
         readAgain: loadInvitations,
       },

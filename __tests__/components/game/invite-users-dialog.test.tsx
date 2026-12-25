@@ -272,6 +272,25 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
   });
 
+  it("keeps someone chosen while a send is under way", async () => {
+    const answer = Promise.withResolvers<unknown>();
+    mockSendInvitations.mockReturnValue(answer.promise);
+    await openDialog();
+    await stage("Alice Smith");
+    send();
+    await screen.findByText("Sending…");
+    await stage("Bob Jones");
+
+    await act(async () => answer.resolve(sent([invitation("inv-3", alice, "PENDING")])));
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled(),
+    );
+    expect(screen.getByRole("button", { name: "Remove Bob Jones" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
+  });
+
   it("a refusal reads the list again and keeps the chosen people", async () => {
     mockSendInvitations.mockResolvedValue(refused);
     await openDialog();

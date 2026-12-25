@@ -176,8 +176,8 @@ export function ManageEditorsDialog({
     const { id: userId } = transferTarget.user;
     send((owner) => transferGameOwnership(owner, gameId, userId), {
       worked: () => {
-        setIsLoading(true);
-        void readMembersAgain();
+        setTransferTarget(null);
+        onOpenChange(false);
       },
       readAgain: readMembersAgain,
     });

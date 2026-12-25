@@ -128,12 +128,17 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("says it is loading the editors, as text inside a status in the dialog, while the members first load", async () => {
-    mockLoadMembers.mockReturnValue(new Promise(() => {}));
+    const load = Promise.withResolvers<unknown>();
+    mockLoadMembers.mockReturnValue(load.promise);
 
     renderWithMessages(dialog(true));
 
     const dialogElement = await screen.findByRole("dialog");
-    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading…");
+    const loadStatus = within(dialogElement).getByRole("status");
+    expect(loadStatus).toHaveTextContent("Loading…");
+
+    await act(async () => load.resolve({ members: [member("gm-1", owner, "OWNER")] }));
+    await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
   it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
@@ -150,23 +155,6 @@ describe("ManageEditorsDialog", () => {
 
     await act(async () => results.resolve(foundPeople(sam)));
     await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
-  });
-
-  it("says it is loading the editors in the status that was there before it reloads after a transfer, and empties it after", async () => {
-    mockTransfer.mockResolvedValue(worked);
-    await openDialog();
-    const [loadStatus] = screen.getAllByRole("status");
-    expect(loadStatus).toBeEmptyDOMElement();
-    const reload = Promise.withResolvers<unknown>();
-    mockLoadMembers.mockReturnValueOnce(reload.promise);
-
-    await confirm("Transfer Ownership");
-
-    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading…"));
-    expect(screen.getAllByRole("status")).toContain(loadStatus);
-
-    await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
-    await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
   it("searches non-members and drops the results at once when the query is cleared", async () => {
@@ -297,20 +285,17 @@ describe("ManageEditorsDialog", () => {
     expect(mockLoadMembers).toHaveBeenCalledTimes(2);
   });
 
-  it("reloads the members after ownership is transferred", async () => {
+  it("closes when ownership was transferred, without reading the members again", async () => {
     mockTransfer.mockResolvedValue(worked);
-    await openDialog();
-    mockLoadMembers.mockResolvedValue({
-      members: [member("gm-1", owner, "EDITOR"), member("gm-2", erin, "OWNER")],
-    });
+    const onOpenChange = vi.fn();
+    renderWithMessages(<ManageEditorsDialog gameId="7" open onOpenChange={onOpenChange} />);
+    await screen.findByText("Erin Editor");
 
     await confirm("Transfer Ownership");
 
-    await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
-    expect(mockTransfer).toHaveBeenCalledWith("alice", "7", erin.id);
-    await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: "Transfer Ownership" })).toHaveLength(1),
-    );
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mockLoadMembers).toHaveBeenCalledOnce();
   });
 
   it("does not show a search that answered after the dialog closed", async () => {
@@ -374,20 +359,6 @@ describe("ManageEditorsDialog", () => {
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
   });
 
-  it("shows the spinner, not the old list, while it reloads after a transfer", async () => {
-    mockTransfer.mockResolvedValue(worked);
-    await openDialog();
-    const reload = Promise.withResolvers<unknown>();
-    mockLoadMembers.mockReturnValueOnce(reload.promise);
-
-    await confirm("Transfer Ownership");
-
-    await waitFor(() => expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument());
-    expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
-    await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
-    expect(await screen.findByText("No editors yet")).toBeInTheDocument();
-  });
-
   describe("when the members cannot be loaded", () => {
     async function openFailedDialog() {
       renderWithMessages(dialog(true));
@@ -432,14 +403,12 @@ describe("ManageEditorsDialog", () => {
       expect(screen.queryByText("No editors yet")).not.toBeInTheDocument();
     });
 
-    it("shows the error, not the old list, when the reload after a transfer fails", async () => {
-      mockTransfer.mockResolvedValue(worked);
+    it("shows the error, not the old list, when it cannot be read after a refusal", async () => {
+      mockTransfer.mockResolvedValue(refused);
       await openDialog();
       mockLoadMembers.mockResolvedValueOnce(null);
 
-      fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
-      const confirm = await screen.findByRole("alertdialog");
-      fireEvent.click(within(confirm).getByRole("button", { name: "Transfer Ownership" }));
+      await confirm("Transfer Ownership");
 
       expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
       expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
