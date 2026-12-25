@@ -995,12 +995,14 @@ test.describe("Chat Page", () => {
         },
         members: buildConnection([
           groupMembers("OWNER", "ADMIN").edges[0].node,
-          ...names.map((displayName, i) => ({
-            id: `member-long-${i}`,
-            user: { ...CHAT_OTHER_USER, id: `${5000 + i}`, displayName },
-            role: "ADMIN",
-            joinedDate: new Date().toISOString(),
-          })),
+          ...["ADMIN", "MEMBER"].flatMap((role) =>
+            names.map((displayName, i) => ({
+              id: `${role}-${i}`,
+              user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
+              role,
+              joinedDate: new Date().toISOString(),
+            })),
+          ),
         ]),
       });
       next.onFetch(
@@ -1017,7 +1019,20 @@ test.describe("Chat Page", () => {
       const transfer = panel.getByRole("button", { name: "Transfer Ownership" });
       const remove = panel.getByRole("button", { name: "Remove" });
       await expect(transfer).toHaveCount(names.length);
-      await expect(remove).toHaveCount(names.length);
+      await expect(remove).toHaveCount(names.length * 2);
+
+      for (const name of names) {
+        const shown = panel.getByText(name, { exact: true });
+        await expect(shown).toHaveCount(2);
+        const lines = await shown.evaluateAll((elements) =>
+          elements.map((el) =>
+            Math.round(
+              el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+            ),
+          ),
+        );
+        expect(Math.max(...lines)).toBeLessThanOrEqual(2);
+      }
 
       const list = panel.locator('[data-slot="scroll-area-viewport"]');
       expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(1);
