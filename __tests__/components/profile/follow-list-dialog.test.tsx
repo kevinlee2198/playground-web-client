@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import { stubIntersectionObserver } from "../../helpers/intersection-observer";
+import { stubEndOfListInView, stubIntersectionObserver } from "../../helpers/intersection-observer";
 import type { readFollowers } from "@/app/api/read/followers/read-followers";
 
 const {
@@ -357,22 +357,26 @@ describe("FollowListDialog", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("keeps paging after a failed next page is retried", async () => {
+  it("goes on loading by itself while the end stays in view, also after a failed page is retried", async () => {
+    stubEndOfListInView();
     mockReadFollowers
       .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockResolvedValueOnce({ kind: "failed" })
       .mockResolvedValueOnce(page(["Grace"], "c2"))
-      .mockResolvedValueOnce(page(["Linus"]));
+      .mockResolvedValueOnce(page(["Linus"], "c3"))
+      .mockResolvedValueOnce(page(["Alan"]));
 
     await renderDialog();
-    await screen.findByRole("link", { name: "Ada" });
-    await intersect();
     await pressTryAgain();
-    await screen.findByRole("link", { name: "Grace" });
-    await intersect();
 
-    expectLastRead(mockReadFollowers, "c2");
-    expect(await screen.findByRole("link", { name: "Linus" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Alan" })).toBeInTheDocument();
+    expect(mockReadFollowers.mock.calls.map(([{ after }]) => after)).toEqual([
+      null,
+      "c1",
+      "c1",
+      "c2",
+      "c3",
+    ]);
   });
 
   it("loads the next page instead of saying nobody is there when every loaded follower is removed", async () => {
@@ -408,6 +412,26 @@ describe("FollowListDialog", () => {
     expect(screen.getByRole("link", { name: "Linus" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
     expect(mockReadFollowers).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a row's new follow when the next page lands", async () => {
+    const nextPage = deferred();
+    const firstPage = page(["Ada"], "c1");
+    if (firstPage.kind === "loaded") firstPage.data.edges[0].node.user.userFollowsViewer = true;
+    mockReadFollowers.mockResolvedValueOnce(firstPage).mockReturnValueOnce(nextPage.promise);
+    mockFollowUser.mockResolvedValueOnce({ success: true, type: "followed" });
+
+    await renderDialog();
+    expect(await screen.findByText("Follows you")).toBeInTheDocument();
+    await intersect();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Follow Ada" }));
+    });
+    await act(async () => nextPage.resolve(page(["Grace"])));
+
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.queryByText("Follows you")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
   });
 
   it("moves focus to the next row, else the previous, else the title, after removing a follower", async () => {
