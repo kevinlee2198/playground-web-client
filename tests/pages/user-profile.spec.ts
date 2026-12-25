@@ -412,6 +412,46 @@ test.describe("User Profile Page", () => {
     expect(nextPagesAsked).toHaveLength(1);
   });
 
+  test("the Tab key alone reaches the followers of the next page", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 21 }) }));
+    next.onFetch(
+      answer(FollowersDocument, ({ after }) => ({
+        data: {
+          user: {
+            followers: after
+              ? buildConnection([mockFollow("21", "Follower 21")])
+              : {
+                  ...buildConnection(
+                    Array.from({ length: 20 }, (_, index) =>
+                      mockFollow(`${index + 1}`, `Follower ${index + 1}`),
+                    ),
+                  ),
+                  pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
+                },
+          },
+        },
+      })),
+    );
+    answerProfileGames(next);
+    await authenticatedPage.goto("/en/user/otheruser");
+    await openFollowList(authenticatedPage, "21 Followers");
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+    await expect(dialog.getByRole("listitem")).toHaveCount(20);
+
+    await dialog.getByRole("button", { name: "Follow Follower 1", exact: true }).focus();
+    const lastFollow = dialog.getByRole("button", { name: "Follow Follower 20" });
+    const tabStopsInARow = 3;
+    for (let tabs = 0; tabs < 19 * tabStopsInARow; tabs++) {
+      await authenticatedPage.keyboard.press("Tab");
+    }
+
+    await expect(dialog.getByRole("listitem")).toHaveCount(21);
+    await expect(lastFollow).toBeFocused();
+  });
+
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 

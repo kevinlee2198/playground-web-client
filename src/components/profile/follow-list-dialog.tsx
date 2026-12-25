@@ -157,9 +157,12 @@ function FollowList({
   useEffect(() => {
     if (!nextCursor || failure || !endOfListRef.current) return;
 
-    const observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) onEndInView();
-    });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) onEndInView();
+      },
+      { scrollMargin: "100px" },
+    );
     observer.observe(endOfListRef.current);
 
     return () => observer.disconnect();
