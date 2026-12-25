@@ -79,7 +79,6 @@ import { GameDetailActions } from "@/components/game/game-detail-actions";
 import type { UpdateGameForm } from "@/components/game/update-game-form";
 import { toast } from "@/components/ui/toast";
 import {
-  GameRole,
   GameStatus,
   GameVisibility,
   SportType,
@@ -87,7 +86,7 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
+import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -102,8 +101,7 @@ function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
       periods: 4,
     },
     gameStatus: GameStatus.SCHEDULED,
-    viewerGameRole: GameRole.OWNER,
-    viewerCan: gameViewerCan(),
+    ...nothingAllowed,
     visibility: GameVisibility.PUBLIC,
     statEntryMode: StatEntryMode.OPEN,
     viewerInvitation: null,
@@ -125,13 +123,11 @@ describe("GameDetailActions", () => {
   });
 
   it("keeps an open dialog mounted when the flags flip to all false", () => {
-    const { rerender } = render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />,
-    );
+    const { rerender } = render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
-    rerender(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan() })} />);
+    rerender(<GameDetailActions game={makeGame()} />);
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
   });
@@ -139,7 +135,7 @@ describe("GameDetailActions", () => {
   it("keeps the edit dialog open while it is saving, and closes it on Escape after a failure", async () => {
     const answer = Promise.withResolvers<Awaited<ReturnType<typeof updateGame>>>();
     vi.mocked(updateGame).mockReturnValue(answer.promise);
-    render(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />);
+    render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -153,19 +149,12 @@ describe("GameDetailActions", () => {
     await waitFor(() => expect(screen.queryByTestId("update-form")).not.toBeInTheDocument());
   });
 
-  it("renders nothing when every flag is false even for an OWNER role", () => {
-    const { container } = render(
-      <GameDetailActions game={makeGame({ viewerGameRole: GameRole.OWNER })} />,
-    );
-    expect(container.firstChild).toBeNull();
-  });
-
-  it("renders actions for a viewer with no GameRole when viewerCan.start is true", () => {
+  it("shows Start and the menu when both are allowed", () => {
     render(
       <GameDetailActions
         game={makeGame({
-          viewerGameRole: null,
-          viewerCan: gameViewerCan({ start: true, update: true }),
+          canStart: true,
+          canUpdate: true,
         })}
       />,
     );
@@ -174,19 +163,17 @@ describe("GameDetailActions", () => {
   });
 
   it("hides the overflow trigger when no menu item is allowed", () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ start: true }) })} />,
-    );
+    render(<GameDetailActions game={makeGame({ canStart: true })} />);
     expect(screen.getByRole("button", { name: /Start Game/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
   });
 
-  it("renders End button only from viewerCan.end", () => {
+  it("renders End button only when canEnd", () => {
     render(
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.IN_PROGRESS,
-          viewerCan: gameViewerCan({ end: true }),
+          canEnd: true,
         })}
       />,
     );
@@ -195,15 +182,13 @@ describe("GameDetailActions", () => {
   });
 
   it("swaps Start for End when flags change", () => {
-    const { rerender } = render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ start: true }) })} />,
-    );
+    const { rerender } = render(<GameDetailActions game={makeGame({ canStart: true })} />);
     expect(screen.getByRole("button", { name: /Start Game/i })).toBeInTheDocument();
     rerender(
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.IN_PROGRESS,
-          viewerCan: gameViewerCan({ end: true }),
+          canEnd: true,
         })}
       />,
     );
@@ -211,36 +196,28 @@ describe("GameDetailActions", () => {
     expect(screen.getByRole("button", { name: /End Game/i })).toBeInTheDocument();
   });
 
-  it("shows Edit only from viewerCan.update", () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />,
-    );
+  it("shows Edit only when canUpdate", () => {
+    render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
     openMenu();
     expect(screen.getByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Delete/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Manage Editors/i })).not.toBeInTheDocument();
   });
 
-  it("shows Invite only from viewerCan.invite", () => {
-    const { rerender } = render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />,
-    );
+  it("shows Invite only when canInvite", () => {
+    const { rerender } = render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
     openMenu();
     expect(screen.queryByRole("menuitem", { name: /Invite Users/i })).not.toBeInTheDocument();
-    rerender(
-      <GameDetailActions
-        game={makeGame({ viewerCan: gameViewerCan({ update: true, invite: true }) })}
-      />,
-    );
+    rerender(<GameDetailActions game={makeGame({ canUpdate: true, canInvite: true })} />);
     expect(screen.getByRole("menuitem", { name: /Invite Users/i })).toBeInTheDocument();
   });
 
-  it("shows Confirm Results only when finalizeResults", () => {
+  it("shows Confirm Results only when canFinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.COMPLETE,
-          viewerCan: gameViewerCan({ update: true }),
+          canUpdate: true,
         })}
       />,
     );
@@ -250,7 +227,7 @@ describe("GameDetailActions", () => {
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.COMPLETE,
-          viewerCan: gameViewerCan({ finalizeResults: true }),
+          canFinalizeResults: true,
         })}
       />,
     );
@@ -258,12 +235,12 @@ describe("GameDetailActions", () => {
     expect(screen.queryByRole("menuitem", { name: /Reopen Results/i })).not.toBeInTheDocument();
   });
 
-  it("shows Reopen Results only when unfinalizeResults", () => {
+  it("shows Reopen Results only when canUnfinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.FINALIZED,
-          viewerCan: gameViewerCan({ update: true }),
+          canUpdate: true,
         })}
       />,
     );
@@ -273,7 +250,7 @@ describe("GameDetailActions", () => {
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.FINALIZED,
-          viewerCan: gameViewerCan({ unfinalizeResults: true }),
+          canUnfinalizeResults: true,
         })}
       />,
     );
@@ -281,17 +258,11 @@ describe("GameDetailActions", () => {
   });
 
   it("shows Manage Editors and Delete only from their flags", () => {
-    const { rerender } = render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ manageEditors: true }) })} />,
-    );
+    const { rerender } = render(<GameDetailActions game={makeGame({ canManageEditors: true })} />);
     openMenu();
     expect(screen.getByRole("menuitem", { name: /Manage Editors/i })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Delete/i })).not.toBeInTheDocument();
-    rerender(
-      <GameDetailActions
-        game={makeGame({ viewerCan: gameViewerCan({ manageEditors: true, delete: true }) })}
-      />,
-    );
+    rerender(<GameDetailActions game={makeGame({ canManageEditors: true, canDelete: true })} />);
     expect(screen.getByRole("menuitem", { name: /Delete/i })).toBeInTheDocument();
   });
 
@@ -300,8 +271,7 @@ describe("GameDetailActions", () => {
       <GameDetailActions
         game={makeGame({
           gameStatus: GameStatus.CANCELLED,
-          viewerGameRole: GameRole.OWNER,
-          viewerCan: gameViewerCan({ manageEditors: true }),
+          canManageEditors: true,
         })}
       />,
     );
@@ -312,39 +282,27 @@ describe("GameDetailActions", () => {
   });
 
   it("renders no separator when Delete is the only menu item", () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />,
-    );
+    render(<GameDetailActions game={makeGame({ canDelete: true })} />);
     openMenu();
     expect(screen.getByRole("menuitem", { name: /Delete/i })).toBeInTheDocument();
     expect(screen.queryByRole("separator")).not.toBeInTheDocument();
   });
 
   it("renders a separator before Delete when another item is allowed", () => {
-    render(
-      <GameDetailActions
-        game={makeGame({ viewerCan: gameViewerCan({ update: true, delete: true }) })}
-      />,
-    );
+    render(<GameDetailActions game={makeGame({ canUpdate: true, canDelete: true })} />);
     openMenu();
     expect(screen.getByRole("separator")).toBeInTheDocument();
   });
 
   it("all action buttons have min-h-11 class for 44px touch targets", () => {
-    render(
-      <GameDetailActions
-        game={makeGame({ viewerCan: gameViewerCan({ start: true, update: true }) })}
-      />,
-    );
+    render(<GameDetailActions game={makeGame({ canStart: true, canUpdate: true })} />);
     for (const button of screen.getAllByRole("button")) {
       expect(button).toHaveClass("min-h-11");
     }
   });
 
   it("opens delete dialog when Delete is clicked", () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />,
-    );
+    render(<GameDetailActions game={makeGame({ canDelete: true })} />);
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete/i }));
@@ -352,9 +310,7 @@ describe("GameDetailActions", () => {
   });
 
   it("opens editors dialog when Manage Editors is clicked", () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ manageEditors: true }) })} />,
-    );
+    render(<GameDetailActions game={makeGame({ canManageEditors: true })} />);
     expect(screen.queryByTestId("editors-dialog")).not.toBeInTheDocument();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Manage Editors/i }));
@@ -362,9 +318,7 @@ describe("GameDetailActions", () => {
   });
 
   it("opens update dialog with form when Edit is clicked", () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />,
-    );
+    render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
     expect(screen.queryByTestId("update-form")).not.toBeInTheDocument();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
@@ -379,11 +333,7 @@ describe("GameDetailActions", () => {
       "Start fixed",
     ],
   ])("keeps the start date %s", (_what, recording, shown) => {
-    render(
-      <GameDetailActions
-        game={makeGame({ recording, viewerCan: gameViewerCan({ update: true }) })}
-      />,
-    );
+    render(<GameDetailActions game={makeGame({ recording, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 
@@ -392,12 +342,10 @@ describe("GameDetailActions", () => {
 
   describe("start, confirm and reopen", () => {
     const everything = makeGame({
-      viewerCan: gameViewerCan({
-        start: true,
-        end: true,
-        finalizeResults: true,
-        unfinalizeResults: true,
-      }),
+      canStart: true,
+      canEnd: true,
+      canFinalizeResults: true,
+      canUnfinalizeResults: true,
     });
 
     const pressStart = () => fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
@@ -436,9 +384,7 @@ describe("GameDetailActions", () => {
   });
 
   it("closes the delete question when the person may no longer delete", () => {
-    const { rerender } = render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />,
-    );
+    const { rerender } = render(<GameDetailActions game={makeGame({ canDelete: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete/i }));
     expect(screen.getByTestId("delete-dialog")).toBeInTheDocument();
@@ -447,7 +393,7 @@ describe("GameDetailActions", () => {
 
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
 
-    rerender(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />);
+    rerender(<GameDetailActions game={makeGame({ canDelete: true })} />);
 
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
   });
@@ -458,7 +404,8 @@ describe("GameDetailActions", () => {
         <GameDetailActions
           game={makeGame({
             gameStatus: GameStatus.IN_PROGRESS,
-            viewerCan: gameViewerCan({ end: true, update: true }),
+            canEnd: true,
+            canUpdate: true,
           })}
         />,
       );
@@ -493,10 +440,10 @@ describe("GameDetailActions", () => {
     it("moves the focus into the page when the ended game shows no status", async () => {
       const answer = Promise.withResolvers<Awaited<ReturnType<typeof endGame>>>();
       vi.mocked(endGame).mockReturnValue(answer.promise);
-      const page = (gameStatus: GameStatus, end: boolean) => (
+      const page = (gameStatus: GameStatus, canEnd: boolean) => (
         <main id="main-content">
           <button>Back to Games</button>
-          <GameDetailActions game={makeGame({ gameStatus, viewerCan: gameViewerCan({ end }) })} />
+          <GameDetailActions game={makeGame({ gameStatus, canEnd })} />
         </main>
       );
       const { rerender } = render(page(GameStatus.IN_PROGRESS, true));

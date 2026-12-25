@@ -5,7 +5,6 @@ import {
 } from "@/components/game/live/game-live-reducer";
 import {
   GameInvitationStatus,
-  GameRole,
   GameStatus,
   GameVisibility,
   SportType,
@@ -13,17 +12,16 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import type { GameLiveFragment, GameParticipantFragment, GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
-import { gameViewerCan } from "../../../helpers/game-viewer-can";
+import type { GameLiveFragment } from "@/graphql/game.generated";
+import { mockTeam, nothingAllowed } from "../../../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "../../../helpers/planned-game-fields";
 
 function makeEventGame(overrides: Partial<GameLiveFragment> = {}): GameLiveFragment {
   return {
     id: "1",
     gameStatus: GameStatus.SCHEDULED,
-    viewerGameRole: null,
     visibility: GameVisibility.PUBLIC,
-    viewerCan: gameViewerCan(),
+    ...nothingAllowed,
     participants: { edges: [] },
     metadata: {
       __typename: "BasketballGameMetadata",
@@ -47,9 +45,8 @@ function makeGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetail
       periods: null,
     },
     gameStatus: GameStatus.SCHEDULED,
-    viewerGameRole: null,
     visibility: GameVisibility.PUBLIC,
-    viewerCan: gameViewerCan(),
+    ...nothingAllowed,
     viewerInvitation: null,
     statEntryMode: StatEntryMode.OPEN,
     location: null,
@@ -59,19 +56,9 @@ function makeGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetail
   };
 }
 
-function makeTeamParticipant(id: string, score: number): { node: GameParticipantFragment } {
-  const node: GameParticipant_TeamInstance_Fragment = {
-    __typename: "TeamInstance",
-    id,
-    name: `Team ${id}`,
-    roster: [],
-    guests: [],
-    metadata: {
-      __typename: "BasketballParticipantMetadata",
-      score,
-    },
-  };
-  return { node };
+function makeTeamParticipant(id: string, score: number) {
+  const metadata = { __typename: "BasketballParticipantMetadata", score } as const;
+  return { node: mockTeam({ id, name: `Team ${id}`, metadata }) };
 }
 
 function afterEvent(game: GameDetailFragment, live: Partial<GameLiveFragment>) {
@@ -108,14 +95,24 @@ describe("a game that arrives with an event", () => {
     expect(next.shareToken).toBeNull();
   });
 
-  it("replaces viewerCan as a whole", () => {
-    const flags = gameViewerCan({ end: true });
-
-    const next = afterEvent(makeGameDetail({ viewerCan: gameViewerCan({ start: true }) }), {
-      viewerCan: flags,
+  it("takes the answers of the event", () => {
+    const team = makeTeamParticipant("10", 3).node;
+    const game = makeGameDetail({
+      canStart: true,
+      participants: { edges: [{ node: { ...team, canJoin: true } }] },
     });
 
-    expect(next.viewerCan).toEqual(flags);
+    const next = afterEvent(game, {
+      canStart: false,
+      canEnd: true,
+      participants: { edges: [{ node: { ...team, canJoin: false } }] },
+    });
+
+    expect(next).toMatchObject({
+      canStart: false,
+      canEnd: true,
+      participants: { edges: [{ node: { canJoin: false } }] },
+    });
   });
 
   const updated = makeGameDetail({
@@ -150,9 +147,8 @@ describe("a game that arrives with an event", () => {
   const live = makeGameDetail({
     gameStatus: GameStatus.IN_PROGRESS,
     visibility: GameVisibility.PRIVATE,
-    viewerGameRole: GameRole.OWNER,
     shareToken: "AbCdEfGhIjKlMnOpQrStUv",
-    viewerCan: gameViewerCan({ end: true }),
+    canEnd: true,
     participants: { edges: [makeTeamParticipant("10", 3)] },
   });
 
@@ -160,7 +156,6 @@ describe("a game that arrives with an event", () => {
     "id",
     "gameStatus",
     "visibility",
-    "viewerCan",
     "metadata",
     "participants",
     "scoreRecorded",
@@ -168,12 +163,9 @@ describe("a game that arrives with an event", () => {
     expect(afterEvent(live, { [part]: null })[part]).toEqual(live[part]);
   });
 
-  it.each(["viewerGameRole", "shareToken"] as const)(
-    "takes a null %s from the event's game, where null has a meaning",
-    (part) => {
-      expect(afterEvent(live, { [part]: null })[part]).toBeNull();
-    },
-  );
+  it("takes a null shareToken from the event's game, where null has a meaning", () => {
+    expect(afterEvent(live, { shareToken: null }).shareToken).toBeNull();
+  });
 });
 
 describe("the order of snapshots", () => {

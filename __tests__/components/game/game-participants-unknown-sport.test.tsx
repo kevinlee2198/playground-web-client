@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import type { GameParticipantFragment } from "@/graphql/game.generated";
+import type { GameParticipant_IndividualParticipant_Fragment } from "@/graphql/game.generated";
+import { mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
 
@@ -19,9 +19,11 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { GameParticipants } from "@/components/game/game-participants";
 
+type Participants = GameDetailFragment["participants"];
+
 const teams = basketballGameDetail().participants;
 
-function individual(id: string, displayName: string): GameParticipantFragment {
+function individual(id: string, displayName: string): GameParticipant_IndividualParticipant_Fragment {
   return {
     __typename: "IndividualParticipant",
     id: `p${id}`,
@@ -36,15 +38,16 @@ function individual(id: string, displayName: string): GameParticipantFragment {
   };
 }
 
-function renderParticipants(nodes: GameParticipantFragment[]) {
-  const participants: GameDetailFragment["participants"] = {
+function renderParticipants(nodes: Participants["edges"][number]["node"][]) {
+  const participants: Participants = {
     ...teams,
     edges: nodes.map((node) => ({ cursor: node.id, node })),
   };
   const game = basketballGameDetail({
     ...unknownSport,
     participants,
-    viewerCan: gameViewerCan({ join: true, addParticipants: true }),
+    canJoin: true,
+    canAddParticipants: true,
   });
   return renderWithMessages(<GameParticipants game={game} currentUserId="99" />);
 }
@@ -61,7 +64,7 @@ it("lists the individuals of an unknown sport as individuals, with no add or joi
 });
 
 it("lists the teams of an unknown sport as teams, with no add or join action", () => {
-  renderParticipants(teams.edges.slice(0, 1).map((edge) => edge.node));
+  renderParticipants([mockTeam({ name: "Team Alpha", canJoin: true })]);
 
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
   expectNoAddOrJoin();

@@ -80,16 +80,16 @@ function hasOnlyGuestSides({ edges }: GameDetailFragment["participants"]): boole
   return sides.length > 0 && sides.every((side) => side.__typename === "GuestParticipant");
 }
 
-function useOpenGroups({ viewerCan: { enterStats }, gameStatus }: GameDetailFragment) {
+function useOpenGroups({ canEnterStats, gameStatus }: GameDetailFragment) {
   const [choices, setChoices] = useState<Readonly<Record<string, boolean>>>({});
   const [openByDefault, setOpenByDefault] = useState(
-    enterStats && gameStatus !== GameStatus.FINALIZED,
+    canEnterStats && gameStatus !== GameStatus.FINALIZED,
   );
-  const [couldEnterStats, setCouldEnterStats] = useState(enterStats);
+  const [couldEnterStats, setCouldEnterStats] = useState(canEnterStats);
 
-  if (couldEnterStats !== enterStats) {
-    setCouldEnterStats(enterStats);
-    if (enterStats) setOpenByDefault(true);
+  if (couldEnterStats !== canEnterStats) {
+    setCouldEnterStats(canEnterStats);
+    if (canEnterStats) setOpenByDefault(true);
   }
 
   return {
@@ -165,7 +165,7 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   const openGroups = useOpenGroups(game);
   const [hasReadFailed, setHasReadFailed] = useState(false);
 
-  const { enterStats, enterOwnStats } = game.viewerCan;
+  const { canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
   const viewer = useMemo(
     () => ({ userId: currentUserId, enterStats, enterOwnStats }),
     [currentUserId, enterStats, enterOwnStats],

@@ -14,9 +14,9 @@ import {
   liveGameOf,
   type MockGame,
   mockGame,
-  mockGameViewerCan,
   mockTeam,
   mockUserRef,
+  nothingAllowed,
 } from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
 
@@ -28,7 +28,8 @@ function game(revision: number, homeScore: number, homeRoster = [maya]): MockGam
     id: "game-live",
     revision,
     gameStatus: "IN_PROGRESS",
-    viewerCan: mockGameViewerCan({ enterStats: true }),
+    ...nothingAllowed,
+    canEnterStats: true,
     participants: buildConnection([
       mockTeam({
         id: "home",
@@ -155,9 +156,10 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   authenticatedPage: page,
   next,
 }) => {
+  const answers = { ...nothingAllowed, canUpdate: true };
   const open = {
     ...game(5, 9),
-    viewerCan: mockGameViewerCan({ update: true }),
+    ...answers,
     startDate: "2026-12-01T12:00:00Z",
     viewerInvitation: {
       id: "invitation-1",
@@ -195,7 +197,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   });
   subscription.send({
     __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf({ ...open, ...game(7, 11), viewerCan: open.viewerCan }),
+    game: liveGameOf({ ...open, ...game(7, 11), ...answers }),
   });
 
   await expect(homeScore(page, 11)).toBeVisible();

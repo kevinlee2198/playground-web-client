@@ -109,31 +109,21 @@ fragment GameLive on Game {
   id
   revision
   gameStatus
-  viewerGameRole
-  viewerCan {
-    update
-    delete
-    start
-    end
-    cancel
-    finalizeResults
-    unfinalizeResults
-    manageEditors
-    invite
-    enterStats
-    enterOwnStats
-    join
-    leave
-    addParticipants
-    addMedia
-    moderateMedia
-    reportResult
-    confirmResult
-    disputeResult
-    voidResult
-    reschedule
-    forfeit
-  }
+  canUpdate: can(action: UPDATE)
+  canDelete: can(action: DELETE)
+  canStart: can(action: START)
+  canEnd: can(action: END)
+  canFinalizeResults: can(action: FINALIZE_RESULTS)
+  canUnfinalizeResults: can(action: UNFINALIZE_RESULTS)
+  canManageEditors: can(action: MANAGE_EDITORS)
+  canInvite: can(action: INVITE)
+  canAddParticipants: can(action: ADD_PARTICIPANTS)
+  canEnterStats: can(action: ENTER_STATS)
+  canEnterOwnStats: can(action: ENTER_OWN_STATS)
+  canAddMedia: can(action: ADD_MEDIA)
+  canModerateMedia: can(action: MODERATE_MEDIA)
+  canJoin: can(action: JOIN)
+  canLeave: can(action: LEAVE)
   visibility
   scoreRecorded
   shareToken
@@ -144,6 +134,9 @@ fragment GameLive on Game {
     edges {
       node {
         ...GameParticipant
+        ... on TeamInstance {
+          canJoin: can(action: JOIN)
+        }
       }
     }
   }

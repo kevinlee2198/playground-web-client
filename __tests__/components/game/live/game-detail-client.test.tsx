@@ -53,6 +53,7 @@ import {
   mockBasketballStatsRow,
   mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
+import { nothingAllowed } from "../../../../tests/fixtures/mock-data/games";
 import { unknownSport } from "../../../helpers/unknown-sport";
 
 const alice: UserRef = {
@@ -77,7 +78,7 @@ function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment[
     gameStatus: "COMPLETE",
     visibility: "PUBLIC",
     viewerInvitation: null,
-    viewerCan: { addMedia: false, moderateMedia: false },
+    ...nothingAllowed,
     participants: {
       edges: [
         {

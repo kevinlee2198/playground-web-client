@@ -4,14 +4,13 @@ import type { GameDetailFragment } from "@/components/game/live/game-detail-clie
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
   GameParticipant_IndividualParticipant_Fragment,
-  GameParticipant_TeamInstance_Fragment,
   GuestParticipantFragment,
 } from "@/graphql/game.generated";
 import type { GameStatsSnapshot, StatCategoryKey, StatsRows } from "@/lib/stats/categories";
 import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
+import { mockTeam, nothingAllowed, type MockTeam } from "../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { storeOf } from "../../helpers/sortable-stats-grid";
 import { CATEGORY_KEYS, statFieldsOf } from "../../helpers/stat-fields";
@@ -46,9 +45,9 @@ const guest: GuestParticipantFragment = {
 const NEEDS_ACCOUNTS =
   "Stats can be kept only for players with an account. Guests need an account first.";
 
-const STAFF = gameViewerCan({ enterStats: true });
-const SELF_REPORTER = gameViewerCan({ enterOwnStats: true });
-const WATCHER = gameViewerCan();
+const STAFF = { canEnterStats: true };
+const SELF_REPORTER = { canEnterOwnStats: true };
+const WATCHER = nothingAllowed;
 
 type RowOfEveryCategory = {
   [K in StatCategoryKey]: (row: StatsRows<K>[number]) => void;
@@ -71,10 +70,10 @@ const clearedRowOf = (player: UserRef) => rowWith(player, null);
 function team(
   id: string,
   name: string,
-  roster: GameParticipant_TeamInstance_Fragment["roster"],
+  roster: MockTeam["roster"],
   guests: GuestParticipantFragment[] = [],
-): GameParticipant_TeamInstance_Fragment {
-  return { __typename: "TeamInstance", id, name, roster, guests, metadata: null };
+): MockTeam {
+  return mockTeam({ id, name, roster, guests });
 }
 
 function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -82,7 +81,7 @@ function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     id: "1",
     sportType: SportType.BASKETBALL,
     gameStatus: GameStatus.COMPLETE,
-    viewerCan: WATCHER,
+    ...WATCHER,
     participants: {
       edges: [
         { node: team("10", "Home", [alice, hidden]) },
@@ -193,8 +192,8 @@ describe("when the stats section shows", () => {
   it.each([
     ["anyone's stats", STAFF],
     ["their own stats", SELF_REPORTER],
-  ])("shows it without stats to someone who may enter %s", (_what, viewerCan) => {
-    renderStats(teamGame({ viewerCan }), { BASKETBALL: [] });
+  ])("shows it without stats to someone who may enter %s", (_what, answers) => {
+    renderStats(teamGame(answers), { BASKETBALL: [] });
 
     expect(statsSection()).toBeInTheDocument();
     expect(trigger(/^Home/)).toBeInTheDocument();
@@ -222,14 +221,14 @@ describe("when the stats section shows", () => {
   });
 
   it("says there are no stats yet when a game has no players to enter them for", () => {
-    renderStats(teamGame({ viewerCan: STAFF, participants: { edges: [] } }), { BASKETBALL: [] });
+    renderStats(teamGame({ ...STAFF, participants: { edges: [] } }), { BASKETBALL: [] });
 
     expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("shows nothing for a sport the app does not know, whoever looks", () => {
-    renderStats(teamGame({ ...unknownSport, viewerCan: STAFF }), {});
+    renderStats(teamGame({ ...unknownSport, ...STAFF }), {});
 
     expect(statsSection()).toBeNull();
     expect(headings()).toEqual([]);
@@ -268,7 +267,7 @@ describe("the groups of players", () => {
     ["hidden", hidden, "No stats yet"],
     ["guests", guest, NEEDS_ACCOUNTS],
   ])("has no group for a singles game whose sides are all %s", (_who, side, text) => {
-    renderStats(singlesGame([side, side], { viewerCan: STAFF }), { TENNIS: [] });
+    renderStats(singlesGame([side, side], STAFF), { TENNIS: [] });
 
     expect(within(statsSection()!).getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
@@ -285,7 +284,7 @@ describe("a team without rows", () => {
   const edges = [{ node: team("10", "Home", [], [guest]) }, { node: team("11", "Away", [alice]) }];
 
   it("tells someone who may enter stats that guests need an account", () => {
-    renderStats(teamGame({ viewerCan: STAFF, participants: { edges } }), {});
+    renderStats(teamGame({ ...STAFF, participants: { edges } }), {});
 
     expect(grids()).toEqual([NEEDS_ACCOUNTS, "Away: Alice"]);
   });
@@ -293,8 +292,8 @@ describe("a team without rows", () => {
   it.each([
     ["only their own", SELF_REPORTER],
     ["none", WATCHER],
-  ])("says there are no stats yet to someone who may enter %s", (_what, viewerCan) => {
-    renderStats(teamGame({ viewerCan, participants: { edges } }), { BASKETBALL: [rowOf(alice)] });
+  ])("says there are no stats yet to someone who may enter %s", (_what, answers) => {
+    renderStats(teamGame({ ...answers, participants: { edges } }), { BASKETBALL: [rowOf(alice)] });
 
     expect(grids()).toEqual(["No stats yet", "Away: Alice"]);
   });
@@ -304,7 +303,7 @@ describe("a team without rows", () => {
     ["only hidden players", [hidden]],
   ])("does not speak of guests on a team with %s", (_who, roster) => {
     const participants = { edges: [{ node: team("10", "Home", roster) }] };
-    renderStats(teamGame({ viewerCan: STAFF, participants }), {});
+    renderStats(teamGame({ ...STAFF, participants }), {});
 
     expect(grids()).toEqual(["No stats yet"]);
   });
@@ -312,7 +311,7 @@ describe("a team without rows", () => {
 
 describe("the rows someone who enters stats gets", () => {
   it("are all players of each team in every section, stats or not", () => {
-    renderStats(teamGame({ sportType: SportType.BASEBALL, viewerCan: STAFF }), {});
+    renderStats(teamGame({ sportType: SportType.BASEBALL, ...STAFF }), {});
 
     expect(grids()).toEqual(
       ["Batting", "Pitching", "Fielding"].flatMap((name) => [
@@ -323,7 +322,7 @@ describe("the rows someone who enters stats gets", () => {
   });
 
   it("are their own on their team, and players with stats, when they enter only their own", () => {
-    renderStats(teamGame({ viewerCan: SELF_REPORTER }), { BASKETBALL: [] }, "2");
+    renderStats(teamGame(SELF_REPORTER), { BASKETBALL: [] }, "2");
 
     expect(grids()).toEqual(["No stats yet", "Away: Bob"]);
     expect(screen.getByRole("rowheader", { name: "Bob You" })).toBeInTheDocument();
@@ -358,13 +357,13 @@ describe("the sections of baseball and football", () => {
 
   it.each(
     SECTIONS.flatMap(([sportType, _category, all]) => [
-      { sportType, all, who: "anyone's", viewerCan: STAFF },
-      { sportType, all, who: "their own", viewerCan: SELF_REPORTER },
+      { sportType, all, who: "anyone's", answers: STAFF },
+      { sportType, all, who: "their own", answers: SELF_REPORTER },
     ]),
   )(
     "shows all of a $sportType game, in order, to someone who may enter $who stats",
-    ({ sportType, all, viewerCan }) => {
-      renderStats(teamGame({ sportType, viewerCan }), {});
+    ({ sportType, all, answers }) => {
+      renderStats(teamGame({ sportType, ...answers }), {});
 
       expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(all);
     },
@@ -385,7 +384,7 @@ describe("headings", () => {
   });
 
   it("keeps each team's button inside its heading and ties it to what it opens", () => {
-    renderStats(teamGame({ viewerCan: STAFF }), { BASKETBALL: [rowOf(alice)] });
+    renderStats(teamGame(STAFF), { BASKETBALL: [rowOf(alice)] });
 
     const button = within(screen.getByRole("heading", { name: /^Home/ })).getByRole("button");
     expect(button).toHaveAttribute("aria-expanded", "true");
@@ -404,7 +403,7 @@ describe("names a person entered", () => {
       { node: team("10", "Home", [alice]) },
       { node: { ...team("11", "", [bob, carol]), name: null } },
     ];
-    renderStats(teamGame({ viewerCan: STAFF, participants: { edges } }), {});
+    renderStats(teamGame({ ...STAFF, participants: { edges } }), {});
 
     expect(translateOf("Home")).toBe("no");
     expect(translateOf("Bob & Carol")).toBe("no");
@@ -412,17 +411,17 @@ describe("names a person entered", () => {
 
   it("are not the app's own words for a group", () => {
     const edges = [{ node: { ...team("10", "", []), name: null } }];
-    renderStats(teamGame({ viewerCan: STAFF, participants: { edges } }), {});
+    renderStats(teamGame({ ...STAFF, participants: { edges } }), {});
     expect(translateOf(messages.leagues.team.unnamed)).toBeNull();
 
-    renderStats(singlesGame([alice, bob], { viewerCan: STAFF }), {});
+    renderStats(singlesGame([alice, bob], STAFF), {});
     expect(translateOf("Players")).toBeNull();
   });
 });
 
 describe("the sort of a team's grid", () => {
   it("survives closing and opening the team, and stays with that team", () => {
-    renderStats(teamGame({ viewerCan: STAFF }), { BASKETBALL: [rowOf(alice), rowOf(bob)] });
+    renderStats(teamGame(STAFF), { BASKETBALL: [rowOf(alice), rowOf(bob)] });
     const assists = (name: string) =>
       within(screen.getByRole("grid", { name })).getByRole("columnheader", { name: "Assists" });
     fireEvent.click(within(assists("Home")).getByRole("button"));
@@ -446,8 +445,8 @@ describe("whether a team's stats are open", () => {
     [false, "someone who may enter stats", GameStatus.FINALIZED, STAFF],
     [false, "someone who may enter only their own", GameStatus.IN_PROGRESS, SELF_REPORTER],
     [false, "someone watching", GameStatus.IN_PROGRESS, WATCHER],
-  ])("starts as %s for %s in a %s game", (open, _who, gameStatus, viewerCan) => {
-    renderStats(teamGame({ gameStatus, viewerCan }), stats);
+  ])("starts as %s for %s in a %s game", (open, _who, gameStatus, answers) => {
+    renderStats(teamGame({ gameStatus, ...answers }), stats);
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", String(open));
     expect(trigger(/^Away/)).toHaveAttribute("aria-expanded", String(open));
@@ -456,7 +455,7 @@ describe("whether a team's stats are open", () => {
   it("opens when the right to enter stats arrives during the visit", () => {
     const { update } = renderStats(teamGame({ gameStatus: GameStatus.SCHEDULED }), stats);
 
-    update(teamGame({ gameStatus: GameStatus.IN_PROGRESS, viewerCan: STAFF }));
+    update(teamGame({ gameStatus: GameStatus.IN_PROGRESS, ...STAFF }));
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "true");
   });
@@ -466,36 +465,36 @@ describe("whether a team's stats are open", () => {
     fireEvent.click(trigger(/^Home/));
     fireEvent.click(trigger(/^Home/));
 
-    update(teamGame({ gameStatus: GameStatus.IN_PROGRESS, viewerCan: STAFF }));
+    update(teamGame({ gameStatus: GameStatus.IN_PROGRESS, ...STAFF }));
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "false");
     expect(trigger(/^Away/)).toHaveAttribute("aria-expanded", "true");
   });
 
   it("leaves closed what the person closed when the right goes and comes back", () => {
-    const { update } = renderStats(teamGame({ viewerCan: STAFF }), stats);
+    const { update } = renderStats(teamGame(STAFF), stats);
     fireEvent.click(trigger(/^Home/));
 
     update(teamGame());
-    update(teamGame({ viewerCan: STAFF }));
+    update(teamGame(STAFF));
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "false");
   });
 
   it("does not close anything when the result becomes final", () => {
-    const { update } = renderStats(teamGame({ viewerCan: STAFF }), stats);
+    const { update } = renderStats(teamGame(STAFF), stats);
 
-    update(teamGame({ gameStatus: GameStatus.FINALIZED, viewerCan: STAFF }));
+    update(teamGame({ gameStatus: GameStatus.FINALIZED, ...STAFF }));
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "true");
   });
 
   it("remembers the person's choice across a failed and repeated read", () => {
-    const { update } = renderStats(teamGame({ viewerCan: STAFF }), stats);
+    const { update } = renderStats(teamGame(STAFF), stats);
     fireEvent.click(trigger(/^Home/));
 
-    update(teamGame({ viewerCan: STAFF }), { BASKETBALL: null });
-    update(teamGame({ viewerCan: STAFF }), stats);
+    update(teamGame(STAFF), { BASKETBALL: null });
+    update(teamGame(STAFF), stats);
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "false");
   });

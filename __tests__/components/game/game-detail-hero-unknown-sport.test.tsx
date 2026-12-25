@@ -25,7 +25,6 @@ import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
 
@@ -34,7 +33,7 @@ async function renderHero(overrides: Partial<GameDetailFragment>) {
     await GameDetailHero({
       game: basketballGameDetail({
         ...unknownSport,
-        viewerCan: gameViewerCan({ update: true }),
+        canUpdate: true,
         ...overrides,
       }),
       locationText: null,

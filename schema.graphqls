@@ -1,4 +1,4 @@
-# From the backend at 55f74eb6e60798848b0f0a792932bd5447ff95cd
+# From the backend at 2ab200c1ba90fdf6437966c0f9b6737cc3917ff1
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1360,7 +1360,7 @@ type GameViewerCan {
   finalizeResults: Boolean!
   """game:update AND gameStatus = FINALIZED. On a league game with a confirmed result, unfinalizing reopens confirmation. False when the Game's League or Group is archived."""
   unfinalizeResults: Boolean!
-  """game:add_editor (owner only)."""
+  """game:manage_editors (owner only)."""
   manageEditors: Boolean!
   """game:send_invitation AND the game accepts invitations (not COMPLETE, FINALIZED, CANCELLED or FORFEITED). False when the Game's League or Group is archived."""
   invite: Boolean!
@@ -1383,6 +1383,42 @@ type GameViewerCan {
 extend type Game {
   """What the viewer may do to this game. Gate UI on these flags instead of re-deriving permissions."""
   viewerCan: GameViewerCan!
+}
+
+"""
+Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
+protects nothing; the check when the action runs does.
+"""
+enum Action {
+  UPDATE
+  DELETE
+  START
+  END
+  FINALIZE_RESULTS
+  UNFINALIZE_RESULTS
+  MANAGE_EDITORS
+  INVITE
+  ADD_PARTICIPANTS
+  """The statistics of every player."""
+  ENTER_STATS
+  """The viewer's own statistics."""
+  ENTER_OWN_STATS
+  ADD_MEDIA
+  """Delete media that someone else added."""
+  MODERATE_MEDIA
+  """Game: a singles game. TeamInstance: this team."""
+  JOIN
+  LEAVE
+}
+
+extend type Game {
+  """Whether the viewer may do this to the game right now. False for a visitor."""
+  can(action: Action!): Boolean!
+}
+
+extend type TeamInstance {
+  """Whether the viewer may do this to the team right now. False for a visitor. Only JOIN can be asked about a team."""
+  can(action: Action!): Boolean!
 }
 
 type GameEdge implements Edge {
@@ -7052,13 +7088,14 @@ type Mutation {
   logGame(input: LogGameInput!): LogGameResult!
   """
   Update a game.
-  Refused when the game is gone, the caller may not edit it, its League or Group is archived, or the game
-  does not take the setting.
+  Refused when the game is gone, cancelled or forfeited, the caller may not edit it, its League or Group is archived,
+  or the game does not take the setting.
   """
   updateGame(input: UpdateGameInput!): UpdateGameResult!
   """
   Delete a game.
-  Refused when the game is gone, the caller may not delete it, or its League or Group is archived.
+  Refused when the game is gone, the caller may not delete it, or its League or Group is archived and the game is not
+  cancelled.
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
@@ -7067,9 +7104,10 @@ type Mutation {
   individual: a caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
-  Refused when the game is gone or takes the other kind of participant, the caller may not add one of the accounts, one
-  of them took itself off a game whose result was entered after it was played, both singles sides of such a game are
-  taken, or the Game's League or Group is archived.
+  Refused when the game is gone, cancelled, forfeited or takes the other kind of participant, the caller may not add one
+  of the accounts, one of them took itself off a game whose result was entered after it was played, both singles sides of
+  such a game are taken, or the Game's League or Group is archived.
+  Someone who is in the singles game already counts as added.
   """
   addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
   """
@@ -7103,8 +7141,10 @@ type Mutation {
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
-  Refused when the team is full or gone, the caller may not add the account, the account took itself off a game whose
-  result was entered after it was played, or the Game's League or Group is archived.
+  Refused when the team is full or gone, the Game is cancelled or forfeited, the caller may not add the account, the
+  caller already plays on another team of the Game, the account took itself off a game whose result was entered after it
+  was played, or the Game's League or Group is archived.
+  Someone who is on the team already counts as added.
   """
   addUserToTeamInstance(input: AddUserToTeamInstanceInput!): AddUserToTeamInstanceResult!
   """
@@ -7352,7 +7392,8 @@ type Mutation {
   ): SaveVolleyballStatsResult!
   """
   Invite people to a game. The answer says who has an open invitation now and who was not invited.
-  Refused, and nothing is sent, when the game is over, the caller does not manage it, or its League or Group is archived.
+  Refused, and nothing is sent, when the game is over, cancelled or forfeited, the caller does not manage it, or its
+  League or Group is archived.
   """
   sendGameInvitations(input: SendGameInvitationsInput!): SendGameInvitationsResult!
   """

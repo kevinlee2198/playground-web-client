@@ -4,10 +4,10 @@ import { answerGamePage } from "../fixtures/game-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import {
-  mockGameViewerCan,
   mockIndividual,
   mockLoggedGame,
   mockUserRef,
+  nothingAllowed,
 } from "../fixtures/mock-data/games";
 
 async function box(locator: Locator) {
@@ -66,10 +66,7 @@ test("a non-member sees No score recorded", async ({
   authenticatedPage,
   next,
 }) => {
-  answerGamePage(
-    next,
-    mockLoggedGame({ viewerGameRole: null, viewerCan: mockGameViewerCan() }),
-  );
+  answerGamePage(next, mockLoggedGame(nothingAllowed));
   await authenticatedPage.goto("/en/game/game-logged-1");
 
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();

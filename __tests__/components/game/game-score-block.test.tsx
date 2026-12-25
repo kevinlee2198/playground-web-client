@@ -124,16 +124,15 @@ vi.mock("@/components/game/scoreboard/volleyball-score-form", () => ({
 }));
 
 import { GameScoreBlock } from "@/components/game/game-score-block";
-import { GameRole, GameStatus, SportType } from "@/graphql/enums.generated";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return basketballGameDetail({
-    viewerCan: gameViewerCan({ update: true }),
+    canUpdate: true,
     ...overrides,
   });
 }
@@ -148,6 +147,7 @@ function makeGameWithFewParticipants(): GameDetailFragment {
             id: "10",
             name: "Team Alpha",
             roster: [], guests: [],
+            canJoin: false,
             metadata: null,
           },
         },
@@ -292,12 +292,11 @@ describe("GameScoreBlock", () => {
     expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
   });
 
-  it("shows the edit-score button from viewerCan.update", () => {
+  it("shows the edit-score button when canUpdate", () => {
     render(
       <GameScoreBlock
         game={makeGame({
-          viewerGameRole: null,
-          viewerCan: gameViewerCan({ update: true }),
+          canUpdate: true,
           gameStatus: GameStatus.IN_PROGRESS,
         })}
         statusPill={<span>Live</span>}
@@ -311,7 +310,7 @@ describe("GameScoreBlock", () => {
     render(
       <GameScoreBlock
         game={makeGame({
-          viewerCan: gameViewerCan({ update: true }),
+          canUpdate: true,
           gameStatus: GameStatus.COMPLETE,
         })}
         statusPill={<span>Final</span>}
@@ -321,12 +320,11 @@ describe("GameScoreBlock", () => {
     expect(screen.getByRole("button", { name: "Edit Score" })).toBeInTheDocument();
   });
 
-  it("hides it when update is false", () => {
+  it("hides it when canUpdate is false", () => {
     render(
       <GameScoreBlock
         game={makeGame({
-          viewerGameRole: GameRole.OWNER,
-          viewerCan: gameViewerCan({ update: false }),
+          canUpdate: false,
           gameStatus: GameStatus.IN_PROGRESS,
         })}
         statusPill={<span>Live</span>}
@@ -342,7 +340,6 @@ describe("GameScoreBlock", () => {
     render(
       <GameScoreBlock
         game={makeGame({
-          viewerGameRole: GameRole.OWNER,
           gameStatus: GameStatus.SCHEDULED,
         })}
         statusPill={<span>Upcoming</span>}
@@ -476,6 +473,7 @@ describe("GameScoreBlock", () => {
                   id: "10",
                   name: "Team Alpha",
                   roster: [], guests: [],
+                  canJoin: false,
                   metadata: {
                     __typename: "VolleyballParticipantMetadata",
                     setsWon: 2,
@@ -489,6 +487,7 @@ describe("GameScoreBlock", () => {
                   id: "11",
                   name: "Team Beta",
                   roster: [], guests: [],
+                  canJoin: false,
                   metadata: {
                     __typename: "VolleyballParticipantMetadata",
                     setsWon: 1,
@@ -514,7 +513,7 @@ describe("GameScoreBlock", () => {
         game={makeGame({
           gameStatus: GameStatus.COMPLETE,
           scoreRecorded: false,
-          viewerCan: gameViewerCan({ update: true }),
+          canUpdate: true,
         })}
         statusPill={<span>Final</span>}
       />,
@@ -547,7 +546,7 @@ describe("GameScoreBlock", () => {
         game={makeGame({
           gameStatus: GameStatus.COMPLETE,
           scoreRecorded: false,
-          viewerCan: gameViewerCan(),
+          canUpdate: false,
         })}
         statusPill={<span>Final</span>}
       />,

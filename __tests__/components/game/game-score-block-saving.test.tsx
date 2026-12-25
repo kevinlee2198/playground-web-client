@@ -13,7 +13,6 @@ import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
 import type { ParticipantMetadataInput } from "@/graphql/inputs.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Outcome = Awaited<ReturnType<typeof updateParticipantScores>>;
@@ -41,7 +40,7 @@ beforeEach(() => {
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
     <GameScoreBlock
-      game={basketballGameDetail({ viewerCan: gameViewerCan({ update: true }), ...overrides })}
+      game={basketballGameDetail({ canUpdate: true, ...overrides })}
       statusPill={<span id="game-status" tabIndex={-1} />}
     />
   );
@@ -66,6 +65,7 @@ function sides(metadata: ParticipantMetadataFragment[]): GameDetailFragment["par
         name: `Team ${index}`,
         roster: [],
         guests: [],
+        canJoin: false,
         metadata: sideMetadata,
       },
     })),
