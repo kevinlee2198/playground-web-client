@@ -71,6 +71,7 @@ async function chooseAndUpload(container: HTMLElement) {
   screen.getByRole("button", { name: "Upload photo" }).focus();
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
   fireEvent.click(await screen.findByRole("button", { name: "Upload" }));
+  return file;
 }
 
 function askToRemove() {
@@ -135,7 +136,7 @@ describe("a new profile photo", () => {
     vi.mocked(confirmUpload).mockResolvedValue(answer);
     const { container } = renderWithMessages(avatar(image("old")));
 
-    await chooseAndUpload(container);
+    const file = await chooseAndUpload(container);
 
     await waitFor(() =>
       expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" }),
@@ -148,6 +149,7 @@ describe("a new profile photo", () => {
 
     await waitFor(() => expect(confirmUpload).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(toast.add).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(uploadToS3).mock.lastCall?.[0]).toBe(file);
   });
 
   it("the preview cannot be closed while the photo is sent", async () => {

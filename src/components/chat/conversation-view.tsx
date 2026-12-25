@@ -273,6 +273,7 @@ export function ConversationView({
       } else if (requested.kind === "refused") {
         toast.add({ title: tRoot("common.errors.invalidFile"), type: "error" });
       }
+      if (sentence === "refused") await readRoomAgain();
       throw new Error("Request upload failed");
     }
 
@@ -367,8 +368,7 @@ export function ConversationView({
     }
   };
 
-  const handleMembersChange = async (change: MembersChange) => {
-    changeMembers(change);
+  const readRoomAgain = async () => {
     const roomRead = startRoomRead();
     try {
       const roomData = await readChatRoom(roomId);
@@ -376,6 +376,11 @@ export function ConversationView({
     } finally {
       roomRead.end();
     }
+  };
+
+  const handleMembersChange = async (change: MembersChange) => {
+    changeMembers(change);
+    await readRoomAgain();
   };
 
   const openDeleteDialog = (messageId: string) => {

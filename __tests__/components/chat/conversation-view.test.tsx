@@ -27,6 +27,7 @@ import { ConversationView } from "@/components/chat/conversation-view";
 import { toast } from "@/components/ui/toast";
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
+import type { ChatRoomDetailNode } from "@/lib/types/chat";
 
 type Requested = Awaited<ReturnType<typeof requestChatMediaUpload>>;
 
@@ -35,6 +36,20 @@ const pageInfo = {
   hasNextPage: false,
   startCursor: null,
   endCursor: null,
+};
+
+const room: ChatRoomDetailNode = {
+  __typename: "DirectMessageChatRoom",
+  id: "1",
+  createdDate: "2026-01-01T00:00:00Z",
+  viewerCan: {
+    sendMessage: true,
+    addMember: false,
+    removeMember: false,
+    leave: false,
+    updateMemberRole: false,
+  },
+  members: { edges: [], pageInfo },
 };
 
 async function sendRejectedPhoto(rejection: {
@@ -49,7 +64,7 @@ async function sendRejectedPhoto(rejection: {
   await sendPhoto();
 }
 
-async function sendPhoto() {
+async function pressSend() {
   const { container } = renderWithMessages(
     <ConversationView
       roomId="1"
@@ -66,6 +81,11 @@ async function sendPhoto() {
   });
   fireEvent.change(caption, { target: { value: "Keep this caption" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  return caption;
+}
+
+async function sendPhoto() {
+  const caption = await pressSend();
   await waitFor(() => expect(caption).toBeEnabled());
   return caption;
 }
@@ -75,19 +95,7 @@ describe("ConversationView refused media", () => {
     vi.clearAllMocks();
     URL.createObjectURL = vi.fn(() => "blob:photo");
     URL.revokeObjectURL = vi.fn();
-    vi.mocked(readChatRoom).mockResolvedValue({
-      __typename: "DirectMessageChatRoom",
-      id: "1",
-      createdDate: "2026-01-01T00:00:00Z",
-      viewerCan: {
-        sendMessage: true,
-        addMember: false,
-        removeMember: false,
-        leave: false,
-        updateMemberRole: false,
-      },
-      members: { edges: [], pageInfo },
-    });
+    vi.mocked(readChatRoom).mockResolvedValue(room);
     vi.mocked(readMessages).mockResolvedValue({ edges: [], pageInfo });
     vi.mocked(requestChatMediaUpload).mockResolvedValue({
       kind: "worked",
@@ -144,6 +152,23 @@ describe("ConversationView refused media", () => {
     expect(caption).toHaveValue("Keep this caption");
     expect(screen.getByRole("button", { name: "Remove attachment" })).toBeInTheDocument();
     expect(uploadToS3).not.toHaveBeenCalled();
+  });
+
+  it("shows that nothing can be sent any more after a refused upload", async () => {
+    vi.mocked(readChatRoom)
+      .mockResolvedValueOnce(room)
+      .mockResolvedValue({ ...room, viewerCan: { ...room.viewerCan, sendMessage: false } });
+    vi.mocked(requestChatMediaUpload).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+
+    await pressSend();
+
+    expect(
+      await screen.findByText("You can no longer send messages to this person"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
   });
 
   it("keeps the caption when no answer comes", async () => {
