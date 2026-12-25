@@ -50,6 +50,13 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
+  const isButtonFocusedRef = useRef(false);
+  useEffect(() => {
+    if (canEdit || !isButtonFocusedRef.current) return;
+    isButtonFocusedRef.current = false;
+    document.getElementById("game-status")?.focus();
+  }, [canEdit]);
+
   const isFinalized = game.gameStatus === GameStatus.FINALIZED;
   useEffect(() => {
     if (canEdit || !isEditing || isSaving) return;
@@ -127,6 +134,8 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
             className="min-h-11 min-w-11"
             aria-label={scoreMissing ? undefined : t("game.scoreboard.edit")}
             onClick={() => setIsEditing(true)}
+            onFocus={() => (isButtonFocusedRef.current = true)}
+            onBlur={() => (isButtonFocusedRef.current = false)}
           >
             {scoreMissing ? t("game.scoreboard.addScore") : <Pencil className="h-4 w-4" />}
           </Button>

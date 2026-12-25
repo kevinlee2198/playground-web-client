@@ -124,6 +124,15 @@ describe("GameScoreBlock", () => {
     expect(editButton()).toHaveFocus();
   });
 
+  it("moves the focus from the button to the status when the person may no longer edit", () => {
+    const { rerender } = renderWithMessages(block());
+    editButton()?.focus();
+
+    rerender(block({ canUpdate: false }));
+
+    expect(screen.getByText("The status")).toHaveFocus();
+  });
+
   it.each([
     ["Edit Score", "45", aWinner],
     ["Add Score", "Team Alpha vs Team Beta", noScore],
