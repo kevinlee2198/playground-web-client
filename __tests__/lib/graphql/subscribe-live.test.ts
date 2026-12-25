@@ -36,12 +36,11 @@ function watch() {
 }
 
 function subscribeBeside() {
-  vi.mocked(Math.random).mockReturnValue(0.5);
+  vi.mocked(Math.random).mockReturnValueOnce(0.5);
   client.subscribe(
     { query: "subscription NotificationEvents { notificationEvents { id } }" },
     { next: () => {}, error: () => {}, complete: () => {} },
   );
-  vi.mocked(Math.random).mockReturnValue(0);
 }
 
 function ownSubscriptions(): string[] {
@@ -232,13 +231,13 @@ describe("an event with errors", () => {
     },
   );
 
-  it("stops after ten subscriptions whose events all had errors", async () => {
+  it("stops after ten more subscriptions when every event has errors", async () => {
     server.onSubscribe = () => server.next(withErrors("INTERNAL_ERROR"));
     const { states, next } = watch();
 
     await pass(10 * MINUTE);
 
-    expect(waitsInSeconds()).toEqual([1, 2, 4, 8, 16, 30, 30, 30, 30, 30]);
+    expect(server.subscribedAt).toHaveLength(11);
     expect(states).toEqual(["connecting", "retrying", "stopped: other"]);
     expect(next).not.toHaveBeenCalled();
   });

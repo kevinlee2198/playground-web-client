@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readLiveToken } from "@/lib/graphql/live-token";
+import { type LiveToken, readLiveToken } from "@/lib/graphql/live-token";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 
 vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken: vi.fn() }));
+
+const TOKEN: LiveToken = { token: "token", expiresAt: null, subject: "person" };
 
 let closeDelay = 0;
 const sent: { type: string; payload?: unknown }[] = [];
@@ -34,6 +36,15 @@ class FakeWebSocket {
   }
 }
 
+function connect() {
+  const error = vi.fn();
+  getGraphQLWsClient("person").subscribe(
+    { query: "subscription{gameEvents{id}}" },
+    { next: vi.fn(), error, complete: vi.fn() },
+  );
+  return error;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("NEXT_PUBLIC_API_SERVER_URL", "http://backend.test");
@@ -55,12 +66,8 @@ it.each([0, 500, 1500])("connects again, and only with a token, when the token c
   closeDelay = delay;
   vi.mocked(readLiveToken)
     .mockRejectedValueOnce(new Error("Keycloak is unavailable"))
-    .mockResolvedValue({ token: "token", expiresAt: null, subject: "person" });
-  const error = vi.fn();
-  getGraphQLWsClient("person").subscribe(
-    { query: "subscription{gameEvents{id}}" },
-    { next: vi.fn(), error, complete: vi.fn() },
-  );
+    .mockResolvedValue(TOKEN);
+  const error = connect();
 
   await vi.advanceTimersByTimeAsync(500);
   expect(readLiveToken).toHaveBeenCalledOnce();
@@ -75,30 +82,17 @@ it.each([0, 500, 1500])("connects again, and only with a token, when the token c
 
 describe("the connection", () => {
   let server: ReturnType<typeof createFakeSocketServer>["server"];
-  const error = vi.fn();
-
-  function connect() {
-    getGraphQLWsClient("person").subscribe(
-      { query: "subscription{gameEvents{id}}" },
-      { next: vi.fn(), error, complete: vi.fn() },
-    );
-  }
 
   beforeEach(() => {
-    error.mockReset();
     const fake = createFakeSocketServer();
     server = fake.server;
     vi.stubGlobal("WebSocket", fake.FakeWebSocket);
-    vi.mocked(readLiveToken).mockResolvedValue({
-      token: "token",
-      expiresAt: null,
-      subject: "person",
-    });
+    vi.mocked(readLiveToken).mockResolvedValue(TOKEN);
   });
 
   it("connects again when the server could not be reached", async () => {
     server.isReachable = false;
-    connect();
+    const error = connect();
     await vi.advanceTimersByTimeAsync(500);
     expect(server.connections).toHaveLength(1);
 
@@ -123,7 +117,7 @@ describe("the connection", () => {
 
   it("45 seconds without a message close the connection, and a new one follows", async () => {
     server.isSilent = true;
-    connect();
+    const error = connect();
     await vi.advanceTimersByTimeAsync(44_900);
     expect(server.last().closedByClient).toBeNull();
 
