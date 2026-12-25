@@ -138,12 +138,11 @@ function InviteUsersPanel({
       invitee.__typename === "User" ? [[invitee.id, status] as const] : [],
     ),
   );
-  const stagedIds = new Set(stagedUsers.map(({ id }) => id));
   const searchedText = searchQuery.trim();
   const people = search.results.map(({ node }) => ({
     user: node,
     status: invitationStatuses.get(node.id),
-    isStaged: stagedIds.has(node.id),
+    isStaged: stagedUsers.some(({ id }) => id === node.id),
   }));
   const foundNobody =
     !search.isPending &&
@@ -333,8 +332,6 @@ function InviteUsersPanel({
             <ScrollArea className="max-h-[200px]">
               <div className="space-y-2">
                 {sentInvitations.map((invitation) => {
-                  const isAccepted =
-                    invitation.status === GameInvitationStatus.ACCEPTED;
                   const invitee = invitation.invitee;
                   return (
                     <div
@@ -360,7 +357,7 @@ function InviteUsersPanel({
                           </span>
                         ) : null}
                       </div>
-                      {!isAccepted && (
+                      {invitation.status !== GameInvitationStatus.ACCEPTED && (
                         <Button
                           variant="ghost"
                           size="icon"

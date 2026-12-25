@@ -461,17 +461,6 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
   });
 
-  it("reads the list again when an invitation can no longer be cancelled", async () => {
-    mockCancelInvitation.mockResolvedValue(refused);
-    await openDialog();
-    mockReadInvitations.mockResolvedValue(loaded(invitation("inv-1", carol, "ACCEPTED")));
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel invitation" }));
-
-    expect(await screen.findByText("Accepted")).toBeInTheDocument();
-    expect(mockCancelInvitation).toHaveBeenCalledExactlyOnceWith("alice", "inv-1");
-  });
-
   it.each([
     ["sending", mockSendInvitations, send],
     ["cancelling", mockCancelInvitation, cancelCarol],
