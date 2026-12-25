@@ -177,6 +177,19 @@ describe("ManageEditorsDialog", () => {
     expect(screen.getAllByRole("button", { name: "Remove Editor" })).toHaveLength(2);
   });
 
+  it("puts the focus in the search box after adding an editor", async () => {
+    mockAddEditor.mockResolvedValue(added("gm-3", sam));
+    await openDialog();
+    search("s");
+    const add = await screen.findByRole("button", { name: "Add Editor" });
+    add.focus();
+
+    fireEvent.click(add);
+
+    await waitFor(() => expect(screen.getByPlaceholderText("Search users…")).toHaveValue(""));
+    expect(screen.getByPlaceholderText("Search users…")).toHaveFocus();
+  });
+
   it("adding someone who is already an editor lists them once", async () => {
     mockReadMembers.mockResolvedValue(
       loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor),

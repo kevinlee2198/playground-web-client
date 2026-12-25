@@ -127,8 +127,12 @@ function InviteUsersPanel({
     setAttempt((count) => count + 1);
   }
 
-  function readAgainAfterRefusal(): void {
+  function focusTitleUnlessSearching(): void {
     if (document.activeElement !== searchBoxRef.current) focusHeading(titleId);
+  }
+
+  function readAgainAfterRefusal(): void {
+    focusTitleUnlessSearching();
     readAgain();
   }
 
@@ -142,6 +146,7 @@ function InviteUsersPanel({
     setStagedUsers((prev) => [...prev, user]);
     setNotInvited([]);
     setSearchQuery("");
+    searchBoxRef.current?.focus();
   }
 
   function handleRemoveStaged(userId: string): void {
@@ -165,6 +170,7 @@ function InviteUsersPanel({
             stagedUsers.filter((u) => sent.notInvited.includes(u.id)).map(getFullName),
           );
           setStagedUsers((prev) => prev.filter((u) => !stagedUsers.includes(u)));
+          focusTitleUnlessSearching();
           if (isReadingAgain) readAgain();
         },
         readAgain: readAgainAfterRefusal,
@@ -176,6 +182,7 @@ function InviteUsersPanel({
     sendCancel((owner) => cancelGameInvitation(owner, invitationId), {
       worked: () => {
         setInvitations((prev) => prev?.filter((inv) => inv.id !== invitationId) ?? null);
+        focusTitleUnlessSearching();
         if (isReadingAgain) readAgain();
       },
       readAgain: readAgainAfterRefusal,

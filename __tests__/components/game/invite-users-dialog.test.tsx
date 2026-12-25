@@ -114,12 +114,18 @@ async function stage(name: string) {
   fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
 }
 
+function pressButton(name: string) {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  fireEvent.click(button);
+}
+
 function send() {
-  fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+  pressButton("Send Invitations");
 }
 
 function cancelCarol() {
-  fireEvent.click(screen.getByRole("button", { name: "Cancel invitation" }));
+  pressButton("Cancel invitation");
 }
 
 async function expectFreeButtons() {
@@ -404,6 +410,22 @@ describe("InviteUsersDialog", () => {
 
     await act(async () => reading.resolve(loaded()));
     expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["sending", mockSendInvitations, send, () => sent([])],
+    ["cancelling", mockCancelInvitation, cancelCarol, () => ({ kind: "worked", data: {} })],
+  ])("puts the focus in the search box after choosing someone, and on the title after %s", async (_case, action, press, outcome) => {
+    action.mockResolvedValue(outcome());
+    await openDialog();
+    await stage("Alice Smith");
+    expect(screen.getByPlaceholderText("Search users to invite…")).toHaveFocus();
+
+    press();
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Invite Users" })).toHaveFocus(),
+    );
   });
 
   it("a refusal leaves the focus in the search box of a person who went on typing", async () => {

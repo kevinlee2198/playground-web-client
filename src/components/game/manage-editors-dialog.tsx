@@ -65,6 +65,7 @@ export function ManageEditorsDialog({
 
   const [searchQuery, setSearchQuery] = useState("");
   const search = useSearchResults(open ? searchQuery : "", 10);
+  const searchBoxRef = useRef<HTMLInputElement>(null);
 
   const [removeTarget, setRemoveTarget] = useState<GameMemberFragment | null>(null);
   const [transferTarget, setTransferTarget] = useState<GameMemberFragment | null>(null);
@@ -116,6 +117,7 @@ export function ManageEditorsDialog({
           ...new Map([...(prev ?? []), gameMember].map((member) => [member.id, member])).values(),
         ]);
         setSearchQuery("");
+        searchBoxRef.current?.focus();
         if (isReadingAgain) readAgain();
       },
       readAgain: readAgainAfterRefusal,
@@ -288,6 +290,7 @@ export function ManageEditorsDialog({
                     renderPerson={renderFoundPerson}
                   >
                     <Input
+                      ref={searchBoxRef}
                       placeholder={tSearch("placeholder")}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
