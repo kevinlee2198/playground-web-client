@@ -5,13 +5,8 @@ import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import { change, type Owner } from "@/lib/graphql/change";
 import { authRequest } from "@/lib/graphql/request";
-import {
-  actionFailure,
-  mutationResult,
-  unexpectedFailure,
-} from "@/lib/graphql/result";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import {
   AddGameEditorDocument,
   GameMembersDocument,
@@ -30,51 +25,16 @@ import {
 import { MoreGameMediaDocument } from "./game-media.generated";
 import { type GameUpdate, updateGameSchema } from "./update-schemas";
 
-interface GameActionResult {
-  success: boolean;
-  gameId?: string;
-  errorType?: string;
-  message?: string;
+export async function createGame(owner: Owner, input: CreateGameInput) {
+  return change(owner, CreateGameDocument, { input });
 }
 
-export async function createGame(
-  input: CreateGameInput,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(CreateGameDocument, { input }),
-      "createGame",
-      "CreateGameResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/games", "page");
-    return { success: true, gameId: result.data.game.id };
-  } catch (error) {
-    console.error("Failed to create game:", error);
-    return unexpectedFailure("Failed to create game");
-  }
-}
-
-export async function updateGame(
-  input: GameUpdate,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(UpdateGameDocument, {
-        input: updateGameSchema.parse(input),
-      }),
-      "updateGame",
-      "UpdateGameResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameId: input.id };
-  } catch (error) {
-    console.error("Failed to update game:", error);
-    return unexpectedFailure("Failed to update game");
-  }
+export async function updateGame(owner: Owner, input: GameUpdate) {
+  const outcome = await change(owner, UpdateGameDocument, {
+    input: updateGameSchema.parse(input),
+  });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function deleteGame(owner: Owner, id: string) {

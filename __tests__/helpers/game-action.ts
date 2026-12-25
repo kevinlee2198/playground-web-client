@@ -40,7 +40,6 @@ export function describeMutation<TResult extends object, TVariables>(
     answer,
     input,
     result,
-    path = "/[locale]/game/[id]",
     failure,
   }: {
     call: () => Promise<unknown>;
@@ -48,7 +47,6 @@ export function describeMutation<TResult extends object, TVariables>(
     answer: NoInfer<TResult>;
     input: unknown;
     result: object;
-    path?: string;
     failure: string;
   },
 ) {
@@ -67,7 +65,10 @@ export function describeMutation<TResult extends object, TVariables>(
           headers: expect.objectContaining(signedIn),
         }),
       ]);
-      expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(path, "page");
+      expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(
+        "/[locale]/game/[id]",
+        "page",
+      );
     });
 
     it("returns only the type and the message of an error in the union", async () => {
@@ -117,12 +118,14 @@ export function describeChange<TResult extends object, TVariables>(
     answer,
     input,
     refreshes = true,
+    checksInput = false,
   }: {
     call: (owner: Owner) => Promise<Outcome<unknown, unknown>>;
     document: TypedDocument<TResult, TVariables>;
     answer: NoInfer<TResult>;
     input: unknown;
     refreshes?: boolean;
+    checksInput?: boolean;
   },
 ) {
   const [[field, response]] = Object.entries(answer);
@@ -154,6 +157,17 @@ export function describeChange<TResult extends object, TVariables>(
       expect(await call("subject")).toStrictEqual({ kind: "refused", error });
       expect(refresh).toHaveBeenCalledOnce();
     });
+
+    if (checksInput) {
+      it("returns only the type and the reference of an input error, and leaves the page alone", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const error = { __typename: "InputError", reference: "reference-1" };
+        answerWith({ data: { [field]: error } });
+
+        expect(await call("subject")).toStrictEqual({ kind: "refused", error });
+        expect(refresh).not.toHaveBeenCalled();
+      });
+    }
 
     it("leaves the page alone when the request fails", async () => {
       failRequest();

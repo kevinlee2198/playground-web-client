@@ -49,7 +49,6 @@ import { readToken } from "@/lib/graphql/access-token";
 import {
   answerWith,
   describeChange,
-  describeMutation,
   failRequest,
   sentRequests,
   signedIn,
@@ -86,47 +85,37 @@ const newGame: CreateGameInput = {
   },
 };
 
-describeMutation("createGame", {
-  call: () => createGame(newGame),
+describeChange("createGame", {
+  call: (owner) => createGame(owner, newGame),
   document: CreateGameDocument,
   answer: { createGame: { __typename: "CreateGameResponse", game } },
   input: newGame,
-  result: { success: true, gameId: "7" },
-  path: "/[locale]/games",
-  failure: "Failed to create game",
+  refreshes: false,
 });
 
-describeMutation("updateGame", {
-  call: () => updateGame({ id: "7", startDate: START }),
+describeChange("updateGame", {
+  call: (owner) => updateGame(owner, { id: "7", startDate: START }),
   document: UpdateGameDocument,
-  answer: { updateGame: { __typename: "UpdateGameResponse", game } },
+  answer: { updateGame: { __typename: "UpdateGameResponse" } },
   input: { id: "7", startDate: START },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to update game",
+  checksInput: true,
 });
 
 describe("updateGame's input", () => {
   async function sentInput(input: UpdateGameInput) {
-    answerWith({
-      data: { updateGame: { __typename: "UpdateGameResponse", game } },
-    });
-    const result = await updateGame(input as Parameters<typeof updateGame>[0]);
-    return { result, input: sentRequests()[0]?.variables.input };
+    answerWith({ data: { updateGame: { __typename: "UpdateGameResponse" } } });
+    await updateGame("subject", input as Parameters<typeof updateGame>[1]);
+    return sentRequests()[0].variables.input;
   }
 
   it("refuses to clear the start date, and sends nothing", async () => {
-    const { result } = await sentInput({ id: "7", startDate: null });
+    await expect(sentInput({ id: "7", startDate: null })).rejects.toThrow();
 
-    expect(result).toEqual({
-      success: false,
-      errorType: "UNEXPECTED_ERROR",
-      message: "Failed to update game",
-    });
     expect(sentRequests()).toEqual([]);
   });
 
   it("leaves out what is undefined", async () => {
-    const { input } = await sentInput({
+    const input = await sentInput({
       id: "7",
       startDate: undefined,
       description: undefined,
@@ -149,7 +138,7 @@ describe("updateGame's input", () => {
       statEntryMode: null,
     };
 
-    expect((await sentInput(cleared)).input).toStrictEqual(cleared);
+    expect(await sentInput(cleared)).toStrictEqual(cleared);
   });
 
   it.each<[string, UpdateGameInput["metadata"]]>([
@@ -202,14 +191,16 @@ describe("updateGame's input", () => {
       statEntryMode: StatEntryMode.MANAGER_ONLY,
     };
 
-    expect((await sentInput(everything)).input).toStrictEqual(everything);
+    expect(await sentInput(everything)).toStrictEqual(everything);
   });
 
   it("refuses a number that arrives as text", async () => {
-    await sentInput({
-      id: "7",
-      metadata: { baseball: { innings: "7" as unknown as number } },
-    });
+    await expect(
+      sentInput({
+        id: "7",
+        metadata: { baseball: { innings: "7" as unknown as number } },
+      }),
+    ).rejects.toThrow();
 
     expect(sentRequests()).toEqual([]);
   });

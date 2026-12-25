@@ -297,15 +297,12 @@
       "showLess": "Show less"
     },
     "success": {
-      "created": "Game created successfully",
-      "updated": "Game updated successfully",
       "participantAdded": "Participant added",
       "participantRemoved": "Participant removed"
     },
     "errors": {
       "loadError": "Failed to load games",
-      "createError": "Failed to create game",
-      "updateError": "Failed to update game",
+      "checkGame": "Check the date and time.",
       "participantError": "Failed to update participants"
     },
     "endOfList": "You've reached the end",

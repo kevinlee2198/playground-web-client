@@ -499,7 +499,7 @@ test.describe("Game Detail Page", () => {
       next.onFetch(
         answer(UpdateGameDocument, () => ({
           data: {
-            updateGame: { __typename: "RefusedError" as const, message: "This game is closed" },
+            updateGame: { __typename: "InputError" as const, reference: "reference-1" },
           },
         })),
       );
@@ -507,6 +507,7 @@ test.describe("Game Detail Page", () => {
       await authenticatedPage.getByRole("button", { name: /more options/i }).click();
       await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
       const dialog = authenticatedPage.getByRole("dialog");
+      await dialog.getByRole("radio", { name: "Private" }).click();
       next.onFetch(async () => {
         await release.promise;
         return undefined;
@@ -523,7 +524,7 @@ test.describe("Game Detail Page", () => {
         .toHaveCSS("opacity", "0.5");
       await expect.soft(card).toHaveCSS("cursor", "not-allowed");
       release.resolve();
-      await expect(dialog.getByText("This game is closed").first()).toBeVisible();
+      await expect(dialog.getByRole("alert")).toHaveText("Check the date and time.");
     });
   });
 
