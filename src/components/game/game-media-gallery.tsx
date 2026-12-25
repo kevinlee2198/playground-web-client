@@ -294,32 +294,31 @@ export function GameMediaGallery({
         {canContribute && uploadButton}
       </div>
 
-      {failure !== null && pageInfo.hasNextPage && (
-        <LoadMoreError
-          headingId={
-            media.length > 0
-              ? mediaItemId(media[media.length - 1].node.id)
-              : headingId
-          }
-          onRetry={handleLoadMore}
-          isLoading={isLoading}
-          failure={failure}
-        />
-      )}
-
-      {pageInfo.hasNextPage && failure === null && (
-        <div className="mt-4 flex justify-center">
-          <Button
-            variant="outline"
-            onClick={handleLoadMore}
-            disabled={isLoading}
-            focusableWhenDisabled
-          >
-            {isLoading && <Spinner data-icon="inline-start" />}
-            {tRoot("common.actions.loadMore")}
-          </Button>
-        </div>
-      )}
+      {pageInfo.hasNextPage &&
+        (failure === null ? (
+          <div className="mt-4 flex justify-center">
+            <Button
+              variant="outline"
+              onClick={handleLoadMore}
+              disabled={isLoading}
+              focusableWhenDisabled
+            >
+              {isLoading && <Spinner data-icon="inline-start" />}
+              {tRoot("common.actions.loadMore")}
+            </Button>
+          </div>
+        ) : (
+          <LoadMoreError
+            headingId={
+              media.length > 0
+                ? mediaItemId(media[media.length - 1].node.id)
+                : headingId
+            }
+            onRetry={handleLoadMore}
+            isLoading={isLoading}
+            failure={failure}
+          />
+        ))}
 
       {canContribute && (
         <input
