@@ -1,9 +1,7 @@
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@/app/[locale]/game/participant-actions", () => ({
-  updateParticipantScores: vi.fn(),
-}));
+vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
 
 import { GameScoreBlock } from "@/components/game/game-score-block";
 import { GameStatus } from "@/graphql/enums.generated";

@@ -9,14 +9,12 @@ import type {
   RemoveUserFromTeamInstanceInput,
 } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
-import type { UpdateParticipantScoreEntry } from "@/lib/types/game";
 import { refresh } from "next/cache";
 import {
   AddGameParticipantDocument,
   AddUserToTeamInstanceDocument,
   RemoveGameParticipantDocument,
   RemoveUserFromTeamInstanceDocument,
-  UpdateGameParticipantsDocument,
 } from "./game-participants.generated";
 
 export async function addTeamParticipant(owner: Owner, input: AddTeamInstanceInput) {
@@ -51,18 +49,6 @@ export async function removeTeamParticipant(owner: Owner, input: RemoveTeamInsta
 
 export async function removeIndividualParticipant(owner: Owner, input: RemoveIndividualParticipantInput) {
   const outcome = await change(owner, RemoveGameParticipantDocument, { input: { individual: input } });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
-}
-
-export async function updateParticipantScores(owner: Owner, entries: UpdateParticipantScoreEntry[]) {
-  const isTeam = entries[0]?.isTeam ?? true;
-  const participants = entries.map(({ id, metadata }) => ({ id, metadata }));
-  const outcome = await change(owner, UpdateGameParticipantsDocument, {
-    input: isTeam
-      ? { teamInstances: { teamInstances: participants } }
-      : { individuals: { individuals: participants } },
-  });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

@@ -92,7 +92,7 @@ function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment[
             __typename: "IndividualParticipant",
             id: "1",
             participant: { ...alice, id: "8", displayName: "Bea", username: "bea" },
-            metadata: null,
+            score: null,
           },
         },
         {
@@ -100,7 +100,7 @@ function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment[
             __typename: "IndividualParticipant",
             id: "2",
             participant: secondSide,
-            metadata: null,
+            score: null,
           },
         },
       ],

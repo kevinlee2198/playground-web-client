@@ -17,22 +17,21 @@ vi.mock("@/i18n/navigation", () => ({ Link: "a" }));
 vi.mock("@/components/game/live/game-detail-client", () => ({
   useGameLiveContext: () => null,
 }));
-vi.mock("@/app/[locale]/game/participant-actions", () => ({
-  updateParticipantScores: vi.fn(),
-}));
+vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
-import { unknownSport } from "../../helpers/unknown-sport";
+import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
 async function renderHero(overrides: Partial<GameDetailFragment>) {
   return renderWithMessages(
     await GameDetailHero({
       game: basketballGameDetail({
         ...unknownSport,
+        participants: unknownScoreSides,
         canUpdate: true,
         ...overrides,
       }),
@@ -60,8 +59,8 @@ describe("GameDetailHero with a sport it does not know", () => {
     expect(container.innerHTML).not.toMatch(/CRICKET|sports\.|undefined|-sport-/);
   });
 
-  it("does not claim that a recorded score is missing, nor offers to edit it", async () => {
-    await renderHero({ gameStatus: GameStatus.COMPLETE, scoreRecorded: true });
+  it("does not claim that a score of an unknown kind is missing, nor offers to edit it", async () => {
+    await renderHero({ gameStatus: GameStatus.COMPLETE });
 
     expect(screen.queryByText("No score recorded")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Score" })).not.toBeInTheDocument();

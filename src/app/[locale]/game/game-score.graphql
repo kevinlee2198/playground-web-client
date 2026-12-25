@@ -1,0 +1,11 @@
+mutation SaveGameScore($input: SaveGameScoreInput!) {
+  saveGameScore(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}

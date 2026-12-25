@@ -6,7 +6,7 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { mockTeam, nothingAllowed } from "../../tests/fixtures/mock-data/games";
+import { mockTeam, nothingAllowed, pointsScore } from "../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "./planned-game-fields";
 
 export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -32,20 +32,14 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
           node: mockTeam({
             id: "10",
             name: "Team Alpha",
-            metadata: {
-              __typename: "BasketballParticipantMetadata",
-              score: 45,
-            },
+            score: pointsScore(45),
           }),
         },
         {
           node: mockTeam({
             id: "11",
             name: "Team Beta",
-            metadata: {
-              __typename: "BasketballParticipantMetadata",
-              score: 38,
-            },
+            score: pointsScore(38),
           }),
         },
       ],

@@ -1,38 +1,108 @@
-import { PickleballScore } from "@/components/game/score/pickleball-score";
-import { SimpleScore } from "@/components/game/score/simple-score";
-import { TennisScore } from "@/components/game/score/tennis-score";
-import { VolleyballScore } from "@/components/game/score/volleyball-score";
-import { SportType } from "@/graphql/enums.generated";
+import { AnimatedScore } from "@/components/game/score/animated-score";
+import { ParticipantName } from "@/components/game/score/participant-name";
+import { getParticipantName } from "@/components/game/score/participant-utils";
+import { RollingScore } from "@/components/game/score/rolling-score";
+import type { SidesScore } from "@/components/game/score/side-scores";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
+import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+function Tiebreak({ points }: { points: number | null }) {
+  if (points === null) return null;
+  return (
+    <>
+      {"("}
+      <RollingScore value={points} />
+      {")"}
+    </>
+  );
+}
+
+interface SideTotalProps {
+  name: string;
+  total: number;
+  otherTotal: number;
+  size: "sm" | "lg";
+  showWinner: boolean;
+}
+
+function SideTotal({ name, total, otherTotal, size, showWinner }: SideTotalProps) {
+  return (
+    <div className="flex-1 text-center min-w-0">
+      <ParticipantName
+        name={name}
+        size={size}
+        isWinner={showWinner && total > otherTotal}
+        isLoser={showWinner && total < otherTotal}
+      />
+      <AnimatedScore
+        value={total}
+        winning={total > otherTotal}
+        scoreClass={size === "lg" ? "text-5xl sm:text-6xl" : "text-3xl"}
+      />
+    </div>
+  );
+}
+
 interface GameScoreProps {
-  sportType: SportType;
-  participants: GameParticipantFragment[];
+  score: SidesScore;
+  participantA: GameParticipantFragment;
+  participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showWinner?: boolean;
 }
 
-export function GameScore({ sportType, participants, statusPill, size = "sm", showWinner = false }: GameScoreProps) {
-  if (participants.length < 2) return null;
+export function GameScore({
+  score: { totalA, totalB, sets },
+  participantA,
+  participantB,
+  statusPill,
+  size = "sm",
+  showWinner = false,
+}: GameScoreProps) {
+  const t = useTranslations();
 
-  const [a, b] = participants;
-  if (!a.metadata && !b.metadata) return null;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <SideTotal
+          name={getParticipantName(participantA, t)}
+          total={totalA}
+          otherTotal={totalB}
+          size={size}
+          showWinner={showWinner}
+        />
+        {statusPill ? <div className="shrink-0">{statusPill}</div> : null}
+        <SideTotal
+          name={getParticipantName(participantB, t)}
+          total={totalB}
+          otherTotal={totalA}
+          size={size}
+          showWinner={showWinner}
+        />
+      </div>
 
-  switch (sportType) {
-    case SportType.BASEBALL:
-    case SportType.BASKETBALL:
-    case SportType.FOOTBALL:
-      return <SimpleScore participantA={a} participantB={b} statusPill={statusPill} size={size} showWinner={showWinner} />;
-    case SportType.TENNIS:
-      return <TennisScore participantA={a} participantB={b} statusPill={statusPill} size={size} showWinner={showWinner} />;
-    case SportType.PICKLEBALL:
-      return <PickleballScore participantA={a} participantB={b} statusPill={statusPill} size={size} showWinner={showWinner} />;
-    case SportType.VOLLEYBALL:
-      return <VolleyballScore participantA={a} participantB={b} statusPill={statusPill} size={size} showWinner={showWinner} />;
-    default:
-      sportType satisfies never;
-      return null;
-  }
+      {sets.length > 0 ? (
+        <div className="flex items-center justify-center gap-2">
+          {sets.map(({ a, b, tiebreakA, tiebreakB }, index) => (
+            <span
+              key={index}
+              className={cn(
+                "rounded-full bg-muted font-medium text-muted-foreground tabular-nums",
+                size === "lg" ? "text-sm px-3 py-1" : "text-xs px-2 py-0.5",
+              )}
+            >
+              <RollingScore value={a} />
+              <Tiebreak points={tiebreakA} />
+              {"-"}
+              <RollingScore value={b} />
+              <Tiebreak points={tiebreakB} />
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
 }

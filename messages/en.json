@@ -43,7 +43,8 @@
       "signInToSee": "Sign in to see this.",
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
-      "invalidFile": "This file can't be used. Choose another one."
+      "invalidFile": "This file can't be used. Choose another one.",
+      "numberRange": "Enter a whole number from 0 to {max, number}."
     },
     "outcomes": {
       "refused": "That's no longer possible. This page now shows the latest.",
@@ -274,11 +275,16 @@
       "set": "Set",
       "addSet": "Add Set",
       "removeSet": "Remove Set",
+      "removeGame": "Remove Game",
       "game": "Game",
       "addGame": "Add Game",
       "tiebreakPoints": "TB",
       "user": "User",
-      "noScoreRecorded": "No score recorded"
+      "noScoreRecorded": "No score recorded",
+      "checkScore": "Check the score.",
+      "noSets": "{unit, select, game {Add at least one game.} other {Add at least one set.}}",
+      "tooManySets": "{unit, select, game {Enter at most {max, plural, one {# game} other {# games}}.} other {Enter at most {max, plural, one {# set} other {# sets}}.}}",
+      "tiebreakRule": "Enter tiebreak points for the side that lost a 7–6 set, and for no other side."
     },
     "detail": {
       "backToGames": "Back to Games",

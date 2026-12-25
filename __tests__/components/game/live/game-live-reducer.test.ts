@@ -13,7 +13,7 @@ import {
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type { GameLiveFragment } from "@/graphql/game.generated";
-import { mockTeam, nothingAllowed } from "../../../../tests/fixtures/mock-data/games";
+import { mockTeam, nothingAllowed, pointsScore } from "../../../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "../../../helpers/planned-game-fields";
 
 function makeEventGame(overrides: Partial<GameLiveFragment> = {}): GameLiveFragment {
@@ -57,8 +57,7 @@ function makeGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetail
 }
 
 function makeTeamParticipant(id: string, score: number) {
-  const metadata = { __typename: "BasketballParticipantMetadata", score } as const;
-  return { node: mockTeam({ id, name: `Team ${id}`, metadata }) };
+  return { node: mockTeam({ id, name: `Team ${id}`, score: pointsScore(score) }) };
 }
 
 function afterEvent(game: GameDetailFragment, live: Partial<GameLiveFragment>) {
@@ -79,19 +78,16 @@ describe("a game that arrives with an event", () => {
   it("brings scores, participants and the share token", () => {
     const edges = [makeTeamParticipant("10", 15), makeTeamParticipant("20", 12)];
     const game = makeGameDetail({
-      scoreRecorded: false,
       shareToken: "AbCdEfGhIjKlMnOpQrStUv",
       participants: { edges: [makeTeamParticipant("10", 0)] },
     });
 
     const next = afterEvent(game, {
-      scoreRecorded: true,
       shareToken: null,
       participants: { edges },
     });
 
     expect(next.participants.edges).toEqual(edges);
-    expect(next.scoreRecorded).toBe(true);
     expect(next.shareToken).toBeNull();
   });
 
@@ -150,14 +146,7 @@ describe("a game that arrives with an event", () => {
     participants: { edges: [makeTeamParticipant("10", 3)] },
   });
 
-  it.each([
-    "id",
-    "gameStatus",
-    "visibility",
-    "metadata",
-    "participants",
-    "scoreRecorded",
-  ] as const)("keeps the %s it has when it is null in the event's game", (part) => {
+  it.each(["id", "gameStatus", "visibility", "metadata", "participants"] as const)("keeps the %s it has when it is null in the event's game", (part) => {
     expect(afterEvent(live, { [part]: null })[part]).toEqual(live[part]);
   });
 

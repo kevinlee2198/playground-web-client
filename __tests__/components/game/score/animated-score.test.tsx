@@ -29,16 +29,12 @@ afterEach(() => {
 });
 
 describe("AnimatedScore", () => {
-  it("shows the score, or a dash when there is none, without motion on first render", () => {
-    const { unmount } = render(<AnimatedScore value={9} winning={false} scoreClass="text-3xl" />);
+  it("shows the score without motion on first render", () => {
+    render(<AnimatedScore value={9} winning={false} scoreClass="text-3xl" />);
 
     expect(screen.getByText("9")).toHaveClass("min-w-[2ch]", "text-center", "tabular-nums");
     expect(animate).not.toHaveBeenCalled();
     expect(pulseBlock()).toBeNull();
-
-    unmount();
-    render(<AnimatedScore value={null} winning={false} scoreClass="text-3xl" />);
-    expect(screen.getByText("-")).toBeInTheDocument();
   });
 
   it("rolls the number and pulses the block once when the score changes", () => {

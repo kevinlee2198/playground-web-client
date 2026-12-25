@@ -40,9 +40,10 @@ vi.mock("next-intl", async (importOriginal) => ({
 import { GameCard } from "@/components/game/game-card";
 import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
+import { mockTeam, pointsScore } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 import { renderWithMessages } from "../../helpers/render-with-messages";
-import { unknownSport } from "../../helpers/unknown-sport";
+import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
 describe("GameCard", () => {
   beforeEach(() => {
@@ -92,13 +93,25 @@ describe("GameCard", () => {
       "shows a %s game's matchup on the neutral surface",
       (gameStatus) => {
         const { container } = renderWithMessages(
-          <GameCard game={basketballGameCard({ ...unknownSport, gameStatus })} />,
+          <GameCard
+            game={basketballGameCard({
+              ...unknownSport,
+              gameStatus,
+              participants: unknownScoreSides,
+            })}
+          />,
         );
         expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
         expect(container.querySelector("article")).toHaveClass("bg-card");
         expect(container.innerHTML).not.toMatch(/CRICKET|sports\.|undefined|-sport-/);
       },
     );
+
+    it("shows a score of a kind it knows", () => {
+      renderWithMessages(<GameCard game={basketballGameCard(unknownSport)} />);
+      expect(screen.getByText("45")).toBeInTheDocument();
+      expect(screen.getByText("38")).toBeInTheDocument();
+    });
 
     it("has a title without a matchup", () => {
       renderWithMessages(
@@ -172,8 +185,14 @@ describe("GameCard", () => {
     );
   });
 
-  it("shows the matchup instead of a score when no score was recorded", () => {
-    renderWithMessages(<GameCard game={basketballGameCard({ scoreRecorded: false })} />);
+  it("shows the matchup instead of a score when one side has none", () => {
+    const participants = {
+      edges: [
+        { node: mockTeam({ id: "1", name: "Team Alpha", score: pointsScore(45) }) },
+        { node: mockTeam({ id: "2", name: "Team Beta" }) },
+      ],
+    };
+    renderWithMessages(<GameCard game={basketballGameCard({ participants })} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.queryByText("45")).not.toBeInTheDocument();
     expect(screen.queryByText("Winner")).not.toBeInTheDocument();
@@ -203,7 +222,7 @@ describe("GameCard", () => {
               id: "1",
               name: "Team Alpha",
               roster: [], guests: [],
-              metadata: null,
+              score: null,
             },
           },
           {
@@ -212,7 +231,7 @@ describe("GameCard", () => {
               id: "2",
               name: "Team Beta",
               roster: [], guests: [],
-              metadata: null,
+              score: null,
             },
           },
         ],
@@ -286,7 +305,7 @@ describe("GameCard", () => {
                 username: "alice",
                 profilePicture: null,
               },
-              metadata: null,
+              score: null,
             },
           },
           {
@@ -294,7 +313,7 @@ describe("GameCard", () => {
               __typename: "IndividualParticipant",
               id: "2",
               participant: null,
-              metadata: null,
+              score: null,
             },
           },
         ],

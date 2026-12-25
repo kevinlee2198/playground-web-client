@@ -4,7 +4,7 @@ import { RollingNumber } from "@/components/game/rolling-number";
 import { useState } from "react";
 
 interface RollingScoreProps {
-  value: number | null;
+  value: number;
   className?: string;
 }
 
@@ -17,7 +17,7 @@ export function RollingScore({ value, className }: RollingScoreProps) {
   return (
     <RollingNumber
       value={value}
-      text={value === null ? "-" : String(value)}
+      text={String(value)}
       rollKey={counted.rollKey}
       className={className}
     />

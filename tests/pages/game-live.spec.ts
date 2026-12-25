@@ -17,6 +17,7 @@ import {
   mockTeam,
   mockUserRef,
   nothingAllowed,
+  pointsScore,
   tennisDoubles,
 } from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -36,12 +37,12 @@ function game(revision: number, homeScore: number, homeRoster = [maya]): MockGam
         id: "home",
         name: "Home Team",
         roster: homeRoster,
-        metadata: { __typename: "BasketballParticipantMetadata", score: homeScore },
+        score: pointsScore(homeScore),
       }),
       mockTeam({
         id: "away",
         name: "Away Team",
-        metadata: { __typename: "BasketballParticipantMetadata", score: 4 },
+        score: pointsScore(4),
       }),
     ]),
   });

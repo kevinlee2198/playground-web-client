@@ -4,7 +4,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage } from "../fixtures/game-answers";
 import { serveGameEvents } from "../fixtures/game-events";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { liveGameOf, mockGame, mockTeam } from "../fixtures/mock-data/games";
+import { liveGameOf, mockGame, mockTeam, pointsScore } from "../fixtures/mock-data/games";
 
 const WHOLE_PIXEL_ROUNDING = 1;
 
@@ -15,12 +15,12 @@ function gameWith(homeScore: number) {
       mockTeam({
         id: "home",
         name: "Home Team",
-        metadata: { __typename: "BasketballParticipantMetadata", score: homeScore },
+        score: pointsScore(homeScore),
       }),
       mockTeam({
         id: "away",
         name: "Away Team",
-        metadata: { __typename: "BasketballParticipantMetadata", score: 4 },
+        score: pointsScore(4),
       }),
     ]),
   });

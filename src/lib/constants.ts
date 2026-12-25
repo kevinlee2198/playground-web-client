@@ -94,6 +94,11 @@ export const SportFormatConfig = {
   },
 } as const satisfies Record<SportFormat, SportFormatSettings>;
 
+export type SportScoreSettings =
+  | { kind: "points" }
+  | { kind: "sets"; unit: "set" | "game"; bestOf: number }
+  | { kind: "tennis"; unit: "set"; bestOf: number };
+
 interface SportTypeSettings {
   formats: readonly SportFormat[];
   participation?: ParticipationType;
@@ -101,6 +106,7 @@ interface SportTypeSettings {
   bgClass: string;
   fgClass: string;
   washClass: string;
+  score: SportScoreSettings;
 }
 
 export const SportTypeConfig = {
@@ -111,36 +117,42 @@ export const SportTypeConfig = {
     bgClass: "bg-sport-baseball",
     fgClass: "text-sport-baseball-foreground",
     washClass: "bg-linear-150 from-sport-baseball from-0% to-card to-58%",
+    score: { kind: "points" },
   },
   BASKETBALL: {
     formats: Object.values(BasketballFormat),
     bgClass: "bg-sport-basketball",
     fgClass: "text-sport-basketball-foreground",
     washClass: "bg-linear-150 from-sport-basketball from-0% to-card to-58%",
+    score: { kind: "points" },
   },
   FOOTBALL: {
     formats: Object.values(FootballFormat),
     bgClass: "bg-sport-football",
     fgClass: "text-sport-football-foreground",
     washClass: "bg-linear-150 from-sport-football from-0% to-card to-58%",
+    score: { kind: "points" },
   },
   TENNIS: {
     formats: Object.values(TennisFormat),
     bgClass: "bg-sport-tennis",
     fgClass: "text-sport-tennis-foreground",
     washClass: "bg-linear-150 from-sport-tennis from-0% to-card to-58%",
+    score: { kind: "tennis", unit: "set", bestOf: 3 },
   },
   PICKLEBALL: {
     formats: Object.values(PickleballFormat),
     bgClass: "bg-sport-pickleball",
     fgClass: "text-sport-pickleball-foreground",
     washClass: "bg-linear-150 from-sport-pickleball from-0% to-card to-58%",
+    score: { kind: "sets", unit: "game", bestOf: 3 },
   },
   VOLLEYBALL: {
     formats: Object.values(VolleyballFormat),
     bgClass: "bg-sport-volleyball",
     fgClass: "text-sport-volleyball-foreground",
     washClass: "bg-linear-150 from-sport-volleyball from-0% to-card to-58%",
+    score: { kind: "sets", unit: "set", bestOf: 5 },
   },
 } as const satisfies Record<SportType, SportTypeSettings>;
 
