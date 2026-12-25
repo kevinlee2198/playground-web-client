@@ -299,21 +299,13 @@
     "success": {
       "created": "Game created successfully",
       "updated": "Game updated successfully",
-      "deleted": "Game deleted successfully",
-      "started": "Game started",
       "participantAdded": "Participant added",
-      "participantRemoved": "Participant removed",
-      "resultsFinalized": "Results confirmed",
-      "resultsUnfinalized": "Results reopened"
+      "participantRemoved": "Participant removed"
     },
     "errors": {
       "loadError": "Failed to load games",
       "createError": "Failed to create game",
       "updateError": "Failed to update game",
-      "deleteError": "Failed to delete game",
-      "startError": "Failed to start game",
-      "finalizeError": "Failed to confirm results",
-      "unfinalizeError": "Failed to reopen results",
       "participantError": "Failed to update participants"
     },
     "endOfList": "You've reached the end",

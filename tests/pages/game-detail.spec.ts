@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { EndGameDocument, UpdateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
+import {
+  DeleteGameDocument,
+  EndGameDocument,
+  UpdateGameDocument,
+} from "@/app/[locale]/game/game-lifecycle.generated";
 import {
   AddUserToTeamInstanceDocument,
   UpdateGameParticipantsDocument,
@@ -901,6 +905,27 @@ test.describe("delete game confirmation", () => {
     await expect(dialog).toBeVisible();
     return dialog;
   }
+
+  test("closes when a refusal shows that the person may no longer delete", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const dialog = await openDeleteDialog(authenticatedPage, next);
+
+    answerGamePage(next, { revision: 2, viewerCan: mockGameViewerCan({ update: true }) });
+    next.onFetch(
+      answer(DeleteGameDocument, () => ({
+        data: { deleteGame: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      })),
+    );
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(
+      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(authenticatedPage.getByRole("button", { name: /more options/i })).toBeFocused();
+  });
 
   test.describe("on a 320px-wide phone", () => {
     test.use({ viewport: { width: 320, height: 640 } });

@@ -215,32 +215,19 @@ describe("updateGame's input", () => {
   });
 });
 
-describeMutation("deleteGame", {
-  call: () => deleteGame("7"),
+describeChange("deleteGame", {
+  call: (owner) => deleteGame(owner, "7"),
   document: DeleteGameDocument,
-  answer: { deleteGame: { __typename: "DeleteGameResponse", id: "7" } },
+  answer: { deleteGame: { __typename: "DeleteGameResponse" } },
   input: { id: "7" },
-  result: { success: true },
-  path: "/[locale]/games",
-  failure: "Failed to delete game",
+  refreshes: false,
 });
 
-describeMutation("startGame", {
-  call: () => startGame("7"),
+describeChange("startGame", {
+  call: (owner) => startGame(owner, "7"),
   document: StartGameDocument,
-  answer: { startGame: { __typename: "StartGameResponse", game } },
+  answer: { startGame: { __typename: "StartGameResponse" } },
   input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to start game",
-});
-
-describeMutation("startGame with a date", {
-  call: () => startGame("7", START),
-  document: StartGameDocument,
-  answer: { startGame: { __typename: "StartGameResponse", game } },
-  input: { id: "7", startDate: START },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to start game",
 });
 
 describeChange("endGame", {
@@ -250,26 +237,18 @@ describeChange("endGame", {
   input: { id: "7" },
 });
 
-describeMutation("finalizeGameResults", {
-  call: () => finalizeGameResults("7"),
+describeChange("finalizeGameResults", {
+  call: (owner) => finalizeGameResults(owner, "7"),
   document: FinalizeGameResultsDocument,
-  answer: {
-    finalizeGameResults: { __typename: "FinalizeGameResultsResponse", game },
-  },
+  answer: { finalizeGameResults: { __typename: "FinalizeGameResultsResponse" } },
   input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to confirm game results",
 });
 
-describeMutation("unfinalizeGameResults", {
-  call: () => unfinalizeGameResults("7"),
+describeChange("unfinalizeGameResults", {
+  call: (owner) => unfinalizeGameResults(owner, "7"),
   document: UnfinalizeGameResultsDocument,
-  answer: {
-    unfinalizeGameResults: { __typename: "UnfinalizeGameResultsResponse", game },
-  },
+  answer: { unfinalizeGameResults: { __typename: "UnfinalizeGameResultsResponse" } },
   input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to reopen game results",
 });
 
 describeChange("addGameEditor", {

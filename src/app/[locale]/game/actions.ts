@@ -77,41 +77,14 @@ export async function updateGame(
   }
 }
 
-export async function deleteGame(gameId: string): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(DeleteGameDocument, { input: { id: gameId } }),
-      "deleteGame",
-      "DeleteGameResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/games", "page");
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to delete game:", error);
-    return unexpectedFailure("Failed to delete game");
-  }
+export async function deleteGame(owner: Owner, id: string) {
+  return change(owner, DeleteGameDocument, { input: { id } });
 }
 
-export async function startGame(
-  gameId: string,
-  startDate?: string,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(StartGameDocument, { input: { id: gameId, startDate } }),
-      "startGame",
-      "StartGameResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameId };
-  } catch (error) {
-    console.error("Failed to start game:", error);
-    return unexpectedFailure("Failed to start game");
-  }
+export async function startGame(owner: Owner, id: string) {
+  const outcome = await change(owner, StartGameDocument, { input: { id } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function endGame(owner: Owner, id: string) {
@@ -120,42 +93,16 @@ export async function endGame(owner: Owner, id: string) {
   return outcome;
 }
 
-export async function finalizeGameResults(
-  gameId: string,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(FinalizeGameResultsDocument, { input: { id: gameId } }),
-      "finalizeGameResults",
-      "FinalizeGameResultsResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameId };
-  } catch (error) {
-    console.error("Failed to finalize game results:", error);
-    return unexpectedFailure("Failed to confirm game results");
-  }
+export async function finalizeGameResults(owner: Owner, id: string) {
+  const outcome = await change(owner, FinalizeGameResultsDocument, { input: { id } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
-export async function unfinalizeGameResults(
-  gameId: string,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(UnfinalizeGameResultsDocument, { input: { id: gameId } }),
-      "unfinalizeGameResults",
-      "UnfinalizeGameResultsResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameId };
-  } catch (error) {
-    console.error("Failed to unfinalize game results:", error);
-    return unexpectedFailure("Failed to reopen game results");
-  }
+export async function unfinalizeGameResults(owner: Owner, id: string) {
+  const outcome = await change(owner, UnfinalizeGameResultsDocument, { input: { id } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function loadGameMembers(gameId: string): Promise<{

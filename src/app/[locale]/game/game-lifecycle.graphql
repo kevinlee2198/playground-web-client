@@ -29,11 +29,8 @@ mutation UpdateGame($input: UpdateGameInput!) {
 mutation DeleteGame($input: DeleteGameInput!) {
   deleteGame(input: $input) {
     __typename
-    ... on DeleteGameResponse {
-      id
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -41,13 +38,8 @@ mutation DeleteGame($input: DeleteGameInput!) {
 mutation StartGame($input: StartGameInput!) {
   startGame(input: $input) {
     __typename
-    ... on StartGameResponse {
-      game {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -64,13 +56,8 @@ mutation EndGame($input: EndGameInput!) {
 mutation FinalizeGameResults($input: FinalizeGameResultsInput!) {
   finalizeGameResults(input: $input) {
     __typename
-    ... on FinalizeGameResultsResponse {
-      game {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -78,13 +65,8 @@ mutation FinalizeGameResults($input: FinalizeGameResultsInput!) {
 mutation UnfinalizeGameResults($input: UnfinalizeGameResultsInput!) {
   unfinalizeGameResults(input: $input) {
     __typename
-    ... on UnfinalizeGameResultsResponse {
-      game {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }

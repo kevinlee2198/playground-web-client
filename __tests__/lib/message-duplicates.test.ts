@@ -71,13 +71,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.success.started",
-      "notifications.templates.title.GameStartedNotification",
-    ],
-    reason: "the confirmation of an action; the title of a backend notification type",
-  },
-  {
-    keys: [
       "game.visibility.name.PUBLIC",
       "settings.privacy.profileVisibilityOptions.PUBLIC",
     ],

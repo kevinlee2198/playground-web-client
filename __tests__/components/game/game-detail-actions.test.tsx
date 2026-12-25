@@ -15,10 +15,10 @@ vi.mock("next-intl", () => ({
       "game.endConfirmation.title": "End this game?",
       "game.editors.title": "Manage Editors",
       "game.actions.finalizeResults": "Confirm Results",
+      "game.actions.finalizing": "Confirming…",
       "game.actions.unfinalizeResults": "Reopen Results",
+      "game.actions.unfinalizing": "Reopening…",
       "invitations.inviteUsers": "Invite Users",
-      "game.success.started": "Game started",
-      "game.errors.startError": "Failed to start",
       refused: "That's no longer possible.",
     };
     return map[key] ?? key;
@@ -30,8 +30,10 @@ vi.mock("@/components/game/live/game-detail-client", () => ({
 }));
 
 vi.mock("@/app/[locale]/game/actions", () => ({
-  startGame: vi.fn(() => Promise.resolve({ success: true })),
+  startGame: vi.fn(),
   endGame: vi.fn(),
+  finalizeGameResults: vi.fn(),
+  unfinalizeGameResults: vi.fn(),
 }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -56,7 +58,12 @@ vi.mock("@/components/game/update-game-form", () => ({
   ),
 }));
 
-import { endGame, startGame } from "@/app/[locale]/game/actions";
+import {
+  endGame,
+  finalizeGameResults,
+  startGame,
+  unfinalizeGameResults,
+} from "@/app/[locale]/game/actions";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
 import { toast } from "@/components/ui/toast";
 import {
@@ -354,16 +361,81 @@ describe("GameDetailActions", () => {
     expect(screen.getByTestId("update-form")).toHaveTextContent(shown);
   });
 
-  it("calls startGame action and shows success toast when Start is clicked", async () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ start: true }) })} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Start Game/i }));
-
-    await waitFor(() => {
-      expect(startGame).toHaveBeenCalledWith("1");
-      expect(toast.add).toHaveBeenCalledWith({ title: "Game started", type: "success" });
+  describe("start, confirm and reopen", () => {
+    const everything = makeGame({
+      viewerCan: gameViewerCan({
+        start: true,
+        end: true,
+        finalizeResults: true,
+        unfinalizeResults: true,
+      }),
     });
+
+    const pressStart = () => fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    const pressMenuItem = (name: string) => () => {
+      openMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    };
+
+    it.each([
+      ["Start Game", startGame, pressStart],
+      ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results")],
+      ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results")],
+    ])(
+      "%s sends its own change, without a message, because the page shows it",
+      async (_name, action, press) => {
+        vi.mocked(action).mockResolvedValue({ kind: "worked", data: {} } as never);
+        render(<GameDetailActions game={everything} />);
+
+        press();
+        await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.getByRole("button", { name: "Start Game" })).toBeEnabled());
+
+        expect(action).toHaveBeenCalledExactlyOnceWith("alice", "1");
+        for (const other of [startGame, endGame, finalizeGameResults, unfinalizeGameResults]) {
+          if (other !== action) expect(other).not.toHaveBeenCalled();
+        }
+        expect(toast.add).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ["Start Game", startGame, pressStart, "Starting…"],
+      ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results"), "Start Game"],
+      ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results"), "Start Game"],
+    ])(
+      "%s disables every button until it is answered",
+      async (_name, action, press, startText) => {
+        const answer = Promise.withResolvers<{ kind: "failed" }>();
+        vi.mocked(action).mockReturnValue(answer.promise);
+        render(<GameDetailActions game={everything} />);
+
+        press();
+        await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+        const buttons = [startText, "End Game", "More options"];
+        for (const name of buttons) expect(screen.getByRole("button", { name })).toBeDisabled();
+
+        await act(async () => answer.resolve({ kind: "failed" }));
+
+        for (const name of ["Start Game", "End Game", "More options"]) {
+          expect(screen.getByRole("button", { name })).toBeEnabled();
+        }
+      },
+    );
+  });
+
+  it("closes the delete question when the person may no longer delete", () => {
+    const { rerender } = render(
+      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />,
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Delete/i }));
+    expect(screen.getByTestId("delete-dialog")).toBeInTheDocument();
+
+    rerender(<GameDetailActions game={makeGame()} />);
+
+    expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
   });
 
   describe("End Game", () => {
