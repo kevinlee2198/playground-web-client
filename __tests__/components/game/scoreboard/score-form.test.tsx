@@ -191,18 +191,18 @@ describe("ScoreForm", () => {
     expect(saveScore).not.toHaveBeenCalled();
   });
 
-  it("adds an empty set after the game", () => {
+  it.each([
+    [GameStatus.IN_PROGRESS, 0],
+    [GameStatus.COMPLETE, null],
+  ])("adds a set to a %s game with the starting value %s", (gameStatus, start) => {
     renderWithMessages(
-      <Form
-        scores={[null, null]}
-        game={{ ...pickleballGame(3), gameStatus: GameStatus.COMPLETE }}
-      />,
+      <Form scores={[null, null]} game={{ ...pickleballGame(3), gameStatus }} />,
     );
 
     press("Add Game");
 
-    expect(screen.getByLabelText("Team Alpha Game 1")).toHaveValue(null);
-    expect(screen.getByLabelText("Team Beta Game 1")).toHaveValue(null);
+    expect(screen.getByLabelText("Team Alpha Game 1")).toHaveValue(start);
+    expect(screen.getByLabelText("Team Beta Game 1")).toHaveValue(start);
   });
 
   it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, string, string]>([
