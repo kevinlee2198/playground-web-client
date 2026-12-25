@@ -297,3 +297,20 @@ it("keeps the focus on Load More while and after more results load", async () =>
   expect(screen.getByText("Alina")).toBeInTheDocument();
   expect(loadMore).toHaveFocus();
 });
+
+it.each([
+  { where: "on Load More", from: "Load More", to: /^Ann@ann$/ },
+  { where: "somewhere else", from: "Search", to: /^Search$/ },
+])("keeps the place of a person who is $where when the last results arrive", async ({ from, to }) => {
+  const firstPage = found("alice", "Alice", "cursor-ali");
+  firstPage.data.edges.push(...found("ann", "Ann").data.edges);
+  renderWithMessages(await pageAt("ali", firstPage));
+  readSearchUsers.mockResolvedValueOnce(found("alina", "Alina"));
+  screen.getByRole("button", { name: from }).focus();
+
+  await press("Load More");
+
+  expect(screen.getByText("Alina")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
+  expect(document.activeElement).toHaveTextContent(to);
+});

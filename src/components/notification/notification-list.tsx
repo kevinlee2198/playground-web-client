@@ -1,9 +1,7 @@
 "use client";
 
 import { LoadError } from "@/components/playground/load-error";
-import { LoadMoreError } from "@/components/playground/load-more-error";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadMore } from "@/components/playground/load-more";
 import {
   Empty,
   EmptyHeader,
@@ -14,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Notification } from "@/lib/types/notification";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { RefObject } from "react";
 import { NotificationItem } from "./notification-item";
 
 interface NotificationListProps {
@@ -24,7 +21,6 @@ interface NotificationListProps {
   isLoadingMore: boolean;
   failed: "list" | "more" | null;
   hasNextPage: boolean;
-  loadMoreRef: RefObject<HTMLButtonElement | null>;
   onLoadMore: () => void;
   onMarkAsRead: (id: string) => Promise<void>;
   onRetry: () => void;
@@ -37,13 +33,11 @@ export function NotificationList({
   isLoadingMore,
   failed,
   hasNextPage,
-  loadMoreRef,
   onLoadMore,
   onMarkAsRead,
   onRetry,
 }: NotificationListProps) {
   const t = useTranslations("notifications");
-  const tCommon = useTranslations("common");
 
   if (isLoading && !failed) {
     return (
@@ -81,8 +75,6 @@ export function NotificationList({
     );
   }
 
-  const FailedBelowEntries = failed === "more" ? LoadMoreError : LoadError;
-
   return (
     <div className="divide-y">
       {notifications.map((notification) => (
@@ -93,27 +85,23 @@ export function NotificationList({
         />
       ))}
 
-      {failed ? (
-        <FailedBelowEntries
+      {failed === "list" ? (
+        <LoadError
           headingId={headingId}
           onRetry={onRetry}
-          isLoading={isLoading || isLoadingMore}
+          isLoading={isLoading}
           failure="failed"
         />
       ) : hasNextPage ? (
-        <div className="flex justify-center px-4 py-3">
-          <Button
-            ref={loadMoreRef}
-            variant="ghost"
-            size="sm"
-            onClick={onLoadMore}
-            disabled={isLoadingMore}
-            focusableWhenDisabled
-          >
-            {isLoadingMore && <Spinner data-icon="inline-start" />}
-            {tCommon("actions.loadMore")}
-          </Button>
-        </div>
+        <LoadMore
+          headingId={headingId}
+          onLoadMore={onLoadMore}
+          isLoading={isLoading || isLoadingMore}
+          failure={failed === "more" ? "failed" : null}
+          className="flex justify-center px-4 py-3"
+          variant="ghost"
+          size="sm"
+        />
       ) : null}
     </div>
   );
