@@ -1,6 +1,3 @@
-import { parseClassification } from "./graphql/error-classification";
-import type { GraphQLError } from "./graphql/exchange";
-
 export enum MutationErrorType {
   GRAPHQL_ERROR = "GRAPHQL_ERROR",
   UNEXPECTED_ERROR = "UNEXPECTED_ERROR",
@@ -45,20 +42,5 @@ export function extractMutationResult<
     isAuthorizationError: result.authorizationErrorType != null,
     field: result.field ?? null,
     code: result.code ?? null,
-  };
-}
-
-export function mutationErrorFromGraphQLErrors(
-  errors: GraphQLError[],
-): MutationError {
-  return {
-    success: false,
-    errorType: MutationErrorType.GRAPHQL_ERROR,
-    message: errors[0].message,
-    isAuthorizationError: errors.some(
-      (e) => parseClassification(e.extensions?.classification) === "FORBIDDEN",
-    ),
-    field: null,
-    code: null,
   };
 }

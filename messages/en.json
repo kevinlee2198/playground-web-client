@@ -998,11 +998,8 @@
       "showGameHistory": "Show game history",
       "showGameHistoryDescription": "Show your games on your profile and in your followers' Activity Feeds"
     },
-    "autoSaves": "Auto-saves",
     "saveChanges": "Save changes",
-    "saveSuccess": "Settings saved",
-    "saveError": "Failed to save settings",
-    "invalidField": "This value couldn't be saved. Check it and try again."
+    "saveSuccess": "Settings saved"
   },
   "notifications": {
     "title": "Notifications",

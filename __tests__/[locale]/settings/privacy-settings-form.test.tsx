@@ -1,101 +1,160 @@
-import { beforeEach, describe, it, expect, vi } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+
+vi.mock("@/app/[locale]/settings/actions", () => ({ updatePreferences: vi.fn() }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+
+import { updatePreferences } from "@/app/[locale]/settings/actions";
+import { PrivacySettingsForm } from "@/app/[locale]/settings/privacy/privacy-settings-form";
+import { toast } from "@/components/ui/toast";
+import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages } from "../../helpers/render-with-messages";
-import { ProfileVisibility } from "@/graphql/enums.generated";
 
-const { mockUpdatePreferences, mockToastAdd } = vi.hoisted(() => ({
-  mockUpdatePreferences: vi.fn(),
-  mockToastAdd: vi.fn(),
-}));
+type Saved = Awaited<ReturnType<typeof updatePreferences>>;
 
-vi.mock("@/app/[locale]/settings/actions", () => ({
-  updatePreferences: mockUpdatePreferences,
-}));
-vi.mock("@/components/ui/toast", () => ({
-  toast: { add: mockToastAdd },
-}));
+const REFUSED = "That's no longer possible. This page now shows the latest.";
+const FAILED = "Something went wrong. Try again.";
 
-import { PrivacySettingsForm } from "@/app/[locale]/settings/privacy/privacy-settings-form";
+const worked: Saved = { kind: "worked", data: { __typename: "UpdateUserPreferencesResponse" } };
+const refused: Saved = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+};
 
-const INVALID = "This value couldn't be saved. Check it and try again.";
-const saveButton = () => screen.getByRole("button", { name: "Save changes" });
+const visibility = () => screen.getByRole("combobox", { name: "Profile visibility" });
+const gameHistory = () => screen.getByRole("switch", { name: "Show game history" });
 
-function renderForm(profileVisibility: ProfileVisibility = ProfileVisibility.PUBLIC) {
-  return renderWithMessages(
-    <PrivacySettingsForm profileVisibility={profileVisibility} showGameHistory />,
+function form({
+  profileVisibility = "PUBLIC",
+  showGameHistory = true,
+}: { profileVisibility?: ProfileVisibility; showGameHistory?: boolean } = {}) {
+  return (
+    <PrivacySettingsForm
+      profileVisibility={profileVisibility}
+      showGameHistory={showGameHistory}
+    />
   );
 }
 
-async function submitWithChange() {
-  renderForm();
-  await pickOption("Profile visibility", "Private");
-  fireEvent.click(saveButton());
+function holdSave() {
+  const held = Promise.withResolvers<Saved>();
+  vi.mocked(updatePreferences).mockReturnValueOnce(held.promise);
+  onTestFinished(() => held.resolve(worked));
+  return (outcome: Saved) => act(async () => held.resolve(outcome));
+}
+
+async function press(control: HTMLElement) {
+  await act(async () => fireEvent.click(control));
 }
 
 beforeEach(() => {
-  mockUpdatePreferences.mockReset();
-  mockToastAdd.mockReset();
+  vi.mocked(updatePreferences).mockReset().mockResolvedValue(worked);
+  vi.mocked(toast.add).mockReset();
 });
 
-describe("PrivacySettingsForm server errors", () => {
-  const refused = {
-    success: false,
-    errorType: "InvalidInputError",
-    message: "m",
-    field: "profileVisibility",
-    code: "NULL_NOT_ALLOWED",
-  };
+it("changing a setting and changing it back sends both", async () => {
+  const { rerender } = renderWithMessages(form());
 
-  it("shows an inline error on the field named by InvalidInputError", async () => {
-    mockUpdatePreferences.mockResolvedValue(refused);
+  await pickOption("Profile visibility", "Private");
+  await press(gameHistory());
+  rerender(form({ profileVisibility: "PRIVATE", showGameHistory: false }));
+  await pickOption("Profile visibility", "Public");
+  await press(gameHistory());
 
-    await submitWithChange();
+  expect(vi.mocked(updatePreferences).mock.calls).toEqual([
+    ["alice", { profileVisibility: "PRIVATE" }],
+    ["alice", { showGameHistory: false }],
+    ["alice", { profileVisibility: "PUBLIC" }],
+    ["alice", { showGameHistory: true }],
+  ]);
+});
 
-    expect(await screen.findByText(INVALID)).toBeInTheDocument();
-    expect(mockToastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Failed to save settings" }),
-    );
-  });
+it("says that a setting was saved once the server has answered", async () => {
+  const answer = holdSave();
+  renderWithMessages(form());
 
-  it("calls updatePreferences again when Save is pressed without editing", async () => {
-    mockUpdatePreferences.mockResolvedValue(refused);
-    await submitWithChange();
-    await screen.findByText(INVALID);
-    await waitFor(() => expect(saveButton()).toBeEnabled());
+  await press(gameHistory());
+  expect(toast.add).not.toHaveBeenCalled();
 
-    fireEvent.click(saveButton());
+  await answer(worked);
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: "Settings saved", type: "success" });
+});
 
-    await waitFor(() => expect(mockUpdatePreferences).toHaveBeenCalledTimes(2));
-  });
+it("a failure puts the stored value back", async () => {
+  renderWithMessages(form());
 
-  it("falls back to toast only when field is null", async () => {
-    mockUpdatePreferences.mockResolvedValue({
-      ...refused,
-      errorType: "GRAPHQL_ERROR",
-      field: null,
-      code: null,
-    });
+  const answerVisibility = holdSave();
+  await pickOption("Profile visibility", "Private");
+  expect(visibility()).toHaveTextContent("Private");
+  await answerVisibility({ kind: "failed" });
+  expect(visibility()).toHaveTextContent("Public");
 
-    await submitWithChange();
+  const answerGameHistory = holdSave();
+  await press(gameHistory());
+  expect(gameHistory()).not.toBeChecked();
+  await answerGameHistory({ kind: "failed" });
+  expect(gameHistory()).toBeChecked();
 
-    await waitFor(() =>
-      expect(mockToastAdd).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Failed to save settings" }),
-      ),
-    );
-    expect(screen.queryByText(INVALID)).not.toBeInTheDocument();
-  });
+  expect(vi.mocked(toast.add).mock.calls).toEqual([
+    [{ title: FAILED, type: "error" }],
+    [{ title: FAILED, type: "error" }],
+  ]);
+});
+
+it("a refusal shows what the page then holds", async () => {
+  const answer = holdSave();
+  const { rerender } = renderWithMessages(form());
+
+  await pickOption("Profile visibility", "Private");
+  rerender(form({ showGameHistory: false }));
+  await answer(refused);
+
+  expect(visibility()).toHaveTextContent("Public");
+  expect(gameHistory()).not.toBeChecked();
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: REFUSED, type: "error" });
+});
+
+it("a control cannot be changed again while it is saved, and another one can", async () => {
+  holdSave();
+  renderWithMessages(form());
+
+  await press(gameHistory());
+  await press(gameHistory());
+
+  expect(updatePreferences).toHaveBeenCalledExactlyOnceWith("alice", { showGameHistory: false });
+  expect(gameHistory()).toHaveAttribute("aria-readonly", "true");
+  expect(gameHistory()).not.toBeChecked();
+  expect(visibility()).not.toHaveAttribute("aria-readonly");
+
+  holdSave();
+  await pickOption("Profile visibility", "Private");
+  expect(updatePreferences).toHaveBeenLastCalledWith("alice", { profileVisibility: "PRIVATE" });
+  expect(visibility()).toHaveAttribute("aria-readonly", "true");
+
+  await pickOption("Profile visibility", "Public");
+  expect(updatePreferences).toHaveBeenCalledTimes(2);
+  expect(visibility()).toHaveTextContent("Private");
+});
+
+it("a letter typed on the closed select saves nothing", async () => {
+  renderWithMessages(form({ profileVisibility: "PRIVATE" }));
+  act(() => visibility().focus());
+  await screen.findByRole("option", { name: "Public", hidden: true });
+
+  await act(async () => fireEvent.keyDown(visibility(), { key: "p" }));
+
+  expect(updatePreferences).not.toHaveBeenCalled();
 });
 
 it("shows no profile visibility the app does not know, and saves the game history without sending one", async () => {
-  mockUpdatePreferences.mockResolvedValue({ success: true });
-  const { container } = renderForm("FRIENDS" as ProfileVisibility);
+  const { container } = renderWithMessages(
+    form({ profileVisibility: "FRIENDS" as ProfileVisibility }),
+  );
   expect(container).not.toHaveTextContent("FRIENDS");
 
-  fireEvent.click(screen.getByRole("switch", { name: "Show game history" }));
+  await press(gameHistory());
 
-  await waitFor(() =>
-    expect(mockUpdatePreferences).toHaveBeenCalledExactlyOnceWith({ showGameHistory: false }),
-  );
+  expect(updatePreferences).toHaveBeenCalledExactlyOnceWith("alice", { showGameHistory: false });
 });

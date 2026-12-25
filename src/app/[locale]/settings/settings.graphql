@@ -14,16 +14,8 @@ query UserPreferences {
 mutation UpdateUserPreferences($input: UpdateUserPreferencesInput!) {
   updateUserPreferences(input: $input) {
     __typename
-    ... on UpdateUserPreferencesResponse {
-      preferences {
-        ...PreferencesFields
-      }
-    }
-    ... on Error {
-      ...ErrorFields
-    }
-    ... on InvalidInputError {
-      ...InvalidInputErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
