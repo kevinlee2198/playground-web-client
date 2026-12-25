@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readLiveToken } from "@/lib/graphql/live-token";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
+import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 
 vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken: vi.fn() }));
 
@@ -69,5 +70,25 @@ it.each([0, 500, 1500])("connects again, and only with a token, when the token c
   expect(sent).toEqual([
     { type: "connection_init", payload: { Authorization: "Bearer token" } },
   ]);
+  expect(error).not.toHaveBeenCalled();
+});
+
+it("connects again when the server could not be reached", async () => {
+  const { server, FakeWebSocket } = createFakeSocketServer();
+  vi.stubGlobal("WebSocket", FakeWebSocket);
+  vi.mocked(readLiveToken).mockResolvedValue({ token: "token", expiresAt: null, subject: "person" });
+  server.isReachable = false;
+  const error = vi.fn();
+  getGraphQLWsClient("person").subscribe(
+    { query: "subscription{gameEvents{id}}" },
+    { next: vi.fn(), error, complete: vi.fn() },
+  );
+  await vi.advanceTimersByTimeAsync(500);
+  expect(server.connections).toHaveLength(1);
+
+  server.isReachable = true;
+  await vi.advanceTimersByTimeAsync(5000);
+
+  expect(server.last().subscriptions).toHaveLength(1);
   expect(error).not.toHaveBeenCalled();
 });

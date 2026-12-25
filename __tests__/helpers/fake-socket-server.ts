@@ -27,6 +27,7 @@ export function createFakeSocketServer() {
     static readonly CLOSED = 3;
     readyState = FakeWebSocket.CONNECTING;
     onopen?: () => void;
+    onerror?: ((event: Event) => void) | null;
     onclose?: ((event: { code: number; reason: string }) => void) | null;
     onmessage?: ((event: { data: string }) => void) | null;
     connection: Connection = {
@@ -41,7 +42,10 @@ export function createFakeSocketServer() {
     constructor() {
       server.connections.push(this.connection);
       setTimeout(() => {
-        if (!server.isReachable) return this.end(1006);
+        if (!server.isReachable) {
+          this.onerror?.(new Event("error"));
+          return this.end(1006);
+        }
         this.readyState = FakeWebSocket.OPEN;
         this.onopen?.();
       }, 0);
