@@ -1,9 +1,10 @@
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { pageFor } from "@/components/playground/page-for";
-import { searchUsers } from "@/components/search/actions";
 import { SearchError } from "@/components/search/search-error";
 import { SearchForm } from "@/components/search/search-form";
 import { SearchResultsList } from "@/components/search/search-results-list";
 import type { Viewer } from "@/lib/graphql/access-token";
+import { readFor } from "@/lib/graphql/read-for";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -27,22 +28,29 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
 
   const q = typeof queryParams.q === "string" ? queryParams.q.trim() : "";
 
-  const initialResult = q ? await searchUsers(q, 20) : null;
+  const result = q
+    ? await readFor(
+        "anyone",
+        SearchUsersDocument,
+        { input: { query: q }, first: 20 },
+        ({ searchUsers }) => searchUsers,
+      )
+    : null;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="mb-6 text-3xl font-bold tracking-tight">{t("title")}</h1>
       <SearchForm query={q}>
-        {initialResult?.success && (
+        {result?.kind === "loaded" && (
           <SearchResultsList
             key={q}
             query={q}
-            initialEdges={initialResult.edges ?? []}
-            initialPageInfo={initialResult.pageInfo}
+            initialEdges={result.data.edges}
+            initialPageInfo={result.data.pageInfo}
             isAuthenticated={viewer !== null}
           />
         )}
-        {initialResult?.success === false && <SearchError />}
+        {result && result.kind !== "loaded" && <SearchError />}
       </SearchForm>
     </main>
   );

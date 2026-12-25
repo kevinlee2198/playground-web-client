@@ -1,10 +1,11 @@
-import { searchUsers } from "@/components/search/actions";
+import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
+import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.generated";
 import { useDebounce } from "@/hooks/use-debounce";
-import type { UserSearchEdge } from "@/lib/types/user";
 import { useEffect, useState } from "react";
 
 const DELAY_MS = 300;
-const LIMIT = 5;
+
+type UserSearchEdge = SearchUsersQuery["searchUsers"]["edges"][number];
 
 interface UseSearchResultsReturn {
   debouncedValue: string;
@@ -18,29 +19,30 @@ interface SearchAnswer {
   edges: UserSearchEdge[] | null;
 }
 
-export function useSearchResults(inputValue: string): UseSearchResultsReturn {
+export function useSearchResults(inputValue: string, limit: number): UseSearchResultsReturn {
   const debouncedValue = useDebounce(inputValue.trim(), DELAY_MS);
   const [answer, setAnswer] = useState<SearchAnswer | null>(null);
 
   useEffect(() => {
     if (!debouncedValue) return;
-    let isCurrent = true;
+    const search = new AbortController();
+    const { signal } = search;
 
-    void searchUsers(debouncedValue, LIMIT)
-      .catch(() => null)
-      .then((result) => {
-        if (!isCurrent) return;
+    void readSearchUsers({ input: { query: debouncedValue }, first: limit }, signal).then(
+      (result) => {
+        if (signal.aborted) return;
         setAnswer({
           query: debouncedValue,
-          edges: result?.success ? result.edges : null,
+          edges: result.kind === "loaded" ? result.data.edges : null,
         });
-      });
+      },
+    );
 
     return () => {
-      isCurrent = false;
+      search.abort();
       setAnswer(null);
     };
-  }, [debouncedValue]);
+  }, [debouncedValue, limit]);
 
   const currentAnswer = answer?.query === debouncedValue ? answer : null;
 

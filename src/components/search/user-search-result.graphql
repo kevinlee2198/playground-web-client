@@ -1,0 +1,12 @@
+fragment UserSearchResult on User {
+  id
+  username
+  firstName
+  lastName
+  displayName
+  viewerFollowsUser
+  userFollowsViewer
+  viewerSentFollowRequest {
+    id
+  }
+}

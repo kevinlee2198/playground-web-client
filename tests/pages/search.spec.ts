@@ -1,16 +1,21 @@
 import type { Locator, Page } from "@playwright/test";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerProfileGames } from "../fixtures/game-list-answers";
-import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockSearchUsersResponse } from "../fixtures/mock-data/search";
+import { answer } from "../fixtures/graphql-mock";
+import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 
-const alice = { id: "alice", username: "alice", displayName: "Alice" };
-const bob = { id: "bob", username: "bob", displayName: "Bob" };
+const alice = mockFoundUser({ id: "alice", username: "alice", displayName: "Alice" });
+const bob = mockFoundUser({ id: "bob", username: "bob", displayName: "Bob" });
 
-const answerSearches = answerGraphQL(({ field, query }) => {
-  if (field !== "searchUsers") return undefined;
-  return mockSearchUsersResponse([query.includes('"bob"') ? bob : alice]);
-});
+function answerSearches(next: NextFixture) {
+  next.onFetch(
+    answer(SearchUsersDocument, ({ input }) => ({
+      data: { searchUsers: mockFoundUsers([input.query === "bob" ? bob : alice]) },
+    })),
+  );
+}
 
 async function waitUntilSubmitIsHandled(box: Locator) {
   await box.fill("");
@@ -70,16 +75,48 @@ test.describe("Search Page", () => {
 
   test("search results render with query param", async ({
     unauthenticatedPage,
+    next,
   }) => {
+    next.onFetch(
+      answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers() } })),
+    );
     await unauthenticatedPage.goto("/en/search?q=found");
     await expect(unauthenticatedPage.getByText("Found User")).toBeVisible();
+  });
+
+  test("loads more of the people found, as the signed-in person", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(
+      answer(SearchUsersDocument, ({ input, first, after }, headers) => {
+        const isExpected = input.query === "ali" && first === 20 && headers.has("authorization");
+        if (!isExpected) return { data: { searchUsers: mockFoundUsers([]) } };
+        if (after === "after-alice") return { data: { searchUsers: mockFoundUsers([bob]) } };
+        return {
+          data: {
+            searchUsers: {
+              ...mockFoundUsers([alice]),
+              pageInfo: { hasNextPage: true, endCursor: "after-alice" },
+            },
+          },
+        };
+      }),
+    );
+    await page.goto("/en/search?q=ali");
+    const main = page.getByRole("main");
+
+    await main.getByRole("button", { name: "Load More" }).click();
+
+    await expect(main.getByText("Bob", { exact: true })).toBeVisible();
+    await expect(main.getByText("Alice", { exact: true })).toBeVisible();
   });
 
   test("a search from the navbar shows its results and its text in the box", async ({
     unauthenticatedPage: page,
     next,
   }) => {
-    next.onFetch(answerSearches);
+    answerSearches(next);
     await page.goto("/en/search?q=ali");
     const main = page.getByRole("main");
     await expect(main.getByText("Alice", { exact: true })).toBeVisible();
@@ -103,7 +140,7 @@ test.describe("Search Page", () => {
     unauthenticatedPage: page,
     next,
   }) => {
-    next.onFetch(answerSearches);
+    answerSearches(next);
     await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
     await page.goto("/en/search?q=ali");
     const main = page.getByRole("main");
@@ -120,7 +157,7 @@ test.describe("Search Page", () => {
     unauthenticatedPage: page,
     next,
   }) => {
-    next.onFetch(answerSearches);
+    answerSearches(next);
     await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
     await page.goto("/en/resource/about");
     const box = page.getByRole("navigation").getByPlaceholder("Search users…");
@@ -137,7 +174,7 @@ test.describe("Search Page", () => {
       unauthenticatedPage: page,
       next,
     }) => {
-      next.onFetch(answerSearches);
+      answerSearches(next);
       const box = await openAboutWithRecentSearches(page, recentSearches);
       const list = page.getByRole("listbox");
 
@@ -163,7 +200,7 @@ test.describe("Search Page", () => {
     unauthenticatedPage: page,
     next,
   }) => {
-    next.onFetch(answerSearches);
+    answerSearches(next);
     const box = await openAboutWithRecentSearches(page, ["carol"]);
 
     await page.getByRole("navigation").getByRole("link").first().focus();
@@ -203,12 +240,11 @@ test.describe("Search Page", () => {
     next,
   }) => {
     const bobMayAnswer = Promise.withResolvers<void>();
-    next.onFetch(answerSearches);
     next.onFetch(
-      answerGraphQL(async ({ query }) => {
-        if (!query.includes('"bob"')) return undefined;
+      answer(SearchUsersDocument, async ({ input }) => {
+        if (input.query !== "bob") return { data: { searchUsers: mockFoundUsers([alice]) } };
         await bobMayAnswer.promise;
-        return mockSearchUsersResponse([bob]);
+        return { data: { searchUsers: mockFoundUsers([bob]) } };
       }),
     );
     await page.goto("/en/search?q=ali");
@@ -236,9 +272,9 @@ test.describe("Search Page", () => {
     next,
   }) => {
     let user = alice;
-    next.onFetch(answerGraphQL(({ field }) =>
-      field === "searchUsers" ? mockSearchUsersResponse([user]) : undefined,
-    ));
+    next.onFetch(
+      answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([user]) } })),
+    );
     await page.goto("/en/search?q=ali");
     const main = page.getByRole("main");
     await expect(main.getByText("Alice", { exact: true })).toBeVisible();
@@ -262,7 +298,7 @@ test.describe("Search Page", () => {
     await page.setViewportSize(viewport);
     answerFeed(next);
     answerProfileGames(next);
-    next.onFetch(answerSearches);
+    answerSearches(next);
     await page.goto("/en");
     const newGame = page.getByRole("link", { name: "New game", includeHidden: true });
     await expect(newGame).toBeVisible();
@@ -292,7 +328,7 @@ test.describe("Search Page", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     answerFeed(next);
-    next.onFetch(answerSearches);
+    answerSearches(next);
     await page.goto("/en");
     await expect(page.getByRole("link", { name: "New game" })).toBeVisible();
     const openSearch = page.getByRole("button", { name: "Open search" });

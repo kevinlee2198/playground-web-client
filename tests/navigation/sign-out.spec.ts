@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
 import { answerGames, answerPublicHome } from "../fixtures/game-list-answers";
-import { answerGraphQL } from "../fixtures/graphql-mock";
-import { mockSearchUsersResponse } from "../fixtures/mock-data/search";
+import { answer } from "../fixtures/graphql-mock";
+import { mockFoundUsers } from "../fixtures/mock-data/search";
 import { answerPrivacyPage } from "../fixtures/settings-answers";
 import { settingsNav } from "../fixtures/settings-nav";
 import {
@@ -106,11 +107,10 @@ test("[CRITICAL] Sign Out always gets to Keycloak", async ({
   const searching = Promise.withResolvers<void>();
   const answered = Promise.withResolvers<void>();
   next.onFetch(
-    answerGraphQL(async ({ field }) => {
-      if (field !== "searchUsers") return undefined;
+    answer(SearchUsersDocument, async () => {
       searching.resolve();
       await answered.promise;
-      return mockSearchUsersResponse();
+      return { data: { searchUsers: mockFoundUsers() } };
     }),
   );
   await context.route(isLogout, async (route) => {

@@ -1,0 +1,13 @@
+query SearchUsers($input: UserSearchInput!, $first: Int!, $after: String) {
+  searchUsers(input: $input, first: $first, after: $after) {
+    edges {
+      node {
+        ...UserSearchResult
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

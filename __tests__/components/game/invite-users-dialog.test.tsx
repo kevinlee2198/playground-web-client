@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { UserSearchNode } from "@/lib/types/user";
+import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 
 const { mockLoadInvitations, mockSendInvitations, mockCancelInvitation, mockSearchUsers } =
   vi.hoisted(() => ({
@@ -19,12 +20,14 @@ vi.mock("@/app/[locale]/game/invitation-actions", () => ({
   sendGameInvitations: mockSendInvitations,
   cancelGameInvitation: mockCancelInvitation,
 }));
-vi.mock("@/components/search/actions", () => ({ searchUsers: mockSearchUsers }));
+vi.mock("@/app/api/read/search-users/read-search-users", () => ({
+  readSearchUsers: mockSearchUsers,
+}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { InviteUsersDialog } from "@/components/game/invite-users-dialog";
 
-function user(id: string, displayName: string): UserSearchNode {
+function user(id: string, displayName: string): UserSearchResultFragment {
   return {
     id,
     username: displayName.toLowerCase().replace(" ", ""),
@@ -37,7 +40,7 @@ function user(id: string, displayName: string): UserSearchNode {
   };
 }
 
-function invitation(id: string, invitee: UserSearchNode, status: GameInvitationStatus): GameInvitationFragment {
+function invitation(id: string, invitee: UserSearchResultFragment, status: GameInvitationStatus): GameInvitationFragment {
   return {
     id,
     invitee: {
@@ -87,10 +90,7 @@ beforeEach(() => {
       { node: invitation("inv-2", user("13", "Dan Gone"), "CANCELLED") },
     ],
   });
-  mockSearchUsers.mockResolvedValue({
-    success: true,
-    edges: [{ node: alice }, { node: bob }, { node: carol }],
-  });
+  mockSearchUsers.mockResolvedValue(foundPeople(alice, bob, carol));
 });
 
 afterEach(() => {
@@ -133,7 +133,7 @@ describe("InviteUsersDialog", () => {
   });
 
   it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
-    const results = Promise.withResolvers<unknown>();
+    const results = Promise.withResolvers<SearchAnswer>();
     mockSearchUsers.mockReturnValue(results.promise);
     await openDialog();
     const [, searchStatus] = screen.getAllByRole("status");
@@ -144,25 +144,42 @@ describe("InviteUsersDialog", () => {
     await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
     expect(screen.getAllByRole("status")).toContain(searchStatus);
 
-    await act(async () => results.resolve({ success: true, edges: [{ node: alice }] }));
+    await act(async () => results.resolve(foundPeople(alice)));
     await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
   });
 
   it("searches after typing, hides invited users and stages a picked user", async () => {
     await openDialog();
 
-    search("o");
+    search(" o ");
 
     const aliceButton = await screen.findByRole("button", { name: /Alice Smith/ });
     expect(screen.getByRole("button", { name: /Bob Jones/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Carol King/ })).not.toBeInTheDocument();
-    expect(mockSearchUsers).toHaveBeenCalledWith("o", 10);
+    expect(mockSearchUsers).toHaveBeenCalledWith({ input: { query: "o" }, first: 10 });
 
     fireEvent.click(aliceButton);
 
     expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Search users to invite…")).toHaveValue("");
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
+  });
+
+  it("ignores an older search that answers after a newer one", async () => {
+    const older = Promise.withResolvers<SearchAnswer>();
+    const newer = Promise.withResolvers<SearchAnswer>();
+    mockSearchUsers.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    await openDialog();
+    search("al");
+    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(1));
+    search("ali");
+    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(2));
+
+    await act(async () => newer.resolve(foundPeople(bob)));
+    await act(async () => older.resolve(foundPeople(alice)));
+
+    expect(screen.getByRole("button", { name: /Bob Jones/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Alice Smith/ })).not.toBeInTheDocument();
   });
 
   it("drops the results at once when the query is cleared", async () => {

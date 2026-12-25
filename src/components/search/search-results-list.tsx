@@ -1,19 +1,21 @@
 "use client";
 
-import { searchUsers } from "@/components/search/actions";
+import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
+import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.generated";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import type { SearchPageInfo, UserSearchEdge } from "@/lib/types/user";
+import { useNextPages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
 import { SearchError } from "./search-error";
 import { UserSearchResult } from "./user-search-result";
 
+type SearchUsers = SearchUsersQuery["searchUsers"];
+
 interface SearchResultsListProps {
   query: string;
-  initialEdges: UserSearchEdge[];
-  initialPageInfo: SearchPageInfo | null;
+  initialEdges: SearchUsers["edges"];
+  initialPageInfo: SearchUsers["pageInfo"];
   isAuthenticated: boolean;
 }
 
@@ -26,34 +28,16 @@ export function SearchResultsList({
   const t = useTranslations("search");
   const tCommon = useTranslations("common");
 
-  const [edges, setEdges] = useState(initialEdges);
-  const [pageInfo, setPageInfo] = useState(initialPageInfo);
-  const [hasError, setHasError] = useState(false);
-  const [isLoadingMore, startLoadMore] = useTransition();
-
-  function handleLoadMore() {
-    if (!pageInfo?.endCursor) return;
-    startLoadMore(async () => {
-      const result = await searchUsers(
-        query,
-        20,
-        pageInfo.endCursor!,
-      ).catch(() => null);
-      if (result?.success) {
-        setEdges((prev) => [...prev, ...(result.edges ?? [])]);
-        setPageInfo(result.pageInfo ?? null);
-        setHasError(false);
-      } else {
-        setHasError(true);
-      }
-    });
-  }
+  const { edges, hasNextPage, isPending, failure, loadNextPage } = useNextPages(
+    { edges: initialEdges, pageInfo: initialPageInfo },
+    (after) => readSearchUsers({ input: { query }, first: 20, after }),
+  );
 
   return (
     <>
-      {hasError && <SearchError />}
+      {failure !== null && <SearchError />}
 
-      {edges.length === 0 && !hasError && (
+      {edges.length === 0 && failure === null && (
         <Empty className="border-none py-12">
           <EmptyHeader>
             <EmptyDescription>{t("noResults")}</EmptyDescription>
@@ -73,15 +57,15 @@ export function SearchResultsList({
         </div>
       )}
 
-      {pageInfo?.hasNextPage && (
+      {hasNextPage && (
         <div className="mt-6 flex justify-center">
           <Button
             variant="outline"
-            onClick={handleLoadMore}
-            disabled={isLoadingMore}
+            onClick={loadNextPage}
+            disabled={isPending}
             focusableWhenDisabled
           >
-            {isLoadingMore && <Spinner data-icon="inline-start" />}
+            {isPending && <Spinner data-icon="inline-start" />}
             {tCommon("actions.loadMore")}
           </Button>
         </div>

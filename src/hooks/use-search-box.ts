@@ -20,7 +20,7 @@ export function useSearchBox(boxRef: RefObject<HTMLInputElement | null>, onLeave
   const router = useRouter();
   const [text, setText] = useState("");
   const { recentSearches, addSearch, clearSearches } = useRecentSearches();
-  const { debouncedValue, results, hasError, isPending } = useSearchResults(text);
+  const { debouncedValue, results, hasError, isPending } = useSearchResults(text, 5);
 
   const recentToShow = debouncedValue ? [] : recentSearches;
   const optionHrefs =

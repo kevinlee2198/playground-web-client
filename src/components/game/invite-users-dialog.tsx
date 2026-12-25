@@ -5,8 +5,9 @@ import {
   loadGameInvitations,
   sendGameInvitations,
 } from "@/app/[locale]/game/invitation-actions";
+import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
 import { LoadError } from "@/components/playground/load-error";
-import { searchUsers } from "@/components/search/actions";
+import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -22,7 +23,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { UserSearchNode } from "@/lib/types/user";
 import { getFullName } from "@/lib/utils";
 import {
   AlertCircle,
@@ -83,9 +83,9 @@ function InviteUsersPanel({
   const tSearch = useTranslations("search");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<UserSearchNode[]>([]);
+  const [searchResults, setSearchResults] = useState<UserSearchResultFragment[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [stagedUsers, setStagedUsers] = useState<UserSearchNode[]>([]);
+  const [stagedUsers, setStagedUsers] = useState<UserSearchResultFragment[]>([]);
   const [sendResults, setSendResults] = useState<
     InvitationSendResultFragment[] | null
   >(null);
@@ -120,19 +120,26 @@ function InviteUsersPanel({
   useEffect(() => {
     if (!searchQuery.trim()) return;
 
+    let current = true;
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const result = await searchUsers(searchQuery, 10);
-        if (result.success && result.edges) {
-          setSearchResults(result.edges.map((e) => e.node));
+        const result = await readSearchUsers({
+          input: { query: searchQuery.trim() },
+          first: 10,
+        });
+        if (current && result.kind === "loaded") {
+          setSearchResults(result.data.edges.map((e) => e.node));
         }
       } finally {
         setIsSearching(false);
       }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
   }, [searchQuery]);
 
   const excludedIds = new Set([
@@ -150,7 +157,7 @@ function InviteUsersPanel({
     if (!value.trim()) setSearchResults([]);
   }
 
-  function handleStageUser(user: UserSearchNode): void {
+  function handleStageUser(user: UserSearchResultFragment): void {
     setStagedUsers((prev) => [...prev, user]);
     setSearchQuery("");
     setSearchResults([]);

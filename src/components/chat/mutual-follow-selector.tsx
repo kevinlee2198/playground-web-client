@@ -1,9 +1,10 @@
 "use client";
 
 import { loadMutualFollows } from "@/app/[locale]/chat/actions";
+import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
 import { getInitials } from "@/components/ui/user-avatar";
 import { FollowButton } from "@/components/profile/follow-button";
-import { searchUsers } from "@/components/search/actions";
+import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
@@ -14,7 +15,6 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { useDebounce } from "@/hooks/use-debounce";
 import type { Edge } from "@/lib/graphql-connection";
 import type { MutualFollowUser } from "@/lib/types/chat";
-import type { UserSearchNode } from "@/lib/types/user";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -40,7 +40,7 @@ export function MutualFollowSelector({
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedQuery = useDebounce(searchQuery, 300);
 
-  const [serverResults, setServerResults] = useState<UserSearchNode[] | null>(
+  const [serverResults, setServerResults] = useState<UserSearchResultFragment[] | null>(
     null,
   );
 
@@ -108,16 +108,9 @@ export function MutualFollowSelector({
     let cancelled = false;
 
     async function runSearch() {
-      let results: UserSearchNode[] = [];
-      try {
-        const result = await searchUsers(serverQuery, 20);
-        if (result.success && result.edges) {
-          results = result.edges.map((e) => e.node);
-        }
-      } catch (error) {
-        console.error("Search failed:", error);
-      }
-      if (!cancelled) setServerResults(results);
+      const result = await readSearchUsers({ input: { query: serverQuery }, first: 20 });
+      if (cancelled) return;
+      setServerResults(result.kind === "loaded" ? result.data.edges.map((e) => e.node) : []);
     }
 
     runSearch();
@@ -264,7 +257,7 @@ function MutualFollowItem({ user, isSelected, onToggle }: MutualFollowItemProps)
 }
 
 interface NonMutualSearchResultItemProps {
-  user: UserSearchNode;
+  user: UserSearchResultFragment;
   onFollowSuccess: () => void;
 }
 

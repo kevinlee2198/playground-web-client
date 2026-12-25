@@ -5,7 +5,7 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { router } = vi.hoisted(() => ({ router: { push: vi.fn() } }));
 
-vi.mock("@/components/search/actions", () => ({ searchUsers: vi.fn() }));
+vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",

@@ -4,10 +4,10 @@ import { FollowButton } from "@/components/profile/follow-button";
 import { FollowsYouBadge } from "@/components/profile/follows-you-badge";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type { UserSearchNode } from "@/lib/types/user";
+import type { UserSearchResultFragment } from "./user-search-result.generated";
 
 interface UserSearchResultProps {
-  user: UserSearchNode;
+  user: UserSearchResultFragment;
   isAuthenticated: boolean;
 }
 

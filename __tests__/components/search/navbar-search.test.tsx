@@ -3,17 +3,16 @@ import type { ComponentProps } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import type { SearchUsersResult } from "@/lib/types/user";
 import { ErrorPage } from "../../helpers/error-page";
-import { found } from "../../helpers/found-users";
+import { found, foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
-const { searchUsers, router } = vi.hoisted(() => ({
-  searchUsers: vi.fn<(query: string) => Promise<SearchUsersResult>>(),
+const { readSearchUsers, router } = vi.hoisted(() => ({
+  readSearchUsers: vi.fn<() => Promise<SearchAnswer>>(),
   router: { push: vi.fn() },
 }));
 
-vi.mock("@/components/search/actions", () => ({ searchUsers }));
+vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",
@@ -120,7 +119,7 @@ it("goes nowhere without a text", () => {
 });
 
 it("moves through the people found with the arrows and opens the highlighted one on Enter", async () => {
-  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  readSearchUsers.mockResolvedValue(found("alice", "Alice"));
   renderWithMessages(<NavbarSearch />);
   await type("ali");
   expect(screen.getByRole("listbox", { name: "Results" })).toBeInTheDocument();
@@ -161,8 +160,8 @@ it("opens the recent searches with the first arrow and searches the highlighted 
 });
 
 it("searches the text on Enter when a new search has replaced the highlighted person", async () => {
-  searchUsers.mockResolvedValueOnce(found("alice", "Alice"));
-  searchUsers.mockReturnValueOnce(new Promise(() => {}));
+  readSearchUsers.mockResolvedValueOnce(found("alice", "Alice"));
+  readSearchUsers.mockReturnValueOnce(new Promise(() => {}));
   renderWithMessages(<NavbarSearch />);
   await type("ali");
   enter("alic");
@@ -177,7 +176,7 @@ it("searches the text on Enter when a new search has replaced the highlighted pe
 });
 
 it("closes the list on Escape and keeps the text, also on a second Escape", async () => {
-  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  readSearchUsers.mockResolvedValue(found("alice", "Alice"));
   renderWithMessages(<NavbarSearch />);
   await type("ali");
   await press("ArrowDown");
@@ -192,7 +191,7 @@ it("closes the list on Escape and keeps the text, also on a second Escape", asyn
 });
 
 it("stays closed after an Escape pressed before the search began", async () => {
-  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  readSearchUsers.mockResolvedValue(found("alice", "Alice"));
   renderWithMessages(<NavbarSearch />);
   enter("ali");
 
@@ -204,7 +203,7 @@ it("stays closed after an Escape pressed before the search began", async () => {
 });
 
 it("does not highlight the person under the pointer", async () => {
-  searchUsers.mockResolvedValue(found("alice", "Alice"));
+  readSearchUsers.mockResolvedValue(found("alice", "Alice"));
   renderWithMessages(<NavbarSearch />);
   await type("ali");
 
@@ -231,8 +230,8 @@ it("clears the recent searches and leaves the focus in the box", async () => {
 });
 
 it("says that it searches, then what came of it", async () => {
-  const answer = Promise.withResolvers<SearchUsersResult>();
-  searchUsers.mockReturnValueOnce(answer.promise);
+  const answer = Promise.withResolvers<SearchAnswer>();
+  readSearchUsers.mockReturnValueOnce(answer.promise);
   renderWithMessages(<NavbarSearch />);
 
   await type("ali");
@@ -241,13 +240,13 @@ it("says that it searches, then what came of it", async () => {
   await act(async () => answer.resolve(found("alice", "Alice")));
   expect(screen.getByRole("status")).toHaveTextContent("Results");
 
-  searchUsers.mockResolvedValueOnce({ ...found("alice", "Alice"), edges: [] });
+  readSearchUsers.mockResolvedValueOnce(foundPeople());
   await type("zzz");
   expect(screen.getByRole("status")).toHaveTextContent('No results for "zzz".');
 });
 
 it("keeps the page and the typed text when the search gets no answer", async () => {
-  searchUsers.mockRejectedValue(new TypeError("Failed to fetch"));
+  readSearchUsers.mockResolvedValue({ kind: "failed" });
   renderWithMessages(
     <ErrorPage>
       <NavbarSearch />
@@ -256,7 +255,7 @@ it("keeps the page and the typed text when the search gets no answer", async () 
 
   await type("ali");
 
-  expect(searchUsers).toHaveBeenCalledOnce();
+  expect(readSearchUsers).toHaveBeenCalledOnce();
   expect(screen.queryByText("Error page")).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("Something went wrong. Try again.");
   expect(searchBox()).toHaveValue("ali");

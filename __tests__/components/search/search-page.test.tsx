@@ -1,38 +1,43 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { SearchUsersResult } from "@/lib/types/user";
-import { found } from "../../helpers/found-users";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { found, foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { searchUsers, router } = vi.hoisted(() => ({
-  searchUsers: vi.fn(),
+const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
+  page: { viewer: null as { name: string } | null },
+  readFor: vi.fn<(...args: unknown[]) => Promise<SearchAnswer>>(),
+  readSearchUsers: vi.fn<(variables: unknown) => Promise<SearchAnswer>>(),
   router: { replace: vi.fn() },
 }));
 
-vi.mock("@/components/search/actions", () => ({ searchUsers }));
-vi.mock("@/components/search/user-search-result", () => ({
-  UserSearchResult: ({ user }: { user: { displayName: string } }) => <p>{user.displayName}</p>,
-}));
+vi.mock("@/lib/graphql/read-for", () => ({ readFor }));
+vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/app/[locale]/user/[username]/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
+vi.mock("@/components/profile/follow-request-actions", () => ({ cancelFollowRequest: vi.fn() }));
 vi.mock("@/components/playground/page-for", () => ({
-  pageFor: (_needs: string, render: (viewer: null) => Promise<ReactNode>) => render(null),
+  pageFor: (_needs: string, render: (viewer: typeof page.viewer) => Promise<ReactNode>) =>
+    render(page.viewer),
 }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => router,
+  Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
+}));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
 
 import SearchPage from "@/app/[locale]/search/page";
 
 const FAILURE = "Something went wrong. Try again.";
-const FAILED: SearchUsersResult = { success: false, edges: null, pageInfo: null };
+const FAILED: SearchAnswer = { kind: "failed" };
 
-async function pageAt(query: string | undefined, result?: SearchUsersResult) {
-  if (result) searchUsers.mockResolvedValueOnce(result);
-  const page = await SearchPage({
+async function pageAt(query: string | undefined, result?: SearchAnswer) {
+  if (result) readFor.mockResolvedValueOnce(result);
+  const content = await SearchPage({
     params: Promise.resolve({ locale: "en" }),
     searchParams: Promise.resolve({ q: query }),
   });
-  searchUsers.mockClear();
-  return <>{page}</>;
+  return <>{content}</>;
 }
 
 async function openAli() {
@@ -55,6 +60,7 @@ async function press(name: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  page.viewer = null;
 });
 
 it.each([undefined, "", "  "])("shows an empty box and no result text for the search %o", async (q) => {
@@ -62,10 +68,22 @@ it.each([undefined, "", "  "])("shows an empty box and no result text for the se
 
   expect(searchBox()).toHaveValue("");
   expect(screen.queryByText("No users found")).not.toBeInTheDocument();
+  expect(readFor).not.toHaveBeenCalled();
+});
+
+it("searches the trimmed text of the address, also for a visitor", async () => {
+  await pageAt(" ali ", found("alice", "Alice"));
+
+  expect(readFor).toHaveBeenCalledExactlyOnceWith(
+    "anyone",
+    SearchUsersDocument,
+    { input: { query: "ali" }, first: 20 },
+    expect.any(Function),
+  );
 });
 
 it("says so when a search finds nobody", async () => {
-  renderWithMessages(await pageAt("zed", { ...found("zed", "Zed"), edges: [] }));
+  renderWithMessages(await pageAt("zed", foundPeople()));
 
   expect(screen.getByText("No users found")).toBeInTheDocument();
 });
@@ -94,7 +112,7 @@ it("goes to the address of the trimmed text and leaves the search to the page", 
   await press("Search");
 
   expect(router.replace).toHaveBeenCalledExactlyOnceWith("/search?q=bob%20%26%20co");
-  expect(searchUsers).not.toHaveBeenCalled();
+  expect(readSearchUsers).not.toHaveBeenCalled();
 });
 
 it("searches the text in the box, also when it was typed before the page was ready", async () => {
@@ -125,10 +143,14 @@ it("shows the results and the text of a search made elsewhere, and loads more of
   expect(screen.getByText("Bob")).toBeInTheDocument();
   expect(screen.queryByText("Alice")).not.toBeInTheDocument();
 
-  searchUsers.mockResolvedValueOnce(found("bobby", "Bobby"));
+  readSearchUsers.mockResolvedValueOnce(found("bobby", "Bobby"));
   await press("Load More");
 
-  expect(searchUsers).toHaveBeenCalledExactlyOnceWith("bob", 20, "cursor-bob");
+  expect(readSearchUsers).toHaveBeenCalledExactlyOnceWith({
+    input: { query: "bob" },
+    first: 20,
+    after: "cursor-bob",
+  });
   expect(screen.getByText("Bobby")).toBeInTheDocument();
 });
 
@@ -161,9 +183,9 @@ it("shows the searched text again when the person comes back to their own search
 });
 
 it("leaves out a late Load More answer of the previous search", async () => {
-  const answer = Promise.withResolvers<SearchUsersResult>();
+  const answer = Promise.withResolvers<SearchAnswer>();
   const { rerender } = await openAli();
-  searchUsers.mockReturnValueOnce(answer.promise);
+  readSearchUsers.mockReturnValueOnce(answer.promise);
   await press("Load More");
 
   rerender(await pageAt("bob", found("bob", "Bob")));
@@ -174,27 +196,42 @@ it("leaves out a late Load More answer of the previous search", async () => {
   expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
 });
 
+it("shows how you follow a person as the newest search says, also when both searches found them", async () => {
+  page.viewer = { name: "Me" };
+  const alice = found("alice", "Alice").data.edges[0].node;
+  const { rerender } = renderWithMessages(await pageAt("ali", foundPeople(alice)));
+  expect(screen.getByRole("button", { name: "Follow Alice" })).toBeInTheDocument();
+
+  rerender(await pageAt("alice", foundPeople({ ...alice, viewerFollowsUser: true })));
+
+  expect(screen.getByRole("button", { name: "Unfollow Alice" })).toBeInTheDocument();
+});
+
 it("loads more of the search that is shown while another text stands in the box", async () => {
   await openAli();
   type("bob");
 
-  searchUsers.mockResolvedValueOnce(found("alina", "Alina"));
+  readSearchUsers.mockResolvedValueOnce(found("alina", "Alina"));
   await press("Load More");
 
-  expect(searchUsers).toHaveBeenCalledExactlyOnceWith("ali", 20, "cursor-ali");
+  expect(readSearchUsers).toHaveBeenCalledExactlyOnceWith({
+    input: { query: "ali" },
+    first: 20,
+    after: "cursor-ali",
+  });
   expect(searchBox()).toHaveValue("bob");
 });
 
 it("keeps the results when Load More gets no answer, and pressing it again adds the next ones", async () => {
   await openAli();
-  searchUsers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  readSearchUsers.mockResolvedValueOnce(FAILED);
 
   await press("Load More");
 
   expect(screen.getByRole("alert")).toHaveTextContent(FAILURE);
   expect(screen.getByText("Alice")).toBeInTheDocument();
 
-  searchUsers.mockResolvedValueOnce(found("alina", "Alina"));
+  readSearchUsers.mockResolvedValueOnce(found("alina", "Alina"));
   await press("Load More");
 
   expect(screen.getByText("Alice")).toBeInTheDocument();
@@ -203,9 +240,9 @@ it("keeps the results when Load More gets no answer, and pressing it again adds 
 });
 
 it("keeps the focus on Load More while and after more results load", async () => {
-  const answer = Promise.withResolvers<SearchUsersResult>();
+  const answer = Promise.withResolvers<SearchAnswer>();
   await openAli();
-  searchUsers.mockReturnValueOnce(answer.promise);
+  readSearchUsers.mockReturnValueOnce(answer.promise);
   const loadMore = screen.getByRole("button", { name: "Load More" });
   loadMore.focus();
 

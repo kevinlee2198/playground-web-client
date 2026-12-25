@@ -1,19 +1,27 @@
-import { TEST_BACKEND_USER_ID } from "../test-ids";
-import { buildConnection } from "./connection";
+import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.generated";
+import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 
-const defaultUser = {
-  id: TEST_BACKEND_USER_ID,
-  username: "founduser",
-  firstName: "Found",
-  lastName: "User",
-  displayName: "Found User",
-  profilePicture: null,
-};
-
-export function mockSearchUsersResponse(users?: Record<string, unknown>[]) {
+export function mockFoundUser(
+  overrides?: Partial<UserSearchResultFragment>,
+): UserSearchResultFragment {
   return {
-    data: {
-      searchUsers: buildConnection(users ?? [defaultUser]),
-    },
+    id: "found",
+    username: "founduser",
+    firstName: "Found",
+    lastName: "User",
+    displayName: "Found User",
+    viewerFollowsUser: null,
+    userFollowsViewer: null,
+    viewerSentFollowRequest: null,
+    ...overrides,
+  };
+}
+
+export function mockFoundUsers(
+  users: UserSearchResultFragment[] = [mockFoundUser()],
+): SearchUsersQuery["searchUsers"] {
+  return {
+    edges: users.map((node) => ({ node })),
+    pageInfo: { hasNextPage: false, endCursor: null },
   };
 }

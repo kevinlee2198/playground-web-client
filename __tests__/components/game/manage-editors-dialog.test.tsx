@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
-import type { UserSearchNode } from "@/lib/types/user";
+import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { mockLoadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSearchUsers } =
@@ -21,12 +22,14 @@ vi.mock("@/app/[locale]/game/actions", () => ({
   removeGameEditor: mockRemoveEditor,
   transferGameOwnership: mockTransfer,
 }));
-vi.mock("@/components/search/actions", () => ({ searchUsers: mockSearchUsers }));
+vi.mock("@/app/api/read/search-users/read-search-users", () => ({
+  readSearchUsers: mockSearchUsers,
+}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { ManageEditorsDialog } from "@/components/game/manage-editors-dialog";
 
-function user(id: string, displayName: string): UserSearchNode {
+function user(id: string, displayName: string): UserSearchResultFragment {
   return {
     id,
     username: displayName.toLowerCase().replace(" ", ""),
@@ -39,7 +42,7 @@ function user(id: string, displayName: string): UserSearchNode {
   };
 }
 
-function member(id: string, u: UserSearchNode, role: `${GameRole}`) {
+function member(id: string, u: UserSearchResultFragment, role: `${GameRole}`) {
   const node = { id, role, user: { __typename: "User", ...u } } as GameMemberFragment;
   return { cursor: id, node };
 }
@@ -47,6 +50,7 @@ function member(id: string, u: UserSearchNode, role: `${GameRole}`) {
 const owner = user("1", "Olivia Owner");
 const erin = user("2", "Erin Editor");
 const sam = user("3", "Sam Searched");
+const tom = user("4", "Tom Typed");
 
 const hiddenEditor = {
   cursor: "gm-9",
@@ -73,10 +77,7 @@ beforeEach(() => {
   mockLoadMembers.mockResolvedValue({
     members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR")],
   });
-  mockSearchUsers.mockResolvedValue({
-    success: true,
-    edges: [{ node: erin }, { node: sam }],
-  });
+  mockSearchUsers.mockResolvedValue(foundPeople(erin, sam));
 });
 
 afterEach(() => {
@@ -116,7 +117,7 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
-    const results = Promise.withResolvers<unknown>();
+    const results = Promise.withResolvers<SearchAnswer>();
     mockSearchUsers.mockReturnValue(results.promise);
     await openDialog();
     const [, searchStatus] = screen.getAllByRole("status");
@@ -127,7 +128,7 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
     expect(screen.getAllByRole("status")).toContain(searchStatus);
 
-    await act(async () => results.resolve({ success: true, edges: [{ node: sam }] }));
+    await act(async () => results.resolve(foundPeople(sam)));
     await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
   });
 
@@ -157,14 +158,31 @@ describe("ManageEditorsDialog", () => {
   it("searches non-members and drops the results at once when the query is cleared", async () => {
     await openDialog();
 
-    search("s");
+    search(" s ");
 
     expect(await screen.findByText("Sam Searched")).toBeInTheDocument();
     expect(screen.getAllByText("Erin Editor")).toHaveLength(1);
-    expect(mockSearchUsers).toHaveBeenCalledWith("s", 10);
+    expect(mockSearchUsers).toHaveBeenCalledWith({ input: { query: "s" }, first: 10 });
 
     search("");
 
+    expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
+  });
+
+  it("ignores an older search that answers after a newer one", async () => {
+    const older = Promise.withResolvers<SearchAnswer>();
+    const newer = Promise.withResolvers<SearchAnswer>();
+    mockSearchUsers.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    await openDialog();
+    search("s");
+    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(1));
+    search("to");
+    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(2));
+
+    await act(async () => newer.resolve(foundPeople(tom)));
+    await act(async () => older.resolve(foundPeople(sam)));
+
+    expect(screen.getByText("Tom Typed")).toBeInTheDocument();
     expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
   });
 
@@ -229,7 +247,7 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("does not show a search that answered after the dialog closed", async () => {
-    const late = Promise.withResolvers<unknown>();
+    const late = Promise.withResolvers<SearchAnswer>();
     mockSearchUsers.mockReturnValueOnce(late.promise);
     const { rerender } = await openDialog();
     search("s");
@@ -239,7 +257,7 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() =>
       expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument(),
     );
-    await act(async () => late.resolve({ success: true, edges: [{ node: sam }] }));
+    await act(async () => late.resolve(foundPeople(sam)));
     rerender(dialog(true));
 
     expect(await screen.findByText("Erin Editor")).toBeInTheDocument();

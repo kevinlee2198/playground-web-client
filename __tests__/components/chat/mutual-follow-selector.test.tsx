@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import type { MutualFollowUser } from "@/lib/types/chat";
-import type { UserSearchNode } from "@/lib/types/user";
+import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 
 const { mockLoadMutualFollows, mockSearchUsers, mockFollowUser } = vi.hoisted(() => ({
   mockLoadMutualFollows: vi.fn(),
@@ -12,7 +13,9 @@ const { mockLoadMutualFollows, mockSearchUsers, mockFollowUser } = vi.hoisted(()
 }));
 
 vi.mock("@/app/[locale]/chat/actions", () => ({ loadMutualFollows: mockLoadMutualFollows }));
-vi.mock("@/components/search/actions", () => ({ searchUsers: mockSearchUsers }));
+vi.mock("@/app/api/read/search-users/read-search-users", () => ({
+  readSearchUsers: mockSearchUsers,
+}));
 vi.mock("@/app/[locale]/user/[username]/actions", () => ({
   followUser: mockFollowUser,
   unfollowUser: vi.fn(),
@@ -33,7 +36,7 @@ function mutual(id: string, displayName: string): MutualFollowUser {
   } as unknown as MutualFollowUser;
 }
 
-function searched(id: string, displayName: string): UserSearchNode {
+function searched(id: string, displayName: string): UserSearchResultFragment {
   return {
     id,
     username: displayName.toLowerCase().replace(" ", ""),
@@ -50,6 +53,7 @@ const me = mutual("1", "Me Myself");
 const anna = mutual("2", "Anna Banks");
 const ben = mutual("3", "Ben Cole");
 const zed = searched("9", "Zed Quill");
+const yan = searched("10", "Yan Reed");
 
 function connection(users: MutualFollowUser[]) {
   return { edges: users.map((node) => ({ cursor: node.id, node })) };
@@ -81,7 +85,7 @@ function search(text: string) {
 
 beforeEach(() => {
   mockLoadMutualFollows.mockResolvedValue(connection([me, anna, ben]));
-  mockSearchUsers.mockResolvedValue({ success: true, edges: [{ node: zed }] });
+  mockSearchUsers.mockResolvedValue(foundPeople(zed));
 });
 
 afterEach(() => {
@@ -108,7 +112,7 @@ describe("MutualFollowSelector", () => {
   });
 
   it("says it is searching in a status that was there, empty, before the server search started, and empties it after", async () => {
-    const results = Promise.withResolvers<unknown>();
+    const results = Promise.withResolvers<SearchAnswer>();
     mockSearchUsers.mockReturnValue(results.promise);
     await renderLoadedSelector();
     const [, searchStatus] = screen.getAllByRole("status");
@@ -119,7 +123,7 @@ describe("MutualFollowSelector", () => {
     await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
     expect(screen.getAllByRole("status")).toContain(searchStatus);
 
-    await act(async () => results.resolve({ success: true, edges: [{ node: zed }] }));
+    await act(async () => results.resolve(foundPeople(zed)));
     await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
   });
 
@@ -160,7 +164,7 @@ describe("MutualFollowSelector", () => {
     expect(await screen.findByText("Zed Quill")).toBeInTheDocument();
     expect(screen.getByText("Mutual follow required to send messages")).toBeInTheDocument();
     expect(screen.queryByText("Anna Banks")).not.toBeInTheDocument();
-    expect(mockSearchUsers).toHaveBeenCalledWith("zed", 20);
+    expect(mockSearchUsers).toHaveBeenCalledWith({ input: { query: "zed" }, first: 20 });
 
     search("");
 
@@ -168,8 +172,25 @@ describe("MutualFollowSelector", () => {
     expect(screen.queryByText("Zed Quill")).not.toBeInTheDocument();
   });
 
+  it("ignores an older search that answers after a newer one", async () => {
+    const older = Promise.withResolvers<SearchAnswer>();
+    const newer = Promise.withResolvers<SearchAnswer>();
+    mockSearchUsers.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    await renderLoadedSelector();
+    search("ze");
+    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(1));
+    search("ya");
+    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(2));
+
+    await act(async () => newer.resolve(foundPeople(yan)));
+    await act(async () => older.resolve(foundPeople(zed)));
+
+    expect(screen.getByText("Yan Reed")).toBeInTheDocument();
+    expect(screen.queryByText("Zed Quill")).not.toBeInTheDocument();
+  });
+
   it("says nobody was found when the server search comes back empty", async () => {
-    mockSearchUsers.mockResolvedValue({ success: true, edges: [] });
+    mockSearchUsers.mockResolvedValue(foundPeople());
     await renderLoadedSelector();
 
     search("nobody");
