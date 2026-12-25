@@ -19,7 +19,6 @@ const NOT_YET_CONVERTED: Record<string, string[]> = {
   "app/[locale]/chat/actions.ts": ["authQuery"],
   "app/[locale]/game/actions.ts": ["GameMembersDocument", "MoreGameMediaDocument"],
   "app/[locale]/game/invitation-actions.ts": ["GameInvitationsDocument"],
-  "app/[locale]/settings/actions.ts": ["BlockedUsersDocument", "UserPreferencesDocument"],
   "app/[locale]/user/[username]/actions.ts": ["authQuery"],
 };
 

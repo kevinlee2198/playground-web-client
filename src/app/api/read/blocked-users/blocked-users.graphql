@@ -1,0 +1,14 @@
+query BlockedUsers($after: String) {
+  blockedUsers(first: 50, after: $after) {
+    edges {
+      node {
+        id
+        displayName
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

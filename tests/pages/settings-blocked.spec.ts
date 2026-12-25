@@ -1,13 +1,55 @@
+import type { Page } from "@playwright/test";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import {
+  BlockedUsersDocument,
+  type BlockedUsersQueryVariables,
+} from "@/app/api/read/blocked-users/blocked-users.generated";
 import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
-import { BlockedUsersDocument } from "@/app/[locale]/settings/settings.generated";
 import { waitUntilLive } from "../fixtures/live-control";
 import { settingsNav } from "../fixtures/settings-nav";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answer } from "../fixtures/graphql-mock";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
+
+function answerTwoPages(next: NextFixture, firstPageSize: number) {
+  const asked: BlockedUsersQueryVariables[] = [];
+  const unblocked: string[] = [];
+  const people = Array.from({ length: firstPageSize + 1 }, (_, i) =>
+    mockBlockedUser({ id: `blocked-${i + 1}`, displayName: `Blocked ${i + 1}` }),
+  );
+  answerPreferences(next);
+  next.onFetch(answer(FollowRequestsDocument, () => mockFollowRequestsResponse()));
+  next.onFetch(
+    answer(BlockedUsersDocument, (variables) => {
+      asked.push(variables);
+      const { data } = mockBlockedUsersResponse(
+        variables.after ? people.slice(firstPageSize) : people.slice(0, firstPageSize),
+      );
+      const pageInfo = variables.after
+        ? { hasNextPage: false, endCursor: null }
+        : { hasNextPage: true, endCursor: "end-of-first-page" };
+      return { data: { blockedUsers: { ...data.blockedUsers, pageInfo } } };
+    }),
+  );
+  next.onFetch(
+    answerGraphQL(({ field, query }) => {
+      if (field !== "unblockUser") return undefined;
+      unblocked.push(query);
+      return {
+        data: { unblockUser: { __typename: "UnblockUserResponse", userId: "unblocked" } },
+      };
+    }),
+  );
+  return { asked, unblocked, pages: [{}, { after: "end-of-first-page" }] };
+}
+
+function blockedPerson(page: Page, name: string) {
+  const row = page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
+  return { row, unblock: row.getByRole("button", { name: "Unblock" }) };
+}
 
 test.describe("Settings: Privacy & Blocked Users", () => {
   test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
@@ -100,5 +142,48 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     await expect(authenticatedPage.getByText("Blocked User", { exact: true })).toBeVisible();
     await expect(authenticatedPage.getByText("Something went wrong")).toHaveCount(0);
     await expect(authenticatedPage.getByRole("heading", { name: "Blocked users" })).toBeFocused();
+  });
+
+  test("a person who blocked more than 50 people reaches and unblocks the fifty-first", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const { asked, unblocked, pages } = answerTwoPages(next, 50);
+    await authenticatedPage.goto("/en/settings/privacy");
+    const fiftieth = blockedPerson(authenticatedPage, "Blocked 50");
+    const fiftyFirst = blockedPerson(authenticatedPage, "Blocked 51");
+    await waitUntilLive(fiftieth.unblock);
+    await expect(fiftyFirst.row).toHaveCount(0);
+
+    await fiftieth.row.scrollIntoViewIfNeeded();
+    await fiftyFirst.unblock.click();
+
+    await expect(authenticatedPage.getByText("User unblocked")).toBeVisible();
+    await expect(fiftyFirst.row).toHaveCount(0);
+    await expect(fiftieth.row).toBeVisible();
+    expect(asked).toEqual(pages);
+    expect(unblocked).toEqual([expect.stringContaining("blocked-51")]);
+  });
+
+  test("the next page comes when the rows above it have been unblocked", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const { asked, unblocked, pages } = answerTwoPages(next, 12);
+    await authenticatedPage.goto("/en/settings/privacy");
+    await waitUntilLive(blockedPerson(authenticatedPage, "Blocked 1").unblock);
+    await authenticatedPage.waitForLoadState("networkidle");
+    expect(asked).toEqual([{}]);
+
+    for (let i = 1; i <= 12; i++) {
+      const { row, unblock } = blockedPerson(authenticatedPage, `Blocked ${i}`);
+      await unblock.click();
+      await expect(row).toHaveCount(0);
+    }
+
+    await expect(blockedPerson(authenticatedPage, "Blocked 13").row).toBeVisible();
+    await expect(authenticatedPage.getByText(/haven't blocked anyone/i)).toHaveCount(0);
+    expect(asked).toEqual(pages);
+    expect(unblocked).toHaveLength(12);
   });
 });
