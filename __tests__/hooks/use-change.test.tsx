@@ -148,16 +148,16 @@ describe("useChange", () => {
     expect(readAgain).toHaveBeenCalledAfter(addToast);
   });
 
-  it("is saving until the data is read again", async () => {
+  it("is no longer saving while the data is read again", async () => {
     const reading = Promise.withResolvers<void>();
     readAgain.mockReturnValueOnce(reading.promise);
     addLink.mockResolvedValue(refusedWith("RefusedError"));
 
     await press(<AddLink />);
-    expect(button()).toBeDisabled();
 
-    await act(async () => reading.resolve());
+    expect(readAgain).toHaveBeenCalledOnce();
     expect(button()).toBeEnabled();
+    await act(async () => reading.resolve());
   });
 
   it.each<[string, Outcome<Link, never>]>([

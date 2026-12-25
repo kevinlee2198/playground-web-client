@@ -5,24 +5,17 @@ import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
 import { focusHeading } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
-import { useLayoutEffect, useRef, useTransition } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 interface LoadErrorProps {
   headingId: string;
   onRetry: () => void;
-  isLoading?: boolean;
-  failure?: "signIn" | "failed";
+  isLoading: boolean;
+  failure: "signIn" | "failed";
 }
 
-export function LoadError({
-  headingId,
-  onRetry,
-  isLoading,
-  failure = "failed",
-}: LoadErrorProps) {
+export function LoadError({ headingId, onRetry, isLoading, failure }: LoadErrorProps) {
   const t = useTranslations("common");
-  const [isRetryPending, startRetry] = useTransition();
-  const isRetrying = isLoading ?? isRetryPending;
   const retryRef = useRef<HTMLButtonElement>(null);
 
   useLayoutEffect(() => {
@@ -35,7 +28,7 @@ export function LoadError({
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-8">
       <div role="alert" className="min-h-5">
-        {isRetrying ? null : (
+        {isLoading ? null : (
           <TypographyMuted>
             {t(failure === "signIn" ? "outcomes.signIn" : "errors.loadError")}
           </TypographyMuted>
@@ -45,12 +38,12 @@ export function LoadError({
         ref={retryRef}
         variant="outline"
         size="sm"
-        onClick={() => (isLoading === undefined ? startRetry(onRetry) : onRetry())}
-        disabled={isRetrying}
+        onClick={onRetry}
+        disabled={isLoading}
         focusableWhenDisabled
-        aria-busy={isRetrying}
+        aria-busy={isLoading}
       >
-        {isRetrying ? <Spinner data-icon="inline-start" /> : null}
+        {isLoading ? <Spinner data-icon="inline-start" /> : null}
         {t("actions.retry")}
       </Button>
     </div>

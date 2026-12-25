@@ -59,7 +59,12 @@ export function NotificationList({
   }
 
   const loadError = hasError ? (
-    <LoadError headingId={headingId} onRetry={onRetry} isLoading={isLoading || isLoadingMore} />
+    <LoadError
+      headingId={headingId}
+      onRetry={onRetry}
+      isLoading={isLoading || isLoadingMore}
+      failure="failed"
+    />
   ) : null;
 
   if (loadError && notifications.length === 0) return loadError;

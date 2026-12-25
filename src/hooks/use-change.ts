@@ -87,7 +87,12 @@ export function useChange(): [isSaving: boolean, send: Send] {
 
       switch (outcome.error.__typename) {
         case "RefusedError":
-          if (readAgain) startTransition(readAgain);
+          if (readAgain) {
+            startTransition(() => {
+              // eslint-disable-next-line no-restricted-syntax -- the promise of the read is dropped, so the transition does not wait for it
+              readAgain();
+            });
+          }
           return;
         case "InputError":
           if (input) return startTransition(input);
