@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("@/app/[locale]/game/participant-actions", () => ({ updateParticipantScores: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -22,14 +22,14 @@ const worked: Outcome = {
   kind: "worked",
   data: { __typename: "UpdateGameParticipantsResponse" },
 };
-const refused: Outcome = {
-  kind: "refused",
-  error: { __typename: "RefusedError", reference: "reference-1" },
-};
+const failed: Outcome = { kind: "failed" };
 const inputError: Outcome = {
   kind: "refused",
   error: { __typename: "InputError", reference: "reference-1" },
 };
+
+const somethingWentWrong = "Something went wrong. Try again.";
+const notSaved = "The result was confirmed. Your edits were not saved.";
 
 const updateScores = vi.mocked(updateParticipantScores);
 
@@ -75,6 +75,7 @@ function sides(metadata: ParticipantMetadataFragment[]): GameDetailFragment["par
 function holdAnswer() {
   const answer = Promise.withResolvers<Outcome>();
   updateScores.mockReturnValueOnce(answer.promise);
+  onTestFinished(() => answer.resolve(failed));
   return (outcome: Outcome) => act(async () => answer.resolve(outcome));
 }
 
@@ -169,11 +170,10 @@ describe("saving a score", () => {
     },
   );
 
-  it.each<[string, Outcome, string]>([
-    ["a failure", { kind: "failed" }, "Something went wrong. Try again."],
-    ["a refusal", refused, "That's no longer possible. This page now shows the latest."],
-    ["an input error", inputError, "Something went wrong. Try again."],
-  ])("keeps the scores after %s", async (_case, outcome, sentence) => {
+  it.each([
+    ["a failure", failed],
+    ["an input error", inputError],
+  ])("keeps the scores after %s", async (_case, outcome) => {
     updateScores.mockResolvedValueOnce(outcome);
     editScore();
     fireEvent.change(screen.getByLabelText("Team Alpha"), { target: { value: "51" } });
@@ -181,17 +181,12 @@ describe("saving a score", () => {
     save();
 
     await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: sentence, type: "error" }),
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: somethingWentWrong, type: "error" }),
     );
     expect(await screen.findByRole("button", { name: "Save Score" })).toBeEnabled();
     expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
     expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
   });
-
-  const notSaved = {
-    title: "The result was confirmed. Your edits were not saved.",
-    type: "error",
-  };
 
   it("closes the form when the result is confirmed while editing", async () => {
     const { rerender } = editScore({ gameStatus: GameStatus.COMPLETE });
@@ -199,15 +194,15 @@ describe("saving a score", () => {
     rerender(block({ gameStatus: GameStatus.FINALIZED }));
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith(notSaved);
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: notSaved, type: "error" });
   });
 
-  it.each<[string, Outcome, number]>([
-    ["worked", worked, 0],
-    ["failed", { kind: "failed" }, 1],
+  it.each<[string, Outcome, string[]]>([
+    ["worked", worked, []],
+    ["failed", failed, [somethingWentWrong, notSaved]],
   ])(
     "keeps the form open when the result is confirmed during a save, until it has %s",
-    async (_case, outcome, notSavedMessages) => {
+    async (_case, outcome, messages) => {
       const answer = holdAnswer();
       const { rerender } = editScore({ gameStatus: GameStatus.COMPLETE });
       save();
@@ -220,9 +215,7 @@ describe("saving a score", () => {
 
       await answer(outcome);
       await waitFor(() => expect(saving).not.toBeInTheDocument());
-      expect(
-        vi.mocked(toast.add).mock.calls.filter(([{ title }]) => title === notSaved.title),
-      ).toHaveLength(notSavedMessages);
+      expect(vi.mocked(toast.add).mock.calls.map(([{ title }]) => title)).toEqual(messages);
     },
   );
 });

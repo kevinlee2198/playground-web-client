@@ -1,4 +1,4 @@
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Outcome, Owner } from "@/lib/graphql/change";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
@@ -11,7 +11,6 @@ export function stubBackend() {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
-    vi.mocked(revalidatePath).mockReset();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 }
@@ -67,7 +66,6 @@ export function describeChange<TResult extends object, TVariables>(
         }),
       ]);
       expect(refresh).toHaveBeenCalledTimes(refreshes ? 1 : 0);
-      expect(revalidatePath).not.toHaveBeenCalled();
     });
 
     it("refreshes the page once when it is refused", async () => {

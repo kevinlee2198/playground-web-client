@@ -250,7 +250,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     );
   }
 
-  const confirmedBadge = game.gameStatus === GameStatus.FINALIZED && (
+  const confirmedBadge = isFinalized && (
     <Badge variant="secondary">
       <CircleCheck className="h-3 w-3" aria-hidden="true" />
       {t("game.scoreboard.confirmed")}
