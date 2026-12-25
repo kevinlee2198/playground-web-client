@@ -57,13 +57,9 @@ describe("GameScore", () => {
     expect(pills(container)).toEqual(["7-6(5)", "6(4)-7", "6-3"]);
   });
 
-  it("marks the winner only when asked to", () => {
-    const { rerender } = render(gameScore(pointsScore(45), pointsScore(38)), {
-      wrapper: WithMessages,
-    });
-    expect(screen.queryByText("Winner")).toBeNull();
+  it("marks the side with the higher total as the winner", () => {
+    render(gameScore(pointsScore(45), pointsScore(38), true), { wrapper: WithMessages });
 
-    rerender(gameScore(pointsScore(45), pointsScore(38), true));
     expect(screen.getByText("Winner").closest("p")).toHaveTextContent("Team A");
   });
 

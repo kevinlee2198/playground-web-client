@@ -40,9 +40,10 @@ vi.mock("next-intl", async (importOriginal) => ({
 import { GameCard } from "@/components/game/game-card";
 import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import { mockTeam, pointsScore } from "../../../tests/fixtures/mock-data/games";
+import { pointsScore } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { teamSides } from "../../helpers/team-sides";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
 describe("GameCard", () => {
@@ -50,7 +51,7 @@ describe("GameCard", () => {
     mockDateTime.mockClear();
   });
 
-  it("renders a completed game with Final status, and scores", () => {
+  it("renders a completed game with Final status and scores", () => {
     renderWithMessages(<GameCard game={basketballGameCard()} />);
     expect(screen.getByText("Final")).toBeInTheDocument();
     expect(screen.getByText("45")).toBeInTheDocument();
@@ -184,18 +185,12 @@ describe("GameCard", () => {
     );
   });
 
-  const sides = (scoreA: number | null, scoreB: number | null) => ({
-    edges: [
-      { node: mockTeam({ id: "1", name: "Team Alpha", score: scoreA === null ? null : pointsScore(scoreA) }) },
-      { node: mockTeam({ id: "2", name: "Team Beta", score: scoreB === null ? null : pointsScore(scoreB) }) },
-    ],
-  });
-
   it.each([
-    ["one side has", 45],
+    ["one side has", pointsScore(45)],
     ["both sides have", null],
   ])("shows only the matchup of a complete game when %s no score", (_who, scoreA) => {
-    renderWithMessages(<GameCard game={basketballGameCard({ participants: sides(scoreA, null) })} />);
+    const participants = teamSides(scoreA, null);
+    renderWithMessages(<GameCard game={basketballGameCard({ participants })} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.queryByText(/^(45|0|Winner|Tie|No score recorded)$/)).not.toBeInTheDocument();
   });
@@ -205,10 +200,9 @@ describe("GameCard", () => {
     [GameStatus.COMPLETE, 38, "Tie"],
     [GameStatus.IN_PROGRESS, 38, undefined],
     [GameStatus.FORFEITED, 45, undefined],
-  ])("of a %s game with %i to 38 says %s", (gameStatus, scoreA, result) => {
-    renderWithMessages(
-      <GameCard game={basketballGameCard({ gameStatus, participants: sides(scoreA, 38) })} />,
-    );
+  ])("of a %s game with %i to 38 says %s", (gameStatus, pointsA, result) => {
+    const participants = teamSides(pointsScore(pointsA), pointsScore(38));
+    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus, participants })} />);
     expect(screen.queryByText(/^(Winner|Tie)$/)?.textContent).toBe(result);
   });
 

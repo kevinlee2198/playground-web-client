@@ -9,33 +9,16 @@ import { GameScoreBlock } from "@/components/game/game-score-block";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
-import type { SideScoreFragment } from "@/graphql/game.generated";
-import {
-  mockTeam,
-  pointsScore,
-  setsScore,
-  tennisDoubles,
-} from "../../../tests/fixtures/mock-data/games";
+import { pointsScore, setsScore, tennisDoubles } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { teamSides } from "../../helpers/team-sides";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
-function sides(
-  scoreA: SideScoreFragment | null,
-  scoreB: SideScoreFragment | null,
-): GameDetailFragment["participants"] {
-  return {
-    edges: [
-      { node: mockTeam({ id: "10", name: "Team Alpha", score: scoreA }) },
-      { node: mockTeam({ id: "11", name: "Team Beta", score: scoreB }) },
-    ],
-  };
-}
-
-const aWinner = sides(pointsScore(45), pointsScore(38));
-const equalTotals = sides(setsScore(1, [25, 25]), setsScore(1, [20, 18]));
-const oneSideWithoutScore = sides(pointsScore(45), null);
-const noScore = sides(null, null);
+const aWinner = teamSides(pointsScore(45), pointsScore(38));
+const equalTotals = teamSides(setsScore(1, [25, 25]), setsScore(1, [20, 18]));
+const oneSideWithoutScore = teamSides(pointsScore(45), null);
+const noScore = teamSides(null, null);
 
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
@@ -60,7 +43,7 @@ function addButton() {
 
 function openForm(overrides?: Partial<GameDetailFragment>) {
   const view = renderWithMessages(block(overrides));
-  fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
+  fireEvent.click(screen.getByRole("button", { name: /^(Edit|Add) Score$/ }));
   return view;
 }
 
@@ -126,21 +109,11 @@ describe("GameScoreBlock", () => {
 
       expect(said(aWinner)).toEqual(different);
       expect(said(equalTotals)).toEqual(equal);
-      expect(said(sides(pointsScore(0), pointsScore(0)))).toEqual(equal);
+      expect(said(teamSides(pointsScore(0), pointsScore(0)))).toEqual(equal);
       expect(said(oneSideWithoutScore)).toEqual(missing);
       expect(said(noScore)).toEqual(missing);
     },
   );
-
-  it("opens the form with Add Score, and Cancel brings the focus back to it", async () => {
-    renderWithMessages(block({ participants: noScore }));
-    fireEvent.click(screen.getByRole("button", { name: "Add Score" }));
-    await waitFor(() => expect(screen.getByLabelText("Team Alpha")).toHaveFocus());
-
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    await waitFor(() => expect(addButton()).toHaveFocus());
-  });
 
   it("keeps the focus on the button when a first score arrives", () => {
     const { rerender } = renderWithMessages(block({ participants: noScore }));
@@ -151,20 +124,25 @@ describe("GameScoreBlock", () => {
     expect(editButton()).toHaveFocus();
   });
 
-  it("opens the form in place of the score, and Cancel brings the score and the button back", async () => {
-    openForm();
-    expect(screen.queryByText("45")).toBeNull();
-    await waitFor(() => expect(screen.getByLabelText("Team Alpha")).toHaveFocus());
+  it.each([
+    ["Edit Score", "45", aWinner],
+    ["Add Score", "Team Alpha vs Team Beta", noScore],
+  ])(
+    "%s opens the form in place of %s, and Cancel brings both back with the focus on the button",
+    async (name, shown, participants) => {
+      openForm({ participants });
+      expect(screen.queryByText(shown)).toBeNull();
+      await waitFor(() => expect(screen.getByLabelText("Team Alpha")).toHaveFocus());
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.getByText("45")).toBeInTheDocument();
-    await waitFor(() => expect(editButton()).toHaveFocus());
-  });
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus());
+    },
+  );
 
   it("focuses the first button of a score form that has no input yet", async () => {
-    renderWithMessages(block({ ...tennisDoubles, participants: noScore }));
-    fireEvent.click(screen.getByRole("button", { name: "Add Score" }));
+    openForm({ ...tennisDoubles, participants: noScore });
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Add Set" })).toHaveFocus());
   });
