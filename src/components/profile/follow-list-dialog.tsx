@@ -152,10 +152,12 @@ function FollowList({
     if (!isReading) setRequest({ after: nextCursor });
   }
 
-  const onEndInView = useEffectEvent(readNext);
+  const onEndInView = useEffectEvent(() => {
+    if (!failure) readNext();
+  });
 
   useEffect(() => {
-    if (!nextCursor || failure || !endOfListRef.current) return;
+    if (!nextCursor || !endOfListRef.current) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -166,7 +168,7 @@ function FollowList({
     observer.observe(endOfListRef.current);
 
     return () => observer.disconnect();
-  }, [nextCursor, failure]);
+  }, [nextCursor]);
 
   function handleRemoveFollower(targetUserId: string, index: number) {
     startTransition(async () => {
