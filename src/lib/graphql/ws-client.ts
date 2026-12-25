@@ -33,6 +33,7 @@ export function getGraphQLWsClient(person: string | null): Client {
   if (client && clientPerson === person) return client;
   let lastExpiresAt: number | null = null;
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+  let openedSocket: WebSocket;
 
   function restartSilenceTimer() {
     clearTimeout(silenceTimer);
@@ -42,8 +43,11 @@ export function getGraphQLWsClient(person: string | null): Client {
   const created: Client = createClient({
     url: getWsUrl(),
     connectionParams: async () => {
+      const socket = openedSocket;
+      const isOpen = () => socket.readyState === WebSocket.OPEN;
       try {
         const live = await readLiveToken();
+        if (!isOpen()) return {};
         const ownToken = live?.subject === person ? live : null;
         lastExpiresAt = ownToken?.expiresAt ?? null;
         if (person !== null && !ownToken) clientsLackingToken.add(created);
@@ -51,7 +55,7 @@ export function getGraphQLWsClient(person: string | null): Client {
         return ownToken ? { Authorization: `Bearer ${ownToken.token}` } : {};
       } catch (error) {
         console.error("[graphql-ws] Failed to fetch token:", error);
-        created.terminate();
+        if (isOpen()) created.terminate();
         return {};
       }
     },
@@ -62,7 +66,10 @@ export function getGraphQLWsClient(person: string | null): Client {
       error: (error) => {
         console.error("[graphql-ws] Connection error:", error);
       },
-      opened: restartSilenceTimer,
+      opened: (socket) => {
+        openedSocket = socket as WebSocket;
+        restartSilenceTimer();
+      },
       message: restartSilenceTimer,
       connected: (socket) => {
         console.debug("[graphql-ws] Connected");

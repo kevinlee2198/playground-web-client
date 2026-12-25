@@ -143,6 +143,23 @@ describe("the connection", () => {
     expect(server.last().subscriptions).toHaveLength(1);
   });
 
+  it("a token call that fails after its connection has closed ends no other", async () => {
+    vi.mocked(readLiveToken).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error("Keycloak is unavailable")), 5_000),
+        ),
+    );
+    connect();
+    await vi.advanceTimersByTimeAsync(500);
+    server.last().drop();
+
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(server.connections).toHaveLength(2);
+    expect(server.last().closedByClient).toBeNull();
+  });
+
   it("pings keep the connection open", async () => {
     connect();
 

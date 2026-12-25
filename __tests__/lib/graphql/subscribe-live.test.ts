@@ -269,6 +269,21 @@ describe("a connection without a token", () => {
     expect(ownSubscriptions()).toHaveLength(0);
   });
 
+  it("an answer that comes after its connection has closed says nothing about the next one", async () => {
+    readLiveToken
+      .mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(null), 5_000)))
+      .mockResolvedValue(TOKEN);
+    subscribeBeside();
+    await pass(500);
+    server.last().drop();
+    await pass(6_000);
+
+    const { states } = watch();
+    await pass(10);
+
+    expect(states).toEqual(["connecting", "live"]);
+  });
+
   it("a visitor without a token goes on", async () => {
     client = getGraphQLWsClient(null);
     const { states } = watch();
