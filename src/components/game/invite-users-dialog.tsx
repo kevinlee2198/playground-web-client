@@ -242,7 +242,7 @@ function InviteUsersPanel({
                     type="button"
                     onClick={() => handleRemoveStaged(user.id)}
                     className="ml-1 rounded-full p-0.5 hover:bg-muted-foreground/20"
-                    aria-label={`Remove ${name}`}
+                    aria-label={tCommon("actions.removePerson", { name })}
                   >
                     <X className="h-3 w-3" />
                   </button>

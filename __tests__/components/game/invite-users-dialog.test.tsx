@@ -200,6 +200,21 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
   });
 
+  it("takes the name of the button that removes a chosen person from the messages", async () => {
+    const actions = { ...messages.common.actions, removePerson: "Retirer {name}" };
+    const translated = { ...messages, common: { ...messages.common, actions } } as typeof messages;
+    render(
+      <NextIntlClientProvider locale="en" messages={translated}>
+        <InviteUsersDialog gameId="7" open onOpenChange={vi.fn()} />
+      </NextIntlClientProvider>,
+    );
+    await screen.findByText("Carol King");
+
+    await stage("Alice Smith");
+
+    expect(screen.getByRole("button", { name: "Retirer Alice Smith" })).toBeInTheDocument();
+  });
+
   it("shows a found person who is invited or chosen with what they are, not with a button", async () => {
     mockReadInvitations.mockResolvedValue(
       loaded(invitation("inv-1", carol, "PENDING"), invitation("inv-2", bob, "ACCEPTED")),
