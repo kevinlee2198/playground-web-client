@@ -159,24 +159,43 @@ describe("GameParticipants Join team", () => {
 });
 
 describe("GameParticipants of a singles game", () => {
+  const singles = {
+    sportType: "TENNIS",
+    metadata: {
+      __typename: "TennisGameMetadata",
+      tennisFormat: "SINGLES",
+      tennisBestOf: 3,
+      tiebreakFinalSet: true,
+    },
+  } as const;
+
   it.each([
     ["canJoin", "Join Game", bob],
     ["canLeave", "Leave Game", myTeam.roster[0]],
     ["canAddParticipants", "Remove member Bob", bob],
   ] as const)("%s shows %s and nothing else", (answer, name, participant) => {
     renderParticipants({
-      sportType: "TENNIS",
-      metadata: {
-        __typename: "TennisGameMetadata",
-        tennisFormat: "SINGLES",
-        tennisBestOf: 3,
-        tiebreakFinalSet: true,
-      },
+      ...singles,
       participants: { edges: [{ node: mockIndividual({ participant }) }] },
       [answer]: true,
     });
 
     expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name })]);
+  });
+
+  it("offers no Join once two people play, even when canJoin", () => {
+    renderParticipants({
+      ...singles,
+      participants: {
+        edges: [
+          { node: mockIndividual({ id: "11", participant: bob }) },
+          { node: mockIndividual({ id: "12", participant: { ...bob, id: "3" } }) },
+        ],
+      },
+      canJoin: true,
+    });
+
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 

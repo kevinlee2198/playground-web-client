@@ -126,11 +126,6 @@ describe("IndividualParticipantList", () => {
     expect(screen.queryByText("Join Game")).toBeNull();
   });
 
-  it("hides Join at the participant limit even when canJoin", () => {
-    renderList({ canJoin: true, atParticipantLimit: true });
-    expect(screen.queryByText("Join Game")).toBeNull();
-  });
-
   it("shows remove buttons only when canManageParticipants", () => {
     const { unmount } = renderList({ canManageParticipants: false });
     expect(screen.queryByLabelText(/Remove member/)).toBeNull();
