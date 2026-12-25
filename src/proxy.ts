@@ -100,7 +100,7 @@ async function renewAuthCookies(request: NextRequest): Promise<SetCookies> {
 export default async function proxy(request: NextRequest) {
   // An action sent from a page that does not have it: Next posts it to the path of a route that
   // does, with the brackets unfilled, and drops it when the answer is a redirect.
-  if (request.method === "POST" && request.nextUrl.pathname.startsWith("/[locale]/")) {
+  if (request.method === "POST" && /^\/\[locale\](\/|$)/.test(request.nextUrl.pathname)) {
     return NextResponse.next();
   }
 

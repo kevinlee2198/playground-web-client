@@ -301,11 +301,11 @@ describe("proxy", () => {
       proxy(
         new NextRequest(`${APP_URL}${path}`, {
           method,
-          headers: jar.headers({ "Next-Action": "action-id" }),
+          headers: jar.headers({ "Next-Action": "action-id", "X-Action-Forwarded": "1" }),
         }),
       );
 
-    it.each(["/[locale]/game/[id]", "/[locale]/settings/privacy"])(
+    it.each(["/[locale]", "/[locale]/game/[id]", "/[locale]/settings/privacy"])(
       "POST %s goes on as it came",
       async (path) => {
         const response = await send(path, "POST", await createSignedInJar(authModule.auth));
@@ -318,7 +318,7 @@ describe("proxy", () => {
     it.each([
       ["GET", "/[locale]/game/[id]", "/en/[locale]/game/[id]"],
       ["HEAD", "/[locale]/game/[id]", "/en/[locale]/game/[id]"],
-      ["POST", "/[locale]", "/en/[locale]"],
+      ["GET", "/[locale]", "/en/[locale]"],
       ["POST", "/[locale]x/game", "/en/[locale]x/game"],
       ["POST", "/[LOCALE]/game", "/en/[LOCALE]/game"],
       ["POST", "/x/[locale]/game", "/en/x/[locale]/game"],
