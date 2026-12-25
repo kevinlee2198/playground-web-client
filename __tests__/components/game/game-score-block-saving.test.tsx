@@ -21,6 +21,11 @@ const worked: Outcome = {
 };
 const failed: Outcome = { kind: "failed" };
 
+const refused: Outcome = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+};
+
 const somethingWentWrong = "Something went wrong. Try again.";
 const notSaved = "The result was confirmed. Your edits were not saved.";
 
@@ -103,4 +108,25 @@ describe("saving a score", () => {
       expect(vi.mocked(toast.add).mock.calls.map(([{ title }]) => title)).toEqual(messages);
     },
   );
+
+  it.each<[string, Partial<GameDetailFragment>]>([
+    ["may no longer edit", { canUpdate: false }],
+    ["may still edit", {}],
+    ["finds the result confirmed", { gameStatus: GameStatus.FINALIZED }],
+  ])("closes the form with one sentence when a save is refused and the person %s", async (_case, latest) => {
+    const answer = holdAnswer();
+    const { rerender } = editScore();
+    save();
+    const saving = await screen.findByRole("button", { name: "Saving…" });
+
+    rerender(block(latest));
+    await answer(refused);
+
+    await waitFor(() => expect(saving).not.toBeInTheDocument());
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
+  });
 });

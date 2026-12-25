@@ -81,6 +81,7 @@ export function ScoreForm({
 
       send((owner) => saveGameScore(owner, input), {
         worked: onClose,
+        readAgain: onClose,
         input: () =>
           form.setFieldMeta("draft", (meta) => ({
             ...meta,
