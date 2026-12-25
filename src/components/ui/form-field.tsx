@@ -10,7 +10,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -139,10 +139,10 @@ export function FormTextareaField({
   );
 }
 
-export function selectedOptionValue(
-  options: { value: string }[],
+export function selectedOptionValue<T extends string>(
+  options: { value: T }[],
   value: unknown,
-): string | null {
+): T | null {
   return options.find((option) => option.value === value)?.value ?? null;
 }
 
@@ -267,38 +267,24 @@ export function FormComboboxField({
 interface FormSwitchFieldProps {
   field: AnyFieldApi;
   label: string;
-  description?: string;
   disabled?: boolean;
-  onChange?: (checked: boolean) => void;
 }
 
 export function FormSwitchField({
   field,
   label,
-  description,
   disabled,
-  onChange,
 }: FormSwitchFieldProps) {
-  const descriptionId = description ? `${field.name}-description` : undefined;
   return (
     <Field orientation="horizontal">
       <Switch
         id={field.name}
         checked={field.state.value ?? false}
-        onCheckedChange={(checked) => {
-          field.handleChange(checked);
-          onChange?.(checked);
-        }}
+        onCheckedChange={(checked) => field.handleChange(checked)}
         disabled={disabled}
-        aria-describedby={descriptionId}
       />
       <div>
         <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
-        {description && (
-          <FieldDescription id={descriptionId}>
-            {description}
-          </FieldDescription>
-        )}
       </div>
     </Field>
   );

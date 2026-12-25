@@ -1,4 +1,4 @@
-import type { BlockedUsersQuery } from "@/app/[locale]/settings/settings.generated";
+import type { BlockedUsersQuery } from "@/app/api/read/blocked-users/blocked-users.generated";
 import { BLOCKED_USER_ID } from "../test-ids";
 import { buildConnection } from "./connection";
 
@@ -8,7 +8,6 @@ export function mockBlockedUser(overrides?: Partial<BlockedUser>): BlockedUser {
   return {
     id: BLOCKED_USER_ID,
     displayName: "Blocked User",
-    username: "blockeduser",
     ...overrides,
   };
 }

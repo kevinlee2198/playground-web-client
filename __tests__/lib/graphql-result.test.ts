@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GraphQLError } from "@/lib/graphql/exchange";
-import {
-  extractMutationResult,
-  mutationErrorFromGraphQLErrors,
-  MutationErrorType,
-} from "@/lib/graphql-result";
+import { extractMutationResult } from "@/lib/graphql-result";
 import { mutationErrorShape } from "../helpers/mutation-error";
 
 describe("extractMutationResult", () => {
@@ -69,30 +64,5 @@ describe("extractMutationResult", () => {
       field: "measurementUnit",
       code: "NULL_NOT_ALLOWED",
     });
-  });
-});
-
-describe("mutationErrorFromGraphQLErrors", () => {
-  const graphQLError = (classification: string): GraphQLError =>
-    ({
-      message: "boom",
-      locations: [],
-      path: [],
-      extensions: { classification },
-    }) as GraphQLError;
-
-  it("maps top-level FORBIDDEN to an authorization error", () => {
-    expect(
-      mutationErrorFromGraphQLErrors([graphQLError("FORBIDDEN")]),
-    ).toEqual({
-      ...mutationErrorShape(MutationErrorType.GRAPHQL_ERROR, "boom"),
-      isAuthorizationError: true,
-    });
-  });
-
-  it("keeps non-FORBIDDEN top-level errors non-authorization", () => {
-    expect(
-      mutationErrorFromGraphQLErrors([graphQLError("BAD_REQUEST")]),
-    ).toEqual(mutationErrorShape(MutationErrorType.GRAPHQL_ERROR, "boom"));
   });
 });

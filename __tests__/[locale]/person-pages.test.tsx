@@ -137,7 +137,7 @@ describe("a person whose token cannot be fetched just now", () => {
 const EMPTY = { edges: [], pageInfo: { hasNextPage: false, endCursor: null } };
 const BLOCKED = {
   ...EMPTY,
-  edges: [{ cursor: "c", node: { id: "2", displayName: "Bob Blocked", username: "bob" } }],
+  edges: [{ node: { id: "2", displayName: "Bob Blocked" } }],
 };
 const FAILED = { data: null, errors: [{ message: "failed" }] };
 const ANSWERS: Record<string, object> = {
@@ -154,17 +154,16 @@ function answerWith(answers: Record<string, object>) {
   );
 }
 
+it("the privacy page reads nothing once the session is gone", async () => {
+  readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(NOBODY);
+
+  await open(PrivacySettingsPage);
+
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
+});
+
 describe("the follow requests on the privacy page", () => {
-  it("are asked for only as a person", async () => {
-    readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(NOBODY);
-    answerWith(ANSWERS);
-
-    await open(PrivacySettingsPage);
-
-    const sent = fetchMock.mock.calls.map(([, { body }]) => operationIn(body));
-    expect(sent).not.toContain("FollowRequests");
-  });
-
   it("are asked for 20 at a time", async () => {
     readToken.mockResolvedValue(SIGNED_IN);
     answerWith(ANSWERS);

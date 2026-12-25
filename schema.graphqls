@@ -1,4 +1,4 @@
-# From the backend at 9d8b342035cc32e30a9cdc2fad7106eb75638adc
+# From the backend at 55f74eb6e60798848b0f0a792932bd5447ff95cd
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -496,8 +496,6 @@ Conventions:
   denied, never which of the two.
 - `InvalidInputError` reports server-only input and target-state rules (for example clearing a non-nullable field).
   Shape-only validation stays a top-level BAD_REQUEST.
-- The statistics saves return the shared types instead: `NotFoundError`, `NotAllowedError`, `ReadOnlyError` and
-  `InputViolationsError`.
 - A converted mutation answers a refusal only with `RefusedError`, `InputError` or `RateLimitedError`; permission,
   not found and archived are all `RefusedError`. The other conventions here are for mutations not yet converted.
 """
@@ -531,113 +529,6 @@ type InvalidInputError implements Error {
   field: String
   """Stable machine code, e.g. NULL_NOT_ALLOWED."""
   code: String!
-}
-
-"""The input breaks one or more rules. Nothing was saved."""
-type InputViolationsError implements Error {
-  message: String!
-  """At least one. Every violation that could be found together."""
-  violations: [InputViolation!]!
-}
-
-type InputViolation {
-  """
-  Path from the mutation's `input`, for example ["recipients", "3", "userId"]. List positions are zero-based
-  decimal strings. Empty when the rule is about the input as a whole.
-  """
-  path: [String!]!
-  code: ViolationCode!
-  """Smallest allowed number, length or count."""
-  min: Float
-  """Largest allowed number, length or count."""
-  max: Float
-  """First allowed calendar date."""
-  earliest: Date
-  """Last allowed calendar date."""
-  latest: Date
-}
-
-enum ViolationCode {
-  """Fewer entries than `min`."""
-  TOO_FEW
-  """More entries than `max`."""
-  TOO_MANY
-  """A number outside `min` and `max`."""
-  OUT_OF_RANGE
-  """Not in the expected form, for example an unknown time zone."""
-  INVALID_FORMAT
-  """Belongs to another sport than the target."""
-  WRONG_SPORT
-  """The same entry appears more than once."""
-  DUPLICATE
-  """Names something that is not part of the target. Says nothing about whether it exists elsewhere."""
-  NOT_PART_OF_TARGET
-  """Two changes in this request contradict each other."""
-  CONFLICTING_CHANGE
-  """An expected value was sent for a field that is not being set."""
-  EXPECT_WITHOUT_SET
-  """The request id was already used by someone else or for something else."""
-  REQUEST_ID_REUSED
-
-  # Statistics
-
-  """More made than attempted."""
-  MADE_EXCEEDS_ATTEMPTED
-  """More kills and attack errors than attack attempts."""
-  ATTACKS_EXCEED_ATTEMPTS
-  """More hits than at-bats."""
-  HITS_EXCEED_AT_BATS
-  """More doubles, triples and home runs than hits."""
-  EXTRA_BASE_HITS_EXCEED_HITS
-  """More earned runs than runs allowed."""
-  EARNED_RUNS_EXCEED_RUNS
-  """More than one of win, loss and save for one pitcher."""
-  MORE_THAN_ONE_DECISION
-  """More fumbles lost than fumbles."""
-  FUMBLES_LOST_EXCEED_FUMBLES
-  """More receptions than targets."""
-  RECEPTIONS_EXCEED_TARGETS
-}
-
-"""
-The thing does not exist or is not visible to the caller. The two are never distinguished.
-"""
-type NotFoundError implements Error {
-  message: String!
-  subject: NotFoundSubject!
-  """The ids from the request that were not found. Empty when the caller did not name the thing by an id."""
-  ids: [ID!]!
-}
-
-"""The kind of thing that was not found."""
-enum NotFoundSubject {
-  GAME
-}
-
-"""The caller can see the target but may not do this to it."""
-type NotAllowedError implements Error {
-  message: String!
-  reason: NotAllowedReason!
-}
-
-enum NotAllowedReason {
-  """
-  The caller's role on the target does not permit it, or not in the target's present state where one permission
-  rule decides both, or the target is not open to the caller.
-  """
-  ROLE_REQUIRED
-}
-
-"""The target cannot be changed because it, or something it belongs to, is archived or closed."""
-type ReadOnlyError implements Error {
-  message: String!
-  """What the caller tried to change, or an archived parent the caller may know about."""
-  subject: ReadOnlySubject!
-}
-
-"""The kind of thing that is read-only."""
-enum ReadOnlySubject {
-  GAME
 }
 
 """Too many in a short time."""
@@ -1055,18 +946,15 @@ Entry is open while the Game is IN_PROGRESS or COMPLETE, and while it is SCHEDUL
 or not. While it is FINALIZED, only the people who run it can enter statistics. Nobody can while it is SCHEDULED without
 a result, CANCELLED or FORFEITED.
 
-A save is checked in this order, and the first check that fails gives the answer:
-1. The rules on the input alone: InputViolationsError.
-2. A Game that does not exist or that the caller cannot see, two cases with the same answer: NotFoundError with
-   subject GAME.
-3. A request id used by someone else or for another Game or category: InputViolationsError with code REQUEST_ID_REUSED.
-   A repeat of a save that was applied is answered here, so nothing below can refuse it.
-4. A save this mode does not allow: NotAllowedError with reason ROLE_REQUIRED, also when the Game's League or Group is
-   archived.
-5. An archived League or Group: ReadOnlyError with subject GAME.
-6. The Game's sport, its players and the values together: InputViolationsError with every violation. A player who is not
-   in the Game, or not available to the caller, is NOT_PART_OF_TARGET, which does not say which of the two.
-Each of these answers leaves every value as it was.
+A save is checked in this order. It is refused at the first check that fails, with the same answer for each of them:
+1. The rules on the input alone.
+2. The Game exists and the caller can see it.
+3. The request id was not used by someone else or for another Game or category. A repeat of a save that was applied is
+   answered here, so nothing below can refuse it.
+4. This mode allows the save.
+5. The Game's League or Group is not archived.
+6. The Game's sport, its players and the values together. Every player is in the Game and available to the caller.
+A refused save leaves every value as it was.
 
 Game.viewerCan.enterStats and Game.viewerCan.enterOwnStats give the outcome for the viewer.
 """
@@ -7394,70 +7282,70 @@ type Mutation {
   deleteChatMessage(input: DeleteChatMessageInput!): DeleteChatMessageResult!
   """
   Save stats for one or more players in a basketball game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveBasketballStats(
     input: SaveBasketballStatsInput!
   ): SaveBasketballStatsResult!
   """
   Save offensive stats for one or more players in a football game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveFootballOffensiveStats(
     input: SaveFootballOffensiveStatsInput!
   ): SaveFootballOffensiveStatsResult!
   """
   Save defensive stats for one or more players in a football game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveFootballDefensiveStats(
     input: SaveFootballDefensiveStatsInput!
   ): SaveFootballDefensiveStatsResult!
   """
   Save special teams stats for one or more players in a football game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveFootballSpecialTeamsStats(
     input: SaveFootballSpecialTeamsStatsInput!
   ): SaveFootballSpecialTeamsStatsResult!
   """
   Save stats for one or more players in a pickleball game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   savePickleballStats(
     input: SavePickleballStatsInput!
   ): SavePickleballStatsResult!
   """
   Save stats for one or more players in a tennis match.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveTennisStats(
     input: SaveTennisStatsInput!
   ): SaveTennisStatsResult!
   """
   Save batting stats for one or more players in a baseball game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveBaseballBattingStats(
     input: SaveBaseballBattingStatsInput!
   ): SaveBaseballBattingStatsResult!
   """
   Save pitching stats for one or more players in a baseball game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveBaseballPitchingStats(
     input: SaveBaseballPitchingStatsInput!
   ): SaveBaseballPitchingStatsResult!
   """
   Save fielding stats for one or more players in a baseball game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveBaseballFieldingStats(
     input: SaveBaseballFieldingStatsInput!
   ): SaveBaseballFieldingStatsResult!
   """
   Save stats for one or more players in a volleyball game.
-  StatEntryMode says who may save and when, and which refusal comes first.
+  StatEntryMode says who may save and when, and what is refused.
   """
   saveVolleyballStats(
     input: SaveVolleyballStatsInput!
@@ -7635,7 +7523,7 @@ type RefusedStatChange {
 
 input SaveBasketballStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [BasketballStatsChange!]!
@@ -7695,7 +7583,7 @@ type SaveBasketballStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveBasketballStatsResult = SaveBasketballStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveBasketballStatsResult = SaveBasketballStatsResponse | RefusedError
 
 """
 Filter for football offensive stats by game and/or user.
@@ -7766,7 +7654,7 @@ input FootballOffensiveStatsSortInput {
 
 input SaveFootballOffensiveStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [FootballOffensiveStatsChange!]!
@@ -7832,7 +7720,7 @@ type SaveFootballOffensiveStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | RefusedError
 
 """
 Filter for football defensive stats by game and/or user.
@@ -7898,7 +7786,7 @@ input FootballDefensiveStatsSortInput {
 
 input SaveFootballDefensiveStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [FootballDefensiveStatsChange!]!
@@ -7958,7 +7846,7 @@ type SaveFootballDefensiveStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | RefusedError
 
 """
 Filter for football special teams stats by game and/or user.
@@ -8026,7 +7914,7 @@ input FootballSpecialTeamsStatsSortInput {
 
 input SaveFootballSpecialTeamsStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [FootballSpecialTeamsStatsChange!]!
@@ -8088,7 +7976,7 @@ type SaveFootballSpecialTeamsStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsResponse | RefusedError
 
 """
 Filter for pickleball stats by game and/or user.
@@ -8153,7 +8041,7 @@ input PickleballStatsSortInput {
 
 input SavePickleballStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [PickleballStatsChange!]!
@@ -8213,7 +8101,7 @@ type SavePickleballStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SavePickleballStatsResult = SavePickleballStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SavePickleballStatsResult = SavePickleballStatsResponse | RefusedError
 
 """
 Filter for tennis stats by game and/or user.
@@ -8300,7 +8188,7 @@ input TennisStatsSortInput {
 
 input SaveTennisStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [TennisStatsChange!]!
@@ -8372,7 +8260,7 @@ type SaveTennisStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveTennisStatsResult = SaveTennisStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveTennisStatsResult = SaveTennisStatsResponse | RefusedError
 
 """
 Filter for baseball batting stats by game and/or user.
@@ -8438,7 +8326,7 @@ input BaseballBattingStatsSortInput {
 
 input SaveBaseballBattingStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [BaseballBattingStatsChange!]!
@@ -8498,7 +8386,7 @@ type SaveBaseballBattingStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | RefusedError
 
 """
 Filter for baseball pitching stats by game and/or user.
@@ -8564,7 +8452,7 @@ input BaseballPitchingStatsSortInput {
 
 input SaveBaseballPitchingStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [BaseballPitchingStatsChange!]!
@@ -8623,7 +8511,7 @@ type SaveBaseballPitchingStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | RefusedError
 
 """
 Filter for baseball fielding stats by game and/or user.
@@ -8678,7 +8566,7 @@ input BaseballFieldingStatsSortInput {
 
 input SaveBaseballFieldingStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [BaseballFieldingStatsChange!]!
@@ -8718,7 +8606,7 @@ type SaveBaseballFieldingStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | RefusedError
 
 """
 Filter for volleyball stats by game and/or user.
@@ -8783,7 +8671,7 @@ input VolleyballStatsSortInput {
 
 input SaveVolleyballStatsInput {
     gameId: ID!
-    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused (REQUEST_ID_REUSED)."""
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows and its original refusals, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
     """1 to 200 changes, one per player."""
     stats: [VolleyballStatsChange!]!
@@ -8837,7 +8725,7 @@ type SaveVolleyballStatsResponse {
     refused: [RefusedStatChange!]!
 }
 
-union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | NotFoundError | NotAllowedError | InputViolationsError | ReadOnlyError
+union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | RefusedError
 
 type RotateIcalTokenResponse {
     """When the new secret took effect. Personal `calendarFeed` URLs issued before this stop working."""
@@ -8880,14 +8768,17 @@ type UpdateUserPreferencesResponse {
     preferences: UserPreferences!
 }
 
-union UpdateUserPreferencesResult = UpdateUserPreferencesResponse | InvalidInputError
+union UpdateUserPreferencesResult = UpdateUserPreferencesResponse | RefusedError
 
 extend type CurrentUser {
     preferences: UserPreferences!
 }
 
 extend type Mutation {
-    """Update the current user's account preferences. Only provided fields are changed."""
+    """
+    Update the current user's account preferences. Only provided fields are changed.
+    Refused, and nothing is changed, when a provided field is null.
+    """
     updateUserPreferences(input: UpdateUserPreferencesInput!): UpdateUserPreferencesResult!
 }
 

@@ -1,20 +1,3 @@
-query MoreGameMedia($gameId: ID!, $first: Int!, $after: String) {
-  game(id: $gameId) {
-    media(first: $first, after: $after) {
-      edges {
-        cursor
-        node {
-          ...GameMedia
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-}
-
 query ResolveUrl($input: ResolveUrlInput!) {
   resolveUrl(input: $input) {
     __typename

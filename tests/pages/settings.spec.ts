@@ -1,8 +1,16 @@
+import {
+  UpdateUserPreferencesDocument,
+  UserPreferencesDocument,
+} from "@/app/[locale]/settings/settings.generated";
+import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { accountMenu, signInInTheBar } from "../fixtures/app-bar";
+import { answer } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
+import { mockPreferencesResponse } from "../fixtures/mock-data/preferences";
 import { settingsNav } from "../fixtures/settings-nav";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerPrivacyPage } from "../fixtures/settings-answers";
+import { answerPrivacyLists, answerPrivacyPage } from "../fixtures/settings-answers";
 
 test.describe("Settings Pages", () => {
   test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
@@ -151,5 +159,37 @@ test.describe("Settings Pages", () => {
     await expect(
       authenticatedPage.getByRole("heading", { name: "Blocked users" }),
     ).toBeVisible();
+  });
+
+  test("a visibility chosen in the select is saved without a Save button", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let profileVisibility: ProfileVisibility = "PUBLIC";
+    const inputs: unknown[] = [];
+    answerPrivacyLists(next);
+    next.onFetch(answer(UserPreferencesDocument, () => mockPreferencesResponse({ profileVisibility })));
+    next.onFetch(
+      answer(UpdateUserPreferencesDocument, ({ input }) => {
+        inputs.push(input);
+        profileVisibility = "PRIVATE";
+        return {
+          data: { updateUserPreferences: { __typename: "UpdateUserPreferencesResponse" as const } },
+        };
+      }),
+    );
+    await authenticatedPage.goto("/en/settings/privacy");
+    const visibility = authenticatedPage.getByRole("combobox", { name: "Profile visibility" });
+    await waitUntilLive(visibility);
+    await expect(authenticatedPage.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+
+    await visibility.click();
+    await authenticatedPage.getByRole("option", { name: "Private" }).click();
+
+    await expect(authenticatedPage.getByText("Settings saved")).toBeVisible();
+    await expect(visibility).not.toHaveAttribute("aria-readonly");
+    await expect(visibility).toContainText("Private");
+    await expect(visibility).toBeFocused();
+    expect(inputs).toEqual([{ profileVisibility: "PRIVATE" }]);
   });
 });

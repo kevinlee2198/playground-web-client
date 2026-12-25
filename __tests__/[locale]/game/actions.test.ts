@@ -10,7 +10,6 @@ import {
   deleteGame,
   endGame,
   finalizeGameResults,
-  loadGameMedia,
   loadGameMembers,
   removeGameEditor,
   startGame,
@@ -33,7 +32,6 @@ import {
   UnfinalizeGameResultsDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
-import { MoreGameMediaDocument } from "@/app/[locale]/game/game-media.generated";
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import {
   BasketballFormat,
@@ -45,7 +43,6 @@ import type {
   CreateGameInput,
   UpdateGameInput,
 } from "@/graphql/inputs.generated";
-import { readToken } from "@/lib/graphql/access-token";
 import {
   answerWith,
   describeChange,
@@ -108,11 +105,14 @@ describe("updateGame's input", () => {
     return sentRequests()[0].variables.input;
   }
 
-  it("refuses to clear the start date, and sends nothing", async () => {
-    await expect(sentInput({ id: "7", startDate: null })).rejects.toThrow();
+  it.each(["startDate", "metadata", "visibility", "statEntryMode"])(
+    "refuses to clear the %s, and sends nothing",
+    async (name) => {
+      await expect(sentInput({ id: "7", [name]: null })).rejects.toThrow();
 
-    expect(sentRequests()).toEqual([]);
-  });
+      expect(sentRequests()).toEqual([]);
+    },
+  );
 
   it("leaves out what is undefined", async () => {
     const input = await sentInput({
@@ -133,9 +133,6 @@ describe("updateGame's input", () => {
       id: "7",
       description: null,
       location: null,
-      metadata: null,
-      visibility: null,
-      statEntryMode: null,
     };
 
     expect(await sentInput(cleared)).toStrictEqual(cleared);
@@ -303,79 +300,5 @@ describe("loadGameMembers", () => {
     failRequest();
 
     expect(await loadGameMembers("7")).toBeNull();
-  });
-});
-
-describe("loadGameMedia", () => {
-  const video = {
-    __typename: "VideoMedia",
-    id: "v1",
-    source: "YOUTUBE",
-    url: "https://example.com/v1",
-    thumbnailUrl: null,
-    title: "Final minutes",
-    embedUrl: "https://example.com/embed/v1",
-    addedBy: { id: "10" },
-  };
-  const pageInfo = { hasNextPage: true, endCursor: "c1" };
-  const media = { edges: [{ cursor: "c1", node: video }], pageInfo };
-  const data = { game: { media } };
-
-  it("asks for the page after the cursor", async () => {
-    answerWith({ data });
-
-    expect(await loadGameMedia("7", 12, "c0")).toEqual(media);
-
-    expect(sentRequests()).toMatchObject([
-      {
-        query: MoreGameMediaDocument,
-        headers: signedIn,
-      },
-    ]);
-    expect(sentRequests()[0].variables).toEqual({
-      gameId: "7",
-      first: 12,
-      after: "c0",
-    });
-  });
-
-  it("leaves the cursor out of the first page", async () => {
-    answerWith({ data });
-
-    await loadGameMedia("7", 12);
-
-    expect(sentRequests()[0].variables).toEqual({ gameId: "7", first: 12 });
-  });
-
-  it("sends a signed-out visitor's request with the same document and no token", async () => {
-    vi.mocked(readToken).mockResolvedValueOnce({ kind: "noSession" });
-    answerWith({ data });
-
-    expect(await loadGameMedia("7", 12, "c0")).toEqual(media);
-
-    const [{ headers, query }] = sentRequests();
-    expect(query).toBe(MoreGameMediaDocument);
-    expect(headers).not.toHaveProperty("Authorization");
-  });
-
-  it("returns the media when errors came with them", async () => {
-    answerWith({ data, errors: [{ message: "part of it failed" }] });
-
-    expect(await loadGameMedia("7", 12)).toEqual(media);
-  });
-
-  it.each([{ data: { game: null } }, { data: null }])(
-    "returns null for %j",
-    async (answer) => {
-      answerWith({ ...answer, errors: [{ message: "failed" }] });
-
-      expect(await loadGameMedia("7", 12)).toBeNull();
-    },
-  );
-
-  it("returns null when the request fails", async () => {
-    failRequest();
-
-    expect(await loadGameMedia("7", 12)).toBeNull();
   });
 });

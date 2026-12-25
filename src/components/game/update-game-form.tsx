@@ -126,8 +126,13 @@ function buildDefaultValues(
 }
 
 type GameValues = ReturnType<typeof buildDefaultValues>;
+type ChangedValues = {
+  [Name in keyof GameValues]?:
+    | GameValues[Name]
+    | (undefined extends GameValues[Name] ? null : never);
+};
 
-function changedValues(opened: GameValues, value: GameValues): Partial<GameValues> {
+function changedValues(opened: GameValues, value: GameValues): ChangedValues {
   const names = Object.keys(value) as (keyof GameValues)[];
   return Object.fromEntries(
     names
@@ -136,7 +141,7 @@ function changedValues(opened: GameValues, value: GameValues): Partial<GameValue
           ? value.startDate.getTime() !== opened.startDate.getTime()
           : value[name] !== opened[name],
       )
-      .map((name) => [name, value[name]]),
+      .map((name) => [name, value[name] ?? null]),
   );
 }
 
@@ -166,10 +171,7 @@ function changedInput(
 
 function metadataInput(
   sportType: SportType,
-  settings: Omit<
-    Partial<GameValues>,
-    "startDate" | "location" | "visibility" | "statEntryMode"
-  >,
+  settings: Omit<ChangedValues, "startDate" | "location" | "visibility" | "statEntryMode">,
 ): GameUpdate["metadata"] {
   switch (sportType) {
     case SportType.BASEBALL:

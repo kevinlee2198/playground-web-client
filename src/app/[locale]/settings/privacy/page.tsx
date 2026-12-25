@@ -1,3 +1,4 @@
+import { BlockedUsersDocument } from "@/app/api/read/blocked-users/blocked-users.generated";
 import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
 import {
   TypographyH2,
@@ -8,9 +9,8 @@ import { Separator } from "@/components/ui/separator";
 import { getTranslations } from "next-intl/server";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
-import type { BlockedUserEntry } from "../blocked/blocked-users-list";
 import { BlockedUsersList } from "../blocked/blocked-users-list";
-import { loadBlockedUsers, loadUserPreferences } from "../actions";
+import { UserPreferencesDocument } from "../settings.generated";
 import { PrivacySettingsForm } from "./privacy-settings-form";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 import { readFor } from "@/lib/graphql/read-for";
@@ -24,8 +24,8 @@ async function renderPrivacySettings() {
     getTranslations("settings"),
     getTranslations("block"),
     getTranslations("follow"),
-    loadUserPreferences(),
-    loadBlockedUsers(50),
+    readFor("person", UserPreferencesDocument, {}, ({ me }) => me.preferences),
+    readFor("person", BlockedUsersDocument, {}, (data) => data.blockedUsers),
     readFor(
       "person",
       FollowRequestsDocument,
@@ -34,13 +34,6 @@ async function renderPrivacySettings() {
     ),
   ]);
 
-  const blockedEntries: BlockedUserEntry[] | undefined =
-    blockedUsers?.edges.map((edge) => ({
-      userId: edge.node.id,
-      displayName: edge.node.displayName,
-      username: edge.node.username,
-    }));
-
   return (
     <div>
       <div className="mb-6">
@@ -48,10 +41,10 @@ async function renderPrivacySettings() {
         <TypographyMuted>{t("privacy.description")}</TypographyMuted>
       </div>
 
-      {preferences ? (
+      {preferences.kind === "loaded" ? (
         <PrivacySettingsForm
-          profileVisibility={preferences.profileVisibility}
-          showGameHistory={preferences.showGameHistory}
+          profileVisibility={preferences.data.profileVisibility}
+          showGameHistory={preferences.data.showGameHistory}
         />
       ) : (
         <PageLoadError headingId="privacy-settings-heading" />
@@ -64,8 +57,8 @@ async function renderPrivacySettings() {
           <TypographyH3 id="blocked-users-heading">{tBlock("list.title")}</TypographyH3>
           <TypographyMuted>{tBlock("list.description")}</TypographyMuted>
         </div>
-        {blockedEntries ? (
-          <BlockedUsersList entries={blockedEntries} />
+        {blockedUsers.kind === "loaded" ? (
+          <BlockedUsersList firstPage={blockedUsers.data} />
         ) : (
           <PageLoadError headingId="blocked-users-heading" />
         )}

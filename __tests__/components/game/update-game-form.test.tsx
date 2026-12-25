@@ -236,6 +236,61 @@ describe("UpdateGameForm's advanced options", () => {
   });
 });
 
+describe("UpdateGameForm's numbers", () => {
+  function openWith(sportType: SportType, metadata: GameMetadataFragment) {
+    renderForm({ sportType, metadata });
+    press("Advanced Options");
+  }
+
+  it.each<[string, SportType, GameMetadataFragment, RegExp, object]>([
+    ["innings", SportType.BASEBALL, baseball, /innings/i, { baseball: { innings: null } }],
+    ["periods", SportType.BASKETBALL, basketball, /periods/i, { basketball: { periods: null } }],
+    [
+      "points per set",
+      SportType.VOLLEYBALL,
+      volleyball,
+      /points per set/i,
+      { volleyball: { pointsPerSet: null } },
+    ],
+    [
+      "points per final set",
+      SportType.VOLLEYBALL,
+      volleyball,
+      /points per final set/i,
+      { volleyball: { pointsPerFinalSet: null } },
+    ],
+  ])("an emptied number is sent as null: %s", async (_name, sportType, metadata, label, expected) => {
+    openWith(sportType, metadata);
+    changeNumber(label, "");
+
+    expect(await savedInput()).toEqual({ id: "1", metadata: expected });
+  });
+
+  it("a number that was already empty is not sent", async () => {
+    openWith(SportType.VOLLEYBALL, {
+      ...volleyball,
+      pointsPerFinalSet: null,
+    } as GameMetadataFragment);
+    changeNumber(/points per set/i, "");
+    changeNumber(/points per final set/i, "11");
+    changeNumber(/points per final set/i, "");
+
+    expect(await savedInput()).toEqual({
+      id: "1",
+      metadata: { volleyball: { pointsPerSet: null } },
+    });
+  });
+
+  it("an emptied number that is typed back to its opened value is not sent", async () => {
+    openWith(SportType.BASKETBALL, basketball);
+    changeNumber(/periods/i, "");
+    changeNumber(/periods/i, "4");
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+});
+
 describe("UpdateGameForm for a sport the app does not know", () => {
   it("saves the other fields and leaves the metadata out", async () => {
     renderForm(unknownSport);
