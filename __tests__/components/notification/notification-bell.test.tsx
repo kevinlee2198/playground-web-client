@@ -239,7 +239,7 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
   });
 
-  it("keeps the focus on Try again while it loads more, then moves it to the title, so that Enter cannot mark everything read", async () => {
+  it("keeps the focus on Try again while it loads more, then moves it to the last entry that was there", async () => {
     readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
@@ -257,7 +257,8 @@ describe("NotificationBell when no answer comes", () => {
 
     answer.resolve(loaded([bob], "cursor-2"));
     await settle();
-    expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
+    expect(document.activeElement).toContainElement(screen.getByText("Alice"));
+    expect(document.activeElement).not.toContainElement(screen.getByText("Bob"));
     expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
   });
 
@@ -340,7 +341,7 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("moves the focus to the title when Load More brings the last entries, so that Enter cannot mark everything read", async () => {
+  it("moves the focus from Load More to the last entry that was there when the last entries arrive", async () => {
     readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
@@ -350,7 +351,8 @@ describe("NotificationBell when no answer comes", () => {
     await press("Load More");
 
     expect(screen.getByText("Bob")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
+    expect(document.activeElement).toContainElement(screen.getByText("Alice"));
+    expect(document.activeElement).not.toContainElement(screen.getByText("Bob"));
   });
 
   it("keeps the entries and the focus on one of them while and after the five-minute load reads the open list again", async () => {

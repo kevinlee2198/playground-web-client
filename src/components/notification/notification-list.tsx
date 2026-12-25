@@ -14,6 +14,10 @@ import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NotificationItem } from "./notification-item";
 
+function notificationEntryId(notificationId: string): string {
+  return `notification-${notificationId}`;
+}
+
 interface NotificationListProps {
   headingId: string;
   notifications: Notification[];
@@ -78,11 +82,9 @@ export function NotificationList({
   return (
     <div className="divide-y">
       {notifications.map((notification) => (
-        <NotificationItem
-          key={notification.id}
-          notification={notification}
-          onMarkAsRead={onMarkAsRead}
-        />
+        <div key={notification.id} id={notificationEntryId(notification.id)}>
+          <NotificationItem notification={notification} onMarkAsRead={onMarkAsRead} />
+        </div>
       ))}
 
       {failed === "list" ? (
@@ -94,7 +96,7 @@ export function NotificationList({
         />
       ) : hasNextPage ? (
         <LoadMore
-          headingId={headingId}
+          headingId={notificationEntryId(notifications[notifications.length - 1].id)}
           onLoadMore={onLoadMore}
           isLoading={isLoading || isLoadingMore}
           failure={failed === "more" ? "failed" : null}
