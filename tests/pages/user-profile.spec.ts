@@ -3,14 +3,18 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
+import { waitUntilLive } from "../fixtures/live-control";
+import { mockImageResource } from "../fixtures/mock-data/chat";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 import {
   mockOwnUserResponse,
   mockUserNotFoundResponse,
   mockUserResponse,
 } from "../fixtures/mock-data/user";
+import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 const HISTORY_GAME_ID = "profile-history-game";
 
@@ -67,6 +71,41 @@ test.describe("User Profile Page", () => {
     await authenticatedPage.goto("/en/user/testuser");
     await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
     await expect(editName(authenticatedPage)).toBeVisible();
+  });
+
+  test("authenticated own profile: a new photo appears", async ({ authenticatedPage, next }) => {
+    let profilePicture: ReturnType<typeof mockImageResource> | null = null;
+    next.onFetch(
+      answerGraphQL(({ field }) =>
+        field === "user"
+          ? { data: { user: { ...mockOwnUserResponse().data.user, profilePicture } } }
+          : undefined,
+      ),
+    );
+    answerProfileGames(next);
+    acceptUpload(next);
+    next.onFetch(
+      answer(ConfirmUploadDocument, ({ input }) => {
+        expect(input).toEqual({ resourceId: "resource-me.png" });
+        profilePicture = mockImageResource();
+        return { data: { confirmUpload: { __typename: "ConfirmUploadResponse" as const } } };
+      }),
+    );
+    await authenticatedPage.route("**/test-s3-put/*", (route) => route.fulfill({ status: 200 }));
+    await authenticatedPage.goto("/en/user/testuser");
+    const photo = authenticatedPage.getByRole("main").getByAltText("Test User");
+    const uploadPhoto = authenticatedPage.getByRole("button", { name: "Upload photo" });
+    await waitUntilLive(uploadPhoto);
+    await expect(photo).toHaveCount(0);
+
+    const chooser = authenticatedPage.waitForEvent("filechooser");
+    await uploadPhoto.click();
+    await (await chooser).setFiles(pngFile("me.png"));
+    const preview = authenticatedPage.getByRole("dialog", { name: "Upload Profile Picture" });
+    await preview.getByRole("button", { name: "Upload" }).click();
+
+    await expect(photo).toBeVisible();
+    await expect(preview).toHaveCount(0);
   });
 
   test("a current user that cannot be read leaves the profile there, without editing", async ({

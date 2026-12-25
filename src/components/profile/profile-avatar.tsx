@@ -6,26 +6,17 @@ import {
   requestProfilePictureUpload,
 } from "@/app/[locale]/upload/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { toast } from "@/components/ui/toast";
+import { useChange } from "@/hooks/use-change";
 import type { Resource } from "@/lib/types/resource";
-import {
-  profilePictureFailureReason,
-  type ProfilePictureFailureReason,
-} from "@/lib/upload-errors";
+import { uploadFile } from "@/lib/upload-file";
 import { getAcceptAttribute, validateFile } from "@/lib/upload-validation";
 import { getInitials } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "@/components/ui/toast";
+import { useEffect, useRef, useState } from "react";
 import { ProfilePictureMenu } from "./profile-picture-menu";
 import { ProfilePicturePreviewDialog } from "./profile-picture-preview-dialog";
 import { RemovePictureDialog } from "./remove-picture-dialog";
-
-const UPLOAD_ERROR_KEYS = {
-  invalidType: "profile.picture.errors.invalidType",
-  fileTooLarge: "profile.picture.errors.fileTooLarge",
-  uploadRateLimited: "common.errors.uploadRateLimited",
-} as const satisfies Record<ProfilePictureFailureReason, string>;
 
 interface ProfileAvatarProps {
   user: {
@@ -38,26 +29,27 @@ interface ProfileAvatarProps {
 }
 
 export function ProfileAvatar({ user }: ProfileAvatarProps) {
+  const { profilePicture } = user;
   const t = useTranslations("profile.picture");
-  const tRoot = useTranslations();
+  const tErrors = useTranslations("common.errors");
 
-  const [profilePicture, setProfilePicture] = useState<Resource | null>(
-    user.profilePicture,
-  );
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
-  const [showRemoveDialog, setShowRemoveDialog] = useState(false);
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
+  const [pictureToRemove, setPictureToRemove] = useState<string | null>(null);
+  const [isSending, send] = useChange();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  const removeButtonRef = useRef<HTMLButtonElement>(null);
+
+  if (pictureToRemove !== null && pictureToRemove !== profilePicture?.id) {
+    setPictureToRemove(null);
+  }
 
   useEffect(() => {
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      if (preview) URL.revokeObjectURL(preview.url);
     };
-  }, [previewUrl]);
+  }, [preview]);
 
   const initials = getInitials(user);
 
@@ -66,110 +58,53 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
       ? (profilePicture.thumbnailUrl ?? profilePicture.downloadUrl)
       : profilePicture?.downloadUrl;
 
-  const handleFileSelect = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>): void {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-      // Reset file input so the same file can be re-selected
-      e.target.value = "";
+    e.target.value = "";
 
-      const validation = validateFile(file, "profilePicture");
-      if (!validation.valid) {
-        if (validation.error === "invalidType") {
-          toast.add({ title: t("errors.invalidType"), type: "error" });
-        } else if (validation.error === "fileTooLarge") {
-          toast.add({ title: t("errors.fileTooLarge"), type: "error" });
-        }
-        return;
+    const validation = validateFile(file, "profilePicture");
+    if (!validation.valid) {
+      if (validation.error === "invalidType") {
+        toast.add({ title: t("errors.invalidType"), type: "error" });
+      } else if (validation.error === "fileTooLarge") {
+        toast.add({ title: t("errors.fileTooLarge"), type: "error" });
       }
-
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-
-      const url = URL.createObjectURL(file);
-      setSelectedFile(file);
-      setPreviewUrl(url);
-      setShowPreview(true);
-    },
-    [previewUrl, t],
-  );
-
-  const handleUploadConfirm = async () => {
-    if (!selectedFile || isUploading) return;
-
-    setIsUploading(true);
-    try {
-      const requestResult = await requestProfilePictureUpload(
-        selectedFile.name,
-        selectedFile.type,
-        selectedFile.size,
-      );
-      if (!requestResult.success) {
-        const reason = profilePictureFailureReason(requestResult);
-        toast.add({
-          title: reason
-            ? tRoot(UPLOAD_ERROR_KEYS[reason], { seconds: String(requestResult.retryAfterSeconds ?? 60) })
-            : requestResult.message || t("errors.uploadFailed"),
-          type: "error",
-        });
-        return;
-      }
-
-      const s3Result = await uploadToS3(
-        selectedFile,
-        requestResult.uploadUrl,
-        requestResult.uploadHeaders,
-      );
-      if (!s3Result.success) {
-        toast.add({ title: t("errors.uploadFailed"), type: "error" });
-        return;
-      }
-
-      const confirmResult = await confirmUpload(requestResult.resourceId);
-      if (!confirmResult.success) {
-        const { rejectionReason } = confirmResult;
-        toast.add({
-          title: t(
-            rejectionReason && t.has(`rejection.${rejectionReason}`)
-              ? `rejection.${rejectionReason}`
-              : "errors.saveFailed",
-          ),
-          type: "error",
-        });
-        return;
-      }
-
-      setProfilePicture(confirmResult.resource);
-      toast.add({ title: t("success"), type: "success" });
-      setShowPreview(false);
-      setSelectedFile(null);
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-        setPreviewUrl(null);
-      }
-    } finally {
-      setIsUploading(false);
+      return;
     }
-  };
 
-  const handleRemoveConfirm = async () => {
-    if (!profilePicture || isRemoving) return;
+    setPreview({ file, url: URL.createObjectURL(file) });
+  }
 
-    setIsRemoving(true);
-    try {
-      const result = await deleteResource(profilePicture.id);
-      if (!result.success) {
-        toast.add({ title: result.message || t("errors.removeFailed"), type: "error" });
-        return;
-      }
+  function handleUpload(): void {
+    if (!preview) return;
+    const { file } = preview;
+    send(
+      (owner) =>
+        uploadFile(
+          file,
+          () =>
+            requestProfilePictureUpload(owner, {
+              filename: file.name,
+              mimeType: file.type,
+              size: file.size,
+            }),
+          (resourceId) => confirmUpload(owner, resourceId),
+        ),
+      {
+        worked: () => setPreview(null),
+        input: () => toast.add({ title: tErrors("invalidFile"), type: "error" }),
+      },
+    );
+  }
 
-      setProfilePicture(null);
-      toast.add({ title: t("removed"), type: "success" });
-      setShowRemoveDialog(false);
-    } finally {
-      setIsRemoving(false);
-    }
-  };
+  function handleRemove(): void {
+    if (pictureToRemove === null) return;
+    send((owner) => deleteResource(owner, pictureToRemove), {
+      worked: () => setPictureToRemove(null),
+    });
+  }
 
   return (
     <>
@@ -187,7 +122,9 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         <ProfilePictureMenu
           hasProfilePicture={profilePicture !== null}
           onUpload={() => fileInputRef.current?.click()}
-          onRemove={() => setShowRemoveDialog(true)}
+          onRemove={() => setPictureToRemove(profilePicture?.id ?? null)}
+          uploadButtonRef={uploadButtonRef}
+          removeButtonRef={removeButtonRef}
         />
       </div>
 
@@ -199,30 +136,21 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         className="hidden"
       />
 
-      {selectedFile && previewUrl && (
+      {preview && (
         <ProfilePicturePreviewDialog
-          open={showPreview}
-          onOpenChange={(open) => {
-            setShowPreview(open);
-            if (!open) {
-              setSelectedFile(null);
-              if (previewUrl) {
-                URL.revokeObjectURL(previewUrl);
-                setPreviewUrl(null);
-              }
-            }
-          }}
-          previewUrl={previewUrl}
-          onConfirm={handleUploadConfirm}
-          isUploading={isUploading}
+          onClose={() => setPreview(null)}
+          previewUrl={preview.url}
+          onConfirm={handleUpload}
+          isUploading={isSending}
         />
       )}
 
       <RemovePictureDialog
-        open={showRemoveDialog}
-        onOpenChange={setShowRemoveDialog}
-        onConfirm={handleRemoveConfirm}
-        isRemoving={isRemoving}
+        open={pictureToRemove !== null}
+        onOpenChange={() => setPictureToRemove(null)}
+        finalFocus={() => removeButtonRef.current ?? uploadButtonRef.current}
+        onConfirm={handleRemove}
+        isRemoving={isSending}
       />
     </>
   );

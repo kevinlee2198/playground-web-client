@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/app/[locale]/upload/actions", () => ({
@@ -8,18 +9,29 @@ vi.mock("@/app/[locale]/upload/actions", () => ({
   requestProfilePictureUpload: vi.fn(),
 }));
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/components/ui/avatar", () => ({
+  Avatar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  AvatarImage: ({ src, alt }: { src?: string; alt: string }) =>
+    src ? <span role="img" aria-label={alt} data-src={src} /> : null,
+  AvatarFallback: () => null,
+}));
 
 import {
   confirmUpload,
   deleteResource,
   requestProfilePictureUpload,
 } from "@/app/[locale]/upload/actions";
-import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { toast } from "@/components/ui/toast";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { ImageResource } from "@/lib/types/resource";
+
+type Confirmed = Awaited<ReturnType<typeof confirmUpload>>;
+type Deleted = Awaited<ReturnType<typeof deleteResource>>;
+
+const FAILED = "Something went wrong. Try again.";
 
 function image(id: string): ImageResource {
   return {
@@ -36,150 +48,188 @@ function image(id: string): ImageResource {
   };
 }
 
-const uploadHeaders = [
-  { name: "content-type", value: "image/png" },
-  { name: "if-none-match", value: "*" },
-];
-
-function renderAvatar() {
-  const { container } = renderWithMessages(
+function avatar(profilePicture: ImageResource | null) {
+  return (
     <ProfileAvatar
       user={{
         id: "1",
         firstName: "Ada",
         lastName: "Lovelace",
         displayName: "Ada",
-        profilePicture: image("old"),
+        profilePicture,
       }}
-    />,
+    />
   );
-  return container.querySelector<HTMLInputElement>('input[type="file"]')!;
 }
 
-async function selectAndConfirmUpload(input: HTMLInputElement) {
+function shownPicture() {
+  return screen.queryByRole("img", { name: "Ada", hidden: true })?.dataset.src ?? null;
+}
+
+async function chooseAndUpload(container: HTMLElement) {
   const file = new File(["data"], "new.png", { type: "image/png" });
-  fireEvent.change(input, { target: { files: [file] } });
+  screen.getByRole("button", { name: "Upload photo" }).focus();
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
   fireEvent.click(await screen.findByRole("button", { name: "Upload" }));
   return file;
 }
 
-describe("ProfileAvatar", () => {
-  beforeEach(() => {
-    URL.createObjectURL = vi.fn(() => "blob:preview");
-    URL.revokeObjectURL = vi.fn();
-    vi.mocked(requestProfilePictureUpload).mockResolvedValue({
-      success: true,
+function askToRemove() {
+  fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+  return screen.getByRole("alertdialog");
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+  vi.mocked(requestProfilePictureUpload).mockResolvedValue({
+    kind: "worked",
+    data: {
+      __typename: "RequestUploadResponse",
       uploadUrl: "https://s3.example.com/put",
       resourceId: "new",
-      uploadHeaders,
-    });
-    vi.mocked(uploadToS3).mockResolvedValue({ success: true });
-    vi.mocked(confirmUpload).mockResolvedValue({ success: true, resource: image("new") });
-    vi.mocked(deleteResource).mockResolvedValue({ success: true });
+      uploadHeaders: [],
+    },
   });
+  vi.mocked(uploadToS3).mockResolvedValue({ success: true });
+  vi.mocked(confirmUpload).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "ConfirmUploadResponse" },
+  });
+  vi.mocked(deleteResource).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "DeleteResourceResponse" },
+  });
+});
 
-  afterEach(cleanup);
+describe("a new profile photo", () => {
+  it("shows the new photo when the page brings it", async () => {
+    const { container, rerender } = renderWithMessages(avatar(image("old")));
 
-  it("does not delete the previous picture after a successful upload", async () => {
-    await selectAndConfirmUpload(renderAvatar());
+    await chooseAndUpload(container);
 
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "Profile picture updated", type: "success" }),
-    );
-    expect(confirmUpload).toHaveBeenCalledWith("new");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload photo" })).toHaveFocus());
+    expect(requestProfilePictureUpload).toHaveBeenCalledExactlyOnceWith("alice", {
+      filename: "new.png",
+      mimeType: "image/png",
+      size: 4,
+    });
+    expect(confirmUpload).toHaveBeenCalledExactlyOnceWith("alice", "new");
     expect(deleteResource).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Upload" })).toBeNull(),
-    );
-    expect(screen.getByRole("button", { name: "Remove photo" })).toBeDefined();
+    expect(toast.add).not.toHaveBeenCalled();
+
+    rerender(avatar(image("new")));
+
+    expect(shownPicture()).toBe("https://s3.example.com/new.png");
   });
 
-  it("removes the newly uploaded picture, not the stale one", async () => {
-    await selectAndConfirmUpload(renderAvatar());
-    fireEvent.click(await screen.findByRole("button", { name: "Remove photo" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+  it.each<{ name: string; answer: Confirmed; title: string }>([
+    { name: "a failure", answer: { kind: "failed" }, title: FAILED },
+    {
+      name: "a file that can't be used",
+      answer: { kind: "refused", error: { __typename: "InputError", reference: "reference-1" } },
+      title: "This file can't be used. Choose another one.",
+    },
+  ])("keeps the preview after $name", async ({ answer, title }) => {
+    vi.mocked(confirmUpload).mockResolvedValue(answer);
+    const { container } = renderWithMessages(avatar(image("old")));
 
-    await waitFor(() => expect(deleteResource).toHaveBeenCalledWith("new"));
-    expect(deleteResource).not.toHaveBeenCalledWith("old");
-  });
-
-  it("passes the request's uploadHeaders to uploadToS3", async () => {
-    const file = await selectAndConfirmUpload(renderAvatar());
-
-    await waitFor(() => expect(uploadToS3).toHaveBeenCalled());
-    expect(uploadToS3).toHaveBeenCalledWith(
-      file,
-      "https://s3.example.com/put",
-      uploadHeaders,
-    );
-  });
-
-  it.each([
-    [{ code: "UNSUPPORTED_FILE_TYPE" }, "Please select a JPEG, PNG, or WebP image"],
-    [{ code: "FILE_TOO_LARGE" }, "Image must be less than 5 MB"],
-    [
-      { errorType: "RateLimitedError", retryAfterSeconds: 30 },
-      "Too many uploads. Try again in 30s.",
-    ],
-  ])("shows the text of the reason the server refused the upload for: %o", async (failure, title) => {
-    vi.mocked(toast.add).mockClear();
-    vi.mocked(requestProfilePictureUpload).mockResolvedValue({
-      success: false,
-      errorType: "InvalidInputError",
-      message: "raw server wording",
-      code: null,
-      isAuthorizationError: false,
-      retryAfterSeconds: null,
-      ...failure,
-    });
-    await selectAndConfirmUpload(renderAvatar());
-
-    await waitFor(() => expect(toast.add).toHaveBeenCalled());
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
-  });
-
-  it("shows the content-mismatch copy when confirm rejects the content", async () => {
-    vi.mocked(confirmUpload).mockResolvedValue({
-      success: false,
-      errorType: "UploadRejectedError",
-      message: "rejected",
-      rejectionReason: "CONTENT_MISMATCH",
-    });
-    await selectAndConfirmUpload(renderAvatar());
+    const file = await chooseAndUpload(container);
 
     await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({
-        title: "This file isn't a valid JPEG, PNG, or WebP image.",
-        type: "error",
-      }),
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" }),
     );
-    expect(deleteResource).not.toHaveBeenCalled();
+    const upload = await screen.findByRole("button", { name: "Upload" });
+    await waitFor(() => expect(upload).toBeEnabled());
+    expect(screen.getByRole("dialog").querySelector("img")).toHaveAttribute("src", "blob:preview");
+
+    fireEvent.click(upload);
+
+    await waitFor(() => expect(confirmUpload).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toast.add).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(uploadToS3).mock.lastCall?.[0]).toBe(file);
   });
 
-  it("shows the general failure for a rejection reason it does not know", async () => {
-    vi.mocked(toast.add).mockClear();
-    vi.mocked(confirmUpload).mockResolvedValue({
-      success: false,
-      errorType: "UploadRejectedError",
-      message: "rejected",
-      rejectionReason: "VIRUS_FOUND" as UploadRejectionReason,
-    });
-    await selectAndConfirmUpload(renderAvatar());
+  it("the preview cannot be closed while the photo is sent", async () => {
+    const answer = Promise.withResolvers<Confirmed>();
+    onTestFinished(() => answer.resolve({ kind: "failed" }));
+    vi.mocked(confirmUpload).mockReturnValue(answer.promise);
+    const { container } = renderWithMessages(avatar(image("old")));
 
-    await waitFor(() => expect(toast.add).toHaveBeenCalled());
-    expect(toast.add).toHaveBeenLastCalledWith({
-      title: "Failed to save profile picture",
-      type: "error",
-    });
+    await chooseAndUpload(container);
+
+    const preview = screen.getByRole("dialog");
+    const upload = screen.getByRole("button", { name: "Upload" });
+    expect(upload).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.keyDown(preview, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(upload);
+    expect(preview).toBeInTheDocument();
+    expect(requestProfilePictureUpload).toHaveBeenCalledOnce();
+
+    await act(async () => answer.resolve({ kind: "failed" }));
+    fireEvent.keyDown(preview, { key: "Escape" });
+
+    await waitFor(() => expect(preview).not.toBeInTheDocument());
+  });
+});
+
+describe("removing the profile photo", () => {
+  it("removes the photo the page shows now and closes the question", async () => {
+    const { rerender } = renderWithMessages(avatar(image("old")));
+    rerender(avatar(image("new")));
+
+    askToRemove();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(deleteResource).toHaveBeenCalledExactlyOnceWith("alice", "new");
+    expect(toast.add).not.toHaveBeenCalled();
   });
 
-  it("still deletes the picture on Remove", async () => {
-    renderAvatar();
+  it("keeps the question open while the photo is removed and after a failure", async () => {
+    const answer = Promise.withResolvers<Deleted>();
+    onTestFinished(() => answer.resolve({ kind: "failed" }));
+    vi.mocked(deleteResource).mockReturnValue(answer.promise);
+    renderWithMessages(avatar(image("old")));
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const question = askToRemove();
+    const remove = screen.getByRole("button", { name: "Remove" });
+    fireEvent.click(remove);
 
-    await waitFor(() => expect(deleteResource).toHaveBeenCalledWith("old"));
-    expect(deleteResource).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(question, { key: "Escape" });
+    fireEvent.click(remove);
+    expect(question).toHaveAttribute("data-open");
+    expect(deleteResource).toHaveBeenCalledExactlyOnceWith("alice", "old");
+
+    await act(async () => answer.resolve({ kind: "failed" }));
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: FAILED, type: "error" });
+    expect(question).toHaveAttribute("data-open");
+    expect(shownPicture()).toBe("https://s3.example.com/old.png");
+
+    fireEvent.keyDown(question, { key: "Escape" });
+
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Remove photo" })).toHaveFocus());
+  });
+
+  it("closes the question for good when the photo is gone", async () => {
+    const { rerender } = renderWithMessages(avatar(image("old")));
+    askToRemove();
+
+    rerender(avatar(null));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload photo" })).toHaveFocus());
+    expect(shownPicture()).toBeNull();
+
+    rerender(avatar(image("another")));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

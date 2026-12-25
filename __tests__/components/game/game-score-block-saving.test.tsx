@@ -195,7 +195,7 @@ describe("saving a score", () => {
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: notSaved, type: "error" });
-    expect(document.getElementById("game-status")).toHaveFocus();
+    await waitFor(() => expect(document.getElementById("game-status")).toHaveFocus());
   });
 
   it("keeps the scores when the game ends during a save that fails", async () => {

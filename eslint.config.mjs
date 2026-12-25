@@ -28,7 +28,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/lib/graphql-request.test.ts",
   "src/app/[locale]/chat/actions.ts",
   "src/app/[locale]/chat/page.tsx",
-  "src/app/[locale]/upload/actions.ts",
   "src/app/[locale]/user/[username]/actions.ts",
   "src/app/[locale]/user/[username]/page.tsx",
   "src/components/notification/actions.ts",
