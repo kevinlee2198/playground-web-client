@@ -96,16 +96,15 @@ describe("a game that arrives with an event", () => {
   });
 
   it("takes the answers of the event", () => {
-    const team = makeTeamParticipant("10", 3).node;
     const game = makeGameDetail({
       canStart: true,
-      participants: { edges: [{ node: { ...team, canJoin: true } }] },
+      participants: { edges: [{ node: mockTeam({ canJoin: true }) }] },
     });
 
     const next = afterEvent(game, {
       canStart: false,
       canEnd: true,
-      participants: { edges: [{ node: { ...team, canJoin: false } }] },
+      participants: { edges: [{ node: mockTeam({ canJoin: false }) }] },
     });
 
     expect(next).toMatchObject({
@@ -148,7 +147,6 @@ describe("a game that arrives with an event", () => {
     gameStatus: GameStatus.IN_PROGRESS,
     visibility: GameVisibility.PRIVATE,
     shareToken: "AbCdEfGhIjKlMnOpQrStUv",
-    canEnd: true,
     participants: { edges: [makeTeamParticipant("10", 3)] },
   });
 

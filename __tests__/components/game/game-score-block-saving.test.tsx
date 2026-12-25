@@ -12,6 +12,7 @@ import { toast } from "@/components/ui/toast";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
 import type { ParticipantMetadataInput } from "@/graphql/inputs.generated";
+import { mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -59,15 +60,11 @@ function save() {
 function sides(metadata: ParticipantMetadataFragment[]): GameDetailFragment["participants"] {
   return {
     edges: metadata.map((sideMetadata, index) => ({
-      node: {
-        __typename: "TeamInstance",
+      node: mockTeam({
         id: String(10 + index),
         name: `Team ${index}`,
-        roster: [],
-        guests: [],
-        canJoin: false,
         metadata: sideMetadata,
-      },
+      }),
     })),
   };
 }

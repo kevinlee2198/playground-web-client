@@ -114,12 +114,12 @@ function renderParticipants(...args: Parameters<typeof participants>) {
 }
 
 describe("GameParticipants Add Team", () => {
-  it("PUBLIC non-manager sees no Add Team", () => {
+  it('hides "Add Team" when canAddParticipants is false', () => {
     renderParticipants({ canAddParticipants: false });
     expect(screen.queryByText("Add Team")).toBeNull();
   });
 
-  it("manager sees Add Team", () => {
+  it('shows "Add Team" when canAddParticipants is true', () => {
     renderParticipants({ canAddParticipants: true });
     expect(screen.getByText("Add Team")).toBeTruthy();
   });
@@ -159,9 +159,7 @@ describe("GameParticipants hidden team member", () => {
   });
 
   it("lists a team whose only members are hidden instead of showing the empty state", () => {
-    renderParticipants({}, [
-      { ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }], canJoin: true },
-    ]);
+    renderParticipants({}, [{ ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }] }]);
     expect(screen.getByText("Hidden player")).toBeTruthy();
     expect(screen.queryByText("This team is waiting for members")).toBeNull();
   });

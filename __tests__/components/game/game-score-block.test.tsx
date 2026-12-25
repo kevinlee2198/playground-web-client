@@ -128,6 +128,7 @@ import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
+import { mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -142,14 +143,7 @@ function makeGameWithFewParticipants(): GameDetailFragment {
     participants: {
       edges: [
         {
-          node: {
-            __typename: "TeamInstance",
-            id: "10",
-            name: "Team Alpha",
-            roster: [], guests: [],
-            canJoin: false,
-            metadata: null,
-          },
+          node: mockTeam({ id: "10", name: "Team Alpha" }),
         },
       ],
     },
@@ -468,32 +462,26 @@ describe("GameScoreBlock", () => {
           participants: {
             edges: [
               {
-                node: {
-                  __typename: "TeamInstance",
+                node: mockTeam({
                   id: "10",
                   name: "Team Alpha",
-                  roster: [], guests: [],
-                  canJoin: false,
                   metadata: {
                     __typename: "VolleyballParticipantMetadata",
                     setsWon: 2,
                     sets: [{ pointsScored: 25 }, { pointsScored: 25 }],
                   },
-                },
+                }),
               },
               {
-                node: {
-                  __typename: "TeamInstance",
+                node: mockTeam({
                   id: "11",
                   name: "Team Beta",
-                  roster: [], guests: [],
-                  canJoin: false,
                   metadata: {
                     __typename: "VolleyballParticipantMetadata",
                     setsWon: 1,
                     sets: [{ pointsScored: 20 }, { pointsScored: 18 }],
                   },
-                },
+                }),
               },
             ],
           },

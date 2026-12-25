@@ -181,9 +181,7 @@ export function mockUserRef(id: string, displayName: string): GameUser_User_Frag
   };
 }
 
-export function mockTeam(
-  overrides?: Partial<MockTeam>,
-): MockTeam {
+export function mockTeam(overrides?: Partial<MockTeam>): MockTeam {
   return {
     __typename: "TeamInstance",
     id: "participant-1",

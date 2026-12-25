@@ -1,20 +1,17 @@
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  assertCompositeType,
+  assertEnumType,
   buildSchema,
   getNamedType,
-  isEnumType,
-  isInterfaceType,
   isListType,
   isNonNullType,
-  isObjectType,
   Kind,
   parse,
   print,
   validate,
-  visit,
-  type DocumentNode,
-  type GraphQLNamedType,
+  type GraphQLCompositeType,
   type GraphQLOutputType,
   type SelectionSetNode,
 } from "graphql";
@@ -43,46 +40,52 @@ function isList(type: GraphQLOutputType): boolean {
   return isListType(isNonNullType(type) ? type.ofType : type);
 }
 
-function asksAboutListedGame(document: DocumentNode): boolean {
+type Question = { document: string; alias?: string; action: string; aboutListedGame: boolean };
+
+function questionsIn([document, text]: [string, string]): Question[] {
+  const { definitions } = parse(text);
   const fragments = new Map(
-    document.definitions
+    definitions
       .filter((definition) => definition.kind === Kind.FRAGMENT_DEFINITION)
       .map((fragment) => [fragment.name.value, fragment]),
   );
 
-  function asks(
+  function questionsBelow(
     { selections }: SelectionSetNode,
-    parent: GraphQLNamedType | null | undefined,
+    parent: GraphQLCompositeType,
     inList: boolean,
     inListedGame: boolean,
-  ): boolean {
-    const listed = inListedGame || (inList && parent?.name === "Game");
-    return selections.some((node) => {
+  ): Question[] {
+    const aboutListedGame = inListedGame || (inList && parent.name === "Game");
+    return selections.flatMap((node) => {
       if (node.kind !== Kind.FIELD) {
         const fragment =
           node.kind === Kind.FRAGMENT_SPREAD ? fragments.get(node.name.value)! : node;
         const type = fragment.typeCondition
-          ? schema.getType(fragment.typeCondition.name.value)
+          ? assertCompositeType(schema.getType(fragment.typeCondition.name.value))
           : parent;
-        return asks(fragment.selectionSet, type, inList, listed);
+        return questionsBelow(fragment.selectionSet, type, inList, aboutListedGame);
       }
-      if (node.name.value === "can") return listed;
-      if (!node.selectionSet) return false;
-      const { type } = fieldOf(parent, node.name.value);
-      return asks(node.selectionSet, getNamedType(type), inList || isList(type), listed);
+      if (node.name.value === "can") {
+        const action = (node.arguments ?? []).map(({ value }) => print(value)).join();
+        return [{ document, alias: node.alias?.value, action, aboutListedGame }];
+      }
+      if (!node.selectionSet) return [];
+      const { type } = schema.getField(parent, node.name.value)!;
+      return questionsBelow(
+        node.selectionSet,
+        assertCompositeType(getNamedType(type)),
+        inList || isList(type),
+        aboutListedGame,
+      );
     });
   }
 
-  return document.definitions.some(
-    (definition) =>
-      definition.kind === Kind.OPERATION_DEFINITION &&
-      asks(definition.selectionSet, schema.getRootType(definition.operation), false, false),
-  );
-}
-
-function fieldOf(parent: GraphQLNamedType | null | undefined, name: string) {
-  if (!isObjectType(parent) && !isInterfaceType(parent)) throw new Error(`No fields on ${parent}`);
-  return parent.getFields()[name];
+  return definitions
+    .filter((definition) => definition.kind === Kind.OPERATION_DEFINITION)
+    .flatMap(({ operation, selectionSet }) =>
+      questionsBelow(selectionSet, schema.getRootType(operation)!, false, false),
+    );
 }
 
 describe("generated documents", () => {
@@ -104,16 +107,7 @@ describe("generated documents", () => {
     expect(validate(schema, parse(text)).map(({ message }) => message)).toEqual([]);
   });
 
-  const questions = documents.flatMap(([name, text]) => {
-    const asked: { name: string; alias?: string; action: string }[] = [];
-    visit(parse(text), {
-      Field: ({ name: field, alias, arguments: given = [] }) => {
-        if (field.value !== "can") return;
-        asked.push({ name, alias: alias?.value, action: given.map(({ value }) => print(value)).join() });
-      },
-    });
-    return asked;
-  });
+  const questions = documents.flatMap(questionsIn);
 
   it("ask can(action: …) under the alias can + the action", () => {
     const misnamed = questions.filter(({ alias, action }) => alias !== aliasOf(action));
@@ -121,18 +115,16 @@ describe("generated documents", () => {
   });
 
   it("ask for every action the schema has", () => {
-    const actions = schema.getType("Action");
-    const values = isEnumType(actions) ? actions.getValues().map(({ name }) => name) : [];
+    const actions = assertEnumType(schema.getType("Action")).getValues();
     const asked = new Set(questions.map(({ action }) => action));
 
-    expect(values).not.toEqual([]);
-    expect(values.filter((value) => !asked.has(value))).toEqual([]);
+    const unasked = actions.filter(({ name }) => !asked.has(name));
+    expect(unasked.map(({ name }) => name)).toEqual([]);
   });
 
   it("do not ask can(action: …) about the games of a list", () => {
-    const asking = documents.filter(([, text]) => asksAboutListedGame(parse(text)));
     expect(
-      asking.map(([name]) => name),
+      questions.filter(({ aboutListedGame }) => aboutListedGame),
       "A list of games asks can(). Add batch reads to GameActions first, with a test that counts the statements.",
     ).toEqual([]);
   });

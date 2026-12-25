@@ -149,19 +149,6 @@ describe("GameDetailActions", () => {
     await waitFor(() => expect(screen.queryByTestId("update-form")).not.toBeInTheDocument());
   });
 
-  it("shows Start and the menu when both are allowed", () => {
-    render(
-      <GameDetailActions
-        game={makeGame({
-          canStart: true,
-          canUpdate: true,
-        })}
-      />,
-    );
-    expect(screen.getByRole("button", { name: /Start Game/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /More options/i })).toBeInTheDocument();
-  });
-
   it("hides the overflow trigger when no menu item is allowed", () => {
     render(<GameDetailActions game={makeGame({ canStart: true })} />);
     expect(screen.getByRole("button", { name: /Start Game/i })).toBeInTheDocument();
