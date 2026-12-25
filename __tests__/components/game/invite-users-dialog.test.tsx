@@ -419,6 +419,7 @@ describe("InviteUsersDialog", () => {
     await stage("Alice Smith");
     send();
     await screen.findByText("Sending…");
+    expect(screen.getByRole("button", { name: "Cancel invitation" })).toBeDisabled();
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     const isOpenWhileSending = screen.queryByText("Sending…") !== null;
@@ -453,6 +454,11 @@ describe("InviteUsersDialog", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled(),
     );
+    search("o");
+    await screen.findByRole("button", { name: /^Bob Jones/ });
+    expect(screen.getAllByText("Pending")).toHaveLength(2);
+    expect(screen.queryByText("Chosen")).not.toBeInTheDocument();
+    search("");
 
     send();
 
