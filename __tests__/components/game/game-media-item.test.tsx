@@ -82,7 +82,7 @@ interface RenderProps {
   media: Parameters<typeof GameMediaItem>[0]["media"];
   canDelete?: boolean;
   gameVisibility?: GameVisibility;
-  onDelete?: (mediaId: string) => void;
+  onDelete?: (mediaId: string, opener: HTMLButtonElement) => void;
 }
 
 function renderItem({
@@ -341,7 +341,7 @@ describe("GameMediaItem", () => {
 
       fireEvent.click(screen.getByRole("button", { name: /delete media/i }));
 
-      expect(onDelete).toHaveBeenCalledWith("img-42");
+      expect(onDelete).toHaveBeenCalledWith("img-42", screen.getByRole("button"));
     });
 
     it("calls onDelete with the correct id for LinkMedia", () => {
@@ -350,7 +350,7 @@ describe("GameMediaItem", () => {
 
       fireEvent.click(screen.getByRole("button", { name: /delete media/i }));
 
-      expect(onDelete).toHaveBeenCalledWith("link-99");
+      expect(onDelete).toHaveBeenCalledWith("link-99", screen.getByRole("button"));
     });
   });
 

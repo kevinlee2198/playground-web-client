@@ -5,19 +5,25 @@ import {
   MoreGameMediaDocument,
   ResolveUrlDocument,
 } from "@/app/[locale]/game/game-media.generated";
+import {
+  ConfirmGameMediaUploadDocument,
+  RequestUploadDocument,
+} from "@/app/[locale]/upload/upload.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameViewerCan } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
+import { PNG_1X1_DATA_URI } from "../fixtures/mock-data/chat";
 import {
   mockImageMedia,
   mockVideoMedia,
   mockLinkMedia,
   mockLinkPreview,
 } from "../fixtures/mock-data/game-media";
+import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 function answerGameWithMedia(next: NextFixture, ...media: GameMediaFragment[]) {
   answerGamePage(next, { gameStatus: "IN_PROGRESS", media: buildConnection(media) });
@@ -36,10 +42,35 @@ function answerPreview(next: NextFixture) {
   );
 }
 
-function holdRequestUploadUntil(gate: Promise<void>) {
-  return answerGraphQL(async ({ query }) => {
-    if (/\brequestUpload\s*[({]/.test(query)) await gate;
-  });
+function answerAddedLink(next: NextFixture) {
+  next.onFetch(
+    answer(AddGameMediaLinkDocument, ({ input }) => {
+      expect(input).toEqual({ gameId: "game-1", url: LINK });
+      return {
+        data: { addGameMediaLink: { __typename: "AddGameMediaLinkResponse" as const } },
+      };
+    }),
+  );
+}
+
+async function previewLink(page: Page) {
+  const addLink = page.getByRole("button", { name: "Add Link" });
+  await waitUntilLive(addLink);
+  await addLink.click();
+  await page.getByLabel("URL").fill(LINK);
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByText("Test Video Title")).toBeVisible();
+}
+
+function refuseUploadAfter(next: NextFixture, gate: Promise<void>) {
+  next.onFetch(
+    answer(RequestUploadDocument, async () => {
+      await gate;
+      return {
+        data: { requestUpload: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      };
+    }),
+  );
 }
 
 test.describe("Game Media Gallery", () => {
@@ -199,59 +230,37 @@ test.describe("Add Link Dialog", () => {
   }) => {
     answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
     answerPreview(next);
-    next.onFetch(
-      answer(AddGameMediaLinkDocument, ({ input }) => {
-        expect(input).toEqual({ gameId: "game-1", url: LINK });
-        return {
-          data: {
-            addGameMediaLink: {
-              __typename: "AddGameMediaLinkResponse" as const,
-              gameMedia: mockVideoMedia({ title: "Added Video" }),
-            },
-          },
-        };
-      }),
-    );
+    answerAddedLink(next);
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /add link/i }).click();
-    const urlInput = authenticatedPage.getByLabel(/url/i);
-    await expect(urlInput).toBeVisible();
-    await urlInput.fill(LINK);
-    await authenticatedPage.getByRole("button", { name: /preview/i }).click();
-    const previewTitle = authenticatedPage.getByText("Test Video Title").first();
-    await expect(previewTitle).toBeVisible({ timeout: 10000 });
-    await authenticatedPage.getByRole("button", { name: /^add$/i }).click();
-    await expect(
-      authenticatedPage.getByText(/link added/i).first(),
-    ).toBeVisible({ timeout: 10000 });
+    await previewLink(authenticatedPage);
+    answerGameWithMedia(next, mockVideoMedia({ title: "Added Video" }));
+
+    await authenticatedPage.getByRole("button", { name: "Add", exact: true }).click();
+
+    await expect(authenticatedPage.getByRole("dialog")).toHaveCount(0);
     await expect(authenticatedPage.getByAltText("Added Video")).toBeVisible();
   });
 
-  test("shows duplicate error when URL already exists", async ({
+  test("a link that is already there closes the dialog and appears once", async ({
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
-    next.onFetch(
-      answer(ResolveUrlDocument, () => ({
-        data: {
-          resolveUrl: {
-            __typename: "DuplicateMediaError" as const,
-            message: "This link already exists",
-            existingGameMediaId: "existing-1",
-          },
-        },
-      })),
-    );
+    answerGameWithMedia(next, mockVideoMedia({ title: "Known Video" }));
+    answerPreview(next);
+    answerAddedLink(next);
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /add link/i }).click();
-    const urlInput = authenticatedPage.getByLabel(/url/i);
-    await expect(urlInput).toBeVisible();
-    await urlInput.fill(LINK);
-    await authenticatedPage.getByRole("button", { name: /preview/i }).click();
-    await expect(
-      authenticatedPage.getByText(/already been added/i).first(),
-    ).toBeVisible({ timeout: 10000 });
+    await previewLink(authenticatedPage);
+    answerGameWithMedia(
+      next,
+      mockVideoMedia({ title: "Known Video" }),
+      mockImageMedia({ title: "Read again" }),
+    );
+
+    await authenticatedPage.getByRole("button", { name: "Add", exact: true }).click();
+
+    await expect(authenticatedPage.getByRole("dialog")).toHaveCount(0);
+    await expect(authenticatedPage.getByAltText("Read again")).toBeVisible();
+    await expect(authenticatedPage.getByAltText("Known Video")).toHaveCount(1);
   });
 });
 
@@ -290,17 +299,13 @@ test.describe("Public Game (Unauthenticated)", () => {
   });
 });
 
-async function choosePhoto(page: Page) {
+async function choosePhotos(page: Page, ...names: string[]) {
   await expect(async () => {
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser", { timeout: 1000 }),
       page.getByRole("button", { name: "Upload media" }).first().click(),
     ]);
-    await chooser.setFiles({
-      name: "team-photo.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
-    });
+    await chooser.setFiles(names.map(pngFile));
   }).toPass();
 }
 
@@ -313,20 +318,10 @@ test.describe("Photo upload", () => {
   }) => {
     const refuse = Promise.withResolvers<void>();
     answerGameWithMedia(next, mockImageMedia());
-    next.onFetch(
-      answerGraphQL(({ query }) =>
-        /\brequestUpload\s*[({]/.test(query)
-          ? {
-              data: null,
-              errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
-            }
-          : undefined,
-      ),
-    );
-    next.onFetch(holdRequestUploadUntil(refuse.promise));
+    refuseUploadAfter(next, refuse.promise);
     await authenticatedPage.goto("/en/game/game-1");
 
-    await choosePhoto(authenticatedPage);
+    await choosePhotos(authenticatedPage, "team-photo.png");
 
     await expect(authenticatedPage.getByText("Uploading…")).toBeVisible();
     await expect(authenticatedPage.getByText("team-photo.png")).toBeVisible();
@@ -335,6 +330,55 @@ test.describe("Photo upload", () => {
     await expect(dismiss).toBeVisible();
     await dismiss.click();
     await expect(authenticatedPage.getByText("team-photo.png")).toHaveCount(0);
+  });
+
+  test("a photo appears while another is still uploading, and the page can be left", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    answerGameWithMedia(next, mockImageMedia());
+    acceptUpload(next);
+    next.onFetch(
+      answer(ConfirmGameMediaUploadDocument, () => ({
+        data: {
+          confirmGameMediaUpload: { __typename: "ConfirmGameMediaUploadResponse" as const },
+        },
+      })),
+    );
+    await authenticatedPage.route("**/test-s3-put/*", async (route) => {
+      if (route.request().url().endsWith("/second.png")) await release.promise;
+      await route.fulfill({ status: 200 });
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    answerGameWithMedia(
+      next,
+      mockImageMedia({ id: "first", title: "First photo", thumbnailUrl: PNG_1X1_DATA_URI }),
+      mockImageMedia(),
+    );
+    const secondIsSent = authenticatedPage.waitForRequest("**/test-s3-put/second.png");
+
+    await choosePhotos(authenticatedPage, "first.png", "second.png");
+
+    await secondIsSent;
+    await expect(authenticatedPage.getByAltText("First photo")).toBeVisible();
+    await expect(authenticatedPage.getByText("second.png")).toBeVisible();
+    await expect(authenticatedPage.getByText("Uploading…")).toHaveCount(1);
+
+    await authenticatedPage
+      .getByRole("navigation", { name: "Footer" })
+      .getByRole("link", { name: "About" })
+      .press("Enter");
+
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" }),
+    ).toBeVisible();
+
+    const lastAnswer = authenticatedPage.waitForResponse(
+      (response) => "next-action" in response.request().headers(),
+    );
+    release.resolve();
+    await lastAnswer;
   });
 
   test.describe("with reduced motion", () => {
@@ -346,16 +390,17 @@ test.describe("Photo upload", () => {
     }) => {
       const release = Promise.withResolvers<void>();
       answerGameWithMedia(next, mockImageMedia());
-      next.onFetch(holdRequestUploadUntil(release.promise));
+      refuseUploadAfter(next, release.promise);
       await authenticatedPage.goto("/en/game/game-1");
 
-      await choosePhoto(authenticatedPage);
+      await choosePhotos(authenticatedPage, "team-photo.png");
 
       const spinner = authenticatedPage.locator('[data-slot="spinner"]');
       await expect(spinner).toBeVisible();
       await expect(spinner).toHaveCSS("animation-iteration-count", "infinite");
       await expect(spinner).toHaveCSS("animation-duration", "2s");
       release.resolve();
+      await expect(authenticatedPage.getByText("Upload failed")).toBeVisible();
     });
   });
 });

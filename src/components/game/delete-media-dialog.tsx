@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 interface DeleteMediaDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  finalFocus: () => HTMLElement | null;
   onConfirm: () => void;
   isDeleting: boolean;
 }
@@ -23,6 +24,7 @@ interface DeleteMediaDialogProps {
 export function DeleteMediaDialog({
   open,
   onOpenChange,
+  finalFocus,
   onConfirm,
   isDeleting,
 }: DeleteMediaDialogProps) {
@@ -30,8 +32,8 @@ export function DeleteMediaDialog({
   const tCommon = useTranslations("common");
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={isDeleting ? undefined : onOpenChange}>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
           <AlertDialogDescription>{t("description")}</AlertDialogDescription>
@@ -40,7 +42,7 @@ export function DeleteMediaDialog({
           <AlertDialogCancel disabled={isDeleting}>
             {tCommon("actions.cancel")}
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={isDeleting}>
+          <AlertDialogAction onClick={onConfirm} disabled={isDeleting} focusableWhenDisabled>
             {isDeleting && <Spinner data-icon="inline-start" />}
             {tCommon("actions.delete")}
           </AlertDialogAction>

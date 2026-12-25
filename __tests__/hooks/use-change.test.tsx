@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import { notFound } from "next/navigation";
 import { Component, StrictMode, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../helpers/render-with-messages";
@@ -194,6 +195,16 @@ describe("useChange", () => {
     expect(screen.queryByText("The error page")).not.toBeInTheDocument();
     expect(button()).toBeEnabled();
     expect(addToast).toHaveBeenCalledExactlyOnceWith({ title: FAILED, type: "error" });
+  });
+
+  it("leaves an error that belongs to Next to Next", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    addLink.mockImplementation(async () => notFound());
+
+    await press(<AddLink />);
+
+    expect(screen.getByText("The error page")).toBeInTheDocument();
+    expect(addToast).not.toHaveBeenCalled();
   });
 
   it("does not report a fault in a handler as a failed change", async () => {

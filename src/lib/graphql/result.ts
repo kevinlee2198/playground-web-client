@@ -93,15 +93,3 @@ export function mutationResult<
     error,
   };
 }
-
-export function actionFailure({ errorType, message }: MutationError) {
-  return { success: false as const, errorType, message };
-}
-
-export function unexpectedFailure(message: string) {
-  return {
-    success: false as const,
-    errorType: MutationErrorType.UNEXPECTED_ERROR,
-    message,
-  };
-}
