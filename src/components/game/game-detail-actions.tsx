@@ -46,6 +46,8 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const [isEnding, sendEnd] = useChange();
   const [isFinalizing, sendFinalize] = useChange();
   const [isUnfinalizing, sendUnfinalize] = useChange();
+  const updateChange = useChange();
+  const [isUpdating] = updateChange;
   const isSaving = isStarting || isEnding || isFinalizing || isUnfinalizing;
   const [showEndDialog, setShowEndDialog] = useState(false);
   const endButtonRef = useRef<HTMLButtonElement>(null);
@@ -219,7 +221,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
         onOpenChange={setShowInviteDialog}
       />
 
-      <Dialog open={showUpdateDialog} onOpenChange={setShowUpdateDialog}>
+      <Dialog open={showUpdateDialog} onOpenChange={isUpdating ? undefined : setShowUpdateDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("game.actions.edit")}</DialogTitle>
@@ -228,6 +230,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             </DialogDescription>
           </DialogHeader>
           <UpdateGameForm
+            change={updateChange}
             gameId={game.id}
             isStartEditable={game.recording === null}
             currentStartDate={game.startDate}

@@ -411,7 +411,9 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    const menuButton = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(menuButton);
+    await menuButton.click();
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).toBeVisible();
@@ -426,7 +428,9 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    const menuButton = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(menuButton);
+    await menuButton.click();
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /reopen results/i }),
     ).toBeVisible();
@@ -441,7 +445,9 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    const menuButton = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(menuButton);
+    await menuButton.click();
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).not.toBeVisible();
@@ -456,7 +462,9 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "EDITOR",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    const menuButton = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(menuButton);
+    await menuButton.click();
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).toBeVisible();
@@ -471,7 +479,9 @@ test.describe("Game Detail Page", () => {
       statEntryMode: "OPEN",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    const menuButton = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(menuButton);
+    await menuButton.click();
     await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
     await expect(
       authenticatedPage.getByText(/who can enter stats/i),
@@ -504,7 +514,9 @@ test.describe("Game Detail Page", () => {
         })),
       );
       await authenticatedPage.goto("/en/game/game-1");
-      await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+      const menuButton = authenticatedPage.getByRole("button", { name: /more options/i });
+      await waitUntilLive(menuButton);
+      await menuButton.click();
       await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
       const dialog = authenticatedPage.getByRole("dialog");
       await dialog.getByRole("radio", { name: "Private" }).click();
@@ -796,7 +808,9 @@ test.describe("Game Detail Page", () => {
 
 test.describe("ending a game", () => {
   async function confirmEnd(page: Page) {
-    await page.getByRole("button", { name: "End Game" }).click();
+    const endButton = page.getByRole("button", { name: "End Game" });
+    await waitUntilLive(endButton);
+    await endButton.click();
     await page
       .getByRole("alertdialog", { name: "End this game?" })
       .getByRole("button", { name: "End Game" })

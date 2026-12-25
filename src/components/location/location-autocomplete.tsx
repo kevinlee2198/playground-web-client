@@ -153,6 +153,7 @@ export function LocationAutocomplete({
 
   const showDropdown =
     isOpen &&
+    !disabled &&
     (suggestions.length > 0 || isLoading || error !== null || hasSearched);
 
   const activeOptionId =

@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TypographyMuted } from "@/components/ui/typography";
-import { useChange } from "@/hooks/use-change";
+import type { useChange } from "@/hooks/use-change";
 import { isKnownSport } from "@/lib/constants";
 import { locationToValue } from "@/lib/location-utils";
 import {
@@ -40,7 +40,7 @@ import type { LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { updateGameFormSchema } from "./game-form-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
@@ -55,6 +55,7 @@ function validateUpdateGameForm({ value }: { value: unknown }) {
 }
 
 interface UpdateGameFormProps {
+  change: ReturnType<typeof useChange>;
   gameId: string;
   isStartEditable: boolean;
   currentStartDate: string;
@@ -189,6 +190,7 @@ function metadataInput(
 }
 
 export function UpdateGameForm({
+  change: [isPending, send],
   gameId,
   isStartEditable,
   currentStartDate,
@@ -200,9 +202,8 @@ export function UpdateGameForm({
   onSuccess,
 }: UpdateGameFormProps) {
   const t = useTranslations();
-  const [isPending, send] = useChange();
   const [isInputRefused, setIsInputRefused] = useState(false);
-  const [opened, setOpened] = useState(() =>
+  const [opened] = useState(() =>
     buildDefaultValues(
       currentStartDate,
       metadata,
@@ -211,7 +212,6 @@ export function UpdateGameForm({
       currentLocation,
     ),
   );
-  const formRef = useRef<HTMLFormElement>(null);
 
   const scoringTypeOptions = [
     { value: PickleballScoringType.RALLY, label: t("game.metadata.scoringType.RALLY") },
@@ -234,10 +234,7 @@ export function UpdateGameForm({
       }
 
       send((owner) => updateGame(owner, input), {
-        worked: () => {
-          setOpened(value);
-          if (formRef.current && form.state.values === value) onSuccess?.();
-        },
+        worked: onSuccess,
         input: () => setIsInputRefused(true),
       });
     },
@@ -245,7 +242,6 @@ export function UpdateGameForm({
 
   return (
     <form
-      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         form.handleSubmit();

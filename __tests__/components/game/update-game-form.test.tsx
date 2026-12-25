@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GameVisibility,
@@ -42,6 +42,7 @@ vi.mock("@/components/location/location-autocomplete", () => ({
 
 import { UpdateGameForm } from "@/components/game/update-game-form";
 import { toast } from "@/components/ui/toast";
+import { useChange } from "@/hooks/use-change";
 
 const worked = { kind: "worked", data: { __typename: "UpdateGameResponse" } };
 const refusedInput = {
@@ -94,9 +95,15 @@ function pickleball(scoringType: string): GameMetadataFragment {
   };
 }
 
-function form(overrides: Partial<Parameters<typeof UpdateGameForm>[0]> = {}) {
+type FormProps = Omit<Parameters<typeof UpdateGameForm>[0], "change">;
+
+function Form(props: FormProps) {
+  return <UpdateGameForm change={useChange()} {...props} />;
+}
+
+function form(overrides: Partial<FormProps> = {}) {
   return (
-    <UpdateGameForm
+    <Form
       gameId="1"
       isStartEditable
       currentStartDate="2026-03-10T19:00:00.000Z"
@@ -378,7 +385,12 @@ describe("UpdateGameForm", () => {
     choose("Private");
     choose("Public");
     press("Clear location");
-    press("Save");
+    fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
+    const time = await screen.findByLabelText("Start Time");
+    const opened = (time as HTMLInputElement).value;
+    fireEvent.change(time, { target: { value: "05:30" } });
+    fireEvent.change(time, { target: { value: opened } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
     expect(mockUpdateGame).not.toHaveBeenCalled();
@@ -428,33 +440,5 @@ describe("UpdateGameForm", () => {
     expect(await savedInput(2)).toEqual({ id: "1", startDate });
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
     expect(screen.queryByText(CHECK)).toBeNull();
-  });
-
-  it("stays open with what changed during a send, and sends only that next", async () => {
-    const answer = Promise.withResolvers<typeof worked>();
-    mockUpdateGame.mockReturnValueOnce(answer.promise);
-    const onSuccess = vi.fn();
-    renderForm({ onSuccess });
-    choose("Private");
-    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
-    press("Pick Boston");
-    await act(async () => answer.resolve(worked));
-
-    expect(onSuccess).not.toHaveBeenCalled();
-    expect(await savedInput(2)).toEqual({ id: "1", location: boston });
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
-  });
-
-  it("closes nothing when it was already closed during the send", async () => {
-    const answer = Promise.withResolvers<typeof worked>();
-    mockUpdateGame.mockReturnValueOnce(answer.promise);
-    const onSuccess = vi.fn();
-    const { unmount } = renderForm({ onSuccess });
-    choose("Private");
-    await savedInput();
-    unmount();
-    await act(async () => answer.resolve(worked));
-
-    expect(onSuccess).not.toHaveBeenCalled();
   });
 });

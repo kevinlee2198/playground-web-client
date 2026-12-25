@@ -32,6 +32,7 @@ vi.mock("@/app/[locale]/game/actions", () => ({
   endGame: vi.fn(),
   finalizeGameResults: vi.fn(),
   unfinalizeGameResults: vi.fn(),
+  updateGame: vi.fn(),
 }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -51,8 +52,19 @@ vi.mock("@/components/game/manage-editors-dialog", () => ({
 }));
 
 vi.mock("@/components/game/update-game-form", () => ({
-  UpdateGameForm: ({ isStartEditable }: { isStartEditable: boolean }) => (
-    <div data-testid="update-form">{isStartEditable ? "Start editable" : "Start fixed"}</div>
+  UpdateGameForm: ({
+    isStartEditable,
+    change: [, send],
+  }: Pick<Parameters<typeof UpdateGameForm>[0], "isStartEditable" | "change">) => (
+    <div data-testid="update-form">
+      {isStartEditable ? "Start editable" : "Start fixed"}
+      <button
+        type="button"
+        onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
+      >
+        Save
+      </button>
+    </div>
   ),
 }));
 
@@ -61,8 +73,10 @@ import {
   finalizeGameResults,
   startGame,
   unfinalizeGameResults,
+  updateGame,
 } from "@/app/[locale]/game/actions";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
+import type { UpdateGameForm } from "@/components/game/update-game-form";
 import { toast } from "@/components/ui/toast";
 import {
   GameRole,
@@ -120,6 +134,23 @@ describe("GameDetailActions", () => {
     rerender(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan() })} />);
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit dialog open while it is saving, and closes it on Escape after a failure", async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof updateGame>>>();
+    vi.mocked(updateGame).mockReturnValue(answer.promise);
+    render(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    const isOpenWhileSaving = screen.queryByTestId("update-form") !== null;
+    await act(async () => answer.resolve({ kind: "failed" }));
+    expect(isOpenWhileSaving).toBe(true);
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("update-form")).not.toBeInTheDocument());
   });
 
   it("renders nothing when every flag is false even for an OWNER role", () => {
