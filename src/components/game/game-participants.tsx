@@ -98,7 +98,7 @@ export function GameParticipants({
                   team={participant}
                   gameStatus={game.gameStatus}
                   currentUserId={currentUserId}
-                  knownSport={knownSport}
+                  canJoin={knownSport && participant.canJoin}
                   canLeave={game.canLeave}
                   canManageParticipants={game.canAddParticipants}
                   participantIndex={index}
