@@ -138,6 +138,16 @@ it("a control cannot be changed again while it is saved, and another one can", a
   expect(visibility()).toHaveTextContent("Private");
 });
 
+it("a letter typed on the closed select saves nothing", async () => {
+  renderWithMessages(form({ profileVisibility: "PRIVATE" }));
+  act(() => visibility().focus());
+  await screen.findByRole("option", { name: "Public", hidden: true });
+
+  await act(async () => fireEvent.keyDown(visibility(), { key: "p" }));
+
+  expect(updatePreferences).not.toHaveBeenCalled();
+});
+
 it("shows no profile visibility the app does not know, and saves the game history without sending one", async () => {
   const { container } = renderWithMessages(
     form({ profileVisibility: "FRIENDS" as ProfileVisibility }),

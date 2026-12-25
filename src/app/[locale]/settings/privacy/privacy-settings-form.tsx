@@ -49,8 +49,8 @@ export function PrivacySettingsForm({
           <FieldLabel htmlFor="profileVisibility">{t("privacy.profileVisibility")}</FieldLabel>
           <Select
             value={selectedOptionValue(visibilityOptions, visibility.shown)}
-            onValueChange={(value) => {
-              if (value) visibility.save(value);
+            onValueChange={(value, { reason }) => {
+              if (value && reason === "item-press") visibility.save(value);
             }}
             readOnly={visibility.isSaving}
             items={visibilityOptions}
