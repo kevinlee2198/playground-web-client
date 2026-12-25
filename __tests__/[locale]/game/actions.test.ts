@@ -10,7 +10,6 @@ import {
   deleteGame,
   endGame,
   finalizeGameResults,
-  loadGameMembers,
   removeGameEditor,
   startGame,
   transferGameOwnership,
@@ -19,7 +18,6 @@ import {
 } from "@/app/[locale]/game/actions";
 import {
   AddGameEditorDocument,
-  GameMembersDocument,
   RemoveGameEditorDocument,
   TransferGameOwnershipDocument,
 } from "@/app/[locale]/game/game-editors.generated";
@@ -46,9 +44,7 @@ import type {
 import {
   answerWith,
   describeChange,
-  failRequest,
   sentRequests,
-  signedIn,
   stubBackend,
 } from "../../helpers/game-action";
 
@@ -262,43 +258,4 @@ describeChange("transferGameOwnership", {
   document: TransferGameOwnershipDocument,
   answer: { transferGameOwnership: { __typename: "TransferGameOwnershipResponse" } },
   input: { gameId: "7", userId: "10" },
-});
-
-describe("loadGameMembers", () => {
-  const edges = [{ cursor: "c1", node: editor }];
-  const data = { game: { members: { edges } } };
-
-  it("asks for the members of the game", async () => {
-    answerWith({ data });
-
-    expect(await loadGameMembers("7")).toEqual({ members: edges });
-    expect(sentRequests()).toMatchObject([
-      {
-        query: GameMembersDocument,
-        variables: { gameId: "7" },
-        headers: signedIn,
-      },
-    ]);
-  });
-
-  it("returns the members when errors came with them", async () => {
-    answerWith({ data, errors: [{ message: "part of it failed" }] });
-
-    expect(await loadGameMembers("7")).toEqual({ members: edges });
-  });
-
-  it.each([{ data: { game: null } }, { data: null }])(
-    "is a failure, not an empty list, for %j",
-    async (answer) => {
-      answerWith({ ...answer, errors: [{ message: "failed" }] });
-
-      expect(await loadGameMembers("7")).toBeNull();
-    },
-  );
-
-  it("returns null when the request fails", async () => {
-    failRequest();
-
-    expect(await loadGameMembers("7")).toBeNull();
-  });
 });

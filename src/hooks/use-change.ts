@@ -74,6 +74,11 @@ export function useChange(): [isSaving: boolean, send: Send] {
     }: { worked?: (data: TData) => void; input?: () => void; readAgain?: () => void } = {},
   ) {
     if (isSaving) return;
+
+    function startReading() {
+      readAgain?.();
+    }
+
     startTransition(async () => {
       const outcome = await outcomeOf(() => action(owner));
       if (outcome.kind === "worked") {
@@ -87,8 +92,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
 
       switch (outcome.error.__typename) {
         case "RefusedError":
-          if (readAgain) startTransition(readAgain);
-          return;
+          return startTransition(startReading);
         case "InputError":
           if (input) return startTransition(input);
           say("failed");

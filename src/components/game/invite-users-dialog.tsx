@@ -2,11 +2,11 @@
 
 import {
   cancelGameInvitation,
-  loadGameInvitations,
   sendGameInvitations,
 } from "@/app/[locale]/game/invitation-actions";
-import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
+import { readGameInvitations } from "@/app/api/read/game-invitations/read-game-invitations";
 import { LoadError } from "@/components/playground/load-error";
+import { PeopleSearch } from "@/components/search/people-search";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,10 +24,12 @@ import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
+import { useSearchResults } from "@/hooks/use-search-results";
+import { focusHeading } from "@/lib/focus-heading";
 import { getFullName } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { GameInvitationFragment } from "./invite-users-dialog.generated";
 
 interface InviteUsersDialogProps {
@@ -48,13 +50,22 @@ export function InviteUsersDialog({
   const [isSending] = sendChange;
   const [isCancelling] = cancelChange;
 
+  const [wasOpen, setWasOpen] = useState(open);
+  const [opening, setOpening] = useState(0);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpening((count) => count + 1);
+  }
+
   return (
     <Dialog open={open} onOpenChange={isSending || isCancelling ? undefined : onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>
         </DialogHeader>
         <InviteUsersPanel
+          key={opening}
+          open={open}
           gameId={gameId}
           titleId={titleId}
           sendChange={sendChange}
@@ -66,11 +77,13 @@ export function InviteUsersDialog({
 }
 
 function InviteUsersPanel({
+  open,
   gameId,
   titleId,
   sendChange: [isSending, send],
   cancelChange: [isCancelling, sendCancel],
 }: {
+  open: boolean;
   gameId: string;
   titleId: string;
   sendChange: ReturnType<typeof useChange>;
@@ -79,85 +92,61 @@ function InviteUsersPanel({
   const t = useTranslations("invitations");
   const tParticipants = useTranslations("game.participants");
   const tCommon = useTranslations("common");
-  const tSearch = useTranslations("search");
   const format = useFormatter();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<UserSearchResultFragment[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [invitations, setInvitations] = useState<GameInvitationFragment[] | null>(null);
+  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
+  const [isReadingAgain, setIsReadingAgain] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   const [stagedUsers, setStagedUsers] = useState<UserSearchResultFragment[]>([]);
   const [notInvited, setNotInvited] = useState<string[]>([]);
-  const [existingInvitations, setExistingInvitations] = useState<
-    GameInvitationFragment[]
-  >([]);
-  const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
-  const [hasError, setHasError] = useState(false);
 
-  const loadInvitations = useCallback(
-    () =>
-      loadGameInvitations(gameId)
-        .catch(() => null)
-        .then((result) => {
-          setExistingInvitations(
-            (result?.edges ?? [])
-              .map((e) => e.node)
-              .filter((inv) => inv.status !== GameInvitationStatus.CANCELLED),
-          );
-          setHasError(!result);
-          setIsLoadingInvitations(false);
-        }),
-    [gameId],
-  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const search = useSearchResults(open ? searchQuery : "", 10);
+  const searchBoxRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    void loadInvitations();
-  }, [loadInvitations]);
-
-  useEffect(() => {
-    if (!searchQuery.trim()) return;
-
-    let current = true;
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const result = await readSearchUsers({
-          input: { query: searchQuery.trim() },
-          first: 10,
-        });
-        if (current && result.kind === "loaded") {
-          setSearchResults(result.data.edges.map((e) => e.node));
-        }
-      } finally {
-        setIsSearching(false);
+    const reading = new AbortController();
+    void readGameInvitations({ gameId }, reading.signal).then((result) => {
+      if (reading.signal.aborted) return;
+      setIsReadingAgain(false);
+      if (result.kind === "loaded") {
+        const { pending, accepted } = result.data;
+        setInvitations([...pending.edges, ...accepted.edges].map(({ node }) => node));
+        setFailure(null);
+      } else {
+        setFailure(result.kind === "signIn" ? "signIn" : "failed");
       }
-    }, 300);
+    });
+    return () => reading.abort();
+  }, [gameId, attempt]);
 
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [searchQuery]);
-
-  const excludedIds = new Set([
-    ...existingInvitations.flatMap((i) =>
-      i.invitee.__typename === "User" ? [i.invitee.id] : [],
-    ),
-    ...stagedUsers.map((u) => u.id),
-  ]);
-  const filteredSearchResults = searchResults.filter(
-    (u) => !excludedIds.has(u.id),
-  );
-
-  function handleSearchChange(value: string): void {
-    setSearchQuery(value);
-    if (!value.trim()) setSearchResults([]);
+  function readAgain(): void {
+    setIsReadingAgain(true);
+    setAttempt((count) => count + 1);
   }
+
+  function focusTitleUnlessSearching(): void {
+    if (document.activeElement !== searchBoxRef.current) focusHeading(titleId);
+  }
+
+  function readAgainAfterRefusal(): void {
+    focusTitleUnlessSearching();
+    readAgain();
+  }
+
+  const invitationStatuses = new Map(
+    invitations?.flatMap(({ invitee, status }) =>
+      invitee.__typename === "User" ? [[invitee.id, status] as const] : [],
+    ),
+  );
 
   function handleStageUser(user: UserSearchResultFragment): void {
     setStagedUsers((prev) => [...prev, user]);
     setNotInvited([]);
     setSearchQuery("");
-    setSearchResults([]);
+    searchBoxRef.current?.focus();
   }
 
   function handleRemoveStaged(userId: string): void {
@@ -174,30 +163,68 @@ function InviteUsersPanel({
         ),
       {
         worked: (sent) => {
-          setExistingInvitations((prev) => [
-            ...new Map([...prev, ...sent.invitations].map((inv) => [inv.id, inv])).values(),
+          setInvitations((prev) => [
+            ...new Map([...(prev ?? []), ...sent.invitations].map((inv) => [inv.id, inv])).values(),
           ]);
           setNotInvited(
             stagedUsers.filter((u) => sent.notInvited.includes(u.id)).map(getFullName),
           );
           setStagedUsers((prev) => prev.filter((u) => !stagedUsers.includes(u)));
+          focusTitleUnlessSearching();
+          if (isReadingAgain) readAgain();
         },
-        readAgain: loadInvitations,
+        readAgain: readAgainAfterRefusal,
       },
     );
   }
 
   function handleCancelInvitation(invitationId: string): void {
     sendCancel((owner) => cancelGameInvitation(owner, invitationId), {
-      worked: () =>
-        setExistingInvitations((prev) =>
-          prev.filter((inv) => inv.id !== invitationId),
-        ),
-      readAgain: loadInvitations,
+      worked: () => {
+        setInvitations((prev) => prev?.filter((inv) => inv.id !== invitationId) ?? null);
+        focusTitleUnlessSearching();
+        if (isReadingAgain) readAgain();
+      },
+      readAgain: readAgainAfterRefusal,
     });
   }
 
-  function renderForm(): React.ReactNode {
+  function renderStatus(status: GameInvitationStatus): React.ReactNode {
+    const isAccepted = status === GameInvitationStatus.ACCEPTED;
+    return (
+      <Badge variant={isAccepted ? "default" : "secondary"}>
+        {isAccepted ? t("status.ACCEPTED") : t("status.PENDING")}
+      </Badge>
+    );
+  }
+
+  function renderFoundPerson(user: UserSearchResultFragment): React.ReactNode {
+    const status = invitationStatuses.get(user.id);
+    const isStaged = stagedUsers.some(({ id }) => id === user.id);
+    const name = (
+      <div>
+        <span className="text-sm">{getFullName(user)}</span>
+        <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
+      </div>
+    );
+    return status || isStaged ? (
+      <div className="flex min-h-11 items-center justify-between p-2">
+        {name}
+        {status ? renderStatus(status) : <Badge variant="secondary">{t("chosen")}</Badge>}
+      </div>
+    ) : (
+      <button
+        type="button"
+        className="flex w-full min-h-11 items-center justify-between rounded-md p-2 text-left hover:bg-accent"
+        onClick={() => handleStageUser(user)}
+      >
+        {name}
+        <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>
+    );
+  }
+
+  function renderForm(sentInvitations: GameInvitationFragment[]): React.ReactNode {
     return (
       <div className="space-y-4">
         {stagedUsers.length > 0 && (
@@ -208,9 +235,9 @@ function InviteUsersPanel({
                 <Badge
                   key={user.id}
                   variant="secondary"
-                  className="flex items-center gap-1 pr-1"
+                  className="flex max-w-full items-center gap-1 pr-1"
                 >
-                  <span>{name}</span>
+                  <span className="truncate">{name}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveStaged(user.id)}
@@ -225,52 +252,14 @@ function InviteUsersPanel({
           </div>
         )}
 
-        <div className="space-y-2">
-          <div>
-            <Input
-              placeholder={t("searchPlaceholder")}
-              value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
-            />
-            <LoadingStatus
-              loading={isSearching}
-              label={tCommon("pending.searching")}
-              className="mt-2 py-2"
-            />
-          </div>
-          {filteredSearchResults.length > 0 && (
-            <ScrollArea className="max-h-[200px]">
-              <div className="space-y-1">
-                {filteredSearchResults.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    className="flex w-full min-h-11 items-center justify-between rounded-md p-2 text-left hover:bg-accent"
-                    onClick={() => handleStageUser(user)}
-                  >
-                    <div>
-                      <span className="text-sm">
-                        {getFullName(user)}
-                      </span>
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        @{user.username}
-                      </span>
-                    </div>
-                    <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  </button>
-                ))}
-              </div>
-            </ScrollArea>
-          )}
-          {!isSearching &&
-            searchQuery.trim() &&
-            filteredSearchResults.length === 0 &&
-            searchResults.length === 0 && (
-              <p className="py-2 text-center text-sm text-muted-foreground">
-                {tSearch("noResults")}
-              </p>
-            )}
-        </div>
+        <PeopleSearch text={searchQuery} search={search} renderPerson={renderFoundPerson}>
+          <Input
+            ref={searchBoxRef}
+            placeholder={t("searchPlaceholder")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </PeopleSearch>
 
         <div>
           <Button
@@ -300,23 +289,21 @@ function InviteUsersPanel({
 
         <div className="space-y-2">
           <span className="text-sm font-medium">{t("existingTitle")}</span>
-          {existingInvitations.length === 0 ? (
+          {sentInvitations.length === 0 ? (
             <p className="py-2 text-center text-sm text-muted-foreground">
               {t("noExisting")}
             </p>
           ) : (
             <ScrollArea className="max-h-[200px]">
               <div className="space-y-2">
-                {existingInvitations.map((invitation) => {
-                  const isAccepted =
-                    invitation.status === GameInvitationStatus.ACCEPTED;
+                {sentInvitations.map((invitation) => {
                   const invitee = invitation.invitee;
                   return (
                     <div
                       key={invitation.id}
                       className="flex items-center justify-between rounded-md border p-3"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           {invitee.__typename === "User" ? (
                             <span className="text-sm font-medium">
@@ -327,13 +314,7 @@ function InviteUsersPanel({
                               {tParticipants("hiddenPlayer")}
                             </TypographyMuted>
                           )}
-                          <Badge
-                            variant={isAccepted ? "default" : "secondary"}
-                          >
-                            {isAccepted
-                              ? t("status.ACCEPTED")
-                              : t("status.PENDING")}
-                          </Badge>
+                          {renderStatus(invitation.status)}
                         </div>
                         {invitee.__typename === "User" ? (
                           <span className="text-xs text-muted-foreground">
@@ -341,7 +322,7 @@ function InviteUsersPanel({
                           </span>
                         ) : null}
                       </div>
-                      {!isAccepted && (
+                      {invitation.status !== GameInvitationStatus.ACCEPTED && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -367,17 +348,23 @@ function InviteUsersPanel({
   }
 
   function renderContent(): React.ReactNode {
-    if (isLoadingInvitations) return null;
-    if (hasError) {
-      return <LoadError headingId={titleId} onRetry={loadInvitations} />;
+    if (failure) {
+      return (
+        <LoadError
+          headingId={titleId}
+          failure={failure}
+          isLoading={isReadingAgain}
+          onRetry={readAgain}
+        />
+      );
     }
-    return renderForm();
+    return invitations && renderForm(invitations);
   }
 
   return (
     <div>
       <LoadingStatus
-        loading={isLoadingInvitations}
+        loading={!invitations && !failure}
         label={tCommon("pending.loading")}
         size="lg"
         className="py-8"

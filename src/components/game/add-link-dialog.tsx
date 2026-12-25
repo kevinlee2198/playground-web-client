@@ -109,7 +109,7 @@ export function AddLinkDialog({
       onOpenChange={isPending ? undefined : onOpenChange}
       onOpenChangeComplete={handleOpenChangeComplete}
     >
-      <DialogContent className="max-w-md" finalFocus={finalFocus}>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>{t("addLinkDialog.title")}</DialogTitle>
         </DialogHeader>

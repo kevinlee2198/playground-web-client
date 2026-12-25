@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import { expect, it, vi } from "vitest";
 import { LoadError } from "@/components/playground/load-error";
@@ -6,18 +6,24 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 function Section({ load }: { load: () => Promise<boolean> }) {
   const [loaded, setLoaded] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   function retry() {
-    startTransition(async () => {
-      const result = await load();
-      startTransition(() => setLoaded(result));
+    setIsLoading(true);
+    void load().then((result) => {
+      setLoaded(result);
+      setIsLoading(false);
     });
   }
 
   return (
     <>
       <h3 id="people">People</h3>
-      {loaded ? <p>Everyone</p> : <LoadError headingId="people" onRetry={retry} />}
+      {loaded ? (
+        <p>Everyone</p>
+      ) : (
+        <LoadError headingId="people" onRetry={retry} isLoading={isLoading} failure="failed" />
+      )}
     </>
   );
 }
@@ -33,13 +39,17 @@ function renderAndRetry() {
 }
 
 it("announces the failure", () => {
-  renderWithMessages(<LoadError headingId="people" onRetry={vi.fn()} />);
+  renderWithMessages(
+    <LoadError headingId="people" onRetry={vi.fn()} isLoading={false} failure="failed" />,
+  );
 
   expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
 });
 
 it("asks the person to sign in when that is what is missing", () => {
-  renderWithMessages(<LoadError headingId="people" onRetry={vi.fn()} failure="signIn" />);
+  renderWithMessages(
+    <LoadError headingId="people" onRetry={vi.fn()} isLoading={false} failure="signIn" />,
+  );
 
   expect(screen.getByRole("alert")).toHaveTextContent("Sign in, then try again.");
 });
@@ -47,7 +57,7 @@ it("asks the person to sign in when that is what is missing", () => {
 it("is busy while the retry runs, takes no second press and keeps the focus", async () => {
   const { answer, button, load } = renderAndRetry();
 
-  await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+  expect(button).toHaveAttribute("aria-busy", "true");
   expect(button).toHaveAttribute("aria-disabled", "true");
   expect(button).toHaveFocus();
   fireEvent.click(button);
@@ -59,7 +69,7 @@ it("is busy while the retry runs, takes no second press and keeps the focus", as
 it("announces the failure again when the retry fails, and can be pressed again", async () => {
   const { answer, button } = renderAndRetry();
   const alert = screen.getByRole("alert");
-  await waitFor(() => expect(alert).toBeEmptyDOMElement());
+  expect(alert).toBeEmptyDOMElement();
 
   await act(async () => answer.resolve(false));
 
@@ -75,7 +85,7 @@ it("moves the focus to the section's heading when the retry succeeds", async () 
 
   await act(async () => answer.resolve(true));
 
-  expect(await screen.findByText("Everyone")).toBeInTheDocument();
+  expect(screen.getByText("Everyone")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "People" })).toHaveFocus();
 });
 
@@ -88,27 +98,13 @@ it("leaves the focus alone when it is somewhere else", async () => {
   expect(document.body).toHaveFocus();
 });
 
-function ListThatSaysItIsLoading({ load }: { load: () => Promise<void> }) {
-  const [isLoading, setIsLoading] = useState(false);
-
-  function retry() {
-    setIsLoading(true);
-    void load().then(() => setIsLoading(false));
-  }
-
-  return <LoadError headingId="people" onRetry={retry} isLoading={isLoading} />;
-}
-
 it("can be pressed again as soon as the list says it is done, also while an action elsewhere is running", async () => {
-  const answer = Promise.withResolvers<void>();
   const elsewhere = Promise.withResolvers<void>();
-  renderWithMessages(<ListThatSaysItIsLoading load={() => answer.promise} />);
   await act(async () => startTransition(() => elsewhere.promise));
-  const button = screen.getByRole("button", { name: "Try again" });
+  const { answer, button } = renderAndRetry();
 
-  fireEvent.click(button);
   expect(button).toHaveAttribute("aria-busy", "true");
-  await act(async () => answer.resolve());
+  await act(async () => answer.resolve(false));
 
   expect(button).toHaveAttribute("aria-busy", "false");
   expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");

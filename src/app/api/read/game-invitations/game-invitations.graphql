@@ -1,0 +1,18 @@
+query GameInvitations($gameId: ID!) {
+  game(id: $gameId) {
+    pending: invitations(status: PENDING, first: 50) {
+      edges {
+        node {
+          ...GameInvitation
+        }
+      }
+    }
+    accepted: invitations(status: ACCEPTED, first: 50) {
+      edges {
+        node {
+          ...GameInvitation
+        }
+      }
+    }
+  }
+}

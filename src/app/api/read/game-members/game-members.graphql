@@ -1,0 +1,11 @@
+query GameMembers($gameId: ID!) {
+  game(id: $gameId) {
+    members(first: 50) {
+      edges {
+        node {
+          ...GameMember
+        }
+      }
+    }
+  }
+}

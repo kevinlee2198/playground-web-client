@@ -2,12 +2,12 @@
 
 import {
   addGameEditor,
-  loadGameMembers,
   removeGameEditor,
   transferGameOwnership,
 } from "@/app/[locale]/game/actions";
-import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
+import { readGameMembers } from "@/app/api/read/game-members/read-game-members";
 import { LoadError } from "@/components/playground/load-error";
+import { PeopleSearch } from "@/components/search/people-search";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import {
   AlertDialog,
@@ -32,19 +32,13 @@ import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
+import { useSearchResults } from "@/hooks/use-search-results";
 import { getFullName } from "@/lib/utils";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
 interface ManageEditorsDialogProps {
@@ -63,14 +57,15 @@ export function ManageEditorsDialog({
   const tCommon = useTranslations("common");
   const tSearch = useTranslations("search");
   const titleId = useId();
-  const [members, setMembers] = useState<Edge<GameMemberFragment>[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
+  const [members, setMembers] = useState<GameMemberFragment[] | null>(null);
+  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
+  const [isReadingAgain, setIsReadingAgain] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [isPending, send] = useChange();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<UserSearchResultFragment[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const search = useSearchResults(open ? searchQuery : "", 10);
+  const searchBoxRef = useRef<HTMLInputElement>(null);
 
   const [removeTarget, setRemoveTarget] = useState<GameMemberFragment | null>(null);
   const [transferTarget, setTransferTarget] = useState<GameMemberFragment | null>(null);
@@ -79,85 +74,53 @@ export function ManageEditorsDialog({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setMembers([]);
-      setIsLoading(true);
+      setMembers(null);
+      setFailure(null);
       setSearchQuery("");
-      setSearchResults([]);
-      setIsSearching(false);
     }
   }
 
-  const openingRef = useRef(0);
   const questionOpenerRef = useRef<HTMLButtonElement>(null);
-
-  const loadMembers = useCallback(
-    (opening: number) =>
-      loadGameMembers(gameId)
-        .catch(() => null)
-        .then((result) => {
-          if (opening !== openingRef.current) return;
-          setMembers(result?.members ?? []);
-          setHasError(!result);
-          setIsLoading(false);
-        }),
-    [gameId],
-  );
 
   useEffect(() => {
     if (!open) return;
-    loadMembers(openingRef.current);
-    return () => {
-      openingRef.current += 1;
-    };
-  }, [open, loadMembers]);
-
-  useEffect(() => {
-    if (!open || !searchQuery.trim()) return;
-
-    let current = true;
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const result = await readSearchUsers({
-          input: { query: searchQuery.trim() },
-          first: 10,
-        });
-        if (current && result.kind === "loaded") {
-          setSearchResults(result.data.edges.map((e) => e.node));
-        }
-      } finally {
-        setIsSearching(false);
+    const reading = new AbortController();
+    void readGameMembers({ gameId }, reading.signal).then((result) => {
+      if (reading.signal.aborted) return;
+      setIsReadingAgain(false);
+      if (result.kind === "loaded") {
+        setMembers(result.data.edges.map(({ node }) => node));
+        setFailure(null);
+      } else {
+        setFailure(result.kind === "signIn" ? "signIn" : "failed");
       }
-    }, 300);
+    });
+    return () => reading.abort();
+  }, [open, gameId, attempt]);
 
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [open, searchQuery]);
-
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-    if (!value.trim()) setSearchResults([]);
+  const readAgain = () => {
+    setIsReadingAgain(true);
+    setAttempt((count) => count + 1);
   };
 
-  const readMembersAgain = () => {
+  const readAgainAfterRefusal = () => {
+    questionOpenerRef.current = null;
     setRemoveTarget(null);
     setTransferTarget(null);
-    return loadMembers(openingRef.current);
+    readAgain();
   };
 
   const handleAdd = (user: UserSearchResultFragment) => {
     send((owner) => addGameEditor(owner, gameId, user.id), {
       worked: ({ gameMember }) => {
-        const added = { cursor: gameMember.id, node: gameMember };
         setMembers((prev) => [
-          ...new Map([...prev, added].map((edge) => [edge.node.id, edge])).values(),
+          ...new Map([...(prev ?? []), gameMember].map((member) => [member.id, member])).values(),
         ]);
         setSearchQuery("");
-        setSearchResults([]);
+        searchBoxRef.current?.focus();
+        if (isReadingAgain) readAgain();
       },
-      readAgain: readMembersAgain,
+      readAgain: readAgainAfterRefusal,
     });
   };
 
@@ -166,10 +129,11 @@ export function ManageEditorsDialog({
     const { id: userId } = removeTarget.user;
     send((owner) => removeGameEditor(owner, gameId, userId), {
       worked: () => {
-        setMembers((prev) => prev.filter((e) => e.node.id !== removeTarget.id));
+        setMembers((prev) => prev?.filter(({ id }) => id !== removeTarget.id) ?? null);
         setRemoveTarget(null);
+        if (isReadingAgain) readAgain();
       },
-      readAgain: readMembersAgain,
+      readAgain: readAgainAfterRefusal,
     });
   };
 
@@ -182,7 +146,7 @@ export function ManageEditorsDialog({
         onOpenChange(false);
         toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
       },
-      readAgain: readMembersAgain,
+      readAgain: readAgainAfterRefusal,
     });
   };
 
@@ -191,54 +155,70 @@ export function ManageEditorsDialog({
       ? questionOpenerRef.current
       : document.getElementById(titleId);
 
-  const memberUserIds = new Set(
-    members.flatMap((e) =>
-      e.node.user.__typename === "User" ? [e.node.user.id] : [],
+  const memberRoles = new Map(
+    members?.flatMap(({ user, role }) =>
+      user.__typename === "User" ? [[user.id, role] as const] : [],
     ),
   );
-  const filteredSearchResults = searchResults.filter(
-    (u) => !memberUserIds.has(u.id),
-  );
+  const roleLabel = (role: GameRole) =>
+    role === GameRole.OWNER ? tCommon("labels.owner") : t(`role.${role}`);
+
+  const renderFoundPerson = (user: UserSearchResultFragment) => {
+    const role = memberRoles.get(user.id);
+    return (
+      <div className="flex items-center justify-between rounded-md p-2 hover:bg-accent">
+        <div>
+          <span className="text-sm">{getFullName(user)}</span>
+          <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
+        </div>
+        {role ? (
+          <Badge variant="secondary">{roleLabel(role)}</Badge>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => handleAdd(user)} disabled={isPending}>
+            {t("addEditor")}
+          </Button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
       <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle id={titleId} tabIndex={-1}>{t("title")}</DialogTitle>
           </DialogHeader>
 
           <div>
             <LoadingStatus
-              loading={isLoading}
+              loading={!members && !failure}
               label={tCommon("pending.loading")}
               size="lg"
               className="py-8"
             />
-            {isLoading ? null : hasError ? (
+            {failure ? (
               <LoadError
                 headingId={titleId}
-                onRetry={() => loadMembers(openingRef.current)}
+                failure={failure}
+                isLoading={isReadingAgain}
+                onRetry={readAgain}
               />
-            ) : (
+            ) : members ? (
               <div className="space-y-4">
                 <ScrollArea className="max-h-[300px]">
                   <div className="space-y-2">
-                    {members.map((edge) => {
-                      const member = edge.node;
+                    {members.map((member) => {
                       const isOwner = member.role === GameRole.OWNER;
                       const user = member.user;
-                      const roleLabel =
-                        member.role === GameRole.OWNER
-                          ? tCommon("labels.owner")
-                          : t(`role.${member.role}`);
+                      const label = roleLabel(member.role);
 
                       return (
                         <div
                           key={member.id}
-                          className="flex items-center justify-between rounded-md border p-3"
+                          className="flex flex-wrap items-center justify-between rounded-md border p-3"
                         >
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               {user.__typename === "User" ? (
                                 <span className="text-sm font-medium">
@@ -249,9 +229,9 @@ export function ManageEditorsDialog({
                                   {tParticipants("hiddenPlayer")}
                                 </TypographyMuted>
                               )}
-                              {roleLabel ? (
+                              {label ? (
                                 <Badge variant={isOwner ? "default" : "secondary"}>
-                                  {roleLabel}
+                                  {label}
                                 </Badge>
                               ) : null}
                             </div>
@@ -291,9 +271,7 @@ export function ManageEditorsDialog({
                         </div>
                       );
                     })}
-                    {!members.some(
-                      (e) => e.node.role === GameRole.EDITOR,
-                    ) && (
+                    {!members.some(({ role }) => role === GameRole.EDITOR) && (
                       <p className="py-2 text-center text-sm text-muted-foreground">
                         {t("noEditors")}
                       </p>
@@ -306,50 +284,21 @@ export function ManageEditorsDialog({
                     <UserPlus className="h-4 w-4" />
                     <span className="text-sm font-medium">{t("addEditor")}</span>
                   </div>
-                  <div>
+                  <PeopleSearch
+                    text={searchQuery}
+                    search={search}
+                    renderPerson={renderFoundPerson}
+                  >
                     <Input
+                      ref={searchBoxRef}
                       placeholder={tSearch("placeholder")}
                       value={searchQuery}
-                      onChange={(e) => handleSearchChange(e.target.value)}
+                      onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    <LoadingStatus
-                      loading={isSearching}
-                      label={tCommon("pending.searching")}
-                      className="mt-2 py-2"
-                    />
-                  </div>
-                  {filteredSearchResults.length > 0 && (
-                    <ScrollArea className="max-h-[200px]">
-                      <div className="space-y-1">
-                        {filteredSearchResults.map((user) => (
-                          <div
-                            key={user.id}
-                            className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
-                          >
-                            <div>
-                              <span className="text-sm">
-                                {getFullName(user)}
-                              </span>
-                              <span className="ml-2 text-xs text-muted-foreground">
-                                @{user.username}
-                              </span>
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleAdd(user)}
-                              disabled={isPending}
-                            >
-                              {t("addEditor")}
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    </ScrollArea>
-                  )}
+                  </PeopleSearch>
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>

@@ -1,8 +1,9 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   DeleteGameDocument,
   EndGameDocument,
+  StartGameDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
 import {
@@ -15,7 +16,10 @@ import type {
   SportType,
 } from "@/graphql/enums.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { GameInvitationsDocument } from "@/app/api/read/game-invitations/game-invitations.generated";
+import { GameMembersDocument } from "@/app/api/read/game-members/game-members.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameInput, UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import type { UserRef } from "@/lib/types/game";
@@ -99,10 +103,37 @@ const HEADER_READS = [
   },
 ];
 
+const DIALOG_READS = [
+  {
+    list: "editors",
+    title: "Manage Editors",
+    answerAfter: (released: () => Promise<void>) =>
+      answer(GameMembersDocument, async () => {
+        await released();
+        return { data: { game: { members: buildConnection([]) } } };
+      }),
+  },
+  {
+    list: "invitations",
+    title: "Invite Users",
+    answerAfter: (released: () => Promise<void>) =>
+      answer(GameInvitationsDocument, async () => {
+        await released();
+        return {
+          data: { game: { pending: buildConnection([]), accepted: buildConnection([]) } },
+        };
+      }),
+  },
+];
+
 async function openGameMenu(page: Page) {
   const menuButton = page.getByRole("button", { name: /more options/i });
   await waitUntilLive(menuButton);
   await menuButton.click();
+}
+
+async function expectNoSidewaysScroll(box: Locator) {
+  expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
 
 test.describe("Game Detail Page", () => {
@@ -499,9 +530,214 @@ test.describe("Game Detail Page", () => {
     ).toBeVisible();
   });
 
-  test.describe("edit dialog while saving", () => {
-    test.use({ viewport: { width: 1280, height: 1400 } });
+  test("authenticated: saves from an edit dialog taller than the window", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, { viewerGameRole: "OWNER" });
+    next.onFetch(
+      answer(UpdateGameDocument, () => ({
+        data: { updateGame: { __typename: "UpdateGameResponse" as const } },
+      })),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    await openGameMenu(authenticatedPage);
+    await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
+    await dialog.getByRole("radio", { name: "Private" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  });
 
+  for (const { list, title, answerAfter } of DIALOG_READS) {
+    test(`authenticated: starting the game does not wait for the list of ${list}`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const asked = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+      answerGamePage(next, { gameStatus: "SCHEDULED", revision: 1 });
+      next.onFetch(
+        answerAfter(async () => {
+          asked.resolve();
+          await release.promise;
+          answered.resolve();
+        }),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: title }).click();
+      await asked.promise;
+      await authenticatedPage.keyboard.press("Escape");
+      await expect(authenticatedPage.getByRole("dialog", { name: title })).toHaveCount(0);
+
+      answerGamePage(next, { gameStatus: "IN_PROGRESS", revision: 2 });
+      next.onFetch(
+        answer(StartGameDocument, () => ({
+          data: { startGame: { __typename: "StartGameResponse" as const } },
+        })),
+      );
+      await authenticatedPage.getByRole("button", { name: "Start Game" }).click();
+
+      await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toBeVisible();
+      release.resolve();
+      await answered.promise;
+    });
+  }
+
+  test("authenticated: a long list of editors leaves the search below it free", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, { viewerGameRole: "OWNER" });
+    next.onFetch(
+      answer(GameMembersDocument, () => ({
+        data: {
+          game: {
+            members: buildConnection(
+              Array.from({ length: 10 }, (_, index) => ({
+                id: `member-${index}`,
+                user: {
+                  ...mockUserRef(`user-${index}`, `Editor ${index}`),
+                  firstName: "Editor",
+                  lastName: String(index),
+                },
+                role: "EDITOR" as const,
+              })),
+            ),
+          },
+        },
+      })),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    await openGameMenu(authenticatedPage);
+    await authenticatedPage.getByRole("menuitem", { name: "Manage Editors" }).click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Manage Editors" });
+    await expect(dialog.getByText("Editor 0", { exact: true })).toBeVisible();
+    const search = dialog.getByRole("textbox");
+    await search.click();
+    await expect(search).toBeFocused();
+  });
+
+  test.describe("a name of one long word on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+    const oneLongWord = "W".repeat(50);
+
+    test("authenticated: leaves the button of a confirm question in reach", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next, { participants: buildConnection([mockTeam({ name: oneLongWord })]) });
+      await authenticatedPage.goto("/en/game/game-1");
+      const teamOptions = authenticatedPage.getByRole("button", { name: "Team options" });
+      await waitUntilLive(teamOptions);
+      await teamOptions.click();
+      await authenticatedPage.getByRole("menuitem", { name: "Remove Team" }).click();
+
+      const question = authenticatedPage.getByRole("alertdialog", { name: "Remove Team" });
+      await expect(question.getByRole("button", { name: "Remove Team" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(question);
+    });
+
+    test("authenticated: leaves the buttons of an editor in reach", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next);
+      next.onFetch(
+        answer(GameMembersDocument, () => ({
+          data: {
+            game: {
+              members: buildConnection([
+                {
+                  id: "member-1",
+                  user: {
+                    ...mockUserRef("user-1", oneLongWord),
+                    firstName: null,
+                    lastName: null,
+                  },
+                  role: "EDITOR" as const,
+                },
+              ]),
+            },
+          },
+        })),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: "Manage Editors" }).click();
+
+      const dialog = authenticatedPage.getByRole("dialog", { name: "Manage Editors" });
+      await expect(dialog.getByRole("button", { name: "Remove Editor" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(dialog.locator("[data-slot=scroll-area-viewport]"));
+    });
+
+    test("authenticated: leaves the buttons of a person to invite and of a sent invitation in reach", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next);
+      next.onFetch(
+        answer(GameInvitationsDocument, () => ({
+          data: {
+            game: {
+              pending: buildConnection([
+                {
+                  id: "invitation-1",
+                  status: "PENDING" as const,
+                  invitee: {
+                    __typename: "User" as const,
+                    id: "user-2",
+                    displayName: oneLongWord,
+                    username: oneLongWord,
+                  },
+                },
+              ]),
+              accepted: buildConnection([]),
+            },
+          },
+        })),
+      );
+      next.onFetch(
+        answer(SearchUsersDocument, () => ({
+          data: {
+            searchUsers: buildConnection([
+              {
+                ...mockUserRef("user-1", oneLongWord),
+                firstName: null,
+                lastName: null,
+                viewerFollowsUser: false,
+                userFollowsViewer: false,
+                viewerSentFollowRequest: null,
+              },
+            ]),
+          },
+        })),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: "Invite Users" }).click();
+
+      const dialog = authenticatedPage.getByRole("dialog", { name: "Invite Users" });
+      await expect(dialog.getByRole("button", { name: "Cancel Invitation" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(dialog.locator("[data-slot=scroll-area-viewport]"));
+      await dialog.getByRole("textbox").fill("w");
+      await dialog.getByRole("button", { name: oneLongWord }).click();
+      await expect(dialog.getByRole("button", { name: `Remove ${oneLongWord}` })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(dialog);
+    });
+  });
+
+  test.describe("edit dialog while saving", () => {
     test("authenticated: dims each stat entry card as a whole", async ({
       authenticatedPage,
       next,
