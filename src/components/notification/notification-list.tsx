@@ -98,7 +98,7 @@ export function NotificationList({
           onLoadMore={onLoadMore}
           isLoading={isLoading || isLoadingMore}
           failure={failed === "more" ? "failed" : null}
-          className="flex justify-center px-4 py-3"
+          className="px-4 py-3"
           variant="ghost"
           size="sm"
         />

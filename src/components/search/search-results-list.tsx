@@ -54,7 +54,7 @@ export function SearchResultsList({
           onLoadMore={loadNextPage}
           isLoading={isPending}
           failure={failure}
-          className="mt-6 flex justify-center"
+          className="mt-6"
         />
       )}
     </>

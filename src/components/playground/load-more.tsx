@@ -4,6 +4,7 @@ import { LoadMoreError } from "@/components/playground/load-more-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { focusHeading } from "@/lib/focus-heading";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useEffectEvent, useLayoutEffect, useRef, type ComponentProps } from "react";
 
@@ -26,21 +27,20 @@ export function LoadMore({
 }: LoadMoreProps) {
   const t = useTranslations("common");
   const ref = useRef<HTMLDivElement>(null);
-  const leftButton = useRef<HTMLButtonElement>(null);
+  const hadFocus = useRef(false);
   const focusShownHeading = useEffectEvent(() => focusHeading(headingId));
 
   useLayoutEffect(() => {
     const element = ref.current;
-    leftButton.current?.focus();
+    if (hadFocus.current) element?.querySelector("button")?.focus();
     return () => {
-      const button = element?.querySelector("button") ?? null;
-      leftButton.current = document.activeElement === button ? button : null;
-      if (leftButton.current) focusShownHeading();
+      hadFocus.current = element?.contains(document.activeElement) ?? false;
+      if (hadFocus.current) focusShownHeading();
     };
   }, []);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} className={cn("flex justify-center", className)}>
       {failure === null ? (
         <Button
           variant={variant}

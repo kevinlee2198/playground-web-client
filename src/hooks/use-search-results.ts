@@ -37,13 +37,13 @@ export function useSearchResults(inputValue: string, limit: number): UseSearchRe
     void readSearchUsers({ input: { query: debouncedValue }, first: limit }, signal).then(
       (result) => {
         if (signal.aborted) return;
-        setAnswer({
-          query: debouncedValue,
-          attempt,
-          edges: result.kind === "loaded" ? result.data.edges : [],
-          failure:
-            result.kind === "loaded" ? null : result.kind === "signIn" ? "signIn" : "failed",
-        });
+        const answered = { query: debouncedValue, attempt };
+        if (result.kind === "loaded") {
+          setAnswer({ ...answered, edges: result.data.edges, failure: null });
+        } else {
+          const failure = result.kind === "signIn" ? "signIn" : "failed";
+          setAnswer({ ...answered, edges: [], failure });
+        }
       },
     );
 

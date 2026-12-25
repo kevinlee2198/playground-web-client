@@ -302,7 +302,7 @@ export function GameMediaGallery({
           onLoadMore={handleLoadMore}
           isLoading={isLoading}
           failure={failure}
-          className="mt-4 flex justify-center"
+          className="mt-4"
         />
       )}
 
