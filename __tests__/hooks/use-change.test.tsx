@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { notFound } from "next/navigation";
 import { Component, StrictMode, use, useState, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../helpers/render-with-messages";
 
 const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }));
@@ -149,7 +149,9 @@ describe("useChange", () => {
   });
 
   it("is no longer saving while the data is read again", async () => {
-    readAgain.mockReturnValueOnce(new Promise(() => {}));
+    const reading = Promise.withResolvers<void>();
+    onTestFinished(() => act(async () => reading.resolve()));
+    readAgain.mockReturnValueOnce(reading.promise);
     addLink.mockResolvedValue(refusedWith("RefusedError"));
 
     await press(<AddLink />);
