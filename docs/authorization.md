@@ -126,6 +126,8 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Remove editor           | Game owner only                          | `removeGameEditor`       |
 | Transfer ownership      | Game owner only                          | `transferGameOwnership`  |
 
+An admin of the game's league or group may update, start and end it too.
+
 ### Frontend Fields for Game Management
 
 | Field                      | Type                   | Description                                                                                                                                              |
