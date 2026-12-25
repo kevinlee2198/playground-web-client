@@ -30,6 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
@@ -178,6 +179,7 @@ export function ManageEditorsDialog({
       worked: () => {
         setTransferTarget(null);
         onOpenChange(false);
+        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
       },
       readAgain: readMembersAgain,
     });

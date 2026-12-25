@@ -29,6 +29,7 @@ vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { ManageEditorsDialog } from "@/components/game/manage-editors-dialog";
+import { toast } from "@/components/ui/toast";
 
 function user(id: string, displayName: string): UserSearchResultFragment {
   return {
@@ -296,6 +297,10 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(mockLoadMembers).toHaveBeenCalledOnce();
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "Ownership transferred successfully",
+      type: "success",
+    });
   });
 
   it("does not show a search that answered after the dialog closed", async () => {
