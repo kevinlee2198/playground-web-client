@@ -112,21 +112,22 @@ function FollowList({
   const tErrors = useTranslations("profile.errors");
   const [edges, setEdges] = useState<FollowEdge[]>([]);
   const [pageInfo, setPageInfo] = useState<ForwardPageInfo | null>(null);
-  const [isReading, setIsReading] = useState(true);
+  const [request, setRequest] = useState<{ after: string | null } | null>({ after: null });
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
-  const [wanted, setWanted] = useState<{ after: string | null }>({ after: null });
   const [isPending, startTransition] = useTransition();
   const contentRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const endOfListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!request) return;
+
     const reading = new AbortController();
     const read = type === "followers" ? readFollowers : readFollowing;
-    void read({ userId, after: wanted.after }, reading.signal).then((result) => {
+    void read({ userId, after: request.after }, reading.signal).then((result) => {
       if (reading.signal.aborted) return;
-      setIsReading(false);
+      setRequest(null);
       if (result.kind === "loaded") {
         setEdges((shown) => [...shown, ...result.data.edges]);
         setPageInfo(result.data.pageInfo);
@@ -142,20 +143,19 @@ function FollowList({
       }
     });
     return () => reading.abort();
-  }, [userId, type, wanted, titleId]);
+  }, [userId, type, request, titleId]);
 
+  const isReading = request !== null;
   const nextCursor = pageInfo?.hasNextPage ? pageInfo.endCursor : null;
 
   function readNext() {
-    if (isReading) return;
-    setIsReading(true);
-    setWanted({ after: nextCursor });
+    if (!isReading) setRequest({ after: nextCursor });
   }
 
   const onEndInView = useEffectEvent(readNext);
 
   useEffect(() => {
-    if (!nextCursor || isReading || failure || !endOfListRef.current) return;
+    if (!nextCursor || failure || !endOfListRef.current) return;
 
     const observer = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting) onEndInView();
@@ -163,7 +163,7 @@ function FollowList({
     observer.observe(endOfListRef.current);
 
     return () => observer.disconnect();
-  }, [nextCursor, isReading, failure]);
+  }, [nextCursor, failure]);
 
   function handleRemoveFollower(targetUserId: string, index: number) {
     startTransition(async () => {
