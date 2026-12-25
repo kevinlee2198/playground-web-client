@@ -311,6 +311,32 @@ describe("ManageEditorsDialog", () => {
   });
 
   it.each([
+    ["adding", mockAddEditor, pressAdd, () => added("gm-3", sam), "Sam Searched"],
+    ["removing", mockRemoveEditor, () => confirm("Remove Editor"), () => worked, "No editors yet"],
+  ])("a list asked for before a change that worked does not undo it: %s", async (_case, action, press, outcome, shown) => {
+    mockSearchUsers.mockResolvedValue(foundPeople(sam));
+    action.mockResolvedValueOnce(refused).mockResolvedValueOnce(outcome());
+    await openDialog();
+    const older = Promise.withResolvers<unknown>();
+    const newer = Promise.withResolvers<unknown>();
+    mockReadMembers.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    await press();
+    await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+
+    await press();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByPlaceholderText("Search users…")).toHaveValue(""));
+    await act(async () =>
+      older.resolve(loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"))),
+    );
+
+    expect(screen.getByText(shown)).toBeInTheDocument();
+    expect(mockReadMembers).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
     ["transfer", "Transfer Ownership", mockTransfer],
     ["removal", "Remove Editor", mockRemoveEditor],
   ])("a refused %s closes its dialog, one being sent or failed keeps it open", async (_case, name, action) => {

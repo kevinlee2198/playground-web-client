@@ -116,6 +116,7 @@ export function ManageEditorsDialog({
           ...new Map([...(prev ?? []), gameMember].map((member) => [member.id, member])).values(),
         ]);
         setSearchQuery("");
+        if (isReadingAgain) readAgain();
       },
       readAgain: readAgainAfterRefusal,
     });
@@ -128,6 +129,7 @@ export function ManageEditorsDialog({
       worked: () => {
         setMembers((prev) => prev?.filter(({ id }) => id !== removeTarget.id) ?? null);
         setRemoveTarget(null);
+        if (isReadingAgain) readAgain();
       },
       readAgain: readAgainAfterRefusal,
     });
