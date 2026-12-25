@@ -42,7 +42,7 @@ function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
     <GameScoreBlock
       game={basketballGameDetail({ viewerCan: gameViewerCan({ update: true }), ...overrides })}
-      statusPill={null}
+      statusPill={<span id="game-status" tabIndex={-1} />}
     />
   );
 }
@@ -195,6 +195,21 @@ describe("saving a score", () => {
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: notSaved, type: "error" });
+    expect(document.getElementById("game-status")).toHaveFocus();
+  });
+
+  it("keeps the scores when the game ends during a save that fails", async () => {
+    const answer = holdAnswer();
+    const { rerender } = editScore({ gameStatus: GameStatus.IN_PROGRESS });
+    fireEvent.change(screen.getByLabelText("Team Alpha"), { target: { value: "51" } });
+    save();
+    await screen.findByRole("button", { name: "Saving…" });
+
+    rerender(block({ gameStatus: GameStatus.COMPLETE }));
+    await answer(failed);
+
+    expect(await screen.findByRole("button", { name: "Save Score" })).toBeEnabled();
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
   });
 
   it.each<[string, Outcome, string[]]>([

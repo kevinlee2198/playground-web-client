@@ -66,7 +66,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         (form?.querySelector("input") ?? form?.querySelector("button"))?.focus();
       });
     } else if (wasEditingRef.current) {
-      editButtonRef.current?.focus();
+      (editButtonRef.current ?? document.getElementById("game-status"))?.focus();
     }
     wasEditingRef.current = isEditing;
   }, [isEditing]);
@@ -257,18 +257,10 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     </Badge>
   );
 
-  if (isLive) {
-    return (
-      <div aria-live="polite" aria-atomic={true}>
-        {renderScoreArea()}
-      </div>
-    );
-  }
-
   return (
-    <>
+    <div aria-live={isLive ? "polite" : undefined} aria-atomic={isLive || undefined}>
       {renderScoreArea()}
       {confirmedBadge}
-    </>
+    </div>
   );
 }
