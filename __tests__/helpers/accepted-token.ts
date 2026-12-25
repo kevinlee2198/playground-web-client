@@ -1,8 +1,7 @@
-import { vi } from "vitest";
 import type { TokenResult } from "@/lib/graphql/access-token";
 
-export const readToken = vi.fn(
-  async (): Promise<TokenResult> => ({
+export async function readToken(): Promise<TokenResult> {
+  return {
     kind: "token",
     token: "token",
     expiresAt: null,
@@ -10,5 +9,5 @@ export const readToken = vi.fn(
     session: "session",
     name: "Test User",
     keep: async () => {},
-  }),
-);
+  };
+}
