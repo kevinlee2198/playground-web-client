@@ -192,7 +192,7 @@ test("a page that was loading during Sign Out is loaded anew", async ({
   const otherTab = await context.newPage();
   await showEnoughTextForWebKitToRunScriptsWhileLoading(otherTab);
   await otherTab.goto("/en/settings/privacy", { waitUntil: "commit" });
-  await expect(otherTab.getByRole("status", { name: "Loading settings" })).toBeVisible();
+  await expect(otherTab.getByRole("status", { name: "Loading…" })).toBeVisible();
 
   const logout = logoutRequest(page);
   await pressSignOut(page);

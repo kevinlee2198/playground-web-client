@@ -89,7 +89,7 @@ function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
           size="sm"
           onClick={handleApprove}
           disabled={isPending}
-          aria-label={`${t("approve")} ${item.requester.displayName}`}
+          aria-label={t("approvePerson", { name: item.requester.displayName })}
         >
           {isPending ? (
             <Spinner data-icon="inline-start" />
@@ -103,7 +103,7 @@ function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
           variant="outline"
           onClick={handleDecline}
           disabled={isPending}
-          aria-label={`${tCommon("actions.decline")} ${item.requester.displayName}`}
+          aria-label={tCommon("actions.declinePerson", { name: item.requester.displayName })}
         >
           <X data-icon="inline-start" aria-hidden="true" />
           {tCommon("actions.decline")}

@@ -37,7 +37,10 @@ export default function Footer() {
 
       <div className="bg-secondary">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-1.5 px-6 py-3 sm:flex-row sm:justify-between sm:gap-4">
-          <nav aria-label="Footer" className="flex flex-wrap justify-center gap-x-1 gap-y-0.5 sm:order-1">
+          <nav
+            aria-label={t("label")}
+            className="flex flex-wrap justify-center gap-x-1 gap-y-0.5 sm:order-1"
+          >
             {FOOTER_LINKS.map((link, i) => (
               <span key={link.href} className="flex items-center gap-1">
                 {i > 0 && (

@@ -62,7 +62,7 @@ test.describe("Settings Pages", () => {
       await held.promise;
       return undefined;
     });
-    const skeleton = authenticatedPage.getByRole("status", { name: "Loading settings" });
+    const skeleton = authenticatedPage.getByRole("status", { name: "Loading…" });
 
     await authenticatedPage.goto("/en/settings/privacy", { waitUntil: "commit" });
     await expect(skeleton).toBeVisible();

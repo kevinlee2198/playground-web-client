@@ -102,7 +102,7 @@ export function GameCard({
   } else if (isUpcoming) {
     statusIndicator = (
       <span
-        aria-label={`${statusAriaLabel}, ${shortDate}`}
+        aria-label={t("game.notYetStarted", { date: shortDate })}
         className="text-xs font-semibold text-muted-foreground tabular-nums"
       >
         <time dateTime={dateTimeAttr}>{shortDate}</time>

@@ -30,6 +30,7 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => {
     const map: Record<string, string> = {
+      "nav.label": "Main navigation",
       "nav.feed": "Feed",
       "nav.games": "Games",
       "nav.messages": "Messages",
