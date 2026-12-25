@@ -10,8 +10,10 @@
       "removePerson": "Remove {name}",
       "accept": "Accept",
       "decline": "Decline",
+      "declinePerson": "Decline {name}",
       "retry": "Try again",
       "loadMore": "Load More",
+      "close": "Close",
       "moreOptions": "More options",
       "transferOwnership": "Transfer Ownership"
     },
@@ -57,12 +59,14 @@
     }
   },
   "nav": {
+    "label": "Main navigation",
     "feed": "Feed",
     "games": "Games",
     "messages": "Messages",
     "profile": "Profile",
     "newGame": "New Game",
     "footer": {
+      "label": "Footer",
       "about": "About",
       "contact": "Contact",
       "gettingStarted": "Getting Started",
@@ -137,6 +141,7 @@
       "CANCELLED": "Cancelled",
       "FORFEITED": "Forfeited"
     },
+    "notYetStarted": "Game not yet started, {date}",
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
@@ -951,6 +956,7 @@
       "description": "People who have requested to follow you",
       "empty": "No pending follow requests",
       "approve": "Approve",
+      "approvePerson": "Approve {name}",
       "approved": "Approved",
       "declined": "Declined",
       "notAvailable": "Request no longer available",

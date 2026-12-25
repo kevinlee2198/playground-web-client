@@ -1,6 +1,6 @@
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { pageFor } from "@/components/playground/page-for";
-import { SearchError } from "@/components/search/search-error";
+import { PageLoadError } from "@/components/playground/page-load-error";
 import { SearchForm } from "@/components/search/search-form";
 import { SearchResultsList } from "@/components/search/search-results-list";
 import type { Viewer } from "@/lib/graphql/access-token";
@@ -39,7 +39,9 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">{t("title")}</h1>
+      <h1 id="search-heading" className="mb-6 text-3xl font-bold tracking-tight">
+        {t("title")}
+      </h1>
       <SearchForm query={q}>
         {result?.kind === "loaded" && (
           <SearchResultsList
@@ -49,7 +51,7 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
             isAuthenticated={viewer !== null}
           />
         )}
-        {result && result.kind !== "loaded" && <SearchError />}
+        {result && result.kind !== "loaded" && <PageLoadError headingId="search-heading" />}
       </SearchForm>
     </main>
   );

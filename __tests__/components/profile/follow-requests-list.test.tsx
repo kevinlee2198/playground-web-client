@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FollowRequestsQuery } from "@/app/api/read/follow-requests/follow-requests.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type FollowRequests = FollowRequestsQuery["followRequests"];
 type Answer = ReadResult<FollowRequests>;
@@ -17,24 +18,6 @@ const {
   mockApproveFollowRequest: vi.fn(),
   mockDeclineFollowRequest: vi.fn(),
   mockToast: { add: vi.fn() },
-}));
-
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => {
-    const map: Record<string, string> = {
-      empty: "No pending follow requests",
-      approve: "Approve",
-      "actions.decline": "Decline",
-      approved: "Approved",
-      declined: "Declined",
-      approveError: "Failed to approve request",
-      declineError: "Failed to decline request",
-      "errors.loadError": "Something went wrong",
-      "actions.retry": "Try again",
-      "pending.loading": "Loading…",
-    };
-    return map[key] ?? key;
-  },
 }));
 
 vi.mock("@/app/api/read/follow-requests/read-follow-requests", () => ({ readFollowRequests }));
@@ -104,14 +87,14 @@ describe("FollowRequestsList", () => {
   });
 
   it("says so when there are no requests", () => {
-    render(listOf(requestsOf([])));
+    renderWithMessages(listOf(requestsOf([])));
 
     expect(screen.getByText("No pending follow requests")).toBeInTheDocument();
     expect(readFollowRequests).not.toHaveBeenCalled();
   });
 
   it("renders follow request items with avatar, display name, and username", () => {
-    render(listOf(requestsOf([0, 1])));
+    renderWithMessages(listOf(requestsOf([0, 1])));
 
     expect(screen.getByText("@user0")).toBeInTheDocument();
     expect(screen.getByText("User 1")).toBeInTheDocument();
@@ -125,7 +108,7 @@ describe("FollowRequestsList", () => {
   });
 
   it("links avatar and display name to user profile", () => {
-    render(listOf(requestsOf([0])));
+    renderWithMessages(listOf(requestsOf([0])));
 
     const user0Links = screen
       .getAllByRole("link")
@@ -136,7 +119,7 @@ describe("FollowRequestsList", () => {
 
   it("shows error toast on approve failure and keeps item in list", async () => {
     mockApproveFollowRequest.mockResolvedValue({ success: false });
-    render(listOf(requestsOf([0])));
+    renderWithMessages(listOf(requestsOf([0])));
 
     fireEvent.click(screen.getByRole("button", { name: /Approve User 0/i }));
 
@@ -148,7 +131,7 @@ describe("FollowRequestsList", () => {
 
   it("shows error toast on decline failure and keeps item in list", async () => {
     mockDeclineFollowRequest.mockResolvedValue({ success: false });
-    render(listOf(requestsOf([0])));
+    renderWithMessages(listOf(requestsOf([0])));
 
     fireEvent.click(screen.getByRole("button", { name: /Decline User 0/i }));
 
@@ -164,7 +147,7 @@ describe("FollowRequestsList", () => {
   ])("says it worked and shows the new first page after %s", async (_what, button, decide, title) => {
     const decision = Promise.withResolvers<{ success: boolean }>();
     decide.mockReturnValue(decision.promise);
-    const { rerender } = render(listOf(requestsOf([0, 1])));
+    const { rerender } = renderWithMessages(listOf(requestsOf([0, 1])));
 
     await act(async () => fireEvent.click(screen.getByRole("button", { name: button })));
     expect(screen.getByRole("button", { name: "Approve User 0" })).toBeDisabled();
@@ -183,7 +166,7 @@ describe("FollowRequestsList", () => {
     const { intersect } = stubIntersectionObserver();
     const answer = Promise.withResolvers<Answer>();
     readFollowRequests.mockReturnValueOnce(answer.promise);
-    render(listOf(requestsOf([0, 1], nextPage)));
+    renderWithMessages(listOf(requestsOf([0, 1], nextPage)));
     const status = screen.getByRole("status");
     expect(status).toBeEmptyDOMElement();
     expect(status.closest("[aria-live]")).toBeNull();
@@ -206,7 +189,7 @@ describe("FollowRequestsList", () => {
     readFollowRequests
       .mockResolvedValueOnce({ kind: "failed" })
       .mockResolvedValueOnce({ kind: "loaded", data: requestsOf([2]) });
-    render(listOf(requestsOf([0, 1], nextPage)));
+    renderWithMessages(listOf(requestsOf([0, 1], nextPage)));
 
     await intersect();
 

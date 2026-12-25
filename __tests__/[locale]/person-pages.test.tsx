@@ -124,7 +124,7 @@ describe("a person whose token cannot be fetched just now", () => {
           params: Promise.resolve({ locale: "en" }),
           searchParams: Promise.resolve({ q: "bob" }),
         }),
-      "Something went wrong. Try again.",
+      "Something went wrong",
     ],
   ])("gets the message of the %s page", async (_name, page, message) => {
     await open(page);

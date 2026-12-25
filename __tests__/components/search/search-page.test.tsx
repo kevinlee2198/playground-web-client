@@ -28,7 +28,6 @@ vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) 
 
 import SearchPage from "@/app/[locale]/search/page";
 
-const FAILURE = "Something went wrong. Try again.";
 const FAILED: SearchAnswer = { kind: "failed" };
 
 async function pageAt(query: string | undefined, result?: SearchAnswer) {
@@ -91,18 +90,20 @@ it("says so when a search finds nobody", async () => {
 it("shows the failure and the searched text when the search fails", async () => {
   renderWithMessages(await pageAt("ali", FAILED));
 
-  expect(screen.getByRole("alert")).toHaveTextContent(FAILURE);
+  expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
   expect(searchBox()).toHaveValue("ali");
   expect(screen.queryByText("No users found")).not.toBeInTheDocument();
 });
 
-it("shows the results when the same search, made again elsewhere, works after a failure", async () => {
+it("shows the results and goes on from the title when the same search works after a failure", async () => {
   const { rerender } = renderWithMessages(await pageAt("ali", FAILED));
+  screen.getByRole("button", { name: "Try again" }).focus();
 
   rerender(await pageAt("ali", found("alice", "Alice")));
 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByText("Alice")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
 it("goes to the address of the trimmed text and leaves the search to the page", async () => {

@@ -97,7 +97,7 @@ it("stays until the person dismisses it", async () => {
   await pass(TEN_MINUTES);
   expect(messages()).toHaveLength(1);
 
-  fireEvent.click(screen.getByLabelText("Close toast"));
+  fireEvent.click(screen.getByLabelText("Close"));
   await pass(1000);
 
   expect(messages()).toHaveLength(0);

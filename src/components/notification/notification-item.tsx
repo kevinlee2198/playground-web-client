@@ -22,8 +22,7 @@ interface NotificationContent {
   title: string | null;
   body: React.ReactNode;
   href: string | null;
-  requesterName?: string;
-  followRequestId?: string | null;
+  followRequest?: { id: string; requesterName: string } | null;
 }
 
 function renderLink(chunks: React.ReactNode): React.ReactNode {
@@ -97,8 +96,10 @@ function getKnownNotificationContent(
           link: renderLink,
         }),
         href: `/user/${notification.requester.username}`,
-        requesterName: notification.requester.displayName,
-        followRequestId: notification.followRequest?.id ?? null,
+        followRequest: notification.followRequest && {
+          id: notification.followRequest.id,
+          requesterName: notification.requester.displayName,
+        },
       };
     case "FollowRequestApprovedNotification":
       if (!notification.approver) return null;
@@ -187,7 +188,7 @@ export function NotificationItem({
       );
     }
 
-    if (content.followRequestId == null) {
+    if (content.followRequest == null) {
       return (
         <TypographySmall className="mt-2 text-muted-foreground">
           {tFollow("notAvailable")}
@@ -195,7 +196,7 @@ export function NotificationItem({
       );
     }
 
-    const requestId = content.followRequestId;
+    const { id: requestId, requesterName } = content.followRequest;
 
     function stopAndHandle(e: React.MouseEvent, action: FollowRequestAction) {
       e.preventDefault();
@@ -208,7 +209,7 @@ export function NotificationItem({
         <Button
           size="sm"
           disabled={isActionPending}
-          aria-label={`${tFollow("approve")} ${content.requesterName}`}
+          aria-label={tFollow("approvePerson", { name: requesterName })}
           onClick={(e) => stopAndHandle(e, "approved")}
         >
           {tFollow("approve")}
@@ -217,7 +218,7 @@ export function NotificationItem({
           size="sm"
           variant="outline"
           disabled={isActionPending}
-          aria-label={`${tCommon("actions.decline")} ${content.requesterName}`}
+          aria-label={tCommon("actions.declinePerson", { name: requesterName })}
           onClick={(e) => stopAndHandle(e, "declined")}
         >
           {tCommon("actions.decline")}

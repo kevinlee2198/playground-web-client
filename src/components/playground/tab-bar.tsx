@@ -57,7 +57,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
   return (
     <nav
       data-slot="tab-bar"
-      aria-label="Main navigation"
+      aria-label={t("nav.label")}
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-sm",
         "pb-[env(safe-area-inset-bottom)]",

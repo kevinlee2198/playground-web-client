@@ -12,10 +12,11 @@ const navItems = [
 
 export function SettingsSidebarNav() {
   const t = useTranslations("settings");
+  const tProfile = useTranslations("profile");
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Settings" className="flex flex-col gap-1">
+    <nav aria-label={tProfile("settings")} className="flex flex-col gap-1">
       {navItems.map(({ key, icon: Icon, href }) => {
         const isActive = pathname.includes(href);
         return (

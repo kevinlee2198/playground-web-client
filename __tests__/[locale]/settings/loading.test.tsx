@@ -10,7 +10,7 @@ vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
 
 import SettingsLoading from "@/app/[locale]/settings/loading";
 
-const skeleton = () => screen.queryByRole("status", { name: "Loading settings" });
+const skeleton = () => screen.queryByRole("status", { name: "Loading…" });
 const signInState = () => screen.queryByRole("heading", { name: "Sign in to see this." });
 
 it("asks a visitor to sign in, without the skeleton", async () => {
