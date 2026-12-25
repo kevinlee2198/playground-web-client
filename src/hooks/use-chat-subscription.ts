@@ -6,7 +6,7 @@ import {
   chatRoomInlineFragments,
   chatUserFragment,
 } from "@/lib/graphql-fragments";
-import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
+import { getGraphQLWsClient, isConnected } from "@/lib/graphql/ws-client";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { useEffect, useRef } from "react";
@@ -87,9 +87,8 @@ export function useChatSubscription({
   useEffect(() => {
     if (!enabled) return;
 
-    let isFirstConnection = true;
-
     const client = getGraphQLWsClient(person);
+    let isFirstConnection = !isConnected(client);
 
     const unsubscribeConnected = client.on("connected", () => {
       if (!isFirstConnection) {

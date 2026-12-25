@@ -4,6 +4,7 @@ import { notificationInlineFragments } from "@/lib/graphql-fragments";
 import {
   disposeGraphQLWsClient,
   getGraphQLWsClient,
+  isConnected,
 } from "@/lib/graphql/ws-client";
 import type { Notification, NotificationEvent } from "@/lib/types/notification";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
@@ -53,9 +54,8 @@ export function useNotificationSubscription({
   useEffect(() => {
     if (!enabled) return;
 
-    let isFirstConnection = true;
-
     const client = getGraphQLWsClient(person);
+    let isFirstConnection = !isConnected(client);
 
     const unsubscribeConnected = client.on("connected", () => {
       if (isFirstConnection) {
