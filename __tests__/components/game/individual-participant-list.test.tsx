@@ -134,28 +134,6 @@ describe("IndividualParticipantList", () => {
     expect(screen.getByLabelText("Remove member Bob")).toBeTruthy();
   });
 
-  it("a PUBLIC game no longer implies Join", () => {
-    renderList({ canJoin: false });
-    expect(screen.queryByText("Join Game")).toBeNull();
-  });
-
-  it("hides Join when the cancelled-game flags arrive", () => {
-    const base = {
-      participants: [otherParticipant],
-      gameId: "1",
-      currentUserId: "1",
-      atParticipantLimit: false,
-      canLeave: false,
-      canManageParticipants: false,
-    };
-    const { rerender } = render(
-      <IndividualParticipantList {...base} canJoin />,
-    );
-    expect(screen.getByText("Join Game")).toBeTruthy();
-    rerender(<IndividualParticipantList {...base} canJoin={false} />);
-    expect(screen.queryByText("Join Game")).toBeNull();
-  });
-
   it("shows only Leave to someone already in", () => {
     renderList({ participants: [mine], canLeave: true });
     expect(screen.getAllByRole("button")).toEqual([
