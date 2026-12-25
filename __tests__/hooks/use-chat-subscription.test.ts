@@ -44,6 +44,7 @@ const {
 });
 
 vi.mock("@/lib/graphql/ws-client", () => ({
+  isConnected: vi.fn(() => false),
   getGraphQLWsClient: vi.fn(() => ({
     subscribe: mockSubscribe,
     on: mockOn,
@@ -52,7 +53,7 @@ vi.mock("@/lib/graphql/ws-client", () => ({
 }));
 
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
-import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
+import { getGraphQLWsClient, isConnected } from "@/lib/graphql/ws-client";
 import { validateDocument } from "../helpers/schema-contract";
 
 describe("useChatSubscription", () => {
@@ -162,6 +163,16 @@ describe("useChatSubscription", () => {
     );
     act(() => capturedState.connectedHandler?.());
     expect(onReconnect).not.toHaveBeenCalled();
+  });
+
+  it("calls onReconnect on the first new connection after it joined an open one", () => {
+    vi.mocked(isConnected).mockReturnValueOnce(true);
+    const onReconnect = vi.fn();
+    renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn(), onReconnect }));
+
+    act(() => capturedState.connectedHandler?.());
+
+    expect(onReconnect).toHaveBeenCalledOnce();
   });
 
   it("calls onReconnect on subsequent connections", () => {

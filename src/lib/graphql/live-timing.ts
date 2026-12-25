@@ -3,6 +3,8 @@ const RETRY_WAIT_SPREAD = 0.5;
 const CATCH_UP_SPREAD_MS = 2_000;
 
 export const CATCH_UP_LIMIT_MS = 10_000;
+export const FIRST_EVENT_LIMIT_MS = 10_000;
+export const SILENCE_LIMIT_MS = 45_000;
 export const MAX_RETRIES = 10;
 export const STABLE_AFTER_MS = 60_000;
 export const SHOW_RETRYING_AFTER_MS = 3_000;

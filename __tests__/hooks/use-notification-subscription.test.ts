@@ -47,6 +47,7 @@ const {
 });
 
 vi.mock("@/lib/graphql/ws-client", () => ({
+  isConnected: vi.fn(() => false),
   getGraphQLWsClient: vi.fn(() => ({
     subscribe: mockSubscribe,
     on: mockOn,
@@ -56,7 +57,7 @@ vi.mock("@/lib/graphql/ws-client", () => ({
 }));
 
 import { useNotificationSubscription } from "@/hooks/use-notification-subscription";
-import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
+import { getGraphQLWsClient, isConnected } from "@/lib/graphql/ws-client";
 import { validateDocument } from "../helpers/schema-contract";
 
 describe("useNotificationSubscription", () => {
@@ -260,6 +261,16 @@ describe("useNotificationSubscription", () => {
     );
     act(() => capturedState.connectedHandler?.());
     expect(onResync).not.toHaveBeenCalled();
+  });
+
+  it("calls onResync on the first new connection after it joined an open one", () => {
+    vi.mocked(isConnected).mockReturnValueOnce(true);
+    const onResync = vi.fn();
+    renderHook(() => useNotificationSubscription({ enabled: true, person: "a", onNotification: vi.fn(), onResync }));
+
+    act(() => capturedState.connectedHandler?.());
+
+    expect(onResync).toHaveBeenCalledOnce();
   });
 
   it("calls onResync on subsequent connections", () => {
