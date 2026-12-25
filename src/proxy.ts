@@ -5,7 +5,7 @@ import {
   toCookieOptions,
 } from "better-auth/cookies";
 import createMiddleware from "next-intl/middleware";
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { routing } from "./i18n/routing";
 import {
@@ -98,6 +98,12 @@ async function renewAuthCookies(request: NextRequest): Promise<SetCookies> {
 }
 
 export default async function proxy(request: NextRequest) {
+  // An action sent from a page that does not have it: Next posts it to the path of a route that
+  // does, with the brackets unfilled, and drops it when the answer is a redirect.
+  if (request.method === "POST" && /^\/\[locale\](\/|$)/.test(request.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
+
   const renewed =
     request.method === "GET" && getSessionCookie(request) ? await renewAuthCookies(request) : [];
 

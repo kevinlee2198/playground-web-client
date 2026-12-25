@@ -383,6 +383,59 @@ test.describe("Photo upload", () => {
     await lastAnswer;
   });
 
+  test("a photo that has arrived after the page was left is still added to the game", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const arrive = Promise.withResolvers<void>();
+    const confirmed: string[] = [];
+    answerGameWithMedia(next, mockImageMedia());
+    acceptUpload(next);
+    next.onFetch(
+      answer(ConfirmGameMediaUploadDocument, ({ input }) => {
+        confirmed.push(input.resourceId);
+        return {
+          data: {
+            confirmGameMediaUpload: { __typename: "ConfirmGameMediaUploadResponse" as const },
+          },
+        };
+      }),
+    );
+    await authenticatedPage.route("**/test-s3-put/*", async (route) => {
+      await arrive.promise;
+      await route.fulfill({ status: 200 });
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    await waitUntilLive(
+      authenticatedPage.getByRole("button", { name: "Upload media" }).first(),
+    );
+
+    try {
+      const isBeingSent = authenticatedPage.waitForRequest("**/test-s3-put/late.png");
+      await choosePhotos(authenticatedPage, "late.png");
+      await isBeingSent;
+      await authenticatedPage
+        .getByRole("navigation", { name: "Footer" })
+        .getByRole("link", { name: "About" })
+        .press("Enter");
+      const about = authenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" });
+      await expect(about).toBeVisible();
+
+      const lastAnswer = authenticatedPage.waitForResponse(
+        (response) => "next-action" in response.request().headers(),
+      );
+      arrive.resolve();
+      const response = await lastAnswer;
+      expect(confirmed).toEqual(["resource-late.png"]);
+
+      await response.finished();
+      await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveCount(0);
+      await expect(about).toBeVisible();
+    } finally {
+      arrive.resolve();
+    }
+  });
+
   test.describe("with reduced motion", () => {
     test.use({ reducedMotion: "reduce" });
 

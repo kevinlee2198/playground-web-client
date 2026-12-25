@@ -147,6 +147,54 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     await expect(authenticatedPage.getByRole("heading", { name: "Blocked users" })).toBeFocused();
   });
 
+  test("a second person is unblocked although the page was left before that was sent", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const finishFirst = Promise.withResolvers<void>();
+    const unblocked: string[] = [];
+    answerPrivacyPage(next, [
+      mockBlockedUser({ id: "blocked-1", displayName: "First Person" }),
+      mockBlockedUser({ id: "blocked-2", displayName: "Second Person" }),
+    ]);
+    next.onFetch(
+      answerGraphQL(async ({ field, query }) => {
+        if (field !== "unblockUser") return undefined;
+        const userId = query.includes("blocked-1") ? "blocked-1" : "blocked-2";
+        unblocked.push(userId);
+        if (userId === "blocked-1") await finishFirst.promise;
+        return { data: { unblockUser: { __typename: "UnblockUserResponse", userId } } };
+      }),
+    );
+    const sentFrom: string[] = [];
+    authenticatedPage.on("request", (request) => {
+      if ("next-action" in request.headers()) sentFrom.push(new URL(request.url()).pathname);
+    });
+    await authenticatedPage.goto("/en/settings/privacy");
+    const unblock = authenticatedPage.getByRole("button", { name: "Unblock" });
+    await waitUntilLive(unblock.first());
+
+    await unblock.first().click();
+    await expect.poll(() => unblocked).toEqual(["blocked-1"]);
+    await unblock.last().click();
+    await expect(unblock.last()).toBeDisabled();
+    await authenticatedPage
+      .getByRole("navigation", { name: "Footer" })
+      .getByRole("link", { name: "About" })
+      .press("Enter");
+    await expect.poll(() => sentFrom).toEqual(["/en/settings/privacy", "/en/resource/about"]);
+    finishFirst.resolve();
+
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" }),
+    ).toBeVisible();
+    await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveText([
+      "User unblocked",
+      "User unblocked",
+    ]);
+    expect(unblocked).toEqual(["blocked-1", "blocked-2"]);
+  });
+
   test("a person who blocked more than 50 people reaches and unblocks the fifty-first", async ({
     authenticatedPage,
     next,

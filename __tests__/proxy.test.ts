@@ -296,6 +296,85 @@ describe("proxy", () => {
     ).toEqual([]);
   });
 
+  describe("a change that Next hands on by the route's own path, /[locale]/…", () => {
+    const send = (path: string, method: string, jar = createCookieJar()) =>
+      proxy(
+        new NextRequest(`${APP_URL}${path}`, {
+          method,
+          headers: jar.headers({ "Next-Action": "action-id", "X-Action-Forwarded": "1" }),
+        }),
+      );
+
+    it.each(["/[locale]", "/[locale]/game/[id]", "/[locale]/settings/privacy"])(
+      "POST %s goes on as it came",
+      async (path) => {
+        const response = await send(path, "POST", await createSignedInJar(authModule.auth));
+
+        expect(response.status).toBe(200);
+        expect([...response.headers]).toEqual([["x-middleware-next", "1"]]);
+      },
+    );
+
+    it.each([
+      ["GET", "/[locale]/game/[id]", "/en/[locale]/game/[id]"],
+      ["HEAD", "/[locale]/game/[id]", "/en/[locale]/game/[id]"],
+      ["GET", "/[locale]", "/en/[locale]"],
+      ["POST", "/[locale]x/game", "/en/[locale]x/game"],
+      ["POST", "/[LOCALE]/game", "/en/[LOCALE]/game"],
+      ["POST", "/x/[locale]/game", "/en/x/[locale]/game"],
+      ["POST", "/%5Blocale%5D/game", "/en/%5Blocale%5D/game"],
+      ["POST", "/games", "/en/games"],
+    ])("%s %s is led to the default locale", async (method, path, location) => {
+      const response = await send(path, method);
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(`${APP_URL}${location}`);
+    });
+
+    it.each(["/en/games", "/en/[locale]/game"])("POST %s keeps its locale", async (path) => {
+      const response = await send(path, "POST");
+
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("x-middleware-request-x-next-intl-locale")).toBe("en");
+    });
+
+    it("GET still renews the session", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const jar = await createSignedInJar(authModule.auth);
+      travel(6 * MINUTE);
+
+      const response = await send("/[locale]/game/[id]", "GET", jar);
+
+      expect(response.status).toBe(307);
+      expect(setCookieNames(response)).toEqual(
+        expect.arrayContaining(["better-auth.account_data", "better-auth.session_data"]),
+      );
+    });
+
+    it("a token it renews reaches the next page, though its cookies never reach the browser", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      keycloak.singleUseRefresh = true;
+      const jar = await createSignedInJar(authModule.auth);
+      const { readToken } = await import("@/lib/graphql/access-token");
+      const before = keycloak.refreshes;
+      travel(6 * MINUTE);
+
+      const { responseHeaders } = await runServerAction({ ...jar, absorb: () => {} }, async () => {
+        const token = await readToken();
+        if (token.kind === "token") await token.keep();
+      });
+      expect(responseHeaders.getSetCookie().length).toBeGreaterThan(0);
+      const page = await visit(jar, "document");
+
+      const rendered = await authModule.readStoredSession(renderHeaders(page));
+      const stored = await authModule.readStoredSession(jar.headers());
+      const renewed = `stub-access-${keycloak.issued}`;
+      expect(keycloak.refreshes).toBe(before + 1);
+      expect(rendered?.accessToken).toBe(renewed);
+      expect(stored?.accessToken).toBe(renewed);
+    });
+  });
+
   it("does not look up a session for visitors who are signed out", async () => {
     const handler = vi.spyOn(authModule.auth, "handler");
 
