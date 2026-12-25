@@ -304,6 +304,23 @@ describe("ManageEditorsDialog", () => {
     });
   });
 
+  it("stays open while a change is sent", async () => {
+    const answer = Promise.withResolvers<unknown>();
+    mockAddEditor.mockReturnValue(answer.promise);
+    const onOpenChange = vi.fn();
+    renderWithMessages(<ManageEditorsDialog gameId="7" open onOpenChange={onOpenChange} />);
+    await screen.findByText("Erin Editor");
+    await pressAdd();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add Editor" })).toBeDisabled());
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await act(async () => answer.resolve({ kind: "failed" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledOnce();
+  });
+
   it("does not show a search that answered after the dialog closed", async () => {
     const late = Promise.withResolvers<SearchAnswer>();
     mockSearchUsers.mockReturnValueOnce(late.promise);

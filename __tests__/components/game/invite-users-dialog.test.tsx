@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
@@ -73,10 +74,10 @@ const alice = user("10", "Alice Smith");
 const bob = user("11", "Bob Jones");
 const carol = user("12", "Carol King");
 
-function dialog(open: boolean) {
+function dialog(open: boolean, onOpenChange: (open: boolean) => void = vi.fn()) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      <InviteUsersDialog gameId="7" open={open} onOpenChange={vi.fn()} />
+      <InviteUsersDialog gameId="7" open={open} onOpenChange={onOpenChange} />
     </NextIntlClientProvider>
   );
 }
@@ -291,6 +292,27 @@ describe("InviteUsersDialog", () => {
     expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
   });
 
+  it("stays open while it sends, and keeps the chosen people after a failure", async () => {
+    const answer = Promise.withResolvers<unknown>();
+    mockSendInvitations.mockReturnValue(answer.promise);
+    function Opened() {
+      const [open, setOpen] = useState(true);
+      return dialog(open, setOpen);
+    }
+    render(<Opened />);
+    await screen.findByText("Carol King");
+    await stage("Alice Smith");
+    send();
+    await screen.findByText("Sending…");
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    const isOpenWhileSending = screen.queryByText("Sending…") !== null;
+    await act(async () => answer.resolve({ kind: "failed" }));
+
+    expect(isOpenWhileSending).toBe(true);
+    expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
+  });
+
   it("a refusal reads the list again and keeps the chosen people", async () => {
     mockSendInvitations.mockResolvedValue(refused);
     await openDialog();
@@ -339,6 +361,23 @@ describe("InviteUsersDialog", () => {
 
     expect(await screen.findByText("Accepted")).toBeInTheDocument();
     expect(mockCancelInvitation).toHaveBeenCalledExactlyOnceWith("alice", "inv-1");
+  });
+
+  it("stays open while an invitation is being cancelled", async () => {
+    const cancelled = Promise.withResolvers<unknown>();
+    mockCancelInvitation.mockReturnValue(cancelled.promise);
+    const onOpenChange = vi.fn();
+    render(dialog(true, onOpenChange));
+    const cancel = await screen.findByRole("button", { name: "Cancel invitation" });
+    fireEvent.click(cancel);
+    await waitFor(() => expect(cancel).toBeDisabled());
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await act(async () => cancelled.resolve({ kind: "failed" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledOnce();
   });
 
   it("does not say it is sending while an invitation is being cancelled", async () => {

@@ -196,7 +196,7 @@ export function ManageEditorsDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle id={titleId}>{t("title")}</DialogTitle>

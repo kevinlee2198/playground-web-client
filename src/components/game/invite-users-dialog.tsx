@@ -43,14 +43,23 @@ export function InviteUsersDialog({
 }: InviteUsersDialogProps) {
   const t = useTranslations("invitations");
   const titleId = useId();
+  const sendChange = useChange();
+  const cancelChange = useChange();
+  const [isSending] = sendChange;
+  const [isCancelling] = cancelChange;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={isSending || isCancelling ? undefined : onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>
         </DialogHeader>
-        <InviteUsersPanel gameId={gameId} titleId={titleId} />
+        <InviteUsersPanel
+          gameId={gameId}
+          titleId={titleId}
+          sendChange={sendChange}
+          cancelChange={cancelChange}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -59,9 +68,13 @@ export function InviteUsersDialog({
 function InviteUsersPanel({
   gameId,
   titleId,
+  sendChange: [isSending, send],
+  cancelChange: [isCancelling, sendCancel],
 }: {
   gameId: string;
   titleId: string;
+  sendChange: ReturnType<typeof useChange>;
+  cancelChange: ReturnType<typeof useChange>;
 }) {
   const t = useTranslations("invitations");
   const tParticipants = useTranslations("game.participants");
@@ -79,8 +92,6 @@ function InviteUsersPanel({
   >([]);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [isSending, send] = useChange();
-  const [isCancelling, sendCancel] = useChange();
 
   const loadInvitations = useCallback(
     () =>
