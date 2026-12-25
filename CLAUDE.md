@@ -30,7 +30,7 @@ Capture test output to a file (`2>&1 | tee /tmp/pw-results.txt`) and read the fi
 
 `dev`, `build`, `test`, `lint` and `typecheck` run `generate` themselves. A direct `npx vitest`, `npx tsc` or `npx playwright` uses the files of the last generation, so a fresh checkout needs `npm run generate` first.
 
-**A chromium run is not the full suite.** CI runs the bare `npx playwright test`: the same tests in chromium, firefox and webkit, because Next's own config adds all three. Use `--project=chromium` while developing, and run the bare command once before marking a PR ready.
+**A chromium run is not the full suite.** CI runs the bare `npx playwright test`: the same tests in chromium, firefox and webkit, because Next's own config adds all three. Use `--project=chromium` while developing. GitHub runs all three on every pull request; land only when they pass.
 
 Engine traps:
 
@@ -59,7 +59,7 @@ When an assertion fails for an unclear reason, open the page with the `playwrigh
 
 ## Spec-Driven Development
 
-For multi-step features, write requirements and a design before implementing. The agents are in `.claude/agents/`; what they write goes to `.claudedoc/<feature-name>/`.
+For multi-step features, write a design and have it reviewed before implementing. A bigger feature starts with a requirements file; a smaller one starts at step 3. The agents are in `.claude/agents/`; what they write goes to `.claudedoc/<feature-name>/`.
 
 1. **requirements** interviews you about the feature and writes `requirements.md`
 2. **/web-design-guidelines** checks the requirements; fix what it finds before the design
