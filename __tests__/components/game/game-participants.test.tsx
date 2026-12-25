@@ -1,19 +1,40 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/components/game/add-team-form", () => ({
-  AddTeamForm: () => <div />,
+  AddTeamForm: ({
+    change: [, send],
+    onSuccess,
+  }: Pick<Parameters<typeof AddTeamForm>[0], "change" | "onSuccess">) => (
+    <button
+      type="button"
+      onClick={() =>
+        send((owner) => addTeamParticipant(owner, { requestId: "1", gameId: "1", name: "Reds" }), {
+          worked: onSuccess,
+          input: vi.fn(),
+        })
+      }
+    >
+      Save
+    </button>
+  ),
 }));
 
 vi.mock("@/app/[locale]/game/participant-actions", () => ({
-  joinTeam: vi.fn(() => Promise.resolve({ success: true })),
-  leaveTeam: vi.fn(() => Promise.resolve({ success: true })),
-  removeTeamParticipant: vi.fn(() => Promise.resolve({ success: true })),
+  addTeamParticipant: vi.fn(),
+  joinTeam: vi.fn(),
+  leaveTeam: vi.fn(),
+  removeTeamParticipant: vi.fn(),
 }));
 
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+
+const refresh = vi.fn();
+
 vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh }),
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -27,9 +48,16 @@ vi.mock("@/components/game/individual-participant-list", () => ({
   IndividualParticipantList: () => <div />,
 }));
 
-import { leaveTeam, removeTeamParticipant } from "@/app/[locale]/game/participant-actions";
+import {
+  addTeamParticipant,
+  joinTeam,
+  leaveTeam,
+  removeTeamParticipant,
+} from "@/app/[locale]/game/participant-actions";
+import type { AddTeamForm } from "@/components/game/add-team-form";
 import { GameParticipants } from "@/components/game/game-participants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { toast } from "@/components/ui/toast";
 import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
 
 const myTeam: GameParticipant_TeamInstance_Fragment = {
@@ -49,12 +77,24 @@ const myTeam: GameParticipant_TeamInstance_Fragment = {
   metadata: null,
 };
 
+const bob = {
+  __typename: "User",
+  id: "2",
+  displayName: "Bob",
+  username: "bob",
+  profilePicture: null,
+} as const;
+
+const bobsTeam: GameParticipant_TeamInstance_Fragment = { ...myTeam, roster: [bob] };
+
+const emptyTeam: GameParticipant_TeamInstance_Fragment = { ...myTeam, roster: [] };
+
 const teamWithHidden: GameParticipant_TeamInstance_Fragment = {
   ...myTeam,
   roster: [...myTeam.roster, { __typename: "HiddenUser" }],
 };
 
-function renderParticipants(
+function participants(
   viewerCan: Partial<GameDetailFragment["viewerCan"]>,
   teams: GameParticipant_TeamInstance_Fragment[] = [],
   gameStatus = "SCHEDULED",
@@ -70,7 +110,11 @@ function renderParticipants(
     participants: { edges: teams.map((node) => ({ node })) },
     viewerCan: gameViewerCan(viewerCan),
   } as unknown as GameDetailFragment;
-  return renderWithMessages(<GameParticipants game={game} currentUserId="1" />);
+  return <GameParticipants game={game} currentUserId="1" />;
+}
+
+function renderParticipants(...args: Parameters<typeof participants>) {
+  return renderWithMessages(participants(...args));
 }
 
 describe("GameParticipants Add Team", () => {
@@ -151,38 +195,167 @@ describe("GameParticipants guests", () => {
   });
 });
 
-describe("GameParticipants busy words", () => {
-  it("says Removing… on the Remove button while a team member is removed", async () => {
-    vi.mocked(leaveTeam).mockReturnValueOnce(new Promise(() => {}));
-    renderParticipants({ addParticipants: true }, [myTeam]);
-    fireEvent.click(screen.getByRole("button", { name: "Remove member" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove member" });
+describe("GameParticipants changes", () => {
+  const all = { join: true, leave: true, addParticipants: true };
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const teamButtons = () =>
+    screen.getAllByRole("button").filter((button) => button.textContent !== "Add Team");
+  const failure = { title: "Something went wrong. Try again.", type: "error" };
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+  const questions = [
+    {
+      title: "Leave Team",
+      ask: () => press("Leave Team"),
+      confirm: "Leave Team",
+      pending: "Leaving…",
+      action: leaveTeam,
+      input: { teamInstanceId: "7", userId: "1" },
+      team: myTeam,
+      noLongerOffered: [{ ...all, leave: false }, myTeam],
+    },
+    {
+      title: "Remove Team",
+      ask: () => {
+        press("Team options");
+        fireEvent.click(screen.getByRole("menuitem", { name: "Remove Team" }));
+      },
+      confirm: "Remove Team",
+      pending: "Removing…",
+      action: removeTeamParticipant,
+      input: { id: "7" },
+      team: bobsTeam,
+      noLongerOffered: [{ ...all, addParticipants: false }, bobsTeam],
+    },
+    {
+      title: "Remove member",
+      ask: () => press("Remove member"),
+      confirm: "Remove",
+      pending: "Removing…",
+      action: leaveTeam,
+      input: { teamInstanceId: "7", userId: "2" },
+      team: bobsTeam,
+      noLongerOffered: [all, emptyTeam],
+    },
+  ] as const;
 
-    expect(await within(dialog).findByRole("button", { name: "Removing…" })).toBeDisabled();
+  function openQuestion({ team, ask, title }: (typeof questions)[number]) {
+    const { rerender } = renderParticipants(all, [team], "IN_PROGRESS");
+    const buttons = teamButtons();
+    ask();
+    const dialog = screen.getByRole("alertdialog", { name: title });
+    return { rerender, buttons, dialog };
+  }
+
+  const isGone = (title: string) =>
+    waitFor(() => expect(screen.queryByRole("alertdialog", { name: title })).toBeNull());
+
+  it.each(questions)(
+    "$title is sent once, cannot be closed meanwhile, and closes without a message when it worked",
+    async (question) => {
+      const answer = Promise.withResolvers<never>();
+      vi.mocked(question.action).mockReturnValue(answer.promise);
+      const { dialog, buttons } = openQuestion(question);
+
+      fireEvent.click(within(dialog).getByRole("button", { name: question.confirm }));
+
+      const pending = within(dialog).getByRole("button", { name: question.pending });
+      expect(pending).toHaveAttribute("aria-disabled", "true");
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(buttons.length).toBeGreaterThan(1);
+      buttons.forEach((button) => expect(button).toBeDisabled());
+      fireEvent.click(pending);
+      fireEvent.keyDown(pending, { key: "Escape" });
+      expect(pending).toBeInTheDocument();
+      expect(question.action).toHaveBeenCalledExactlyOnceWith("alice", question.input);
+
+      await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
+
+      await isGone(question.title);
+      expect(toast.add).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(questions)("$title stays open after a failure, and can be closed then", async (question) => {
+    vi.mocked(question.action).mockResolvedValue({ kind: "failed" });
+    const { dialog } = openQuestion(question);
+    const confirm = within(dialog).getByRole("button", { name: question.confirm });
+
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(toast.add).toHaveBeenCalledExactlyOnceWith(failure));
+    expect(dialog).toBeInTheDocument();
+    expect(confirm).toBeEnabled();
+    expect(confirm).not.toHaveAttribute("aria-disabled", "true");
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    await isGone(question.title);
   });
 
-  it("says Removing… on the Remove Team button while a team is removed", async () => {
-    vi.mocked(removeTeamParticipant).mockReturnValueOnce(new Promise(() => {}));
-    renderParticipants({ addParticipants: true }, [myTeam]);
-    fireEvent.click(screen.getByRole("button", { name: "Team options" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove Team" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove Team" });
+  it.each(questions)(
+    "$title closes when it is no longer offered, and stays closed when it is offered again",
+    async (question) => {
+      const { rerender } = openQuestion(question);
+      const [viewerCan, team] = question.noLongerOffered;
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Remove Team" }));
+      rerender(participants(viewerCan, [team], "IN_PROGRESS"));
+      await isGone(question.title);
 
-    expect(await within(dialog).findByRole("button", { name: "Removing…" })).toBeDisabled();
+      rerender(participants(all, [question.team], "IN_PROGRESS"));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+    },
+  );
+
+  it.each([
+    ["Join Team", bobsTeam, joinTeam],
+    ["Leave Team", myTeam, leaveTeam],
+  ] as const)(
+    "%s is sent at once before the game starts, and disables every button of the team",
+    async (name, team, action) => {
+      const answer = Promise.withResolvers<never>();
+      vi.mocked(action).mockReturnValue(answer.promise);
+      renderParticipants(all, [team]);
+      const buttons = teamButtons();
+
+      press(name);
+
+      await waitFor(() => buttons.forEach((button) => expect(button).toBeDisabled()));
+      await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
+      buttons.forEach((button) => expect(button).toBeEnabled());
+      expect(action).toHaveBeenCalledExactlyOnceWith("alice", { teamInstanceId: "7", userId: "1" });
+      expect(toast.add).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reads the page again when the viewer has joined another team meanwhile", async () => {
+    vi.mocked(joinTeam).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "InputError", reference: "reference-1" },
+    });
+    renderParticipants(all, [bobsTeam]);
+
+    press("Join Team");
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
   });
 
-  it("says Leaving… on the Leave Team button while the viewer leaves a team", async () => {
-    vi.mocked(leaveTeam).mockReturnValueOnce(new Promise(() => {}));
-    renderParticipants({ leave: true }, [myTeam], "IN_PROGRESS");
-    fireEvent.click(screen.getByRole("button", { name: "Leave Team" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Leave Team" });
+  it("keeps the add-team dialog open while it is saving, and closes it when it worked", async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof addTeamParticipant>>>();
+    vi.mocked(addTeamParticipant).mockReturnValue(answer.promise);
+    renderParticipants(all);
+    press("Add Team");
+    press("Save");
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Leave Team" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    const isOpenWhileSaving = screen.queryByRole("button", { name: "Save" }) !== null;
+    await act(async () =>
+      answer.resolve({ kind: "worked", data: { __typename: "AddGameParticipantResponse" } }),
+    );
 
-    expect(await within(dialog).findByRole("button", { name: "Leaving…" })).toBeDisabled();
+    expect(isOpenWhileSaving).toBe(true);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

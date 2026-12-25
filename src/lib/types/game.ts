@@ -18,7 +18,6 @@ export interface UpdateParticipantScoreEntry {
 
 export interface ParticipantActionResult {
   success: boolean;
-  participantId?: string;
   errorType?: string;
   message?: string;
 }

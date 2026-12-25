@@ -639,11 +639,21 @@ test.describe("Game Detail Page", () => {
           teamInstanceId: "team-a",
           userId: TEST_BACKEND_USER_ID,
         });
+        answerGamePage(next, {
+          visibility: "PUBLIC",
+          viewerGameRole: null,
+          viewerCan: mockGameViewerCan({ leave: true }),
+          participants: buildConnection([
+            mockTeam({
+              id: "team-a",
+              roster: [mockUserRef(TEST_BACKEND_USER_ID, "Test Player")],
+            }),
+          ]),
+        });
         return {
           data: {
             addUserToTeamInstance: {
               __typename: "AddUserToTeamInstanceResponse" as const,
-              teamInstance: { id: "team-a" },
             },
           },
         };
@@ -656,8 +666,10 @@ test.describe("Game Detail Page", () => {
       authenticatedPage.getByRole("button", { name: /add team/i }),
     ).toHaveCount(0);
 
+    await waitUntilLive(joinButton);
     await joinButton.click();
-    await expect(authenticatedPage.getByText("Participant added").first()).toBeVisible();
+    await expect(authenticatedPage.getByRole("button", { name: "Leave Team" })).toBeVisible();
+    await expect(joinButton).toHaveCount(0);
   });
 
   test("authenticated: singles side with no participant shows as a former player", async ({

@@ -26,13 +26,14 @@ import {
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { deriveTeamName } from "@/components/game/score/participant-utils";
 import { GameStatus } from "@/graphql/enums.generated";
-import { Link } from "@/i18n/navigation";
+import { useChange } from "@/hooks/use-change";
+import { Link, useRouter } from "@/i18n/navigation";
 import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
 import { isUserRef, type UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 
@@ -65,7 +66,8 @@ export function TeamCard({
   participantIndex,
 }: TeamCardProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const [isPending, send] = useChange();
   const [showRemoveTeamDialog, setShowRemoveTeamDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const [userToRemove, setUserToRemove] = useState<UserRef | null>(null);
@@ -81,49 +83,39 @@ export function TeamCard({
   const borderColor = BORDER_COLORS[participantIndex % BORDER_COLORS.length];
   const teamName = deriveTeamName(team, t("leagues.team.unnamed"));
 
-  function handleJoinTeam(): void {
-    startTransition(async () => {
-      const result = await joinTeam({
-        teamInstanceId: team.id,
-        userId: currentUserId,
-      });
+  if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
+  if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
+  if (
+    userToRemove &&
+    !(canManageParticipants && team.roster.some((u) => isUserRef(u) && u.id === userToRemove.id))
+  ) {
+    setUserToRemove(null);
+  }
 
-      if (result.success) {
-        toast.add({ title: t("game.success.participantAdded"), type: "success" });
-      } else {
-        toast.add({ title: result.message || t("game.errors.participantError"), type: "error" });
-      }
+  function handleJoinTeam(): void {
+    send((owner) => joinTeam(owner, { teamInstanceId: team.id, userId: currentUserId }), {
+      input: () => {
+        toast.add({ title: t("common.outcomes.refused"), type: "error" });
+        router.refresh();
+      },
     });
   }
 
-  function handleRemoveUserFromTeam(userId: string): void {
-    startTransition(async () => {
-      const result = await leaveTeam({
-        teamInstanceId: team.id,
-        userId,
-      });
+  function handleLeaveTeam(): void {
+    send((owner) => leaveTeam(owner, { teamInstanceId: team.id, userId: currentUserId }), {
+      worked: () => setShowLeaveDialog(false),
+    });
+  }
 
-      if (result.success) {
-        toast.add({ title: t("game.success.participantRemoved"), type: "success" });
-        setUserToRemove(null);
-      } else {
-        toast.add({ title: result.message || t("game.errors.participantError"), type: "error" });
-      }
+  function handleRemoveUser(userId: string): void {
+    send((owner) => leaveTeam(owner, { teamInstanceId: team.id, userId }), {
+      worked: () => setUserToRemove(null),
     });
   }
 
   function handleRemoveTeam(): void {
-    startTransition(async () => {
-      const result = await removeTeamParticipant({
-        id: team.id,
-      });
-
-      if (result.success) {
-        toast.add({ title: t("game.success.participantRemoved"), type: "success" });
-        setShowRemoveTeamDialog(false);
-      } else {
-        toast.add({ title: result.message || t("game.errors.participantError"), type: "error" });
-      }
+    send((owner) => removeTeamParticipant(owner, { id: team.id }), {
+      worked: () => setShowRemoveTeamDialog(false),
     });
   }
 
@@ -153,7 +145,7 @@ export function TeamCard({
                 onClick={
                   gameHasStarted
                     ? () => setShowLeaveDialog(true)
-                    : () => handleRemoveUserFromTeam(currentUserId)
+                    : handleLeaveTeam
                 }
                 disabled={isPending}
               >
@@ -243,7 +235,7 @@ export function TeamCard({
         </div>
       </div>
 
-      <AlertDialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
+      <AlertDialog open={showLeaveDialog} onOpenChange={isPending ? undefined : setShowLeaveDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -258,11 +250,9 @@ export function TeamCard({
               {t("common.actions.cancel")}
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                handleRemoveUserFromTeam(currentUserId);
-                setShowLeaveDialog(false);
-              }}
+              onClick={handleLeaveTeam}
               disabled={isPending}
+              focusableWhenDisabled
             >
               {isPending
                 ? t("common.pending.leaving")
@@ -274,7 +264,7 @@ export function TeamCard({
 
       <AlertDialog
         open={showRemoveTeamDialog}
-        onOpenChange={setShowRemoveTeamDialog}
+        onOpenChange={isPending ? undefined : setShowRemoveTeamDialog}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -294,6 +284,7 @@ export function TeamCard({
             <AlertDialogAction
               onClick={handleRemoveTeam}
               disabled={isPending}
+              focusableWhenDisabled
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isPending
@@ -306,9 +297,7 @@ export function TeamCard({
 
       <AlertDialog
         open={userToRemove !== null}
-        onOpenChange={(open) => {
-          if (!open) setUserToRemove(null);
-        }}
+        onOpenChange={isPending ? undefined : () => setUserToRemove(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -329,11 +318,10 @@ export function TeamCard({
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (userToRemove) {
-                  handleRemoveUserFromTeam(userToRemove.id);
-                }
+                if (userToRemove) handleRemoveUser(userToRemove.id);
               }}
               disabled={isPending}
+              focusableWhenDisabled
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isPending

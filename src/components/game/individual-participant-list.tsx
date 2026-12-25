@@ -11,11 +11,11 @@ import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographySmall } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
+import { useChange } from "@/hooks/use-change";
 import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
 interface IndividualParticipantListProps {
@@ -38,7 +38,7 @@ export function IndividualParticipantList({
   canManageParticipants,
 }: IndividualParticipantListProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
 
   const listedParticipants = participants.filter(
     (p) => p.__typename === "IndividualParticipant",
@@ -56,32 +56,13 @@ export function IndividualParticipantList({
     !atParticipantLimit && !currentUserParticipant && canJoin;
 
   function handleJoinGame(): void {
-    startTransition(async () => {
-      const result = await addIndividualParticipant({
-        gameId,
-        userId: currentUserId,
-      });
-
-      if (result.success) {
-        toast.add({ title: t("game.success.participantAdded"), type: "success" });
-      } else {
-        toast.add({ title: result.message || t("game.errors.participantError"), type: "error" });
-      }
+    send((owner) => addIndividualParticipant(owner, { gameId, userId: currentUserId }), {
+      input: () => toast.add({ title: t("common.outcomes.failed"), type: "error" }),
     });
   }
 
-  function handleRemoveParticipant(participantId: string): void {
-    startTransition(async () => {
-      const result = await removeIndividualParticipant({
-        id: participantId,
-      });
-
-      if (result.success) {
-        toast.add({ title: t("game.success.participantRemoved"), type: "success" });
-      } else {
-        toast.add({ title: result.message || t("game.errors.participantError"), type: "error" });
-      }
-    });
+  function handleRemoveParticipant(id: string): void {
+    send((owner) => removeIndividualParticipant(owner, { id }));
   }
 
   return (

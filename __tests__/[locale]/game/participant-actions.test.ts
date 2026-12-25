@@ -2,7 +2,7 @@ import { vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
 import {
   AddGameParticipantDocument,
@@ -20,10 +20,7 @@ import {
   removeTeamParticipant,
   updateParticipantScores,
 } from "@/app/[locale]/game/participant-actions";
-import { describeMutation, stubBackend } from "../../helpers/game-action";
-
-const team = { __typename: "TeamInstance", id: "42" } as const;
-const individual = { __typename: "IndividualParticipant", id: "55" } as const;
+import { describeChange, describeMutation, stubBackend } from "../../helpers/game-action";
 
 stubBackend();
 
@@ -32,111 +29,51 @@ const newTeam = {
   gameId: "1",
   name: "Team B",
   description: "A great team",
-  userIds: ["10", "11"],
 };
 
-describeMutation("addTeamParticipant", {
-  call: () => addTeamParticipant(newTeam),
+describeChange("addTeamParticipant", {
+  call: (owner) => addTeamParticipant(owner, newTeam),
   document: AddGameParticipantDocument,
-  answer: {
-    addGameParticipant: {
-      __typename: "AddGameParticipantResponse",
-      participant: team,
-    },
-  },
+  answer: { addGameParticipant: { __typename: "AddGameParticipantResponse" } },
   input: { teamInstance: newTeam },
-  result: { success: true, participantId: "42" },
-  failure: "Failed to add team participant",
+  checksInput: true,
 });
 
-describeMutation("addTeamParticipant without a description", {
-  call: () =>
-    addTeamParticipant({
-      requestId: "request-1",
-      gameId: "1",
-      name: "Team A",
-      description: undefined,
-    }),
+describeChange("addIndividualParticipant", {
+  call: (owner) => addIndividualParticipant(owner, { gameId: "1", userId: "10" }),
   document: AddGameParticipantDocument,
-  answer: {
-    addGameParticipant: {
-      __typename: "AddGameParticipantResponse",
-      participant: team,
-    },
-  },
-  input: { teamInstance: { requestId: "request-1", gameId: "1", name: "Team A" } },
-  result: { success: true, participantId: "42" },
-  failure: "Failed to add team participant",
-});
-
-describeMutation("addIndividualParticipant", {
-  call: () => addIndividualParticipant({ gameId: "1", userId: "10" }),
-  document: AddGameParticipantDocument,
-  answer: {
-    addGameParticipant: {
-      __typename: "AddGameParticipantResponse",
-      participant: individual,
-    },
-  },
+  answer: { addGameParticipant: { __typename: "AddGameParticipantResponse" } },
   input: { individual: { gameId: "1", userId: "10" } },
-  result: { success: true, participantId: "55" },
-  failure: "Failed to add individual participant",
+  checksInput: true,
 });
 
-describeMutation("joinTeam", {
-  call: () => joinTeam({ teamInstanceId: "42", userId: "10" }),
+describeChange("joinTeam", {
+  call: (owner) => joinTeam(owner, { teamInstanceId: "42", userId: "10" }),
   document: AddUserToTeamInstanceDocument,
-  answer: {
-    addUserToTeamInstance: {
-      __typename: "AddUserToTeamInstanceResponse",
-      teamInstance: { id: "42" },
-    },
-  },
+  answer: { addUserToTeamInstance: { __typename: "AddUserToTeamInstanceResponse" } },
   input: { teamInstanceId: "42", userId: "10" },
-  result: { success: true },
-  failure: "Failed to join team",
+  checksInput: true,
 });
 
-describeMutation("leaveTeam", {
-  call: () => leaveTeam({ teamInstanceId: "42", userId: "10" }),
+describeChange("leaveTeam", {
+  call: (owner) => leaveTeam(owner, { teamInstanceId: "42", userId: "10" }),
   document: RemoveUserFromTeamInstanceDocument,
-  answer: {
-    removeUserFromTeamInstance: {
-      __typename: "RemoveUserFromTeamInstanceResponse",
-      teamInstance: { id: "42" },
-    },
-  },
+  answer: { removeUserFromTeamInstance: { __typename: "RemoveUserFromTeamInstanceResponse" } },
   input: { teamInstanceId: "42", userId: "10" },
-  result: { success: true },
-  failure: "Failed to leave team",
 });
 
-describeMutation("removeTeamParticipant", {
-  call: () => removeTeamParticipant({ id: "42" }),
+describeChange("removeTeamParticipant", {
+  call: (owner) => removeTeamParticipant(owner, { id: "42" }),
   document: RemoveGameParticipantDocument,
-  answer: {
-    removeGameParticipant: {
-      __typename: "RemoveGameParticipantResponse",
-      id: "42",
-    },
-  },
+  answer: { removeGameParticipant: { __typename: "RemoveGameParticipantResponse" } },
   input: { teamInstance: { id: "42" } },
-  result: { success: true },
-  failure: "Failed to remove team participant",
 });
 
-describeMutation("removeIndividualParticipant", {
-  call: () => removeIndividualParticipant({ id: "55" }),
+describeChange("removeIndividualParticipant", {
+  call: (owner) => removeIndividualParticipant(owner, { id: "55" }),
   document: RemoveGameParticipantDocument,
-  answer: {
-    removeGameParticipant: {
-      __typename: "RemoveGameParticipantResponse",
-      id: "55",
-    },
-  },
+  answer: { removeGameParticipant: { __typename: "RemoveGameParticipantResponse" } },
   input: { individual: { id: "55" } },
-  result: { success: true },
-  failure: "Failed to remove individual participant",
 });
 
 const scores = {

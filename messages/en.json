@@ -296,14 +296,9 @@
       "showMore": "Show more",
       "showLess": "Show less"
     },
-    "success": {
-      "participantAdded": "Participant added",
-      "participantRemoved": "Participant removed"
-    },
     "errors": {
       "loadError": "Failed to load games",
-      "checkGame": "Check the date and time.",
-      "participantError": "Failed to update participants"
+      "checkGame": "Check the date and time."
     },
     "endOfList": "You've reached the end",
     "visibility": {

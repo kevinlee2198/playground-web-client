@@ -17,6 +17,7 @@ import {
   ParticipationType,
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { useChange } from "@/hooks/use-change";
 import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -35,6 +36,8 @@ export function GameParticipants({
   currentUserId,
 }: GameParticipantsProps) {
   const t = useTranslations();
+  const addTeamChange = useChange();
+  const [isAddingTeam] = addTeamChange;
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
 
   const sportFormat = getFormatFromMetadata(game.metadata);
@@ -126,12 +129,16 @@ export function GameParticipants({
         />
       )}
 
-      <Dialog open={showAddTeamDialog} onOpenChange={setShowAddTeamDialog}>
+      <Dialog
+        open={showAddTeamDialog}
+        onOpenChange={isAddingTeam ? undefined : setShowAddTeamDialog}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("game.participants.addTeam")}</DialogTitle>
           </DialogHeader>
           <AddTeamForm
+            change={addTeamChange}
             gameId={game.id}
             onSuccess={() => setShowAddTeamDialog(false)}
           />
