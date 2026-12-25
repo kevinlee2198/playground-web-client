@@ -158,7 +158,7 @@ describe("ConversationView refused media", () => {
     expect(caption).toHaveValue("Keep this caption");
   });
 
-  it("a different person at the chat upload shows nothing and keeps the caption", async () => {
+  it("keeps the caption and says nothing when a different person is signed in", async () => {
     vi.mocked(requestChatMediaUpload).mockResolvedValue({ kind: "differentPerson" });
 
     const caption = await sendPhoto();

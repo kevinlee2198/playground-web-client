@@ -122,12 +122,6 @@ describe("a new profile photo", () => {
     rerender(avatar(image("new")));
 
     expect(shownPicture()).toBe("https://s3.example.com/new.png");
-    askToRemove();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
-    await waitFor(() =>
-      expect(deleteResource).toHaveBeenCalledExactlyOnceWith("alice", "new"),
-    );
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
   it.each<{ name: string; answer: Confirmed; title: string }>([
@@ -182,7 +176,19 @@ describe("a new profile photo", () => {
 });
 
 describe("removing the profile photo", () => {
-  it("removing the photo asks through useChange and keeps the question open after a failure", async () => {
+  it("removes the photo the page shows now and closes the question", async () => {
+    const { rerender } = renderWithMessages(avatar(image("old")));
+    rerender(avatar(image("new")));
+
+    askToRemove();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(deleteResource).toHaveBeenCalledExactlyOnceWith("alice", "new");
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("keeps the question open while the photo is removed and after a failure", async () => {
     const answer = Promise.withResolvers<Deleted>();
     onTestFinished(() => answer.resolve({ kind: "failed" }));
     vi.mocked(deleteResource).mockReturnValue(answer.promise);

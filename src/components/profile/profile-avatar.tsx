@@ -13,7 +13,7 @@ import { uploadFile } from "@/lib/upload-file";
 import { getAcceptAttribute, validateFile } from "@/lib/upload-validation";
 import { getInitials } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProfilePictureMenu } from "./profile-picture-menu";
 import { ProfilePicturePreviewDialog } from "./profile-picture-preview-dialog";
 import { RemovePictureDialog } from "./remove-picture-dialog";
@@ -58,30 +58,26 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
       ? (profilePicture.thumbnailUrl ?? profilePicture.downloadUrl)
       : profilePicture?.downloadUrl;
 
-  const handleFileSelect = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
+  function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>): void {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-      // Reset file input so the same file can be re-selected
-      e.target.value = "";
+    e.target.value = "";
 
-      const validation = validateFile(file, "profilePicture");
-      if (!validation.valid) {
-        if (validation.error === "invalidType") {
-          toast.add({ title: t("errors.invalidType"), type: "error" });
-        } else if (validation.error === "fileTooLarge") {
-          toast.add({ title: t("errors.fileTooLarge"), type: "error" });
-        }
-        return;
+    const validation = validateFile(file, "profilePicture");
+    if (!validation.valid) {
+      if (validation.error === "invalidType") {
+        toast.add({ title: t("errors.invalidType"), type: "error" });
+      } else if (validation.error === "fileTooLarge") {
+        toast.add({ title: t("errors.fileTooLarge"), type: "error" });
       }
+      return;
+    }
 
-      setPreview({ file, url: URL.createObjectURL(file) });
-    },
-    [t],
-  );
+    setPreview({ file, url: URL.createObjectURL(file) });
+  }
 
-  function handleUpload() {
+  function handleUpload(): void {
     if (!preview) return;
     const { file } = preview;
     send(
@@ -103,7 +99,7 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
     );
   }
 
-  function handleRemove() {
+  function handleRemove(): void {
     if (pictureToRemove === null) return;
     send((owner) => deleteResource(owner, pictureToRemove), {
       worked: () => setPictureToRemove(null),
