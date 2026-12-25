@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { notFound } from "next/navigation";
-import { Component, StrictMode, type ReactNode } from "react";
+import { Component, StrictMode, use, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../helpers/render-with-messages";
 
@@ -156,6 +156,33 @@ describe("useChange", () => {
 
     expect(readAgain).toHaveBeenCalledOnce();
     expect(button()).toBeEnabled();
+  });
+
+  it("shows what readAgain sets together with the new page, not on the old one", async () => {
+    const newPage = Promise.withResolvers<string>();
+    const oldPage = Promise.resolve("old page");
+    const Page = () => {
+      const [page, setPage] = useState(oldPage);
+      const [list, setList] = useState("long list");
+      const [, sendEnd] = useChange();
+      const end = async () => {
+        setPage(newPage.promise);
+        return refusedWith("RefusedError");
+      };
+      return (
+        <button onClick={() => sendEnd(end, { readAgain: () => setList("first entries") })}>
+          {use(page)}, {list}
+        </button>
+      );
+    };
+    await act(async () => renderWithMessages(<Page />));
+
+    await act(async () => fireEvent.click(button()));
+    expect(addToast).toHaveBeenCalledOnce();
+    expect(button()).toHaveTextContent("old page, long list");
+
+    await act(async () => newPage.resolve("new page"));
+    expect(button()).toHaveTextContent("new page, first entries");
   });
 
   it.each<[string, Outcome<Link, never>]>([
