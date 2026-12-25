@@ -256,6 +256,7 @@ function InviteUsersPanel({
           <Input
             ref={searchBoxRef}
             placeholder={t("searchPlaceholder")}
+            aria-label={t("searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />

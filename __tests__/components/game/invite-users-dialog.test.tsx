@@ -104,7 +104,7 @@ async function openDialog() {
 }
 
 function search(text: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search users to invite…"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Search users to invite…" }), {
     target: { value: text },
   });
 }

@@ -292,6 +292,7 @@ export function ManageEditorsDialog({
                     <Input
                       ref={searchBoxRef}
                       placeholder={tSearch("placeholder")}
+                      aria-label={tSearch("placeholder")}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
