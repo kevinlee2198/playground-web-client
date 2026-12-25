@@ -9,17 +9,8 @@ import type {
   RemoveUserFromTeamInstanceInput,
 } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
-import { authRequest } from "@/lib/graphql/request";
-import {
-  actionFailure,
-  mutationResult,
-  unexpectedFailure,
-} from "@/lib/graphql/result";
-import type {
-  ParticipantActionResult,
-  UpdateParticipantScoreEntry,
-} from "@/lib/types/game";
-import { refresh, revalidatePath } from "next/cache";
+import type { UpdateParticipantScoreEntry } from "@/lib/types/game";
+import { refresh } from "next/cache";
 import {
   AddGameParticipantDocument,
   AddUserToTeamInstanceDocument,
@@ -64,27 +55,14 @@ export async function removeIndividualParticipant(owner: Owner, input: RemoveInd
   return outcome;
 }
 
-export async function updateParticipantScores(
-  entries: UpdateParticipantScoreEntry[],
-): Promise<ParticipantActionResult> {
-  try {
-    const isTeam = entries[0]?.isTeam ?? true;
-    const participants = entries.map(({ id, metadata }) => ({ id, metadata }));
-    const result = mutationResult(
-      await authRequest(UpdateGameParticipantsDocument, {
-        input: isTeam
-          ? { teamInstances: { teamInstances: participants } }
-          : { individuals: { individuals: participants } },
-      }),
-      "updateGameParticipants",
-      "UpdateGameParticipantsResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update participant scores:", error);
-    return unexpectedFailure("Failed to update scores");
-  }
+export async function updateParticipantScores(owner: Owner, entries: UpdateParticipantScoreEntry[]) {
+  const isTeam = entries[0]?.isTeam ?? true;
+  const participants = entries.map(({ id, metadata }) => ({ id, metadata }));
+  const outcome = await change(owner, UpdateGameParticipantsDocument, {
+    input: isTeam
+      ? { teamInstances: { teamInstances: participants } }
+      : { individuals: { individuals: participants } },
+  });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }

@@ -784,20 +784,19 @@ test.describe("Game Detail Page", () => {
         sent = input;
         return {
           data: {
-            updateGameParticipants: {
-              __typename: "UpdateGameParticipantsResponse" as const,
-              participants: [],
-            },
+            updateGameParticipants: { __typename: "UpdateGameParticipantsResponse" as const },
           },
         };
       }),
     );
     await authenticatedPage.goto("/en/game/game-1");
 
-    await authenticatedPage.getByRole("button", { name: "Edit Score" }).click();
+    const editButton = authenticatedPage.getByRole("button", { name: "Edit Score" });
+    await waitUntilLive(editButton);
+    await editButton.click();
     await authenticatedPage.getByRole("button", { name: "Save Score" }).click();
 
-    await expect(authenticatedPage.getByText("Score updated").first()).toBeVisible();
+    await expect(editButton).toBeFocused();
     expect(sent).toEqual({
       individuals: {
         individuals: [

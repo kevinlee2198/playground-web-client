@@ -20,7 +20,7 @@ import {
   removeTeamParticipant,
   updateParticipantScores,
 } from "@/app/[locale]/game/participant-actions";
-import { describeChange, describeMutation, stubBackend } from "../../helpers/game-action";
+import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();
 
@@ -77,21 +77,17 @@ describeChange("removeIndividualParticipant", {
 });
 
 const scores = {
-  answer: {
-    updateGameParticipants: {
-      __typename: "UpdateGameParticipantsResponse" as const,
-      participants: [],
-    },
-  },
   document: UpdateGameParticipantsDocument,
-  result: { success: true },
-  failure: "Failed to update scores",
+  answer: {
+    updateGameParticipants: { __typename: "UpdateGameParticipantsResponse" as const },
+  },
+  checksInput: true,
 };
 
-describeMutation("updateParticipantScores for teams", {
+describeChange("updateParticipantScores for teams", {
   ...scores,
-  call: () =>
-    updateParticipantScores([
+  call: (owner) =>
+    updateParticipantScores(owner, [
       { id: "1", isTeam: true, metadata: { basketball: { score: 10 } } },
       { id: "2", isTeam: true, metadata: { basketball: { score: 20 } } },
     ]),
@@ -105,10 +101,10 @@ describeMutation("updateParticipantScores for teams", {
   },
 });
 
-describeMutation("updateParticipantScores for individuals", {
+describeChange("updateParticipantScores for individuals", {
   ...scores,
-  call: () =>
-    updateParticipantScores([
+  call: (owner) =>
+    updateParticipantScores(owner, [
       {
         id: "10",
         isTeam: false,
@@ -127,8 +123,8 @@ describeMutation("updateParticipantScores for individuals", {
   },
 });
 
-describeMutation("updateParticipantScores without entries", {
+describeChange("updateParticipantScores without entries", {
   ...scores,
-  call: () => updateParticipantScores([]),
+  call: (owner) => updateParticipantScores(owner, []),
   input: { teamInstances: { teamInstances: [] } },
 });

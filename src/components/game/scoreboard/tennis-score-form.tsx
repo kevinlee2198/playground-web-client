@@ -14,15 +14,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
+import type { useChange } from "@/hooks/use-change";
 import type { UpdateParticipantScoreEntry } from "@/lib/types/game";
 import { useForm } from "@tanstack/react-form";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
 interface TennisScoreFormProps {
+  change: ReturnType<typeof useChange>;
   participantA: GameParticipantFragment;
   participantB: GameParticipantFragment;
   nameA: string;
@@ -113,6 +114,7 @@ function extractSets(
 }
 
 export function TennisScoreForm({
+  change: [isPending, send],
   participantA,
   participantB,
   nameA,
@@ -122,8 +124,6 @@ export function TennisScoreForm({
   onCancel,
 }: TennisScoreFormProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -148,8 +148,6 @@ export function TennisScoreForm({
       },
     },
     onSubmit: async ({ value }) => {
-      setError(null);
-
       const setsWonA = value.sets.filter(
         (s) => s.gamesWonA > s.gamesWonB,
       ).length;
@@ -187,17 +185,9 @@ export function TennisScoreForm({
         },
       ];
 
-      startTransition(async () => {
-        const result = await updateParticipantScores(entries);
-        if (result.success) {
-          toast.add({ title: t("game.scoreboard.scoreUpdated"), type: "success" });
-          onSuccess();
-        } else {
-          const errorMsg =
-            result.message || t("game.scoreboard.scoreUpdateError");
-          setError(errorMsg);
-          toast.add({ title: errorMsg, type: "error" });
-        }
+      send((owner) => updateParticipantScores(owner, entries), {
+        worked: onSuccess,
+        input: () => toast.add({ title: t("common.outcomes.failed"), type: "error" }),
       });
     },
   });
@@ -372,12 +362,6 @@ export function TennisScoreForm({
           </>
         )}
       </form.Field>
-
-      {error && (
-        <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3">
-          <p className="text-sm text-destructive">{error}</p>
-        </div>
-      )}
 
       <div className="flex justify-between">
         <Button

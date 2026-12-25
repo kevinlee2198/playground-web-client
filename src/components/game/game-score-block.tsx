@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
 import { isKnownSport } from "@/lib/constants";
 import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
 import type { GameDetailFragment } from "./live/game-detail-client.generated";
@@ -44,6 +45,8 @@ interface GameScoreBlockProps {
 export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const t = useTranslations();
   const [isEditing, setIsEditing] = useState(false);
+  const scoreChange = useChange();
+  const [isSaving] = scoreChange;
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const formContainerRef = useRef<HTMLDivElement>(null);
 
@@ -55,31 +58,31 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     (game.gameStatus === GameStatus.IN_PROGRESS ||
       game.gameStatus === GameStatus.COMPLETE);
 
+  const wasEditingRef = useRef(false);
   useEffect(() => {
     if (isEditing) {
       requestAnimationFrame(() => {
         const form = formContainerRef.current;
         (form?.querySelector("input") ?? form?.querySelector("button"))?.focus();
       });
+    } else if (wasEditingRef.current) {
+      editButtonRef.current?.focus();
     }
+    wasEditingRef.current = isEditing;
   }, [isEditing]);
 
-  const prevGameStatusRef = useRef(game.gameStatus);
+  const isFinalized = game.gameStatus === GameStatus.FINALIZED;
   useEffect(() => {
-    const prevStatus = prevGameStatusRef.current;
-    prevGameStatusRef.current = game.gameStatus;
-    if (prevStatus !== GameStatus.FINALIZED && game.gameStatus === GameStatus.FINALIZED && isEditing) {
-      requestAnimationFrame(() => {
-        setIsEditing(false);
-        toast.add({ title: t("game.live.resultsFinalizedWhileEditing"), type: "error" });
-        editButtonRef.current?.focus();
-      });
-    }
-  });
+    if (!isFinalized || !isEditing || isSaving) return;
+    const frame = requestAnimationFrame(() => {
+      setIsEditing(false);
+      toast.add({ title: t("game.live.resultsFinalizedWhileEditing"), type: "error" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isFinalized, isEditing, isSaving, t]);
 
   function handleClose() {
     setIsEditing(false);
-    requestAnimationFrame(() => editButtonRef.current?.focus());
   }
 
   if (participants.length < 2) {
@@ -103,6 +106,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       case SportType.BASEBALL:
         return (
           <BaseballScoreForm
+            change={scoreChange}
             sportType={SportType.BASEBALL}
             participantA={participantA}
             participantB={participantB}
@@ -115,6 +119,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       case SportType.BASKETBALL:
         return (
           <BasketballScoreForm
+            change={scoreChange}
             sportType={SportType.BASKETBALL}
             participantA={participantA}
             participantB={participantB}
@@ -127,6 +132,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       case SportType.FOOTBALL:
         return (
           <FootballScoreForm
+            change={scoreChange}
             sportType={SportType.FOOTBALL}
             participantA={participantA}
             participantB={participantB}
@@ -139,6 +145,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       case SportType.TENNIS:
         return (
           <TennisScoreForm
+            change={scoreChange}
             participantA={participantA}
             participantB={participantB}
             nameA={nameA}
@@ -157,6 +164,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       case SportType.PICKLEBALL:
         return (
           <PickleballScoreForm
+            change={scoreChange}
             participantA={participantA}
             participantB={participantB}
             nameA={nameA}
@@ -175,6 +183,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       case SportType.VOLLEYBALL:
         return (
           <VolleyballScoreForm
+            change={scoreChange}
             participantA={participantA}
             participantB={participantB}
             nameA={nameA}

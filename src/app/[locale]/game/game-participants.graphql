@@ -13,14 +13,11 @@ mutation AddGameParticipant($input: AddGameParticipantInput!) {
 mutation UpdateGameParticipants($input: UpdateGameParticipantsInput!) {
   updateGameParticipants(input: $input) {
     __typename
-    ... on UpdateGameParticipantsResponse {
-      participants {
-        __typename
-        id
-      }
+    ... on RefusedError {
+      reference
     }
-    ... on Error {
-      ...ErrorFields
+    ... on InputError {
+      reference
     }
   }
 }
