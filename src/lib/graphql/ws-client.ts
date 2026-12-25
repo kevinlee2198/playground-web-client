@@ -11,14 +11,14 @@ let clientPerson: string | null = null;
 const BUFFER_MS = 30_000;
 
 const connectedClients = new WeakSet<Client>();
-const clientsLackingToken = new WeakSet<Client>();
+const clientsNeedingSignIn = new WeakSet<Client>();
 
 export function isConnected(graphQLClient: Client): boolean {
   return connectedClients.has(graphQLClient);
 }
 
-export function lacksToken(graphQLClient: Client): boolean {
-  return clientsLackingToken.has(graphQLClient);
+export function needsSignIn(graphQLClient: Client): boolean {
+  return clientsNeedingSignIn.has(graphQLClient);
 }
 
 function getWsUrl(): string {
@@ -50,8 +50,8 @@ export function getGraphQLWsClient(person: string | null): Client {
         if (!isOpen()) return {};
         const ownToken = live?.subject === person ? live : null;
         lastExpiresAt = ownToken?.expiresAt ?? null;
-        if (person !== null && !ownToken) clientsLackingToken.add(created);
-        else clientsLackingToken.delete(created);
+        if (person !== null && !ownToken) clientsNeedingSignIn.add(created);
+        else clientsNeedingSignIn.delete(created);
         return ownToken ? { Authorization: `Bearer ${ownToken.token}` } : {};
       } catch (error) {
         console.error("[graphql-ws] Failed to fetch token:", error);

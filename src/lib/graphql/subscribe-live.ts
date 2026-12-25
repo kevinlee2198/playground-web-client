@@ -3,7 +3,7 @@ import { parseClassification } from "./error-classification";
 import { FIRST_EVENT_LIMIT_MS, MAX_RETRIES, retryWait, STABLE_AFTER_MS } from "./live-timing";
 import { subscribe } from "./subscribe";
 import { operationNameOf, type TypedDocument } from "./typed-document";
-import { isConnected, lacksToken } from "./ws-client";
+import { isConnected, needsSignIn } from "./ws-client";
 
 type StopReason = "signIn" | "other";
 
@@ -118,7 +118,7 @@ export function subscribeLive<TResult, TVariables extends Record<string, unknown
 
   const listening = [
     client.on("connected", () => {
-      if (lacksToken(client)) stop("signIn");
+      if (needsSignIn(client)) stop("signIn");
       else if (release) awaitFirstEvent();
     }),
     client.on("closed", () => {
@@ -127,7 +127,7 @@ export function subscribeLive<TResult, TVariables extends Record<string, unknown
     }),
   ];
   report({ status: "connecting" });
-  if (isConnected(client) && lacksToken(client)) stop("signIn");
+  if (isConnected(client) && needsSignIn(client)) stop("signIn");
   else start();
 
   return end;
