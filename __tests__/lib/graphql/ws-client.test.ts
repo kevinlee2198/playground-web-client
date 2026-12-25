@@ -128,6 +128,19 @@ describe("the connection", () => {
     expect(server.connections).toHaveLength(2);
     expect(server.last().subscriptions).toHaveLength(1);
     expect(error).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(46_000);
+    expect(server.connections).toHaveLength(3);
+  });
+
+  it("45 seconds without an answer to the token call close the connection too", async () => {
+    vi.mocked(readLiveToken).mockImplementationOnce(() => new Promise(() => {}));
+    connect();
+
+    await vi.advanceTimersByTimeAsync(47_000);
+
+    expect(server.connections).toHaveLength(2);
+    expect(server.last().subscriptions).toHaveLength(1);
   });
 
   it("the silence of a closed connection does not end the next attempt", async () => {

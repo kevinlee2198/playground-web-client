@@ -191,6 +191,20 @@ describe("the wait for the first event", () => {
     expect(ownSubscriptions()).toHaveLength(6);
   });
 
+  it("starts anew with a new connection, also when the broken one has not closed yet", async () => {
+    server.onSubscribe = () => {};
+    const { states } = watch();
+    await pass(5_000);
+    server.closesAfterMs = 30_000;
+    server.next(undefined);
+    server.onSubscribe = () => server.next(FIRST_MESSAGE);
+
+    await pass(10_000);
+
+    expect(server.connections).toHaveLength(2);
+    expect(states).toEqual(["connecting", "live"]);
+  });
+
   it("a late end of a subscription it has left changes nothing", async () => {
     subscribeBeside();
     server.onSubscribe = () => {};
@@ -280,6 +294,19 @@ describe("a connection without a token", () => {
 
     const { states } = watch();
     await pass(10);
+
+    expect(states).toEqual(["connecting", "live"]);
+  });
+
+  it("a signed-in page that joins while the connection is down goes by the next one", async () => {
+    readLiveToken.mockResolvedValueOnce(null).mockResolvedValue(TOKEN);
+    subscribeBeside();
+    await pass(10);
+    server.last().drop();
+    await pass(10);
+
+    const { states } = watch();
+    await pass(1_100);
 
     expect(states).toEqual(["connecting", "live"]);
   });
@@ -436,6 +463,18 @@ describe("the end", () => {
     expect(server.last().ended).toEqual(server.last().subscriptions);
     expect(server.last().closedByClient).toBe(1000);
     expect(states).toEqual(["connecting", "live"]);
+  });
+
+  it("by leaving before the first event subscribes no more", async () => {
+    server.onSubscribe = () => {};
+    const { states, stop } = watch();
+    await pass(10);
+
+    stop();
+    await pass(MINUTE);
+
+    expect(server.subscribedAt).toHaveLength(1);
+    expect(states).toEqual(["connecting"]);
   });
 
   it("by leaving during a wait subscribes no more", async () => {
