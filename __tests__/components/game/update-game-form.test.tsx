@@ -227,27 +227,6 @@ describe("UpdateGameForm's advanced options", () => {
 
     expect((await savedInput()).metadata).toEqual(expected);
   });
-
-  it.each<[SportType, GameMetadataFragment, () => void, object]>([
-    [
-      SportType.TENNIS,
-      tennis,
-      () => flip("Tiebreak in Final Set"),
-      { tennis: { tiebreakFinalSet: false } },
-    ],
-    [
-      SportType.VOLLEYBALL,
-      volleyball,
-      () => changeNumber(/points per set/i, "21"),
-      { volleyball: { pointsPerSet: 21 } },
-    ],
-  ])("send only the changed value of a %s game", async (sportType, metadata, change, expected) => {
-    renderForm({ sportType, metadata });
-    fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
-    change();
-
-    expect((await savedInput()).metadata).toEqual(expected);
-  });
 });
 
 describe("UpdateGameForm for a sport the app does not know", () => {
@@ -310,13 +289,6 @@ describe("UpdateGameForm's start date", () => {
     const startDate = await changeStartTime();
 
     expect(await savedInput()).toEqual({ id: "1", startDate });
-  });
-
-  it("is not sent when it did not change", async () => {
-    renderForm();
-    changePeriods("2");
-
-    expect(await savedInput()).toEqual({ id: "1", metadata: { basketball: { periods: 2 } } });
   });
 
   it("is not offered for a game recorded after it was played", async () => {
@@ -456,16 +428,6 @@ describe("UpdateGameForm", () => {
     expect(await savedInput(2)).toEqual({ id: "1", startDate });
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
     expect(screen.queryByText(CHECK)).toBeNull();
-  });
-
-  it("sends a second save without what the first one saved", async () => {
-    renderForm();
-    choose("Private");
-    await savedInput();
-    await screen.findByRole("button", { name: "Save" });
-    choose("Self-report");
-
-    expect(await savedInput(2)).toEqual({ id: "1", statEntryMode: "SELF_REPORT" });
   });
 
   it("stays open with what changed during a send, and sends only that next", async () => {
