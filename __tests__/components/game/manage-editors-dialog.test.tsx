@@ -1,15 +1,14 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { mockLoadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSearchUsers } =
+const { mockReadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSearchUsers } =
   vi.hoisted(() => ({
-    mockLoadMembers: vi.fn(),
+    mockReadMembers: vi.fn(),
     mockAddEditor: vi.fn(),
     mockRemoveEditor: vi.fn(),
     mockTransfer: vi.fn(),
@@ -17,10 +16,12 @@ const { mockLoadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSear
   }));
 
 vi.mock("@/app/[locale]/game/actions", () => ({
-  loadGameMembers: mockLoadMembers,
   addGameEditor: mockAddEditor,
   removeGameEditor: mockRemoveEditor,
   transferGameOwnership: mockTransfer,
+}));
+vi.mock("@/app/api/read/game-members/read-game-members", () => ({
+  readGameMembers: mockReadMembers,
 }));
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
@@ -45,8 +46,11 @@ function user(id: string, displayName: string): UserSearchResultFragment {
 }
 
 function member(id: string, u: UserSearchResultFragment, role: `${GameRole}`) {
-  const node = { id, role, user: { __typename: "User", ...u } } as GameMemberFragment;
-  return { cursor: id, node };
+  return { id, role, user: { __typename: "User", ...u } } as GameMemberFragment;
+}
+
+function loaded(...members: GameMemberFragment[]) {
+  return { kind: "loaded", data: { edges: members.map((node) => ({ node })) } };
 }
 
 const owner = user("1", "Olivia Owner");
@@ -55,15 +59,16 @@ const sam = user("3", "Sam Searched");
 const tom = user("4", "Tom Typed");
 
 const hiddenEditor = {
-  cursor: "gm-9",
-  node: { id: "gm-9", role: GameRole.EDITOR, user: { __typename: "HiddenUser" } },
-} as unknown as Edge<GameMemberFragment>;
+  id: "gm-9",
+  role: GameRole.EDITOR,
+  user: { __typename: "HiddenUser" },
+} as unknown as GameMemberFragment;
 
 const worked = { kind: "worked", data: {} };
 const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
 
 function added(id: string, u: UserSearchResultFragment) {
-  return { kind: "worked", data: { gameMember: member(id, u, "EDITOR").node } };
+  return { kind: "worked", data: { gameMember: member(id, u, "EDITOR") } };
 }
 
 function dialog(open: boolean) {
@@ -95,14 +100,15 @@ async function confirm(name: string) {
 }
 
 beforeEach(() => {
-  mockLoadMembers.mockResolvedValue({
-    members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR")],
-  });
+  mockReadMembers.mockResolvedValue(
+    loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR")),
+  );
   mockSearchUsers.mockResolvedValue(foundPeople(erin, sam));
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.resetAllMocks();
   delete (Element.prototype as Partial<Element>).getAnimations;
 });
@@ -113,13 +119,13 @@ describe("ManageEditorsDialog", () => {
 
     expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
     expect(screen.getByText("Olivia Owner")).toBeInTheDocument();
-    expect(mockLoadMembers).toHaveBeenCalledWith("7");
+    expect(mockReadMembers).toHaveBeenCalledWith({ gameId: "7" }, expect.any(AbortSignal));
   });
 
   it("shows no role badge for a role it does not know", async () => {
-    mockLoadMembers.mockResolvedValue({
-      members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "SCORER" as GameRole)],
-    });
+    mockReadMembers.mockResolvedValue(
+      loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "SCORER" as GameRole)),
+    );
 
     await openDialog();
 
@@ -130,7 +136,7 @@ describe("ManageEditorsDialog", () => {
 
   it("says it is loading the editors, as text inside a status in the dialog, while the members first load", async () => {
     const load = Promise.withResolvers<unknown>();
-    mockLoadMembers.mockReturnValue(load.promise);
+    mockReadMembers.mockReturnValue(load.promise);
 
     renderWithMessages(dialog(true));
 
@@ -138,7 +144,7 @@ describe("ManageEditorsDialog", () => {
     const loadStatus = within(dialogElement).getByRole("status");
     expect(loadStatus).toHaveTextContent("Loading…");
 
-    await act(async () => load.resolve({ members: [member("gm-1", owner, "OWNER")] }));
+    await act(async () => load.resolve(loaded(member("gm-1", owner, "OWNER"))));
     await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
@@ -158,6 +164,18 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
   });
 
+  it("stops saying that it is searching at once when the box is emptied", async () => {
+    mockSearchUsers.mockReturnValue(new Promise(() => {}));
+    await openDialog();
+    const [, searchStatus] = screen.getAllByRole("status");
+    search("s");
+    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
+
+    search("");
+
+    expect(searchStatus).toBeEmptyDOMElement();
+  });
+
   it("searches non-members and drops the results at once when the query is cleared", async () => {
     await openDialog();
 
@@ -165,7 +183,10 @@ describe("ManageEditorsDialog", () => {
 
     expect(await screen.findByText("Sam Searched")).toBeInTheDocument();
     expect(screen.getAllByText("Erin Editor")).toHaveLength(1);
-    expect(mockSearchUsers).toHaveBeenCalledWith({ input: { query: "s" }, first: 10 });
+    expect(mockSearchUsers).toHaveBeenCalledWith(
+      { input: { query: "s" }, first: 10 },
+      expect.any(AbortSignal),
+    );
 
     search("");
 
@@ -189,6 +210,29 @@ describe("ManageEditorsDialog", () => {
     expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
   });
 
+  it("says that a search failed", async () => {
+    mockSearchUsers.mockResolvedValue({ kind: "failed" });
+    await openDialog();
+
+    search("s");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
+    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
+  });
+
+  it("says that nobody was found, but not while typing", async () => {
+    mockSearchUsers.mockResolvedValue(foundPeople());
+    await openDialog();
+
+    search("s");
+
+    expect(await screen.findByText("No users found")).toBeInTheDocument();
+
+    search("sa");
+
+    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
+  });
+
   it("adds a searched user as an editor and clears the search", async () => {
     mockAddEditor.mockResolvedValue(added("gm-3", sam));
     await openDialog();
@@ -204,9 +248,9 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("adding someone who is already an editor lists them once", async () => {
-    mockLoadMembers.mockResolvedValue({
-      members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor],
-    });
+    mockReadMembers.mockResolvedValue(
+      loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor),
+    );
     mockAddEditor.mockResolvedValue(added("gm-9", sam));
     await openDialog();
 
@@ -230,7 +274,7 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("heading", { name: "Manage Editors" })).toHaveFocus());
     expect(mockRemoveEditor).toHaveBeenCalledExactlyOnceWith("alice", "7", erin.id);
-    expect(mockLoadMembers).toHaveBeenCalledOnce();
+    expect(mockReadMembers).toHaveBeenCalledOnce();
   });
 
   it.each([
@@ -241,14 +285,29 @@ describe("ManageEditorsDialog", () => {
     action.mockResolvedValue(refused);
     mockSearchUsers.mockResolvedValue(foundPeople(sam));
     await openDialog();
-    mockLoadMembers.mockResolvedValue({
-      members: [member("gm-1", owner, "OWNER"), member("gm-4", tom, "EDITOR")],
-    });
+    mockReadMembers.mockResolvedValue(loaded(member("gm-1", owner, "OWNER"), member("gm-4", tom, "EDITOR")));
 
     await press();
 
     expect(await screen.findByText("Tom Typed")).toBeInTheDocument();
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
+  });
+
+  it("keeps the list and frees its buttons while it is read again after a refusal", async () => {
+    mockRemoveEditor.mockResolvedValue(refused);
+    await openDialog();
+    const reading = Promise.withResolvers<unknown>();
+    mockReadMembers.mockReturnValueOnce(reading.promise);
+
+    await confirm("Remove Editor");
+
+    await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByText("Erin Editor")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Editor" })).toBeEnabled();
+
+    await act(async () => reading.resolve(loaded(member("gm-1", owner, "OWNER"))));
+    expect(await screen.findByText("No editors yet")).toBeInTheDocument();
   });
 
   it.each([
@@ -270,7 +329,9 @@ describe("ManageEditorsDialog", () => {
     fireEvent.click(within(question).getByRole("button", { name }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Manage Editors" })).toHaveFocus(),
+    );
     expect(toast.add).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
   });
 
@@ -283,14 +344,14 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() =>
       expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument(),
     );
-    mockLoadMembers.mockResolvedValue({ members: [member("gm-1", owner, "OWNER")] });
+    mockReadMembers.mockResolvedValue(loaded(member("gm-1", owner, "OWNER")));
     rerender(dialog(true));
 
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText("Search users…")).toHaveValue("");
     expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
-    expect(mockLoadMembers).toHaveBeenCalledTimes(2);
+    expect(mockReadMembers).toHaveBeenCalledTimes(2);
   });
 
   it("closes when ownership was transferred, without reading the members again", async () => {
@@ -303,7 +364,7 @@ describe("ManageEditorsDialog", () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(mockLoadMembers).toHaveBeenCalledOnce();
+    expect(mockReadMembers).toHaveBeenCalledOnce();
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({
       title: "Ownership transferred successfully",
       type: "success",
@@ -345,32 +406,43 @@ describe("ManageEditorsDialog", () => {
     expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
   });
 
-  it("shows the spinner, not a member list that answered after the close, while it reloads", async () => {
+  it("sends no search for what was typed just before it closed", async () => {
+    const { rerender } = await openDialog();
+    vi.useFakeTimers();
+    search("s");
+
+    rerender(dialog(false));
+    act(() => vi.advanceTimersByTime(1000));
+
+    expect(mockSearchUsers).not.toHaveBeenCalled();
+  });
+
+  it("shows the spinner, not the member list asked for before the close, while it reloads", async () => {
     const first = Promise.withResolvers<unknown>();
     const second = Promise.withResolvers<unknown>();
-    mockLoadMembers.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    mockReadMembers.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     const { rerender } = renderWithMessages(dialog(true));
-    await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(1));
 
     rerender(dialog(false));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await act(async () =>
-      first.resolve({ members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR")] }),
-    );
     rerender(dialog(true));
+    await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(2));
+    await act(async () =>
+      first.resolve(loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"))),
+    );
 
-    await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
 
-    await act(async () => second.resolve({ members: [member("gm-1", owner, "OWNER")] }));
+    await act(async () => second.resolve(loaded(member("gm-1", owner, "OWNER"))));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
   });
 
   it("shows the spinner, not the old list, when it reopens during the closing animation", async () => {
     const { rerender } = await openDialog();
     const reload = Promise.withResolvers<unknown>();
-    mockLoadMembers.mockReturnValueOnce(reload.promise);
+    mockReadMembers.mockReturnValueOnce(reload.promise);
 
     const exitAnimation = Promise.withResolvers<void>();
     Element.prototype.getAnimations = () =>
@@ -380,11 +452,11 @@ describe("ManageEditorsDialog", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     rerender(dialog(true));
 
-    await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(2));
     expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
 
-    await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
+    await act(async () => reload.resolve(loaded(member("gm-1", owner, "OWNER"))));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
   });
 
@@ -394,11 +466,8 @@ describe("ManageEditorsDialog", () => {
       return screen.findByRole("button", { name: "Try again" });
     }
 
-    it.each([
-      ["answers with a failure", () => mockLoadMembers.mockResolvedValueOnce(null)],
-      ["is lost", () => mockLoadMembers.mockRejectedValueOnce(new Error("offline"))],
-    ])("shows the error, not an empty list, when the request %s", async (_case, fail) => {
-      fail();
+    it.each(["failed", "notFound"])("shows the error, not an empty list: %s", async (kind) => {
+      mockReadMembers.mockResolvedValueOnce({ kind });
 
       await openFailedDialog();
 
@@ -407,8 +476,16 @@ describe("ManageEditorsDialog", () => {
       expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
     });
 
+    it("asks the person to sign in when that is why the list did not load", async () => {
+      mockReadMembers.mockResolvedValueOnce({ kind: "signIn" });
+
+      await openFailedDialog();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Sign in, then try again.");
+    });
+
     it("loads the list on a retry, and moves the focus to the title", async () => {
-      mockLoadMembers.mockResolvedValueOnce(null);
+      mockReadMembers.mockResolvedValueOnce({ kind: "failed" });
       const retry = await openFailedDialog();
       retry.focus();
 
@@ -420,12 +497,13 @@ describe("ManageEditorsDialog", () => {
     });
 
     it("keeps the error when the retry fails too", async () => {
-      mockLoadMembers.mockResolvedValue(null);
+      mockReadMembers.mockResolvedValue({ kind: "failed" });
       const retry = await openFailedDialog();
 
       fireEvent.click(retry);
+      expect(retry).toHaveAttribute("aria-busy", "true");
 
-      await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(2));
       await waitFor(() =>
         expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
       );
@@ -435,7 +513,7 @@ describe("ManageEditorsDialog", () => {
     it("shows the error, not the old list, when it cannot be read after a refusal", async () => {
       mockTransfer.mockResolvedValue(refused);
       await openDialog();
-      mockLoadMembers.mockResolvedValueOnce(null);
+      mockReadMembers.mockResolvedValueOnce({ kind: "failed" });
 
       await confirm("Transfer Ownership");
 
@@ -444,14 +522,20 @@ describe("ManageEditorsDialog", () => {
     });
 
     it("starts over when it opens again", async () => {
-      mockLoadMembers.mockResolvedValueOnce(null);
+      mockReadMembers.mockResolvedValueOnce({ kind: "failed" });
       const { rerender } = renderWithMessages(dialog(true));
       await screen.findByRole("button", { name: "Try again" });
 
       rerender(dialog(false));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      const reload = Promise.withResolvers<unknown>();
+      mockReadMembers.mockReturnValueOnce(reload.promise);
       rerender(dialog(true));
 
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+
+      await act(async () => reload.resolve(loaded(member("gm-2", erin, "EDITOR"))));
       expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
@@ -459,9 +543,9 @@ describe("ManageEditorsDialog", () => {
 
   describe("with a hidden editor", () => {
     beforeEach(() => {
-      mockLoadMembers.mockResolvedValue({
-        members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor],
-      });
+      mockReadMembers.mockResolvedValue(
+        loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor),
+      );
     });
 
     it("shows a hidden editor as Hidden player, without a username", async () => {

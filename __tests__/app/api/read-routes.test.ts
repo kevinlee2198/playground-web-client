@@ -3,7 +3,7 @@ import "next/dist/server/node-environment-baseline";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
-import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
+import { GameRole, GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
@@ -28,6 +28,7 @@ it.each([
   ["current-user", () => import("@/app/api/read/current-user/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
+  ["game-members", () => import("@/app/api/read/game-members/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
 ])(
@@ -46,27 +47,48 @@ it.each([
   },
 );
 
-it("gives a person the next page of the people they blocked, and asks for nobody by id", async () => {
-  const { GET } = await import("@/app/api/read/blocked-users/route");
-  const blockedUsers = {
-    edges: [{ node: { id: "51", displayName: "Blocked 51" } }],
-    pageInfo: { hasNextPage: false, endCursor: null },
-  };
-  const send = vi.fn<typeof fetch>(async () => Response.json({ data: { blockedUsers } }));
+const blockedUsers = {
+  edges: [{ node: { id: "51", displayName: "Blocked 51" } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
+const members = {
+  edges: [{ node: { id: "1", role: GameRole.OWNER, user: { __typename: "HiddenUser" } } }],
+};
+
+it.each([
+  {
+    path: "blocked-users",
+    load: () => import("@/app/api/read/blocked-users/route"),
+    variables: { after: "cursor-50" },
+    data: { blockedUsers },
+    list: blockedUsers,
+    asksFor: "($after:String){blockedUsers(first:50 after:$after){",
+  },
+  {
+    path: "game-members",
+    load: () => import("@/app/api/read/game-members/route"),
+    variables: { gameId: "7" },
+    data: { game: { members } },
+    list: members,
+    asksFor: "($gameId:ID!){game(id:$gameId){members(first:50){",
+  },
+])("$path gives a person the list, with their token", async ({ path, load, variables, data, list, asksFor }) => {
+  const { GET } = await load();
+  const send = vi.fn<typeof fetch>(async () => Response.json({ data }));
   vi.stubGlobal("fetch", send);
-  const query = new URLSearchParams({ variables: JSON.stringify({ after: "cursor-50" }) });
+  const query = new URLSearchParams({ variables: JSON.stringify(variables) });
 
   const response = await runRouteHandler(signedIn, () =>
-    GET(new NextRequest(`${APP_URL}/api/read/blocked-users?${query}`)),
+    GET(new NextRequest(`${APP_URL}/api/read/${path}?${query}`)),
   );
 
-  expect(await response.json()).toEqual({ kind: "loaded", data: blockedUsers });
+  expect(await response.json()).toEqual({ kind: "loaded", data: list });
   expect(send).toHaveBeenCalledOnce();
   const request = send.mock.calls[0][1];
   expect(new Headers(request?.headers).has("authorization")).toBe(true);
   const sent = JSON.parse(String(request?.body));
-  expect(sent.variables).toEqual({ after: "cursor-50" });
-  expect(sent.query).toContain("($after:String){blockedUsers(first:50 after:$after){");
+  expect(sent.variables).toEqual(variables);
+  expect(sent.query).toContain(asksFor);
 });
 
 const moreGames = basketballGameList();
