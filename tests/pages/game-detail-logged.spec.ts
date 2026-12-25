@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage } from "../fixtures/game-answers";
+import { waitUntilLive } from "../fixtures/live-control";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import {
   mockGameViewerCan,
@@ -53,7 +54,9 @@ test("owner sees the matchup and No score recorded, and can add the score", asyn
     authenticatedPage.getByText("Alice Example vs Bob Example"),
   ).toBeVisible();
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
-  await authenticatedPage.getByRole("button", { name: "Edit Score" }).click();
+  const editButton = authenticatedPage.getByRole("button", { name: "Edit Score" });
+  await waitUntilLive(editButton);
+  await editButton.click();
   await expect(
     authenticatedPage.getByRole("button", { name: "Add Set" }),
   ).toBeFocused();
