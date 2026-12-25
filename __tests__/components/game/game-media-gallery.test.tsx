@@ -90,6 +90,12 @@ function shownItems() {
   return screen.queryAllByTestId(/^item-/).map((item) => item.dataset.testid);
 }
 
+async function changeSomethingElsewhere() {
+  const elsewhere = Promise.withResolvers<void>();
+  onTestFinished(() => act(async () => elsewhere.resolve()));
+  await act(async () => startTransition(() => elsewhere.promise));
+}
+
 beforeEach(() => {
   vi.mocked(readGameMedia).mockReset();
 });
@@ -144,6 +150,21 @@ describe("GameMediaSection when the page is read again", () => {
 
     expect(shownItems()).toEqual(["item-other", "item-later"]);
     expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
+  });
+
+  it("takes away an entry that was loaded later when it is deleted", async () => {
+    vi.mocked(deleteGameMedia).mockResolvedValue({
+      kind: "worked",
+      data: { __typename: "DeleteGameMediaResponse" },
+    });
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    await loadMore();
+
+    fireEvent.click(screen.getByText("delete-later"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(shownItems()).toEqual(["item-own", "item-other"]));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
   it("drops what was loaded later when a deletion is refused, and closes the question", async () => {
@@ -426,6 +447,21 @@ describe("GameMediaSection when more media is loaded", () => {
     expect(loadMore).not.toHaveAttribute("aria-disabled", "true");
     expect(loadMore).toHaveFocus();
   });
+
+  it("goes on from the last page loaded, also while a change elsewhere is running", async () => {
+    vi.mocked(readGameMedia)
+      .mockResolvedValueOnce(loaded("later", { hasNextPage: true, endCursor: "later" }))
+      .mockResolvedValueOnce(loaded("last"));
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    await changeSomethingElsewhere();
+
+    const loadMore = screen.getByRole("button", { name: "Load More" });
+    await act(async () => fireEvent.click(loadMore));
+    await act(async () => fireEvent.click(loadMore));
+
+    expect(shownItems()).toEqual(["item-own", "item-other", "item-later", "item-last"]);
+    expect(readGameMedia).toHaveBeenLastCalledWith({ gameId: "1", after: "later" });
+  });
 });
 
 describe("GameMediaSection when more media cannot be loaded", () => {
@@ -519,13 +555,14 @@ describe("GameMediaSection when more media cannot be loaded", () => {
 
   it("says so again when the retry fails, and can be pressed again at once, also while a change elsewhere is running", async () => {
     vi.mocked(readGameMedia).mockResolvedValue({ kind: "failed" });
-    const elsewhere = Promise.withResolvers<void>();
-    onTestFinished(() => act(async () => elsewhere.resolve()));
-    await act(async () => startTransition(() => elsewhere.promise));
+    await changeSomethingElsewhere();
 
     const retry = await failToLoadMore();
-    await act(async () => fireEvent.click(retry));
+    fireEvent.click(retry);
+    expect(retry).toHaveAttribute("aria-busy", "true");
+    await act(async () => {});
 
+    expect(retry).toBeInTheDocument();
     expect(readGameMedia).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(retry).toHaveAttribute("aria-busy", "false");
