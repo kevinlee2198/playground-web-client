@@ -48,6 +48,7 @@ describeChange("sendGameInvitations", {
     },
   },
   input: { gameId: "7", userIds: ["10", "11"] },
+  refreshes: false,
 });
 
 describeChange("acceptGameInvitation", {

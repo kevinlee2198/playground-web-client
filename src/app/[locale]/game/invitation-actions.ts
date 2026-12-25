@@ -15,9 +15,7 @@ import {
 } from "./game-invitations.generated";
 
 export async function sendGameInvitations(owner: Owner, gameId: string, userIds: string[]) {
-  const outcome = await change(owner, SendGameInvitationsDocument, { input: { gameId, userIds } });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
+  return change(owner, SendGameInvitationsDocument, { input: { gameId, userIds } });
 }
 
 export async function acceptGameInvitation(owner: Owner, invitationId: string) {

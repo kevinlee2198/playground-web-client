@@ -171,15 +171,11 @@ export async function loadGameMembers(gameId: string): Promise<{
 }
 
 export async function addGameEditor(owner: Owner, gameId: string, userId: string) {
-  const outcome = await change(owner, AddGameEditorDocument, { input: { gameId, userId } });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
+  return change(owner, AddGameEditorDocument, { input: { gameId, userId } });
 }
 
 export async function removeGameEditor(owner: Owner, gameId: string, userId: string) {
-  const outcome = await change(owner, RemoveGameEditorDocument, { input: { gameId, userId } });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
+  return change(owner, RemoveGameEditorDocument, { input: { gameId, userId } });
 }
 
 export async function transferGameOwnership(owner: Owner, gameId: string, userId: string) {

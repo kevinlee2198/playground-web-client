@@ -279,6 +279,7 @@ describeChange("addGameEditor", {
     addGameEditor: { __typename: "AddGameEditorResponse", gameMember: editor },
   },
   input: { gameId: "7", userId: "10" },
+  refreshes: false,
 });
 
 describeChange("removeGameEditor", {
@@ -286,6 +287,7 @@ describeChange("removeGameEditor", {
   document: RemoveGameEditorDocument,
   answer: { removeGameEditor: { __typename: "RemoveGameEditorResponse" } },
   input: { gameId: "7", userId: "10" },
+  refreshes: false,
 });
 
 describeChange("transferGameOwnership", {

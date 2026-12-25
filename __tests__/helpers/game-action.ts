@@ -116,17 +116,21 @@ export function describeChange<TResult extends object, TVariables>(
     document,
     answer,
     input,
+    refreshes = true,
   }: {
     call: (owner: Owner) => Promise<Outcome<unknown, unknown>>;
     document: TypedDocument<TResult, TVariables>;
     answer: NoInfer<TResult>;
     input: unknown;
+    refreshes?: boolean;
   },
 ) {
   const [[field, response]] = Object.entries(answer);
 
   describe(name, () => {
-    it("sends its document and input, and refreshes the page", async () => {
+    const onSuccess = refreshes ? "refreshes the page" : "leaves the page alone";
+
+    it(`sends its document and input, and ${onSuccess}`, async () => {
       answerWith({ data: answer });
 
       expect(await call("subject")).toStrictEqual({ kind: "worked", data: response });
@@ -138,7 +142,7 @@ export function describeChange<TResult extends object, TVariables>(
           headers: expect.objectContaining(signedIn),
         }),
       ]);
-      expect(refresh).toHaveBeenCalledOnce();
+      expect(refresh).toHaveBeenCalledTimes(refreshes ? 1 : 0);
       expect(revalidatePath).not.toHaveBeenCalled();
     });
 
