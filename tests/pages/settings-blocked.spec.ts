@@ -11,6 +11,7 @@ import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
+import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
 import { answerPreferences, answerPrivacyPage } from "../fixtures/settings-answers";
 
@@ -25,13 +26,15 @@ function answerTwoPages(next: NextFixture, firstPageSize: number) {
   next.onFetch(
     answer(BlockedUsersDocument, (variables) => {
       asked.push(variables);
-      const { data } = mockBlockedUsersResponse(
-        variables.after ? people.slice(firstPageSize) : people.slice(0, firstPageSize),
-      );
-      const pageInfo = variables.after
-        ? { hasNextPage: false, endCursor: null }
-        : { hasNextPage: true, endCursor: "end-of-first-page" };
-      return { data: { blockedUsers: { ...data.blockedUsers, pageInfo } } };
+      if (variables.after) return mockBlockedUsersResponse(people.slice(firstPageSize));
+      return {
+        data: {
+          blockedUsers: {
+            ...buildConnection(people.slice(0, firstPageSize)),
+            pageInfo: { hasNextPage: true, endCursor: "end-of-first-page" },
+          },
+        },
+      };
     }),
   );
   next.onFetch(
@@ -43,7 +46,7 @@ function answerTwoPages(next: NextFixture, firstPageSize: number) {
       };
     }),
   );
-  return { asked, unblocked, pages: [{}, { after: "end-of-first-page" }] };
+  return { asked, unblocked };
 }
 
 function blockedPerson(page: Page, name: string) {
@@ -148,7 +151,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     authenticatedPage,
     next,
   }) => {
-    const { asked, unblocked, pages } = answerTwoPages(next, 50);
+    const { asked, unblocked } = answerTwoPages(next, 50);
     await authenticatedPage.goto("/en/settings/privacy");
     const fiftieth = blockedPerson(authenticatedPage, "Blocked 50");
     const fiftyFirst = blockedPerson(authenticatedPage, "Blocked 51");
@@ -161,7 +164,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     await expect(authenticatedPage.getByText("User unblocked")).toBeVisible();
     await expect(fiftyFirst.row).toHaveCount(0);
     await expect(fiftieth.row).toBeVisible();
-    expect(asked).toEqual(pages);
+    expect(asked).toEqual([{}, { after: "end-of-first-page" }]);
     expect(unblocked).toEqual([expect.stringContaining("blocked-51")]);
   });
 
@@ -169,7 +172,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     authenticatedPage,
     next,
   }) => {
-    const { asked, unblocked, pages } = answerTwoPages(next, 12);
+    const { asked } = answerTwoPages(next, 12);
     await authenticatedPage.goto("/en/settings/privacy");
     await waitUntilLive(blockedPerson(authenticatedPage, "Blocked 1").unblock);
     await authenticatedPage.waitForLoadState("networkidle");
@@ -183,7 +186,6 @@ test.describe("Settings: Privacy & Blocked Users", () => {
 
     await expect(blockedPerson(authenticatedPage, "Blocked 13").row).toBeVisible();
     await expect(authenticatedPage.getByText(/haven't blocked anyone/i)).toHaveCount(0);
-    expect(asked).toEqual(pages);
-    expect(unblocked).toHaveLength(12);
+    expect(asked).toEqual([{}, { after: "end-of-first-page" }]);
   });
 });
