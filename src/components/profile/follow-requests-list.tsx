@@ -1,32 +1,30 @@
 "use client";
 
-import { loadFollowRequests } from "@/app/[locale]/settings/follow-requests/actions";
+import type { FollowRequestsQuery } from "@/app/api/read/follow-requests/follow-requests.generated";
+import { readFollowRequests } from "@/app/api/read/follow-requests/read-follow-requests";
 import {
   approveFollowRequest,
   declineFollowRequest,
 } from "@/components/profile/follow-request-actions";
-import { LoadError } from "@/components/playground/load-error";
+import { EndOfList } from "@/components/playground/end-of-list";
 import { getInitials } from "@/components/ui/user-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { LoadingStatus } from "@/components/ui/loading-status";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
+import { useNextPages } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
 import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import type { FollowRequestItemFragment } from "./follow-requests-list.generated";
 
-const PAGE_SIZE = 20;
-
-interface FollowRequestItemProps {
-  item: FollowRequestItemFragment;
-  onRemove: (id: string) => void;
+function followRequestId(requestId: string) {
+  return `follow-request-${requestId}`;
 }
 
-function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
+function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
   const t = useTranslations("follow.requests");
   const tCommon = useTranslations("common");
   const [isPending, startTransition] = useTransition();
@@ -40,7 +38,6 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
     startTransition(async () => {
       const result = await approveFollowRequest(item.id);
       if (result.success) {
-        onRemove(item.id);
         toast.add({ title: t("approved") });
       } else {
         toast.add({ title: t("approveError"), type: "error" });
@@ -52,7 +49,6 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
     startTransition(async () => {
       const result = await declineFollowRequest(item.id);
       if (result.success) {
-        onRemove(item.id);
         toast.add({ title: t("declined") });
       } else {
         toast.add({ title: t("declineError"), type: "error" });
@@ -61,7 +57,10 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
   }
 
   return (
-    <li className="flex min-h-[44px] items-center gap-3 rounded-lg border px-4 py-3">
+    <li
+      id={followRequestId(item.id)}
+      className="flex min-h-[44px] items-center gap-3 rounded-lg border px-4 py-3"
+    >
       <Link href={`/user/${item.requester.username}`} className="shrink-0">
         <Avatar>
           {thumbnailUrl ? (
@@ -114,117 +113,31 @@ function FollowRequestItem({ item, onRemove }: FollowRequestItemProps) {
   );
 }
 
-export function FollowRequestsList({ headingId }: { headingId: string }) {
+interface FollowRequestsListProps {
+  firstPage: FollowRequestsQuery["followRequests"];
+}
+
+export function FollowRequestsList({ firstPage }: FollowRequestsListProps) {
   const t = useTranslations("follow.requests");
-  const tCommon = useTranslations("common");
-  const [items, setItems] = useState<FollowRequestItemFragment[]>([]);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [endCursor, setEndCursor] = useState<string | undefined>(undefined);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [isLoadingPage, startPageTransition] = useTransition();
-  const isLoadingRef = useRef(false);
-  const sentinelRef = useRef<HTMLDivElement>(null);
-
-  const fetchPage = useCallback(
-    (after?: string) => {
-      if (isLoadingRef.current) return;
-      isLoadingRef.current = true;
-
-      startPageTransition(async () => {
-        const result = await loadFollowRequests(PAGE_SIZE, after);
-
-        startPageTransition(() => {
-          if (result) {
-            setHasError(false);
-            const newItems = result.edges.map((edge) => edge.node);
-            setItems((prev) => (after ? [...prev, ...newItems] : newItems));
-            setHasNextPage(result.pageInfo.hasNextPage);
-            setEndCursor(result.pageInfo.endCursor ?? undefined);
-          } else {
-            setHasError(true);
-          }
-
-          setIsInitialLoad(false);
-        });
-        isLoadingRef.current = false;
-      });
-    },
-    [startPageTransition],
+  const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
+    readFollowRequests({ first: 20, after }),
   );
 
-  const handleRemove = useCallback((id: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== id));
-  }, []);
-
-  useEffect(() => {
-    fetchPage();
-  }, [fetchPage]);
-
-  useEffect(() => {
-    if (!hasNextPage || isInitialLoad || isLoadingPage) return;
-
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !isLoadingRef.current) {
-          fetchPage(endCursor);
-        }
-      },
-      { rootMargin: "100px" },
-    );
-
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, endCursor, fetchPage, isInitialLoad, isLoadingPage]);
-
-  if (isInitialLoad) {
-    return (
-      <div
-        className="flex flex-col gap-2"
-        aria-busy="true"
-        aria-label={t("title")}
-      >
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div
-            key={i}
-            className="flex h-[60px] items-center gap-3 rounded-lg border px-4 py-3 animate-pulse"
-          >
-            <div className="h-10 w-10 rounded-full bg-muted" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 w-32 rounded bg-muted" />
-              <div className="h-3 w-20 rounded bg-muted" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (hasError) {
-    return <LoadError headingId={headingId} onRetry={() => fetchPage()} />;
-  }
-
-  if (items.length === 0) {
+  if (edges.length === 0) {
     return <TypographyMuted>{t("empty")}</TypographyMuted>;
   }
 
   return (
-    <div>
+    <>
       <ul className="flex flex-col gap-2" aria-live="polite">
-        {items.map((item) => (
-          <FollowRequestItem key={item.id} item={item} onRemove={handleRemove} />
+        {edges.map(({ node }) => (
+          <FollowRequestItem key={node.id} item={node} />
         ))}
       </ul>
-      <LoadingStatus
-        loading={isLoadingPage}
-        label={tCommon("pending.loading")}
-        size="lg"
-        className="py-4"
+      <EndOfList
+        {...endOfList}
+        headingId={followRequestId(edges[edges.length - 1].node.id)}
       />
-      {hasNextPage ? <div ref={sentinelRef} className="h-px" /> : null}
-    </div>
+    </>
   );
 }

@@ -5,7 +5,6 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken: async () => ({ kind: "noSession" }) }));
 
-import { loadFollowRequests } from "@/app/[locale]/settings/follow-requests/actions";
 import { loadBlockedUsers, loadUserPreferences } from "@/app/[locale]/settings/actions";
 
 const SECRET_CURSOR = "secret-cursor";
@@ -13,19 +12,6 @@ const pageInfo = { hasNextPage: false, endCursor: null };
 const preferences = { profileVisibility: "PUBLIC", showGameHistory: true };
 const blockedUsers = {
   edges: [{ cursor: "c", node: { id: "2", displayName: "Bob", username: "bob" } }],
-  pageInfo,
-};
-const followRequests = {
-  edges: [
-    {
-      cursor: "c",
-      node: {
-        id: "1",
-        createdDate: "2026-12-01T00:00:00Z",
-        requester: { id: "2", username: "jo", displayName: "Jo", profilePicture: null },
-      },
-    },
-  ],
   pageInfo,
 };
 const errors = [{ message: "The picture could not be read" }];
@@ -42,12 +28,6 @@ describe.each([
     load: () => loadBlockedUsers(20, SECRET_CURSOR),
     data: { blockedUsers },
     loaded: blockedUsers,
-  },
-  {
-    operation: "FollowRequests",
-    load: () => loadFollowRequests(20, SECRET_CURSOR),
-    data: { followRequests },
-    loaded: followRequests,
   },
 ])("loading $operation", ({ operation, load, data, loaded }) => {
   const log = vi.spyOn(console, "error");

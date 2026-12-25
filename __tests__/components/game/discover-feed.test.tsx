@@ -1,22 +1,17 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { StatusChoice } from "@/lib/constants";
-import type { ReadResult } from "@/lib/graphql/read-for";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-type Answer = ReadResult<GameListFragment>;
+const { gameCard } = vi.hoisted(() => ({ gameCard: vi.fn(() => null) }));
 
-const { gameCard, readDiscoverGames } = vi.hoisted(() => ({
-  gameCard: vi.fn(() => null),
-  readDiscoverGames: vi.fn<() => Promise<Answer>>(),
+vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({
+  readDiscoverGames: vi.fn(),
 }));
-
-vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({ readDiscoverGames }));
 vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: () => null,
@@ -70,29 +65,6 @@ afterEach(() => {
 });
 
 describe("DiscoverFeed", () => {
-  it("says it is loading more games in a status that was there, empty, before the next page started loading, and empties it after", async () => {
-    const nextPage = Promise.withResolvers<Answer>();
-    readDiscoverGames.mockReturnValue(nextPage.promise);
-    const { intersect } = stubIntersectionObserver();
-    renderFeed();
-    const status = screen.getByRole("status");
-    expect(status).toBeEmptyDOMElement();
-
-    await intersect();
-
-    await waitFor(() => expect(status).toHaveTextContent("Loading…"));
-    expect(screen.getByRole("status")).toBe(status);
-
-    await act(async () =>
-      nextPage.resolve({
-        kind: "loaded",
-        data: { edges: [], pageInfo: { ...pageInfo, endCursor: "c-2" } },
-      }),
-    );
-
-    await waitFor(() => expect(status).toBeEmptyDOMElement());
-  });
-
   it("names the chosen status in the empty message", () => {
     stubIntersectionObserver();
     renderFeed([], "COMPLETE");

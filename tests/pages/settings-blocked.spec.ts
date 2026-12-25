@@ -1,4 +1,4 @@
-import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
+import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
 import { BlockedUsersDocument } from "@/app/[locale]/settings/settings.generated";
 import { settingsNav } from "../fixtures/settings-nav";
 import { openWithoutSession } from "../fixtures/sign-in-state";
@@ -70,9 +70,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
   }) => {
     answerPreferences(next);
     next.onFetch(answer(BlockedUsersDocument, () => ({ data: null })));
-    next.onFetch(
-      answer(FollowRequestsDocument, () => mockFollowRequestsResponse(), { optional: true }),
-    );
+    next.onFetch(answer(FollowRequestsDocument, () => mockFollowRequestsResponse()));
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByText("Something went wrong")).toBeVisible();
     await expect(authenticatedPage.getByText(/haven't blocked anyone/i)).toHaveCount(0);

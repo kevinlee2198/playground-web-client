@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 
 interface EndOfListProps extends Omit<NextPages<unknown>, "edges"> {
   headingId: string;
-  closingText: string;
+  closingText?: string;
 }
 
 export function EndOfList({
@@ -38,7 +38,7 @@ export function EndOfList({
           failure={failure}
         />
       )}
-      {!hasNextPage && <TypographyMuted>{closingText}</TypographyMuted>}
+      {!hasNextPage && closingText && <TypographyMuted>{closingText}</TypographyMuted>}
     </div>
   );
 }

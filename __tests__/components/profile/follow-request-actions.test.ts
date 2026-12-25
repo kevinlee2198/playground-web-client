@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { MutationErrorType } from "@/lib/graphql-result";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 import { validateOperation } from "../../helpers/schema-contract";
@@ -11,6 +11,9 @@ vi.mock("@/lib/graphql-request", () => ({
   authMutate: mockAuthMutate,
 }));
 
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+
+import { refresh } from "next/cache";
 import {
   approveFollowRequest,
   declineFollowRequest,
@@ -86,6 +89,8 @@ const actions = [
   },
 ] as const;
 
+beforeEach(() => vi.clearAllMocks());
+
 describe.each(actions)(
   "$name",
   ({ fn, key, successTypeName, successFields, unionErrors, unexpectedMessage }) => {
@@ -149,3 +154,31 @@ describe.each(actions)(
     });
   },
 );
+
+describe.each(actions.filter(({ name }) => name !== "cancelFollowRequest"))(
+  "$name and the page",
+  ({ fn, key, successTypeName, successFields }) => {
+    it("reads the page again when it worked, and not when it did not", async () => {
+      mockMutateUnionError(key, "FollowRequestNotFoundError", "Follow request not found");
+      await fn("req-1");
+      mockMutateGraphqlError("Unauthorized");
+      await fn("req-1");
+      mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
+      await fn("req-1");
+      expect(refresh).not.toHaveBeenCalled();
+
+      mockMutateSuccess(key, successTypeName, successFields);
+      await fn("req-1");
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+  },
+);
+
+describe("cancelFollowRequest and the page", () => {
+  it("cancelling leaves the page alone", async () => {
+    mockMutateSuccess("cancelFollowRequest", "CancelFollowRequestResponse", { id: "req-3" });
+
+    expect(await cancelFollowRequest("req-3")).toEqual({ success: true });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});

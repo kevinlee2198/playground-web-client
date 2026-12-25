@@ -1,3 +1,4 @@
+import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
 import {
   TypographyH2,
   TypographyH3,
@@ -12,18 +13,25 @@ import { BlockedUsersList } from "../blocked/blocked-users-list";
 import { loadBlockedUsers, loadUserPreferences } from "../actions";
 import { PrivacySettingsForm } from "./privacy-settings-form";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
+import { readFor } from "@/lib/graphql/read-for";
 
 export default function PrivacySettingsPage() {
   return pageFor("person", renderPrivacySettings);
 }
 
 async function renderPrivacySettings() {
-  const [t, tBlock, tFollow, preferences, blockedUsers] = await Promise.all([
+  const [t, tBlock, tFollow, preferences, blockedUsers, followRequests] = await Promise.all([
     getTranslations("settings"),
     getTranslations("block"),
     getTranslations("follow"),
     loadUserPreferences(),
     loadBlockedUsers(50),
+    readFor(
+      "person",
+      FollowRequestsDocument,
+      { first: 20 },
+      (data) => data.followRequests,
+    ),
   ]);
 
   const blockedEntries: BlockedUserEntry[] | undefined =
@@ -70,7 +78,11 @@ async function renderPrivacySettings() {
           <TypographyH3 id="follow-requests-heading">{tFollow("requests.title")}</TypographyH3>
           <TypographyMuted>{tFollow("requests.description")}</TypographyMuted>
         </div>
-        <FollowRequestsList headingId="follow-requests-heading" />
+        {followRequests.kind === "loaded" ? (
+          <FollowRequestsList firstPage={followRequests.data} />
+        ) : (
+          <PageLoadError headingId="follow-requests-heading" />
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,10 @@
 import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
 import { answerProfileGames } from "../fixtures/game-list-answers";
-import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
-import { answer } from "../fixtures/graphql-mock";
+import {
+  FollowRequestsDocument,
+  type FollowRequestsQueryVariables,
+} from "@/app/api/read/follow-requests/follow-requests.generated";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { mockUserResponse } from "../fixtures/mock-data/user";
 import {
   mockFollowRequest,
@@ -12,10 +15,12 @@ import {
   mockDeclineFollowRequestResponse,
   mockCancelFollowRequestResponse,
 } from "../fixtures/mock-data/follow-requests";
-import { answerPrivacyPage } from "../fixtures/settings-answers";
-
-const answerOneRequest = () =>
-  answer(FollowRequestsDocument, () => mockFollowRequestsResponse([mockFollowRequest()]));
+import {
+  answerBlockedUsers,
+  answerPreferences,
+  answerPrivacyPage,
+} from "../fixtures/settings-answers";
+import { settingsNav } from "../fixtures/settings-nav";
 
 test.describe("Follow Requests", () => {
 
@@ -133,8 +138,11 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    answerPrivacyPage(next);
-    next.onFetch(answerOneRequest());
+    answerPreferences(next);
+    answerBlockedUsers(next);
+    next.onFetch(
+      answer(FollowRequestsDocument, () => mockFollowRequestsResponse([mockFollowRequest()])),
+    );
 
     await authenticatedPage.goto("/en/settings/privacy");
     await expect(authenticatedPage.getByRole("heading", { name: /follow requests/i })).toBeVisible();
@@ -152,37 +160,46 @@ test.describe("Follow Requests", () => {
     await expect(authenticatedPage.getByText(/no pending follow requests/i)).toBeVisible({ timeout: 10000 });
   });
 
-  test("settings: approve removes request from list", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerPrivacyPage(next);
-    next.onFetch(answerOneRequest());
-    next.onFetch(withMeGuardMap({ approveFollowRequest: mockApproveFollowRequestResponse() }));
+  for (const { name, field, response } of [
+    { name: "Approve", field: "approveFollowRequest", response: mockApproveFollowRequestResponse() },
+    { name: "Decline", field: "declineFollowRequest", response: mockDeclineFollowRequestResponse() },
+  ]) {
+    test(`settings: ${name} removes the request, and it does not come back with the Back button`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      let decided = false;
+      answerPreferences(next);
+      answerBlockedUsers(next);
+      next.onFetch(
+        answer(FollowRequestsDocument, () =>
+          mockFollowRequestsResponse(decided ? [] : [mockFollowRequest()]),
+        ),
+      );
+      next.onFetch(
+        answerGraphQL((operation) => {
+          if (operation.field !== field) return undefined;
+          decided = true;
+          return response;
+        }),
+      );
+      const requester = authenticatedPage.getByText("Requester User");
 
-    await authenticatedPage.goto("/en/settings/privacy");
-    await expect(authenticatedPage.getByText("Requester User")).toBeVisible({ timeout: 10000 });
+      await authenticatedPage.goto("/en/settings/privacy");
+      await authenticatedPage.getByRole("button", { name: `${name} Requester User` }).click();
+      await expect(authenticatedPage.getByText("No pending follow requests")).toBeVisible();
+      await expect(requester).toHaveCount(0);
 
-    await authenticatedPage.getByRole("button", { name: /approve/i }).first().click();
+      await settingsNav(authenticatedPage).getByRole("link", { name: "Display" }).click();
+      await expect(authenticatedPage.getByRole("heading", { name: "Display" })).toBeVisible();
+      await authenticatedPage.goBack();
 
-    await expect(authenticatedPage.getByText("Requester User")).not.toBeVisible({ timeout: 10000 });
-  });
-
-  test("settings: decline removes request from list", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerPrivacyPage(next);
-    next.onFetch(answerOneRequest());
-    next.onFetch(withMeGuardMap({ declineFollowRequest: mockDeclineFollowRequestResponse() }));
-
-    await authenticatedPage.goto("/en/settings/privacy");
-    await expect(authenticatedPage.getByText("Requester User")).toBeVisible({ timeout: 10000 });
-
-    await authenticatedPage.getByRole("button", { name: /decline/i }).first().click();
-
-    await expect(authenticatedPage.getByText("Requester User")).not.toBeVisible({ timeout: 10000 });
-  });
+      await expect(
+        authenticatedPage.getByRole("heading", { name: "Follow Requests" }),
+      ).toBeVisible();
+      await expect(requester).toHaveCount(0);
+    });
+  }
 
   test.describe("on a screen taller than the list", () => {
     test.use({ viewport: { width: 1280, height: 3000 } });
@@ -191,12 +208,13 @@ test.describe("Follow Requests", () => {
       authenticatedPage,
       next,
     }) => {
-      const askedAfter: (string | null)[] = [];
-      answerPrivacyPage(next);
+      const asked: FollowRequestsQueryVariables[] = [];
+      answerPreferences(next);
+      answerBlockedUsers(next);
       next.onFetch(
         answer(FollowRequestsDocument, (variables) => {
-          const after = variables.after ?? null;
-          askedAfter.push(after);
+          const { after } = variables;
+          asked.push(variables);
           const page = after ? Number(after.slice("page-".length)) + 1 : 0;
           const isLast = page === 2;
           return {
@@ -228,7 +246,11 @@ test.describe("Follow Requests", () => {
       await expect(authenticatedPage.getByText("Requester 2")).toBeVisible({ timeout: 10000 });
       await expect(authenticatedPage.getByText("Requester 0")).toBeVisible();
       await expect(authenticatedPage.getByText("Requester 1")).toBeVisible();
-      expect(askedAfter).toEqual([null, "page-0", "page-1"]);
+      expect(asked).toEqual([
+        { first: 20 },
+        { first: 20, after: "page-0" },
+        { first: 20, after: "page-1" },
+      ]);
     });
   });
 });

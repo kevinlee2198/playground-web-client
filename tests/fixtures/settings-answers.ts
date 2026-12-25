@@ -1,5 +1,5 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { FollowRequestsDocument } from "@/app/[locale]/settings/follow-requests/follow-requests.generated";
+import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
 import {
   BlockedUsersDocument,
   UserPreferencesDocument,
@@ -13,24 +13,18 @@ export function answerPreferences(next: NextFixture) {
   next.onFetch(answer(UserPreferencesDocument, () => mockPreferencesResponse()));
 }
 
-export function answerPrivacyLists(
-  next: NextFixture,
-  blockedUsers: Parameters<typeof mockBlockedUsersResponse>[0] = [],
-) {
-  next.onFetch(
-    answer(BlockedUsersDocument, () => mockBlockedUsersResponse(blockedUsers)),
-  );
-  next.onFetch(
-    answer(FollowRequestsDocument, () => mockFollowRequestsResponse(), {
-      optional: true,
-    }),
-  );
+type BlockedUsers = Parameters<typeof mockBlockedUsersResponse>[0];
+
+export function answerBlockedUsers(next: NextFixture, blockedUsers: BlockedUsers = []) {
+  next.onFetch(answer(BlockedUsersDocument, () => mockBlockedUsersResponse(blockedUsers)));
 }
 
-export function answerPrivacyPage(
-  next: NextFixture,
-  blockedUsers?: Parameters<typeof mockBlockedUsersResponse>[0],
-) {
+export function answerPrivacyLists(next: NextFixture, blockedUsers?: BlockedUsers) {
+  answerBlockedUsers(next, blockedUsers);
+  next.onFetch(answer(FollowRequestsDocument, () => mockFollowRequestsResponse()));
+}
+
+export function answerPrivacyPage(next: NextFixture, blockedUsers?: BlockedUsers) {
   answerPreferences(next);
   answerPrivacyLists(next, blockedUsers);
 }

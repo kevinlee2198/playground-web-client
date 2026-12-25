@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../helpers/render-with-messages";
@@ -139,18 +139,49 @@ const BLOCKED = {
   ...EMPTY,
   edges: [{ cursor: "c", node: { id: "2", displayName: "Bob Blocked", username: "bob" } }],
 };
+const FAILED = { data: null, errors: [{ message: "failed" }] };
 const ANSWERS: Record<string, object> = {
-  UserPreferences: { data: null, errors: [{ message: "failed" }] },
+  UserPreferences: FAILED,
   BlockedUsers: { data: { blockedUsers: BLOCKED } },
   FollowRequests: { data: { followRequests: EMPTY } },
 };
 
+const operationIn = (body: string): string => JSON.parse(body).operationName;
+
+function answerWith(answers: Record<string, object>) {
+  fetchMock.mockImplementation(async (_url: string, { body }: { body: string }) =>
+    Response.json(answers[operationIn(body)]),
+  );
+}
+
+describe("the follow requests on the privacy page", () => {
+  it("are asked for only as a person", async () => {
+    readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(NOBODY);
+    answerWith(ANSWERS);
+
+    await open(PrivacySettingsPage);
+
+    const sent = fetchMock.mock.calls.map(([, { body }]) => operationIn(body));
+    expect(sent).not.toContain("FollowRequests");
+  });
+
+  it("say so when they do not load, and never that there are none", async () => {
+    readToken.mockResolvedValue(SIGNED_IN);
+    answerWith({ ...ANSWERS, FollowRequests: FAILED });
+
+    await open(PrivacySettingsPage);
+
+    const section = document.getElementById("follow-requests")!;
+    expect(within(section).getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(within(section).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("No pending follow requests")).not.toBeInTheDocument();
+  });
+});
+
 describe("a person whose preferences do not load", () => {
   beforeEach(() => {
     readToken.mockResolvedValue(SIGNED_IN);
-    fetchMock.mockImplementation(async (_url: string, { body }: { body: string }) =>
-      Response.json(ANSWERS[JSON.parse(body).operationName]),
-    );
+    answerWith(ANSWERS);
   });
 
   it("stays on the privacy settings and can try again", async () => {
@@ -162,13 +193,12 @@ describe("a person whose preferences do not load", () => {
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
     expect(signInState()).not.toBeInTheDocument();
     expect(redirect).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByText("Loading…")).not.toBeInTheDocument());
   });
 
   it("still sees the blocked people and the follow requests on the privacy page", async () => {
     await open(PrivacySettingsPage);
 
     expect(screen.getByText("Bob Blocked")).toBeInTheDocument();
-    expect(await screen.findByText("No pending follow requests")).toBeInTheDocument();
+    expect(screen.getByText("No pending follow requests")).toBeInTheDocument();
   });
 });

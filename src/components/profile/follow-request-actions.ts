@@ -3,6 +3,7 @@
 import { errorFragment } from "@/lib/graphql-fragments";
 import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
+import { refresh } from "next/cache";
 
 type FollowRequestActionResult =
   | { success: true }
@@ -42,13 +43,15 @@ async function executeFollowRequestAction(
 }
 
 export async function approveFollowRequest(requestId: string): Promise<FollowRequestActionResult> {
-  return executeFollowRequestAction(
+  const result = await executeFollowRequestAction(
     "approveFollowRequest",
     "ApproveFollowRequestResponse",
     requestId,
     { follow: { id: true } },
     "Failed to approve follow request",
   );
+  if (result.success) refresh();
+  return result;
 }
 
 export async function cancelFollowRequest(requestId: string): Promise<FollowRequestActionResult> {
@@ -62,11 +65,13 @@ export async function cancelFollowRequest(requestId: string): Promise<FollowRequ
 }
 
 export async function declineFollowRequest(requestId: string): Promise<FollowRequestActionResult> {
-  return executeFollowRequestAction(
+  const result = await executeFollowRequestAction(
     "declineFollowRequest",
     "DeclineFollowRequestResponse",
     requestId,
     { id: true },
     "Failed to decline follow request",
   );
+  if (result.success) refresh();
+  return result;
 }
