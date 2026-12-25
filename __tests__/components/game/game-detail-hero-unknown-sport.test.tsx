@@ -63,6 +63,6 @@ describe("GameDetailHero with a sport it does not know", () => {
     await renderHero({ gameStatus: GameStatus.COMPLETE });
 
     expect(screen.queryByText("No score recorded")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit Score" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Edit|Add) Score$/ })).not.toBeInTheDocument();
   });
 });

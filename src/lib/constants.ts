@@ -35,6 +35,10 @@ export const StatusesByChoice: Record<StatusChoice, GameStatus[]> = {
   CANCELLED: [GameStatus.CANCELLED],
 };
 
+export function hasResult(status: GameStatus): boolean {
+  return status === GameStatus.COMPLETE || status === GameStatus.FINALIZED;
+}
+
 export function isKnownSport(value: unknown): value is SportType {
   return isValueOf(SportType, value);
 }

@@ -269,6 +269,8 @@
     "scoreboard": {
       "noParticipants": "Add participants to track scores",
       "edit": "Edit Score",
+      "addScore": "Add Score",
+      "tie": "Tie",
       "confirmed": "Confirmed",
       "save": "Save Score",
       "set": "Set",

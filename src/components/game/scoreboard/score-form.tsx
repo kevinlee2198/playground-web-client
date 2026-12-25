@@ -14,14 +14,13 @@ import {
 import { SetsFields } from "@/components/game/scoreboard/sets-fields";
 import { TennisFields } from "@/components/game/scoreboard/tennis-fields";
 import { Button } from "@/components/ui/button";
+import { GameStatus } from "@/graphql/enums.generated";
 import type { GameMetadataFragment, GameParticipantFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
 import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-
-const START = 0;
 
 function chosenBestOf(metadata: GameMetadataFragment): number | null {
   switch (metadata.__typename) {
@@ -64,7 +63,8 @@ export function ScoreForm({
   const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
   const hasSets = settings.kind !== "points";
   const unit = hasSets ? settings.unit : "set";
-  const saved = draftOf(settings, participantA.score, participantB.score, START);
+  const start = game.gameStatus === GameStatus.IN_PROGRESS ? 0 : null;
+  const saved = draftOf(settings, participantA.score, participantB.score, start);
   const schema = draftSchema(settings, setLimit(settings, game.metadata, saved), t);
 
   const form = useForm({
@@ -128,7 +128,7 @@ export function ScoreForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => form.setFieldValue("draft", (draft) => withNewSet(draft, START))}
+            onClick={() => form.setFieldValue("draft", (draft) => withNewSet(draft, start))}
             disabled={isSaving}
           >
             {t(unit === "game" ? "game.scoreboard.addGame" : "game.scoreboard.addSet")}

@@ -12,7 +12,7 @@ import {
 import { emulateReducedMotion } from "../../../helpers/reduced-motion";
 import { WithMessages } from "../../../helpers/render-with-messages";
 
-function gameScore(a: SideScoreFragment, b: SideScoreFragment, showWinner = false) {
+function gameScore(a: SideScoreFragment, b: SideScoreFragment, showResult = false) {
   const score = sidesScore(a, b);
   if (!score) throw new Error("The sides have no score");
   return (
@@ -21,7 +21,7 @@ function gameScore(a: SideScoreFragment, b: SideScoreFragment, showWinner = fals
       participantA={mockTeam({ id: "1", name: "Team A" })}
       participantB={mockTeam({ id: "2", name: "Team B" })}
       statusPill={<span>Live</span>}
-      showWinner={showWinner}
+      showResult={showResult}
     />
   );
 }

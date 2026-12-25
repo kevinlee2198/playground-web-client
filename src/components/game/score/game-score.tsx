@@ -3,6 +3,7 @@ import { ParticipantName } from "@/components/game/score/participant-name";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { RollingScore } from "@/components/game/score/rolling-score";
 import type { SidesScore } from "@/components/game/score/side-scores";
+import { TypographySmall } from "@/components/ui/typography";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -51,7 +52,7 @@ interface GameScoreProps {
   participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
-  showWinner: boolean;
+  showResult: boolean;
 }
 
 export function GameScore({
@@ -60,7 +61,7 @@ export function GameScore({
   participantB,
   statusPill,
   size = "sm",
-  showWinner,
+  showResult,
 }: GameScoreProps) {
   const t = useTranslations();
 
@@ -72,7 +73,7 @@ export function GameScore({
           total={totalA}
           otherTotal={totalB}
           size={size}
-          showWinner={showWinner}
+          showWinner={showResult}
         />
         {statusPill ? <div className="shrink-0">{statusPill}</div> : null}
         <SideTotal
@@ -80,9 +81,18 @@ export function GameScore({
           total={totalB}
           otherTotal={totalA}
           size={size}
-          showWinner={showWinner}
+          showWinner={showResult}
         />
       </div>
+
+      {showResult && totalA === totalB ? (
+        <TypographySmall
+          as="p"
+          className={cn("text-center font-semibold", size === "lg" && "text-base")}
+        >
+          {t("game.scoreboard.tie")}
+        </TypographySmall>
+      ) : null}
 
       {sets.length > 0 ? (
         <div className="flex items-center justify-center gap-2">

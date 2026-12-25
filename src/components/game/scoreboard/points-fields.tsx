@@ -33,7 +33,6 @@ export function PointsFields({
               value={value[side]}
               onChange={(points) => onChange({ ...value, [side]: points })}
               disabled={disabled}
-              placeholder="0"
             />
           </Field>
         ))}

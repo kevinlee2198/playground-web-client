@@ -43,7 +43,7 @@ export function TennisFields({
               className="w-16"
               aria-label={label}
               value={set[side]}
-              onChange={(games) => enter({ [side]: games ?? 0 })}
+              onChange={(games) => enter({ [side]: games })}
               disabled={disabled}
             />
             <ScoreInput

@@ -9,6 +9,7 @@ import { saveGameScore } from "@/app/[locale]/game/score-actions";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { ScoreForm } from "@/components/game/scoreboard/score-form";
 import { toast } from "@/components/ui/toast";
+import { GameStatus } from "@/graphql/enums.generated";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import { useChange } from "@/hooks/use-change";
 import {
@@ -174,6 +175,50 @@ describe("ScoreForm", () => {
 
     type("Team Alpha", "3");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("starts a score at 0 during the game, and leaves it empty after the game", async () => {
+    const { rerender } = renderWithMessages(<Form scores={[null, null]} />);
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(0);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(0);
+
+    rerender(<Form scores={[null, null]} game={{ gameStatus: GameStatus.COMPLETE }} />);
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(null);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(null);
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+
+  it("adds an empty set after the game", () => {
+    renderWithMessages(
+      <Form
+        scores={[null, null]}
+        game={{ ...pickleballGame(3), gameStatus: GameStatus.COMPLETE }}
+      />,
+    );
+
+    press("Add Game");
+
+    expect(screen.getByLabelText("Team Alpha Game 1")).toHaveValue(null);
+    expect(screen.getByLabelText("Team Beta Game 1")).toHaveValue(null);
+  });
+
+  it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, string, string]>([
+    ["sets", pickleballGame(3), setsScore(0, [11]), "Team Alpha Game 1", "999"],
+    ["tennis", tennisGame(3), tennisScore(0, [6]), "Team Alpha Set 1", "99"],
+  ])("an emptied number must be filled in %s", async (_kind, game, score, label, max) => {
+    renderWithMessages(<Form scores={[score, score]} game={game} />);
+
+    type(label, "");
+    expect(screen.getByLabelText(label)).toHaveValue(null);
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `Enter a whole number from 0 to ${max}.`,
+    );
+    expect(saveScore).not.toHaveBeenCalled();
   });
 
   it("a live event keeps typed numbers", () => {

@@ -9,17 +9,33 @@ import { GameScoreBlock } from "@/components/game/game-score-block";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
-import { mockTeam, pointsScore, tennisDoubles } from "../../../tests/fixtures/mock-data/games";
+import type { SideScoreFragment } from "@/graphql/game.generated";
+import {
+  mockTeam,
+  pointsScore,
+  setsScore,
+  tennisDoubles,
+} from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
-const oneSideWithoutScore: GameDetailFragment["participants"] = {
-  edges: [
-    { node: mockTeam({ id: "10", name: "Team Alpha", score: pointsScore(45) }) },
-    { node: mockTeam({ id: "11", name: "Team Beta" }) },
-  ],
-};
+function sides(
+  scoreA: SideScoreFragment | null,
+  scoreB: SideScoreFragment | null,
+): GameDetailFragment["participants"] {
+  return {
+    edges: [
+      { node: mockTeam({ id: "10", name: "Team Alpha", score: scoreA }) },
+      { node: mockTeam({ id: "11", name: "Team Beta", score: scoreB }) },
+    ],
+  };
+}
+
+const aWinner = sides(pointsScore(45), pointsScore(38));
+const equalTotals = sides(setsScore(1, [25, 25]), setsScore(1, [20, 18]));
+const oneSideWithoutScore = sides(pointsScore(45), null);
+const noScore = sides(null, null);
 
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
@@ -36,6 +52,10 @@ function block(overrides: Partial<GameDetailFragment> = {}) {
 
 function editButton() {
   return screen.queryByRole("button", { name: "Edit Score" });
+}
+
+function addButton() {
+  return screen.queryByRole("button", { name: "Add Score" });
 }
 
 function openForm(overrides?: Partial<GameDetailFragment>) {
@@ -55,7 +75,6 @@ describe("GameScoreBlock", () => {
     expect(screen.getByText("45")).toBeInTheDocument();
     expect(screen.getByText("38")).toBeInTheDocument();
     expect(screen.getByText("The status")).toBeInTheDocument();
-    expect(screen.queryByText("No score recorded")).toBeNull();
   });
 
   it("asks for participants when there are fewer than two", () => {
@@ -70,11 +89,66 @@ describe("GameScoreBlock", () => {
     [GameStatus.IN_PROGRESS, true, true],
     [GameStatus.COMPLETE, true, true],
     [GameStatus.FINALIZED, true, false],
+    [GameStatus.CANCELLED, true, false],
+    [GameStatus.FORFEITED, true, false],
     [GameStatus.IN_PROGRESS, false, false],
-  ])("of a %s game, with canUpdate %s, offers to edit the score: %s", (gameStatus, canUpdate, offers) => {
-    renderWithMessages(block({ gameStatus, canUpdate }));
-
+    [GameStatus.COMPLETE, false, false],
+  ])("of a %s game, with canUpdate %s, offers to enter the score: %s", (gameStatus, canUpdate, offers) => {
+    const { rerender } = renderWithMessages(block({ gameStatus, canUpdate }));
     expect(editButton() !== null).toBe(offers);
+    expect(addButton()).toBeNull();
+
+    for (const participants of [noScore, oneSideWithoutScore]) {
+      rerender(block({ gameStatus, canUpdate, participants }));
+      expect(addButton() !== null).toBe(offers);
+      expect(editButton()).toBeNull();
+    }
+  });
+
+  it.each<[GameStatus, string[], string[], string[]]>([
+    [GameStatus.SCHEDULED, [], [], []],
+    [GameStatus.IN_PROGRESS, [], [], []],
+    [GameStatus.COMPLETE, ["Winner"], ["Tie"], ["No score recorded"]],
+    [GameStatus.FINALIZED, ["Winner"], ["Tie"], ["No score recorded"]],
+    [GameStatus.CANCELLED, [], [], []],
+    [GameStatus.FORFEITED, [], [], []],
+  ])(
+    "of a %s game says %j with different totals, %j with equal ones and %j without a score",
+    (gameStatus, different, equal, missing) => {
+      const said = (participants: GameDetailFragment["participants"]) => {
+        const { unmount } = renderWithMessages(block({ gameStatus, participants }));
+        const texts = ["Winner", "Tie", "No score recorded"].filter((text) =>
+          screen.queryByText(text),
+        );
+        unmount();
+        return texts;
+      };
+
+      expect(said(aWinner)).toEqual(different);
+      expect(said(equalTotals)).toEqual(equal);
+      expect(said(sides(pointsScore(0), pointsScore(0)))).toEqual(equal);
+      expect(said(oneSideWithoutScore)).toEqual(missing);
+      expect(said(noScore)).toEqual(missing);
+    },
+  );
+
+  it("opens the form with Add Score, and Cancel brings the focus back to it", async () => {
+    renderWithMessages(block({ participants: noScore }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Score" }));
+    await waitFor(() => expect(screen.getByLabelText("Team Alpha")).toHaveFocus());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(addButton()).toHaveFocus());
+  });
+
+  it("keeps the focus on the button when a first score arrives", () => {
+    const { rerender } = renderWithMessages(block({ participants: noScore }));
+    addButton()?.focus();
+
+    rerender(block());
+
+    expect(editButton()).toHaveFocus();
   });
 
   it("opens the form in place of the score, and Cancel brings the score and the button back", async () => {
@@ -89,7 +163,8 @@ describe("GameScoreBlock", () => {
   });
 
   it("focuses the first button of a score form that has no input yet", async () => {
-    openForm({ ...tennisDoubles, participants: oneSideWithoutScore });
+    renderWithMessages(block({ ...tennisDoubles, participants: noScore }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Score" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Add Set" })).toHaveFocus());
   });
@@ -104,16 +179,12 @@ describe("GameScoreBlock", () => {
     expect(container.firstElementChild?.getAttribute("aria-atomic")).toBe(atomic);
   });
 
-  it("shows the matchup and No score recorded when a side has no score", () => {
-    renderWithMessages(
-      block({ gameStatus: GameStatus.COMPLETE, participants: oneSideWithoutScore }),
-    );
+  it("shows the matchup with the status when a side has no score", () => {
+    renderWithMessages(block({ participants: oneSideWithoutScore }));
 
     expect(screen.getByText("Team Alpha vs Team Beta")).toHaveClass("max-w-full", "wrap-anywhere");
-    expect(screen.getByText("No score recorded")).toBeInTheDocument();
     expect(screen.getByText("The status")).toBeInTheDocument();
     expect(screen.queryByText("45")).toBeNull();
-    expect(editButton()).toBeInTheDocument();
   });
 
   it("shows the score of a sport it does not know, without the button", () => {
@@ -124,7 +195,9 @@ describe("GameScoreBlock", () => {
   });
 
   it("shows only the matchup for a score of a kind it does not know", () => {
-    renderWithMessages(block({ participants: unknownScoreSides }));
+    renderWithMessages(
+      block({ gameStatus: GameStatus.COMPLETE, participants: unknownScoreSides }),
+    );
 
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.queryByText("No score recorded")).toBeNull();

@@ -50,14 +50,13 @@ describe("GameCard", () => {
     mockDateTime.mockClear();
   });
 
-  it("renders a completed game with Final status, scores, and winner crown", () => {
+  it("renders a completed game with Final status, and scores", () => {
     renderWithMessages(<GameCard game={basketballGameCard()} />);
     expect(screen.getByText("Final")).toBeInTheDocument();
     expect(screen.getByText("45")).toBeInTheDocument();
     expect(screen.getByText("38")).toBeInTheDocument();
     expect(screen.getByText("Team Alpha")).toBeInTheDocument();
     expect(screen.getByText("Team Beta")).toBeInTheDocument();
-    expect(screen.getByText("Winner")).toBeInTheDocument();
   });
 
   it.each([
@@ -185,17 +184,32 @@ describe("GameCard", () => {
     );
   });
 
-  it("shows the matchup instead of a score when one side has none", () => {
-    const participants = {
-      edges: [
-        { node: mockTeam({ id: "1", name: "Team Alpha", score: pointsScore(45) }) },
-        { node: mockTeam({ id: "2", name: "Team Beta" }) },
-      ],
-    };
-    renderWithMessages(<GameCard game={basketballGameCard({ participants })} />);
+  const sides = (scoreA: number | null, scoreB: number | null) => ({
+    edges: [
+      { node: mockTeam({ id: "1", name: "Team Alpha", score: scoreA === null ? null : pointsScore(scoreA) }) },
+      { node: mockTeam({ id: "2", name: "Team Beta", score: scoreB === null ? null : pointsScore(scoreB) }) },
+    ],
+  });
+
+  it.each([
+    ["one side has", 45],
+    ["both sides have", null],
+  ])("shows only the matchup of a complete game when %s no score", (_who, scoreA) => {
+    renderWithMessages(<GameCard game={basketballGameCard({ participants: sides(scoreA, null) })} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
-    expect(screen.queryByText("45")).not.toBeInTheDocument();
-    expect(screen.queryByText("Winner")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(45|0|Winner|Tie|No score recorded)$/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [GameStatus.COMPLETE, 45, "Winner"],
+    [GameStatus.COMPLETE, 38, "Tie"],
+    [GameStatus.IN_PROGRESS, 38, undefined],
+    [GameStatus.FORFEITED, 45, undefined],
+  ])("of a %s game with %i to 38 says %s", (gameStatus, scoreA, result) => {
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ gameStatus, participants: sides(scoreA, 38) })} />,
+    );
+    expect(screen.queryByText(/^(Winner|Tie)$/)?.textContent).toBe(result);
   });
 
   it("renders a live game with Live pill and breathing dot", () => {

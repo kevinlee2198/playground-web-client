@@ -18,6 +18,7 @@ import {
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
+  hasResult,
   isKnownSport,
 } from "@/lib/constants";
 import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
@@ -207,7 +208,7 @@ export function GameCard({
                 score={score}
                 participantA={participants[0]}
                 participantB={participants[1]}
-                showWinner={!isLive}
+                showResult={hasResult(game.gameStatus)}
               />
             </div>
           ) : (

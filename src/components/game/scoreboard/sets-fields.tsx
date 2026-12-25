@@ -37,7 +37,7 @@ export function SetsFields({
             className="w-16"
             aria-label={label}
             value={set[side]}
-            onChange={(points) => enter({ [side]: points ?? 0 })}
+            onChange={(points) => enter({ [side]: points })}
             disabled={disabled}
           />
         )}

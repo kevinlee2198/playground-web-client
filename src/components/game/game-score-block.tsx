@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { isKnownSport } from "@/lib/constants";
+import { hasResult, isKnownSport } from "@/lib/constants";
 import type { GameDetailFragment } from "./live/game-detail-client.generated";
 
 interface GameScoreBlockProps {
@@ -80,18 +80,8 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const [participantA, participantB] = participants;
   const score = sidesScore(participantA.score, participantB.score);
 
-  const editButton = canEdit ? (
-    <Button
-      ref={editButtonRef}
-      variant="ghost"
-      size="icon"
-      className="min-h-11 min-w-11"
-      aria-label={t("game.scoreboard.edit")}
-      onClick={() => setIsEditing(true)}
-    >
-      <Pencil className="h-4 w-4" />
-    </Button>
-  ) : null;
+  const scoreMissing = participantA.score === null || participantB.score === null;
+  const showResult = hasResult(game.gameStatus);
 
   function renderScoreArea(): ReactNode {
     if (isEditing) {
@@ -107,33 +97,41 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         </div>
       );
     }
-    if (!score) {
-      const noScoreRecorded = participantA.score === null || participantB.score === null;
-      return (
-        <div className="flex flex-col items-center gap-2 text-center">
-          {statusPill}
-          <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
-            {`${getParticipantName(participantA, t)} ${t("profile.games.vs")} ${getParticipantName(participantB, t)}`}
-          </TypographyLarge>
-          {noScoreRecorded ? (
-            <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
-          ) : null}
-          {editButton}
-        </div>
-      );
-    }
     return (
-      <>
-        <GameScore
-          score={score}
-          participantA={participantA}
-          participantB={participantB}
-          statusPill={statusPill}
-          size="lg"
-          showWinner={!isLive}
-        />
-        {editButton}
-      </>
+      <div className={score ? undefined : "flex flex-col items-center gap-2 text-center"}>
+        {score ? (
+          <GameScore
+            score={score}
+            participantA={participantA}
+            participantB={participantB}
+            statusPill={statusPill}
+            size="lg"
+            showResult={showResult}
+          />
+        ) : (
+          <>
+            {statusPill}
+            <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
+              {`${getParticipantName(participantA, t)} ${t("profile.games.vs")} ${getParticipantName(participantB, t)}`}
+            </TypographyLarge>
+            {showResult && scoreMissing ? (
+              <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
+            ) : null}
+          </>
+        )}
+        {canEdit ? (
+          <Button
+            ref={editButtonRef}
+            variant={scoreMissing ? "outline" : "ghost"}
+            size={scoreMissing ? "default" : "icon"}
+            className="min-h-11 min-w-11"
+            aria-label={scoreMissing ? undefined : t("game.scoreboard.edit")}
+            onClick={() => setIsEditing(true)}
+          >
+            {scoreMissing ? t("game.scoreboard.addScore") : <Pencil className="h-4 w-4" />}
+          </Button>
+        ) : null}
+      </div>
     );
   }
 

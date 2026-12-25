@@ -54,9 +54,9 @@ test("owner sees the matchup and No score recorded, and can add the score", asyn
     authenticatedPage.getByText("Alice Example vs Bob Example"),
   ).toBeVisible();
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
-  const editButton = authenticatedPage.getByRole("button", { name: "Edit Score" });
-  await waitUntilLive(editButton);
-  await editButton.click();
+  const addButton = authenticatedPage.getByRole("button", { name: "Add Score" });
+  await waitUntilLive(addButton);
+  await addButton.click();
   await expect(
     authenticatedPage.getByRole("button", { name: "Add Set" }),
   ).toBeFocused();
@@ -71,7 +71,7 @@ test("a non-member sees No score recorded", async ({
 
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
   await expect(
-    authenticatedPage.getByRole("button", { name: "Edit Score" }),
+    authenticatedPage.getByRole("button", { name: "Add Score" }),
   ).toHaveCount(0);
 });
 

@@ -92,19 +92,32 @@ describe("a saved score", () => {
   });
 });
 
-it.each<[string, SportScoreSettings, ScoreDraft]>([
-  ["points", points, pointsDraft(0, 0)],
-  ["sets", sets, setsDraft()],
-  ["tennis", tennis, tennisDraft()],
-])("a missing score in %s opens with the starting value", (_kind, settings, draft) => {
-  expect(draftOf(settings, null, null, 0)).toEqual(draft);
-});
+describe.each([0, null])("with the starting value %s", (start) => {
+  it.each<
+    [string, SportScoreSettings, SideScoreFragment | null, SideScoreFragment | null, ScoreDraft]
+  >([
+    ["points", points, null, null, pointsDraft(start, start)],
+    ["sets", sets, null, null, setsDraft()],
+    ["tennis", tennis, null, null, tennisDraft()],
+    ["points of side B", points, null, pointsScore(38), pointsDraft(start, 38)],
+    ["sets of side A", sets, setsScore(1, [25, 0]), null, setsDraft([25, start], [0, start])],
+    [
+      "tennis of side B",
+      tennis,
+      null,
+      tennisScore(1, [[6, 4], 3]),
+      tennisDraft([start, 6, null, 4], [start, 3]),
+    ],
+  ])("opens %s", (_saved, settings, a, b, draft) => {
+    expect(draftOf(settings, a, b, start)).toEqual(draft);
+  });
 
-it.each<[string, ScoreDraft, ScoreDraft]>([
-  ["sets", setsDraft([25, 20]), setsDraft([25, 20], [0, 0])],
-  ["tennis", tennisDraft([6, 3]), tennisDraft([6, 3], [0, 0])],
-])("a set added in %s has the starting value on both sides", (_kind, draft, longer) => {
-  expect(withNewSet(draft, 0)).toEqual(longer);
+  it.each<[string, ScoreDraft, ScoreDraft]>([
+    ["sets", setsDraft([25, 20]), setsDraft([25, 20], [start, start])],
+    ["tennis", tennisDraft([6, 3]), tennisDraft([6, 3], [start, start])],
+  ])("adds a set in %s", (_kind, draft, longer) => {
+    expect(withNewSet(draft, start)).toEqual(longer);
+  });
 });
 
 describe("the rules", () => {
