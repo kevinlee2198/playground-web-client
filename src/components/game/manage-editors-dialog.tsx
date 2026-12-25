@@ -139,6 +139,12 @@ export function ManageEditorsDialog({
     if (!value.trim()) setSearchResults([]);
   };
 
+  const readMembersAgain = () => {
+    setRemoveTarget(null);
+    setTransferTarget(null);
+    return loadMembers(openingRef.current);
+  };
+
   const handleAdd = (user: UserSearchResultFragment) => {
     send((owner) => addGameEditor(owner, gameId, user.id), {
       worked: ({ gameMember }) => {
@@ -149,7 +155,7 @@ export function ManageEditorsDialog({
         setSearchQuery("");
         setSearchResults([]);
       },
-      readAgain: () => loadMembers(openingRef.current),
+      readAgain: readMembersAgain,
     });
   };
 
@@ -161,10 +167,7 @@ export function ManageEditorsDialog({
         setMembers((prev) => prev.filter((e) => e.node.id !== removeTarget.id));
         setRemoveTarget(null);
       },
-      readAgain: () => {
-        setRemoveTarget(null);
-        return loadMembers(openingRef.current);
-      },
+      readAgain: readMembersAgain,
     });
   };
 
@@ -173,14 +176,10 @@ export function ManageEditorsDialog({
     const { id: userId } = transferTarget.user;
     send((owner) => transferGameOwnership(owner, gameId, userId), {
       worked: () => {
-        setTransferTarget(null);
         setIsLoading(true);
-        void loadMembers(openingRef.current);
+        void readMembersAgain();
       },
-      readAgain: () => {
-        setTransferTarget(null);
-        return loadMembers(openingRef.current);
-      },
+      readAgain: readMembersAgain,
     });
   };
 

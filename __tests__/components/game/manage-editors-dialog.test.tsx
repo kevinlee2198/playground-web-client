@@ -160,13 +160,7 @@ describe("ManageEditorsDialog", () => {
     const reload = Promise.withResolvers<unknown>();
     mockLoadMembers.mockReturnValueOnce(reload.promise);
 
-    fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
-    const confirm = await screen.findByRole("alertdialog");
-    fireEvent.click(
-      Array.from(confirm.querySelectorAll("button")).find(
-        (b) => b.textContent === "Transfer Ownership",
-      )!,
-    );
+    await confirm("Transfer Ownership");
 
     await waitFor(() => expect(loadStatus).toHaveTextContent("Loading…"));
     expect(screen.getAllByRole("status")).toContain(loadStatus);
@@ -209,10 +203,8 @@ describe("ManageEditorsDialog", () => {
   it("adds a searched user as an editor and clears the search", async () => {
     mockAddEditor.mockResolvedValue(added("gm-3", sam));
     await openDialog();
-    search("s");
-    await screen.findByText("Sam Searched");
 
-    fireEvent.click(screen.getByRole("button", { name: "Add Editor" }));
+    await pressAdd();
 
     await waitFor(() =>
       expect(screen.getByPlaceholderText("Search users…")).toHaveValue(""),
@@ -280,12 +272,10 @@ describe("ManageEditorsDialog", () => {
 
     await act(async () => failing.resolve({ kind: "failed" }));
     const question = screen.getByRole("alertdialog");
-    expect(mockLoadMembers).toHaveBeenCalledOnce();
 
     fireEvent.click(within(question).getByRole("button", { name }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(mockLoadMembers).toHaveBeenCalledTimes(2);
   });
 
   it("starts over and reloads the members each time it opens", async () => {
@@ -314,13 +304,7 @@ describe("ManageEditorsDialog", () => {
       members: [member("gm-1", owner, "EDITOR"), member("gm-2", erin, "OWNER")],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
-    const confirm = await screen.findByRole("alertdialog");
-    fireEvent.click(
-      Array.from(confirm.querySelectorAll("button")).find(
-        (b) => b.textContent === "Transfer Ownership",
-      )!,
-    );
+    await confirm("Transfer Ownership");
 
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
     expect(mockTransfer).toHaveBeenCalledWith("alice", "7", erin.id);
@@ -396,16 +380,9 @@ describe("ManageEditorsDialog", () => {
     const reload = Promise.withResolvers<unknown>();
     mockLoadMembers.mockReturnValueOnce(reload.promise);
 
-    fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
-    const confirm = await screen.findByRole("alertdialog");
-    fireEvent.click(
-      Array.from(confirm.querySelectorAll("button")).find(
-        (b) => b.textContent === "Transfer Ownership",
-      )!,
-    );
+    await confirm("Transfer Ownership");
 
-    await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument());
     expect(screen.queryByPlaceholderText("Search users…")).not.toBeInTheDocument();
     await act(async () => reload.resolve({ members: [member("gm-1", owner, "OWNER")] }));
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();

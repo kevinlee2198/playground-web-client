@@ -326,8 +326,7 @@ describe("InviteUsersDialog", () => {
     const cancelled = Promise.withResolvers<unknown>();
     mockCancelInvitation.mockReturnValue(cancelled.promise);
     await openDialog();
-    search("o");
-    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    await stage("Alice Smith");
     const cancel = screen.getByRole("button", { name: "Cancel invitation" });
 
     fireEvent.click(cancel);

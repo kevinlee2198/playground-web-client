@@ -60,7 +60,6 @@ describe("AddTeamForm", () => {
   it("keeps the request id for a retry and makes a new one for the next team", async () => {
     vi.mocked(addTeamParticipant).mockResolvedValueOnce({ success: false, message: "Failed" });
     const { name, submit } = renderForm();
-    const sentIds = () => vi.mocked(addTeamParticipant).mock.calls.map(([input]) => input.requestId);
 
     fireEvent.change(name, { target: { value: "Reds" } });
     fireEvent.click(submit);
@@ -73,7 +72,9 @@ describe("AddTeamForm", () => {
     fireEvent.click(submit);
     await waitFor(() => expect(addTeamParticipant).toHaveBeenCalledTimes(3));
 
-    const [first, retry, next] = sentIds();
+    const [first, retry, next] = vi
+      .mocked(addTeamParticipant)
+      .mock.calls.map(([input]) => input.requestId);
     expect(first).toEqual(expect.any(String));
     expect(retry).toBe(first);
     expect(next).toEqual(expect.any(String));

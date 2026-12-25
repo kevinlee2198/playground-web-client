@@ -154,7 +154,6 @@ function InviteUsersPanel({
   }
 
   function handleSend(): void {
-    setNotInvited([]);
     send(
       (owner) =>
         sendGameInvitations(
