@@ -11,10 +11,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useChange } from "@/hooks/use-change";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { useTransition } from "react";
-import { toast } from "@/components/ui/toast";
 
 interface DeleteGameDialogProps {
   gameId: string;
@@ -29,23 +28,16 @@ export function DeleteGameDialog({
 }: DeleteGameDialogProps) {
   const t = useTranslations();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [isDeleting, send] = useChange();
 
   const handleDelete = () => {
-    startTransition(async () => {
-      const result = await deleteGame(gameId);
-      if (result.success) {
-        toast.add({ title: t("game.success.deleted"), type: "success" });
-        router.push("/games");
-      } else {
-        toast.add({ title: result.message || t("game.errors.deleteError"), type: "error" });
-        onOpenChange(false);
-      }
+    send((owner) => deleteGame(owner, gameId), {
+      worked: () => router.push("/games"),
     });
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={isDeleting ? undefined : onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
@@ -56,11 +48,15 @@ export function DeleteGameDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>
+          <AlertDialogCancel disabled={isDeleting}>
             {t("common.actions.cancel")}
           </AlertDialogCancel>
-          <AlertDialogAction onClick={handleDelete} disabled={isPending}>
-            {isPending
+          <AlertDialogAction
+            onClick={handleDelete}
+            disabled={isDeleting}
+            focusableWhenDisabled
+          >
+            {isDeleting
               ? t("common.pending.deleting")
               : t("common.actions.delete")}
           </AlertDialogAction>

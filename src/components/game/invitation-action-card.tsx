@@ -7,10 +7,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
 import { CheckCircle, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useTransition } from "react";
-import { toast } from "@/components/ui/toast";
 import type { InvitationActionCardFragment } from "./invitation-action-card.generated";
 
 interface InvitationActionCardProps {
@@ -26,30 +25,16 @@ export function InvitationActionCard({
 }: InvitationActionCardProps) {
   const t = useTranslations("invitations");
   const tCommon = useTranslations("common");
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
 
   if (isParticipant) return null;
 
   function handleAccept() {
-    startTransition(async () => {
-      const result = await acceptGameInvitation(invitation.id);
-      if (result.success) {
-        toast.add({ title: t("success.accepted"), type: "success" });
-      } else {
-        toast.add({ title: result.message ?? t("errors.acceptFailed"), type: "error" });
-      }
-    });
+    send((owner) => acceptGameInvitation(owner, invitation.id));
   }
 
   function handleDecline() {
-    startTransition(async () => {
-      const result = await declineGameInvitation(invitation.id);
-      if (result.success) {
-        toast.add({ title: t("success.declined"), type: "success" });
-      } else {
-        toast.add({ title: result.message ?? t("errors.declineFailed"), type: "error" });
-      }
-    });
+    send((owner) => declineGameInvitation(owner, invitation.id));
   }
 
   if (invitation.status === GameInvitationStatus.PENDING) {

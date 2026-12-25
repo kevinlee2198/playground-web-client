@@ -17,10 +17,11 @@ import {
   ParticipationType,
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { useChange } from "@/hooks/use-change";
 import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AddTeamForm } from "./add-team-form";
 import { IndividualParticipantList } from "./individual-participant-list";
 import { TeamCard } from "./team-card";
@@ -35,7 +36,10 @@ export function GameParticipants({
   currentUserId,
 }: GameParticipantsProps) {
   const t = useTranslations();
+  const addTeamChange = useChange();
+  const [isAddingTeam] = addTeamChange;
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
+  const addTeamButtonRef = useRef<HTMLButtonElement>(null);
 
   const sportFormat = getFormatFromMetadata(game.metadata);
   const knownSport = isKnownSport(game.sportType);
@@ -60,12 +64,15 @@ export function GameParticipants({
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
+        <div id="participants-title" tabIndex={-1}>
+          <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
+        </div>
         {knownSport &&
           isTeamBased &&
           !atParticipantLimit &&
           game.viewerCan.addParticipants && (
             <Button
+              ref={addTeamButtonRef}
               variant="outline"
               size="sm"
               onClick={() => setShowAddTeamDialog(true)}
@@ -126,12 +133,20 @@ export function GameParticipants({
         />
       )}
 
-      <Dialog open={showAddTeamDialog} onOpenChange={setShowAddTeamDialog}>
-        <DialogContent>
+      <Dialog
+        open={showAddTeamDialog}
+        onOpenChange={isAddingTeam ? undefined : setShowAddTeamDialog}
+      >
+        <DialogContent
+          finalFocus={() =>
+            addTeamButtonRef.current ?? document.getElementById("participants-title")
+          }
+        >
           <DialogHeader>
             <DialogTitle>{t("game.participants.addTeam")}</DialogTitle>
           </DialogHeader>
           <AddTeamForm
+            change={addTeamChange}
             gameId={game.id}
             onSuccess={() => setShowAddTeamDialog(false)}
           />

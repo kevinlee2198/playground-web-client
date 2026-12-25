@@ -16,13 +16,6 @@ export interface UpdateParticipantScoreEntry {
   metadata: ParticipantMetadataInput;
 }
 
-export interface ParticipantActionResult {
-  success: boolean;
-  participantId?: string;
-  errorType?: string;
-  message?: string;
-}
-
 export interface GameSortParams {
   field: GameSortField;
   direction: SortDirection;

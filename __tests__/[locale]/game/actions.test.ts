@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
-vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-import { refresh, revalidatePath } from "next/cache";
 import {
   addGameEditor,
   createGame,
@@ -49,7 +48,7 @@ import type {
 import { readToken } from "@/lib/graphql/access-token";
 import {
   answerWith,
-  describeMutation,
+  describeChange,
   failRequest,
   sentRequests,
   signedIn,
@@ -76,6 +75,7 @@ stubBackend();
 
 const newGame: CreateGameInput = {
   basketball: {
+    requestId: "request-1",
     startDate: START,
     metadata: { format: BasketballFormat.FIVE_ON_FIVE, periods: 4 },
     location: {
@@ -85,47 +85,37 @@ const newGame: CreateGameInput = {
   },
 };
 
-describeMutation("createGame", {
-  call: () => createGame(newGame),
+describeChange("createGame", {
+  call: (owner) => createGame(owner, newGame),
   document: CreateGameDocument,
   answer: { createGame: { __typename: "CreateGameResponse", game } },
   input: newGame,
-  result: { success: true, gameId: "7" },
-  path: "/[locale]/games",
-  failure: "Failed to create game",
+  refreshes: false,
 });
 
-describeMutation("updateGame", {
-  call: () => updateGame({ id: "7", startDate: START }),
+describeChange("updateGame", {
+  call: (owner) => updateGame(owner, { id: "7", startDate: START }),
   document: UpdateGameDocument,
-  answer: { updateGame: { __typename: "UpdateGameResponse", game } },
+  answer: { updateGame: { __typename: "UpdateGameResponse" } },
   input: { id: "7", startDate: START },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to update game",
+  checksInput: true,
 });
 
 describe("updateGame's input", () => {
   async function sentInput(input: UpdateGameInput) {
-    answerWith({
-      data: { updateGame: { __typename: "UpdateGameResponse", game } },
-    });
-    const result = await updateGame(input as Parameters<typeof updateGame>[0]);
-    return { result, input: sentRequests()[0]?.variables.input };
+    answerWith({ data: { updateGame: { __typename: "UpdateGameResponse" } } });
+    await updateGame("subject", input as Parameters<typeof updateGame>[1]);
+    return sentRequests()[0].variables.input;
   }
 
   it("refuses to clear the start date, and sends nothing", async () => {
-    const { result } = await sentInput({ id: "7", startDate: null });
+    await expect(sentInput({ id: "7", startDate: null })).rejects.toThrow();
 
-    expect(result).toEqual({
-      success: false,
-      errorType: "UNEXPECTED_ERROR",
-      message: "Failed to update game",
-    });
     expect(sentRequests()).toEqual([]);
   });
 
   it("leaves out what is undefined", async () => {
-    const { input } = await sentInput({
+    const input = await sentInput({
       id: "7",
       startDate: undefined,
       description: undefined,
@@ -148,7 +138,7 @@ describe("updateGame's input", () => {
       statEntryMode: null,
     };
 
-    expect((await sentInput(cleared)).input).toStrictEqual(cleared);
+    expect(await sentInput(cleared)).toStrictEqual(cleared);
   });
 
   it.each<[string, UpdateGameInput["metadata"]]>([
@@ -201,138 +191,80 @@ describe("updateGame's input", () => {
       statEntryMode: StatEntryMode.MANAGER_ONLY,
     };
 
-    expect((await sentInput(everything)).input).toStrictEqual(everything);
+    expect(await sentInput(everything)).toStrictEqual(everything);
   });
 
   it("refuses a number that arrives as text", async () => {
-    await sentInput({
-      id: "7",
-      metadata: { baseball: { innings: "7" as unknown as number } },
-    });
+    await expect(
+      sentInput({
+        id: "7",
+        metadata: { baseball: { innings: "7" as unknown as number } },
+      }),
+    ).rejects.toThrow();
 
     expect(sentRequests()).toEqual([]);
   });
 });
 
-describeMutation("deleteGame", {
-  call: () => deleteGame("7"),
+describeChange("deleteGame", {
+  call: (owner) => deleteGame(owner, "7"),
   document: DeleteGameDocument,
-  answer: { deleteGame: { __typename: "DeleteGameResponse", id: "7" } },
+  answer: { deleteGame: { __typename: "DeleteGameResponse" } },
   input: { id: "7" },
-  result: { success: true },
-  path: "/[locale]/games",
-  failure: "Failed to delete game",
+  refreshes: false,
 });
 
-describeMutation("startGame", {
-  call: () => startGame("7"),
+describeChange("startGame", {
+  call: (owner) => startGame(owner, "7"),
   document: StartGameDocument,
-  answer: { startGame: { __typename: "StartGameResponse", game } },
+  answer: { startGame: { __typename: "StartGameResponse" } },
   input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to start game",
 });
 
-describeMutation("startGame with a date", {
-  call: () => startGame("7", START),
-  document: StartGameDocument,
-  answer: { startGame: { __typename: "StartGameResponse", game } },
-  input: { id: "7", startDate: START },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to start game",
+describeChange("endGame", {
+  call: (owner) => endGame(owner, "7"),
+  document: EndGameDocument,
+  answer: { endGame: { __typename: "EndGameResponse" } },
+  input: { id: "7" },
 });
 
-describe("endGame", () => {
-  it("sends its document and the game, and refreshes the page", async () => {
-    const endGameResponse = { __typename: "EndGameResponse" };
-    answerWith({ data: { endGame: endGameResponse } });
-
-    expect(await endGame("subject", "7")).toStrictEqual({ kind: "worked", data: endGameResponse });
-
-    expect(sentRequests()).toEqual([
-      expect.objectContaining({
-        query: EndGameDocument,
-        variables: { input: { id: "7" } },
-        headers: expect.objectContaining(signedIn),
-      }),
-    ]);
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("refreshes the page once when it is refused", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const error = { __typename: "RefusedError", reference: "reference-1" };
-    answerWith({ data: { endGame: error } });
-
-    expect(await endGame("subject", "7")).toStrictEqual({ kind: "refused", error });
-    expect(refresh).toHaveBeenCalledOnce();
-  });
-
-  it("leaves the page alone when the request fails", async () => {
-    failRequest();
-
-    expect(await endGame("subject", "7")).toStrictEqual({ kind: "failed" });
-    expect(refresh).not.toHaveBeenCalled();
-  });
-});
-
-describeMutation("finalizeGameResults", {
-  call: () => finalizeGameResults("7"),
+describeChange("finalizeGameResults", {
+  call: (owner) => finalizeGameResults(owner, "7"),
   document: FinalizeGameResultsDocument,
-  answer: {
-    finalizeGameResults: { __typename: "FinalizeGameResultsResponse", game },
-  },
+  answer: { finalizeGameResults: { __typename: "FinalizeGameResultsResponse" } },
   input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to confirm game results",
 });
 
-describeMutation("unfinalizeGameResults", {
-  call: () => unfinalizeGameResults("7"),
+describeChange("unfinalizeGameResults", {
+  call: (owner) => unfinalizeGameResults(owner, "7"),
   document: UnfinalizeGameResultsDocument,
-  answer: {
-    unfinalizeGameResults: { __typename: "UnfinalizeGameResultsResponse", game },
-  },
+  answer: { unfinalizeGameResults: { __typename: "UnfinalizeGameResultsResponse" } },
   input: { id: "7" },
-  result: { success: true, gameId: "7" },
-  failure: "Failed to reopen game results",
 });
 
-describeMutation("addGameEditor", {
-  call: () => addGameEditor("7", "10"),
+describeChange("addGameEditor", {
+  call: (owner) => addGameEditor(owner, "7", "10"),
   document: AddGameEditorDocument,
   answer: {
     addGameEditor: { __typename: "AddGameEditorResponse", gameMember: editor },
   },
   input: { gameId: "7", userId: "10" },
-  result: { success: true, gameMember: editor },
-  failure: "Failed to add editor",
+  refreshes: false,
 });
 
-describeMutation("removeGameEditor", {
-  call: () => removeGameEditor("7", "10"),
+describeChange("removeGameEditor", {
+  call: (owner) => removeGameEditor(owner, "7", "10"),
   document: RemoveGameEditorDocument,
-  answer: {
-    removeGameEditor: { __typename: "RemoveGameEditorResponse", id: "m1" },
-  },
+  answer: { removeGameEditor: { __typename: "RemoveGameEditorResponse" } },
   input: { gameId: "7", userId: "10" },
-  result: { success: true },
-  failure: "Failed to remove editor",
+  refreshes: false,
 });
 
-describeMutation("transferGameOwnership", {
-  call: () => transferGameOwnership("7", "10"),
+describeChange("transferGameOwnership", {
+  call: (owner) => transferGameOwnership(owner, "7", "10"),
   document: TransferGameOwnershipDocument,
-  answer: {
-    transferGameOwnership: {
-      __typename: "TransferGameOwnershipResponse",
-      gameMember: editor,
-    },
-  },
+  answer: { transferGameOwnership: { __typename: "TransferGameOwnershipResponse" } },
   input: { gameId: "7", userId: "10" },
-  result: { success: true, gameMember: editor },
-  failure: "Failed to transfer ownership",
 });
 
 describe("loadGameMembers", () => {

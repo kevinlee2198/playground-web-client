@@ -11,6 +11,7 @@ vi.mock("@/app/[locale]/game/participant-actions", () => ({}));
 vi.mock("@/components/game/add-team-form", () => ({ AddTeamForm: () => null }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({
+  useRouter: vi.fn(),
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),

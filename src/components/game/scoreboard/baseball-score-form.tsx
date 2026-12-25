@@ -5,14 +5,15 @@ import { Button } from "@/components/ui/button";
 import { FormTextField } from "@/components/ui/form-field";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
+import type { useChange } from "@/hooks/use-change";
 import type { UpdateParticipantScoreEntry } from "@/lib/types/game";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
 interface BaseballScoreFormProps {
+  change: ReturnType<typeof useChange>;
   sportType: typeof SportType.BASEBALL;
   participantA: GameParticipantFragment;
   participantB: GameParticipantFragment;
@@ -42,6 +43,7 @@ function extractScore(participant: GameParticipantFragment): number {
 }
 
 export function BaseballScoreForm({
+  change: [isPending, send],
   participantA,
   participantB,
   nameA,
@@ -50,8 +52,6 @@ export function BaseballScoreForm({
   onCancel,
 }: BaseballScoreFormProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -77,8 +77,6 @@ export function BaseballScoreForm({
       },
     },
     onSubmit: async ({ value }) => {
-      setError(null);
-
       const isTeam = participantA.__typename === "TeamInstance";
       const entries: UpdateParticipantScoreEntry[] = [
         {
@@ -93,17 +91,9 @@ export function BaseballScoreForm({
         },
       ];
 
-      startTransition(async () => {
-        const result = await updateParticipantScores(entries);
-        if (result.success) {
-          toast.add({ title: t("game.scoreboard.scoreUpdated"), type: "success" });
-          onSuccess();
-        } else {
-          const errorMsg =
-            result.message || t("game.scoreboard.scoreUpdateError");
-          setError(errorMsg);
-          toast.add({ title: errorMsg, type: "error" });
-        }
+      send((owner) => updateParticipantScores(owner, entries), {
+        worked: onSuccess,
+        input: () => toast.add({ title: t("common.outcomes.failed"), type: "error" }),
       });
     },
   });
@@ -144,12 +134,6 @@ export function BaseballScoreForm({
           </form.Field>
         </div>
       </div>
-
-      {error && (
-        <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3">
-          <p className="text-sm text-destructive">{error}</p>
-        </div>
-      )}
 
       <div className="flex justify-end gap-2">
         <Button

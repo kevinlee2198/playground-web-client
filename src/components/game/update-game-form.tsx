@@ -23,6 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TypographyMuted } from "@/components/ui/typography";
+import type { useChange } from "@/hooks/use-change";
 import { isKnownSport } from "@/lib/constants";
 import { locationToValue } from "@/lib/location-utils";
 import {
@@ -38,8 +40,7 @@ import type { LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useState } from "react";
 import { updateGameFormSchema } from "./game-form-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
@@ -54,6 +55,7 @@ function validateUpdateGameForm({ value }: { value: unknown }) {
 }
 
 interface UpdateGameFormProps {
+  change: ReturnType<typeof useChange>;
   gameId: string;
   isStartEditable: boolean;
   currentStartDate: string;
@@ -117,13 +119,78 @@ function buildDefaultValues(
       : (undefined as number | undefined),
     location: (currentLocation
       ? locationToValue(currentLocation)
-      : undefined) as LocationValue | null | undefined,
+      : null) as LocationValue | null,
     visibility: currentVisibility,
     statEntryMode: currentStatEntryMode,
   };
 }
 
+type GameValues = ReturnType<typeof buildDefaultValues>;
+
+function changedValues(opened: GameValues, value: GameValues): Partial<GameValues> {
+  const names = Object.keys(value) as (keyof GameValues)[];
+  return Object.fromEntries(
+    names
+      .filter((name) =>
+        name === "startDate"
+          ? value.startDate.getTime() !== opened.startDate.getTime()
+          : value[name] !== opened[name],
+      )
+      .map((name) => [name, value[name]]),
+  );
+}
+
+function changedInput(
+  gameId: string,
+  sportType: SportType,
+  opened: GameValues,
+  value: GameValues,
+): GameUpdate | null {
+  const changed = changedValues(opened, value);
+  if (Object.keys(changed).length === 0) return null;
+
+  const { startDate, location, visibility, statEntryMode, ...settings } = changed;
+  return {
+    id: gameId,
+    startDate: startDate?.toISOString(),
+    location: location && {
+      address: location.address,
+      coordinates: location.coordinates,
+    },
+    visibility,
+    statEntryMode,
+    metadata:
+      Object.keys(settings).length > 0 ? metadataInput(sportType, settings) : undefined,
+  };
+}
+
+function metadataInput(
+  sportType: SportType,
+  settings: Omit<
+    Partial<GameValues>,
+    "startDate" | "location" | "visibility" | "statEntryMode"
+  >,
+): GameUpdate["metadata"] {
+  switch (sportType) {
+    case SportType.BASEBALL:
+      return { baseball: settings };
+    case SportType.BASKETBALL:
+      return { basketball: settings };
+    case SportType.FOOTBALL:
+      return { football: settings };
+    case SportType.PICKLEBALL:
+      return { pickleball: settings };
+    case SportType.TENNIS:
+      return { tennis: settings };
+    case SportType.VOLLEYBALL:
+      return { volleyball: settings };
+    default:
+      sportType satisfies never;
+  }
+}
+
 export function UpdateGameForm({
+  change: [isPending, send],
   gameId,
   isStartEditable,
   currentStartDate,
@@ -135,9 +202,16 @@ export function UpdateGameForm({
   onSuccess,
 }: UpdateGameFormProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const locationDirtyRef = useRef(false);
+  const [isInputRefused, setIsInputRefused] = useState(false);
+  const [opened] = useState(() =>
+    buildDefaultValues(
+      currentStartDate,
+      metadata,
+      currentVisibility,
+      currentStatEntryMode,
+      currentLocation,
+    ),
+  );
 
   const scoringTypeOptions = [
     { value: PickleballScoringType.RALLY, label: t("game.metadata.scoringType.RALLY") },
@@ -145,175 +219,23 @@ export function UpdateGameForm({
   ];
 
   const form = useForm({
-    defaultValues: buildDefaultValues(
-      currentStartDate,
-      metadata,
-      currentVisibility,
-      currentStatEntryMode,
-      currentLocation,
-    ),
+    defaultValues: opened,
     validators: {
       onBlur: validateUpdateGameForm,
       onSubmit: validateUpdateGameForm,
     },
-    onSubmit: async ({ value }) => {
-      setError(null);
+    onSubmit: ({ value }) => {
+      setIsInputRefused(false);
 
-      startTransition(async () => {
-        const input: GameUpdate = { id: gameId };
+      const input = changedInput(gameId, sportType, opened, value);
+      if (!input) {
+        onSuccess?.();
+        return;
+      }
 
-        if (value.startDate.getTime() !== new Date(currentStartDate).getTime()) {
-          input.startDate = value.startDate.toISOString();
-        }
-
-        const originalPeriods =
-          metadata.__typename === "BasketballGameMetadata" ||
-          metadata.__typename === "FootballGameMetadata"
-            ? metadata.periods
-            : null;
-        let originalBestOf: number | null = null;
-        if (metadata.__typename === "TennisGameMetadata") {
-          originalBestOf = metadata.tennisBestOf;
-        } else if (metadata.__typename === "PickleballGameMetadata") {
-          originalBestOf = metadata.pickleballBestOf;
-        } else if (metadata.__typename === "VolleyballGameMetadata") {
-          originalBestOf = metadata.volleyballBestOf;
-        }
-        const originalTiebreakFinalSet =
-          metadata.__typename === "TennisGameMetadata"
-            ? metadata.tiebreakFinalSet
-            : null;
-        const originalPointsPerGame =
-          metadata.__typename === "PickleballGameMetadata"
-            ? metadata.pointsPerGame
-            : null;
-        const originalWinByTwo =
-          metadata.__typename === "PickleballGameMetadata" ||
-          metadata.__typename === "VolleyballGameMetadata"
-            ? metadata.winByTwo
-            : null;
-        const originalPointsPerSet =
-          metadata.__typename === "VolleyballGameMetadata"
-            ? metadata.pointsPerSet
-            : null;
-        const originalPointsPerFinalSet =
-          metadata.__typename === "VolleyballGameMetadata"
-            ? metadata.pointsPerFinalSet
-            : null;
-        const originalScoringType =
-          metadata.__typename === "PickleballGameMetadata"
-            ? metadata.scoringType
-            : null;
-        const originalInnings =
-          metadata.__typename === "BaseballGameMetadata"
-            ? metadata.innings
-            : null;
-
-        const periodsChanged = value.periods !== originalPeriods;
-        const bestOfChanged = value.bestOf !== originalBestOf;
-        const tiebreakChanged =
-          value.tiebreakFinalSet !== originalTiebreakFinalSet;
-        const pointsPerGameChanged =
-          value.pointsPerGame !== originalPointsPerGame;
-        const winByTwoChanged = value.winByTwo !== originalWinByTwo;
-        const scoringTypeChanged = value.scoringType !== originalScoringType;
-        const inningsChanged = value.innings !== originalInnings;
-        const pointsPerSetChanged = value.pointsPerSet !== originalPointsPerSet;
-        const pointsPerFinalSetChanged = value.pointsPerFinalSet !== originalPointsPerFinalSet;
-
-        if (
-          isKnownSport(sportType) &&
-          (periodsChanged ||
-            bestOfChanged ||
-            tiebreakChanged ||
-            pointsPerGameChanged ||
-            winByTwoChanged ||
-            scoringTypeChanged ||
-            inningsChanged ||
-            pointsPerSetChanged ||
-            pointsPerFinalSetChanged)
-        ) {
-          if (sportType === SportType.BASKETBALL) {
-            input.metadata = {
-              basketball: { periods: periodsChanged ? value.periods : undefined },
-            };
-          } else if (sportType === SportType.FOOTBALL) {
-            input.metadata = {
-              football: { periods: periodsChanged ? value.periods : undefined },
-            };
-          } else if (sportType === SportType.TENNIS) {
-            input.metadata = {
-              tennis: {
-                bestOf: bestOfChanged ? value.bestOf : undefined,
-                tiebreakFinalSet: tiebreakChanged
-                  ? value.tiebreakFinalSet
-                  : undefined,
-              },
-            };
-          } else if (sportType === SportType.PICKLEBALL) {
-            input.metadata = {
-              pickleball: {
-                bestOf: bestOfChanged ? value.bestOf : undefined,
-                pointsPerGame: pointsPerGameChanged
-                  ? value.pointsPerGame
-                  : undefined,
-                winByTwo: winByTwoChanged ? value.winByTwo : undefined,
-                scoringType: scoringTypeChanged ? value.scoringType : undefined,
-              },
-            };
-          } else if (sportType === SportType.VOLLEYBALL) {
-            input.metadata = {
-              volleyball: {
-                bestOf: bestOfChanged ? value.bestOf : undefined,
-                pointsPerSet: pointsPerSetChanged
-                  ? value.pointsPerSet
-                  : undefined,
-                pointsPerFinalSet: pointsPerFinalSetChanged
-                  ? value.pointsPerFinalSet
-                  : undefined,
-                winByTwo: winByTwoChanged ? value.winByTwo : undefined,
-              },
-            };
-          } else if (sportType === SportType.BASEBALL) {
-            input.metadata = {
-              baseball: { innings: inningsChanged ? value.innings : undefined },
-            };
-          } else {
-            sportType satisfies never;
-          }
-        }
-
-        if (locationDirtyRef.current) {
-          if (value.location === null || value.location === undefined) {
-            input.location = null;
-          } else {
-            input.location = {
-              address: value.location.address,
-              ...(value.location.coordinates && {
-                coordinates: value.location.coordinates,
-              }),
-            };
-          }
-        }
-
-        if (value.visibility !== undefined && value.visibility !== currentVisibility) {
-          input.visibility = value.visibility;
-        }
-
-        if (value.statEntryMode !== undefined && value.statEntryMode !== currentStatEntryMode) {
-          input.statEntryMode = value.statEntryMode;
-        }
-
-        const result = await updateGame(input);
-
-        if (result.success) {
-          locationDirtyRef.current = false;
-          toast.add({ title: t("game.success.updated"), type: "success" });
-          onSuccess?.();
-        } else {
-          setError(result.message || t("game.errors.updateError"));
-          toast.add({ title: result.message || t("game.errors.updateError"), type: "error" });
-        }
+      send((owner) => updateGame(owner, input), {
+        worked: onSuccess,
+        input: () => setIsInputRefused(true),
       });
     },
   });
@@ -344,7 +266,7 @@ export function UpdateGameForm({
       <form.Field name="visibility">
         {(field) => (
           <VisibilityRadioGroup
-            value={field.state.value ?? currentVisibility}
+            value={field.state.value}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
             disabled={isPending}
@@ -355,7 +277,7 @@ export function UpdateGameForm({
       <form.Field name="statEntryMode">
         {(field) => (
           <StatEntryModeRadioGroup
-            value={field.state.value ?? currentStatEntryMode}
+            value={field.state.value}
             onChange={field.handleChange}
             onBlur={field.handleBlur}
             disabled={isPending}
@@ -370,15 +292,9 @@ export function UpdateGameForm({
               {t("game.form.location")}
             </FieldLabel>
             <LocationAutocomplete
-              value={field.state.value ?? null}
-              onSelect={(loc) => {
-                field.handleChange(loc);
-                locationDirtyRef.current = true;
-              }}
-              onClear={() => {
-                field.handleChange(null);
-                locationDirtyRef.current = true;
-              }}
+              value={field.state.value}
+              onSelect={(loc) => field.handleChange(loc)}
+              onClear={() => field.handleChange(null)}
               disabled={isPending}
             />
           </Field>
@@ -690,9 +606,11 @@ export function UpdateGameForm({
         </CollapsibleContent>
       </Collapsible>
 
-      {error && (
-        <div className="rounded-md border border-destructive bg-destructive/10 p-3">
-          <p className="text-sm text-destructive">{error}</p>
+      {isInputRefused && (
+        <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3">
+          <TypographyMuted className="text-destructive">
+            {t("game.errors.checkGame")}
+          </TypographyMuted>
         </div>
       )}
 

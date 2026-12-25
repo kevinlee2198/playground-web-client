@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
   AcceptGameInvitationDocument,
@@ -18,11 +18,11 @@ import {
   loadGameInvitations,
   sendGameInvitations,
 } from "@/app/[locale]/game/invitation-actions";
-import type { InvitationSendResultFragment } from "@/components/game/invite-users-dialog.generated";
+import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import {
   answerWith,
-  describeMutation,
+  describeChange,
   failRequest,
   sentRequests,
   signedIn,
@@ -31,85 +31,50 @@ import {
 
 stubBackend();
 
-const results: InvitationSendResultFragment[] = [
-  { userId: "10", invitation: { id: "i1" }, error: null },
-  {
-    userId: "11",
-    invitation: null,
-    error: { __typename: "AlreadyInvitedError", message: "Already invited" },
-  },
-];
+const invitation: GameInvitationFragment = {
+  id: "i1",
+  status: GameInvitationStatus.PENDING,
+  invitee: { __typename: "User", id: "10", displayName: "Bob J", username: "bob" },
+};
 
-describeMutation("sendGameInvitations", {
-  call: () => sendGameInvitations("7", ["10", "11"]),
+describeChange("sendGameInvitations", {
+  call: (owner) => sendGameInvitations(owner, "7", ["10", "11"]),
   document: SendGameInvitationsDocument,
   answer: {
-    sendGameInvitations: { __typename: "SendGameInvitationsResponse", results },
+    sendGameInvitations: {
+      __typename: "SendGameInvitationsResponse",
+      invitations: [invitation],
+      notInvited: ["11"],
+    },
   },
   input: { gameId: "7", userIds: ["10", "11"] },
-  result: { success: true, results },
-  failure: "Failed to send invitations",
+  refreshes: false,
 });
 
-describeMutation("acceptGameInvitation", {
-  call: () => acceptGameInvitation("i1"),
+describeChange("acceptGameInvitation", {
+  call: (owner) => acceptGameInvitation(owner, "i1"),
   document: AcceptGameInvitationDocument,
-  answer: {
-    acceptGameInvitation: {
-      __typename: "AcceptGameInvitationResponse",
-      invitation: { id: "i1" },
-    },
-  },
+  answer: { acceptGameInvitation: { __typename: "AcceptGameInvitationResponse" } },
   input: { invitationId: "i1" },
-  result: { success: true },
-  failure: "Failed to accept invitation",
 });
 
-describeMutation("declineGameInvitation", {
-  call: () => declineGameInvitation("i1"),
+describeChange("declineGameInvitation", {
+  call: (owner) => declineGameInvitation(owner, "i1"),
   document: DeclineGameInvitationDocument,
-  answer: {
-    declineGameInvitation: {
-      __typename: "DeclineGameInvitationResponse",
-      id: "i1",
-    },
-  },
+  answer: { declineGameInvitation: { __typename: "DeclineGameInvitationResponse" } },
   input: { invitationId: "i1" },
-  result: { success: true },
-  failure: "Failed to decline invitation",
 });
 
-describeMutation("cancelGameInvitation", {
-  call: () => cancelGameInvitation("i1"),
+describeChange("cancelGameInvitation", {
+  call: (owner) => cancelGameInvitation(owner, "i1"),
   document: CancelGameInvitationDocument,
-  answer: {
-    cancelGameInvitation: {
-      __typename: "CancelGameInvitationResponse",
-      invitation: { id: "i1" },
-    },
-  },
+  answer: { cancelGameInvitation: { __typename: "CancelGameInvitationResponse" } },
   input: { invitationId: "i1" },
-  result: { success: true },
-  failure: "Failed to cancel invitation",
 });
 
 describe("loadGameInvitations", () => {
   const invitations = {
-    edges: [
-      {
-        cursor: "c1",
-        node: {
-          id: "i1",
-          status: GameInvitationStatus.PENDING,
-          invitee: {
-            __typename: "User",
-            id: "10",
-            displayName: "Bob J",
-            username: "bob",
-          },
-        },
-      },
-    ],
+    edges: [{ cursor: "c1", node: invitation }],
     pageInfo: { hasNextPage: false, endCursor: "c1" },
   };
   const data = { game: { invitations } };
