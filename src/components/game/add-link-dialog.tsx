@@ -126,9 +126,7 @@ export function AddLinkDialog({
               {(field) => {
                 const errors = isLinkNotOpened
                   ? [{ message: t("errors.linkNotOpened") }]
-                  : field.state.meta.isTouched
-                    ? toFieldErrors(field.state.meta.errors)
-                    : [];
+                  : toFieldErrors(field.state.meta.errors);
                 const isInvalid = errors.length > 0 || undefined;
 
                 return (

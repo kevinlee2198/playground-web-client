@@ -63,14 +63,14 @@ export function GameMediaSection({
   }
 
   function handleMediaLoaded(after: string | null, next: MediaPages): void {
-    setList((list) =>
-      list.shown.pageInfo.endCursor === after
-        ? {
-            page: list.page,
-            shown: { edges: [...list.shown.edges, ...next.edges], pageInfo: next.pageInfo },
-          }
-        : list,
-    );
+    setList((current) => {
+      const { page, shown } = current;
+      if (shown.pageInfo.endCursor !== after) return current;
+      return {
+        page,
+        shown: { edges: [...shown.edges, ...next.edges], pageInfo: next.pageInfo },
+      };
+    });
   }
 
   function handleReadAgain(): void {
