@@ -84,21 +84,25 @@ export function draftSchema(
     return z.int(error).min(0, error).max(max, error);
   }
 
+  const points = numberUpTo(MAX_POINTS);
   if (settings.kind === "points") {
-    const points = numberUpTo(MAX_POINTS);
     return z.object({ kind: z.literal("points"), a: points, b: points });
   }
 
   const { unit } = settings;
   const max = Math.min(bestOf, MAX_SETS);
-  const noSets = t("game.scoreboard.noSets", { unit });
-  const tooManySets = t("game.scoreboard.tooManySets", { unit, max });
+
+  function listOf<SetSchema extends z.ZodType>(set: SetSchema) {
+    return z
+      .array(set)
+      .min(1, t("game.scoreboard.noSets", { unit }))
+      .max(max, t("game.scoreboard.tooManySets", { unit, max }));
+  }
 
   if (settings.kind === "sets") {
-    const points = numberUpTo(MAX_POINTS);
     return z.object({
       kind: z.literal("sets"),
-      sets: z.array(z.object({ a: points, b: points })).min(1, noSets).max(max, tooManySets),
+      sets: listOf(z.object({ a: points, b: points })),
     });
   }
 
@@ -112,10 +116,7 @@ export function draftSchema(
         (tiebreakB !== null) === lostInTiebreak(b, a),
       t("game.scoreboard.tiebreakRule"),
     );
-  return z.object({
-    kind: z.literal("tennis"),
-    sets: z.array(set).min(1, noSets).max(max, tooManySets),
-  });
+  return z.object({ kind: z.literal("tennis"), sets: listOf(set) });
 }
 
 export function toSideScores(draft: ScoreDraft<number>): [SideScoreInput, SideScoreInput] {

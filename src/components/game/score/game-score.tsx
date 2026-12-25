@@ -51,7 +51,7 @@ interface GameScoreProps {
   participantB: GameParticipantFragment;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
-  showWinner?: boolean;
+  showWinner: boolean;
 }
 
 export function GameScore({
@@ -60,7 +60,7 @@ export function GameScore({
   participantB,
   statusPill,
   size = "sm",
-  showWinner = false,
+  showWinner,
 }: GameScoreProps) {
   const t = useTranslations();
 

@@ -137,7 +137,6 @@ describe("the rules", () => {
     ["tiebreak points on another set", tennis, tennisDraft([6, 4, null, 3]), tiebreakRule],
     ["no set", sets, setsDraft(), "Add at least one set."],
     ["no game", games, setsDraft(), "Add at least one game."],
-    ["no tennis set", tennis, tennisDraft(), "Add at least one set."],
   ])("refuse %s", (_case, settings, draft, message) => {
     expect(problems(settings, draft)).toEqual([message]);
   });

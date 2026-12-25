@@ -12,8 +12,6 @@ import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-export type SetSide = "a" | "b";
-
 interface SetTableProps<SetEntry> {
   sets: SetEntry[];
   onChange: (sets: SetEntry[]) => void;
@@ -23,7 +21,7 @@ interface SetTableProps<SetEntry> {
   disabled: boolean;
   children: (
     set: SetEntry,
-    side: SetSide,
+    side: "a" | "b",
     label: string,
     enter: (entry: Partial<SetEntry>) => void,
   ) => ReactNode;

@@ -7,17 +7,14 @@ import { PointsFields } from "@/components/game/scoreboard/points-fields";
 import {
   draftOf,
   draftSchema,
+  type ScoreDraft,
   toSideScores,
   withNewSet,
 } from "@/components/game/scoreboard/score-draft";
 import { SetsFields } from "@/components/game/scoreboard/sets-fields";
 import { TennisFields } from "@/components/game/scoreboard/tennis-fields";
 import { Button } from "@/components/ui/button";
-import type {
-  GameMetadataFragment,
-  GameParticipantFragment,
-  SideScoreFragment,
-} from "@/graphql/game.generated";
+import type { GameMetadataFragment, GameParticipantFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
 import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -39,18 +36,13 @@ function chosenBestOf(metadata: GameMetadataFragment): number | null {
   }
 }
 
-function savedSetCount(score: SideScoreFragment | null): number {
-  return score && "sets" in score ? score.sets.length : 0;
-}
-
 function setLimit(
   settings: SportScoreSettings,
   metadata: GameMetadataFragment,
-  scores: (SideScoreFragment | null)[],
+  saved: ScoreDraft,
 ): number {
-  if (settings.kind === "points") return 0;
-  const bestOf = chosenBestOf(metadata) || settings.bestOf;
-  return Math.max(bestOf, ...scores.map(savedSetCount));
+  if (settings.kind === "points" || saved.kind === "points") return 0;
+  return Math.max(chosenBestOf(metadata) || settings.bestOf, saved.sets.length);
 }
 
 interface ScoreFormProps {
@@ -72,13 +64,11 @@ export function ScoreForm({
   const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
   const hasSets = settings.kind !== "points";
   const unit = hasSets ? settings.unit : "set";
-  const bestOf = setLimit(settings, game.metadata, [participantA.score, participantB.score]);
-  const schema = draftSchema(settings, bestOf, t);
+  const saved = draftOf(settings, participantA.score, participantB.score, START);
+  const schema = draftSchema(settings, setLimit(settings, game.metadata, saved), t);
 
   const form = useForm({
-    defaultValues: {
-      draft: draftOf(settings, participantA.score, participantB.score, START),
-    },
+    defaultValues: { draft: saved },
     onSubmit: ({ value }) => {
       const [scoreA, scoreB] = toSideScores(schema.parse(value.draft));
       const input = {

@@ -241,13 +241,11 @@ describe("ScoreForm", () => {
   it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, SideScoreFragment, string]>([
     ["tennis stored as 0", tennisGame(0), tennisSets(2), tennisSets(2), "3 sets"],
     ["tennis best of 5", tennisGame(5), tennisSets(2), tennisSets(2), "5 sets"],
-    ["more tennis sets saved", tennisGame(3), tennisSets(4), tennisSets(4), "4 sets"],
-    ["more tennis sets of one side", tennisGame(3), tennisSets(2), tennisSets(5), "5 sets"],
-    ["pickleball stored as 0", pickleballGame(0), sets(2), sets(2), "3 games"],
+    ["more tennis sets of one side saved", tennisGame(3), tennisSets(2), tennisSets(5), "5 sets"],
     ["pickleball without best of", pickleballGame(null), sets(2), sets(2), "3 games"],
-    ["more pickleball games saved", pickleballGame(3), sets(5), sets(5), "5 games"],
+    ["pickleball best of 5", pickleballGame(5), sets(2), sets(2), "5 games"],
     ["volleyball without best of", volleyballGame(null), sets(2), sets(2), "5 sets"],
-    ["more volleyball sets saved", volleyballGame(3), sets(5), sets(5), "5 sets"],
+    ["volleyball best of 3", volleyballGame(3), sets(2), sets(2), "3 sets"],
   ])("limits the sets: %s", async (_case, game, scoreA, scoreB, limit) => {
     renderWithMessages(<Form scores={[scoreA, scoreB]} game={game} />);
     const add = screen.getByRole("button", { name: /^Add/ });

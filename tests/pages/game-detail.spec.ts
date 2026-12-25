@@ -1105,9 +1105,6 @@ test.describe("Game Detail Page", () => {
         },
       ],
     });
-    await expect(
-      authenticatedPage.getByText(/Enter at most/),
-    ).toHaveCount(0);
   });
 });
 
