@@ -5,7 +5,7 @@ import type { TypedDocument } from "@/lib/graphql/typed-document";
 
 const fetchMock = vi.fn<typeof fetch>();
 
-export const signedIn = { Authorization: "Bearer token" };
+const signedIn = { Authorization: "Bearer token" };
 
 export function stubBackend() {
   beforeEach(() => {
@@ -19,7 +19,7 @@ export function answerWith(body: unknown) {
   fetchMock.mockImplementation(async () => Response.json(body));
 }
 
-export function failRequest() {
+function failRequest() {
   fetchMock.mockRejectedValue(new Error("Network failure"));
 }
 

@@ -1,0 +1,8 @@
+fragment FollowListUser on User {
+  ...UserRef
+  viewerFollowsUser
+  userFollowsViewer
+  viewerSentFollowRequest {
+    id
+  }
+}

@@ -3,17 +3,22 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
+import { FollowingDocument } from "@/app/api/read/following/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockImageResource } from "../fixtures/mock-data/chat";
+import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
+import { mockUserRef } from "../fixtures/mock-data/games";
 import {
   mockOwnUserResponse,
   mockUserNotFoundResponse,
   mockUserResponse,
 } from "../fixtures/mock-data/user";
+import { OTHER_USER_ID } from "../fixtures/test-ids";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 const HISTORY_GAME_ID = "profile-history-game";
@@ -36,6 +41,37 @@ function hiddenHistoryHandler(userOverrides: Record<string, unknown> = {}) {
 
 function editName(page: Page) {
   return page.getByRole("main").getByRole("button", { name: "Edit display name" });
+}
+
+function mockFollow(id: string, displayName: string, viewerFollowsUser: boolean | null = false) {
+  return {
+    id: `follow-of-${id}`,
+    user: {
+      ...mockUserRef(id, displayName),
+      viewerFollowsUser,
+      userFollowsViewer: viewerFollowsUser === null ? null : false,
+      viewerSentFollowRequest: null,
+    },
+  };
+}
+
+function mockFollowers(from: number, to: number) {
+  return buildConnection(
+    Array.from({ length: to - from + 1 }, (_, index) =>
+      mockFollow(`${from + index}`, `Follower ${from + index}`),
+    ),
+  );
+}
+
+const firstFollowersPage = {
+  ...mockFollowers(1, 20),
+  pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
+};
+
+async function openFollowList(page: Page, count: string) {
+  const button = page.getByRole("main").getByRole("button", { name: count });
+  await waitUntilLive(button);
+  await button.click();
 }
 
 async function expectHiddenGameHistory(page: Page) {
@@ -285,80 +321,145 @@ test.describe("User Profile Page", () => {
     await expect(main.getByRole("button", { name: /^\d+\s*Following$/ })).toHaveCount(0);
   });
 
-  test("a list that turned private after the page loaded says so in the dialog, with no retry", async ({
+  test("a list that turned private after the page loaded looks like a missing person, with no retry", async ({
     authenticatedPage,
     next,
   }) => {
+    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 3 }) }));
+    next.onFetch(answer(FollowersDocument, () => ({ data: { user: { followers: null } } })));
+    answerProfileGames(next);
+    await authenticatedPage.goto("/en/user/otheruser");
+    await openFollowList(authenticatedPage, "3 Followers");
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+    await expect(dialog.getByText("User not found")).toBeVisible();
+    await expect(dialog.getByText("This account is private")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  });
+
+  test("a visitor opens the followers of a public profile", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 1 }) }));
     next.onFetch(
-      answerGraphQL(({ field, query }) => {
-        if (field === "user" && /\bfollowers\s*[({]/.test(query)) {
-          return { data: { user: { followers: null } } };
+      answer(FollowersDocument, ({ userId }, headers) => {
+        expect(userId).toBe(OTHER_USER_ID);
+        expect(headers.has("authorization")).toBe(false);
+        return {
+          data: {
+            user: { followers: buildConnection([mockFollow("11", "Ada Lovelace", null)]) },
+          },
+        };
+      }),
+    );
+    answerProfileGames(next);
+    await unauthenticatedPage.goto("/en/user/otheruser");
+    await openFollowList(unauthenticatedPage, "1 Followers");
+    const dialog = unauthenticatedPage.getByRole("dialog", { name: "Followers" });
+    await expect(dialog.getByRole("link", { name: "Ada Lovelace" })).toBeVisible();
+  });
+
+  test("the end of the box loads more followers, and following one does not wait for them", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const nextPagesAsked: string[] = [];
+    const release = Promise.withResolvers<void>();
+    next.onFetch(
+      answerGraphQL(({ field }) => {
+        if (field === "user") return mockUserResponse({ followerCount: 23 });
+        if (field === "followUser") {
+          return {
+            data: {
+              followUser: {
+                __typename: "FollowUserResponse",
+                user: { ...mockFollow("20", "Follower 20", true).user, followerCount: 1, followingCount: 0 },
+              },
+            },
+          };
         }
-        if (field === "user") {
-          return mockUserResponse({ followerCount: 3 });
+      }),
+    );
+    next.onFetch(
+      answer(FollowersDocument, async ({ after }) => {
+        if (after) {
+          nextPagesAsked.push(after);
+          await release.promise;
+          return { data: { user: { followers: mockFollowers(21, 23) } } };
         }
-        return { data: {} };
+        return { data: { user: { followers: firstFollowersPage } } };
       }),
     );
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
-    await authenticatedPage
-      .getByRole("main")
-      .getByRole("button", { name: "3 Followers" })
-      .click();
+    await openFollowList(authenticatedPage, "23 Followers");
     const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
-    await expect(dialog.getByText("This account is private")).toBeVisible();
-    await expect(
-      dialog.getByText("This account's full profile is only visible to followers"),
-    ).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(dialog.getByRole("listitem")).toHaveCount(20);
+    expect(nextPagesAsked).toEqual([]);
+
+    await dialog
+      .locator("[data-slot=scroll-area-viewport]")
+      .evaluate((box) => box.scrollTo(0, box.scrollHeight));
+    await expect.poll(() => nextPagesAsked).toEqual(["cursor-20"]);
+    await dialog.getByRole("button", { name: "Follow Follower 20" }).click();
+    await expect(dialog.getByRole("button", { name: "Unfollow Follower 20" })).toBeEnabled();
+
+    release.resolve();
+    await expect(dialog.getByRole("link", { name: "Follower 23" })).toBeAttached();
+    await expect(dialog.getByRole("listitem")).toHaveCount(23);
+    expect(nextPagesAsked).toHaveLength(1);
+  });
+
+  test("the Tab key alone reaches the followers of the next page", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 21 }) }));
+    next.onFetch(
+      answer(FollowersDocument, ({ after }) => ({
+        data: { user: { followers: after ? mockFollowers(21, 21) : firstFollowersPage } },
+      })),
+    );
+    answerProfileGames(next);
+    await authenticatedPage.goto("/en/user/otheruser");
+    await openFollowList(authenticatedPage, "21 Followers");
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+    await expect(dialog.getByRole("listitem")).toHaveCount(20);
+
+    await dialog.getByRole("button", { name: "Follow Follower 1", exact: true }).focus();
+    const lastFollow = dialog.getByRole("button", { name: "Follow Follower 20" });
+    const tabStopsInARow = 3;
+    for (let tabs = 0; tabs < 19 * tabStopsInARow; tabs++) {
+      await authenticatedPage.keyboard.press("Tab");
+    }
+
+    await expect(dialog.getByRole("listitem")).toHaveCount(21);
+    await expect(lastFollow).toBeFocused();
   });
 
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("a follower's buttons are inside the window", async ({ authenticatedPage, next }) => {
+      const own = mockOwnUserResponse();
+      next.onFetch(withMeGuardMap({ user: { data: { user: { ...own.data.user, followerCount: 1 } } } }));
       next.onFetch(
-        answerGraphQL(({ field, query }) => {
-          if (field === "user" && /\bfollowers\s*[({]/.test(query)) {
-            return {
-              data: {
-                user: {
-                  followers: {
-                    edges: [
-                      {
-                        node: {
-                          id: "f-ada",
-                          follower: {
-                            id: "11",
-                            username: "ada",
-                            displayName: "Ada Lovelace",
-                            profilePicture: null,
-                            viewerFollowsUser: false,
-                            userFollowsViewer: true,
-                            viewerSentFollowRequest: null,
-                          },
-                        },
-                      },
-                    ],
-                    pageInfo: { hasNextPage: false, endCursor: null },
-                  },
-                },
+        answer(FollowersDocument, () => {
+          const ada = mockFollow("11", "Ada Lovelace");
+          return {
+            data: {
+              user: {
+                followers: buildConnection([
+                  { ...ada, user: { ...ada.user, userFollowsViewer: true } },
+                ]),
               },
-            };
-          }
-          if (field === "user") {
-            const own = mockOwnUserResponse();
-            return { data: { user: { ...own.data.user, followerCount: 1 } } };
-          }
+            },
+          };
         }),
       );
       answerProfileGames(next);
       await authenticatedPage.goto("/en/user/testuser");
-      await authenticatedPage
-        .getByRole("main")
-        .getByRole("button", { name: "1 Followers" })
-        .click();
+      await openFollowList(authenticatedPage, "1 Followers");
       const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
       await expect(dialog.getByRole("button", { name: "Follow Ada Lovelace" })).toBeInViewport({
         ratio: 1,
@@ -411,34 +512,7 @@ test.describe("User Profile Page", () => {
       followingCount: 1,
     });
     next.onFetch(
-      answerGraphQL(async ({ field, query }) => {
-        if (field === "user" && /\bfollowing\s*[({]/.test(query)) {
-          return {
-            data: {
-              user: {
-                following: {
-                  edges: [
-                    {
-                      node: {
-                        id: "f-ada",
-                        following: {
-                          id: "11",
-                          username: "ada",
-                          displayName: "Ada",
-                          profilePicture: null,
-                          viewerFollowsUser: true,
-                          userFollowsViewer: false,
-                          viewerSentFollowRequest: null,
-                        },
-                      },
-                    },
-                  ],
-                  pageInfo: { hasNextPage: false, endCursor: null },
-                },
-              },
-            },
-          };
-        }
+      answerGraphQL(async ({ field }) => {
         if (field === "user") {
           const own = mockOwnUserResponse();
           return { data: { user: { ...own.data.user, followingCount: 1 } } };
@@ -465,12 +539,14 @@ test.describe("User Profile Page", () => {
         return { data: {} };
       }),
     );
+    next.onFetch(
+      answer(FollowingDocument, () => ({
+        data: { user: { following: buildConnection([mockFollow("11", "Ada", true)]) } },
+      })),
+    );
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/testuser");
-    await authenticatedPage
-      .getByRole("main")
-      .getByRole("button", { name: "1 Following" })
-      .click();
+    await openFollowList(authenticatedPage, "1 Following");
     const dialog = authenticatedPage.getByRole("dialog", { name: "Following" });
     const unfollow = dialog.getByRole("button", { name: "Unfollow Ada" });
     const follow = dialog.getByRole("button", { name: "Follow Ada" });

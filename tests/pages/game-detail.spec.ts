@@ -1,10 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { GameMembersDocument } from "@/app/[locale]/game/game-editors.generated";
-import { GameInvitationsDocument } from "@/app/[locale]/game/game-invitations.generated";
 import {
   DeleteGameDocument,
   EndGameDocument,
+  StartGameDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
 import {
@@ -17,6 +16,8 @@ import type {
   SportType,
 } from "@/graphql/enums.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { GameInvitationsDocument } from "@/app/api/read/game-invitations/game-invitations.generated";
+import { GameMembersDocument } from "@/app/api/read/game-members/game-members.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
@@ -98,6 +99,29 @@ const HEADER_READS = [
       answer(NotificationsDocument, async () => {
         await released;
         return { data: { notifications: emptyConnection() } };
+      }),
+  },
+];
+
+const DIALOG_READS = [
+  {
+    list: "editors",
+    title: "Manage Editors",
+    answerAfter: (released: () => Promise<void>) =>
+      answer(GameMembersDocument, async () => {
+        await released();
+        return { data: { game: { members: buildConnection([]) } } };
+      }),
+  },
+  {
+    list: "invitations",
+    title: "Invite Users",
+    answerAfter: (released: () => Promise<void>) =>
+      answer(GameInvitationsDocument, async () => {
+        await released();
+        return {
+          data: { game: { pending: buildConnection([]), accepted: buildConnection([]) } },
+        };
       }),
   },
 ];
@@ -525,6 +549,43 @@ test.describe("Game Detail Page", () => {
     await expect(dialog).toBeHidden();
   });
 
+  for (const { list, title, answerAfter } of DIALOG_READS) {
+    test(`authenticated: starting the game does not wait for the list of ${list}`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const asked = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+      answerGamePage(next, { gameStatus: "SCHEDULED", revision: 1 });
+      next.onFetch(
+        answerAfter(async () => {
+          asked.resolve();
+          await release.promise;
+          answered.resolve();
+        }),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: title }).click();
+      await asked.promise;
+      await authenticatedPage.keyboard.press("Escape");
+      await expect(authenticatedPage.getByRole("dialog", { name: title })).toHaveCount(0);
+
+      answerGamePage(next, { gameStatus: "IN_PROGRESS", revision: 2 });
+      next.onFetch(
+        answer(StartGameDocument, () => ({
+          data: { startGame: { __typename: "StartGameResponse" as const } },
+        })),
+      );
+      await authenticatedPage.getByRole("button", { name: "Start Game" }).click();
+
+      await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toBeVisible();
+      release.resolve();
+      await answered.promise;
+    });
+  }
+
   test("authenticated: a long list of editors leaves the search below it free", async ({
     authenticatedPage,
     next,
@@ -625,7 +686,7 @@ test.describe("Game Detail Page", () => {
         answer(GameInvitationsDocument, () => ({
           data: {
             game: {
-              invitations: buildConnection([
+              pending: buildConnection([
                 {
                   id: "invitation-1",
                   status: "PENDING" as const,
@@ -637,6 +698,7 @@ test.describe("Game Detail Page", () => {
                   },
                 },
               ]),
+              accepted: buildConnection([]),
             },
           },
         })),
