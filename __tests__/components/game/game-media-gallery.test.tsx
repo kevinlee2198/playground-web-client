@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { startTransition, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/app/[locale]/game/actions", () => ({ loadGameMedia: vi.fn() }));
+vi.mock("@/app/api/read/game-media/read-game-media", () => ({ readGameMedia: vi.fn() }));
 vi.mock("@/app/[locale]/game/media-actions", () => ({
   addGameMediaLink: vi.fn(),
   deleteGameMedia: vi.fn(),
@@ -36,9 +36,9 @@ vi.mock("@/components/game/game-media-item", () => ({
   ),
 }));
 
-import { loadGameMedia } from "@/app/[locale]/game/actions";
 import { deleteGameMedia } from "@/app/[locale]/game/media-actions";
 import { confirmGameMediaUpload, requestGameMediaUpload } from "@/app/[locale]/upload/actions";
+import { readGameMedia } from "@/app/api/read/game-media/read-game-media";
 import { GameVisibility } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import { toast } from "@/components/ui/toast";
@@ -58,11 +58,17 @@ function edge(id: string, addedById: string) {
   return { cursor: id, node };
 }
 
+type MediaAnswer = Awaited<ReturnType<typeof readGameMedia>>;
+
 const FAILED = "Something went wrong. Try again.";
 
 const media = [edge("own", "7"), edge("other", "8")];
 const firstPage = { hasNextPage: true, endCursor: "other" };
 const lastPage = { hasNextPage: false, endCursor: null };
+
+function loaded(id: string, pageInfo: typeof firstPage | typeof lastPage = lastPage): MediaAnswer {
+  return { kind: "loaded", data: { edges: [edge(id, "7")], pageInfo } };
+}
 
 function section(overrides: Partial<ComponentProps<typeof GameMediaSection>> = {}) {
   return (
@@ -99,10 +105,7 @@ describe("GameMediaSection delete rule", () => {
 
 describe("GameMediaSection when the page is read again", () => {
   async function loadMore() {
-    vi.mocked(loadGameMedia).mockResolvedValueOnce({
-      edges: [edge("later", "7")],
-      pageInfo: lastPage,
-    });
+    vi.mocked(readGameMedia).mockResolvedValueOnce(loaded("later"));
     fireEvent.click(screen.getByRole("button", { name: "Load More" }));
     await screen.findByTestId("item-later");
   }
@@ -120,9 +123,9 @@ describe("GameMediaSection when the page is read again", () => {
   });
 
   it("ignores entries that belong behind a list that is no longer shown", async () => {
-    const answer = Promise.withResolvers<Awaited<ReturnType<typeof loadGameMedia>>>();
-    onTestFinished(() => answer.resolve(null));
-    vi.mocked(loadGameMedia).mockReturnValueOnce(answer.promise);
+    const answer = Promise.withResolvers<MediaAnswer>();
+    onTestFinished(() => answer.resolve({ kind: "failed" }));
+    vi.mocked(readGameMedia).mockReturnValueOnce(answer.promise);
     const { rerender } = renderWithMessages(section({ initialPageInfo: firstPage }));
     fireEvent.click(screen.getByRole("button", { name: "Load More" }));
     rerender(
@@ -132,7 +135,7 @@ describe("GameMediaSection when the page is read again", () => {
       }),
     );
 
-    await act(async () => answer.resolve({ edges: [edge("later", "8")], pageInfo: lastPage }));
+    await act(async () => answer.resolve(loaded("later")));
 
     expect(shownItems()).toEqual(["item-other", "item-later"]);
     expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
@@ -394,8 +397,33 @@ describe("GameMediaSection when photos are uploaded", () => {
   });
 });
 
+describe("GameMediaSection when more media is loaded", () => {
+  it("adds it below what is shown, and keeps the focus on Load More", async () => {
+    const answer = Promise.withResolvers<MediaAnswer>();
+    vi.mocked(readGameMedia).mockReset().mockReturnValueOnce(answer.promise);
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    const loadMore = screen.getByRole("button", { name: "Load More" });
+    loadMore.focus();
+
+    fireEvent.click(loadMore);
+    fireEvent.click(loadMore);
+
+    expect(loadMore).toHaveAttribute("aria-disabled", "true");
+    expect(loadMore.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    expect(loadMore).toHaveFocus();
+    expect(readGameMedia).toHaveBeenCalledExactlyOnceWith({ gameId: "1", after: "other" });
+
+    await act(async () =>
+      answer.resolve(loaded("later", { hasNextPage: true, endCursor: "later" })),
+    );
+
+    expect(shownItems()).toEqual(["item-own", "item-other", "item-later"]);
+    expect(loadMore).not.toHaveAttribute("aria-disabled", "true");
+    expect(loadMore).toHaveFocus();
+  });
+});
+
 describe("GameMediaSection when more media cannot be loaded", () => {
-  const nextPage = { edges: [edge("later", "8")], pageInfo: lastPage };
 
   async function failToLoadMore(initialMedia = media) {
     renderWithMessages(section({ initialMedia, initialPageInfo: firstPage }));
@@ -404,24 +432,25 @@ describe("GameMediaSection when more media cannot be loaded", () => {
   }
 
   beforeEach(() => {
-    vi.mocked(loadGameMedia).mockReset();
+    vi.mocked(readGameMedia).mockReset();
   });
 
   it.each([
-    ["answers with a failure", () => vi.mocked(loadGameMedia).mockResolvedValueOnce(null)],
-    ["is lost", () => vi.mocked(loadGameMedia).mockRejectedValueOnce(new Error("offline"))],
-  ])("shows the error below what is loaded when the request %s", async (_case, fail) => {
-    fail();
+    { kind: "failed", text: "Something went wrong" },
+    { kind: "notFound", text: "Something went wrong" },
+    { kind: "signIn", text: "Sign in, then try again." },
+  ] as const)("says so below what is loaded: $kind", async ({ kind, text }) => {
+    vi.mocked(readGameMedia).mockResolvedValueOnce({ kind });
 
     await failToLoadMore();
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
     expect(screen.getByTestId("item-own")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
   });
 
   it("takes the error away when the page brings the end of the list", async () => {
-    vi.mocked(loadGameMedia).mockResolvedValueOnce(null);
+    vi.mocked(readGameMedia).mockResolvedValueOnce({ kind: "failed" });
     const { rerender } = renderWithMessages(section({ initialPageInfo: firstPage }));
     fireEvent.click(screen.getByRole("button", { name: "Load More" }));
     await screen.findByRole("button", { name: "Try again" });
@@ -433,7 +462,7 @@ describe("GameMediaSection when more media cannot be loaded", () => {
   });
 
   it("does not say that there is no media while a page is left", async () => {
-    vi.mocked(loadGameMedia).mockResolvedValueOnce(null);
+    vi.mocked(readGameMedia).mockResolvedValueOnce({ kind: "failed" });
 
     await failToLoadMore([]);
 
@@ -450,7 +479,7 @@ describe("GameMediaSection when more media cannot be loaded", () => {
   });
 
   it("loads the same page on a retry, and moves the focus to the last item loaded before it", async () => {
-    vi.mocked(loadGameMedia).mockResolvedValueOnce(null).mockResolvedValueOnce(nextPage);
+    vi.mocked(readGameMedia).mockResolvedValueOnce({ kind: "failed" }).mockResolvedValueOnce(loaded("later"));
     const retry = await failToLoadMore();
     retry.focus();
 
@@ -460,14 +489,14 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     expect(screen.getByTestId("item-own")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("item-other").parentElement).toHaveFocus();
-    expect(vi.mocked(loadGameMedia).mock.calls).toEqual([
-      ["1", 12, "other"],
-      ["1", 12, "other"],
+    expect(vi.mocked(readGameMedia).mock.calls).toEqual([
+      [{ gameId: "1", after: "other" }],
+      [{ gameId: "1", after: "other" }],
     ]);
   });
 
   it("moves the focus to the heading when the gallery had no item before the retry", async () => {
-    vi.mocked(loadGameMedia).mockResolvedValueOnce(null).mockResolvedValueOnce(nextPage);
+    vi.mocked(readGameMedia).mockResolvedValueOnce({ kind: "failed" }).mockResolvedValueOnce(loaded("later"));
     const retry = await failToLoadMore([]);
     retry.focus();
 
@@ -477,13 +506,38 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     expect(screen.getByRole("heading", { name: "Photos & Videos" }).parentElement).toHaveFocus();
   });
 
+  it("moves the focus from Load More to Try again", async () => {
+    vi.mocked(readGameMedia).mockResolvedValueOnce({ kind: "failed" });
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    const loadMore = screen.getByRole("button", { name: "Load More" });
+    loadMore.focus();
+
+    fireEvent.click(loadMore);
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toHaveFocus();
+  });
+
+  it("can be pressed again as soon as the read has failed, also while a change elsewhere is running", async () => {
+    vi.mocked(readGameMedia).mockResolvedValue({ kind: "failed" });
+    const elsewhere = Promise.withResolvers<void>();
+    onTestFinished(() => act(async () => elsewhere.resolve()));
+    await act(async () => startTransition(() => elsewhere.promise));
+
+    const retry = await failToLoadMore();
+    await act(async () => fireEvent.click(retry));
+
+    expect(readGameMedia).toHaveBeenCalledTimes(2);
+    expect(retry).toHaveAttribute("aria-busy", "false");
+    expect(retry).not.toHaveAttribute("aria-disabled", "true");
+  });
+
   it("keeps the error when the retry fails too", async () => {
-    vi.mocked(loadGameMedia).mockResolvedValue(null);
+    vi.mocked(readGameMedia).mockResolvedValue({ kind: "failed" });
     const retry = await failToLoadMore();
 
     fireEvent.click(retry);
 
-    await waitFor(() => expect(loadGameMedia).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(readGameMedia).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
     );

@@ -1,13 +1,13 @@
 "use client";
 
-import { loadGameMedia } from "@/app/[locale]/game/actions";
 import { deleteGameMedia } from "@/app/[locale]/game/media-actions";
 import {
   confirmGameMediaUpload,
   requestGameMediaUpload,
 } from "@/app/[locale]/upload/actions";
+import { readGameMedia } from "@/app/api/read/game-media/read-game-media";
 import { usePageSubject } from "@/components/auth/page-person";
-import { LoadError } from "@/components/playground/load-error";
+import { LoadMoreError } from "@/components/playground/load-more-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -83,7 +83,7 @@ export function GameMediaGallery({
   const tRoot = useTranslations();
   const owner = usePageSubject();
   const [isLoading, setIsLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
   const [uploadingFiles, setUploadingFiles] = useState<
     Map<string, UploadingFile>
   >(new Map());
@@ -106,20 +106,18 @@ export function GameMediaGallery({
     }
   }, [onFileInputReady]);
 
-  const isLoadingRef = useRef(false);
-
   async function handleLoadMore(): Promise<void> {
-    if (!pageInfo.hasNextPage || isLoadingRef.current) return;
-    isLoadingRef.current = true;
     setIsLoading(true);
 
     const after = pageInfo.endCursor;
-    const result = await loadGameMedia(gameId, 12, after ?? undefined).catch(() => null);
+    const result = await readGameMedia({ gameId, after });
 
-    if (result) onMediaLoaded(after, result);
-
-    setHasError(!result);
-    isLoadingRef.current = false;
+    if (result.kind === "loaded") {
+      onMediaLoaded(after, result.data);
+      setFailure(null);
+    } else {
+      setFailure(result.kind === "signIn" ? "signIn" : "failed");
+    }
     setIsLoading(false);
   }
 
@@ -296,23 +294,26 @@ export function GameMediaGallery({
         {canContribute && uploadButton}
       </div>
 
-      {hasError && pageInfo.hasNextPage && (
-        <LoadError
+      {failure !== null && pageInfo.hasNextPage && (
+        <LoadMoreError
           headingId={
             media.length > 0
               ? mediaItemId(media[media.length - 1].node.id)
               : headingId
           }
           onRetry={handleLoadMore}
+          isLoading={isLoading}
+          failure={failure}
         />
       )}
 
-      {pageInfo.hasNextPage && !hasError && (
+      {pageInfo.hasNextPage && failure === null && (
         <div className="mt-4 flex justify-center">
           <Button
             variant="outline"
             onClick={handleLoadMore}
             disabled={isLoading}
+            focusableWhenDisabled
           >
             {isLoading && <Spinner data-icon="inline-start" />}
             {tRoot("common.actions.loadMore")}

@@ -2,13 +2,13 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   AddGameMediaLinkDocument,
-  MoreGameMediaDocument,
   ResolveUrlDocument,
 } from "@/app/[locale]/game/game-media.generated";
 import {
   ConfirmGameMediaUploadDocument,
   RequestUploadDocument,
 } from "@/app/[locale]/upload/upload.generated";
+import { MoreGameMediaDocument } from "@/app/api/read/game-media/game-media.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
@@ -176,7 +176,9 @@ test.describe("Game Media Gallery", () => {
     await authenticatedPage.goto("/en/game/game-1");
     const heading = authenticatedPage.getByRole("heading", { name: "Photos & Videos" });
     const retry = authenticatedPage.getByRole("button", { name: "Try again" });
-    await authenticatedPage.getByRole("button", { name: "Load More" }).click();
+    const loadMore = authenticatedPage.getByRole("button", { name: "Load More" });
+    await waitUntilLive(loadMore);
+    await loadMore.click();
     await retry.scrollIntoViewIfNeeded();
     await expect(heading).not.toBeInViewport();
 
