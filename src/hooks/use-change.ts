@@ -22,12 +22,46 @@ type Send = {
   ): void;
 };
 
+type Sentence = "refused" | "signIn" | "failed" | "tooMany";
+
+export async function outcomeOf<TData, TError>(
+  send: () => Promise<Outcome<TData, TError>>,
+): Promise<Outcome<TData, TError>> {
+  try {
+    return await send();
+  } catch (error) {
+    unstable_rethrow(error);
+    return { kind: "failed" };
+  }
+}
+
+export function sentenceOf(outcome: Outcome<unknown, ChangeError>): Sentence | null {
+  switch (outcome.kind) {
+    case "worked":
+    case "differentPerson":
+      return null;
+    case "signIn":
+    case "failed":
+      return outcome.kind;
+  }
+
+  switch (outcome.error.__typename) {
+    case "RefusedError":
+      return "refused";
+    case "RateLimitedError":
+      return "tooMany";
+    case "InputError":
+      return null;
+  }
+  return "failed";
+}
+
 export function useChange(): [isSaving: boolean, send: Send] {
   const t = useTranslations("common.outcomes");
   const owner = usePageSubject();
   const [isSaving, startTransition] = useTransition();
 
-  function say(sentence: "refused" | "signIn" | "failed" | "tooMany") {
+  function say(sentence: Sentence) {
     toast.add({ title: t(sentence), type: "error" });
   }
 
@@ -41,38 +75,24 @@ export function useChange(): [isSaving: boolean, send: Send] {
   ) {
     if (isSaving) return;
     startTransition(async () => {
-      let outcome: Outcome<TData, ChangeError>;
-      try {
-        outcome = await action(owner);
-      } catch (error) {
-        unstable_rethrow(error);
-        outcome = { kind: "failed" };
+      const outcome = await outcomeOf(() => action(owner));
+      if (outcome.kind === "worked") {
+        const { data } = outcome;
+        return startTransition(() => worked?.(data));
       }
 
-      switch (outcome.kind) {
-        case "worked": {
-          const { data } = outcome;
-          return startTransition(() => worked?.(data));
-        }
-        case "signIn":
-          return say("signIn");
-        case "differentPerson":
-          return;
-        case "failed":
-          return say("failed");
-      }
+      const sentence = sentenceOf(outcome);
+      if (sentence) say(sentence);
+      if (outcome.kind !== "refused") return;
 
       switch (outcome.error.__typename) {
         case "RefusedError":
-          say("refused");
           if (readAgain) startTransition(readAgain);
           return;
-        case "RateLimitedError":
-          return say("tooMany");
         case "InputError":
           if (input) return startTransition(input);
+          say("failed");
       }
-      say("failed");
     });
   }
 

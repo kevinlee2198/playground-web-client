@@ -18,7 +18,6 @@ vi.mock("@/components/playground/page-for", () => ({
 
 import * as chat from "@/app/[locale]/chat/actions";
 import ChatPage from "@/app/[locale]/chat/page";
-import * as upload from "@/app/[locale]/upload/actions";
 import * as user from "@/app/[locale]/user/[username]/actions";
 import UserProfilePage, { generateMetadata } from "@/app/[locale]/user/[username]/page";
 
@@ -74,8 +73,6 @@ describe("requests without a typed document match the schema", () => {
     ["updateMemberRole", () => chat.updateMemberRole("1", "2", "ADMIN")],
     ["leaveChat", () => chat.leaveChat("1")],
     ["removeMember", () => chat.removeMember("1", "2")],
-    ["requestGameMediaUpload", () => upload.requestGameMediaUpload("a.png", "image/png", 1, "1")],
-    ["requestChatMediaUpload", () => upload.requestChatMediaUpload("a.png", "image/png", 1, "1")],
     ["followUser", () => user.followUser("1")],
     ["unfollowUser", () => user.unfollowUser("1")],
     ["removeFollower", () => user.removeFollower("1")],

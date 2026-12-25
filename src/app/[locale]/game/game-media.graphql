@@ -21,17 +21,14 @@ query ResolveUrl($input: ResolveUrlInput!) {
     ... on ResolveUrlResponse {
       ...LinkPreview
     }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
-    ... on DuplicateMediaError {
-      existingGameMediaId
-    }
-    ... on UrlResolutionError {
-      errorCode
+    ... on InputError {
+      reference
     }
     ... on RateLimitedError {
-      retryAfterSeconds
+      reference
     }
   }
 }
@@ -44,17 +41,14 @@ mutation AddGameMediaLink($input: AddGameMediaLinkInput!) {
         ...GameMedia
       }
     }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
-    ... on DuplicateMediaError {
-      existingGameMediaId
-    }
-    ... on UrlResolutionError {
-      errorCode
+    ... on InputError {
+      reference
     }
     ... on RateLimitedError {
-      retryAfterSeconds
+      reference
     }
   }
 }
@@ -65,8 +59,8 @@ mutation DeleteGameMedia($input: DeleteGameMediaInput!) {
     ... on DeleteGameMediaResponse {
       id
     }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
