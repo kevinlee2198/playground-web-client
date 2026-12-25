@@ -43,10 +43,6 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-vi.mock("@/components/game/individual-participant-list", () => ({
-  IndividualParticipantList: () => <div />,
-}));
-
 import {
   addTeamParticipant,
   joinTeam,
@@ -57,7 +53,12 @@ import type { AddTeamForm } from "@/components/game/add-team-form";
 import { GameParticipants } from "@/components/game/game-participants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { toast } from "@/components/ui/toast";
-import { mockTeam, nothingAllowed, type MockTeam } from "../../../tests/fixtures/mock-data/games";
+import {
+  mockIndividual,
+  mockTeam,
+  nothingAllowed,
+  type MockTeam,
+} from "../../../tests/fixtures/mock-data/games";
 
 const myTeam = mockTeam({
   id: "7",
@@ -134,6 +135,28 @@ describe("GameParticipants Leave team", () => {
   it('shows "Leave team" when canLeave is true', () => {
     renderParticipants({ canLeave: true }, [myTeam]);
     expect(screen.getByRole("button", { name: "Leave Team" })).toBeTruthy();
+  });
+});
+
+describe("GameParticipants of a singles game", () => {
+  it.each([
+    ["canJoin", "Join Game", bob],
+    ["canLeave", "Leave Game", myTeam.roster[0]],
+    ["canAddParticipants", "Remove member Bob", bob],
+  ] as const)("%s shows %s and nothing else", (answer, name, participant) => {
+    renderParticipants({
+      sportType: "TENNIS",
+      metadata: {
+        __typename: "TennisGameMetadata",
+        tennisFormat: "SINGLES",
+        tennisBestOf: 3,
+        tiebreakFinalSet: true,
+      },
+      participants: { edges: [{ node: mockIndividual({ participant }) }] },
+      [answer]: true,
+    });
+
+    expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name })]);
   });
 });
 
