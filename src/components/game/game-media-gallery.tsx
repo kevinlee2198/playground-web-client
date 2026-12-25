@@ -7,9 +7,7 @@ import {
 } from "@/app/[locale]/upload/actions";
 import { readGameMedia } from "@/app/api/read/game-media/read-game-media";
 import { usePageSubject } from "@/components/auth/page-person";
-import { LoadMoreError } from "@/components/playground/load-more-error";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { LoadMore } from "@/components/playground/load-more";
 import {
   Empty,
   EmptyDescription,
@@ -294,31 +292,19 @@ export function GameMediaGallery({
         {canContribute && uploadButton}
       </div>
 
-      {pageInfo.hasNextPage &&
-        (failure === null ? (
-          <div className="mt-4 flex justify-center">
-            <Button
-              variant="outline"
-              onClick={handleLoadMore}
-              disabled={isLoading}
-              focusableWhenDisabled
-            >
-              {isLoading && <Spinner data-icon="inline-start" />}
-              {tRoot("common.actions.loadMore")}
-            </Button>
-          </div>
-        ) : (
-          <LoadMoreError
-            headingId={
-              media.length > 0
-                ? mediaItemId(media[media.length - 1].node.id)
-                : headingId
-            }
-            onRetry={handleLoadMore}
-            isLoading={isLoading}
-            failure={failure}
-          />
-        ))}
+      {pageInfo.hasNextPage && (
+        <LoadMore
+          headingId={
+            media.length > 0
+              ? mediaItemId(media[media.length - 1].node.id)
+              : headingId
+          }
+          onLoadMore={handleLoadMore}
+          isLoading={isLoading}
+          failure={failure}
+          className="mt-4"
+        />
+      )}
 
       {canContribute && (
         <input

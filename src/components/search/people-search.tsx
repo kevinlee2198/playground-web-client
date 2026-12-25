@@ -1,10 +1,11 @@
-import { SearchError } from "@/components/search/search-error";
+import { LoadError } from "@/components/playground/load-error";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useSearchResults } from "@/hooks/use-search-results";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 
 interface PeopleSearchProps {
   text: string;
@@ -16,20 +17,21 @@ interface PeopleSearchProps {
 export function PeopleSearch({ text, search, renderPerson, children }: PeopleSearchProps) {
   const t = useTranslations("search");
   const tCommon = useTranslations("common");
+  const searchId = useId();
   const searchedText = text.trim();
   const people = search.results.map(({ node }) => node);
   const foundNobody =
     !search.isPending &&
-    !search.hasError &&
+    search.failure === null &&
     people.length === 0 &&
     search.debouncedValue === searchedText;
 
   return (
-    <div className="space-y-2">
+    <div id={searchId} className="space-y-2">
       <div>
         {children}
         <LoadingStatus
-          loading={searchedText !== "" && search.isPending}
+          loading={searchedText !== "" && search.isPending && search.failure === null}
           label={tCommon("pending.searching")}
           className="mt-2 py-2"
         />
@@ -44,7 +46,14 @@ export function PeopleSearch({ text, search, renderPerson, children }: PeopleSea
       </div>
       {searchedText ? (
         <>
-          {search.hasError ? <SearchError /> : null}
+          {search.failure ? (
+            <LoadError
+              headingId={searchId}
+              onRetry={search.searchAgain}
+              isLoading={search.isPending}
+              failure={search.failure}
+            />
+          ) : null}
           {people.length > 0 ? (
             <ScrollArea className="max-h-[200px]">
               <ul aria-label={t("results")} className="space-y-1">

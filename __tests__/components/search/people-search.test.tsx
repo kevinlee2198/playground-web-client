@@ -89,13 +89,56 @@ it("drops the people at once when the box is emptied", async () => {
   expect(screen.queryByText("No users found")).not.toBeInTheDocument();
 });
 
-it("says that a search failed", async () => {
-  readSearchUsers.mockResolvedValue({ kind: "failed" });
+it.each([
+  { kind: "failed", text: "Something went wrong" },
+  { kind: "signIn", text: "Sign in, then try again." },
+] as const)("says why a search failed: $kind", async ({ kind, text }) => {
+  readSearchUsers.mockResolvedValue({ kind });
 
   type("al");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(new RegExp(`^${text}$`)));
   expect(screen.queryByText("No users found")).not.toBeInTheDocument();
+});
+
+it("searches the same text again on Try again, once at a time, and keeps the focus in the search", async () => {
+  readSearchUsers.mockResolvedValueOnce({ kind: "failed" });
+  type("al");
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  const answer = Promise.withResolvers<SearchAnswer>();
+  readSearchUsers.mockReturnValueOnce(answer.promise);
+  retry.focus();
+
+  fireEvent.click(retry);
+  fireEvent.click(retry);
+
+  expect(readSearchUsers).toHaveBeenCalledTimes(2);
+  expect(readSearchUsers).toHaveBeenLastCalledWith(
+    { input: { query: "al" }, first: 10 },
+    expect.any(AbortSignal),
+  );
+  expect(retry).toHaveAttribute("aria-busy", "true");
+  expect(retry).toHaveFocus();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+  await act(async () => answer.resolve(found("alice", "Alice")));
+
+  expect(screen.getByText("Alice")).toBeInTheDocument();
+  expect(retry).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("al");
+  expect(document.body).not.toHaveFocus();
+  expect(document.activeElement).toContainElement(screen.getByRole("textbox"));
+});
+
+it("offers Try again once more when the second search fails too", async () => {
+  readSearchUsers.mockResolvedValue({ kind: "failed" });
+  type("al");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"));
+  expect(readSearchUsers).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "false");
 });
 
 it("says that nobody was found, but not while typing", async () => {

@@ -104,7 +104,7 @@ async function openDialog() {
 }
 
 function search(text: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search users to invite…"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Search users to invite…" }), {
     target: { value: text },
   });
 }
@@ -198,6 +198,21 @@ describe("InviteUsersDialog", () => {
     expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Search users to invite…")).toHaveValue("");
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
+  });
+
+  it("takes the name of the button that removes a chosen person from the messages", async () => {
+    const actions = { ...messages.common.actions, removePerson: "Retirer {name}" };
+    const translated = { ...messages, common: { ...messages.common, actions } } as typeof messages;
+    render(
+      <NextIntlClientProvider locale="en" messages={translated}>
+        <InviteUsersDialog gameId="7" open onOpenChange={vi.fn()} />
+      </NextIntlClientProvider>,
+    );
+    await screen.findByText("Carol King");
+
+    await stage("Alice Smith");
+
+    expect(screen.getByRole("button", { name: "Retirer Alice Smith" })).toBeInTheDocument();
   });
 
   it("shows a found person who is invited or chosen with what they are, not with a button", async () => {

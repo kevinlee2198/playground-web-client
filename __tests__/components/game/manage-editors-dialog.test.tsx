@@ -82,7 +82,7 @@ async function openDialog() {
 }
 
 function search(text: string) {
-  fireEvent.change(screen.getByPlaceholderText("Search users…"), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Search users…" }), {
     target: { value: text },
   });
 }

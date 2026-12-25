@@ -66,10 +66,10 @@ it("is pending from the first moment of a search until its answer", async () => 
 
   const duringSearch = shown.filter(({ debouncedValue }) => debouncedValue === "ali");
   expect(duringSearch.map(({ isPending }) => isPending)).not.toContain(false);
-  expect(result.current).toMatchObject({ isPending: true, results: [], hasError: false });
+  expect(result.current).toMatchObject({ isPending: true, results: [], failure: null });
 
   await answerAli(ali);
-  expect(result.current).toMatchObject({ isPending: false, results: ali.data.edges, hasError: false });
+  expect(result.current).toMatchObject({ isPending: false, results: ali.data.edges, failure: null });
 });
 
 it("ignores an older answer that arrives after a newer one", async () => {
@@ -104,21 +104,21 @@ it("does not call a search that found nobody a failure", async () => {
 
   await type("zzz");
 
-  expect(result.current).toMatchObject({ isPending: false, results: [], hasError: false });
+  expect(result.current).toMatchObject({ isPending: false, results: [], failure: null });
 });
 
 it("reports a failed search until the box is cleared, and searches the same text again", async () => {
   readSearchUsers.mockResolvedValueOnce(failed);
   const { result, type } = renderSearch();
   await type("ali");
-  expect(result.current).toMatchObject({ isPending: false, results: [], hasError: true });
+  expect(result.current).toMatchObject({ isPending: false, results: [], failure: "failed" });
 
   await type("");
-  expect(result.current).toMatchObject({ isPending: false, results: [], hasError: false });
+  expect(result.current).toMatchObject({ isPending: false, results: [], failure: null });
 
   holdBackAnswer();
   await type("ali");
-  expect(result.current).toMatchObject({ isPending: true, hasError: false });
+  expect(result.current).toMatchObject({ isPending: true, failure: null });
 });
 
 it("shows no failure for a search that was given up, also when its text comes back", async () => {
@@ -130,8 +130,8 @@ it("shows no failure for a search that was given up, also when its text comes ba
   await type("al");
 
   expect(readSearchUsers).toHaveBeenCalledTimes(3);
-  expect(shown.map(({ hasError }) => hasError)).not.toContain(true);
-  expect(result.current).toMatchObject({ isPending: true, hasError: false });
+  expect(shown.map(({ failure }) => failure)).not.toContain("failed");
+  expect(result.current).toMatchObject({ isPending: true, failure: null });
 });
 
 it("asks for as many people as the caller wants", async () => {
@@ -152,5 +152,5 @@ it("sends nothing for an empty text", async () => {
   await type("  ");
 
   expect(readSearchUsers).not.toHaveBeenCalled();
-  expect(result.current).toMatchObject({ isPending: false, results: [], hasError: false });
+  expect(result.current).toMatchObject({ isPending: false, results: [], failure: null });
 });

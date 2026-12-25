@@ -201,6 +201,19 @@ describe("GameMediaSection when the page is read again", () => {
   });
 });
 
+it("moves the focus from Load More to the last entry that was there when the last page arrives", async () => {
+  vi.mocked(readGameMedia).mockResolvedValueOnce(loaded("later"));
+  renderWithMessages(section({ initialPageInfo: firstPage }));
+  const loadMore = screen.getByRole("button", { name: "Load More" });
+  loadMore.focus();
+
+  fireEvent.click(loadMore);
+
+  await screen.findByTestId("item-later");
+  expect(loadMore).not.toBeInTheDocument();
+  expect(screen.getByTestId("item-other").parentElement).toHaveFocus();
+});
+
 describe("GameMediaSection when media is deleted", () => {
   type Deleted = Awaited<ReturnType<typeof deleteGameMedia>>;
 

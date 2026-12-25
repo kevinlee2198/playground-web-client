@@ -20,7 +20,7 @@ export function useSearchBox(boxRef: RefObject<HTMLInputElement | null>, onLeave
   const router = useRouter();
   const [text, setText] = useState("");
   const { recentSearches, addSearch, clearSearches } = useRecentSearches();
-  const { debouncedValue, results, hasError, isPending } = useSearchResults(text, 5);
+  const { debouncedValue, results, failure, isPending } = useSearchResults(text, 5);
 
   const recentToShow = debouncedValue ? [] : recentSearches;
   const optionHrefs =
@@ -73,7 +73,7 @@ export function useSearchBox(boxRef: RefObject<HTMLInputElement | null>, onLeave
     formProps: { action: getPathname({ href: "/search", locale }), onSubmit: submit },
     searchedText: debouncedValue,
     results,
-    hasError,
+    hasError: failure !== null,
     isPending,
     recentToShow,
     optionHrefs,

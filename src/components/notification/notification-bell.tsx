@@ -12,7 +12,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotificationSubscription } from "@/hooks/use-notification-subscription";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
-import { focusHeading } from "@/lib/focus-heading";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import type { Notification } from "@/lib/types/notification";
 import { cn } from "@/lib/utils";
@@ -54,7 +53,6 @@ export function NotificationBell() {
 
   const newestRequestRef = useRef<symbol | null>(null);
   const titleId = useId();
-  const loadMoreRef = useRef<HTMLButtonElement>(null);
   const markingInFlightRef = useRef(new Set<string>());
 
   const readList = useCallback(() => {
@@ -194,9 +192,6 @@ export function NotificationBell() {
       setShown((prev) => ({ ...prev, loading: null, failed: "more" }));
       return;
     }
-    if (!next.pageInfo.hasNextPage && document.activeElement === loadMoreRef.current) {
-      focusHeading(titleId);
-    }
     setShown((prev) => ({
       notifications: [...prev.notifications, ...next.edges.map(({ node }) => node)],
       pageInfo: next.pageInfo,
@@ -250,10 +245,9 @@ export function NotificationBell() {
             isLoadingMore={loading === "more"}
             failed={failed}
             hasNextPage={pageInfo?.hasNextPage ?? false}
-            loadMoreRef={loadMoreRef}
             onLoadMore={handleLoadMore}
             onMarkAsRead={handleMarkAsRead}
-            onRetry={failed === "more" ? handleLoadMore : loadNotifications}
+            onRetry={loadNotifications}
           />
         </ScrollArea>
       </PopoverContent>
