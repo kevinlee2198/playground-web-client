@@ -149,15 +149,13 @@ describe("useChange", () => {
   });
 
   it("is no longer saving while the data is read again", async () => {
-    const reading = Promise.withResolvers<void>();
-    readAgain.mockReturnValueOnce(reading.promise);
+    readAgain.mockReturnValueOnce(new Promise(() => {}));
     addLink.mockResolvedValue(refusedWith("RefusedError"));
 
     await press(<AddLink />);
 
     expect(readAgain).toHaveBeenCalledOnce();
     expect(button()).toBeEnabled();
-    await act(async () => reading.resolve());
   });
 
   it.each<[string, Outcome<Link, never>]>([
