@@ -50,7 +50,7 @@ export function InviteUsersDialog({
 
   return (
     <Dialog open={open} onOpenChange={isSending || isCancelling ? undefined : onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>
         </DialogHeader>
@@ -208,9 +208,9 @@ function InviteUsersPanel({
                 <Badge
                   key={user.id}
                   variant="secondary"
-                  className="flex items-center gap-1 pr-1"
+                  className="flex max-w-full items-center gap-1 pr-1"
                 >
-                  <span>{name}</span>
+                  <span className="truncate">{name}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveStaged(user.id)}
@@ -316,7 +316,7 @@ function InviteUsersPanel({
                       key={invitation.id}
                       className="flex items-center justify-between rounded-md border p-3"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           {invitee.__typename === "User" ? (
                             <span className="text-sm font-medium">

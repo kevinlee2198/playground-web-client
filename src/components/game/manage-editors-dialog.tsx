@@ -203,7 +203,7 @@ export function ManageEditorsDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle id={titleId} tabIndex={-1}>{t("title")}</DialogTitle>
           </DialogHeader>
@@ -236,9 +236,9 @@ export function ManageEditorsDialog({
                       return (
                         <div
                           key={member.id}
-                          className="flex items-center justify-between rounded-md border p-3"
+                          className="flex flex-wrap items-center justify-between rounded-md border p-3"
                         >
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               {user.__typename === "User" ? (
                                 <span className="text-sm font-medium">

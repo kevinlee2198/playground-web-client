@@ -296,7 +296,7 @@ function FollowList({
           {items.map((item, index) => (
             <li
               key={item.id}
-              className="flex min-h-[44px] items-center gap-3 rounded-md px-2 py-2"
+              className="flex min-h-[44px] flex-wrap items-center gap-3 rounded-md px-2 py-2"
             >
               <Link
                 href={`/user/${item.user.username}`}
@@ -316,7 +316,7 @@ function FollowList({
                 </Avatar>
               </Link>
 
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="flex min-w-24 flex-1 flex-wrap items-center gap-x-2">
                 <Link
                   href={`/user/${item.user.username}`}
                   className="truncate font-medium text-sm hover:underline"
@@ -330,7 +330,7 @@ function FollowList({
                 ) : null}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 <FollowButton
                   userId={item.user.id}
                   displayName={item.user.displayName}
