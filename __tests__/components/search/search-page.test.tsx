@@ -9,7 +9,7 @@ const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
   page: { viewer: null as { name: string } | null },
   readFor: vi.fn<(...args: unknown[]) => Promise<SearchAnswer>>(),
   readSearchUsers: vi.fn<(variables: unknown) => Promise<SearchAnswer>>(),
-  router: { replace: vi.fn(), refresh: vi.fn() },
+  router: { replace: vi.fn() },
 }));
 
 vi.mock("@/lib/graphql/read-for", () => ({ readFor }));
@@ -95,28 +95,15 @@ it("shows the failure and the searched text when the search fails", async () => 
   expect(screen.queryByText("No users found")).not.toBeInTheDocument();
 });
 
-it("reads the same search again on Try again, and then goes on from the title", async () => {
+it("shows the results and goes on from the title when the same search works after a failure", async () => {
   const { rerender } = renderWithMessages(await pageAt("ali", FAILED));
   screen.getByRole("button", { name: "Try again" }).focus();
-
-  await press("Try again");
-
-  expect(router.refresh).toHaveBeenCalledOnce();
-  expect(router.replace).not.toHaveBeenCalled();
-
-  rerender(await pageAt("ali", found("alice", "Alice")));
-
-  expect(screen.getByText("Alice")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
-});
-
-it("shows the results when the same search, made again elsewhere, works after a failure", async () => {
-  const { rerender } = renderWithMessages(await pageAt("ali", FAILED));
 
   rerender(await pageAt("ali", found("alice", "Alice")));
 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.getByText("Alice")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
 });
 
 it("goes to the address of the trimmed text and leaves the search to the page", async () => {

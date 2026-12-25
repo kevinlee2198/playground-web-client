@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import type { ComponentProps, ReactElement } from "react";
+import { useEffect, type ComponentProps, type ReactElement } from "react";
 import { expect, it, vi } from "vitest";
 import messages from "../../messages/en.json";
 import { basketballGameCard } from "../helpers/basketball-game-card";
@@ -24,7 +24,7 @@ import { NotificationItem } from "@/components/notification/notification-item";
 import Footer from "@/components/playground/footer";
 import { TabBar } from "@/components/playground/tab-bar";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
-import { Toaster, createToastManager } from "@/components/ui/toast";
+import { Toaster, toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 
 const { common, follow, game, nav, profile } = messages;
@@ -73,9 +73,10 @@ const notification = (
 const upcomingGame = <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />;
 
 function ToasterWithMessage() {
-  const toastManager = createToastManager();
-  queueMicrotask(() => toastManager.add({ title: "Hello" }));
-  return <Toaster toastManager={toastManager} />;
+  useEffect(() => {
+    toast.add({ title: "Hello" });
+  }, []);
+  return <Toaster />;
 }
 
 it.each<[string, ReactElement, string | RegExp]>([
