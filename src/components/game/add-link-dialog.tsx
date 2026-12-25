@@ -128,6 +128,7 @@ export function AddLinkDialog({
                   ? [{ message: t("errors.linkNotOpened") }]
                   : toFieldErrors(field.state.meta.errors);
                 const isInvalid = errors.length > 0 || undefined;
+                const errorId = `${field.name}-error`;
 
                 return (
                   <Field data-invalid={isInvalid}>
@@ -149,6 +150,7 @@ export function AddLinkDialog({
                         placeholder={t("addLinkDialog.urlPlaceholder")}
                         readOnly={isPending}
                         aria-invalid={isInvalid}
+                        aria-describedby={isInvalid && errorId}
                         className="flex-1"
                       />
                       <Button
@@ -167,7 +169,7 @@ export function AddLinkDialog({
                         )}
                       </Button>
                     </div>
-                    <FieldError errors={errors} />
+                    <FieldError id={errorId} errors={errors} />
                   </Field>
                 );
               }}

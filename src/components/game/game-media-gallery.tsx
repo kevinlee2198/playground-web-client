@@ -300,7 +300,7 @@ export function GameMediaGallery({
         {canContribute && uploadButton}
       </div>
 
-      {hasError && (
+      {hasError && pageInfo.hasNextPage && (
         <LoadError
           headingId={
             media.length > 0

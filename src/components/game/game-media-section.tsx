@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyH3 } from "@/components/ui/typography";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
@@ -85,11 +84,8 @@ export function GameMediaSection({
 
   return (
     <div className="space-y-6">
-      <div id={headingId} tabIndex={-1} className="flex items-center gap-3">
+      <div id={headingId} tabIndex={-1}>
         <TypographyH3 as="h2">{t("title")}</TypographyH3>
-        {media.length > 0 && (
-          <Badge variant="secondary">{media.length}</Badge>
-        )}
       </div>
 
       {canContribute && (

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/app/[locale]/game/actions", () => ({ loadGameMedia: vi.fn() }));
@@ -121,6 +121,7 @@ describe("GameMediaSection when the page is read again", () => {
 
   it("ignores entries that belong behind a list that is no longer shown", async () => {
     const answer = Promise.withResolvers<Awaited<ReturnType<typeof loadGameMedia>>>();
+    onTestFinished(() => answer.resolve(null));
     vi.mocked(loadGameMedia).mockReturnValueOnce(answer.promise);
     const { rerender } = renderWithMessages(section({ initialPageInfo: firstPage }));
     fireEvent.click(screen.getByRole("button", { name: "Load More" }));
@@ -145,7 +146,7 @@ describe("GameMediaSection when the page is read again", () => {
     renderWithMessages(section({ initialPageInfo: firstPage }));
     await loadMore();
 
-    fireEvent.click(screen.getByText("delete-later"));
+    fireEvent.click(screen.getByText("delete-own"));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(shownItems()).toEqual(["item-own", "item-other"]));
@@ -204,6 +205,7 @@ describe("GameMediaSection when media is deleted", () => {
 
   it("the delete question stays open after a failure and cannot be closed while it is sent", async () => {
     const answer = Promise.withResolvers<Deleted>();
+    onTestFinished(() => answer.resolve({ kind: "failed" }));
     vi.mocked(deleteGameMedia).mockReturnValue(answer.promise);
     renderWithMessages(section());
 
@@ -367,6 +369,7 @@ describe("GameMediaSection when photos are uploaded", () => {
 
   it("a photo that worked is shown while another is still uploading", async () => {
     const slow = Promise.withResolvers<Confirmed>();
+    onTestFinished(() => slow.resolve(confirmed));
     vi.mocked(confirmGameMediaUpload).mockImplementation(async (_owner, resourceId) =>
       resourceId === "slow.jpg" ? slow.promise : confirmed,
     );
@@ -414,6 +417,18 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(screen.getByTestId("item-own")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
+  });
+
+  it("takes the error away when the page brings the end of the list", async () => {
+    vi.mocked(loadGameMedia).mockResolvedValueOnce(null);
+    const { rerender } = renderWithMessages(section({ initialPageInfo: firstPage }));
+    fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+    await screen.findByRole("button", { name: "Try again" });
+
+    rerender(section({ initialMedia: [...media] }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("does not say that there is no media while a page is left", async () => {

@@ -5,10 +5,11 @@ import {
   MoreGameMediaDocument,
   ResolveUrlDocument,
 } from "@/app/[locale]/game/game-media.generated";
+import { RequestUploadDocument } from "@/app/[locale]/upload/upload.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameViewerCan } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
@@ -57,10 +58,15 @@ async function previewLink(page: Page) {
   await expect(page.getByText("Test Video Title")).toBeVisible();
 }
 
-function holdRequestUploadUntil(gate: Promise<void>) {
-  return answerGraphQL(async ({ query }) => {
-    if (/\brequestUpload\s*[({]/.test(query)) await gate;
-  });
+function refuseUploadAfter(next: NextFixture, gate: Promise<void>) {
+  next.onFetch(
+    answer(RequestUploadDocument, async () => {
+      await gate;
+      return {
+        data: { requestUpload: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      };
+    }),
+  );
 }
 
 test.describe("Game Media Gallery", () => {
@@ -312,17 +318,7 @@ test.describe("Photo upload", () => {
   }) => {
     const refuse = Promise.withResolvers<void>();
     answerGameWithMedia(next, mockImageMedia());
-    next.onFetch(
-      answerGraphQL(({ query }) =>
-        /\brequestUpload\s*[({]/.test(query)
-          ? {
-              data: null,
-              errors: [{ message: "boom", extensions: { classification: "INTERNAL_ERROR" } }],
-            }
-          : undefined,
-      ),
-    );
-    next.onFetch(holdRequestUploadUntil(refuse.promise));
+    refuseUploadAfter(next, refuse.promise);
     await authenticatedPage.goto("/en/game/game-1");
 
     await choosePhoto(authenticatedPage);
@@ -345,7 +341,7 @@ test.describe("Photo upload", () => {
     }) => {
       const release = Promise.withResolvers<void>();
       answerGameWithMedia(next, mockImageMedia());
-      next.onFetch(holdRequestUploadUntil(release.promise));
+      refuseUploadAfter(next, release.promise);
       await authenticatedPage.goto("/en/game/game-1");
 
       await choosePhoto(authenticatedPage);
@@ -355,6 +351,7 @@ test.describe("Photo upload", () => {
       await expect(spinner).toHaveCSS("animation-iteration-count", "infinite");
       await expect(spinner).toHaveCSS("animation-duration", "2s");
       release.resolve();
+      await expect(authenticatedPage.getByText("Upload failed")).toBeVisible();
     });
   });
 });

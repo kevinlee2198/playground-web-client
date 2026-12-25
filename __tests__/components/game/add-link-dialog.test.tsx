@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Profiler } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("@/app/[locale]/game/media-actions", () => ({
   resolveUrl: vi.fn(),
@@ -137,6 +137,7 @@ describe("AddLinkDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(NOT_OPENED);
     expect(linkField()).toHaveValue(LINK);
     expect(linkField()).toBeInvalid();
+    expect(linkField()).toHaveAccessibleDescription(NOT_OPENED);
     expect(linkField()).toHaveFocus();
     expect(toast.add).not.toHaveBeenCalled();
 
@@ -167,7 +168,7 @@ describe("AddLinkDialog", () => {
       expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: TOO_MANY, type: "error" }),
     );
     expect(linkField()).toHaveValue(LINK);
-    expect(screen.getByRole("button", { name: "Preview" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Preview" })).toBeEnabled();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -183,6 +184,7 @@ describe("AddLinkDialog", () => {
 
   it("the add-link dialog cannot be closed while it is sent", async () => {
     const answer = Promise.withResolvers<Added>();
+    onTestFinished(() => answer.resolve({ kind: "failed" }));
     vi.mocked(addGameMediaLink).mockReturnValue(answer.promise);
     renderWithMessages(dialog());
 
@@ -214,6 +216,7 @@ describe("AddLinkDialog", () => {
 
   it("never says it is adding a link while it only fetches the preview", async () => {
     const answer = Promise.withResolvers<Resolved>();
+    onTestFinished(() => answer.resolve({ kind: "failed" }));
     vi.mocked(resolveUrl).mockReturnValue(answer.promise);
     const sayingAdding: boolean[] = [];
     renderWithMessages(
