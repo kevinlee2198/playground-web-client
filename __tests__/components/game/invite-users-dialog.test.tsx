@@ -526,10 +526,10 @@ describe("InviteUsersDialog", () => {
 
     press();
     await waitFor(expectChange);
+    await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(3));
     await act(async () => older.resolve(loaded(invitation("inv-1", carol, "PENDING"))));
 
     expectChange();
-    expect(mockReadInvitations).toHaveBeenCalledTimes(3);
   });
 
   it("stays open while an invitation is being cancelled", async () => {

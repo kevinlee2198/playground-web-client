@@ -331,12 +331,12 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByPlaceholderText("Search users…")).toHaveValue(""));
+    await waitFor(() => expect(mockReadMembers).toHaveBeenCalledTimes(3));
     await act(async () =>
       older.resolve(loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"))),
     );
 
     expect(screen.getByText(shown)).toBeInTheDocument();
-    expect(mockReadMembers).toHaveBeenCalledTimes(3);
   });
 
   it.each([
