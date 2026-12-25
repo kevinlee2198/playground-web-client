@@ -45,7 +45,7 @@ describe("DeleteGameDialog", () => {
         type: "error",
       }),
     );
-    expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeEnabled();
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
