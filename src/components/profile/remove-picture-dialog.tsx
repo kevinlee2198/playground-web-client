@@ -16,6 +16,7 @@ import { useTranslations } from "next-intl";
 interface RemovePictureDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  finalFocus: () => HTMLElement | null;
   onConfirm: () => void;
   isRemoving: boolean;
 }
@@ -23,6 +24,7 @@ interface RemovePictureDialogProps {
 export function RemovePictureDialog({
   open,
   onOpenChange,
+  finalFocus,
   onConfirm,
   isRemoving,
 }: RemovePictureDialogProps) {
@@ -30,8 +32,8 @@ export function RemovePictureDialog({
   const tCommon = useTranslations("common");
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={isRemoving ? undefined : onOpenChange}>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
           <AlertDialogDescription>{t("description")}</AlertDialogDescription>
@@ -40,7 +42,7 @@ export function RemovePictureDialog({
           <AlertDialogCancel disabled={isRemoving}>
             {tCommon("actions.cancel")}
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} disabled={isRemoving}>
+          <AlertDialogAction onClick={onConfirm} disabled={isRemoving} focusableWhenDisabled>
             {isRemoving && <Spinner data-icon="inline-start" />}
             {tCommon("actions.remove")}
           </AlertDialogAction>

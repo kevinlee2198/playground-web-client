@@ -1,0 +1,55 @@
+mutation RequestUpload($input: RequestUploadInput!) {
+  requestUpload(input: $input) {
+    __typename
+    ... on RequestUploadResponse {
+      uploadUrl
+      resourceId
+      uploadHeaders {
+        name
+        value
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+    ... on RateLimitedError {
+      reference
+    }
+  }
+}
+
+mutation ConfirmUpload($input: ConfirmUploadInput!) {
+  confirmUpload(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation ConfirmGameMediaUpload($input: ConfirmGameMediaUploadInput!) {
+  confirmGameMediaUpload(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation DeleteResource($input: DeleteResourceInput!) {
+  deleteResource(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

@@ -24,17 +24,6 @@ export const resourceFragment = {
   ],
 };
 
-export const gameMediaFragment = {
-  __typename: true,
-  id: true,
-  source: true,
-  url: true,
-  thumbnailUrl: true,
-  title: true,
-  addedBy: { id: true },
-  __on: [{ __typeName: "VideoMedia", embedUrl: true }],
-};
-
 export const chatUserFragment = {
   id: true,
   firstName: true,
@@ -179,15 +168,6 @@ export const forwardPageInfoFragment = {
  * Use as: __on: [{ __typeName: "SuccessResponse", ...fields }, errorFragment]
  */
 export const errorFragment = { __typeName: "Error", message: true };
-
-/**
- * Selects which AuthorizationError implementer was returned.
- * Spread ONLY into unions that contain an AuthorizationError implementer.
- */
-export const authorizationErrorFragment = {
-  __typeName: "AuthorizationError",
-  authorizationErrorType: { __aliasFor: "__typename" },
-};
 
 /**
  * Selects the offending field and machine-readable code of an InvalidInputError.

@@ -18,18 +18,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/components/chat/conversation-header", () => ({ ConversationHeader: () => null }));
 vi.mock("@/components/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
 vi.mock("@/components/chat/message-list", () => ({ MessageList: () => null }));
-vi.mock("@/components/chat/message-input", () => ({
-  MessageInput: ({ onSendMedia }: { onSendMedia: (file: File) => Promise<void> }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onSendMedia(new File(["x"], "photo.jpg", { type: "image/jpeg" })).catch(() => {})
-      }
-    >
-      Send photo
-    </button>
-  ),
-}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
 import { sendMediaMessage } from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
@@ -38,12 +27,29 @@ import { ConversationView } from "@/components/chat/conversation-view";
 import { toast } from "@/components/ui/toast";
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
+import type { ChatRoomDetailNode } from "@/lib/types/chat";
+
+type Requested = Awaited<ReturnType<typeof requestChatMediaUpload>>;
 
 const pageInfo = {
   hasPreviousPage: false,
   hasNextPage: false,
   startCursor: null,
   endCursor: null,
+};
+
+const room: ChatRoomDetailNode = {
+  __typename: "DirectMessageChatRoom",
+  id: "1",
+  createdDate: "2026-01-01T00:00:00Z",
+  viewerCan: {
+    sendMessage: true,
+    addMember: false,
+    removeMember: false,
+    leave: false,
+    updateMemberRole: false,
+  },
+  members: { edges: [], pageInfo },
 };
 
 async function sendRejectedPhoto(rejection: {
@@ -58,8 +64,8 @@ async function sendRejectedPhoto(rejection: {
   await sendPhoto();
 }
 
-async function sendPhoto() {
-  renderWithMessages(
+async function pressSend() {
+  const { container } = renderWithMessages(
     <ConversationView
       roomId="1"
       currentUser={{ id: "7", firstName: null, lastName: null, displayName: "Ada" }}
@@ -69,32 +75,36 @@ async function sendPhoto() {
       reconnectCounter={0}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Send photo" }));
-  await waitFor(() => expect(toast.add).toHaveBeenCalled());
+  const caption = await screen.findByPlaceholderText("Type a message…");
+  fireEvent.change(container.querySelector('input[type="file"]')!, {
+    target: { files: [new File(["x"], "photo.jpg", { type: "image/jpeg" })] },
+  });
+  fireEvent.change(caption, { target: { value: "Keep this caption" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  return caption;
+}
+
+async function sendPhoto() {
+  const caption = await pressSend();
+  await waitFor(() => expect(caption).toBeEnabled());
+  return caption;
 }
 
 describe("ConversationView refused media", () => {
   beforeEach(() => {
-    vi.mocked(toast.add).mockClear();
-    vi.mocked(readChatRoom).mockResolvedValue({
-      __typename: "DirectMessageChatRoom",
-      id: "1",
-      createdDate: "2026-01-01T00:00:00Z",
-      viewerCan: {
-        sendMessage: true,
-        addMember: false,
-        removeMember: false,
-        leave: false,
-        updateMemberRole: false,
-      },
-      members: { edges: [], pageInfo },
-    });
+    vi.clearAllMocks();
+    URL.createObjectURL = vi.fn(() => "blob:photo");
+    URL.revokeObjectURL = vi.fn();
+    vi.mocked(readChatRoom).mockResolvedValue(room);
     vi.mocked(readMessages).mockResolvedValue({ edges: [], pageInfo });
     vi.mocked(requestChatMediaUpload).mockResolvedValue({
-      success: true,
-      uploadUrl: "https://s3.example.com/put",
-      resourceId: "res-1",
-      uploadHeaders: [],
+      kind: "worked",
+      data: {
+        __typename: "RequestUploadResponse",
+        uploadUrl: "https://s3.example.com/put",
+        resourceId: "res-1",
+        uploadHeaders: [],
+      },
     });
     vi.mocked(uploadToS3).mockResolvedValue({ success: true });
   });
@@ -117,31 +127,70 @@ describe("ConversationView refused media", () => {
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
   });
 
-  it.each([
-    [{ code: "UNSUPPORTED_FILE_TYPE" }, "Please select an image or video file"],
-    [{ code: "FILE_TOO_LARGE" }, "File must be less than 10 MB"],
-    [
-      { errorType: "RateLimitedError", retryAfterSeconds: 30 },
-      "Too many uploads. Try again in 30s.",
-    ],
-    [
-      { errorType: "UploadNotPermittedError", isAuthorizationError: true },
-      "You can't send files here.",
-    ],
-    [{ code: "TARGET_READ_ONLY" }, "This conversation is read-only."],
-    [{ errorType: "UploadTargetNotFoundError" }, "This conversation is no longer available."],
-  ])("shows the text of the reason the server refused the upload for: %o", async (failure, title) => {
-    vi.mocked(requestChatMediaUpload).mockResolvedValue({
-      success: false,
-      errorType: "InvalidInputError",
-      message: "raw server wording",
-      code: null,
-      isAuthorizationError: false,
-      retryAfterSeconds: null,
-      ...failure,
-    });
-    await sendPhoto();
+  it.each<{ name: string; answer: Requested; title: string }>([
+    {
+      name: "the upload is refused",
+      answer: { kind: "refused", error: { __typename: "RefusedError", reference: "reference-1" } },
+      title: "That's no longer possible. This page now shows the latest.",
+    },
+    {
+      name: "the file can't be used",
+      answer: { kind: "refused", error: { __typename: "InputError", reference: "reference-1" } },
+      title: "This file can't be used. Choose another one.",
+    },
+  ])("keeps the caption when $name", async ({ answer, title }) => {
+    vi.mocked(requestChatMediaUpload).mockResolvedValue(answer);
+
+    const caption = await sendPhoto();
 
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
+    expect(requestChatMediaUpload).toHaveBeenCalledExactlyOnceWith(
+      "alice",
+      { filename: "photo.jpg", mimeType: "image/jpeg", size: 1 },
+      "1",
+    );
+    expect(caption).toHaveValue("Keep this caption");
+    expect(screen.getByRole("button", { name: "Remove attachment" })).toBeInTheDocument();
+    expect(uploadToS3).not.toHaveBeenCalled();
+  });
+
+  it("shows that nothing can be sent any more after a refused upload", async () => {
+    vi.mocked(readChatRoom)
+      .mockResolvedValueOnce(room)
+      .mockResolvedValue({ ...room, viewerCan: { ...room.viewerCan, sendMessage: false } });
+    vi.mocked(requestChatMediaUpload).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+
+    await pressSend();
+
+    expect(
+      await screen.findByText("You can no longer send messages to this person"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the caption when no answer comes", async () => {
+    vi.mocked(requestChatMediaUpload).mockRejectedValue(new Error("offline"));
+
+    const caption = await sendPhoto();
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "Something went wrong. Try again.",
+      type: "error",
+    });
+    expect(caption).toHaveValue("Keep this caption");
+  });
+
+  it("keeps the caption and says nothing when a different person is signed in", async () => {
+    vi.mocked(requestChatMediaUpload).mockResolvedValue({ kind: "differentPerson" });
+
+    const caption = await sendPhoto();
+
+    expect(requestChatMediaUpload).toHaveBeenCalledOnce();
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(caption).toHaveValue("Keep this caption");
+    expect(uploadToS3).not.toHaveBeenCalled();
   });
 });

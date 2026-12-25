@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import {
-  authorizationErrorFragment,
   errorFragment,
   invalidInputErrorFragment,
   notificationInlineFragments,
@@ -17,20 +16,11 @@ describe("error fragments", () => {
         __on: [
           { __typeName: "CreateInviteLinkResponse", __typename: true },
           errorFragment,
-          authorizationErrorFragment,
           invalidInputErrorFragment,
         ],
       },
     });
     expect(errors).toEqual([]);
-  });
-
-  it("aliases __typename as authorizationErrorType", () => {
-    expect(
-      jsonToGraphQLQuery({
-        query: { x: { __on: [authorizationErrorFragment] } },
-      }),
-    ).toContain("... on AuthorizationError { authorizationErrorType: __typename }");
   });
 });
 

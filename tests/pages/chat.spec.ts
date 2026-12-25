@@ -15,8 +15,8 @@ import {
   mockChatRoomListNode,
   mockEmptyChatRoomsResponse,
   mockTextMessage,
-  PNG_1X1_BASE64,
 } from "../fixtures/mock-data/chat";
+import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 test.use({ timezoneId: "America/New_York" });
 
@@ -375,12 +375,13 @@ test.describe("Chat Page", () => {
     const roomListEntry = mockChatRoomListNode({ id: "room-media-caption" });
 
     next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    acceptUpload(next);
 
     let putCalled = false;
     let putMethod: string | undefined;
     let putContentType: string | undefined;
     let putIfNoneMatch: string | undefined;
-    await authenticatedPage.route("**/test-s3-put", (route) => {
+    await authenticatedPage.route("**/test-s3-put/*", (route) => {
       putCalled = true;
       putMethod = route.request().method();
       putContentType = route.request().headers()["content-type"];
@@ -392,11 +393,7 @@ test.describe("Chat Page", () => {
 
     await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeVisible();
 
-    await authenticatedPage.locator('input[type="file"]').setInputFiles({
-      name: "photo.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
-    });
+    await authenticatedPage.locator('input[type="file"]').setInputFiles(pngFile("photo.png"));
 
     await authenticatedPage
       .getByPlaceholder("Add a caption…")
@@ -435,18 +432,15 @@ test.describe("Chat Page", () => {
         },
       }),
     );
-    await authenticatedPage.route("**/test-s3-put", (route) =>
+    acceptUpload(next);
+    await authenticatedPage.route("**/test-s3-put/*", (route) =>
       route.fulfill({ status: 200 }),
     );
 
     await authenticatedPage.goto("/en/chat?room=room-media-rejected");
     await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeVisible();
 
-    await authenticatedPage.locator('input[type="file"]').setInputFiles({
-      name: "photo.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
-    });
+    await authenticatedPage.locator('input[type="file"]').setInputFiles(pngFile("photo.png"));
     const caption = authenticatedPage.getByPlaceholder("Add a caption…");
     await caption.fill("Keep this caption");
     await authenticatedPage.getByRole("button", { name: "Send" }).click();
@@ -851,17 +845,14 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     serveRoomWithOlderHistory(next);
-    await authenticatedPage.route("**/test-s3-put", (route) =>
+    acceptUpload(next);
+    await authenticatedPage.route("**/test-s3-put/*", (route) =>
       route.fulfill({ status: 200 }),
     );
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 1000);
-    await authenticatedPage.locator('input[type="file"]').setInputFiles({
-      name: "photo.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
-    });
+    await authenticatedPage.locator('input[type="file"]').setInputFiles(pngFile("photo.png"));
     await authenticatedPage.getByPlaceholder("Add a caption…").fill("A photo from far up");
     await authenticatedPage.getByRole("button", { name: "Send" }).click();
 

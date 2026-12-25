@@ -12,16 +12,14 @@ import {
 import { useTranslations } from "next-intl";
 
 interface ProfilePicturePreviewDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   previewUrl: string;
   onConfirm: () => void;
   isUploading: boolean;
 }
 
 export function ProfilePicturePreviewDialog({
-  open,
-  onOpenChange,
+  onClose,
   previewUrl,
   onConfirm,
   isUploading,
@@ -30,7 +28,7 @@ export function ProfilePicturePreviewDialog({
   const tCommon = useTranslations("common");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={isUploading ? undefined : onClose}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("preview.title")}</DialogTitle>
@@ -52,12 +50,12 @@ export function ProfilePicturePreviewDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={onClose}
             disabled={isUploading}
           >
             {tCommon("actions.cancel")}
           </Button>
-          <Button onClick={onConfirm} disabled={isUploading}>
+          <Button onClick={onConfirm} disabled={isUploading} focusableWhenDisabled>
             {isUploading && <Spinner data-icon="inline-start" />}
             {t("preview.confirm")}
           </Button>
