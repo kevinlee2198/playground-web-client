@@ -5,7 +5,10 @@ import {
   MoreGameMediaDocument,
   ResolveUrlDocument,
 } from "@/app/[locale]/game/game-media.generated";
-import { RequestUploadDocument } from "@/app/[locale]/upload/upload.generated";
+import {
+  ConfirmGameMediaUploadDocument,
+  RequestUploadDocument,
+} from "@/app/[locale]/upload/upload.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
@@ -13,13 +16,14 @@ import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameViewerCan } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
+import { PNG_1X1_DATA_URI } from "../fixtures/mock-data/chat";
 import {
   mockImageMedia,
   mockVideoMedia,
   mockLinkMedia,
   mockLinkPreview,
 } from "../fixtures/mock-data/game-media";
+import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 function answerGameWithMedia(next: NextFixture, ...media: GameMediaFragment[]) {
   answerGamePage(next, { gameStatus: "IN_PROGRESS", media: buildConnection(media) });
@@ -295,17 +299,13 @@ test.describe("Public Game (Unauthenticated)", () => {
   });
 });
 
-async function choosePhoto(page: Page) {
+async function choosePhotos(page: Page, ...names: string[]) {
   await expect(async () => {
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser", { timeout: 1000 }),
       page.getByRole("button", { name: "Upload media" }).first().click(),
     ]);
-    await chooser.setFiles({
-      name: "team-photo.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(PNG_1X1_BASE64, "base64"),
-    });
+    await chooser.setFiles(names.map(pngFile));
   }).toPass();
 }
 
@@ -321,7 +321,7 @@ test.describe("Photo upload", () => {
     refuseUploadAfter(next, refuse.promise);
     await authenticatedPage.goto("/en/game/game-1");
 
-    await choosePhoto(authenticatedPage);
+    await choosePhotos(authenticatedPage, "team-photo.png");
 
     await expect(authenticatedPage.getByText("Uploading…")).toBeVisible();
     await expect(authenticatedPage.getByText("team-photo.png")).toBeVisible();
@@ -330,6 +330,55 @@ test.describe("Photo upload", () => {
     await expect(dismiss).toBeVisible();
     await dismiss.click();
     await expect(authenticatedPage.getByText("team-photo.png")).toHaveCount(0);
+  });
+
+  test("a photo appears while another is still uploading, and the page can be left", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const release = Promise.withResolvers<void>();
+    answerGameWithMedia(next, mockImageMedia());
+    acceptUpload(next);
+    next.onFetch(
+      answer(ConfirmGameMediaUploadDocument, () => ({
+        data: {
+          confirmGameMediaUpload: { __typename: "ConfirmGameMediaUploadResponse" as const },
+        },
+      })),
+    );
+    await authenticatedPage.route("**/test-s3-put/*", async (route) => {
+      if (route.request().url().endsWith("/second.png")) await release.promise;
+      await route.fulfill({ status: 200 });
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    answerGameWithMedia(
+      next,
+      mockImageMedia({ id: "first", title: "First photo", thumbnailUrl: PNG_1X1_DATA_URI }),
+      mockImageMedia(),
+    );
+    const secondIsSent = authenticatedPage.waitForRequest("**/test-s3-put/second.png");
+
+    await choosePhotos(authenticatedPage, "first.png", "second.png");
+
+    await secondIsSent;
+    await expect(authenticatedPage.getByAltText("First photo")).toBeVisible();
+    await expect(authenticatedPage.getByText("second.png")).toBeVisible();
+    await expect(authenticatedPage.getByText("Uploading…")).toHaveCount(1);
+
+    await authenticatedPage
+      .getByRole("navigation", { name: "Footer" })
+      .getByRole("link", { name: "About" })
+      .press("Enter");
+
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" }),
+    ).toBeVisible();
+
+    const lastAnswer = authenticatedPage.waitForResponse(
+      (response) => "next-action" in response.request().headers(),
+    );
+    release.resolve();
+    await lastAnswer;
   });
 
   test.describe("with reduced motion", () => {
@@ -344,7 +393,7 @@ test.describe("Photo upload", () => {
       refuseUploadAfter(next, release.promise);
       await authenticatedPage.goto("/en/game/game-1");
 
-      await choosePhoto(authenticatedPage);
+      await choosePhotos(authenticatedPage, "team-photo.png");
 
       const spinner = authenticatedPage.locator('[data-slot="spinner"]');
       await expect(spinner).toBeVisible();

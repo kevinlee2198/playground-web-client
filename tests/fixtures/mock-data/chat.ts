@@ -39,7 +39,7 @@ export const PNG_1X1_BASE64 =
  * placeholder box in Chromium/Firefox but collapses to 0x0 in WebKit, which
  * makes `toBeVisible()` on the rendered <img> engine-dependent.
  */
-const PNG_1X1_DATA_URI = `data:image/png;base64,${PNG_1X1_BASE64}`;
+export const PNG_1X1_DATA_URI = `data:image/png;base64,${PNG_1X1_BASE64}`;
 
 export function mockImageResource(overrides?: Record<string, unknown>) {
   return {
