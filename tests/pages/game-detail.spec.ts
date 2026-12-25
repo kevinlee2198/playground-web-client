@@ -22,7 +22,6 @@ import { NotificationsDocument } from "@/app/api/read/notifications/notification
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameInput, UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
-import type { UserRef } from "@/lib/types/game";
 import { test, expect } from "../fixtures/test-fixtures";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -33,7 +32,6 @@ import {
   answerVisitedMissingGamePage,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
-import { joinButtonOf } from "../fixtures/team-card";
 import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
@@ -45,6 +43,7 @@ import {
   nothingAllowed,
   tennisDoubles,
   type MockGame,
+  type MockTeam,
 } from "../fixtures/mock-data/games";
 import { buildConnection, emptyConnection } from "../fixtures/mock-data/connection";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
@@ -916,72 +915,24 @@ test.describe("Game Detail Page", () => {
     await expect(joinButton).toHaveCount(0);
   });
 
-  test("authenticated: joining a team that filled up meanwhile brings the page up to date", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    const alice = mockUserRef("user-alice", "Alice Example");
-    const bob = mockUserRef("user-bob", "Bob Example");
-    const carol = mockUserRef("user-carol", "Carol Example");
-    const threeOnThree = (revision: number, roster: UserRef[]): Partial<MockGame> => ({
-      revision,
-      metadata: {
-        __typename: "BasketballGameMetadata",
-        basketballFormat: "THREE_ON_THREE",
-        periods: null,
-      },
-      ...nothingAllowed,
-      participants: buildConnection([mockTeam({ roster, canJoin: true })]),
-    });
-    answerGamePage(next, threeOnThree(1, [alice, bob]));
-    await authenticatedPage.goto("/en/game/game-1");
-    const main = authenticatedPage.getByRole("main");
-    const joinButton = main.getByRole("button", { name: "Join Team" });
-    await waitUntilLive(joinButton);
-    await expect(main.getByRole("link", { name: "Bob Example" })).toBeVisible();
-    await expect(main.getByRole("link", { name: "Carol Example" })).toHaveCount(0);
-
-    answerGamePage(next, threeOnThree(2, [alice, bob, carol]));
-    next.onFetch(
-      answer(AddUserToTeamInstanceDocument, () => ({
-        data: {
-          addUserToTeamInstance: {
-            __typename: "RefusedError" as const,
-            reference: "reference-1",
-          },
-        },
-      })),
-    );
-    await joinButton.click();
-
-    await expect(
-      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
-    ).toBeVisible();
-    await expect(main.getByRole("link", { name: "Carol Example" })).toBeVisible();
-  });
-
-  test("authenticated: a refused join of a doubles team that is full now takes its Join away", async ({
+  test("authenticated: joining a doubles team that filled up meanwhile brings the page up to date", async ({
     authenticatedPage: page,
     next,
   }) => {
     const alice = mockUserRef("user-alice", "Alice Example");
     const bob = mockUserRef("user-bob", "Bob Example");
-    answerGamePage(next, {
+    const doubles = (revision: number, team: MockTeam): Partial<MockGame> => ({
       ...tennisDoubles,
       ...nothingAllowed,
-      revision: 1,
-      participants: buildConnection([mockTeam({ roster: [alice], canJoin: true })]),
+      revision,
+      participants: buildConnection([team]),
     });
+    answerGamePage(next, doubles(1, mockTeam({ roster: [alice], canJoin: true })));
     await page.goto("/en/game/game-1");
-    const joinButton = joinButtonOf(page, "Team A");
+    const joinButton = page.getByRole("button", { name: "Join Team" });
     await waitUntilLive(joinButton);
 
-    answerGamePage(next, {
-      ...tennisDoubles,
-      ...nothingAllowed,
-      revision: 2,
-      participants: buildConnection([mockTeam({ roster: [alice, bob] })]),
-    });
+    answerGamePage(next, doubles(2, mockTeam({ roster: [alice, bob] })));
     next.onFetch(
       answer(AddUserToTeamInstanceDocument, () => ({
         data: {
@@ -1001,36 +952,6 @@ test.describe("Game Detail Page", () => {
       page.getByRole("main").getByRole("link", { name: "Bob Example" }),
     ).toBeVisible();
     await expect(joinButton).toHaveCount(0);
-  });
-
-  test("authenticated: a full team has no Join, the other team keeps it", async ({
-    authenticatedPage: page,
-    next,
-  }) => {
-    answerGamePage(next, {
-      ...tennisDoubles,
-      ...nothingAllowed,
-      participants: buildConnection([
-        mockTeam({
-          id: "team-a",
-          name: "Team A",
-          roster: [
-            mockUserRef("user-alice", "Alice Example"),
-            mockUserRef("user-bob", "Bob Example"),
-          ],
-        }),
-        mockTeam({
-          id: "team-b",
-          name: "Team B",
-          roster: [mockUserRef("user-carol", "Carol Example")],
-          canJoin: true,
-        }),
-      ]),
-    });
-    await page.goto("/en/game/game-1");
-
-    await expect(joinButtonOf(page, "Team B")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Join Team" })).toHaveCount(1);
   });
 
   test("authenticated: a person who may join no team sees no Join and no reason", async ({

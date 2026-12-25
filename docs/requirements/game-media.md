@@ -132,7 +132,7 @@ The gallery renders items based on type. **All external video embeds use a click
 ### Sections (top to bottom)
 
 1. **Content grid**: All media in reverse chronological order. Mixed content types in a responsive grid — images, video thumbnails, and link cards all coexist.
-2. **Add content controls**: "Upload" button + "Add Link" button. Visible only when the server says the viewer may add media (see [Permissions](#permissions)).
+2. **Add content controls**: "Upload" button + "Add Link" button. Visible only to people who may add media (see [Permissions](#permissions)).
 
 ### Pagination
 
@@ -147,12 +147,10 @@ Infinite scroll or "Load more", consistent with current behavior.
 | Action | Who can do it |
 |--------|---------------|
 | View media | Anyone who can view the game (respects game visibility) |
-| Upload files | The game's organizer, editors and participants, once the game has started and unless it was cancelled or forfeited |
-| Add links | The game's organizer, editors and participants, once the game has started and unless it was cancelled or forfeited |
+| Upload files | Game organizer, editors and participants, once the game has started, unless it was cancelled or forfeited |
+| Add links | Game organizer, editors and participants, once the game has started, unless it was cancelled or forfeited |
 | Delete own media | The user who added it |
 | Delete any media | Game organizer and editors |
-
-The app shows the upload and link controls when the server says the viewer may add media. It never works that out from a role.
 
 ## Privacy Considerations
 

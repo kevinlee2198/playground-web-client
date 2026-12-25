@@ -19,7 +19,6 @@ import {
   nothingAllowed,
   tennisDoubles,
 } from "../fixtures/mock-data/games";
-import { joinButtonOf } from "../fixtures/team-card";
 import { expect, test } from "../fixtures/test-fixtures";
 
 const maya = mockUserRef("user-maya", "Maya Lee");
@@ -57,6 +56,13 @@ function homeScore(page: Page, score: number) {
     .locator("[aria-live='polite'][aria-atomic='true']")
     .filter({ hasText: "Home Team" })
     .getByText(String(score), { exact: true });
+}
+
+function joinButtonOf(page: Page, teamName: string) {
+  return page
+    .locator(".shadow-card")
+    .filter({ hasText: teamName })
+    .getByRole("button", { name: "Join Team" });
 }
 
 function points(page: Page, value: number | "no value") {
