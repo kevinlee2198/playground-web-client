@@ -7,11 +7,15 @@ interface Connection {
   drop: (code?: number) => void;
 }
 
+const PING_INTERVAL_MS = 30_000;
+
 export function createFakeSocketServer() {
   const server = {
     connections: [] as Connection[],
     subscribedAt: [] as number[],
     isReachable: true,
+    isSilent: false,
+    opensAfterMs: 0,
     closesAfterMs: 0,
     onSubscribe: () => {},
     last: () => server.connections[server.connections.length - 1],
@@ -30,6 +34,7 @@ export function createFakeSocketServer() {
     onerror?: ((event: Event) => void) | null;
     onclose?: ((event: { code: number; reason: string }) => void) | null;
     onmessage?: ((event: { data: string }) => void) | null;
+    pings?: ReturnType<typeof setInterval>;
     connection: Connection = {
       authorization: null,
       queries: [],
@@ -48,12 +53,13 @@ export function createFakeSocketServer() {
         }
         this.readyState = FakeWebSocket.OPEN;
         this.onopen?.();
-      }, 0);
+      }, server.opensAfterMs);
     }
 
     end(code: number) {
       if (this.readyState === FakeWebSocket.CLOSED) return;
       this.readyState = FakeWebSocket.CLOSED;
+      clearInterval(this.pings);
       this.onclose?.({ code, reason: "closed" });
     }
 
@@ -65,7 +71,12 @@ export function createFakeSocketServer() {
       const { type, id, payload } = JSON.parse(text);
       if (type === "connection_init") {
         this.connection.authorization = payload.Authorization ?? null;
-        setTimeout(() => this.deliver({ type: "connection_ack" }), 0);
+        setTimeout(() => {
+          this.deliver({ type: "connection_ack" });
+          this.pings = setInterval(() => {
+            if (!server.isSilent) this.deliver({ type: "ping" });
+          }, PING_INTERVAL_MS);
+        }, 0);
       }
       if (type === "complete") this.connection.ended.push(id);
       if (type !== "subscribe") return;

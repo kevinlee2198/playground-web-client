@@ -1,18 +1,21 @@
 import type { Client } from "graphql-ws";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LiveToken } from "@/lib/graphql/live-token";
 import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 
-vi.mock("@/lib/graphql/live-token", () => ({
-  readLiveToken: async () => ({ token: "token", expiresAt: null, subject: "person" }),
+const { readLiveToken } = vi.hoisted(() => ({
+  readLiveToken: vi.fn<() => Promise<LiveToken | null>>(),
 }));
+vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken }));
 
 const DOCUMENT = "subscription ScoreChanged($id: ID!) { score(id: $id) }" as unknown as TypedDocument<
   { score: number },
   { id: string }
 >;
+const TOKEN: LiveToken = { token: "token", expiresAt: null, subject: "person" };
 const FIRST_MESSAGE = { data: { score: 0 } };
 const MINUTE = 60_000;
 
@@ -32,6 +35,19 @@ function watch() {
   return { states, next, stop };
 }
 
+function subscribeBeside() {
+  vi.mocked(Math.random).mockReturnValue(0.5);
+  client.subscribe(
+    { query: "subscription NotificationEvents { notificationEvents { id } }" },
+    { next: () => {}, error: () => {}, complete: () => {} },
+  );
+  vi.mocked(Math.random).mockReturnValue(0);
+}
+
+function ownSubscriptions(): string[] {
+  return server.connections.flatMap(({ queries }) => queries.filter((query) => query === DOCUMENT));
+}
+
 function waitsInSeconds(): number[] {
   const { subscribedAt } = server;
   return subscribedAt.slice(1).map((at, i) => Math.round((at - subscribedAt[i]) / 100) / 10);
@@ -42,6 +58,8 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_SERVER_URL", "http://backend.test");
   const fake = createFakeSocketServer();
   server = fake.server;
+  server.onSubscribe = () => server.next(FIRST_MESSAGE);
+  readLiveToken.mockReset().mockResolvedValue(TOKEN);
   vi.stubGlobal("WebSocket", fake.FakeWebSocket);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "debug").mockImplementation(() => {});
@@ -58,43 +76,43 @@ afterEach(() => {
 });
 
 describe("the state", () => {
-  it("is connecting, then live once the socket is connected, and passes messages on", async () => {
+  it("is connecting until its first event, and live from it", async () => {
+    server.onSubscribe = () => {};
     const { states, next } = watch();
+    await pass(10);
+    expect(server.subscribedAt).toHaveLength(1);
     expect(states).toEqual(["connecting"]);
 
-    await pass(10);
     server.next({ data: { score: 3 } });
 
     expect(states).toEqual(["connecting", "live"]);
-    expect(next).toHaveBeenCalledWith({ data: { score: 3 } });
+    expect(next).toHaveBeenCalledExactlyOnceWith({ data: { score: 3 } });
   });
 
-  it("is live at once for a subscription that joins an open socket", async () => {
-    watch();
+  it("is not live at once on an open socket", async () => {
+    subscribeBeside();
     await pass(10);
 
-    expect(watch().states).toEqual(["live"]);
+    const { states } = watch();
+    expect(states).toEqual(["connecting"]);
+    await pass(10);
+
+    expect(states).toEqual(["connecting", "live"]);
     expect(server.connections).toHaveLength(1);
   });
 
-  it("is not live at once when the socket has closed", async () => {
-    watch();
-    await pass(10);
-    server.last().drop();
-
-    expect(watch().states).toEqual(["connecting"]);
-  });
-
-  it("is retrying while the client repairs a lost connection by itself", async () => {
+  it("after a closed socket it stays retrying until the new subscription's first event", async () => {
     const { states } = watch();
     await pass(10);
+    server.onSubscribe = () => {};
 
     server.last().drop();
-    expect(states).toEqual(["connecting", "live", "retrying"]);
     await pass(1100);
-
-    expect(states).toEqual(["connecting", "live", "retrying", "live"]);
     expect(server.last().subscriptions).toHaveLength(1);
+    expect(states).toEqual(["connecting", "live", "retrying"]);
+
+    server.next(FIRST_MESSAGE);
+    expect(states).toEqual(["connecting", "live", "retrying", "live"]);
   });
 
   it("is retrying when the first connection fails", async () => {
@@ -104,6 +122,161 @@ describe("the state", () => {
     await pass(10);
 
     expect(states).toEqual(["connecting", "retrying"]);
+  });
+});
+
+describe("the wait for the first event", () => {
+  it("without a first event within ten seconds it subscribes again, and leaves the old one", async () => {
+    server.onSubscribe = () => {};
+    const { states } = watch();
+    await pass(9_900);
+    expect(states).toEqual(["connecting"]);
+
+    await pass(200);
+    expect(states).toEqual(["connecting", "retrying"]);
+    expect(server.connections[0].ended).toEqual(server.connections[0].subscriptions);
+
+    server.onSubscribe = () => server.next(FIRST_MESSAGE);
+    await pass(1_000);
+    expect(server.subscribedAt).toHaveLength(2);
+    expect(states).toEqual(["connecting", "retrying", "live"]);
+  });
+
+  it("counts the ten seconds from the connection, not from a slow attempt to connect", async () => {
+    server.onSubscribe = () => {};
+    readLiveToken.mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve(TOKEN), 12_000)),
+    );
+    const { states } = watch();
+
+    await pass(21_900);
+    expect(states).toEqual(["connecting"]);
+    expect(server.subscribedAt).toHaveLength(1);
+
+    await pass(200);
+    expect(states).toEqual(["connecting", "retrying"]);
+  });
+
+  it("is over when the connection closes, which counts as no loss", async () => {
+    server.onSubscribe = () => {};
+    watch();
+    await pass(5_000);
+    server.opensAfterMs = 20_000;
+    server.last().drop();
+    server.onSubscribe = () => server.next(FIRST_MESSAGE);
+    await pass(21_100);
+    expect(server.subscribedAt).toHaveLength(2);
+
+    server.opensAfterMs = 0;
+    server.error("UNAVAILABLE");
+    await pass(1_100);
+
+    expect(server.subscribedAt).toHaveLength(3);
+  });
+
+  it("a socket that comes back while it waits to try again starts no second subscription", async () => {
+    subscribeBeside();
+    await pass(10);
+    server.onSubscribe = () => server.error("UNAVAILABLE");
+    watch();
+    await pass(15_100);
+    expect(ownSubscriptions()).toHaveLength(5);
+
+    server.onSubscribe = () => server.next(FIRST_MESSAGE);
+    server.last().drop();
+    await pass(12_000);
+    expect(server.last().subscriptions).toHaveLength(1);
+    await pass(MINUTE);
+
+    expect(server.connections).toHaveLength(2);
+    expect(ownSubscriptions()).toHaveLength(6);
+  });
+
+  it("a late end of a subscription it has left changes nothing", async () => {
+    subscribeBeside();
+    server.onSubscribe = () => {};
+    const { states } = watch();
+    await pass(10);
+    const completeFirst = server.complete;
+    await pass(10_000);
+    expect(states).toEqual(["connecting", "retrying"]);
+
+    completeFirst();
+    server.onSubscribe = () => server.next(FIRST_MESSAGE);
+    await pass(1_100);
+
+    expect(states).toEqual(["connecting", "retrying", "live"]);
+  });
+});
+
+describe("an event with errors", () => {
+  const withErrors = (classification: string) => ({
+    data: { score: null },
+    errors: [{ message: "Refused", extensions: { classification } }],
+  });
+
+  it.each(["UNAVAILABLE", "FORBIDDEN"])(
+    "does not pass on an event with errors, and subscribes again, when it is %s",
+    async (classification) => {
+      server.onSubscribe = () => server.next(withErrors(classification));
+      const { states, next } = watch();
+      await pass(10);
+      expect(states).toEqual(["connecting", "retrying"]);
+
+      server.onSubscribe = () => server.next(FIRST_MESSAGE);
+      await pass(1_100);
+
+      expect(states).toEqual(["connecting", "retrying", "live"]);
+      expect(next).toHaveBeenCalledExactlyOnceWith(FIRST_MESSAGE);
+      expect(server.subscribedAt).toHaveLength(2);
+    },
+  );
+
+  it("stops after ten subscriptions whose events all had errors", async () => {
+    server.onSubscribe = () => server.next(withErrors("INTERNAL_ERROR"));
+    const { states, next } = watch();
+
+    await pass(10 * MINUTE);
+
+    expect(waitsInSeconds()).toEqual([1, 2, 4, 8, 16, 30, 30, 30, 30, 30]);
+    expect(states).toEqual(["connecting", "retrying", "stopped: other"]);
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe("a connection without a token", () => {
+  beforeEach(() => {
+    readLiveToken.mockResolvedValue(null);
+  });
+
+  it("a signed-in page without a token stops with sign in, and sends no subscription", async () => {
+    const { states } = watch();
+
+    await pass(MINUTE);
+
+    expect(states).toEqual(["connecting", "stopped: signIn"]);
+    expect(server.connections).toHaveLength(1);
+    expect(server.subscribedAt).toHaveLength(0);
+  });
+
+  it("a signed-in page that joins an open socket without a token stops with sign in", async () => {
+    subscribeBeside();
+    await pass(10);
+
+    const { states } = watch();
+    await pass(10);
+
+    expect(states).toEqual(["connecting", "stopped: signIn"]);
+    expect(ownSubscriptions()).toHaveLength(0);
+  });
+
+  it("a visitor without a token goes on", async () => {
+    client = getGraphQLWsClient(null);
+    const { states } = watch();
+
+    await pass(10);
+
+    expect(states).toEqual(["connecting", "live"]);
   });
 });
 
@@ -126,7 +299,6 @@ describe("an error that ends the subscription", () => {
   it.each(["UNAVAILABLE", "INTERNAL_ERROR", "SOMETHING_NEW"])(
     "leads to a new subscription when it is %s",
     async (classification) => {
-      server.onSubscribe = () => server.next(FIRST_MESSAGE);
       const { states } = watch();
       await pass(10);
 
@@ -139,7 +311,6 @@ describe("an error that ends the subscription", () => {
   );
 
   it("is retried after a close the client does not repair", async () => {
-    server.onSubscribe = () => server.next(FIRST_MESSAGE);
     const { states } = watch();
     await pass(10);
 
@@ -156,7 +327,7 @@ describe("an error that ends the subscription", () => {
     await pass(10 * MINUTE);
 
     expect(waitsInSeconds()).toEqual([1, 2, 4, 8, 16, 30, 30, 30, 30, 30]);
-    expect(states).toEqual(["connecting", "live", "retrying", "stopped: other"]);
+    expect(states).toEqual(["connecting", "retrying", "stopped: other"]);
   });
 
   it("is retried after up to half as long again", async () => {
@@ -170,13 +341,15 @@ describe("an error that ends the subscription", () => {
   });
 
   it("stays retrying until the new subscription brings something", async () => {
-    watch();
+    subscribeBeside();
     const { states } = watch();
     await pass(10);
+    server.onSubscribe = () => {};
     server.error("UNAVAILABLE");
 
-    await pass(20_000);
-    expect(server.subscribedAt).toHaveLength(3);
+    await pass(5_000);
+    expect(ownSubscriptions()).toHaveLength(2);
+    expect(server.connections).toHaveLength(1);
     expect(states).toEqual(["connecting", "live", "retrying"]);
 
     server.next(FIRST_MESSAGE);
@@ -186,7 +359,6 @@ describe("an error that ends the subscription", () => {
 
 describe("the count of retries", () => {
   async function failOnce() {
-    server.onSubscribe = () => server.next(FIRST_MESSAGE);
     watch();
     await pass(10);
     server.error("UNAVAILABLE");

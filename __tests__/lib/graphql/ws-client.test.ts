@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readLiveToken } from "@/lib/graphql/live-token";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { createFakeSocketServer } from "../../helpers/fake-socket-server";
@@ -73,22 +73,88 @@ it.each([0, 500, 1500])("connects again, and only with a token, when the token c
   expect(error).not.toHaveBeenCalled();
 });
 
-it("connects again when the server could not be reached", async () => {
-  const { server, FakeWebSocket } = createFakeSocketServer();
-  vi.stubGlobal("WebSocket", FakeWebSocket);
-  vi.mocked(readLiveToken).mockResolvedValue({ token: "token", expiresAt: null, subject: "person" });
-  server.isReachable = false;
+describe("the connection", () => {
+  let server: ReturnType<typeof createFakeSocketServer>["server"];
   const error = vi.fn();
-  getGraphQLWsClient("person").subscribe(
-    { query: "subscription{gameEvents{id}}" },
-    { next: vi.fn(), error, complete: vi.fn() },
-  );
-  await vi.advanceTimersByTimeAsync(500);
-  expect(server.connections).toHaveLength(1);
 
-  server.isReachable = true;
-  await vi.advanceTimersByTimeAsync(5000);
+  function connect() {
+    getGraphQLWsClient("person").subscribe(
+      { query: "subscription{gameEvents{id}}" },
+      { next: vi.fn(), error, complete: vi.fn() },
+    );
+  }
 
-  expect(server.last().subscriptions).toHaveLength(1);
-  expect(error).not.toHaveBeenCalled();
+  beforeEach(() => {
+    error.mockReset();
+    const fake = createFakeSocketServer();
+    server = fake.server;
+    vi.stubGlobal("WebSocket", fake.FakeWebSocket);
+    vi.mocked(readLiveToken).mockResolvedValue({
+      token: "token",
+      expiresAt: null,
+      subject: "person",
+    });
+  });
+
+  it("connects again when the server could not be reached", async () => {
+    server.isReachable = false;
+    connect();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(server.connections).toHaveLength(1);
+
+    server.isReachable = true;
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(server.last().subscriptions).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("waits up to half as long again before it connects anew", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
+    server.isReachable = false;
+    connect();
+
+    await vi.advanceTimersByTimeAsync(1_450);
+    expect(server.connections).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(server.connections).toHaveLength(2);
+  });
+
+  it("45 seconds without a message close the connection, and a new one follows", async () => {
+    server.isSilent = true;
+    connect();
+    await vi.advanceTimersByTimeAsync(44_900);
+    expect(server.last().closedByClient).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(200);
+    expect(server.last().closedByClient).toBe(4499);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(server.connections).toHaveLength(2);
+    expect(server.last().subscriptions).toHaveLength(1);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("the silence of a closed connection does not end the next attempt", async () => {
+    connect();
+    await vi.advanceTimersByTimeAsync(500);
+
+    server.opensAfterMs = 60_000;
+    server.last().drop();
+    await vi.advanceTimersByTimeAsync(62_000);
+
+    expect(server.connections).toHaveLength(2);
+    expect(server.last().closedByClient).toBeNull();
+    expect(server.last().subscriptions).toHaveLength(1);
+  });
+
+  it("pings keep the connection open", async () => {
+    connect();
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    expect(server.connections).toHaveLength(1);
+    expect(server.last().closedByClient).toBeNull();
+  });
 });

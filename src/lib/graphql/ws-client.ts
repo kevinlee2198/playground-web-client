@@ -2,6 +2,7 @@
 
 import { createClient, CloseCode, type Client } from "graphql-ws";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
+import { retryWait, SILENCE_LIMIT_MS } from "./live-timing";
 import { readLiveToken } from "./live-token";
 
 let client: Client | null = null;
@@ -10,9 +11,14 @@ let clientPerson: string | null = null;
 const BUFFER_MS = 30_000;
 
 const connectedClients = new WeakSet<Client>();
+const clientsLackingToken = new WeakSet<Client>();
 
 export function isConnected(graphQLClient: Client): boolean {
   return connectedClients.has(graphQLClient);
+}
+
+export function lacksToken(graphQLClient: Client): boolean {
+  return clientsLackingToken.has(graphQLClient);
 }
 
 function getWsUrl(): string {
@@ -26,6 +32,12 @@ function getWsUrl(): string {
 export function getGraphQLWsClient(person: string | null): Client {
   if (client && clientPerson === person) return client;
   let lastExpiresAt: number | null = null;
+  let silenceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function restartSilenceTimer() {
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => created.terminate(), SILENCE_LIMIT_MS);
+  }
 
   const created: Client = createClient({
     url: getWsUrl(),
@@ -34,6 +46,8 @@ export function getGraphQLWsClient(person: string | null): Client {
         const live = await readLiveToken();
         const ownToken = live?.subject === person ? live : null;
         lastExpiresAt = ownToken?.expiresAt ?? null;
+        if (person !== null && !ownToken) clientsLackingToken.add(created);
+        else clientsLackingToken.delete(created);
         return ownToken ? { Authorization: `Bearer ${ownToken.token}` } : {};
       } catch (error) {
         console.error("[graphql-ws] Failed to fetch token:", error);
@@ -42,15 +56,14 @@ export function getGraphQLWsClient(person: string | null): Client {
       }
     },
     retryAttempts: Infinity,
-    retryWait: async (retries) => {
-      const delay = Math.min(1000 * Math.pow(2, retries), 30000);
-      await new Promise((resolve) => setTimeout(resolve, delay));
-    },
+    retryWait: (retries) => new Promise((resolve) => setTimeout(resolve, retryWait(retries))),
     shouldRetry: () => true,
     on: {
       error: (error) => {
         console.error("[graphql-ws] Connection error:", error);
       },
+      opened: restartSilenceTimer,
+      message: restartSilenceTimer,
       connected: (socket) => {
         console.debug("[graphql-ws] Connected");
         connectedClients.add(created);
@@ -69,6 +82,7 @@ export function getGraphQLWsClient(person: string | null): Client {
       closed: (event) => {
         console.debug("[graphql-ws] Closed:", event);
         connectedClients.delete(created);
+        clearTimeout(silenceTimer);
       },
     },
   });

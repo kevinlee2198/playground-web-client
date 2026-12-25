@@ -1,9 +1,9 @@
 import type { Client, FormattedExecutionResult } from "graphql-ws";
 import { parseClassification } from "./error-classification";
-import { MAX_RETRIES, retryWait, STABLE_AFTER_MS } from "./live-timing";
+import { FIRST_EVENT_LIMIT_MS, MAX_RETRIES, retryWait, STABLE_AFTER_MS } from "./live-timing";
 import { subscribe } from "./subscribe";
 import { operationNameOf, type TypedDocument } from "./typed-document";
-import { isConnected } from "./ws-client";
+import { isConnected, lacksToken } from "./ws-client";
 
 type StopReason = "signIn" | "other";
 
@@ -32,12 +32,11 @@ export function subscribeLive<TResult, TVariables extends Record<string, unknown
   { next, onState }: LiveSink<TResult>,
 ): () => void {
   let status: LiveState["status"] | null = null;
-  let hasEnded = false;
-  let awaitsFirstMessage = false;
   let retries = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let stableTimer: ReturnType<typeof setTimeout> | undefined;
-  let release = () => {};
+  let firstEventTimer: ReturnType<typeof setTimeout> | undefined;
+  let release: (() => void) | null = null;
 
   function report(state: LiveState) {
     if (state.status === status) return;
@@ -51,12 +50,17 @@ export function subscribeLive<TResult, TVariables extends Record<string, unknown
     onState(state);
   }
 
+  function leave() {
+    clearTimeout(firstEventTimer);
+    release?.();
+    release = null;
+  }
+
   function end() {
-    hasEnded = true;
     clearTimeout(retryTimer);
     clearTimeout(stableTimer);
     for (const stopListening of listening) stopListening();
-    release();
+    leave();
   }
 
   function stop(reason: StopReason) {
@@ -64,40 +68,67 @@ export function subscribeLive<TResult, TVariables extends Record<string, unknown
     report({ status: "stopped", reason });
   }
 
+  function lose() {
+    if (retries === MAX_RETRIES) return stop("other");
+    leave();
+    report({ status: "retrying" });
+    retryTimer = setTimeout(start, retryWait(retries));
+    retries += 1;
+  }
+
+  function awaitFirstEvent() {
+    clearTimeout(firstEventTimer);
+    firstEventTimer = setTimeout(lose, FIRST_EVENT_LIMIT_MS);
+  }
+
+  function logErrors(errors: unknown) {
+    console.error(`The subscription ${operationNameOf(document)} ended:`, errors);
+  }
+
   function start() {
-    release = subscribe(client, document, variables, {
+    let isOver = false;
+    const unsubscribe = subscribe(client, document, variables, {
       next: (result) => {
-        if (awaitsFirstMessage) {
-          awaitsFirstMessage = false;
-          report({ status: "live" });
+        if (isOver) return;
+        if (result.errors?.length) {
+          logErrors(result.errors);
+          return lose();
         }
+        clearTimeout(firstEventTimer);
+        report({ status: "live" });
         next(result);
       },
       error: (error) => {
-        if (hasEnded) return;
-        console.error(`The subscription ${operationNameOf(document)} ended:`, error);
-        const reason = stopReasonOf(error) ?? (retries === MAX_RETRIES ? "other" : null);
-        if (reason) return stop(reason);
-        release();
-        awaitsFirstMessage = true;
-        report({ status: "retrying" });
-        retryTimer = setTimeout(start, retryWait(retries));
-        retries += 1;
+        if (isOver) return;
+        logErrors(error);
+        const reason = stopReasonOf(error);
+        if (reason) stop(reason);
+        else lose();
       },
       complete: () => {
-        if (!hasEnded) stop("other");
+        if (!isOver) stop("other");
       },
     });
+    release = () => {
+      isOver = true;
+      unsubscribe();
+    };
+    if (isConnected(client)) awaitFirstEvent();
   }
 
   const listening = [
     client.on("connected", () => {
-      if (!awaitsFirstMessage) report({ status: "live" });
+      if (lacksToken(client)) stop("signIn");
+      else if (release) awaitFirstEvent();
     }),
-    client.on("closed", () => report({ status: "retrying" })),
+    client.on("closed", () => {
+      clearTimeout(firstEventTimer);
+      report({ status: "retrying" });
+    }),
   ];
-  report({ status: isConnected(client) ? "live" : "connecting" });
-  start();
+  report({ status: "connecting" });
+  if (isConnected(client) && lacksToken(client)) stop("signIn");
+  else start();
 
   return end;
 }

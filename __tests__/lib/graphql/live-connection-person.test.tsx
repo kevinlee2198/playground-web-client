@@ -42,6 +42,9 @@ import { useGameSubscription } from "@/hooks/use-game-subscription";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };
+const GAME_EVENT = {
+  data: { gameEvents: { __typename: "BasketballStatsSavedEvent", basketballStats: [] } },
+};
 
 let server: ReturnType<typeof createFakeSocketServer>["server"];
 
@@ -137,6 +140,7 @@ it("keeps the game of the person before live when the bell changes to the next p
     </PagePerson>,
   );
   await settle();
+  act(() => server.next(GAME_EVENT));
   expect(screen.getByRole("status")).toHaveTextContent("live");
 
   session.subject = "second";
