@@ -208,9 +208,9 @@ function InviteUsersPanel({
                 <Badge
                   key={user.id}
                   variant="secondary"
-                  className="flex items-center gap-1 pr-1"
+                  className="flex max-w-full items-center gap-1 pr-1"
                 >
-                  <span>{name}</span>
+                  <span className="truncate">{name}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveStaged(user.id)}

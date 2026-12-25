@@ -1,6 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { GameMembersDocument } from "@/app/[locale]/game/game-editors.generated";
+import { GameInvitationsDocument } from "@/app/[locale]/game/game-invitations.generated";
 import {
   DeleteGameDocument,
   EndGameDocument,
@@ -17,6 +18,7 @@ import type {
 } from "@/graphql/enums.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameInput, UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import type { UserRef } from "@/lib/types/game";
@@ -104,6 +106,10 @@ async function openGameMenu(page: Page) {
   const menuButton = page.getByRole("button", { name: /more options/i });
   await waitUntilLive(menuButton);
   await menuButton.click();
+}
+
+async function expectNoSidewaysScroll(box: Locator) {
+  expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
 
 test.describe("Game Detail Page", () => {
@@ -551,6 +557,103 @@ test.describe("Game Detail Page", () => {
     const search = dialog.getByRole("textbox");
     await search.click();
     await expect(search).toBeFocused();
+  });
+
+  test.describe("a name of one long word on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+    const oneLongWord = "W".repeat(50);
+
+    test("authenticated: leaves the button of a confirm question in reach", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next, { participants: buildConnection([mockTeam({ name: oneLongWord })]) });
+      await authenticatedPage.goto("/en/game/game-1");
+      const teamOptions = authenticatedPage.getByRole("button", { name: "Team options" });
+      await waitUntilLive(teamOptions);
+      await teamOptions.click();
+      await authenticatedPage.getByRole("menuitem", { name: "Remove Team" }).click();
+
+      const question = authenticatedPage.getByRole("alertdialog", { name: "Remove Team" });
+      await expect(question.getByRole("button", { name: "Remove Team" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(question);
+    });
+
+    test("authenticated: leaves the buttons of an editor in reach", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next);
+      next.onFetch(
+        answer(GameMembersDocument, () => ({
+          data: {
+            game: {
+              members: buildConnection([
+                {
+                  id: "member-1",
+                  user: {
+                    ...mockUserRef("user-1", oneLongWord),
+                    firstName: null,
+                    lastName: null,
+                  },
+                  role: "EDITOR" as const,
+                },
+              ]),
+            },
+          },
+        })),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: "Manage Editors" }).click();
+
+      const dialog = authenticatedPage.getByRole("dialog", { name: "Manage Editors" });
+      await expect(dialog.getByRole("button", { name: "Remove Editor" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(dialog.locator("[data-slot=scroll-area-viewport]"));
+    });
+
+    test("authenticated: leaves the remove button of a person to invite in reach", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next);
+      next.onFetch(
+        answer(GameInvitationsDocument, () => ({
+          data: { game: { invitations: emptyConnection() } },
+        })),
+      );
+      next.onFetch(
+        answer(SearchUsersDocument, () => ({
+          data: {
+            searchUsers: buildConnection([
+              {
+                ...mockUserRef("user-1", oneLongWord),
+                firstName: null,
+                lastName: null,
+                viewerFollowsUser: false,
+                userFollowsViewer: false,
+                viewerSentFollowRequest: null,
+              },
+            ]),
+          },
+        })),
+      );
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: "Invite Users" }).click();
+
+      const dialog = authenticatedPage.getByRole("dialog", { name: "Invite Users" });
+      await dialog.getByRole("textbox").fill("w");
+      await dialog.getByRole("button", { name: oneLongWord }).click();
+      await expect(dialog.getByRole("button", { name: `Remove ${oneLongWord}` })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(dialog);
+    });
   });
 
   test.describe("edit dialog while saving", () => {
