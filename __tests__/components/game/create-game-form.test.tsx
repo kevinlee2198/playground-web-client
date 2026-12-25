@@ -127,6 +127,7 @@ describe("CreateGameForm", () => {
     const [[key, metadata]] = Object.entries(expected);
     expect(await createdInput()).toEqual({
       [key]: {
+        requestId: expect.any(String),
         startDate: expect.any(String),
         visibility: "PUBLIC",
         statEntryMode: "OPEN",
@@ -141,5 +142,39 @@ describe("CreateGameForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
 
     expect((await createdInput()).baseball.location).toStrictEqual(place);
+  });
+
+  it("sends the same request id again after a failure", async () => {
+    mockCreateGame.mockResolvedValueOnce({ success: false, message: "Failed" });
+    renderWithMessages(<CreateGameForm />);
+    await choose("Select a sport", "Baseball");
+    openAdvancedOptions();
+    type(/innings/i, "7");
+    const first = await createdInput();
+    await screen.findByText("Failed");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Create Game" }));
+
+    await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
+    expect(first.baseball.requestId).toEqual(expect.any(String));
+    expect(mockCreateGame.mock.calls[1][0]).toEqual(first);
+  });
+
+  it("a new form has another request id", async () => {
+    async function requestIdOfANewForm() {
+      mockCreateGame.mockClear();
+      const { unmount } = renderWithMessages(<CreateGameForm />);
+      await choose("Select a sport", "Baseball");
+      const { requestId } = (await createdInput()).baseball;
+      unmount();
+      return requestId;
+    }
+
+    const first = await requestIdOfANewForm();
+    const second = await requestIdOfANewForm();
+
+    expect(first).toEqual(expect.any(String));
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
   });
 });

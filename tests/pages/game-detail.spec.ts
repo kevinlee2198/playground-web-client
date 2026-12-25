@@ -494,7 +494,7 @@ test.describe("Game Detail Page", () => {
       next.onFetch(
         answer(UpdateGameDocument, () => ({
           data: {
-            updateGame: { __typename: "GameReadOnlyError" as const, message: "This game is closed" },
+            updateGame: { __typename: "RefusedError" as const, message: "This game is closed" },
           },
         })),
       );

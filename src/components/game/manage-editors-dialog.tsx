@@ -33,6 +33,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
 import { getFullName } from "@/lib/utils";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -42,9 +43,7 @@ import {
   useId,
   useRef,
   useState,
-  useTransition,
 } from "react";
-import { toast } from "@/components/ui/toast";
 import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
 interface ManageEditorsDialogProps {
@@ -66,7 +65,7 @@ export function ManageEditorsDialog({
   const [members, setMembers] = useState<Edge<GameMemberFragment>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchResultFragment[]>([]);
@@ -141,53 +140,47 @@ export function ManageEditorsDialog({
   };
 
   const handleAdd = (user: UserSearchResultFragment) => {
-    startTransition(async () => {
-      const result = await addGameEditor(gameId, user.id);
-      if (result.success && result.gameMember) {
-        const newMember = result.gameMember;
+    send((owner) => addGameEditor(owner, gameId, user.id), {
+      worked: ({ gameMember }) => {
+        const added = { cursor: gameMember.id, node: gameMember };
         setMembers((prev) => [
-          ...prev,
-          { cursor: newMember.id, node: newMember },
+          ...new Map([...prev, added].map((edge) => [edge.node.id, edge])).values(),
         ]);
         setSearchQuery("");
         setSearchResults([]);
-        toast.add({ title: t("success.added"), type: "success" });
-      } else {
-        toast.add({ title: result.message ?? t("errors.addFailed"), type: "error" });
-      }
+      },
+      readAgain: () => loadMembers(openingRef.current),
     });
   };
 
   const handleConfirmRemove = () => {
     if (removeTarget?.user.__typename !== "User") return;
-    const userId = removeTarget.user.id;
-    startTransition(async () => {
-      const result = await removeGameEditor(gameId, userId);
-      if (result.success) {
-        setMembers((prev) =>
-          prev.filter((e) => e.node.id !== removeTarget.id),
-        );
-        toast.add({ title: t("success.removed"), type: "success" });
+    const { id: userId } = removeTarget.user;
+    send((owner) => removeGameEditor(owner, gameId, userId), {
+      worked: () => {
+        setMembers((prev) => prev.filter((e) => e.node.id !== removeTarget.id));
         setRemoveTarget(null);
-      } else {
-        toast.add({ title: result.message ?? t("errors.removeFailed"), type: "error" });
-      }
+      },
+      readAgain: () => {
+        setRemoveTarget(null);
+        return loadMembers(openingRef.current);
+      },
     });
   };
 
   const handleConfirmTransfer = () => {
     if (transferTarget?.user.__typename !== "User") return;
-    const userId = transferTarget.user.id;
-    startTransition(async () => {
-      const result = await transferGameOwnership(gameId, userId);
-      if (result.success) {
-        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
+    const { id: userId } = transferTarget.user;
+    send((owner) => transferGameOwnership(owner, gameId, userId), {
+      worked: () => {
         setTransferTarget(null);
         setIsLoading(true);
-        await loadMembers(openingRef.current);
-      } else {
-        toast.add({ title: result.message ?? t("errors.transferFailed"), type: "error" });
-      }
+        void loadMembers(openingRef.current);
+      },
+      readAgain: () => {
+        setTransferTarget(null);
+        return loadMembers(openingRef.current);
+      },
     });
   };
 

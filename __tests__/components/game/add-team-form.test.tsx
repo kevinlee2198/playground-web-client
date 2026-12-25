@@ -28,7 +28,7 @@ function renderForm() {
 
 describe("AddTeamForm", () => {
   beforeEach(() => {
-    vi.mocked(addTeamParticipant).mockResolvedValue({ success: true });
+    vi.mocked(addTeamParticipant).mockReset().mockResolvedValue({ success: true });
   });
 
   it("rejects a name that is only spaces without calling the server", async () => {
@@ -49,10 +49,34 @@ describe("AddTeamForm", () => {
 
     await waitFor(() =>
       expect(addTeamParticipant).toHaveBeenCalledWith({
+        requestId: expect.any(String),
         gameId: "7",
         name: "Reds",
         description: undefined,
       }),
     );
+  });
+
+  it("keeps the request id for a retry and makes a new one for the next team", async () => {
+    vi.mocked(addTeamParticipant).mockResolvedValueOnce({ success: false, message: "Failed" });
+    const { name, submit } = renderForm();
+    const sentIds = () => vi.mocked(addTeamParticipant).mock.calls.map(([input]) => input.requestId);
+
+    fireEvent.change(name, { target: { value: "Reds" } });
+    fireEvent.click(submit);
+    await screen.findByText("Failed");
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(name).toHaveValue(""));
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.change(name, { target: { value: "Blues" } });
+    fireEvent.click(submit);
+    await waitFor(() => expect(addTeamParticipant).toHaveBeenCalledTimes(3));
+
+    const [first, retry, next] = sentIds();
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
+    expect(next).toEqual(expect.any(String));
+    expect(next).not.toBe(first);
   });
 });

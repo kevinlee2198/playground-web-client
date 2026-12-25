@@ -23,6 +23,7 @@ vi.mock("@/app/[locale]/game/invitation-actions", () => ({
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
 }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { InviteUsersDialog } from "@/components/game/invite-users-dialog";
@@ -59,6 +60,15 @@ const hiddenInvitation = {
   status: GameInvitationStatus.PENDING,
 } as unknown as GameInvitationFragment;
 
+const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
+
+function sent(invitations: GameInvitationFragment[], notInvited: string[] = []) {
+  return {
+    kind: "worked",
+    data: { __typename: "SendGameInvitationsResponse", invitations, notInvited },
+  };
+}
+
 const alice = user("10", "Alice Smith");
 const bob = user("11", "Bob Jones");
 const carol = user("12", "Carol King");
@@ -81,6 +91,15 @@ function search(text: string) {
   fireEvent.change(screen.getByPlaceholderText("Search users to invite…"), {
     target: { value: text },
   });
+}
+
+async function stage(name: string) {
+  search("o");
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+}
+
+function send() {
+  fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
 }
 
 beforeEach(() => {
@@ -214,74 +233,97 @@ describe("InviteUsersDialog", () => {
     expect(mockLoadInvitations).toHaveBeenCalledTimes(2);
   });
 
-  it("shows the send results, then reloads the invitations on Invite More", async () => {
-    mockSendInvitations.mockResolvedValue({
-      success: true,
-      results: [{ userId: alice.id, invitation: invitation("inv-3", alice, "PENDING"), error: null }],
-    });
+  it("names the people who were left out and lists the others", async () => {
+    const dana = user("14", "Dana Cole");
+    mockSearchUsers.mockResolvedValue(foundPeople(alice, bob, dana));
+    mockSendInvitations.mockResolvedValue(
+      sent([invitation("inv-3", alice, "PENDING")], [bob.id, dana.id]),
+    );
     await openDialog();
-    search("o");
-    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+    await stage("Alice Smith");
+    await stage("Bob Jones");
+    await stage("Dana Cole");
+    const statuses = screen.getAllByRole("status");
 
-    fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+    send();
 
-    expect(await screen.findByText("Invited")).toBeInTheDocument();
-    expect(mockSendInvitations).toHaveBeenCalledWith("7", [alice.id]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
-
-    expect(await screen.findByText("Sent Invitations")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
-    expect(mockLoadInvitations).toHaveBeenCalledTimes(2);
+    const line = await screen.findByText("Not invited: Bob Jones and Dana Cole");
+    expect(statuses).toContain(line.closest('[role="status"]'));
+    expect(mockSendInvitations).toHaveBeenCalledExactlyOnceWith("alice", "7", [
+      alice.id,
+      bob.id,
+      dana.id,
+    ]);
+    expect(screen.getByText("@alicesmith")).toBeInTheDocument();
+    expect(screen.getByText("Carol King")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+    expect(mockLoadInvitations).toHaveBeenCalledOnce();
   });
 
-  it("shows the spinner, not the staging step, while Invite More reloads", async () => {
-    mockSendInvitations.mockResolvedValue({
-      success: true,
-      results: [{ userId: alice.id, invitation: invitation("inv-3", alice, "PENDING"), error: null }],
-    });
+  it("stops naming the people who were left out when someone is chosen", async () => {
+    mockSendInvitations.mockResolvedValue(sent([], [bob.id]));
     await openDialog();
-    search("o");
-    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
-    await screen.findByText("Invited");
-    const reload = Promise.withResolvers<unknown>();
-    mockLoadInvitations.mockReturnValueOnce(reload.promise);
+    await stage("Bob Jones");
+    send();
+    await screen.findByText("Not invited: Bob Jones");
 
-    fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
+    await stage("Alice Smith");
 
-    expect(screen.queryByText("Sent Invitations")).not.toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Search users to invite…")).not.toBeInTheDocument();
-    await act(async () => reload.resolve({ edges: [] }));
-    expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
+    expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
   });
 
-  it("says it is loading the invitations in the status that was there before Invite More reloads them, and empties it after", async () => {
-    mockSendInvitations.mockResolvedValue({
-      success: true,
-      results: [{ userId: alice.id, invitation: invitation("inv-3", alice, "PENDING"), error: null }],
-    });
+  it("a refusal reads the list again and keeps the chosen people", async () => {
+    mockSendInvitations.mockResolvedValue(refused);
     await openDialog();
-    search("o");
-    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
-    await screen.findByText("Invited");
-    const loadStatus = screen.getByRole("status");
-    expect(loadStatus).toBeEmptyDOMElement();
-    const reload = Promise.withResolvers<unknown>();
-    mockLoadInvitations.mockReturnValueOnce(reload.promise);
+    await stage("Alice Smith");
+    mockLoadInvitations.mockResolvedValue({
+      edges: [{ node: invitation("inv-4", bob, "PENDING") }],
+    });
 
-    fireEvent.click(screen.getByRole("button", { name: "Invite More" }));
+    send();
 
-    await waitFor(() => expect(loadStatus).toHaveTextContent("Loading…"));
-    expect(screen.getByRole("status")).toBe(loadStatus);
+    expect(await screen.findByText("Bob Jones")).toBeInTheDocument();
+    expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
+  });
 
-    await act(async () => reload.resolve({ edges: [] }));
-    await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
+  it("someone already invited appears once and is not named", async () => {
+    mockSendInvitations
+      .mockResolvedValueOnce(refused)
+      .mockResolvedValueOnce(sent([invitation("inv-3", alice, "ACCEPTED")]));
+    await openDialog();
+    await stage("Alice Smith");
+    mockLoadInvitations.mockResolvedValue({
+      edges: [{ node: invitation("inv-3", alice, "PENDING") }],
+    });
+    send();
+    await screen.findByText("@alicesmith");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled(),
+    );
+
+    send();
+
+    expect(await screen.findByText("Accepted")).toBeInTheDocument();
+    expect(screen.getAllByText("Alice Smith")).toHaveLength(1);
+    expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
+  });
+
+  it("reads the list again when an invitation can no longer be cancelled", async () => {
+    mockCancelInvitation.mockResolvedValue(refused);
+    await openDialog();
+    mockLoadInvitations.mockResolvedValue({
+      edges: [{ node: invitation("inv-1", carol, "ACCEPTED") }],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel invitation" }));
+
+    expect(await screen.findByText("Accepted")).toBeInTheDocument();
+    expect(mockCancelInvitation).toHaveBeenCalledExactlyOnceWith("alice", "inv-1");
   });
 
   it("does not say it is sending while an invitation is being cancelled", async () => {
-    const cancelled = Promise.withResolvers<{ success: boolean }>();
+    const cancelled = Promise.withResolvers<unknown>();
     mockCancelInvitation.mockReturnValue(cancelled.promise);
     await openDialog();
     search("o");
@@ -294,7 +336,7 @@ describe("InviteUsersDialog", () => {
     expect(screen.getByRole("button", { name: "Send Invitations" })).toBeDisabled();
     expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
 
-    await act(async () => cancelled.resolve({ success: true }));
+    await act(async () => cancelled.resolve({ kind: "worked", data: {} }));
     expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
   });
 
@@ -342,18 +384,13 @@ describe("InviteUsersDialog", () => {
       expect(screen.queryByText("No invitations sent yet")).not.toBeInTheDocument();
     });
 
-    it("shows the error, not the old list, when the reload after a send fails", async () => {
-      mockSendInvitations.mockResolvedValue({
-        success: true,
-        results: [{ userId: alice.id, invitation: { id: "inv-3" }, error: null }],
-      });
+    it("shows the error, not the old list, when it cannot be read after a refusal", async () => {
+      mockSendInvitations.mockResolvedValue(refused);
       await openDialog();
-      search("o");
-      fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
-      fireEvent.click(screen.getByRole("button", { name: "Send Invitations" }));
+      await stage("Alice Smith");
       mockLoadInvitations.mockResolvedValueOnce(null);
 
-      fireEvent.click(await screen.findByRole("button", { name: "Invite More" }));
+      send();
 
       expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
       expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
@@ -368,7 +405,7 @@ describe("InviteUsersDialog", () => {
           { node: hiddenInvitation },
         ],
       });
-      mockCancelInvitation.mockResolvedValue({ success: true });
+      mockCancelInvitation.mockResolvedValue({ kind: "worked", data: {} });
     });
 
     it("shows a hidden invitee as Hidden player, without a username, and keeps its Cancel control", async () => {
@@ -383,7 +420,7 @@ describe("InviteUsersDialog", () => {
 
       fireEvent.click(cancelButtons[1]);
 
-      await waitFor(() => expect(mockCancelInvitation).toHaveBeenCalledWith("inv-h"));
+      await waitFor(() => expect(mockCancelInvitation).toHaveBeenCalledWith("alice", "inv-h"));
     });
 
     it("shows a visible invitee's name and username", async () => {

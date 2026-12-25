@@ -24,12 +24,13 @@ mutation SendGameInvitations($input: SendGameInvitationsInput!) {
   sendGameInvitations(input: $input) {
     __typename
     ... on SendGameInvitationsResponse {
-      results {
-        ...InvitationSendResult
+      invitations {
+        ...GameInvitation
       }
+      notInvited
     }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -37,13 +38,8 @@ mutation SendGameInvitations($input: SendGameInvitationsInput!) {
 mutation AcceptGameInvitation($input: AcceptGameInvitationInput!) {
   acceptGameInvitation(input: $input) {
     __typename
-    ... on AcceptGameInvitationResponse {
-      invitation {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -51,11 +47,8 @@ mutation AcceptGameInvitation($input: AcceptGameInvitationInput!) {
 mutation DeclineGameInvitation($input: DeclineGameInvitationInput!) {
   declineGameInvitation(input: $input) {
     __typename
-    ... on DeclineGameInvitationResponse {
-      id
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -63,13 +56,8 @@ mutation DeclineGameInvitation($input: DeclineGameInvitationInput!) {
 mutation CancelGameInvitation($input: CancelGameInvitationInput!) {
   cancelGameInvitation(input: $input) {
     __typename
-    ... on CancelGameInvitationResponse {
-      invitation {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }

@@ -23,20 +23,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
 import { getFullName } from "@/lib/utils";
-import {
-  AlertCircle,
-  Check,
-  UserPlus,
-  X,
-} from "lucide-react";
-import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
-import type {
-  GameInvitationFragment,
-  InvitationSendResultFragment,
-} from "./invite-users-dialog.generated";
+import { UserPlus, X } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useCallback, useEffect, useId, useState } from "react";
+import type { GameInvitationFragment } from "./invite-users-dialog.generated";
 
 interface InviteUsersDialogProps {
   gameId: string;
@@ -58,11 +50,7 @@ export function InviteUsersDialog({
         <DialogHeader>
           <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>
         </DialogHeader>
-        <InviteUsersPanel
-          gameId={gameId}
-          titleId={titleId}
-          onDone={() => onOpenChange(false)}
-        />
+        <InviteUsersPanel gameId={gameId} titleId={titleId} />
       </DialogContent>
     </Dialog>
   );
@@ -71,31 +59,28 @@ export function InviteUsersDialog({
 function InviteUsersPanel({
   gameId,
   titleId,
-  onDone,
 }: {
   gameId: string;
   titleId: string;
-  onDone: () => void;
 }) {
   const t = useTranslations("invitations");
   const tParticipants = useTranslations("game.participants");
   const tCommon = useTranslations("common");
   const tSearch = useTranslations("search");
+  const format = useFormatter();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchResultFragment[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [stagedUsers, setStagedUsers] = useState<UserSearchResultFragment[]>([]);
-  const [sendResults, setSendResults] = useState<
-    InvitationSendResultFragment[] | null
-  >(null);
+  const [notInvited, setNotInvited] = useState<string[]>([]);
   const [existingInvitations, setExistingInvitations] = useState<
     GameInvitationFragment[]
   >([]);
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [isSending, startSending] = useTransition();
-  const [isCancelling, startCancelling] = useTransition();
+  const [isSending, send] = useChange();
+  const [isCancelling, sendCancel] = useChange();
 
   const loadInvitations = useCallback(
     () =>
@@ -159,6 +144,7 @@ function InviteUsersPanel({
 
   function handleStageUser(user: UserSearchResultFragment): void {
     setStagedUsers((prev) => [...prev, user]);
+    setNotInvited([]);
     setSearchQuery("");
     setSearchResults([]);
   }
@@ -168,96 +154,40 @@ function InviteUsersPanel({
   }
 
   function handleSend(): void {
-    startSending(async () => {
-      const result = await sendGameInvitations(
-        gameId,
-        stagedUsers.map((u) => u.id),
-      );
-      if (result.success && result.results) {
-        setSendResults(result.results);
-      } else {
-        toast.add({ title: result.message ?? t("errors.sendFailed"), type: "error" });
-      }
-    });
-  }
-
-  function handleCancelInvitation(invitationId: string): void {
-    startCancelling(async () => {
-      const result = await cancelGameInvitation(invitationId);
-      if (result.success) {
-        setExistingInvitations((prev) =>
-          prev.filter((inv) => inv.id !== invitationId),
-        );
-        toast.add({ title: t("success.cancelled"), type: "success" });
-      } else {
-        toast.add({ title: result.message ?? t("errors.cancelFailed"), type: "error" });
-      }
-    });
-  }
-
-  function handleInviteMore(): void {
-    setSendResults(null);
-    setStagedUsers([]);
-    setIsLoadingInvitations(true);
-    void loadInvitations();
-  }
-
-  function renderResultsPhase(
-    results: InvitationSendResultFragment[],
-  ): React.ReactNode {
-    return (
-      <div className="space-y-4">
-        <div className="space-y-2">
-          {results.map((result) => {
-            const staged = stagedUsers.find((u) => u.id === result.userId);
-            const displayName = staged ? getFullName(staged) : result.userId;
-            const isSuccess =
-              result.invitation !== null && result.error === null;
-
-            return (
-              <div
-                key={result.userId}
-                className="flex items-center gap-3 rounded-md border p-3"
-              >
-                {isSuccess ? (
-                  <Check className="h-4 w-4 shrink-0 text-green-500" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <span className="text-sm font-medium">{displayName}</span>
-                  {!isSuccess && result.error && (
-                    <p className="text-xs text-destructive">
-                      {result.error.message}
-                    </p>
-                  )}
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {isSuccess ? t("resultSuccess") : t("resultError")}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={handleInviteMore}
-            className="flex-1"
-          >
-            <UserPlus className="h-4 w-4" />
-            {t("inviteMore")}
-          </Button>
-          <Button onClick={onDone} className="flex-1">
-            {tCommon("actions.done")}
-          </Button>
-        </div>
-      </div>
+    setNotInvited([]);
+    send(
+      (owner) =>
+        sendGameInvitations(
+          owner,
+          gameId,
+          stagedUsers.map((u) => u.id),
+        ),
+      {
+        worked: (sent) => {
+          setExistingInvitations((prev) => [
+            ...new Map([...prev, ...sent.invitations].map((inv) => [inv.id, inv])).values(),
+          ]);
+          setNotInvited(
+            stagedUsers.filter((u) => sent.notInvited.includes(u.id)).map(getFullName),
+          );
+          setStagedUsers([]);
+        },
+        readAgain: loadInvitations,
+      },
     );
   }
 
-  function renderStagingPhase(): React.ReactNode {
+  function handleCancelInvitation(invitationId: string): void {
+    sendCancel((owner) => cancelGameInvitation(owner, invitationId), {
+      worked: () =>
+        setExistingInvitations((prev) =>
+          prev.filter((inv) => inv.id !== invitationId),
+        ),
+      readAgain: loadInvitations,
+    });
+  }
+
+  function renderForm(): React.ReactNode {
     return (
       <div className="space-y-4">
         {stagedUsers.length > 0 && (
@@ -332,20 +262,29 @@ function InviteUsersPanel({
             )}
         </div>
 
-        <Button
-          onClick={handleSend}
-          disabled={stagedUsers.length === 0 || isSending || isCancelling}
-          className="w-full"
-        >
-          {isSending ? (
-            <>
-              <Spinner data-icon="inline-start" />
-              {tCommon("pending.sending")}
-            </>
-          ) : (
-            t("sendInvitations")
-          )}
-        </Button>
+        <div>
+          <Button
+            onClick={handleSend}
+            disabled={stagedUsers.length === 0 || isSending || isCancelling}
+            className="w-full"
+          >
+            {isSending ? (
+              <>
+                <Spinner data-icon="inline-start" />
+                {tCommon("pending.sending")}
+              </>
+            ) : (
+              t("sendInvitations")
+            )}
+          </Button>
+          <div role="status">
+            {notInvited.length > 0 ? (
+              <TypographyMuted className="mt-2 break-words">
+                {t("notInvited", { names: format.list(notInvited) })}
+              </TypographyMuted>
+            ) : null}
+          </div>
+        </div>
 
         <Separator />
 
@@ -417,13 +356,12 @@ function InviteUsersPanel({
     );
   }
 
-  function renderPhase(): React.ReactNode {
+  function renderContent(): React.ReactNode {
     if (isLoadingInvitations) return null;
     if (hasError) {
       return <LoadError headingId={titleId} onRetry={loadInvitations} />;
     }
-    if (sendResults !== null) return renderResultsPhase(sendResults);
-    return renderStagingPhase();
+    return renderForm();
   }
 
   return (
@@ -434,7 +372,7 @@ function InviteUsersPanel({
         size="lg"
         className="py-8"
       />
-      {renderPhase()}
+      {renderContent()}
     </div>
   );
 }

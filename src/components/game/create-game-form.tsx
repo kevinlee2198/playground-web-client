@@ -67,6 +67,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [requestId] = useState(() => crypto.randomUUID());
 
   const form = useForm({
     defaultValues: {
@@ -97,6 +98,7 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
         const sportType = value.sportType;
 
         const common = {
+          requestId,
           startDate: value.startDate.toISOString(),
           visibility: value.visibility,
           statEntryMode: value.statEntryMode,

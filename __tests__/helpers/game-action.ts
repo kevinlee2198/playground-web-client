@@ -1,5 +1,6 @@
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Outcome, Owner } from "@/lib/graphql/change";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import { MutationErrorType } from "@/lib/graphql-result";
 
@@ -104,6 +105,57 @@ export function describeMutation<TResult extends object, TVariables>(
         message: failure,
       });
       expect(revalidatePath).not.toHaveBeenCalled();
+    });
+  });
+}
+
+export function describeChange<TResult extends object, TVariables>(
+  name: string,
+  {
+    call,
+    document,
+    answer,
+    input,
+  }: {
+    call: (owner: Owner) => Promise<Outcome<unknown, unknown>>;
+    document: TypedDocument<TResult, TVariables>;
+    answer: NoInfer<TResult>;
+    input: unknown;
+  },
+) {
+  const [[field, response]] = Object.entries(answer);
+
+  describe(name, () => {
+    it("sends its document and input, and refreshes the page", async () => {
+      answerWith({ data: answer });
+
+      expect(await call("subject")).toStrictEqual({ kind: "worked", data: response });
+
+      expect(sentRequests()).toEqual([
+        expect.objectContaining({
+          query: document,
+          variables: { input },
+          headers: expect.objectContaining(signedIn),
+        }),
+      ]);
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it("refreshes the page once when it is refused", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const error = { __typename: "RefusedError", reference: "reference-1" };
+      answerWith({ data: { [field]: error } });
+
+      expect(await call("subject")).toStrictEqual({ kind: "refused", error });
+      expect(refresh).toHaveBeenCalledOnce();
+    });
+
+    it("leaves the page alone when the request fails", async () => {
+      failRequest();
+
+      expect(await call("subject")).toStrictEqual({ kind: "failed" });
+      expect(refresh).not.toHaveBeenCalled();
     });
   });
 }

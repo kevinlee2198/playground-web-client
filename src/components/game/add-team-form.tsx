@@ -30,6 +30,7 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
   const t = useTranslations();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const form = useForm({
     defaultValues: {
@@ -44,6 +45,7 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
 
       startTransition(async () => {
         const input: AddTeamInstanceInput = {
+          requestId,
           gameId,
           name: value.name.trim(),
           description: value.description || undefined,
@@ -54,6 +56,7 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
         if (result.success) {
           toast.add({ title: t("game.success.participantAdded"), type: "success" });
           form.reset();
+          setRequestId(crypto.randomUUID());
           onSuccess?.();
         } else {
           setError(result.message || t("game.errors.participantError"));

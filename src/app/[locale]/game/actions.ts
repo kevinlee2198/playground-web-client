@@ -37,13 +37,6 @@ interface GameActionResult {
   message?: string;
 }
 
-interface GameMemberActionResult {
-  success: boolean;
-  gameMember?: GameMemberFragment;
-  errorType?: string;
-  message?: string;
-}
-
 export async function createGame(
   input: CreateGameInput,
 ): Promise<GameActionResult> {
@@ -177,64 +170,22 @@ export async function loadGameMembers(gameId: string): Promise<{
   }
 }
 
-export async function addGameEditor(
-  gameId: string,
-  userId: string,
-): Promise<GameMemberActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(AddGameEditorDocument, { input: { gameId, userId } }),
-      "addGameEditor",
-      "AddGameEditorResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameMember: result.data.gameMember };
-  } catch (error) {
-    console.error("Failed to add game editor:", error);
-    return unexpectedFailure("Failed to add editor");
-  }
+export async function addGameEditor(owner: Owner, gameId: string, userId: string) {
+  const outcome = await change(owner, AddGameEditorDocument, { input: { gameId, userId } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
-export async function removeGameEditor(
-  gameId: string,
-  userId: string,
-): Promise<GameActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(RemoveGameEditorDocument, { input: { gameId, userId } }),
-      "removeGameEditor",
-      "RemoveGameEditorResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to remove game editor:", error);
-    return unexpectedFailure("Failed to remove editor");
-  }
+export async function removeGameEditor(owner: Owner, gameId: string, userId: string) {
+  const outcome = await change(owner, RemoveGameEditorDocument, { input: { gameId, userId } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
-export async function transferGameOwnership(
-  gameId: string,
-  userId: string,
-): Promise<GameMemberActionResult> {
-  try {
-    const result = mutationResult(
-      await authRequest(TransferGameOwnershipDocument, { input: { gameId, userId } }),
-      "transferGameOwnership",
-      "TransferGameOwnershipResponse",
-    );
-    if (!result.success) return actionFailure(result);
-
-    revalidatePath("/[locale]/game/[id]", "page");
-    return { success: true, gameMember: result.data.gameMember };
-  } catch (error) {
-    console.error("Failed to transfer game ownership:", error);
-    return unexpectedFailure("Failed to transfer ownership");
-  }
+export async function transferGameOwnership(owner: Owner, gameId: string, userId: string) {
+  const outcome = await change(owner, TransferGameOwnershipDocument, { input: { gameId, userId } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function loadGameMedia(

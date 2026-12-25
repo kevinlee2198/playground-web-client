@@ -28,6 +28,7 @@ const individual = { __typename: "IndividualParticipant", id: "55" } as const;
 stubBackend();
 
 const newTeam = {
+  requestId: "request-1",
   gameId: "1",
   name: "Team B",
   description: "A great team",
@@ -49,7 +50,13 @@ describeMutation("addTeamParticipant", {
 });
 
 describeMutation("addTeamParticipant without a description", {
-  call: () => addTeamParticipant({ gameId: "1", name: "Team A", description: undefined }),
+  call: () =>
+    addTeamParticipant({
+      requestId: "request-1",
+      gameId: "1",
+      name: "Team A",
+      description: undefined,
+    }),
   document: AddGameParticipantDocument,
   answer: {
     addGameParticipant: {
@@ -57,7 +64,7 @@ describeMutation("addTeamParticipant without a description", {
       participant: team,
     },
   },
-  input: { teamInstance: { gameId: "1", name: "Team A" } },
+  input: { teamInstance: { requestId: "request-1", gameId: "1", name: "Team A" } },
   result: { success: true, participantId: "42" },
   failure: "Failed to add team participant",
 });

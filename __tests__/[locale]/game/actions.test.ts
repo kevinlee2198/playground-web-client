@@ -4,7 +4,6 @@ vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
-import { refresh, revalidatePath } from "next/cache";
 import {
   addGameEditor,
   createGame,
@@ -49,6 +48,7 @@ import type {
 import { readToken } from "@/lib/graphql/access-token";
 import {
   answerWith,
+  describeChange,
   describeMutation,
   failRequest,
   sentRequests,
@@ -76,6 +76,7 @@ stubBackend();
 
 const newGame: CreateGameInput = {
   basketball: {
+    requestId: "request-1",
     startDate: START,
     metadata: { format: BasketballFormat.FIVE_ON_FIVE, periods: 4 },
     location: {
@@ -242,39 +243,11 @@ describeMutation("startGame with a date", {
   failure: "Failed to start game",
 });
 
-describe("endGame", () => {
-  it("sends its document and the game, and refreshes the page", async () => {
-    const endGameResponse = { __typename: "EndGameResponse" };
-    answerWith({ data: { endGame: endGameResponse } });
-
-    expect(await endGame("subject", "7")).toStrictEqual({ kind: "worked", data: endGameResponse });
-
-    expect(sentRequests()).toEqual([
-      expect.objectContaining({
-        query: EndGameDocument,
-        variables: { input: { id: "7" } },
-        headers: expect.objectContaining(signedIn),
-      }),
-    ]);
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("refreshes the page once when it is refused", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const error = { __typename: "RefusedError", reference: "reference-1" };
-    answerWith({ data: { endGame: error } });
-
-    expect(await endGame("subject", "7")).toStrictEqual({ kind: "refused", error });
-    expect(refresh).toHaveBeenCalledOnce();
-  });
-
-  it("leaves the page alone when the request fails", async () => {
-    failRequest();
-
-    expect(await endGame("subject", "7")).toStrictEqual({ kind: "failed" });
-    expect(refresh).not.toHaveBeenCalled();
-  });
+describeChange("endGame", {
+  call: (owner) => endGame(owner, "7"),
+  document: EndGameDocument,
+  answer: { endGame: { __typename: "EndGameResponse" } },
+  input: { id: "7" },
 });
 
 describeMutation("finalizeGameResults", {
@@ -299,40 +272,27 @@ describeMutation("unfinalizeGameResults", {
   failure: "Failed to reopen game results",
 });
 
-describeMutation("addGameEditor", {
-  call: () => addGameEditor("7", "10"),
+describeChange("addGameEditor", {
+  call: (owner) => addGameEditor(owner, "7", "10"),
   document: AddGameEditorDocument,
   answer: {
     addGameEditor: { __typename: "AddGameEditorResponse", gameMember: editor },
   },
   input: { gameId: "7", userId: "10" },
-  result: { success: true, gameMember: editor },
-  failure: "Failed to add editor",
 });
 
-describeMutation("removeGameEditor", {
-  call: () => removeGameEditor("7", "10"),
+describeChange("removeGameEditor", {
+  call: (owner) => removeGameEditor(owner, "7", "10"),
   document: RemoveGameEditorDocument,
-  answer: {
-    removeGameEditor: { __typename: "RemoveGameEditorResponse", id: "m1" },
-  },
+  answer: { removeGameEditor: { __typename: "RemoveGameEditorResponse" } },
   input: { gameId: "7", userId: "10" },
-  result: { success: true },
-  failure: "Failed to remove editor",
 });
 
-describeMutation("transferGameOwnership", {
-  call: () => transferGameOwnership("7", "10"),
+describeChange("transferGameOwnership", {
+  call: (owner) => transferGameOwnership(owner, "7", "10"),
   document: TransferGameOwnershipDocument,
-  answer: {
-    transferGameOwnership: {
-      __typename: "TransferGameOwnershipResponse",
-      gameMember: editor,
-    },
-  },
+  answer: { transferGameOwnership: { __typename: "TransferGameOwnershipResponse" } },
   input: { gameId: "7", userId: "10" },
-  result: { success: true, gameMember: editor },
-  failure: "Failed to transfer ownership",
 });
 
 describe("loadGameMembers", () => {

@@ -9,7 +9,6 @@
       "remove": "Remove",
       "accept": "Accept",
       "decline": "Decline",
-      "done": "Done",
       "retry": "Try again",
       "loadMore": "Load More",
       "moreOptions": "More options",
@@ -154,15 +153,6 @@
       "removeConfirmDescription": "Are you sure you want to remove {name} as an editor?",
       "role": {
         "EDITOR": "Editor"
-      },
-      "success": {
-        "added": "Editor added successfully",
-        "removed": "Editor removed successfully"
-      },
-      "errors": {
-        "addFailed": "Failed to add editor",
-        "removeFailed": "Failed to remove editor",
-        "transferFailed": "Failed to transfer ownership"
       }
     },
     "actions": {
@@ -819,20 +809,7 @@
     "invitedBy": "Invited by {name}",
     "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",
     "acceptedGuidanceIndividual": "Invitation accepted \u2014 join the game below to participate",
-    "inviteMore": "Invite More",
-    "resultSuccess": "Invited",
-    "resultError": "Failed",
-    "success": {
-      "accepted": "Invitation accepted",
-      "declined": "Invitation declined",
-      "cancelled": "Invitation cancelled"
-    },
-    "errors": {
-      "sendFailed": "Failed to send invitations",
-      "acceptFailed": "Failed to accept invitation",
-      "declineFailed": "Failed to decline invitation",
-      "cancelFailed": "Failed to cancel invitation"
-    }
+    "notInvited": "Not invited: {names}"
   },
   "leagues": {
     "team": {

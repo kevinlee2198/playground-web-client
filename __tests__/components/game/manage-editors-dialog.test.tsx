@@ -25,6 +25,7 @@ vi.mock("@/app/[locale]/game/actions", () => ({
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
 }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { ManageEditorsDialog } from "@/components/game/manage-editors-dialog";
@@ -57,6 +58,13 @@ const hiddenEditor = {
   node: { id: "gm-9", role: GameRole.EDITOR, user: { __typename: "HiddenUser" } },
 } as unknown as Edge<GameMemberFragment>;
 
+const worked = { kind: "worked", data: {} };
+const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
+
+function added(id: string, u: UserSearchResultFragment) {
+  return { kind: "worked", data: { gameMember: member(id, u, "EDITOR").node } };
+}
+
 function dialog(open: boolean) {
   return <ManageEditorsDialog gameId="7" open={open} onOpenChange={vi.fn()} />;
 }
@@ -71,6 +79,18 @@ function search(text: string) {
   fireEvent.change(screen.getByPlaceholderText("Search users…"), {
     target: { value: text },
   });
+}
+
+async function pressAdd() {
+  search("s");
+  await screen.findByText("Sam Searched");
+  fireEvent.click(screen.getByRole("button", { name: "Add Editor" }));
+}
+
+async function confirm(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+  const question = await screen.findByRole("alertdialog");
+  fireEvent.click(within(question).getByRole("button", { name }));
 }
 
 beforeEach(() => {
@@ -133,7 +153,7 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("says it is loading the editors in the status that was there before it reloads after a transfer, and empties it after", async () => {
-    mockTransfer.mockResolvedValue({ success: true });
+    mockTransfer.mockResolvedValue(worked);
     await openDialog();
     const [loadStatus] = screen.getAllByRole("status");
     expect(loadStatus).toBeEmptyDOMElement();
@@ -187,10 +207,7 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("adds a searched user as an editor and clears the search", async () => {
-    mockAddEditor.mockResolvedValue({
-      success: true,
-      gameMember: member("gm-3", sam, "EDITOR").node,
-    });
+    mockAddEditor.mockResolvedValue(added("gm-3", sam));
     await openDialog();
     search("s");
     await screen.findByText("Sam Searched");
@@ -200,9 +217,75 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() =>
       expect(screen.getByPlaceholderText("Search users…")).toHaveValue(""),
     );
-    expect(mockAddEditor).toHaveBeenCalledWith("7", sam.id);
+    expect(mockAddEditor).toHaveBeenCalledWith("alice", "7", sam.id);
     expect(screen.getByText("Sam Searched")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Remove Editor" })).toHaveLength(2);
+  });
+
+  it("adding someone who is already an editor lists them once", async () => {
+    mockLoadMembers.mockResolvedValue({
+      members: [member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor],
+    });
+    mockAddEditor.mockResolvedValue(added("gm-9", sam));
+    await openDialog();
+
+    await pressAdd();
+
+    await waitFor(() => expect(screen.queryByText("Hidden player")).not.toBeInTheDocument());
+    expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
+      "@oliviaowner",
+      "@erineditor",
+      "@samsearched",
+    ]);
+  });
+
+  it("takes a removed editor out of the list and closes the question", async () => {
+    mockRemoveEditor.mockResolvedValue(worked);
+    await openDialog();
+
+    await confirm("Remove Editor");
+
+    expect(await screen.findByText("No editors yet")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mockRemoveEditor).toHaveBeenCalledExactlyOnceWith("alice", "7", erin.id);
+    expect(mockLoadMembers).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["adding", mockAddEditor, pressAdd],
+    ["removing", mockRemoveEditor, () => confirm("Remove Editor")],
+    ["transferring", mockTransfer, () => confirm("Transfer Ownership")],
+  ])("a refusal reads the list again: %s", async (_case, action, press) => {
+    action.mockResolvedValue(refused);
+    mockSearchUsers.mockResolvedValue(foundPeople(sam));
+    await openDialog();
+    mockLoadMembers.mockResolvedValue({
+      members: [member("gm-1", owner, "OWNER"), member("gm-4", tom, "EDITOR")],
+    });
+
+    await press();
+
+    expect(await screen.findByText("Tom Typed")).toBeInTheDocument();
+    expect(screen.queryByText("Erin Editor")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["transfer", "Transfer Ownership", mockTransfer],
+    ["removal", "Remove Editor", mockRemoveEditor],
+  ])("a refused %s closes its dialog, a failed one keeps it open", async (_case, name, action) => {
+    const failing = Promise.withResolvers<unknown>();
+    action.mockReturnValueOnce(failing.promise).mockResolvedValueOnce(refused);
+    await openDialog();
+    await confirm(name);
+
+    await act(async () => failing.resolve({ kind: "failed" }));
+    const question = screen.getByRole("alertdialog");
+    expect(mockLoadMembers).toHaveBeenCalledOnce();
+
+    fireEvent.click(within(question).getByRole("button", { name }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(mockLoadMembers).toHaveBeenCalledTimes(2);
   });
 
   it("starts over and reloads the members each time it opens", async () => {
@@ -225,7 +308,7 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("reloads the members after ownership is transferred", async () => {
-    mockTransfer.mockResolvedValue({ success: true });
+    mockTransfer.mockResolvedValue(worked);
     await openDialog();
     mockLoadMembers.mockResolvedValue({
       members: [member("gm-1", owner, "EDITOR"), member("gm-2", erin, "OWNER")],
@@ -240,7 +323,7 @@ describe("ManageEditorsDialog", () => {
     );
 
     await waitFor(() => expect(mockLoadMembers).toHaveBeenCalledTimes(2));
-    expect(mockTransfer).toHaveBeenCalledWith("7", erin.id);
+    expect(mockTransfer).toHaveBeenCalledWith("alice", "7", erin.id);
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: "Transfer Ownership" })).toHaveLength(1),
     );
@@ -308,7 +391,7 @@ describe("ManageEditorsDialog", () => {
   });
 
   it("shows the spinner, not the old list, while it reloads after a transfer", async () => {
-    mockTransfer.mockResolvedValue({ success: true });
+    mockTransfer.mockResolvedValue(worked);
     await openDialog();
     const reload = Promise.withResolvers<unknown>();
     mockLoadMembers.mockReturnValueOnce(reload.promise);
@@ -373,7 +456,7 @@ describe("ManageEditorsDialog", () => {
     });
 
     it("shows the error, not the old list, when the reload after a transfer fails", async () => {
-      mockTransfer.mockResolvedValue({ success: true });
+      mockTransfer.mockResolvedValue(worked);
       await openDialog();
       mockLoadMembers.mockResolvedValueOnce(null);
 
@@ -425,7 +508,7 @@ describe("ManageEditorsDialog", () => {
     });
 
     it("transfers ownership to a visible editor by account id", async () => {
-      mockTransfer.mockResolvedValue({ success: true });
+      mockTransfer.mockResolvedValue(worked);
       renderWithMessages(dialog(true));
 
       const [erinTransfer] = await screen.findAllByRole("button", { name: "Transfer Ownership" });
@@ -435,7 +518,7 @@ describe("ManageEditorsDialog", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
 
-      await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith("7", erin.id));
+      await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith("alice", "7", erin.id));
     });
   });
 });
