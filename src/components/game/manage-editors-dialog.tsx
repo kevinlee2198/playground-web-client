@@ -59,7 +59,7 @@ export function ManageEditorsDialog({
   const titleId = useId();
   const [members, setMembers] = useState<GameMemberFragment[] | null>(null);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
-  const [isReading, setIsReading] = useState(true);
+  const [isReadingAgain, setIsReadingAgain] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [isPending, send] = useChange();
 
@@ -75,7 +75,6 @@ export function ManageEditorsDialog({
     if (open) {
       setMembers(null);
       setFailure(null);
-      setIsReading(true);
       setSearchQuery("");
     }
   }
@@ -87,7 +86,7 @@ export function ManageEditorsDialog({
     const reading = new AbortController();
     void readGameMembers({ gameId }, reading.signal).then((result) => {
       if (reading.signal.aborted) return;
-      setIsReading(false);
+      setIsReadingAgain(false);
       if (result.kind === "loaded") {
         setMembers(result.data.edges.map(({ node }) => node));
         setFailure(null);
@@ -99,7 +98,7 @@ export function ManageEditorsDialog({
   }, [open, gameId, attempt]);
 
   const readAgain = () => {
-    setIsReading(true);
+    setIsReadingAgain(true);
     setAttempt((count) => count + 1);
   };
 
@@ -184,7 +183,7 @@ export function ManageEditorsDialog({
               <LoadError
                 headingId={titleId}
                 failure={failure}
-                isLoading={isReading}
+                isLoading={isReadingAgain}
                 onRetry={readAgain}
               />
             ) : members ? (
