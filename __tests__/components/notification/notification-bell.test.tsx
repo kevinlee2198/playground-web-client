@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationsQuery } from "@/app/api/read/notifications/notifications.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
-import type { FollowRequestReceivedNotification } from "@/lib/types/notification";
+import type { FollowRequestReceivedNotification, Notification } from "@/lib/types/notification";
 import { ErrorPage } from "../../helpers/error-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -15,6 +15,7 @@ const {
   readCurrentUser,
   readNotifications,
   markNotificationsAsRead,
+  useNotificationSubscription,
   approveFollowRequest,
   toast,
 } = vi.hoisted(() => ({
@@ -23,6 +24,8 @@ const {
   readCurrentUser: vi.fn(),
   readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
   markNotificationsAsRead: vi.fn(),
+  useNotificationSubscription:
+    vi.fn<(options: { onNotification: (notification: Notification) => void }) => void>(),
   approveFollowRequest: vi.fn(),
   toast: { add: vi.fn() },
 }));
@@ -30,9 +33,7 @@ const {
 vi.mock("@/lib/auth-client", () => ({ useSession }));
 vi.mock("@/lib/who-is-here", () => ({ recheck: vi.fn() }));
 vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
-vi.mock("@/hooks/use-notification-subscription", () => ({
-  useNotificationSubscription: vi.fn(),
-}));
+vi.mock("@/hooks/use-notification-subscription", () => ({ useNotificationSubscription }));
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
   Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
@@ -112,6 +113,11 @@ async function pressBell() {
 
 async function press(name: string) {
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+  await settle();
+}
+
+async function arrive(notification: Notification) {
+  act(() => useNotificationSubscription.mock.lastCall?.[0].onNotification(notification));
   await settle();
 }
 
@@ -456,6 +462,84 @@ describe("NotificationBell when answers overlap", () => {
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.queryByText("Bob")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
+  });
+
+  it("reads as many entries again as it shows, and keeps the focus on a later one", async () => {
+    const firstPage = Array.from({ length: 10 }, (_, i) => followRequest(`early${i}`, `Early ${i}`));
+    readNotifications.mockResolvedValue(loaded(firstPage, "cursor-1"));
+    await renderPage();
+    await pressBell();
+    readNotifications.mockResolvedValueOnce(loaded([alice, bob], "cursor-2"));
+    await press("Load More");
+    const approve = screen.getByRole("button", { name: "Approve Bob" });
+    approve.focus();
+    const [, ...stillThere] = firstPage;
+    readNotifications.mockResolvedValueOnce(loaded([...stillThere, alice, bob], "cursor-3"));
+
+    await settle(POLL_INTERVAL);
+
+    expect(readNotifications).toHaveBeenLastCalledWith({ first: 12 });
+    expect(approve).toHaveFocus();
+    expect(screen.queryByText("Early 0")).not.toBeInTheDocument();
+    expect(bell()).toHaveTextContent("11");
+
+    await press("Load More");
+
+    expect(readNotifications).toHaveBeenLastCalledWith({ first: 10, after: "cursor-3" });
+  });
+
+  it.each([
+    ["one entry was", "Follow Request"],
+    ["all entries were", "Mark all read"],
+  ])("reads again when %s marked as read while the list was read", async (_which, pressed) => {
+    const older = Promise.withResolvers<Read>();
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
+    markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
+    await renderPage();
+    readNotifications.mockReturnValueOnce(older.promise);
+    await pressBell();
+    fireEvent.click(screen.getByText(pressed));
+    await settle();
+    readNotifications.mockReturnValueOnce(new Promise(() => {}));
+
+    older.resolve(loaded([alice]));
+    await settle();
+
+    expect(readNotifications).toHaveBeenCalledTimes(3);
+    expect(bell()).toHaveTextContent(/^Notifications$/);
+  });
+
+  it("keeps an entry as read when the list is read while it is being marked", async () => {
+    const marked = Promise.withResolvers<object>();
+    readNotifications.mockResolvedValue(loaded([alice]));
+    markNotificationsAsRead.mockReturnValueOnce(marked.promise);
+    await renderPage();
+    await pressBell();
+    await press("Mark all read");
+
+    await settle(POLL_INTERVAL);
+    expect(readNotifications).toHaveBeenCalledTimes(3);
+    expect(bell()).toHaveTextContent(/^Notifications$/);
+
+    marked.resolve({ success: true, notifications: [] });
+    await settle();
+    expect(bell()).toHaveTextContent(/^Notifications$/);
+  });
+
+  it("reads again when an entry arrived while the list was read", async () => {
+    const older = Promise.withResolvers<Read>();
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
+    await renderPage();
+    readNotifications.mockReturnValueOnce(older.promise);
+    await pressBell();
+    await arrive(bob);
+    readNotifications.mockResolvedValueOnce(loaded([bob, alice]));
+
+    older.resolve(loaded([alice]));
+    await settle();
+
+    expect(readNotifications).toHaveBeenCalledTimes(3);
+    expect(screen.getByText("Bob")).toBeInTheDocument();
   });
 });
 

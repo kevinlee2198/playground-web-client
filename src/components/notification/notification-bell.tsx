@@ -51,23 +51,35 @@ export function NotificationBell() {
     }
   }
 
-  const newestRequestRef = useRef<symbol | null>(null);
+  const newestRequestRef = useRef({ isOutdated: false });
+  const shownCountRef = useRef(0);
   const titleId = useId();
   const markingInFlightRef = useRef(new Set<string>());
 
-  const readList = useCallback(() => {
-    const request = Symbol();
+  useEffect(() => {
+    shownCountRef.current = notifications.length;
+  }, [notifications.length]);
+
+  const readList = useCallback(function read() {
+    const request = { isOutdated: false };
     newestRequestRef.current = request;
 
-    void readNotifications({ first: PAGE_SIZE }).then((result) => {
+    const first = Math.max(PAGE_SIZE, shownCountRef.current);
+    void readNotifications({ first }).then((result) => {
       if (newestRequestRef.current !== request) return;
+      if (request.isOutdated) {
+        read();
+        return;
+      }
       if (result.kind !== "loaded") {
         setShown((prev) => ({ ...prev, loading: null, failed: prev.failed ?? "list" }));
         return;
       }
       const { edges, pageInfo } = result.data;
       setShown({
-        notifications: edges.map(({ node }) => node),
+        notifications: edges.map(({ node }) =>
+          markingInFlightRef.current.has(node.id) ? { ...node, isRead: true } : node,
+        ),
         pageInfo,
         loading: null,
         failed: null,
@@ -103,6 +115,7 @@ export function NotificationBell() {
 
   const handleIncomingNotification = useCallback(
     (notification: Notification) => {
+      newestRequestRef.current.isOutdated = true;
       changeNotifications((prev) => {
         if (prev.some((n) => n.id === notification.id)) {
           return prev;
@@ -131,7 +144,9 @@ export function NotificationBell() {
     const result = await markNotificationsAsRead([id]).catch(() => null);
     markingInFlightRef.current.delete(id);
 
-    if (!result?.success && !markingInFlightRef.current.has(id)) {
+    if (result?.success) {
+      newestRequestRef.current.isOutdated = true;
+    } else if (!markingInFlightRef.current.has(id)) {
       changeNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, isRead: false } : n)),
       );
@@ -155,7 +170,9 @@ export function NotificationBell() {
     const result = await markNotificationsAsRead(unreadIds).catch(() => null);
     for (const id of unreadIds) markingInFlightRef.current.delete(id);
 
-    if (!result?.success) {
+    if (result?.success) {
+      newestRequestRef.current.isOutdated = true;
+    } else {
       changeNotifications((prev) =>
         prev.map((n) =>
           unreadIds.includes(n.id) && !markingInFlightRef.current.has(n.id)
@@ -181,7 +198,7 @@ export function NotificationBell() {
   async function handleLoadMore() {
     const after = pageInfo?.endCursor;
     if (!after) return;
-    const request = Symbol();
+    const request = { isOutdated: false };
     newestRequestRef.current = request;
     setShown((prev) => ({ ...prev, loading: "more" }));
 
