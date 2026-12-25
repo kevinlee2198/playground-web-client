@@ -353,6 +353,25 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
   });
 
+  it("keeps the entries and the focus on one of them while and after the five-minute load reads the open list again", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    const approve = screen.getByRole("button", { name: "Approve Alice" });
+    approve.focus();
+
+    await settle(POLL_INTERVAL);
+    expect(readNotifications).toHaveBeenCalledTimes(3);
+    expect(approve).toHaveFocus();
+
+    answer.resolve(loaded([bob, alice]));
+    await settle();
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(approve).toHaveFocus();
+  });
+
   it("announces a five-minute load that gets no answer while the list is open", async () => {
     readNotifications.mockResolvedValue(loaded([]));
     await renderPage();

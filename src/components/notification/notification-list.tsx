@@ -39,7 +39,7 @@ export function NotificationList({
 }: NotificationListProps) {
   const t = useTranslations("notifications");
 
-  if (isLoading && !failed) {
+  if (isLoading && !failed && notifications.length === 0) {
     return (
       <div className="divide-y">
         {Array.from({ length: 3 }).map((_, i) => (
