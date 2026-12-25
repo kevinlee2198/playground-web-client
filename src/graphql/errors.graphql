@@ -1,4 +1,0 @@
-# eslint-disable-next-line @graphql-eslint/no-unused-fragments
-fragment AuthorizationErrorFields on AuthorizationError {
-  authorizationErrorType: __typename
-}
