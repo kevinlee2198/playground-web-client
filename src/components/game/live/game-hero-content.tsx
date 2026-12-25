@@ -54,6 +54,7 @@ export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
   return (
     <div
       className={cn(
+        "max-w-full",
         isLive && "rounded-2xl ring-1 ring-live/12 bg-secondary/80 p-4",
       )}
     >
