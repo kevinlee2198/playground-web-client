@@ -7,7 +7,7 @@ import {
 } from "@/app/[locale]/game/actions";
 import { readGameMembers } from "@/app/api/read/game-members/read-game-members";
 import { LoadError } from "@/components/playground/load-error";
-import { SearchError } from "@/components/search/search-error";
+import { PeopleSearch } from "@/components/search/people-search";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import {
   AlertDialog,
@@ -160,16 +160,28 @@ export function ManageEditorsDialog({
   );
   const roleLabel = (role: GameRole) =>
     role === GameRole.OWNER ? tCommon("labels.owner") : t(`role.${role}`);
-  const searchedText = searchQuery.trim();
-  const people = search.results.map(({ node }) => ({
-    user: node,
-    role: memberRoles.get(node.id),
-  }));
-  const foundNobody =
-    !search.isPending &&
-    !search.hasError &&
-    people.length === 0 &&
-    search.debouncedValue === searchedText;
+
+  const renderFoundPerson = (user: UserSearchResultFragment) => {
+    const role = memberRoles.get(user.id);
+    return (
+      <div
+        key={user.id}
+        className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
+      >
+        <div>
+          <span className="text-sm">{getFullName(user)}</span>
+          <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
+        </div>
+        {role ? (
+          <Badge variant="secondary">{roleLabel(role)}</Badge>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => handleAdd(user)} disabled={isPending}>
+            {t("addEditor")}
+          </Button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -273,61 +285,17 @@ export function ManageEditorsDialog({
                     <UserPlus className="h-4 w-4" />
                     <span className="text-sm font-medium">{t("addEditor")}</span>
                   </div>
-                  <div>
+                  <PeopleSearch
+                    text={searchQuery}
+                    search={search}
+                    renderPerson={renderFoundPerson}
+                  >
                     <Input
                       placeholder={tSearch("placeholder")}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    <LoadingStatus
-                      loading={searchedText !== "" && search.isPending}
-                      label={tCommon("pending.searching")}
-                      className="mt-2 py-2"
-                    />
-                  </div>
-                  {searchedText ? (
-                    <>
-                      {search.hasError ? <SearchError /> : null}
-                      {foundNobody ? (
-                        <TypographyMuted className="py-2 text-center">
-                          {tSearch("noResults")}
-                        </TypographyMuted>
-                      ) : null}
-                      {people.length > 0 && (
-                        <ScrollArea className="max-h-[200px]">
-                          <div className="space-y-1">
-                            {people.map(({ user, role }) => (
-                              <div
-                                key={user.id}
-                                className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
-                              >
-                                <div>
-                                  <span className="text-sm">
-                                    {getFullName(user)}
-                                  </span>
-                                  <span className="ml-2 text-xs text-muted-foreground">
-                                    @{user.username}
-                                  </span>
-                                </div>
-                                {role ? (
-                                  <Badge variant="secondary">{roleLabel(role)}</Badge>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleAdd(user)}
-                                    disabled={isPending}
-                                  >
-                                    {t("addEditor")}
-                                  </Button>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </ScrollArea>
-                      )}
-                    </>
-                  ) : null}
+                  </PeopleSearch>
                 </div>
               </div>
             ) : null}

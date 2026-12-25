@@ -6,7 +6,7 @@ import {
 } from "@/app/[locale]/game/invitation-actions";
 import { readGameInvitations } from "@/app/api/read/game-invitations/read-game-invitations";
 import { LoadError } from "@/components/playground/load-error";
-import { SearchError } from "@/components/search/search-error";
+import { PeopleSearch } from "@/components/search/people-search";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -92,7 +92,6 @@ function InviteUsersPanel({
   const t = useTranslations("invitations");
   const tParticipants = useTranslations("game.participants");
   const tCommon = useTranslations("common");
-  const tSearch = useTranslations("search");
   const format = useFormatter();
 
   const [invitations, setInvitations] = useState<GameInvitationFragment[] | null>(null);
@@ -138,17 +137,6 @@ function InviteUsersPanel({
       invitee.__typename === "User" ? [[invitee.id, status] as const] : [],
     ),
   );
-  const searchedText = searchQuery.trim();
-  const people = search.results.map(({ node }) => ({
-    user: node,
-    status: invitationStatuses.get(node.id),
-    isStaged: stagedUsers.some(({ id }) => id === node.id),
-  }));
-  const foundNobody =
-    !search.isPending &&
-    !search.hasError &&
-    people.length === 0 &&
-    search.debouncedValue === searchedText;
 
   function handleStageUser(user: UserSearchResultFragment): void {
     setStagedUsers((prev) => [...prev, user]);
@@ -203,6 +191,33 @@ function InviteUsersPanel({
     );
   }
 
+  function renderFoundPerson(user: UserSearchResultFragment): React.ReactNode {
+    const status = invitationStatuses.get(user.id);
+    const isStaged = stagedUsers.some(({ id }) => id === user.id);
+    const name = (
+      <div>
+        <span className="text-sm">{getFullName(user)}</span>
+        <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
+      </div>
+    );
+    return status || isStaged ? (
+      <div key={user.id} className="flex min-h-11 items-center justify-between p-2">
+        {name}
+        {status ? renderStatus(status) : <Badge variant="secondary">{t("chosen")}</Badge>}
+      </div>
+    ) : (
+      <button
+        key={user.id}
+        type="button"
+        className="flex w-full min-h-11 items-center justify-between rounded-md p-2 text-left hover:bg-accent"
+        onClick={() => handleStageUser(user)}
+      >
+        {name}
+        <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>
+    );
+  }
+
   function renderForm(sentInvitations: GameInvitationFragment[]): React.ReactNode {
     return (
       <div className="space-y-4">
@@ -231,70 +246,14 @@ function InviteUsersPanel({
           </div>
         )}
 
-        <div className="space-y-2">
-          <div>
-            <Input
-              ref={searchBoxRef}
-              placeholder={t("searchPlaceholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <LoadingStatus
-              loading={searchedText !== "" && search.isPending}
-              label={tCommon("pending.searching")}
-              className="mt-2 py-2"
-            />
-          </div>
-          {searchedText ? (
-            <>
-              {search.hasError ? <SearchError /> : null}
-              {foundNobody ? (
-                <TypographyMuted className="py-2 text-center">
-                  {tSearch("noResults")}
-                </TypographyMuted>
-              ) : null}
-              {people.length > 0 && (
-                <ScrollArea className="max-h-[200px]">
-                  <div className="space-y-1">
-                    {people.map(({ user, status, isStaged }) => {
-                      const name = (
-                        <div>
-                          <span className="text-sm">{getFullName(user)}</span>
-                          <span className="ml-2 text-xs text-muted-foreground">
-                            @{user.username}
-                          </span>
-                        </div>
-                      );
-                      return status || isStaged ? (
-                        <div
-                          key={user.id}
-                          className="flex min-h-11 items-center justify-between p-2"
-                        >
-                          {name}
-                          {status ? (
-                            renderStatus(status)
-                          ) : (
-                            <Badge variant="secondary">{t("chosen")}</Badge>
-                          )}
-                        </div>
-                      ) : (
-                        <button
-                          key={user.id}
-                          type="button"
-                          className="flex w-full min-h-11 items-center justify-between rounded-md p-2 text-left hover:bg-accent"
-                          onClick={() => handleStageUser(user)}
-                        >
-                          {name}
-                          <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
-              )}
-            </>
-          ) : null}
-        </div>
+        <PeopleSearch text={searchQuery} search={search} renderPerson={renderFoundPerson}>
+          <Input
+            ref={searchBoxRef}
+            placeholder={t("searchPlaceholder")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </PeopleSearch>
 
         <div>
           <Button

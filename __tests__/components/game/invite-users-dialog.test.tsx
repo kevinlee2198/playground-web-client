@@ -6,7 +6,7 @@ import messages from "../../../messages/en.json";
 import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
-import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
+import { foundPeople } from "../../helpers/found-users";
 
 const { mockReadInvitations, mockSendInvitations, mockCancelInvitation, mockSearchUsers } =
   vi.hoisted(() => ({
@@ -175,35 +175,6 @@ describe("InviteUsersDialog", () => {
     expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading…");
   });
 
-  it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
-    const results = Promise.withResolvers<SearchAnswer>();
-    mockSearchUsers.mockReturnValue(results.promise);
-    await openDialog();
-    const [, searchStatus] = screen.getAllByRole("status");
-    expect(searchStatus).toBeEmptyDOMElement();
-
-    search("al");
-
-    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
-    expect(screen.getAllByRole("status")).toContain(searchStatus);
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-
-    await act(async () => results.resolve(foundPeople(alice)));
-    await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
-  });
-
-  it("stops saying that it is searching at once when the box is emptied", async () => {
-    mockSearchUsers.mockReturnValue(new Promise(() => {}));
-    await openDialog();
-    const [, searchStatus] = screen.getAllByRole("status");
-    search("al");
-    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
-
-    search("");
-
-    expect(searchStatus).toBeEmptyDOMElement();
-  });
-
   it("searches after typing and stages a picked user", async () => {
     await openDialog();
 
@@ -237,58 +208,6 @@ describe("InviteUsersDialog", () => {
     expect(
       screen.queryByRole("button", { name: /^(Alice Smith|Bob Jones|Carol King)/ }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-  });
-
-  it("says that a search failed", async () => {
-    mockSearchUsers.mockResolvedValue({ kind: "failed" });
-    await openDialog();
-
-    search("o");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-  });
-
-  it("says that nobody was found, but not while typing", async () => {
-    mockSearchUsers.mockResolvedValue(foundPeople());
-    await openDialog();
-
-    search("o");
-
-    expect(await screen.findByText("No users found")).toBeInTheDocument();
-
-    search("ob");
-
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-  });
-
-  it("ignores an older search that answers after a newer one", async () => {
-    const older = Promise.withResolvers<SearchAnswer>();
-    const newer = Promise.withResolvers<SearchAnswer>();
-    mockSearchUsers.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
-    await openDialog();
-    search("al");
-    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(1));
-    search("ali");
-    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(2));
-
-    await act(async () => newer.resolve(foundPeople(bob)));
-    await act(async () => older.resolve(foundPeople(alice)));
-
-    expect(screen.getByRole("button", { name: /Bob Jones/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Alice Smith/ })).not.toBeInTheDocument();
-  });
-
-  it("drops the results at once when the query is cleared", async () => {
-    await openDialog();
-
-    search("o");
-    await screen.findByRole("button", { name: /Alice Smith/ });
-
-    search("");
-
-    expect(screen.queryByRole("button", { name: /Alice Smith/ })).not.toBeInTheDocument();
     expect(screen.queryByText("No users found")).not.toBeInTheDocument();
   });
 

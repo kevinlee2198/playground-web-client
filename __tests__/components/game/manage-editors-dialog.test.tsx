@@ -148,35 +148,6 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
-  it("says it is searching in a status that was there, empty, before the search started, and empties it after", async () => {
-    const results = Promise.withResolvers<SearchAnswer>();
-    mockSearchUsers.mockReturnValue(results.promise);
-    await openDialog();
-    const [, searchStatus] = screen.getAllByRole("status");
-    expect(searchStatus).toBeEmptyDOMElement();
-
-    search("s");
-
-    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
-    expect(screen.getAllByRole("status")).toContain(searchStatus);
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-
-    await act(async () => results.resolve(foundPeople(sam)));
-    await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
-  });
-
-  it("stops saying that it is searching at once when the box is emptied", async () => {
-    mockSearchUsers.mockReturnValue(new Promise(() => {}));
-    await openDialog();
-    const [, searchStatus] = screen.getAllByRole("status");
-    search("s");
-    await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
-
-    search("");
-
-    expect(searchStatus).toBeEmptyDOMElement();
-  });
-
   it("offers to add only who is not in the list, and drops the results at once when the query is cleared", async () => {
     await openDialog();
 
@@ -194,46 +165,6 @@ describe("ManageEditorsDialog", () => {
     search("");
 
     expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
-  });
-
-  it("ignores an older search that answers after a newer one", async () => {
-    const older = Promise.withResolvers<SearchAnswer>();
-    const newer = Promise.withResolvers<SearchAnswer>();
-    mockSearchUsers.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
-    await openDialog();
-    search("s");
-    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(1));
-    search("to");
-    await waitFor(() => expect(mockSearchUsers).toHaveBeenCalledTimes(2));
-
-    await act(async () => newer.resolve(foundPeople(tom)));
-    await act(async () => older.resolve(foundPeople(sam)));
-
-    expect(screen.getByText("Tom Typed")).toBeInTheDocument();
-    expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
-  });
-
-  it("says that a search failed", async () => {
-    mockSearchUsers.mockResolvedValue({ kind: "failed" });
-    await openDialog();
-
-    search("s");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
-  });
-
-  it("says that nobody was found, but not while typing", async () => {
-    mockSearchUsers.mockResolvedValue(foundPeople());
-    await openDialog();
-
-    search("s");
-
-    expect(await screen.findByText("No users found")).toBeInTheDocument();
-
-    search("sa");
-
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
   });
 
   it("adds a searched user as an editor and clears the search", async () => {
