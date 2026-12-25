@@ -275,17 +275,69 @@ describe("NotificationBell when no answer comes", () => {
     expect(readNotifications).toHaveBeenCalledTimes(3);
   });
 
-  it("moves the focus to the title when Load More gets no answer", async () => {
+  it("keeps the focus on Load More while it loads, then moves it to Try again when no answer comes", async () => {
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    const loadMore = screen.getByRole("button", { name: "Load More" });
+    loadMore.focus();
+
+    await press("Load More");
+    expect(loadMore).toHaveAttribute("aria-disabled", "true");
+    expect(loadMore).toBeEnabled();
+    expect(loadMore).toHaveFocus();
+
+    answer.resolve(FAILED);
+    await settle();
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+  });
+
+  it("leaves the focus alone when a five-minute load fails", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    await settle(POLL_INTERVAL);
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(document.body).toHaveFocus();
+
+    answer.resolve(FAILED);
+    await settle();
+
+    expect(screen.getByRole("button", { name: "Try again" })).not.toHaveFocus();
+  });
+
+  it("keeps the focus on Try again when a five-minute load fails after Load More did", async () => {
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    readNotifications.mockResolvedValue(FAILED);
+    screen.getByRole("button", { name: "Load More" }).focus();
+    await press("Load More");
+
+    await settle(POLL_INTERVAL);
+
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+  });
+
+  it("does not show an earlier failure while the list opens again", async () => {
     readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
     readNotifications.mockResolvedValueOnce(FAILED);
-    screen.getByRole("button", { name: "Load More" }).focus();
-
     await press("Load More");
+    await pressBell();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    readNotifications.mockReturnValueOnce(new Promise(() => {}));
 
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
-    expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
+    await pressBell();
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("moves the focus to the title when Load More brings the last entries, so that Enter cannot mark everything read", async () => {

@@ -64,7 +64,7 @@ export function NotificationBell() {
     void readNotifications({ first: PAGE_SIZE }).then((result) => {
       if (newestRequestRef.current !== request) return;
       if (result.kind !== "loaded") {
-        setShown((prev) => ({ ...prev, loading: null, failed: "list" }));
+        setShown((prev) => ({ ...prev, loading: null, failed: prev.failed ?? "list" }));
         return;
       }
       const { edges, pageInfo } = result.data;
@@ -175,6 +175,7 @@ export function NotificationBell() {
   function handleOpenChange(open: boolean) {
     setIsOpen(open);
     if (open) {
+      setShown((prev) => ({ ...prev, failed: null }));
       loadNotifications();
     }
   }
@@ -189,12 +190,12 @@ export function NotificationBell() {
     const result = await readNotifications({ first: PAGE_SIZE, after });
     if (newestRequestRef.current !== request) return;
     const next = result.kind === "loaded" ? result.data : null;
-    if (!next?.pageInfo.hasNextPage && document.activeElement === loadMoreRef.current) {
-      focusHeading(titleId);
-    }
     if (!next) {
       setShown((prev) => ({ ...prev, loading: null, failed: "more" }));
       return;
+    }
+    if (!next.pageInfo.hasNextPage && document.activeElement === loadMoreRef.current) {
+      focusHeading(titleId);
     }
     setShown((prev) => ({
       notifications: [...prev.notifications, ...next.edges.map(({ node }) => node)],
@@ -247,7 +248,7 @@ export function NotificationBell() {
             notifications={notifications}
             isLoading={loading === "list"}
             isLoadingMore={loading === "more"}
-            hasError={failed !== null}
+            failed={failed}
             hasNextPage={pageInfo?.hasNextPage ?? false}
             loadMoreRef={loadMoreRef}
             onLoadMore={handleLoadMore}
