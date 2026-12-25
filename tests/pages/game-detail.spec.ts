@@ -33,6 +33,7 @@ import {
   answerVisitedMissingGamePage,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { joinButtonOf } from "../fixtures/team-card";
 import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
@@ -42,6 +43,7 @@ import {
   mockTeam,
   mockUserRef,
   nothingAllowed,
+  tennisDoubles,
   type MockGame,
 } from "../fixtures/mock-data/games";
 import { buildConnection, emptyConnection } from "../fixtures/mock-data/connection";
@@ -812,6 +814,18 @@ test.describe("Game Detail Page", () => {
     ).toHaveCount(0);
   });
 
+  test("authenticated: a cancelled game can be deleted", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { gameStatus: "CANCELLED" });
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+
+    await expect(page.getByRole("menuitem", { name: "Delete Game" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Edit Game" })).toHaveCount(0);
+  });
+
   test("unauthenticated: public game shows no management controls", async ({
     unauthenticatedPage,
     next,
@@ -944,6 +958,112 @@ test.describe("Game Detail Page", () => {
       authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
     ).toBeVisible();
     await expect(main.getByRole("link", { name: "Carol Example" })).toBeVisible();
+  });
+
+  test("authenticated: a refused join of a doubles team that is full now takes its Join away", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const alice = mockUserRef("user-alice", "Alice Example");
+    const bob = mockUserRef("user-bob", "Bob Example");
+    answerGamePage(next, {
+      ...tennisDoubles,
+      ...nothingAllowed,
+      revision: 1,
+      participants: buildConnection([mockTeam({ roster: [alice], canJoin: true })]),
+    });
+    await page.goto("/en/game/game-1");
+    const joinButton = joinButtonOf(page, "Team A");
+    await waitUntilLive(joinButton);
+
+    answerGamePage(next, {
+      ...tennisDoubles,
+      ...nothingAllowed,
+      revision: 2,
+      participants: buildConnection([mockTeam({ roster: [alice, bob] })]),
+    });
+    next.onFetch(
+      answer(AddUserToTeamInstanceDocument, () => ({
+        data: {
+          addUserToTeamInstance: {
+            __typename: "RefusedError" as const,
+            reference: "reference-1",
+          },
+        },
+      })),
+    );
+    await joinButton.click();
+
+    await expect(
+      page.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Bob Example" }),
+    ).toBeVisible();
+    await expect(joinButton).toHaveCount(0);
+  });
+
+  test("authenticated: a full team has no Join, the other team keeps it", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, {
+      ...tennisDoubles,
+      ...nothingAllowed,
+      participants: buildConnection([
+        mockTeam({
+          id: "team-a",
+          name: "Team A",
+          roster: [
+            mockUserRef("user-alice", "Alice Example"),
+            mockUserRef("user-bob", "Bob Example"),
+          ],
+        }),
+        mockTeam({
+          id: "team-b",
+          name: "Team B",
+          roster: [mockUserRef("user-carol", "Carol Example")],
+          canJoin: true,
+        }),
+      ]),
+    });
+    await page.goto("/en/game/game-1");
+
+    await expect(joinButtonOf(page, "Team B")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Join Team" })).toHaveCount(1);
+  });
+
+  test("authenticated: a person who may join no team sees no Join and no reason", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, {
+      ...nothingAllowed,
+      participants: buildConnection([
+        mockTeam({
+          id: "team-a",
+          name: "Team A",
+          roster: [mockUserRef("user-alice", "Alice Example")],
+        }),
+        mockTeam({ id: "team-b", name: "Team B" }),
+      ]),
+    });
+    await page.goto("/en/game/game-1");
+
+    const participants = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Participants" }),
+    });
+    await expect(participants).toMatchAriaSnapshot(`
+      - /children: deep-equal
+      - heading "Participants" [level=2]
+      - text: Team A 1 member AE
+      - link "Alice Example":
+        - /url: /en/user/alice
+      - text: Team B 0 members
+      - paragraph: This team is waiting for members
+    `);
+    await expect(participants.locator("[title]")).toHaveCount(0);
+    await expect(page.getByRole("main").getByText(/join/i)).toHaveCount(0);
   });
 
   test("authenticated: singles side with no participant shows as a former player", async ({

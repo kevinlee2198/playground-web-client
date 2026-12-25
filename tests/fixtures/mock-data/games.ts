@@ -64,6 +64,16 @@ function ownerCan({
   };
 }
 
+export const tennisDoubles = {
+  sportType: "TENNIS",
+  metadata: {
+    __typename: "TennisGameMetadata",
+    tennisFormat: "DOUBLES",
+    tennisBestOf: 3,
+    tiebreakFinalSet: true,
+  },
+} satisfies Partial<MockGame>;
+
 export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
   const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",

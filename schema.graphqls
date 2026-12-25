@@ -1,4 +1,4 @@
-# From the backend at 2ab200c1ba90fdf6437966c0f9b6737cc3917ff1
+# From the backend at 2b14ec7fdac8d1c10fbfc3c88d1c3a4554d91dab
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -956,7 +956,7 @@ A save is checked in this order. It is refused at the first check that fails, wi
 6. The Game's sport, its players and the values together. Every player is in the Game and available to the caller.
 A refused save leaves every value as it was.
 
-Game.viewerCan.enterStats and Game.viewerCan.enterOwnStats give the outcome for the viewer.
+Game.can says beforehand whether the viewer may save: ENTER_STATS for anyone in the Game, ENTER_OWN_STATS for themself.
 """
 enum StatEntryMode {
   """A participant can enter the statistics of anyone in the Game."""
@@ -1306,10 +1306,6 @@ type Game implements Node & HasLocation {
   """
   viewerFollowingUsers: ViewerFollowingUsers!
   """
-  Viewer's per-game management role (OWNER/EDITOR). Null when none or anonymous. Display/legacy gating; new gating uses Game.viewerCan.
-  """
-  viewerGameRole: GameRole
-  """
   Management members of this game (owner + editors). For the editor management screen.
   """
   members(
@@ -1340,49 +1336,6 @@ type Game implements Node & HasLocation {
 type ViewerFollowingUsers {
   """Up to 10 of the viewer's followed users who play in this game and whose Show game history is on, ascending by id."""
   nodes: [User!]!
-}
-
-"""
-What the viewer may do to a game right now. Every flag is false for an anonymous viewer. A true flag means the matching mutation will not be refused on permission or game-status grounds, or because the Game's League or Group is archived.
-"""
-type GameViewerCan {
-  """game:update AND gameStatus not CANCELLED/FORFEITED. False when the Game's League or Group is archived."""
-  update: Boolean!
-  """game:delete AND gameStatus not CANCELLED/FORFEITED. False when the Game's League or Group is archived."""
-  delete: Boolean!
-  """game:start AND gameStatus = SCHEDULED. False when the Game's League or Group is archived."""
-  start: Boolean!
-  """game:end AND gameStatus = IN_PROGRESS. False when the Game's League or Group is archived."""
-  end: Boolean!
-  """game:cancel AND gameStatus = SCHEDULED. False when the Game's League or Group is archived."""
-  cancel: Boolean!
-  """game:update AND gameStatus = COMPLETE AND the result was not entered after the game was played. False when the Game's League or Group is archived."""
-  finalizeResults: Boolean!
-  """game:update AND gameStatus = FINALIZED. On a league game with a confirmed result, unfinalizing reopens confirmation. False when the Game's League or Group is archived."""
-  unfinalizeResults: Boolean!
-  """game:manage_editors (owner only)."""
-  manageEditors: Boolean!
-  """game:send_invitation AND the game accepts invitations (not COMPLETE, FINALIZED, CANCELLED or FORFEITED). False when the Game's League or Group is archived."""
-  invite: Boolean!
-  """May enter or edit stats for ANY player (per-sport *_stats:create without a target: owner, editor, group admin or league admin while the game is IN_PROGRESS, COMPLETE or FINALIZED, or a participant in OPEN mode while it is IN_PROGRESS or COMPLETE). On a SCHEDULED game, true for the same people only once a result was reported, confirmed or not. False on CANCELLED/FORFEITED. False when the Game's League or Group is archived."""
-  enterStats: Boolean!
-  """May enter or edit the viewer's OWN stats row (per-sport *_stats:create targeting the viewer, viewer is a participant: either someone enterStats lets in, or SELF_REPORT mode while the game is IN_PROGRESS or COMPLETE, or SCHEDULED with a reported result). False on CANCELLED/FORFEITED. A row for user U is editable iff enterStats || (enterOwnStats && U is the viewer). False when the Game's League or Group is archived."""
-  enterOwnStats: Boolean!
-  """individual_participant:create / team_instance:add_user for the viewer themself; not FINALIZED, CANCELLED or FORFEITED; false on a game whose result was entered after it was played (for everyone, organizers included); false when already a participant, and on team games false unless some team still has room. False when the Game's League or Group is archived."""
-  join: Boolean!
-  """team_instance:remove_user / individual_participant:delete for the viewer themself, when the viewer is on the game. False when the Game's League or Group is archived."""
-  leave: Boolean!
-  """team_instance:create for others (owner, editor, group/league admin) AND gameStatus not CANCELLED/FORFEITED. False when the Game's League or Group is archived."""
-  addParticipants: Boolean!
-  """game_media:create AND gameStatus is IN_PROGRESS, COMPLETE or FINALIZED."""
-  addMedia: Boolean!
-  """game_media delete for any item (owner/editor). Per-item delete is still moderateMedia || addedBy == viewer."""
-  moderateMedia: Boolean!
-}
-
-extend type Game {
-  """What the viewer may do to this game. Gate UI on these flags instead of re-deriving permissions."""
-  viewerCan: GameViewerCan!
 }
 
 """
@@ -2242,7 +2195,7 @@ type GameResultsUnfinalizedEvent implements GameEvent {
   occurredAt: DateTime!
 }
 
-"""A league result was reported, re-reported, disputed or forfeited. Re-read Game.gameStatus, Game.result, Game.outcome and Game.viewerCan from `game` (a forfeit also moves gameStatus to FORFEITED)."""
+"""A league result was reported, re-reported, disputed or forfeited. Re-read Game.gameStatus, Game.result, Game.outcome and Game.can from `game` (a forfeit also moves gameStatus to FORFEITED)."""
 type GameResultChangedEvent implements GameEvent {
   game: Game!
   occurredAt: DateTime!
@@ -4119,7 +4072,7 @@ extend type Mutation {
 
 extend type League {
   """
-  Admin-only (viewerCan.manageInvitations) (today: `viewerIsAdmin`); empty connection for everyone else.
+  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
   Ordered newest first (id DESC); page with first/after.
 
   `status: null` lists every status. `SENT` leaves out invitations already
@@ -4128,7 +4081,7 @@ extend type League {
   """
   invitations(status: InvitationStatus = SENT, first: Int, after: String, last: Int, before: String): InvitationConnection!
   """
-  Admin-only (viewerCan.manageInvitations) (today: `viewerIsAdmin`); empty connection for everyone else.
+  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
   Excludes revoked/expired/exhausted links unless includeInactive. Ordered newest first (id DESC); page with first/after.
   """
   inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
@@ -4136,7 +4089,7 @@ extend type League {
 
 extend type Group {
   """
-  Admin-only (viewerCan.manageInvitations) (today: `viewerIsAdmin`); empty connection for everyone else.
+  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
   Ordered newest first (id DESC); page with first/after.
 
   `status: null` lists every status. `SENT` leaves out invitations already
@@ -4145,7 +4098,7 @@ extend type Group {
   """
   invitations(status: InvitationStatus = SENT, first: Int, after: String, last: Int, before: String): InvitationConnection!
   """
-  Admin-only (viewerCan.manageInvitations) (today: `viewerIsAdmin`); empty connection for everyone else.
+  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
   Excludes revoked/expired/exhausted links unless includeInactive. Ordered newest first (id DESC); page with first/after.
   """
   inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
@@ -4489,21 +4442,6 @@ extend type Game {
   outcome: GameOutcome!
 }
 
-extend type GameViewerCan {
-  """game_result:report AND no result row AND status reportable. False once the League is archived."""
-  reportResult: Boolean!
-  """game_result:confirm AND a reported, unconfirmed row (plus confirm()'s existing service checks). False once the League is archived."""
-  confirmResult: Boolean!
-  """game_result:dispute AND a reported, unconfirmed row. False once the League is archived."""
-  disputeResult: Boolean!
-  """game_result:void AND a confirmed, non-forfeit row. False once the League is archived."""
-  voidResult: Boolean!
-  """league schedule reschedule AND gameStatus = SCHEDULED. False once the League is archived."""
-  reschedule: Boolean!
-  """league forfeit AND status reportable AND no confirmed row. False once the League is archived."""
-  forfeit: Boolean!
-}
-
 """
 Coarse state of a Game's result, used by clients to drive UI states such as
 "needs score entered", "awaiting opponent confirmation", or "final".
@@ -4643,12 +4581,12 @@ type ReportGameResultResponse {
 
 type ConfirmGameResultResponse {
   result: GameResult!
-  """The game, now FINALIZED, so callers can refresh status, outcome and viewerCan in one round trip."""
+  """The game, now FINALIZED, so callers can refresh its status, its outcome and Game.can in one round trip."""
   game: Game!
 }
 
 type DisputeGameResultResponse {
-  """The game, with its result cleared, so callers can refresh status, outcome and viewerCan in one round trip."""
+  """The game, with its result cleared, so callers can refresh its status, its outcome and Game.can in one round trip."""
   game: Game!
 }
 
@@ -4671,7 +4609,7 @@ type GameResultNotReportedError implements Error {
 }
 
 type VoidGameResultResponse {
-  """The game, back in COMPLETE with its result cleared, so callers can refresh status, outcome and viewerCan in one round trip."""
+  """The game, back in COMPLETE with its result cleared, so callers can refresh its status, its outcome and Game.can in one round trip."""
   game: Game!
 }
 
@@ -5314,8 +5252,7 @@ type League implements Owner & Node {
   ): LeagueMembershipConnection!
   """
   Viewer holds the league_admin role: an active ADMIN membership, or admin of the owning
-  Organization. viewerMembership may be null while viewerIsAdmin is true. Superseded by
-  League.viewerCan once I2 phase 2 ships.
+  Organization. viewerMembership may be null while viewerIsAdmin is true.
   """
   viewerIsAdmin: Boolean!
   """
@@ -7142,7 +7079,7 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the team is full or gone, the Game is cancelled or forfeited, the caller may not add the account, the
-  caller already plays on another team of the Game, the account took itself off a game whose result was entered after it
+  caller joins while on another team of the Game, the account took itself off a game whose result was entered after it
   was played, or the Game's League or Group is archived.
   Someone who is on the team already counts as added.
   """
