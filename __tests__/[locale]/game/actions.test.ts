@@ -108,11 +108,14 @@ describe("updateGame's input", () => {
     return sentRequests()[0].variables.input;
   }
 
-  it("refuses to clear the start date, and sends nothing", async () => {
-    await expect(sentInput({ id: "7", startDate: null })).rejects.toThrow();
+  it.each(["startDate", "metadata", "visibility", "statEntryMode"])(
+    "refuses to clear the %s, and sends nothing",
+    async (name) => {
+      await expect(sentInput({ id: "7", [name]: null })).rejects.toThrow();
 
-    expect(sentRequests()).toEqual([]);
-  });
+      expect(sentRequests()).toEqual([]);
+    },
+  );
 
   it("leaves out what is undefined", async () => {
     const input = await sentInput({
@@ -133,9 +136,6 @@ describe("updateGame's input", () => {
       id: "7",
       description: null,
       location: null,
-      metadata: null,
-      visibility: null,
-      statEntryMode: null,
     };
 
     expect(await sentInput(cleared)).toStrictEqual(cleared);
