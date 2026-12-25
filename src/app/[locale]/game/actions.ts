@@ -2,10 +2,9 @@
 
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
-import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
+import type { Edge } from "@/lib/graphql-connection";
 import { change, type Owner } from "@/lib/graphql/change";
 import { authRequest } from "@/lib/graphql/request";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { refresh } from "next/cache";
 import {
   AddGameEditorDocument,
@@ -22,7 +21,6 @@ import {
   UnfinalizeGameResultsDocument,
   UpdateGameDocument,
 } from "./game-lifecycle.generated";
-import { MoreGameMediaDocument } from "./game-media.generated";
 import { type GameUpdate, updateGameSchema } from "./update-schemas";
 
 export async function createGame(owner: Owner, input: CreateGameInput) {
@@ -89,20 +87,4 @@ export async function transferGameOwnership(owner: Owner, gameId: string, userId
   const outcome = await change(owner, TransferGameOwnershipDocument, { input: { gameId, userId } });
   if (outcome.kind === "worked") refresh();
   return outcome;
-}
-
-export async function loadGameMedia(
-  gameId: string,
-  first: number,
-  after?: string,
-): Promise<{ edges: Edge<GameMediaFragment>[]; pageInfo: ForwardPageInfo } | null> {
-  try {
-    const { data } = await authRequest(MoreGameMediaDocument, { gameId, first, after });
-    if (!data?.game) return null;
-
-    return data.game.media;
-  } catch (error) {
-    console.error("Failed to load game media:", error);
-    return null;
-  }
 }

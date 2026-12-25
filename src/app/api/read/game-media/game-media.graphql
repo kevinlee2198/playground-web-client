@@ -1,0 +1,16 @@
+query MoreGameMedia($gameId: ID!, $after: String) {
+  game(id: $gameId) {
+    media(first: 12, after: $after) {
+      edges {
+        cursor
+        node {
+          ...GameMedia
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
