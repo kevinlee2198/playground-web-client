@@ -33,7 +33,7 @@ import { isUserRef, type UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 
@@ -70,6 +70,8 @@ export function TeamCard({
   const [isPending, send] = useChange();
   const [showRemoveTeamDialog, setShowRemoveTeamDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+  const leaveButtonRef = useRef<HTMLButtonElement>(null);
+  const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const [userToRemove, setUserToRemove] = useState<UserRef | null>(null);
 
   const isUserOnTeam =
@@ -140,6 +142,7 @@ export function TeamCard({
           <div className="flex items-center gap-1 shrink-0">
             {showLeaveButton && (
               <Button
+                ref={leaveButtonRef}
                 variant="outline"
                 size="sm"
                 onClick={
@@ -165,6 +168,7 @@ export function TeamCard({
             {canManageParticipants && (
               <DropdownMenu>
                 <DropdownMenuTrigger
+                  ref={optionsButtonRef}
                   render={
                     <Button
                       variant="ghost"
@@ -236,7 +240,9 @@ export function TeamCard({
       </div>
 
       <AlertDialog open={showLeaveDialog} onOpenChange={isPending ? undefined : setShowLeaveDialog}>
-        <AlertDialogContent>
+        <AlertDialogContent
+          finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("game.participants.leaveTeam")}
@@ -266,7 +272,9 @@ export function TeamCard({
         open={showRemoveTeamDialog}
         onOpenChange={isPending ? undefined : setShowRemoveTeamDialog}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          finalFocus={() => optionsButtonRef.current ?? document.getElementById("participants-title")}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("game.participants.removeTeam")}
@@ -299,7 +307,7 @@ export function TeamCard({
         open={userToRemove !== null}
         onOpenChange={isPending ? undefined : () => setUserToRemove(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={() => document.getElementById("participants-title")}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t("game.participants.removeMember")}

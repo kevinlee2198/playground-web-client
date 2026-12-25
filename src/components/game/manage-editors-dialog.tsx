@@ -344,7 +344,7 @@ export function ManageEditorsDialog({
 
       <AlertDialog
         open={!!removeTarget}
-        onOpenChange={(open) => !open && setRemoveTarget(null)}
+        onOpenChange={isPending ? undefined : () => setRemoveTarget(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -374,7 +374,7 @@ export function ManageEditorsDialog({
 
       <AlertDialog
         open={!!transferTarget}
-        onOpenChange={(open) => !open && setTransferTarget(null)}
+        onOpenChange={isPending ? undefined : () => setTransferTarget(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>

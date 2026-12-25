@@ -253,12 +253,13 @@ describe("ManageEditorsDialog", () => {
   it.each([
     ["transfer", "Transfer Ownership", mockTransfer],
     ["removal", "Remove Editor", mockRemoveEditor],
-  ])("a refused %s closes its dialog, a failed one keeps it open", async (_case, name, action) => {
+  ])("a refused %s closes its dialog, one being sent or failed keeps it open", async (_case, name, action) => {
     const failing = Promise.withResolvers<unknown>();
     action.mockReturnValueOnce(failing.promise).mockResolvedValueOnce(refused);
     await openDialog();
     await confirm(name);
 
+    fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
     await act(async () => failing.resolve({ kind: "failed" }));
     const question = screen.getByRole("alertdialog");
 

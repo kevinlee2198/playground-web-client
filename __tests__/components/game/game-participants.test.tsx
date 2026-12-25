@@ -238,7 +238,7 @@ describe("GameParticipants changes", () => {
     },
   ] as const;
 
-  function openQuestion({ team, ask, title }: (typeof questions)[number]) {
+  function openQuestion({ team, ask, title }: Pick<(typeof questions)[number], "team" | "ask" | "title">) {
     const { rerender } = renderParticipants(all, [team], "IN_PROGRESS");
     const buttons = teamButtons();
     ask();
@@ -290,7 +290,10 @@ describe("GameParticipants changes", () => {
     await isGone(question.title);
   });
 
-  it.each(questions)(
+  it.each([
+    ...questions,
+    { ...questions[2], noLongerOffered: [{ ...all, addParticipants: false }, bobsTeam] as const },
+  ])(
     "$title closes when it is no longer offered, and stays closed when it is offered again",
     async (question) => {
       const { rerender } = openQuestion(question);
@@ -298,6 +301,7 @@ describe("GameParticipants changes", () => {
 
       rerender(participants(viewerCan, [team], "IN_PROGRESS"));
       await isGone(question.title);
+      await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Participants$/));
 
       rerender(participants(all, [question.team], "IN_PROGRESS"));
       expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -305,7 +309,7 @@ describe("GameParticipants changes", () => {
   );
 
   it.each([
-    ["Join Team", bobsTeam, joinTeam],
+    ["Join Team", emptyTeam, joinTeam],
     ["Leave Team", myTeam, leaveTeam],
   ] as const)(
     "%s is sent at once before the game starts, and disables every button of the team",
@@ -315,7 +319,7 @@ describe("GameParticipants changes", () => {
       renderParticipants(all, [team]);
       const buttons = teamButtons();
 
-      press(name);
+      fireEvent.click(screen.getAllByRole("button", { name })[0]);
 
       await waitFor(() => buttons.forEach((button) => expect(button).toBeDisabled()));
       await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
