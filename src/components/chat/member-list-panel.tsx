@@ -274,11 +274,11 @@ export function MemberListPanel({
                   return (
                     <div
                       key={member.id}
-                      className="flex items-center justify-between rounded-md border p-3"
+                      className="flex flex-wrap items-center justify-between rounded-md border p-3"
                     >
-                      <div className="flex-1">
+                      <div>
                         <div className="flex items-center gap-2">
-                          <TypographySmall className="font-medium">
+                          <TypographySmall className="font-medium wrap-anywhere">
                             {memberName}
                             {isCurrentUser && ` (${tCommon("labels.you")})`}
                           </TypographySmall>
@@ -301,7 +301,7 @@ export function MemberListPanel({
                       </div>
 
                       {!isDirectMessage && !isCurrentUser && (
-                        <div className="flex gap-1">
+                        <div className="flex flex-wrap gap-1">
                           {viewerCan.updateMemberRole && currentUserRole === ChatRoomRole.OWNER && member.role === ChatRoomRole.MEMBER && (
                             <Button
                               variant="ghost"

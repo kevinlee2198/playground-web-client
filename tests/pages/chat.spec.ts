@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { waitUntilLive } from "../fixtures/live-control";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
@@ -964,6 +965,94 @@ test.describe("Chat Page", () => {
       authenticatedPage.getByRole("button", { name: "Add Member" }),
     ).toHaveCount(0);
   });
+
+  const longNames = [
+    "Bartholomeusalexandr Featherstonehaughley",
+    "Christabellaseraphin Montgomeryshireworth",
+  ];
+  for (const { name, size, names } of [
+    { name: "long names on a phone", size: { width: 390, height: 844 }, names: longNames },
+    { name: "long names in a wide window", size: { width: 1280, height: 720 }, names: longNames },
+    {
+      name: "a name of 50 letters without a space on a phone",
+      size: { width: 390, height: 844 },
+      names: ["Abcdefghij".repeat(5)],
+    },
+  ]) {
+    test(`the owner can reach every member's buttons with ${name}`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const group = { __typename: "GroupChatRoom", id: "room-long-names", name: "Long Names" };
+      const room = mockChatRoomDetail({
+        ...group,
+        viewerCan: {
+          sendMessage: true,
+          addMember: true,
+          removeMember: true,
+          leave: false,
+          updateMemberRole: true,
+        },
+        members: buildConnection([
+          groupMembers("OWNER", "ADMIN").edges[0].node,
+          ...["ADMIN", "MEMBER"].flatMap((role) =>
+            names.map((displayName, i) => ({
+              id: `${role}-${i}`,
+              user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
+              role,
+              joinedDate: new Date().toISOString(),
+            })),
+          ),
+        ]),
+      });
+      next.onFetch(
+        mockChatConversationHandler({ roomListEntry: mockChatRoomListNode(group), room }),
+      );
+
+      await authenticatedPage.setViewportSize(size);
+      await authenticatedPage.goto("/en/chat?room=room-long-names");
+      const openMembers = authenticatedPage.getByRole("button", { name: "Members" });
+      await waitUntilLive(openMembers);
+      await openMembers.click();
+
+      const panel = authenticatedPage.getByRole("dialog", { name: "Members" });
+      const transfer = panel.getByRole("button", { name: "Transfer Ownership" });
+      const remove = panel.getByRole("button", { name: "Remove" });
+      await expect(transfer).toHaveCount(names.length);
+      await expect(remove).toHaveCount(names.length * 2);
+
+      for (const name of names) {
+        const shown = panel.getByText(name, { exact: true });
+        await expect(shown).toHaveCount(2);
+        const lines = await shown.evaluateAll((elements) =>
+          elements.map((el) =>
+            Math.round(
+              el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+            ),
+          ),
+        );
+        expect(Math.max(...lines)).toBeLessThanOrEqual(2);
+      }
+
+      const list = panel.locator('[data-slot="scroll-area-viewport"]');
+      expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(1);
+      expect(
+        await panel.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return Array.from(el.querySelectorAll("button"))
+            .filter((button) => {
+              const { left, right } = button.getBoundingClientRect();
+              return left < box.left || right > box.right;
+            })
+            .map((button) => button.textContent);
+        }),
+      ).toEqual([]);
+
+      for (const button of [...(await transfer.all()), ...(await remove.all())]) {
+        await button.click({ trial: true });
+      }
+    });
+  }
 
   test("being removed from the open room takes it off the list and closes it", async ({
     authenticatedPage,
