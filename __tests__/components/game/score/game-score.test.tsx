@@ -61,6 +61,13 @@ describe("GameScore", () => {
     render(gameScore(pointsScore(45), pointsScore(38), true), { wrapper: WithMessages });
 
     expect(screen.getByText("Winner").closest("p")).toHaveTextContent("Team A");
+    expect(screen.getByText("45").closest("p")).toHaveClass("text-primary");
+  });
+
+  it("favours no side without a result", () => {
+    render(gameScore(pointsScore(45), pointsScore(38)), { wrapper: WithMessages });
+
+    expect(screen.getByText("45").closest("p")).not.toHaveClass("text-primary");
   });
 
   it("rolls the total and the set that changed, and no other number", () => {

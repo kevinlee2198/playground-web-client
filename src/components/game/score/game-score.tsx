@@ -29,17 +29,19 @@ interface SideTotalProps {
 }
 
 function SideTotal({ name, total, otherTotal, size, showWinner }: SideTotalProps) {
+  const isWinner = showWinner && total > otherTotal;
+
   return (
     <div className="flex-1 text-center min-w-0">
       <ParticipantName
         name={name}
         size={size}
-        isWinner={showWinner && total > otherTotal}
+        isWinner={isWinner}
         isLoser={showWinner && total < otherTotal}
       />
       <AnimatedScore
         value={total}
-        winning={total > otherTotal}
+        winning={isWinner}
         scoreClass={size === "lg" ? "text-5xl sm:text-6xl" : "text-3xl"}
       />
     </div>
