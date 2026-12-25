@@ -1,11 +1,11 @@
 "use client";
 
-import { getAccessToken } from "@/components/auth/actions";
 import {
   chatMessageNodeSelection,
   chatRoomInlineFragments,
   chatUserFragment,
 } from "@/lib/graphql-fragments";
+import { readLiveToken } from "@/lib/graphql/live-token";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
@@ -88,7 +88,7 @@ export function useChatSubscription({
 
     let isFirstConnection = true;
 
-    const client = getGraphQLWsClient(getAccessToken);
+    const client = getGraphQLWsClient(readLiveToken);
 
     const unsubscribeConnected = client.on("connected", () => {
       if (!isFirstConnection) {

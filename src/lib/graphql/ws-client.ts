@@ -1,8 +1,8 @@
 "use client";
 
-import type { TokenInfo } from "@/components/auth/actions";
 import { createClient, CloseCode, type Client } from "graphql-ws";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
+import type { LiveToken } from "./live-token";
 
 let client: Client | null = null;
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -33,7 +33,7 @@ function clearExpiryTimer(): void {
 }
 
 export function getGraphQLWsClient(
-  fetchToken: () => Promise<TokenInfo | null>,
+  fetchToken: () => Promise<LiveToken | null>,
 ): Client {
   if (client) return client;
   disposed = false;

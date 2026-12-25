@@ -2,6 +2,7 @@
 import "next/dist/server/node-environment-baseline";
 import { APIError } from "better-auth/api";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { LiveToken } from "@/lib/graphql/live-token";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
 import {
   createSignedInJar,
@@ -15,7 +16,7 @@ import {
   type AuthModule,
   type CookieJar,
 } from "../../helpers/keycloak-auth";
-import { runServerAction } from "../../helpers/next-request";
+import { runRouteHandler } from "../../helpers/next-request";
 
 let keycloak: KeycloakStub;
 let authModule: AuthModule;
@@ -56,19 +57,18 @@ const SESSION_STAYS: [string, () => void][] = [
 ];
 
 async function token(jar: CookieJar) {
-  const { getAccessToken } = await import("@/components/auth/actions");
-  const { result, rendersPage, responseHeaders } = await runServerAction(jar, () =>
-    getAccessToken().then(
-      (value) => ({ value, error: null }),
-      (error: unknown) => ({ value: null, error }),
-    ),
-  );
-  return { ...result, rendersPage, setCookies: responseHeaders.getSetCookie() };
+  const { POST } = await import("@/app/api/live-token/route");
+  const response = await runRouteHandler(jar, POST);
+  const body = await response.text();
+  return {
+    status: response.status,
+    value: body ? (JSON.parse(body) as LiveToken | null) : undefined,
+    setCookies: response.headers.getSetCookie(),
+  };
 }
 
-const NOTHING_WRITTEN = { rendersPage: false, setCookies: [] };
-const NO_TOKEN = { value: null, error: null, ...NOTHING_WRITTEN };
-const TOKEN_FAILED = { error: expect.any(Error), ...NOTHING_WRITTEN };
+const NO_TOKEN = { status: 200, value: null, setCookies: [] };
+const TOKEN_FAILED = { status: 503, value: undefined, setCookies: [] };
 
 beforeAll(async () => {
   keycloak = await startKeycloakStub();
@@ -87,7 +87,7 @@ afterAll(async () => {
   await keycloak.close();
 });
 
-describe("getAccessToken", () => {
+describe("POST /api/live-token", () => {
   it("gives the WebSocket client the Keycloak access token and its expiry", async () => {
     const { value } = await token(await signedInJar());
 
@@ -101,11 +101,14 @@ describe("getAccessToken", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       const jar = await signedInJar();
       travel(6 * MINUTE);
-      await runServerAction(jar, () => authModule.storeSession(jar.headers(), null));
+      await runRouteHandler(jar, async () => {
+        await authModule.storeSession(jar.headers(), null);
+        return new Response();
+      });
       travel(minutes * MINUTE);
       keycloak.refuseRefresh = true;
 
-      expect(await token(jar)).toMatchObject(NO_TOKEN);
+      expect(await token(jar)).toEqual(NO_TOKEN);
     },
   );
 
@@ -115,7 +118,7 @@ describe("getAccessToken", () => {
     travel(5 * MINUTE);
     arrange(jar);
 
-    expect(await token(jar)).toMatchObject(NO_TOKEN);
+    expect(await token(jar)).toEqual(NO_TOKEN);
   });
 
   it.each(SESSION_STAYS)("fails and keeps the session when %s", async (_why, arrange) => {
@@ -124,7 +127,7 @@ describe("getAccessToken", () => {
     travel(5 * MINUTE);
     arrange();
 
-    expect(await token(jar)).toMatchObject(TOKEN_FAILED);
+    expect(await token(jar)).toEqual(TOKEN_FAILED);
     expect((await token(jar)).value?.token).toBe(`stub-access-${keycloak.issued}`);
   });
 
@@ -136,7 +139,7 @@ describe("getAccessToken", () => {
       keycloak.failRefresh = failRefresh;
       travel(5 * MINUTE);
 
-      expect(await token(jar)).toMatchObject(TOKEN_FAILED);
+      expect(await token(jar)).toEqual(TOKEN_FAILED);
 
       keycloak.failRefresh = null;
       expect((await token(jar)).value?.token).toBe(`stub-access-${keycloak.issued}`);
@@ -149,7 +152,7 @@ describe("getAccessToken", () => {
     keycloak.tokenDelay = 60 * 1000;
     travel(5 * MINUTE);
 
-    expect(await runPastKeycloakTimeout(keycloak, token(jar))).toMatchObject(TOKEN_FAILED);
+    expect(await runPastKeycloakTimeout(keycloak, token(jar))).toEqual(TOKEN_FAILED);
   });
 
   it("saves refreshed Keycloak tokens in the browser's cookies", async () => {
@@ -166,7 +169,7 @@ describe("getAccessToken", () => {
   });
 });
 
-describe("getAccessToken when Keycloak was down while the server started", () => {
+describe("POST /api/live-token when Keycloak was down while the server started", () => {
   let jar: CookieJar;
 
   beforeAll(async () => {
@@ -179,7 +182,7 @@ describe("getAccessToken when Keycloak was down while the server started", () =>
     vi.useFakeTimers({ toFake: ["Date"] });
     travel(5 * MINUTE);
 
-    expect(await token(jar)).toMatchObject(TOKEN_FAILED);
+    expect(await token(jar)).toEqual(TOKEN_FAILED);
 
     keycloak.available = true;
     expect((await token(jar)).value?.token).toBe(`stub-access-${keycloak.issued}`);

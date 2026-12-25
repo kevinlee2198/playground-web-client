@@ -1,7 +1,7 @@
 "use client";
 
-import { getAccessToken } from "@/components/auth/actions";
 import { notificationInlineFragments } from "@/lib/graphql-fragments";
+import { readLiveToken } from "@/lib/graphql/live-token";
 import {
   disposeGraphQLWsClient,
   getGraphQLWsClient,
@@ -54,7 +54,7 @@ export function useNotificationSubscription({
 
     let isFirstConnection = true;
 
-    const client = getGraphQLWsClient(getAccessToken);
+    const client = getGraphQLWsClient(readLiveToken);
 
     const unsubscribeConnected = client.on("connected", () => {
       if (isFirstConnection) {

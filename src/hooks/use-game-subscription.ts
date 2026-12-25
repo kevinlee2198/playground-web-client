@@ -1,7 +1,6 @@
 "use client";
 
 import type { GameCatchUp } from "@/app/api/games/[id]/live/route";
-import { getAccessToken } from "@/components/auth/actions";
 import {
   type CatchUps,
   type CatchUpState,
@@ -10,6 +9,7 @@ import {
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { rosterUserIds } from "@/components/game/score/participant-utils";
 import type { GameLiveFragment } from "@/graphql/game.generated";
+import { readLiveToken } from "@/lib/graphql/live-token";
 import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import type { StatsRows } from "@/lib/stats/categories";
@@ -121,7 +121,7 @@ export function useGameSubscription(
 
     document.addEventListener("visibilitychange", flush);
     const unsubscribe = subscribeLive(
-      getGraphQLWsClient(getAccessToken),
+      getGraphQLWsClient(readLiveToken),
       GameEventsDocument,
       { gameId },
       { next: ({ data }) => receive(data?.gameEvents), onState: setSubscriptionState },

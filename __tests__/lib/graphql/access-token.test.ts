@@ -977,7 +977,7 @@ describe("signing out while an action is still running", () => {
       });
       expect(jar.headers().get("cookie") === secondCookies).toBe(true);
 
-      const { getAccessToken } = await import("@/components/auth/actions");
+      const { POST } = await import("@/app/api/live-token/route");
       const { GET } = await import("@/app/api/read/current-user/route");
       const currentUserRequest = new NextRequest(
         `${APP_URL}/api/read/current-user?variables=%7B%7D`,
@@ -986,8 +986,8 @@ describe("signing out while an action is still running", () => {
       await runRouteHandler(jar, () => GET(currentUserRequest));
       await runPageRender(await openPage(jar), send);
       expect(received).toEqual(Array(3).fill(`Bearer ${secondToken}`));
-      const { result } = await runServerAction(jar, getAccessToken);
-      expect(result?.token).toBe(secondToken);
+      const response = await runRouteHandler(jar, POST);
+      expect((await response.json()).token).toBe(secondToken);
       expect((await authModule.readStoredSession(jar.headers()))?.user.name).toBe("Second Person");
     });
   });

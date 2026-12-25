@@ -43,8 +43,8 @@ const {
   };
 });
 
-vi.mock("@/components/auth/actions", () => ({
-  getAccessToken: vi
+vi.mock("@/lib/graphql/live-token", () => ({
+  readLiveToken: vi
     .fn()
     .mockResolvedValue({ token: "mock-token", expiresAt: null }),
 }));

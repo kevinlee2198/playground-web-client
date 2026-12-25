@@ -13,7 +13,7 @@ const { subscribeLive, unsubscribe, fetchMock, client } = vi.hoisted(() => ({
   client: {},
 }));
 
-vi.mock("@/components/auth/actions", () => ({ getAccessToken: vi.fn() }));
+vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken: vi.fn() }));
 vi.mock("@/lib/graphql/ws-client", () => ({ getGraphQLWsClient: () => client }));
 vi.mock("@/lib/graphql/subscribe-live", () => ({ subscribeLive }));
 
