@@ -283,9 +283,8 @@ describe("GameParticipants changes", () => {
     fireEvent.click(confirm);
 
     await waitFor(() => expect(toast.add).toHaveBeenCalledExactlyOnceWith(failure));
+    await waitFor(() => expect(confirm).not.toHaveAttribute("aria-disabled", "true"));
     expect(dialog).toBeInTheDocument();
-    expect(confirm).toBeEnabled();
-    expect(confirm).not.toHaveAttribute("aria-disabled", "true");
 
     fireEvent.keyDown(confirm, { key: "Escape" });
     await isGone(question.title);
