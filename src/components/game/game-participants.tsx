@@ -18,7 +18,6 @@ import {
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { useChange } from "@/hooks/use-change";
-import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
@@ -49,14 +48,6 @@ export function GameParticipants({
   const hasParticipants = game.participants.edges.length > 0;
   const maxParticipants = getSportMaxParticipants(game.sportType, sportFormat);
   const atParticipantLimit = game.participants.edges.length >= maxParticipants;
-
-  const isUserOnAnyTeam =
-    isTeamBased &&
-    game.participants.edges.some(
-      (edge) =>
-        edge.node.__typename === "TeamInstance" &&
-        edge.node.roster.some((u) => isUserRef(u) && u.id === currentUserId),
-    );
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;
 
@@ -107,8 +98,7 @@ export function GameParticipants({
                   team={participant}
                   gameStatus={game.gameStatus}
                   currentUserId={currentUserId}
-                  isUserOnAnyTeam={isUserOnAnyTeam}
-                  canJoin={knownSport && participant.canJoin}
+                  knownSport={knownSport}
                   canLeave={game.canLeave}
                   canManageParticipants={game.canAddParticipants}
                   participantIndex={index}

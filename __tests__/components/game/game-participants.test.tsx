@@ -138,6 +138,26 @@ describe("GameParticipants Leave team", () => {
   });
 });
 
+describe("GameParticipants Join team", () => {
+  it("each team shows its own answer", async () => {
+    vi.mocked(joinTeam).mockResolvedValue({ kind: "worked", data: {} } as never);
+    renderParticipants({ canLeave: true }, [myTeam, { ...bobsTeam, id: "8" }]);
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Leave Team",
+      "Join Team",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join Team" }));
+    await waitFor(() =>
+      expect(joinTeam).toHaveBeenCalledExactlyOnceWith("alice", {
+        teamInstanceId: "8",
+        userId: "1",
+      }),
+    );
+  });
+});
+
 describe("GameParticipants of a singles game", () => {
   it.each([
     ["canJoin", "Join Game", bob],

@@ -109,12 +109,12 @@ beforeEach(() => {
 });
 
 describe("IndividualParticipantList", () => {
-  it("shows Join only when canJoin", () => {
-    const { rerender } = renderList({ canJoin: true });
+  it("shows Join by the server's answer alone", () => {
+    const { rerender } = renderList({ participants: [mine], canJoin: true });
     expect(screen.getByText("Join Game")).toBeTruthy();
     rerender(
       <IndividualParticipantList
-        participants={[otherParticipant]}
+        participants={[mine]}
         gameId="1"
         currentUserId="1"
         atParticipantLimit={false}
@@ -161,10 +161,11 @@ describe("IndividualParticipantList", () => {
     expect(screen.queryByText("Join Game")).toBeNull();
   });
 
-  it("shows Leave for the current participant when canLeave is true, regardless of the other flags", () => {
+  it("shows only Leave to someone already in", () => {
     renderList({ participants: [mine], canLeave: true });
-    expect(screen.getByText("Leave Game")).toBeTruthy();
-    expect(screen.queryByText("Join Game")).toBeNull();
+    expect(screen.getAllByRole("button")).toEqual([
+      screen.getByRole("button", { name: "Leave Game" }),
+    ]);
   });
 
   it('hides "Leave game" when canLeave is false', () => {
@@ -257,15 +258,20 @@ describe("IndividualParticipantList", () => {
   const joining = { gameId: "1", userId: "1" };
 
   it.each([
-    ["Join Game", addIndividualParticipant, joining, [otherParticipant]],
-    ["Leave Game", removeIndividualParticipant, { id: "12" }, [otherParticipant, mine]],
-    ["Remove member Bob", removeIndividualParticipant, { id: "11" }, [otherParticipant]],
+    ["Join Game", addIndividualParticipant, joining, { canJoin: true }],
+    [
+      "Leave Game",
+      removeIndividualParticipant,
+      { id: "12" },
+      { participants: [otherParticipant, mine], canLeave: true },
+    ],
+    ["Remove member Bob", removeIndividualParticipant, { id: "11" }, { canJoin: true }],
   ])(
     "%s sends its own change and disables every button until it is answered, without a message",
-    async (name, action, input, participants) => {
+    async (name, action, input, props) => {
       const answer = Promise.withResolvers<never>();
       vi.mocked(action).mockReturnValue(answer.promise);
-      renderList({ participants, canJoin: true, canLeave: true, canManageParticipants: true });
+      renderList({ ...props, canManageParticipants: true });
       const buttons = screen.getAllByRole("button");
       expect(buttons.length).toBeGreaterThan(1);
 

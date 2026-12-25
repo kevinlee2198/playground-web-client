@@ -28,7 +28,7 @@ import { deriveTeamName } from "@/components/game/score/participant-utils";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { Link, useRouter } from "@/i18n/navigation";
-import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
+import type { GameLiveFragment } from "@/graphql/game.generated";
 import { isUserRef, type UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
@@ -44,12 +44,16 @@ const BORDER_COLORS = [
   "border-l-[oklch(0.65_0.12_85)]",
 ] as const;
 
+type LiveTeam = Extract<
+  GameLiveFragment["participants"]["edges"][number]["node"],
+  { __typename: "TeamInstance" }
+>;
+
 interface TeamCardProps {
-  team: GameParticipant_TeamInstance_Fragment;
+  team: LiveTeam;
   gameStatus: GameStatus;
   currentUserId: string;
-  isUserOnAnyTeam: boolean;
-  canJoin: boolean;
+  knownSport: boolean;
   canLeave: boolean;
   canManageParticipants: boolean;
   participantIndex: number;
@@ -59,8 +63,7 @@ export function TeamCard({
   team,
   gameStatus,
   currentUserId,
-  isUserOnAnyTeam,
-  canJoin,
+  knownSport,
   canLeave,
   canManageParticipants,
   participantIndex,
@@ -79,7 +82,7 @@ export function TeamCard({
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
-  const showJoinButton = !isUserOnTeam && !isUserOnAnyTeam && canJoin;
+  const showJoinButton = knownSport && team.canJoin;
   const showLeaveButton = isUserOnTeam && canLeave;
 
   const borderColor = BORDER_COLORS[participantIndex % BORDER_COLORS.length];
@@ -204,7 +207,7 @@ export function TeamCard({
                     key={member.id}
                     user={member}
                     isCurrentUser={member.id === currentUserId}
-                    isEditor={canManageParticipants}
+                    canRemove={canManageParticipants}
                     isPending={isPending}
                     onRemove={() => setUserToRemove(member)}
                   />
@@ -357,7 +360,7 @@ function NameOnlyRow({ name }: { name: string }) {
 interface RosterRowProps {
   user: UserRef;
   isCurrentUser: boolean;
-  isEditor: boolean;
+  canRemove: boolean;
   isPending: boolean;
   onRemove: () => void;
 }
@@ -365,7 +368,7 @@ interface RosterRowProps {
 function RosterRow({
   user,
   isCurrentUser,
-  isEditor,
+  canRemove,
   isPending,
   onRemove,
 }: RosterRowProps) {
@@ -403,7 +406,7 @@ function RosterRow({
           aria-hidden="true"
         />
 
-        {isEditor && (
+        {canRemove && (
           <Button
             variant="ghost"
             size="icon"
