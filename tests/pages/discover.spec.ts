@@ -2,8 +2,12 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
-import { MoreGamesDocument } from "@/app/[locale]/game/more-games.generated";
-import { DiscoverGamesDocument } from "@/app/[locale]/games/games-page.generated";
+import { MoreDiscoverGamesDocument } from "@/app/api/read/discover-games/discover-games.generated";
+import { MoreMyGamesDocument } from "@/app/api/read/my-games/my-games.generated";
+import {
+  DiscoverGamesDocument,
+  FilteredGamesDocument,
+} from "@/app/[locale]/games/games-page.generated";
 import { answerDiscover, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
 
 test.describe("Discover Feed", () => {
@@ -115,7 +119,7 @@ test.describe("Discover Feed", () => {
         }),
       );
       next.onFetch(
-        answer(MoreGamesDocument, async ({ input }) => {
+        answer(MoreDiscoverGamesDocument, async ({ input }) => {
           const list = listFor(input.gameStatuses);
           if (list === "all") await release.promise;
           return { data: { games: mockGameList([mockGameCard({ id: `${list}-2` })]) } };
@@ -124,9 +128,8 @@ test.describe("Discover Feed", () => {
       const lateAnswer = authenticatedPage.waitForResponse((response) => {
         const { pathname, searchParams } = new URL(response.url());
         return (
-          response.request().method() === "POST" &&
-          pathname === "/en/games" &&
-          !searchParams.has("gameStatus")
+          pathname === "/api/read/discover-games" &&
+          !searchParams.get("variables")?.includes("gameStatuses")
         );
       });
       const cards = authenticatedPage.locator("main a[href*='/game/']");
@@ -171,7 +174,7 @@ test.describe("Discover Feed", () => {
         }),
       );
       next.onFetch(
-        answer(MoreGamesDocument, () => ({
+        answer(MoreDiscoverGamesDocument, () => ({
           data: { games: mockGameList([mockGameCard({ id: "all-2" })]) },
         })),
       );
@@ -215,6 +218,34 @@ test.describe("Discover Feed", () => {
       await expect(
         authenticatedPage.getByRole("tab", { name: /my games/i }).first(),
       ).toBeVisible();
+    });
+
+    test("loads more of my games, and only mine", async ({ authenticatedPage, next }) => {
+      next.onFetch(
+        answer(FilteredGamesDocument, () => ({
+          data: {
+            games: {
+              ...mockGameList([mockGameCard({ id: "mine-1" })]),
+              pageInfo: { hasNextPage: true, endCursor: "after-mine-1" },
+            },
+          },
+        })),
+      );
+      next.onFetch(
+        answer(MoreMyGamesDocument, ({ input, after }, headers) => ({
+          data: {
+            games: mockGameList(
+              input.myGames && after === "after-mine-1" && headers.has("authorization")
+                ? [mockGameCard({ id: "mine-2" })]
+                : [],
+            ),
+          },
+        })),
+      );
+
+      await authenticatedPage.goto("/en/games?tab=my&myGames=true");
+
+      await expect(authenticatedPage.locator("main a[href$='/game/mine-2']")).toBeVisible();
     });
   });
 });

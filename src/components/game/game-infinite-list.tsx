@@ -1,10 +1,11 @@
 "use client";
 
+import { readMyGames } from "@/app/api/read/my-games/read-my-games";
 import { LoadError } from "@/components/playground/load-error";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
-import { useGamePages } from "@/hooks/use-game-pages";
+import { useNextPages } from "@/hooks/use-next-pages";
 import type { GameSortParams } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { GameCardGrid, gameCardId } from "./game-card-grid";
@@ -23,8 +24,10 @@ export function GameInfiniteList({
   sort,
 }: GameInfiniteListProps) {
   const t = useTranslations();
-  const { edges, hasNextPage, isPending, hasError, loadNextPage, endOfListRef } =
-    useGamePages({ initialEdges, initialPageInfo, filters, sort });
+  const { edges, hasNextPage, isPending, failure, loadNextPage, endOfListRef } =
+    useNextPages({ edges: initialEdges, pageInfo: initialPageInfo }, (after) =>
+      readMyGames({ input: filters, sort: [sort], after }),
+    );
 
   return (
     <>
@@ -35,15 +38,16 @@ export function GameInfiniteList({
         className="mt-8 flex min-h-10 flex-col items-center justify-center"
       >
         <LoadingStatus
-          loading={isPending && !hasError}
+          loading={isPending && failure === null}
           label={t("common.pending.loading")}
           size="lg"
         />
-        {hasError && (
+        {failure !== null && (
           <LoadError
             headingId={gameCardId(edges[edges.length - 1].node.id)}
             onRetry={loadNextPage}
             isLoading={isPending}
+            failure={failure}
           />
         )}
         {!hasNextPage && edges.length > 0 && (

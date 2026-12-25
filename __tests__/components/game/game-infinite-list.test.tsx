@@ -4,14 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { ReadResult } from "@/lib/graphql/read-for";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-const { gameCard, mockLoadMoreGames } = vi.hoisted(() => ({
+type Answer = ReadResult<GameListFragment>;
+
+const { gameCard, readMyGames } = vi.hoisted(() => ({
   gameCard: vi.fn(() => null),
-  mockLoadMoreGames: vi.fn(),
+  readMyGames: vi.fn<() => Promise<Answer>>(),
 }));
 
-vi.mock("@/app/[locale]/game/actions", () => ({ loadMoreGames: mockLoadMoreGames }));
+vi.mock("@/app/api/read/my-games/read-my-games", () => ({ readMyGames }));
 vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 
 import { GameInfiniteList } from "@/components/game/game-infinite-list";
@@ -43,8 +47,8 @@ afterEach(() => {
 
 describe("GameInfiniteList", () => {
   it("says it is loading more games in a status that was there, empty, before the next page started loading, and empties it after", async () => {
-    const nextPage = Promise.withResolvers<unknown>();
-    mockLoadMoreGames.mockReturnValue(nextPage.promise);
+    const nextPage = Promise.withResolvers<Answer>();
+    readMyGames.mockReturnValue(nextPage.promise);
     const { intersect } = stubIntersectionObserver();
     renderList();
     const status = screen.getByRole("status");
@@ -56,10 +60,39 @@ describe("GameInfiniteList", () => {
     expect(screen.getByRole("status")).toBe(status);
 
     await act(async () =>
-      nextPage.resolve({ edges: [], pageInfo: { ...pageInfo, endCursor: "c-2" } }),
+      nextPage.resolve({
+        kind: "loaded",
+        data: { edges: [], pageInfo: { ...pageInfo, endCursor: "c-2" } },
+      }),
     );
 
     await waitFor(() => expect(status).toBeEmptyDOMElement());
+  });
+
+  it("starts loading the next page 100px before the end of the list, and not earlier", async () => {
+    readMyGames.mockReturnValue(new Promise(() => {}));
+    const { intersect } = stubIntersectionObserver();
+    renderList();
+
+    expect(IntersectionObserver).toHaveBeenCalledExactlyOnceWith(expect.any(Function), {
+      rootMargin: "100px",
+    });
+    expect(readMyGames).not.toHaveBeenCalled();
+
+    await intersect();
+
+    expect(readMyGames).toHaveBeenCalledOnce();
+  });
+
+  it("stops watching the end of the list while a page is loading", async () => {
+    readMyGames.mockReturnValue(new Promise(() => {}));
+    const { intersect, intersectIfObserved } = stubIntersectionObserver();
+    renderList();
+    await intersect();
+
+    intersectIfObserved();
+
+    expect(readMyGames).toHaveBeenCalledOnce();
   });
 
   it("does not name who you follow on its cards", () => {

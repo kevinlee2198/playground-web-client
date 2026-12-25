@@ -1,4 +1,4 @@
-query MoreGames(
+query MoreDiscoverGames(
   $input: GameFilterInput!
   $sort: [GameSortInput!]!
   $after: String!

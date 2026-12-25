@@ -33,7 +33,9 @@ export function stubIntersectionObserver(): IntersectionTriggers {
     vi.fn(function (callback: IntersectionCallback) {
       onIntersect = callback;
       return {
-        observe() {},
+        observe() {
+          callback([{ isIntersecting: false }]);
+        },
         disconnect() {
           if (onIntersect === callback) onIntersect = null;
         },

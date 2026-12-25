@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "../fixtures/test-fixtures";
-import { MoreGamesDocument } from "@/app/[locale]/game/more-games.generated";
+import { MoreDiscoverGamesDocument } from "@/app/api/read/discover-games/discover-games.generated";
 import { HomeGamesDocument } from "@/app/[locale]/home.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
@@ -127,7 +127,7 @@ test.describe("Unauthenticated Home Page", () => {
       })),
     );
     next.onFetch(
-      answer(MoreGamesDocument, ({ after }, headers) => ({
+      answer(MoreDiscoverGamesDocument, ({ after }, headers) => ({
         data: {
           games: mockGameList(
             after === "cursor-1" && !headers.has("authorization")
@@ -160,7 +160,7 @@ test.describe("Unauthenticated Home Page", () => {
       })),
     );
     next.onFetch(
-      answer(MoreGamesDocument, () => {
+      answer(MoreDiscoverGamesDocument, () => {
         requests += 1;
         return requests === 1
           ? new Response(null, { status: 500 })

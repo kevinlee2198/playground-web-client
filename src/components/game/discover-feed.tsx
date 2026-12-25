@@ -1,5 +1,6 @@
 "use client";
 
+import { readDiscoverGames } from "@/app/api/read/discover-games/read-discover-games";
 import { DistancePresets } from "@/components/game/distance-presets";
 import { GameCardGrid, gameCardId } from "@/components/game/game-card-grid";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
@@ -14,7 +15,7 @@ import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
-import { useGamePages } from "@/hooks/use-game-pages";
+import { useNextPages } from "@/hooks/use-next-pages";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { StatusChoice } from "@/lib/constants";
@@ -101,13 +102,10 @@ export function DiscoverFeed({
     }
   }, [showLocationSearch]);
 
-  const { edges, hasNextPage, isPending, hasError, loadNextPage, endOfListRef } =
-    useGamePages({
-      initialEdges,
-      initialPageInfo,
-      filters: initialFilters,
-      sort: initialSort,
-    });
+  const { edges, hasNextPage, isPending, failure, loadNextPage, endOfListRef } =
+    useNextPages({ edges: initialEdges, pageInfo: initialPageInfo }, (after) =>
+      readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
+    );
 
   function updateLocationInUrl(lat: number, lng: number, loc: string) {
     router.push(addressWith({ lat: lat.toFixed(4), lng: lng.toFixed(4), loc }));
@@ -282,15 +280,16 @@ export function DiscoverFeed({
             className="mt-8 flex min-h-10 flex-col items-center justify-center"
           >
             <LoadingStatus
-              loading={isPending && !hasError}
+              loading={isPending && failure === null}
               label={t("common.pending.loading")}
               size="lg"
             />
-            {hasError && (
+            {failure !== null && (
               <LoadError
                 headingId={gameCardId(edges[edges.length - 1].node.id)}
                 onRetry={loadNextPage}
                 isLoading={isPending}
+                failure={failure}
               />
             )}
             {!hasNextPage && edges.length > 0 && (

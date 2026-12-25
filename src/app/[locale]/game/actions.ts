@@ -1,8 +1,7 @@
 "use server";
 
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
-import type { GameListFragment } from "@/graphql/game-list.generated";
-import type { CreateGameInput, GameFilterInput } from "@/graphql/inputs.generated";
+import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import { change, type Owner } from "@/lib/graphql/change";
 import { authRequest } from "@/lib/graphql/request";
@@ -11,7 +10,6 @@ import {
   mutationResult,
   unexpectedFailure,
 } from "@/lib/graphql/result";
-import type { GameSortParams } from "@/lib/types/game";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { refresh, revalidatePath } from "next/cache";
 import {
@@ -30,7 +28,6 @@ import {
   UpdateGameDocument,
 } from "./game-lifecycle.generated";
 import { MoreGameMediaDocument } from "./game-media.generated";
-import { MoreGamesDocument } from "./more-games.generated";
 import { type GameUpdate, updateGameSchema } from "./update-schemas";
 
 interface GameActionResult {
@@ -165,24 +162,6 @@ export async function unfinalizeGameResults(
   } catch (error) {
     console.error("Failed to unfinalize game results:", error);
     return unexpectedFailure("Failed to reopen game results");
-  }
-}
-
-export async function loadMoreGames(
-  filters: GameFilterInput,
-  sort: GameSortParams,
-  after: string,
-): Promise<GameListFragment | null> {
-  try {
-    const { data } = await authRequest(MoreGamesDocument, {
-      input: filters,
-      sort: [sort],
-      after,
-    });
-    return data?.games ?? null;
-  } catch (error) {
-    console.error("Failed to load more games:", error);
-    return null;
   }
 }
 

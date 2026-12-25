@@ -7,7 +7,9 @@ const { push, replace, address } = vi.hoisted(() => ({
   address: { search: new URLSearchParams() },
 }));
 
-vi.mock("@/app/[locale]/game/actions", () => ({ loadMoreGames: vi.fn() }));
+vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({
+  readDiscoverGames: vi.fn(),
+}));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: () => null,
 }));
