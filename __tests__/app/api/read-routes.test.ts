@@ -23,6 +23,7 @@ afterAll(async () => {
 
 it.each([
   ["current-user", () => import("@/app/api/read/current-user/route")],
+  ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
 ])(

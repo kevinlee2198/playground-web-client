@@ -1,16 +1,20 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { ReadResult } from "@/lib/graphql/read-for";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
-const { gameCard, mockLoadFeedGames } = vi.hoisted(() => ({
+type Answer = ReadResult<GameListFragment>;
+
+const { gameCard, readFeedGames } = vi.hoisted(() => ({
   gameCard: vi.fn(() => null),
-  mockLoadFeedGames: vi.fn(),
+  readFeedGames: vi.fn<() => Promise<Answer>>(),
 }));
 
-vi.mock("@/app/[locale]/feed/actions", () => ({ loadFeedGames: mockLoadFeedGames }));
+vi.mock("@/app/api/read/feed-games/read-feed-games", () => ({ readFeedGames }));
 vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 
 import { ActivityFeed } from "@/components/feed/activity-feed";
@@ -34,37 +38,10 @@ afterEach(() => {
 });
 
 describe("ActivityFeed", () => {
-  it("says it is loading more games in a status that was there, empty, before the next page started loading, and empties it after", async () => {
-    const nextPage = Promise.withResolvers<unknown>();
-    mockLoadFeedGames.mockReturnValue(nextPage.promise);
+  it("asks for the same page again after a failure and adds it", async () => {
+    const retried = Promise.withResolvers<Answer>();
+    readFeedGames.mockResolvedValueOnce({ kind: "failed" }).mockReturnValueOnce(retried.promise);
     const { intersect } = stubIntersectionObserver();
-    renderFeed();
-    const status = screen.getByRole("status");
-    expect(status).toBeEmptyDOMElement();
-
-    await intersect();
-
-    await waitFor(() => expect(status).toHaveTextContent("Loading…"));
-    expect(screen.getByRole("status")).toBe(status);
-
-    await act(async () =>
-      nextPage.resolve({ edges: [], pageInfo: { ...pageInfo, endCursor: "c-2" } }),
-    );
-
-    await waitFor(() => expect(status).toBeEmptyDOMElement());
-  });
-
-  it.each([
-    ["answers with a failure", () => mockLoadFeedGames.mockResolvedValueOnce(null)],
-    ["is lost", () => mockLoadFeedGames.mockRejectedValueOnce(new Error("offline"))],
-  ])("offers a retry below what is loaded when the next page %s, and loads that page again", async (_case, fail) => {
-    fail();
-    const later = basketballGameCard({ id: "later" });
-    mockLoadFeedGames.mockResolvedValueOnce({
-      edges: [{ distance: null, node: later }],
-      pageInfo: { hasNextPage: false, endCursor: null },
-    });
-    const { intersect, intersectIfObserved } = stubIntersectionObserver();
     const { container } = renderFeed();
     const shownCards = () => [...container.querySelectorAll("[id^=game-card-]")].map(({ id }) => id);
 
@@ -73,23 +50,32 @@ describe("ActivityFeed", () => {
     const retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(shownCards()).toEqual([`game-card-${edge.node.id}`]);
-    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
-    intersectIfObserved();
-    expect(mockLoadFeedGames).toHaveBeenCalledTimes(1);
 
     retry.focus();
     fireEvent.click(retry);
 
-    await waitFor(() =>
-      expect(shownCards()).toEqual([`game-card-${edge.node.id}`, "game-card-later"]),
+    await waitFor(() => expect(retry).toHaveAttribute("aria-busy", "true"));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.queryByText("You're all caught up!")).not.toBeInTheDocument();
+
+    await act(async () =>
+      retried.resolve({
+        kind: "loaded",
+        data: {
+          edges: [{ distance: null, node: basketballGameCard({ id: "later" }) }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+      }),
     );
-    expect(mockLoadFeedGames.mock.calls).toEqual([
-      [10, "c-1"],
-      [10, "c-1"],
+
+    expect(shownCards()).toEqual([`game-card-${edge.node.id}`, "game-card-later"]);
+    expect(readFeedGames.mock.calls).toEqual([
+      [{ first: 10, after: "c-1" }],
+      [{ first: 10, after: "c-1" }],
     ]);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(container.querySelector(`#game-card-${edge.node.id}`)).toHaveFocus();
+    expect(screen.getByText("You're all caught up!")).toBeInTheDocument();
   });
 
   it("shows who you follow on its cards", () => {

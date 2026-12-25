@@ -1,6 +1,8 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { FeedGamesDocument } from "@/app/api/read/feed-games/feed-games.generated";
 import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
-import { mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
+import { answer } from "../fixtures/graphql-mock";
+import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
 test.describe("Home / Feed Page", () => {
   test("[CRITICAL] unauthenticated: renders without error", async ({
@@ -59,6 +61,28 @@ test.describe("Home / Feed Page", () => {
       .first();
     await expect(gameLink).toBeVisible();
     await expect(gameLink).toHaveAttribute("href", /\/game\//);
+  });
+
+  test("authenticated: loads more of the feed", async ({ authenticatedPage, next }) => {
+    next.onFetch(
+      answer(FeedGamesDocument, ({ after }, headers) => {
+        const isNextPage = after === "after-feed-1" && headers.has("authorization");
+        return {
+          data: {
+            followingActivityFeed: isNextPage
+              ? mockGameList([mockGameCard({ id: "feed-2" })])
+              : {
+                  ...mockGameList([mockGameCard({ id: "feed-1" })]),
+                  pageInfo: { hasNextPage: true, endCursor: "after-feed-1" },
+                },
+          },
+        };
+      }),
+    );
+
+    await authenticatedPage.goto("/en");
+
+    await expect(authenticatedPage.locator("main a[href$='/game/feed-2']")).toBeVisible();
   });
 
   test("authenticated: a logged date-only feed card shows its day without relative wording", async ({

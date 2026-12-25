@@ -1,14 +1,12 @@
 "use client";
 
-import { loadFeedGames } from "@/app/[locale]/feed/actions";
+import { readFeedGames } from "@/app/api/read/feed-games/read-feed-games";
 import { GameCard } from "@/components/game/game-card";
 import { gameCardId } from "@/components/game/game-card-grid";
-import { LoadError } from "@/components/playground/load-error";
-import { LoadingStatus } from "@/components/ui/loading-status";
-import { TypographyMuted } from "@/components/ui/typography";
+import { EndOfList } from "@/components/playground/end-of-list";
 import type { GameListFragment } from "@/graphql/game-list.generated";
+import { useNextPages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 interface ActivityFeedProps {
   initialEdges: GameListFragment["edges"];
@@ -20,40 +18,10 @@ export function ActivityFeed({
   initialPageInfo,
 }: ActivityFeedProps) {
   const t = useTranslations();
-  const [edges, setEdges] = useState(initialEdges);
-  const [pageInfo, setPageInfo] = useState(initialPageInfo);
-  const [isPending, startTransition] = useTransition();
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  const [hasError, setHasError] = useState(false);
-
-  const nextCursor = pageInfo.hasNextPage ? pageInfo.endCursor : null;
-
-  const loadNextPage = useCallback(async () => {
-    if (!nextCursor) return;
-
-    const result = await loadFeedGames(10, nextCursor).catch(() => null);
-    if (!result) {
-      setHasError(true);
-      return;
-    }
-    setEdges((prev) => [...prev, ...result.edges]);
-    setPageInfo(result.pageInfo);
-    setHasError(false);
-  }, [nextCursor]);
-
-  useEffect(() => {
-    if (!nextCursor || isPending || hasError || !loadMoreRef.current) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) startTransition(loadNextPage);
-      },
-      { rootMargin: "100px" },
-    );
-    observer.observe(loadMoreRef.current);
-
-    return () => observer.disconnect();
-  }, [nextCursor, isPending, hasError, loadNextPage]);
+  const { edges, ...endOfList } = useNextPages(
+    { edges: initialEdges, pageInfo: initialPageInfo },
+    (after) => readFeedGames({ first: 10, after }),
+  );
 
   return (
     <>
@@ -69,25 +37,11 @@ export function ActivityFeed({
         ))}
       </div>
 
-      <div
-        ref={loadMoreRef}
-        className="mt-8 flex min-h-10 flex-col items-center justify-center"
-      >
-        <LoadingStatus
-          loading={isPending}
-          label={t("common.pending.loading")}
-          size="lg"
-        />
-        {hasError && (
-          <LoadError
-            headingId={gameCardId(edges[edges.length - 1].node.id)}
-            onRetry={loadNextPage}
-          />
-        )}
-        {!pageInfo.hasNextPage && edges.length > 0 && (
-          <TypographyMuted>{t("feed.endOfFeed")}</TypographyMuted>
-        )}
-      </div>
+      <EndOfList
+        {...endOfList}
+        headingId={gameCardId(edges[edges.length - 1].node.id)}
+        closingText={t("feed.endOfFeed")}
+      />
     </>
   );
 }

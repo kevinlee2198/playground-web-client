@@ -1,4 +1,4 @@
-import { loadFeedGames } from "@/app/[locale]/feed/actions";
+import { FeedGamesDocument } from "@/app/api/read/feed-games/feed-games.generated";
 import { DiscoverFeed } from "@/components/game/discover-feed";
 import { ActivityFeed } from "@/components/feed/activity-feed";
 import { IntegratedHero } from "@/components/home/integrated-hero";
@@ -17,6 +17,7 @@ import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.genera
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
 import { FeedStatusChoices, isKnownSport, StatusesByChoice } from "@/lib/constants";
+import { readFor } from "@/lib/graphql/read-for";
 import { request } from "@/lib/graphql/request";
 import {
   milesToMeters,
@@ -38,9 +39,14 @@ export default function HomePage({ searchParams }: HomePageProps) {
 
 async function renderFeed() {
   const t = await getTranslations();
-  const feedData = await loadFeedGames(10);
+  const feed = await readFor(
+    "person",
+    FeedGamesDocument,
+    { first: 10 },
+    ({ followingActivityFeed }) => followingActivityFeed,
+  );
 
-  if (!feedData) {
+  if (feed.kind !== "loaded") {
     return (
       <main className="mx-auto max-w-2xl px-4 py-8">
         <div className="rounded-lg border border-destructive bg-destructive/10 p-6 text-center">
@@ -64,7 +70,7 @@ async function renderFeed() {
         <TypographyH1 className="text-3xl">{t("feed.title")}</TypographyH1>
       </div>
 
-      {feedData.edges.length === 0 ? (
+      {feed.data.edges.length === 0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -92,8 +98,8 @@ async function renderFeed() {
         </Empty>
       ) : (
         <ActivityFeed
-          initialEdges={feedData.edges}
-          initialPageInfo={feedData.pageInfo}
+          initialEdges={feed.data.edges}
+          initialPageInfo={feed.data.pageInfo}
         />
       )}
     </main>

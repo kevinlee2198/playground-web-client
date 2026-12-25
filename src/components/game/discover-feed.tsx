@@ -8,9 +8,8 @@ import { LocationIndicator } from "@/components/game/location-indicator";
 import { SportFilterPills } from "@/components/game/sport-filter-pills";
 import { StatusFilterChips } from "@/components/game/status-filter-chips";
 import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
-import { LoadError } from "@/components/playground/load-error";
+import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
-import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
@@ -102,10 +101,10 @@ export function DiscoverFeed({
     }
   }, [showLocationSearch]);
 
-  const { edges, hasNextPage, isPending, failure, loadNextPage, endOfListRef } =
-    useNextPages({ edges: initialEdges, pageInfo: initialPageInfo }, (after) =>
-      readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
-    );
+  const { edges, ...endOfList } = useNextPages(
+    { edges: initialEdges, pageInfo: initialPageInfo },
+    (after) => readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
+  );
 
   function updateLocationInUrl(lat: number, lng: number, loc: string) {
     router.push(addressWith({ lat: lat.toFixed(4), lng: lng.toFixed(4), loc }));
@@ -275,29 +274,11 @@ export function DiscoverFeed({
             <GameCardGrid edges={edges.slice(4)} showFollowing={showFollowing} />
           )}
 
-          <div
-            ref={endOfListRef}
-            className="mt-8 flex min-h-10 flex-col items-center justify-center"
-          >
-            <LoadingStatus
-              loading={isPending && failure === null}
-              label={t("common.pending.loading")}
-              size="lg"
-            />
-            {failure !== null && (
-              <LoadError
-                headingId={gameCardId(edges[edges.length - 1].node.id)}
-                onRetry={loadNextPage}
-                isLoading={isPending}
-                failure={failure}
-              />
-            )}
-            {!hasNextPage && edges.length > 0 && (
-              <TypographyMuted>
-                {t("game.noGamesDescription")}
-              </TypographyMuted>
-            )}
-          </div>
+          <EndOfList
+            {...endOfList}
+            headingId={gameCardId(edges[edges.length - 1].node.id)}
+            closingText={t("game.noGamesDescription")}
+          />
         </>
       )}
     </div>

@@ -17,7 +17,6 @@ const CHECKS_WHAT_WAS_ENTERED: Record<string, string[]> = {
 
 const NOT_YET_CONVERTED: Record<string, string[]> = {
   "app/[locale]/chat/actions.ts": ["authQuery"],
-  "app/[locale]/feed/actions.ts": ["FeedGamesDocument"],
   "app/[locale]/game/actions.ts": ["GameMembersDocument", "MoreGameMediaDocument"],
   "app/[locale]/game/invitation-actions.ts": ["GameInvitationsDocument"],
   "app/[locale]/settings/actions.ts": ["BlockedUsersDocument", "UserPreferencesDocument"],

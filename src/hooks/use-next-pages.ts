@@ -7,7 +7,7 @@ interface Page<TEdge> {
   pageInfo: ForwardPageInfo;
 }
 
-interface NextPages<TEdge> {
+export interface NextPages<TEdge> {
   edges: TEdge[];
   hasNextPage: boolean;
   isPending: boolean;
