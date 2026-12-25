@@ -1,25 +1,3 @@
-query GameInvitations(
-  $gameId: ID!
-  $status: GameInvitationStatus
-  $first: Int!
-  $after: String
-) {
-  game(id: $gameId) {
-    invitations(status: $status, first: $first, after: $after) {
-      edges {
-        cursor
-        node {
-          ...GameInvitation
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-}
-
 mutation SendGameInvitations($input: SendGameInvitationsInput!) {
   sendGameInvitations(input: $input) {
     __typename

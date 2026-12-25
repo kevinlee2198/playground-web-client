@@ -759,6 +759,7 @@
       "PENDING": "Pending",
       "ACCEPTED": "Accepted"
     },
+    "chosen": "Chosen",
     "pendingTitle": "You've been invited!",
     "invitedBy": "Invited by {name}",
     "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",

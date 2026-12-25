@@ -3,7 +3,7 @@ import "next/dist/server/node-environment-baseline";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
-import { GameRole, GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
+import { GameInvitationStatus, GameRole, GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
@@ -28,6 +28,7 @@ it.each([
   ["current-user", () => import("@/app/api/read/current-user/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
+  ["game-invitations", () => import("@/app/api/read/game-invitations/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
@@ -51,6 +52,12 @@ const blockedUsers = {
   edges: [{ node: { id: "51", displayName: "Blocked 51" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const invitations = {
+  pending: {
+    edges: [{ node: { id: "1", invitee: { __typename: "HiddenUser" }, status: GameInvitationStatus.PENDING } }],
+  },
+  accepted: { edges: [] },
+};
 const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { __typename: "HiddenUser" } } }],
 };
@@ -63,6 +70,17 @@ it.each([
     data: { blockedUsers },
     list: blockedUsers,
     asksFor: "($after:String){blockedUsers(first:50 after:$after){",
+  },
+  {
+    path: "game-invitations",
+    load: () => import("@/app/api/read/game-invitations/route"),
+    variables: { gameId: "7" },
+    data: { game: invitations },
+    list: invitations,
+    asksFor:
+      "($gameId:ID!){game(id:$gameId){" +
+      "pending:invitations(status:PENDING first:50){edges{node{...GameInvitation}}}" +
+      "accepted:invitations(status:ACCEPTED first:50){edges{node{...GameInvitation}}}}}",
   },
   {
     path: "game-members",
