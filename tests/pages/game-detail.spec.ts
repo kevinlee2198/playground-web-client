@@ -23,6 +23,7 @@ import {
   answerVisitedMissingGamePage,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
@@ -480,6 +481,30 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByRole("radio", { name: /manager only/i }),
     ).toBeVisible();
+  });
+
+  test("authenticated: saves from an edit dialog taller than the window", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, { viewerGameRole: "OWNER" });
+    next.onFetch(
+      answer(UpdateGameDocument, () => ({
+        data: {
+          updateGame: { __typename: "UpdateGameResponse" as const, game: { id: "game-1" } },
+        },
+      })),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    const moreOptions = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(moreOptions);
+    await moreOptions.click();
+    await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
+    const save = dialog.getByRole("button", { name: "Save" });
+    await waitUntilLive(save);
+    await save.click();
+    await expect(dialog).toBeHidden();
   });
 
   test.describe("edit dialog while saving", () => {
