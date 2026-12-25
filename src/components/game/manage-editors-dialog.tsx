@@ -238,7 +238,7 @@ export function ManageEditorsDialog({
                           key={member.id}
                           className="flex flex-wrap items-center justify-between rounded-md border p-3"
                         >
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               {user.__typename === "User" ? (
                                 <span className="text-sm font-medium">

@@ -616,14 +616,29 @@ test.describe("Game Detail Page", () => {
       await expectNoSidewaysScroll(dialog.locator("[data-slot=scroll-area-viewport]"));
     });
 
-    test("authenticated: leaves the remove button of a person to invite in reach", async ({
+    test("authenticated: leaves the buttons of a person to invite and of a sent invitation in reach", async ({
       authenticatedPage,
       next,
     }) => {
       answerGamePage(next);
       next.onFetch(
         answer(GameInvitationsDocument, () => ({
-          data: { game: { invitations: emptyConnection() } },
+          data: {
+            game: {
+              invitations: buildConnection([
+                {
+                  id: "invitation-1",
+                  status: "PENDING" as const,
+                  invitee: {
+                    __typename: "User" as const,
+                    id: "user-2",
+                    displayName: oneLongWord,
+                    username: oneLongWord,
+                  },
+                },
+              ]),
+            },
+          },
         })),
       );
       next.onFetch(
@@ -647,6 +662,10 @@ test.describe("Game Detail Page", () => {
       await authenticatedPage.getByRole("menuitem", { name: "Invite Users" }).click();
 
       const dialog = authenticatedPage.getByRole("dialog", { name: "Invite Users" });
+      await expect(dialog.getByRole("button", { name: "Cancel Invitation" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expectNoSidewaysScroll(dialog.locator("[data-slot=scroll-area-viewport]"));
       await dialog.getByRole("textbox").fill("w");
       await dialog.getByRole("button", { name: oneLongWord }).click();
       await expect(dialog.getByRole("button", { name: `Remove ${oneLongWord}` })).toBeInViewport({
