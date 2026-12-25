@@ -1,35 +1,45 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/app/[locale]/game/actions", () => ({ loadGameMedia: vi.fn() }));
-vi.mock("@/app/[locale]/game/media-actions", () => ({ deleteGameMedia: vi.fn() }));
+vi.mock("@/app/[locale]/game/media-actions", () => ({
+  addGameMediaLink: vi.fn(),
+  deleteGameMedia: vi.fn(),
+  resolveUrl: vi.fn(),
+}));
 vi.mock("@/app/[locale]/upload/actions", () => ({
   confirmGameMediaUpload: vi.fn(),
   requestGameMediaUpload: vi.fn(),
 }));
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/components/game/delete-media-dialog", () => ({
-  DeleteMediaDialog: () => null,
-}));
 vi.mock("@/components/game/game-media-item", () => ({
   GameMediaItem: ({
     media,
     canDelete,
+    onDelete,
   }: {
     media: { id: string };
     canDelete: boolean;
+    onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
   }) => (
     <div data-testid={`item-${media.id}`}>
-      {canDelete && <button type="button">delete-{media.id}</button>}
+      {canDelete && (
+        <button type="button" onClick={(event) => onDelete(media.id, event.currentTarget)}>
+          delete-{media.id}
+        </button>
+      )}
     </div>
   ),
 }));
 
 import { loadGameMedia } from "@/app/[locale]/game/actions";
+import { deleteGameMedia } from "@/app/[locale]/game/media-actions";
 import { confirmGameMediaUpload, requestGameMediaUpload } from "@/app/[locale]/upload/actions";
-import { GameVisibility, type UploadRejectionReason } from "@/graphql/enums.generated";
+import { GameVisibility } from "@/graphql/enums.generated";
 import { uploadToS3 } from "@/lib/s3-upload";
 import { toast } from "@/components/ui/toast";
 import { GameMediaGallery } from "@/components/game/game-media-gallery";
@@ -49,23 +59,27 @@ function edge(id: string, addedById: string) {
   return { cursor: id, node };
 }
 
-function renderGallery(canModerateMedia: boolean, canContribute = false) {
+function renderGallery(canModerateMedia: boolean) {
   renderWithMessages(
     <GameMediaGallery
       gameId="1"
       headingId="media"
       media={[edge("own", "7"), edge("other", "8")]}
       pageInfo={{ hasNextPage: false, endCursor: null }}
-      canContribute={canContribute}
+      canContribute={false}
       currentUserId="7"
       canModerateMedia={canModerateMedia}
       gameVisibility={GameVisibility.PUBLIC}
-      onMediaAdded={vi.fn()}
+      isUploading={false}
+      onUploadingChange={vi.fn()}
       onMediaDeleted={vi.fn()}
       onMediaLoaded={vi.fn()}
+      onReadAgain={vi.fn()}
     />,
   );
 }
+
+const FAILED = "Something went wrong. Try again.";
 
 describe("GameMediaGallery delete rule", () => {
   it("without moderation, offers delete only on the viewer's own item", () => {
@@ -81,153 +95,319 @@ describe("GameMediaGallery delete rule", () => {
   });
 });
 
-function uploadPhotos(names: string[]) {
-  cleanup();
-  renderGallery(false, true);
-  const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
-  fireEvent.change(input, {
-    target: { files: names.map((name) => new File(["x"], name, { type: "image/jpeg" })) },
-  });
+const media = [edge("own", "7"), edge("other", "8")];
+const firstPage = { hasNextPage: true, endCursor: "other" };
+const lastPage = { hasNextPage: false, endCursor: null };
+
+function section(overrides: Partial<ComponentProps<typeof GameMediaSection>> = {}) {
+  return (
+    <GameMediaSection
+      gameId="1"
+      initialMedia={media}
+      initialPageInfo={lastPage}
+      canContribute
+      currentUserId="7"
+      canModerateMedia={false}
+      gameVisibility={GameVisibility.PUBLIC}
+      {...overrides}
+    />
+  );
 }
 
-function uploadPhoto() {
-  uploadPhotos(["photo.jpg"]);
+function shownItems() {
+  return screen.queryAllByTestId(/^item-/).map((item) => item.dataset.testid);
 }
 
-describe("GameMediaGallery request-time upload errors", () => {
-  const failure = {
-    success: false as const,
-    errorType: "InvalidInputError",
-    message: "raw server wording",
-    code: null,
-    isAuthorizationError: false,
-    retryAfterSeconds: null,
-  };
-
-  it("passes the request's uploadHeaders to uploadToS3", async () => {
-    const uploadHeaders = [
-      { name: "content-type", value: "image/jpeg" },
-      { name: "if-none-match", value: "*" },
-    ];
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({
-      success: true,
-      uploadUrl: "https://s3.example.com/put",
-      resourceId: "res-1",
-      uploadHeaders,
+describe("GameMediaSection when the page is read again", () => {
+  async function loadMore() {
+    vi.mocked(loadGameMedia).mockResolvedValueOnce({
+      edges: [edge("later", "7")],
+      pageInfo: lastPage,
     });
-    vi.mocked(uploadToS3).mockResolvedValueOnce({ success: false });
-    uploadPhoto();
-    await waitFor(() =>
-      expect(uploadToS3).toHaveBeenCalledWith(
-        expect.any(File),
-        "https://s3.example.com/put",
-        uploadHeaders,
-      ),
+    fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+    await screen.findByTestId("item-later");
+  }
+
+  it("shows what the new page brings and keeps what was loaded later", async () => {
+    const { rerender } = renderWithMessages(section({ initialPageInfo: firstPage }));
+    await loadMore();
+
+    rerender(
+      section({ initialMedia: [edge("new", "8"), ...media], initialPageInfo: firstPage }),
     );
+
+    expect(shownItems()).toEqual(["item-new", "item-own", "item-other", "item-later"]);
+    expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
   });
 
-  it.each([
-    [{ code: "UNSUPPORTED_FILE_TYPE" }, "Please select an image or video file"],
-    [{ code: "FILE_TOO_LARGE" }, "File must be less than 10 MB"],
-    [
-      { errorType: "RateLimitedError", retryAfterSeconds: 30 },
-      "Too many uploads. Wait a minute, then add the remaining files.",
-    ],
-    [
-      { errorType: "UploadNotPermittedError", isAuthorizationError: true },
-      "You can't add media to this game.",
-    ],
-    [{ code: "TARGET_NOT_ACCEPTING_MEDIA" }, "Media can't be added to this game right now."],
-    [{ errorType: "UploadTargetNotFoundError" }, "This game is no longer available."],
-  ])("shows the text of the reason the server refused the upload for: %o", async (reason, title) => {
-    vi.mocked(toast.add).mockClear();
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({ ...failure, ...reason });
-    uploadPhoto();
-    await waitFor(() => expect(toast.add).toHaveBeenCalled());
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ title, type: "error" }),
+  it("ignores entries that belong behind a list that is no longer shown", async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof loadGameMedia>>>();
+    vi.mocked(loadGameMedia).mockReturnValueOnce(answer.promise);
+    const { rerender } = renderWithMessages(section({ initialPageInfo: firstPage }));
+    fireEvent.click(screen.getByRole("button", { name: "Load More" }));
+    rerender(
+      section({
+        initialMedia: [edge("other", "8"), edge("later", "8")],
+        initialPageInfo: { hasNextPage: true, endCursor: "later" },
+      }),
     );
+
+    await act(async () => answer.resolve({ edges: [edge("later", "8")], pageInfo: lastPage }));
+
+    expect(shownItems()).toEqual(["item-other", "item-later"]);
+    expect(screen.getByRole("button", { name: "Load More" })).toBeEnabled();
   });
 
-  it("uses one toast id for every rate-limited file in a drop, and none for other reasons", async () => {
-    vi.mocked(toast.add).mockClear();
-    vi.mocked(requestGameMediaUpload)
-      .mockResolvedValueOnce({ ...failure, errorType: "RateLimitedError", retryAfterSeconds: 1 })
-      .mockResolvedValueOnce({ ...failure, errorType: "RateLimitedError", retryAfterSeconds: 2 });
-    uploadPhotos(["a.jpg", "b.jpg"]);
-    await waitFor(() => expect(toast.add).toHaveBeenCalledTimes(2));
-    const [first, second] = vi.mocked(toast.add).mock.calls.map(([options]) => options);
-    expect(first.id).toBeTruthy();
-    expect(first.id).toBe(second.id);
+  it("drops what was loaded later when a deletion is refused, and closes the question", async () => {
+    vi.mocked(deleteGameMedia).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    await loadMore();
 
-    vi.mocked(toast.add).mockClear();
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce({ ...failure, code: "FILE_TOO_LARGE" });
-    uploadPhotos(["c.jpg"]);
-    await waitFor(() => expect(toast.add).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(toast.add).mock.calls[0][0]).not.toHaveProperty("id");
+    fireEvent.click(screen.getByText("delete-later"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(shownItems()).toEqual(["item-own", "item-other"]));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Load More" })).toBeInTheDocument();
   });
 
-  it("falls back to the server message for an unrecognised failure", async () => {
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce(failure);
-    uploadPhoto();
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "raw server wording", type: "error" }),
-    );
+  it("closes the add-link dialog for good when media can no longer be added", async () => {
+    const { rerender } = renderWithMessages(section());
+    fireEvent.click(screen.getByRole("button", { name: "Add Link" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    rerender(section({ canContribute: false }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: "Photos & Videos" }).parentElement).toHaveFocus();
+
+    rerender(section());
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
-describe("GameMediaGallery confirm-time rejection", () => {
-  const uploadReady = {
-    success: true as const,
-    uploadUrl: "https://s3.example.com/put",
-    resourceId: "res-1",
-    uploadHeaders: [],
-  };
-  const confirmFailure = {
-    success: false as const,
-    errorType: "UploadRejectedError",
-    message: "raw server wording",
-    rejectionReason: null,
-  };
+describe("GameMediaSection when media is deleted", () => {
+  type Deleted = Awaited<ReturnType<typeof deleteGameMedia>>;
+
+  function pressDelete() {
+    fireEvent.click(screen.getByText("delete-own"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  }
 
   beforeEach(() => {
     vi.mocked(toast.add).mockClear();
-    vi.mocked(requestGameMediaUpload).mockResolvedValueOnce(uploadReady);
-    vi.mocked(uploadToS3).mockResolvedValueOnce({ success: true });
+    vi.mocked(deleteGameMedia).mockReset();
   });
 
-  it("shows the content-mismatch copy when confirm is rejected", async () => {
-    vi.mocked(confirmGameMediaUpload).mockResolvedValueOnce({
-      ...confirmFailure,
-      rejectionReason: "CONTENT_MISMATCH",
+  it("takes the entry away, without a message, and moves the focus to the heading", async () => {
+    vi.mocked(deleteGameMedia).mockResolvedValue({
+      kind: "worked",
+      data: { __typename: "DeleteGameMediaResponse" },
     });
-    uploadPhoto();
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({
-        title: "photo.jpg isn't a valid image or video file.",
-        type: "error",
-      }),
-    );
-    expect(await screen.findByRole("button", { name: "Dismiss photo.jpg" })).toBeDefined();
+    renderWithMessages(section());
+
+    pressDelete();
+
+    await waitFor(() => expect(shownItems()).toEqual(["item-other"]));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(deleteGameMedia).toHaveBeenCalledExactlyOnceWith("alice", "own");
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Photos & Videos" }).parentElement).toHaveFocus();
   });
 
-  it("shows the general failure for a rejection reason it does not know", async () => {
-    vi.mocked(confirmGameMediaUpload).mockResolvedValueOnce({
-      ...confirmFailure,
-      rejectionReason: "VIRUS_FOUND" as UploadRejectionReason,
+  it("the delete question stays open after a failure and cannot be closed while it is sent", async () => {
+    const answer = Promise.withResolvers<Deleted>();
+    vi.mocked(deleteGameMedia).mockReturnValue(answer.promise);
+    renderWithMessages(section());
+
+    pressDelete();
+
+    const question = screen.getByRole("alertdialog");
+    const deleteButton = screen.getByRole("button", { name: "Delete" });
+    expect(deleteButton).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    fireEvent.keyDown(question, { key: "Escape" });
+    fireEvent.click(deleteButton);
+    expect(question).toHaveAttribute("data-open");
+    expect(deleteGameMedia).toHaveBeenCalledOnce();
+
+    await act(async () => answer.resolve({ kind: "failed" }));
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: FAILED, type: "error" });
+    expect(question).toHaveAttribute("data-open");
+    expect(shownItems()).toEqual(["item-own", "item-other"]);
+
+    fireEvent.keyDown(question, { key: "Escape" });
+
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    expect(screen.getByText("delete-own")).toHaveFocus();
+  });
+
+  it("closes the question for good when the entry is gone", async () => {
+    const { rerender } = renderWithMessages(section());
+    fireEvent.click(screen.getByText("delete-own"));
+
+    rerender(section({ initialMedia: [edge("other", "8")] }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    rerender(section({ initialMedia: [...media] }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("GameMediaSection when photos are uploaded", () => {
+  type Confirmed = Awaited<ReturnType<typeof confirmGameMediaUpload>>;
+
+  const uploadHeaders = [{ name: "content-type", value: "image/jpeg" }];
+  const confirmed: Confirmed = {
+    kind: "worked",
+    data: { __typename: "ConfirmGameMediaUploadResponse" },
+  };
+  const inputError = {
+    kind: "refused",
+    error: { __typename: "InputError", reference: "reference-1" },
+  } as const;
+
+  function photo(name: string) {
+    return new File(["x"], name, { type: "image/jpeg" });
+  }
+
+  function choose(...files: File[]) {
+    fireEvent.change(document.querySelector("input[type=file]")!, { target: { files } });
+  }
+
+  function uploadButtons() {
+    return screen.getAllByRole("button", { name: "Upload media" });
+  }
+
+  async function uploadsAreDone() {
+    await waitFor(() =>
+      uploadButtons().forEach((button) => expect(button).not.toHaveAttribute("aria-disabled", "true")),
+    );
+  }
+
+  function answerRequests(answer: (filename: string) => Awaited<ReturnType<typeof requestGameMediaUpload>> | null) {
+    vi.mocked(requestGameMediaUpload).mockImplementation(
+      async (_owner, { filename }) =>
+        answer(filename) ?? {
+          kind: "worked",
+          data: {
+            __typename: "RequestUploadResponse",
+            uploadUrl: "https://s3.example.com/put",
+            resourceId: filename,
+            uploadHeaders,
+          },
+        },
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    answerRequests(() => null);
+    vi.mocked(uploadToS3).mockResolvedValue({ success: true });
+    vi.mocked(confirmGameMediaUpload).mockResolvedValue(confirmed);
+  });
+
+  it("sends the file for the page's person and leaves the photo to the page", async () => {
+    renderWithMessages(section());
+
+    choose(photo("photo.jpg"));
+
+    expect(screen.getByText("photo.jpg")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("photo.jpg")).not.toBeInTheDocument());
+    expect(requestGameMediaUpload).toHaveBeenCalledExactlyOnceWith(
+      "alice",
+      { filename: "photo.jpg", mimeType: "image/jpeg", size: 1 },
+      "1",
+    );
+    expect(uploadToS3).toHaveBeenCalledExactlyOnceWith(
+      expect.any(File),
+      "https://s3.example.com/put",
+      uploadHeaders,
+    );
+    expect(confirmGameMediaUpload).toHaveBeenCalledExactlyOnceWith("alice", "photo.jpg");
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("ten failed files show one message, and each its own placeholder", async () => {
+    answerRequests(() => ({ kind: "failed" }));
+    renderWithMessages(section());
+
+    choose(...Array.from({ length: 10 }, (_, index) => photo(`photo-${index}.jpg`)));
+    await uploadsAreDone();
+
+    expect(screen.getAllByText("Upload failed")).toHaveLength(10);
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: FAILED, type: "error" });
+  });
+
+  it("shows the message of the first file that failed", async () => {
+    answerRequests((filename) =>
+      filename === "b.jpg" ? inputError : filename === "c.jpg" ? { kind: "failed" } : null,
+    );
+    renderWithMessages(section());
+
+    choose(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"));
+    await uploadsAreDone();
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "This file can't be used. Choose another one.",
+      type: "error",
     });
-    uploadPhoto();
-    await waitFor(() => expect(toast.add).toHaveBeenCalled());
-    expect(toast.add).toHaveBeenLastCalledWith({ title: "Failed to save photo.jpg", type: "error" });
   });
 
-  it("keeps saveFailed for other confirm failures", async () => {
-    vi.mocked(confirmGameMediaUpload).mockResolvedValueOnce(confirmFailure);
-    uploadPhoto();
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledWith({ title: "Failed to save photo.jpg", type: "error" }),
+  it("says nothing when a different person is signed in", async () => {
+    answerRequests(() => ({ kind: "differentPerson" }));
+    renderWithMessages(section());
+
+    choose(photo("a.jpg"));
+    await uploadsAreDone();
+
+    expect(screen.getByText("Upload failed")).toBeInTheDocument();
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("a file that worked is not marked when another failed", async () => {
+    vi.mocked(confirmGameMediaUpload).mockImplementation(async (_owner, resourceId) => {
+      if (resourceId === "bad.jpg") throw new Error("offline");
+      return confirmed;
+    });
+    renderWithMessages(section());
+
+    choose(photo("good.jpg"), photo("bad.jpg"));
+    await uploadsAreDone();
+
+    expect(screen.queryByText("good.jpg")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Upload failed")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss bad.jpg" }));
+    expect(screen.queryByText("bad.jpg")).not.toBeInTheDocument();
+  });
+
+  it("a photo that worked is shown while another is still uploading", async () => {
+    const slow = Promise.withResolvers<Confirmed>();
+    vi.mocked(confirmGameMediaUpload).mockImplementation(async (_owner, resourceId) =>
+      resourceId === "slow.jpg" ? slow.promise : confirmed,
     );
-    expect(await screen.findByRole("button", { name: "Dismiss photo.jpg" })).toBeDefined();
+    const { rerender } = renderWithMessages(section());
+
+    choose(photo("quick.jpg"), photo("slow.jpg"));
+
+    await waitFor(() => expect(screen.queryByText("quick.jpg")).not.toBeInTheDocument());
+    rerender(section({ initialMedia: [edge("quick", "7"), ...media] }));
+    expect(shownItems()).toEqual(["item-quick", "item-own", "item-other"]);
+    expect(screen.getByText("slow.jpg")).toBeInTheDocument();
+    expect(uploadButtons()).toHaveLength(2);
+    for (const button of uploadButtons()) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    }
+
+    await act(async () => slow.resolve(confirmed));
+
+    expect(screen.queryByText("slow.jpg")).not.toBeInTheDocument();
+    await uploadsAreDone();
   });
 });
 
@@ -317,7 +497,7 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     fireEvent.click(retry);
 
     expect(await screen.findByTestId("item-later")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Photos & Videos" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Photos & Videos" }).parentElement).toHaveFocus();
   });
 
   it("keeps the error when the retry fails too", async () => {

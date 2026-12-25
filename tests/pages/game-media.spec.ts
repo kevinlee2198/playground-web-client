@@ -9,6 +9,7 @@ import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameViewerCan } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
@@ -34,6 +35,26 @@ function answerPreview(next: NextFixture) {
       };
     }),
   );
+}
+
+function answerAddedLink(next: NextFixture) {
+  next.onFetch(
+    answer(AddGameMediaLinkDocument, ({ input }) => {
+      expect(input).toEqual({ gameId: "game-1", url: LINK });
+      return {
+        data: { addGameMediaLink: { __typename: "AddGameMediaLinkResponse" as const } },
+      };
+    }),
+  );
+}
+
+async function previewLink(page: Page) {
+  const addLink = page.getByRole("button", { name: "Add Link" });
+  await waitUntilLive(addLink);
+  await addLink.click();
+  await page.getByLabel("URL").fill(LINK);
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByText("Test Video Title")).toBeVisible();
 }
 
 function holdRequestUploadUntil(gate: Promise<void>) {
@@ -199,59 +220,37 @@ test.describe("Add Link Dialog", () => {
   }) => {
     answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
     answerPreview(next);
-    next.onFetch(
-      answer(AddGameMediaLinkDocument, ({ input }) => {
-        expect(input).toEqual({ gameId: "game-1", url: LINK });
-        return {
-          data: {
-            addGameMediaLink: {
-              __typename: "AddGameMediaLinkResponse" as const,
-              gameMedia: mockVideoMedia({ title: "Added Video" }),
-            },
-          },
-        };
-      }),
-    );
+    answerAddedLink(next);
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /add link/i }).click();
-    const urlInput = authenticatedPage.getByLabel(/url/i);
-    await expect(urlInput).toBeVisible();
-    await urlInput.fill(LINK);
-    await authenticatedPage.getByRole("button", { name: /preview/i }).click();
-    const previewTitle = authenticatedPage.getByText("Test Video Title").first();
-    await expect(previewTitle).toBeVisible({ timeout: 10000 });
-    await authenticatedPage.getByRole("button", { name: /^add$/i }).click();
-    await expect(
-      authenticatedPage.getByText(/link added/i).first(),
-    ).toBeVisible({ timeout: 10000 });
+    await previewLink(authenticatedPage);
+    answerGameWithMedia(next, mockVideoMedia({ title: "Added Video" }));
+
+    await authenticatedPage.getByRole("button", { name: "Add", exact: true }).click();
+
+    await expect(authenticatedPage.getByRole("dialog")).toHaveCount(0);
     await expect(authenticatedPage.getByAltText("Added Video")).toBeVisible();
   });
 
-  test("shows duplicate error when URL already exists", async ({
+  test("a link that is already there closes the dialog and appears once", async ({
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
-    next.onFetch(
-      answer(ResolveUrlDocument, () => ({
-        data: {
-          resolveUrl: {
-            __typename: "DuplicateMediaError" as const,
-            message: "This link already exists",
-            existingGameMediaId: "existing-1",
-          },
-        },
-      })),
-    );
+    answerGameWithMedia(next, mockVideoMedia({ title: "Known Video" }));
+    answerPreview(next);
+    answerAddedLink(next);
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /add link/i }).click();
-    const urlInput = authenticatedPage.getByLabel(/url/i);
-    await expect(urlInput).toBeVisible();
-    await urlInput.fill(LINK);
-    await authenticatedPage.getByRole("button", { name: /preview/i }).click();
-    await expect(
-      authenticatedPage.getByText(/already been added/i).first(),
-    ).toBeVisible({ timeout: 10000 });
+    await previewLink(authenticatedPage);
+    answerGameWithMedia(
+      next,
+      mockVideoMedia({ title: "Known Video" }),
+      mockImageMedia({ title: "Read again" }),
+    );
+
+    await authenticatedPage.getByRole("button", { name: "Add", exact: true }).click();
+
+    await expect(authenticatedPage.getByRole("dialog")).toHaveCount(0);
+    await expect(authenticatedPage.getByAltText("Read again")).toBeVisible();
+    await expect(authenticatedPage.getByAltText("Known Video")).toHaveCount(1);
   });
 });
 

@@ -8,9 +8,10 @@ import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { Link as LinkIcon, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { AddLinkDialog } from "./add-link-dialog";
 import { GameMediaGallery } from "./game-media-gallery";
+import { followPage, type MediaPages } from "./game-media-pages";
 
 interface GameMediaSectionProps {
   gameId: string;
@@ -34,9 +35,17 @@ export function GameMediaSection({
   const t = useTranslations("media");
   const headingId = useId();
   const [addLinkOpen, setAddLinkOpen] = useState(false);
+  const addLinkButtonRef = useRef<HTMLButtonElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
-  const [media, setMedia] = useState(initialMedia);
-  const [pageInfo, setPageInfo] = useState(initialPageInfo);
+  const page: MediaPages = { edges: initialMedia, pageInfo: initialPageInfo };
+  const [list, setList] = useState({ page, shown: page });
+  const { edges: media, pageInfo } = list.shown;
+
+  if (list.page.edges !== initialMedia) {
+    setList({ page, shown: followPage(list.shown, page) });
+  }
+  if (addLinkOpen && !canContribute) setAddLinkOpen(false);
 
   const [galleryFileInputClick, setGalleryFileInputClick] = useState<
     (() => void) | null
@@ -46,21 +55,27 @@ export function GameMediaSection({
     setGalleryFileInputClick(() => click);
   }, []);
 
-  const handleMediaAdded = useCallback((node: GameMediaFragment) => {
-    setMedia((prev) => [{ cursor: node.id, node }, ...prev]);
-  }, []);
+  function handleMediaDeleted(mediaId: string): void {
+    setList(({ page, shown }) => ({
+      page,
+      shown: { ...shown, edges: shown.edges.filter(({ node }) => node.id !== mediaId) },
+    }));
+  }
 
-  const handleMediaDeleted = useCallback((mediaId: string) => {
-    setMedia((prev) => prev.filter((edge) => edge.node.id !== mediaId));
-  }, []);
+  function handleMediaLoaded(after: string | null, next: MediaPages): void {
+    setList((list) =>
+      list.shown.pageInfo.endCursor === after
+        ? {
+            page: list.page,
+            shown: { edges: [...list.shown.edges, ...next.edges], pageInfo: next.pageInfo },
+          }
+        : list,
+    );
+  }
 
-  const handleMediaLoaded = useCallback(
-    (newEdges: Edge<GameMediaFragment>[], newPageInfo: ForwardPageInfo) => {
-      setMedia((prev) => [...prev, ...newEdges]);
-      setPageInfo(newPageInfo);
-    },
-    [],
-  );
+  function handleReadAgain(): void {
+    setList(({ page }) => ({ page, shown: page }));
+  }
 
   const isEmpty = media.length === 0 && !pageInfo.hasNextPage;
 
@@ -70,8 +85,8 @@ export function GameMediaSection({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <TypographyH3 as="h2" id={headingId}>{t("title")}</TypographyH3>
+      <div id={headingId} tabIndex={-1} className="flex items-center gap-3">
+        <TypographyH3 as="h2">{t("title")}</TypographyH3>
         {media.length > 0 && (
           <Badge variant="secondary">{media.length}</Badge>
         )}
@@ -83,11 +98,14 @@ export function GameMediaSection({
             variant="outline"
             size="sm"
             onClick={() => galleryFileInputClick?.()}
+            disabled={isUploading}
+            focusableWhenDisabled
           >
             <Upload className="mr-2 h-4 w-4" />
             {t("uploadMedia")}
           </Button>
           <Button
+            ref={addLinkButtonRef}
             variant="outline"
             size="sm"
             onClick={() => setAddLinkOpen(true)}
@@ -108,19 +126,19 @@ export function GameMediaSection({
         canModerateMedia={canModerateMedia}
         gameVisibility={gameVisibility}
         onFileInputReady={handleFileInputReady}
-        onMediaAdded={handleMediaAdded}
+        isUploading={isUploading}
+        onUploadingChange={setIsUploading}
         onMediaDeleted={handleMediaDeleted}
         onMediaLoaded={handleMediaLoaded}
+        onReadAgain={handleReadAgain}
       />
 
-      {canContribute && (
-        <AddLinkDialog
-          gameId={gameId}
-          open={addLinkOpen}
-          onOpenChange={setAddLinkOpen}
-          onMediaAdded={handleMediaAdded}
-        />
-      )}
+      <AddLinkDialog
+        gameId={gameId}
+        open={addLinkOpen}
+        onOpenChange={setAddLinkOpen}
+        finalFocus={() => addLinkButtonRef.current ?? document.getElementById(headingId)}
+      />
     </div>
   );
 }

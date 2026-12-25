@@ -50,13 +50,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "media.errors.urlCannotBeAccessed",
-      "media.urlErrors.SSRF_BLOCKED",
-    ],
-    reason: "the fallback for an unknown reason; the text of one backend error code",
-  },
-  {
-    keys: [
       "game.status.COMPLETE",
       "game.status.FINALIZED",
     ],

@@ -36,11 +36,6 @@ query ResolveUrl($input: ResolveUrlInput!) {
 mutation AddGameMediaLink($input: AddGameMediaLinkInput!) {
   addGameMediaLink(input: $input) {
     __typename
-    ... on AddGameMediaLinkResponse {
-      gameMedia {
-        ...GameMedia
-      }
-    }
     ... on RefusedError {
       reference
     }
@@ -56,9 +51,6 @@ mutation AddGameMediaLink($input: AddGameMediaLinkInput!) {
 mutation DeleteGameMedia($input: DeleteGameMediaInput!) {
   deleteGameMedia(input: $input) {
     __typename
-    ... on DeleteGameMediaResponse {
-      id
-    }
     ... on RefusedError {
       reference
     }

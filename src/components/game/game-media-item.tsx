@@ -21,7 +21,7 @@ interface GameMediaItemProps {
   media: GameMediaFragment;
   canDelete: boolean;
   gameVisibility: GameVisibility;
-  onDelete: (mediaId: string) => void;
+  onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
 }
 
 function DeleteButton({
@@ -30,7 +30,7 @@ function DeleteButton({
   stopPropagation,
   ariaLabel,
 }: {
-  onDelete: (id: string) => void;
+  onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
   mediaId: string;
   stopPropagation?: boolean;
   ariaLabel: string;
@@ -42,7 +42,7 @@ function DeleteButton({
       className="absolute right-2 top-2 h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
       onClick={(e) => {
         if (stopPropagation) e.stopPropagation();
-        onDelete(mediaId);
+        onDelete(mediaId, e.currentTarget);
       }}
       aria-label={ariaLabel}
     >
@@ -138,7 +138,7 @@ function LinkCardFallback({
 }: {
   media: GameMediaFragment;
   canDelete: boolean;
-  onDelete: (id: string) => void;
+  onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
 }) {
   const t = useTranslations("media");
   const provider = getMediaSiteName(media.source);

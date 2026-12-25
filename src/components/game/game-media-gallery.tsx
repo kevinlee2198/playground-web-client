@@ -6,6 +6,7 @@ import {
   confirmGameMediaUpload,
   requestGameMediaUpload,
 } from "@/app/[locale]/upload/actions";
+import { usePageSubject } from "@/components/auth/page-person";
 import { LoadError } from "@/components/playground/load-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,9 +19,9 @@ import {
 } from "@/components/ui/empty";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
-import { uploadToS3 } from "@/lib/s3-upload";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
-import { uploadFailureReason, type UploadFailureReason } from "@/lib/upload-errors";
+import { outcomeOf, sentenceOf, useChange } from "@/hooks/use-change";
+import { uploadFile } from "@/lib/upload-file";
 import {
   getAcceptAttribute,
   getMaxSizeLabel,
@@ -29,20 +30,12 @@ import {
 import { cn } from "@/lib/utils";
 import { Camera } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { DeleteMediaDialog } from "./delete-media-dialog";
 import { GameMediaItem } from "./game-media-item";
+import type { MediaPages } from "./game-media-pages";
 import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
-
-const UPLOAD_ERROR_KEYS = {
-  invalidType: "common.errors.invalidFileType",
-  fileTooLarge: "common.errors.fileTooLarge",
-  uploadRateLimited: "media.errors.uploadRateLimited",
-  notPermitted: "media.errors.notPermitted",
-  targetUnavailable: "media.errors.targetUnavailable",
-  targetNotFound: "media.errors.targetNotFound",
-} as const satisfies Record<UploadFailureReason, string>;
 
 interface GameMediaGalleryProps {
   gameId: string;
@@ -54,12 +47,11 @@ interface GameMediaGalleryProps {
   canModerateMedia: boolean;
   gameVisibility: GameVisibility;
   onFileInputReady?: (click: () => void) => void;
-  onMediaAdded: (node: GameMediaFragment) => void;
+  isUploading: boolean;
+  onUploadingChange: (isUploading: boolean) => void;
   onMediaDeleted: (mediaId: string) => void;
-  onMediaLoaded: (
-    newEdges: Edge<GameMediaFragment>[],
-    newPageInfo: ForwardPageInfo,
-  ) => void;
+  onMediaLoaded: (after: string | null, next: MediaPages) => void;
+  onReadAgain: () => void;
 }
 
 interface UploadingFile {
@@ -81,20 +73,30 @@ export function GameMediaGallery({
   canModerateMedia,
   gameVisibility,
   onFileInputReady,
-  onMediaAdded,
+  isUploading,
+  onUploadingChange,
   onMediaDeleted,
   onMediaLoaded,
+  onReadAgain,
 }: GameMediaGalleryProps) {
   const t = useTranslations("media");
   const tRoot = useTranslations();
+  const owner = usePageSubject();
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [uploadingFiles, setUploadingFiles] = useState<
     Map<string, UploadingFile>
   >(new Map());
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [mediaToDelete, setMediaToDelete] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const [isDeleting, sendDelete] = useChange();
+
+  if (
+    mediaToDelete !== null &&
+    !media.some(({ node }) => node.id === mediaToDelete && canDeleteMedia(node))
+  ) {
+    setMediaToDelete(null);
+  }
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -111,174 +113,105 @@ export function GameMediaGallery({
     isLoadingRef.current = true;
     setIsLoading(true);
 
-    const result = await loadGameMedia(
-      gameId,
-      12,
-      pageInfo.endCursor ?? undefined,
-    ).catch(() => null);
+    const after = pageInfo.endCursor;
+    const result = await loadGameMedia(gameId, 12, after ?? undefined).catch(() => null);
 
-    if (result) {
-      onMediaLoaded(result.edges, result.pageInfo);
-    }
+    if (result) onMediaLoaded(after, result);
 
     setHasError(!result);
     isLoadingRef.current = false;
     setIsLoading(false);
   }
 
-  function markUploadError(fileId: string, file: File): void {
-    setUploadingFiles((prev) => {
-      const next = new Map(prev);
-      next.set(fileId, { file, status: "error" });
-      return next;
-    });
+  function setUpload(fileId: string, upload: UploadingFile): void {
+    setUploadingFiles((prev) => new Map(prev).set(fileId, upload));
   }
 
-  const uploadSingleFile = useCallback(
-    async (file: File, fileId: string) => {
-      try {
-        const requestResult = await requestGameMediaUpload(
-          file.name,
-          file.type,
-          file.size,
-          gameId,
-        );
-        if (!requestResult.success) {
-          const reason = uploadFailureReason(requestResult);
-          toast.add({
-            title: reason
-              ? tRoot(UPLOAD_ERROR_KEYS[reason], { limit: getMaxSizeLabel(file.type) })
-              : requestResult.message ||
-                t("errors.uploadFailed", { filename: file.name }),
-            type: "error",
-            ...(reason === "uploadRateLimited" && { id: "upload-rate-limited" }),
-          });
-          markUploadError(fileId, file);
-          return;
-        }
-
-        const s3Result = await uploadToS3(
-          file,
-          requestResult.uploadUrl,
-          requestResult.uploadHeaders,
-        );
-        if (!s3Result.success) {
-          toast.add({ title: t("errors.uploadFailed", { filename: file.name }), type: "error" });
-          markUploadError(fileId, file);
-          return;
-        }
-
-        const confirmResult = await confirmGameMediaUpload(requestResult.resourceId);
-        if (!confirmResult.success) {
-          const { rejectionReason } = confirmResult;
-          toast.add({
-            title: t(
-              rejectionReason && t.has(`rejection.${rejectionReason}`)
-                ? `rejection.${rejectionReason}`
-                : "errors.saveFailed",
-              { filename: file.name },
-            ),
-            type: "error",
-          });
-          markUploadError(fileId, file);
-          return;
-        }
-
-        const gameMedia = confirmResult.gameMedia;
-        setUploadingFiles((prev) => {
-          const next = new Map(prev);
-          next.delete(fileId);
-          return next;
-        });
-        onMediaAdded(gameMedia);
-        toast.add({ title: t("success"), type: "success" });
-      } catch {
-        markUploadError(fileId, file);
-        toast.add({ title: t("errors.uploadFailed", { filename: file.name }), type: "error" });
-      }
-    },
-    [gameId, t, tRoot, onMediaAdded],
-  );
-
-  const handleFilesSelected = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = Array.from(e.target.files ?? []);
-      if (files.length === 0) return;
-
-      e.target.value = "";
-
-      const validFiles: { file: File; fileId: string }[] = [];
-
-      for (const file of files) {
-        const validation = validateFile(file, "gameMedia");
-        if (!validation.valid) {
-          if (validation.error === "invalidType") {
-            toast.add({ title: tRoot("common.errors.invalidFileType"), type: "error" });
-          } else if (validation.error === "fileTooLarge") {
-            toast.add({
-              title: tRoot("common.errors.fileTooLarge", {
-                limit: getMaxSizeLabel(file.type),
-              }),
-              type: "error",
-            });
-          }
-          continue;
-        }
-
-        const fileId = crypto.randomUUID();
-        validFiles.push({ file, fileId });
-      }
-
-      if (validFiles.length === 0) return;
-
-      setUploadingFiles((prev) => {
-        const next = new Map(prev);
-        for (const { file, fileId } of validFiles) {
-          next.set(fileId, { file, status: "uploading" });
-        }
-        return next;
-      });
-
-      Promise.allSettled(
-        validFiles.map(({ file, fileId }) => uploadSingleFile(file, fileId)),
-      );
-    },
-    [tRoot, uploadSingleFile],
-  );
-
-  function handleDeleteClick(mediaId: string): void {
-    setMediaToDelete(mediaId);
-    setDeleteDialogOpen(true);
-  }
-
-  async function handleDeleteConfirm(): Promise<void> {
-    if (!mediaToDelete) return;
-
-    setIsDeleting(true);
-    const result = await deleteGameMedia(mediaToDelete);
-
-    if (!result.success) {
-      const msg =
-        result.errorType === "GameMediaNotFoundError"
-          ? t("errors.deleteFailed")
-          : result.message || t("delete.noPermission");
-      toast.add({ title: msg, type: "error" });
-      setIsDeleting(false);
-      return;
-    }
-
-    onMediaDeleted(mediaToDelete);
-    toast.add({ title: t("deleted"), type: "success" });
-    setDeleteDialogOpen(false);
-    setMediaToDelete(null);
-    setIsDeleting(false);
-  }
-
-  function dismissUploadError(fileId: string): void {
+  function removeUpload(fileId: string): void {
     setUploadingFiles((prev) => {
       const next = new Map(prev);
       next.delete(fileId);
       return next;
+    });
+  }
+
+  async function upload(file: File) {
+    const fileId = crypto.randomUUID();
+    setUpload(fileId, { file, status: "uploading" });
+
+    const outcome = await outcomeOf(() =>
+      uploadFile(
+        file,
+        () =>
+          requestGameMediaUpload(
+            owner,
+            { filename: file.name, mimeType: file.type, size: file.size },
+            gameId,
+          ),
+        (resourceId) => confirmGameMediaUpload(owner, resourceId),
+      ),
+    );
+
+    if (outcome.kind === "worked") removeUpload(fileId);
+    else setUpload(fileId, { file, status: "error" });
+    return outcome;
+  }
+
+  async function uploadAll(files: File[]): Promise<void> {
+    onUploadingChange(true);
+    try {
+      const outcomes = await Promise.all(files.map(upload));
+
+      const failed = outcomes.find(({ kind }) => kind !== "worked");
+      if (!failed) return;
+
+      const sentence = sentenceOf(failed);
+      if (sentence) {
+        toast.add({ title: tRoot(`common.outcomes.${sentence}`), type: "error" });
+      } else if (failed.kind === "refused") {
+        toast.add({ title: tRoot("common.errors.invalidFile"), type: "error" });
+      }
+    } finally {
+      onUploadingChange(false);
+    }
+  }
+
+  function handleFilesSelected(e: React.ChangeEvent<HTMLInputElement>): void {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+
+    const validFiles = files.filter((file) => {
+      const { valid, error } = validateFile(file, "gameMedia");
+      if (error === "invalidType") {
+        toast.add({ title: tRoot("common.errors.invalidFileType"), type: "error" });
+      } else if (error === "fileTooLarge") {
+        toast.add({
+          title: tRoot("common.errors.fileTooLarge", { limit: getMaxSizeLabel(file.type) }),
+          type: "error",
+        });
+      }
+      return valid;
+    });
+
+    if (validFiles.length > 0) void uploadAll(validFiles);
+  }
+
+  function handleDeleteClick(mediaId: string, opener: HTMLButtonElement): void {
+    deleteButtonRef.current = opener;
+    setMediaToDelete(mediaId);
+  }
+
+  function handleDeleteConfirm(): void {
+    if (mediaToDelete === null) return;
+    sendDelete((owner) => deleteGameMedia(owner, mediaToDelete), {
+      worked: () => {
+        onMediaDeleted(mediaToDelete);
+        setMediaToDelete(null);
+      },
+      readAgain: () => {
+        onReadAgain();
+        setMediaToDelete(null);
+      },
     });
   }
 
@@ -325,7 +258,8 @@ export function GameMediaGallery({
   const uploadButton = (
     <button
       type="button"
-      onClick={() => fileInputRef.current?.click()}
+      onClick={isUploading ? undefined : () => fileInputRef.current?.click()}
+      aria-disabled={isUploading}
       aria-label={t("uploadMedia")}
       className={cn(
         "aspect-square flex flex-col items-center justify-center gap-2",
@@ -334,6 +268,7 @@ export function GameMediaGallery({
         "hover:border-muted-foreground/50 hover:text-foreground",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         "motion-safe:hover:shadow-card-hover",
+        "aria-disabled:pointer-events-none aria-disabled:opacity-50",
       )}
     >
       <Camera className="h-8 w-8" />
@@ -354,16 +289,12 @@ export function GameMediaGallery({
             />
           </div>
         ))}
-        {Array.from(uploadingFiles).map(([fileId, uploadFile]) => (
+        {Array.from(uploadingFiles).map(([fileId, { file, status }]) => (
           <GameMediaUploadPlaceholder
             key={fileId}
-            filename={uploadFile.file.name}
-            status={uploadFile.status}
-            onDismiss={
-              uploadFile.status === "error"
-                ? () => dismissUploadError(fileId)
-                : undefined
-            }
+            filename={file.name}
+            status={status}
+            onDismiss={status === "error" ? () => removeUpload(fileId) : undefined}
           />
         ))}
         {canContribute && uploadButton}
@@ -406,8 +337,13 @@ export function GameMediaGallery({
       )}
 
       <DeleteMediaDialog
-        open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
+        open={mediaToDelete !== null}
+        onOpenChange={() => setMediaToDelete(null)}
+        finalFocus={() =>
+          deleteButtonRef.current?.isConnected
+            ? deleteButtonRef.current
+            : document.getElementById(headingId)
+        }
         onConfirm={handleDeleteConfirm}
         isDeleting={isDeleting}
       />

@@ -18,13 +18,12 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { toFieldErrors } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import { useChange } from "@/hooks/use-change";
 import { getMediaSiteName } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { Link as LinkIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import type { LinkPreviewFragment } from "./add-link-dialog.generated";
 
@@ -32,27 +31,22 @@ interface AddLinkDialogProps {
   gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onMediaAdded: (media: GameMediaFragment) => void;
+  finalFocus: () => HTMLElement | null;
 }
 
 export function AddLinkDialog({
   gameId,
   open,
   onOpenChange,
-  onMediaAdded,
+  finalFocus,
 }: AddLinkDialogProps) {
   const t = useTranslations("media");
   const tCommon = useTranslations("common");
 
   const [preview, setPreview] = useState<LinkPreviewFragment | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [rateLimitCountdown, setRateLimitCountdown] = useState<number | null>(
-    null,
-  );
-  const [rateLimitAnnouncement, setRateLimitAnnouncement] = useState<
-    string | null
-  >(null);
-  const [isPending, startTransition] = useTransition();
+  const [isLinkNotOpened, setIsLinkNotOpened] = useState(false);
+  const urlInputRef = useRef<HTMLInputElement>(null);
+  const [isPending, send] = useChange();
 
   const urlSchema = useMemo(
     () =>
@@ -77,107 +71,45 @@ export function AddLinkDialog({
     },
   });
 
-  useEffect(() => {
-    if (rateLimitCountdown === null || rateLimitCountdown <= 0) return;
-
-    const timer = setTimeout(() => {
-      setRateLimitCountdown((prev) => {
-        if (prev === null || prev <= 1) {
-          setRateLimitAnnouncement(t("rateLimitCleared"));
-          return null;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [rateLimitCountdown, t]);
-
   function handleOpenChangeComplete(nextOpen: boolean): void {
     if (nextOpen) return;
     setPreview(null);
-    setErrorMessage(null);
-    setRateLimitCountdown(null);
-    setRateLimitAnnouncement(null);
+    setIsLinkNotOpened(false);
     form.reset();
   }
 
+  function sayLinkNotOpened(): void {
+    setIsLinkNotOpened(true);
+    urlInputRef.current?.focus();
+  }
+
   function handleResolve(url: string): void {
-    setErrorMessage(null);
-    startTransition(async () => {
-      const result = await resolveUrl(url, gameId);
-      startTransition(() => {
-        if (result.success && result.data) {
-          setPreview(result.data);
-        } else if (result.errorType === "RateLimitedError") {
-          const seconds = result.retryAfterSeconds ?? 60;
-          setRateLimitCountdown(seconds);
-          setRateLimitAnnouncement(t("errors.rateLimited", { seconds: String(seconds) }));
-        } else if (result.errorType === "DuplicateMediaError") {
-          setPreview(null);
-          setErrorMessage(t("errors.duplicateLink"));
-        } else if (
-          result.errorType === "UrlResolutionError" &&
-          result.errorCode &&
-          t.has(`urlErrors.${result.errorCode}`)
-        ) {
-          setErrorMessage(t(`urlErrors.${result.errorCode}`));
-        } else if (result.errorType === "GameNotFoundError") {
-          setErrorMessage(t("errors.gameNotFound"));
-        } else if (result.errorType === "GameNotInProgressError") {
-          setErrorMessage(t("errors.gameNotInProgress"));
-        } else {
-          setErrorMessage(result.message ?? null);
-        }
-      });
+    setPreview(null);
+    setIsLinkNotOpened(false);
+    send((owner) => resolveUrl(owner, url, gameId), {
+      worked: setPreview,
+      input: sayLinkNotOpened,
     });
   }
 
   function handleAdd(): void {
     if (!preview) return;
-    startTransition(async () => {
-      const result = await addGameMediaLink(preview.resolvedUrl, gameId);
-      startTransition(() => {
-        if (result.success && result.gameMedia) {
-          onMediaAdded(result.gameMedia);
-          onOpenChange(false);
-          toast.add({ title: t("linkAdded"), type: "success" });
-        } else if (result.errorType === "RateLimitedError") {
-          const seconds = result.retryAfterSeconds ?? 60;
-          setRateLimitCountdown(seconds);
-          setRateLimitAnnouncement(t("errors.rateLimited", { seconds: String(seconds) }));
-        } else if (result.errorType === "DuplicateMediaError") {
-          setPreview(null);
-          toast.add({ title: t("errors.duplicateLink"), type: "error" });
-        } else if (
-          result.errorType === "UrlResolutionError" &&
-          result.errorCode &&
-          t.has(`urlErrors.${result.errorCode}`)
-        ) {
-          toast.add({ title: t(`urlErrors.${result.errorCode}`), type: "error" });
-        } else if (result.errorType === "GameNotFoundError") {
-          toast.add({ title: t("errors.gameNotFound"), type: "error" });
-        } else if (result.errorType === "GameNotInProgressError") {
-          toast.add({ title: t("errors.gameNotInProgress"), type: "error" });
-        } else {
-          toast.add({ title: result.message ?? t("errors.urlCannotBeAccessed"), type: "error" });
-        }
-      });
+    setIsLinkNotOpened(false);
+    send((owner) => addGameMediaLink(owner, preview.resolvedUrl, gameId), {
+      worked: () => onOpenChange(false),
+      input: sayLinkNotOpened,
     });
   }
-
-  const isRateLimited =
-    rateLimitCountdown !== null && rateLimitCountdown > 0;
 
   const siteName = preview && getMediaSiteName(preview.source);
 
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={isPending ? undefined : onOpenChange}
       onOpenChangeComplete={handleOpenChangeComplete}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>{t("addLinkDialog.title")}</DialogTitle>
         </DialogHeader>
@@ -191,65 +123,58 @@ export function AddLinkDialog({
             className="space-y-2"
           >
             <form.Field name="url">
-              {(field) => (
-                <Field
-                  data-invalid={
-                    field.state.meta.isTouched &&
-                    field.state.meta.errors.length > 0
-                      ? true
-                      : undefined
-                  }
-                >
-                  <FieldLabel htmlFor={field.name}>
-                    {t("addLinkDialog.urlLabel")}
-                  </FieldLabel>
-                  <div className="flex gap-2">
-                    <Input
-                      id={field.name}
-                      name={field.name}
-                      type="url"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      placeholder={t("addLinkDialog.urlPlaceholder")}
-                      disabled={isPending}
-                      className="flex-1"
-                    />
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      disabled={isPending || isRateLimited}
-                    >
-                      {isPending && !preview ? (
-                        <>
-                          <Spinner data-icon="inline-start" />
-                          {t("addLinkDialog.resolving")}
-                        </>
-                      ) : (
-                        t("addLinkDialog.resolve")
-                      )}
-                    </Button>
-                  </div>
-                  {field.state.meta.isTouched && (
-                    <FieldError
-                      errors={toFieldErrors(field.state.meta.errors)}
-                    />
-                  )}
-                </Field>
-              )}
+              {(field) => {
+                const errors = isLinkNotOpened
+                  ? [{ message: t("errors.linkNotOpened") }]
+                  : field.state.meta.isTouched
+                    ? toFieldErrors(field.state.meta.errors)
+                    : [];
+                const isInvalid = errors.length > 0 || undefined;
+
+                return (
+                  <Field data-invalid={isInvalid}>
+                    <FieldLabel htmlFor={field.name}>
+                      {t("addLinkDialog.urlLabel")}
+                    </FieldLabel>
+                    <div className="flex gap-2">
+                      <Input
+                        ref={urlInputRef}
+                        id={field.name}
+                        name={field.name}
+                        type="url"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => {
+                          setIsLinkNotOpened(false);
+                          field.handleChange(e.target.value);
+                        }}
+                        placeholder={t("addLinkDialog.urlPlaceholder")}
+                        readOnly={isPending}
+                        aria-invalid={isInvalid}
+                        className="flex-1"
+                      />
+                      <Button
+                        type="submit"
+                        variant="outline"
+                        disabled={isPending}
+                        focusableWhenDisabled
+                      >
+                        {isPending && !preview ? (
+                          <>
+                            <Spinner data-icon="inline-start" />
+                            {t("addLinkDialog.resolving")}
+                          </>
+                        ) : (
+                          t("addLinkDialog.resolve")
+                        )}
+                      </Button>
+                    </div>
+                    <FieldError errors={errors} />
+                  </Field>
+                );
+              }}
             </form.Field>
           </form>
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-md border border-destructive bg-destructive/10 p-3"
-            >
-              <TypographyMuted className="text-destructive">
-                {errorMessage}
-              </TypographyMuted>
-            </div>
-          )}
 
           {preview && (
             <div className="space-y-2">
@@ -299,10 +224,6 @@ export function AddLinkDialog({
           )}
         </div>
 
-        <div aria-live="assertive" className="sr-only">
-          {rateLimitAnnouncement}
-        </div>
-
         <DialogFooter>
           <Button
             variant="outline"
@@ -311,28 +232,20 @@ export function AddLinkDialog({
           >
             {tCommon("actions.cancel")}
           </Button>
-          <div className="flex flex-col items-end gap-1">
-            <Button
-              onClick={handleAdd}
-              disabled={!preview || isPending || isRateLimited}
-            >
-              {isPending && preview ? (
-                <>
-                  <Spinner data-icon="inline-start" />
-                  {t("addLinkDialog.adding")}
-                </>
-              ) : (
-                t("addLinkDialog.confirm")
-              )}
-            </Button>
-            {isRateLimited && (
-              <TypographyMuted className="text-xs">
-                {t("addLinkDialog.rateLimitCountdown", {
-                  seconds: String(rateLimitCountdown),
-                })}
-              </TypographyMuted>
+          <Button
+            onClick={handleAdd}
+            disabled={!preview || isPending}
+            focusableWhenDisabled
+          >
+            {isPending && preview ? (
+              <>
+                <Spinner data-icon="inline-start" />
+                {t("addLinkDialog.adding")}
+              </>
+            ) : (
+              t("addLinkDialog.confirm")
             )}
-          </div>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
