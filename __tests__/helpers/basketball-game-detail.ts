@@ -1,5 +1,4 @@
 import {
-  GameRole,
   GameStatus,
   GameVisibility,
   SportType,
@@ -7,7 +6,7 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { gameViewerCan } from "./game-viewer-can";
+import { mockTeam, nothingAllowed } from "../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "./planned-game-fields";
 
 export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -22,8 +21,7 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
       periods: 4,
     },
     gameStatus: GameStatus.IN_PROGRESS,
-    viewerGameRole: GameRole.OWNER,
-    viewerCan: gameViewerCan(),
+    ...nothingAllowed,
     visibility: GameVisibility.PUBLIC,
     viewerInvitation: null,
     statEntryMode: StatEntryMode.OPEN,
@@ -31,30 +29,24 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
     participants: {
       edges: [
         {
-          node: {
-            __typename: "TeamInstance",
+          node: mockTeam({
             id: "10",
             name: "Team Alpha",
-            roster: [],
-            guests: [],
             metadata: {
               __typename: "BasketballParticipantMetadata",
               score: 45,
             },
-          },
+          }),
         },
         {
-          node: {
-            __typename: "TeamInstance",
+          node: mockTeam({
             id: "11",
             name: "Team Beta",
-            roster: [],
-            guests: [],
             metadata: {
               __typename: "BasketballParticipantMetadata",
               score: 38,
             },
-          },
+          }),
         },
       ],
     },

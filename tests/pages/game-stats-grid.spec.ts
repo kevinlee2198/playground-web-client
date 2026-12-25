@@ -3,7 +3,7 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import { answerGamePage } from "../fixtures/game-answers";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
-import { mockGameViewerCan, mockTeam, mockUserRef } from "../fixtures/mock-data/games";
+import { mockTeam, mockUserRef, nothingAllowed } from "../fixtures/mock-data/games";
 import { test, expect } from "../fixtures/test-fixtures";
 
 const maya = mockUserRef("user-maya", "Maya Lee");
@@ -17,7 +17,8 @@ async function openBasketball(page: Page, next: NextFixture, third = longName) {
     {
       id: "game-grid",
       gameStatus: "COMPLETE",
-      viewerCan: mockGameViewerCan({ enterStats: true }),
+      ...nothingAllowed,
+      canEnterStats: true,
       participants: buildConnection([mockTeam({ name: "Home", roster: [maya, noor, third] })]),
     },
     {
@@ -56,7 +57,8 @@ async function openFootball(page: Page, next: NextFixture) {
     sportType: "FOOTBALL",
     metadata: { __typename: "FootballGameMetadata", footballFormat: "AMERICAN_FOOTBALL", periods: 4 },
     gameStatus: "COMPLETE",
-    viewerCan: mockGameViewerCan({ enterStats: true }),
+    ...nothingAllowed,
+    canEnterStats: true,
     participants: buildConnection([mockTeam({ name: "Home", roster })]),
   });
   await page.goto("/en/game/game-football");

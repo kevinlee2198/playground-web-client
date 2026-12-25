@@ -107,7 +107,7 @@ Tell these apart by type. No screen or action branches on a code or a text, and 
 - **Loading** a page or list ends in its content, "nothing here" (`Empty`), "couldn't load" with Retry (`LoadError`, `PageLoadError`), "sign in" (`SignInState`) or not found. Something hidden from the person looks the same as something that does not exist.
 - **Reading in the browser.** If the page can read it on the server, do that. After the page has loaded, a component reads with a GET route handler, never with a server action, and shows loading with plain state, never by awaiting in a transition: either would hold back what a person presses. Server actions are for changes. Two exceptions: the link preview (`resolveUrl`) checks something the person entered, so it is sent like a change; the live connection's token comes from a POST route, because the answer is a credential.
 - **Lists.** Never count or filter only the entries loaded so far; ask the server.
-- **Permissions.** Show a button only if the server says the person may use it. Never work that out from a role.
+- **Permissions.** Show a button only if the server says the person may use it. Never work that out from a role. Ask the thing itself, as `canStart: can(action: START)`; a team answers `JOIN` for itself.
 - **Scores.** A score nobody entered is shown as missing, never as 0–0. A tie is a result.
 - **Nothing without a reader.** Request only fields the app reads, and offer a setting only if it changes something. Remove what your change leaves unread.
 - **Texts and dates.** General texts live under `common` in the messages file; a special one needs a reason. Format dates with next-intl's formatter, and a game's date with `formatGameDate`, which keeps a day without a time the same in every time zone.

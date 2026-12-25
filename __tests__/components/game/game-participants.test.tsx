@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/components/game/add-team-form", () => ({
@@ -44,10 +43,6 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-vi.mock("@/components/game/individual-participant-list", () => ({
-  IndividualParticipantList: () => <div />,
-}));
-
 import {
   addTeamParticipant,
   joinTeam,
@@ -58,10 +53,14 @@ import type { AddTeamForm } from "@/components/game/add-team-form";
 import { GameParticipants } from "@/components/game/game-participants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { toast } from "@/components/ui/toast";
-import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
+import {
+  mockIndividual,
+  mockTeam,
+  nothingAllowed,
+  type MockTeam,
+} from "../../../tests/fixtures/mock-data/games";
 
-const myTeam: GameParticipant_TeamInstance_Fragment = {
-  __typename: "TeamInstance",
+const myTeam = mockTeam({
   id: "7",
   name: "Hawks",
   roster: [
@@ -73,9 +72,7 @@ const myTeam: GameParticipant_TeamInstance_Fragment = {
       profilePicture: null,
     },
   ],
-  guests: [],
-  metadata: null,
-};
+});
 
 const bob = {
   __typename: "User",
@@ -85,18 +82,18 @@ const bob = {
   profilePicture: null,
 } as const;
 
-const bobsTeam: GameParticipant_TeamInstance_Fragment = { ...myTeam, roster: [bob] };
+const bobsTeam: MockTeam = { ...myTeam, roster: [bob], canJoin: true };
 
-const emptyTeam: GameParticipant_TeamInstance_Fragment = { ...myTeam, roster: [] };
+const emptyTeam: MockTeam = { ...myTeam, roster: [], canJoin: true };
 
-const teamWithHidden: GameParticipant_TeamInstance_Fragment = {
+const teamWithHidden: MockTeam = {
   ...myTeam,
   roster: [...myTeam.roster, { __typename: "HiddenUser" }],
 };
 
 function participants(
-  viewerCan: Partial<GameDetailFragment["viewerCan"]>,
-  teams: GameParticipant_TeamInstance_Fragment[] = [],
+  answers: Partial<GameDetailFragment>,
+  teams: MockTeam[] = [],
   gameStatus = "SCHEDULED",
 ) {
   const game = {
@@ -105,10 +102,10 @@ function participants(
     metadata: { __typename: "BaseballGameMetadata" },
     gameStatus,
     visibility: "PUBLIC",
-    viewerGameRole: null,
     viewerInvitation: null,
     participants: { edges: teams.map((node) => ({ node })) },
-    viewerCan: gameViewerCan(viewerCan),
+    ...nothingAllowed,
+    ...answers,
   } as unknown as GameDetailFragment;
   return <GameParticipants game={game} currentUserId="1" />;
 }
@@ -118,32 +115,93 @@ function renderParticipants(...args: Parameters<typeof participants>) {
 }
 
 describe("GameParticipants Add Team", () => {
-  it("PUBLIC non-manager with join=true sees no Add Team", () => {
-    renderParticipants({ join: true, addParticipants: false });
+  it('hides "Add Team" when canAddParticipants is false', () => {
+    renderParticipants({ canAddParticipants: false });
     expect(screen.queryByText("Add Team")).toBeNull();
   });
 
-  it("manager sees Add Team", () => {
-    renderParticipants({ addParticipants: true });
+  it('shows "Add Team" when canAddParticipants is true', () => {
+    renderParticipants({ canAddParticipants: true });
     expect(screen.getByText("Add Team")).toBeTruthy();
   });
 });
 
 describe("GameParticipants Leave team", () => {
-  it('hides "Leave team" when viewerCan.leave is false, for a viewer on the team', () => {
-    renderParticipants({ leave: false }, [myTeam]);
+  it('hides "Leave team" when canLeave is false, for a viewer on the team', () => {
+    renderParticipants({ canLeave: false }, [myTeam]);
     expect(screen.queryByRole("button", { name: "Leave Team" })).toBeNull();
   });
 
-  it('shows "Leave team" when viewerCan.leave is true', () => {
-    renderParticipants({ leave: true }, [myTeam]);
+  it('shows "Leave team" when canLeave is true', () => {
+    renderParticipants({ canLeave: true }, [myTeam]);
     expect(screen.getByRole("button", { name: "Leave Team" })).toBeTruthy();
+  });
+});
+
+describe("GameParticipants Join team", () => {
+  it("each team shows its own answer", async () => {
+    vi.mocked(joinTeam).mockResolvedValue({ kind: "worked", data: {} } as never);
+    renderParticipants({ canLeave: true }, [myTeam, { ...bobsTeam, id: "8" }]);
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Leave Team",
+      "Join Team",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join Team" }));
+    await waitFor(() =>
+      expect(joinTeam).toHaveBeenCalledExactlyOnceWith("alice", {
+        teamInstanceId: "8",
+        userId: "1",
+      }),
+    );
+  });
+});
+
+describe("GameParticipants of a singles game", () => {
+  const singles = {
+    sportType: "TENNIS",
+    metadata: {
+      __typename: "TennisGameMetadata",
+      tennisFormat: "SINGLES",
+      tennisBestOf: 3,
+      tiebreakFinalSet: true,
+    },
+  } as const;
+
+  it.each([
+    ["canJoin", "Join Game", bob],
+    ["canLeave", "Leave Game", myTeam.roster[0]],
+    ["canAddParticipants", "Remove member Bob", bob],
+  ] as const)("%s shows %s and nothing else", (answer, name, participant) => {
+    renderParticipants({
+      ...singles,
+      participants: { edges: [{ node: mockIndividual({ participant }) }] },
+      [answer]: true,
+    });
+
+    expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name })]);
+  });
+
+  it("offers no Join once two people play, even when canJoin", () => {
+    renderParticipants({
+      ...singles,
+      participants: {
+        edges: [
+          { node: mockIndividual({ id: "11", participant: bob }) },
+          { node: mockIndividual({ id: "12", participant: { ...bob, id: "3" } }) },
+        ],
+      },
+      canJoin: true,
+    });
+
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 
 describe("GameParticipants hidden team member", () => {
   it("shows a hidden team member as Hidden player, without a link, a You badge or a remove control", () => {
-    renderParticipants({ addParticipants: true }, [teamWithHidden]);
+    renderParticipants({ canAddParticipants: true }, [teamWithHidden]);
     const hiddenName = screen.getByText("Hidden player");
     expect(hiddenName.closest("a")).toBeNull();
     expect(screen.getAllByText("You")).toHaveLength(1);
@@ -158,14 +216,12 @@ describe("GameParticipants hidden team member", () => {
   });
 
   it("counts a hidden member in the team size", () => {
-    renderParticipants({ addParticipants: true }, [teamWithHidden]);
+    renderParticipants({ canAddParticipants: true }, [teamWithHidden]);
     expect(screen.getByText("2 members")).toBeTruthy();
   });
 
   it("lists a team whose only members are hidden instead of showing the empty state", () => {
-    renderParticipants({ join: true }, [
-      { ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }] },
-    ]);
+    renderParticipants({}, [{ ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }] }]);
     expect(screen.getByText("Hidden player")).toBeTruthy();
     expect(screen.queryByText("This team is waiting for members")).toBeNull();
   });
@@ -175,7 +231,7 @@ describe("GameParticipants guests", () => {
   const gus = { __typename: "GuestParticipant", id: "1", displayName: "Gus" } as const;
 
   it("lists a team's guests after its members, without a link or a remove control, and counts them", () => {
-    renderParticipants({ addParticipants: true }, [{ ...myTeam, guests: [gus] }]);
+    renderParticipants({ canAddParticipants: true }, [{ ...myTeam, guests: [gus] }]);
 
     const guestName = screen.getByText("Gus");
     expect(
@@ -196,7 +252,7 @@ describe("GameParticipants guests", () => {
 });
 
 describe("GameParticipants changes", () => {
-  const all = { join: true, leave: true, addParticipants: true };
+  const all = { canLeave: true, canAddParticipants: true };
   const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const teamButtons = () =>
     screen.getAllByRole("button").filter((button) => button.textContent !== "Add Team");
@@ -211,7 +267,7 @@ describe("GameParticipants changes", () => {
       action: leaveTeam,
       input: { teamInstanceId: "7", userId: "1" },
       team: myTeam,
-      noLongerOffered: [{ ...all, leave: false }, myTeam],
+      noLongerOffered: [{ ...all, canLeave: false }, myTeam],
     },
     {
       title: "Remove Team",
@@ -224,7 +280,7 @@ describe("GameParticipants changes", () => {
       action: removeTeamParticipant,
       input: { id: "7" },
       team: bobsTeam,
-      noLongerOffered: [{ ...all, addParticipants: false }, bobsTeam],
+      noLongerOffered: [{ ...all, canAddParticipants: false }, bobsTeam],
     },
     {
       title: "Remove member",
@@ -292,14 +348,14 @@ describe("GameParticipants changes", () => {
 
   it.each([
     ...questions,
-    { ...questions[2], noLongerOffered: [{ ...all, addParticipants: false }, bobsTeam] as const },
+    { ...questions[2], noLongerOffered: [{ ...all, canAddParticipants: false }, bobsTeam] as const },
   ])(
     "$title closes when it is no longer offered, and stays closed when it is offered again",
     async (question) => {
       const { rerender } = openQuestion(question);
-      const [viewerCan, team] = question.noLongerOffered;
+      const [answers, team] = question.noLongerOffered;
 
-      rerender(participants(viewerCan, [team], "IN_PROGRESS"));
+      rerender(participants(answers, [team], "IN_PROGRESS"));
       await isGone(question.title);
       await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Participants$/));
 

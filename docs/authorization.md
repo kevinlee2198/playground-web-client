@@ -126,22 +126,26 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Remove editor           | Game owner only                          | `removeGameEditor`       |
 | Transfer ownership      | Game owner only                          | `transferGameOwnership`  |
 
+An admin of the game's league or group may update, start and end it too.
+
 ### Frontend Fields for Game Management
 
-| Field                 | Type                   | Description                                                                                                                                                                           |
-| --------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Game.viewerGameRole` | `GameRole?`            | The current viewer's management role: `OWNER`, `EDITOR`, or `null` (no management role). Use this to conditionally render edit/delete/management buttons. `null` for anonymous users. |
-| `Game.members(...)`   | `GameMemberConnection` | Paginated list of management members (owner + editors). Use for the editor management screen. Each `GameMember` has `user: User!` and `role: GameRole!`.                              |
+| Field                      | Type                   | Description                                                                                                                                              |
+| -------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Game.can(action)`         | `Boolean!`             | Whether the viewer may do this to the game right now. `false` for a visitor.                                                                             |
+| `TeamInstance.can(action)` | `Boolean!`             | Whether the viewer may do this to the team right now. Only `JOIN` can be asked about a team. `false` for a visitor.                                      |
+| `Game.members(...)`        | `GameMemberConnection` | Paginated list of management members (owner + editors). Use for the editor management screen. Each `GameMember` has `user: User!` and `role: GameRole!`. |
 
-**Frontend button visibility logic:**
+**Frontend button visibility logic:** the app shows a button when the server answers `can(action: …)` with `true` for it. Nothing is worked out from a role.
 
-| UI Element                  | Show When                                  |
-| --------------------------- | ------------------------------------------ |
-| Edit game button            | `viewerGameRole != null` (OWNER or EDITOR) |
-| Delete game button          | `viewerGameRole == OWNER`                  |
-| Manage editors button       | `viewerGameRole == OWNER`                  |
-| Start/End game button       | `viewerGameRole != null`                   |
-| Finalize/Unfinalize results | `viewerGameRole != null`                   |
+| UI Element                  | Asks                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| Edit game button            | `Game.can(action: UPDATE)`                                                    |
+| Delete game button          | `Game.can(action: DELETE)`                                                    |
+| Manage editors button       | `Game.can(action: MANAGE_EDITORS)`                                            |
+| Start/End game button       | `Game.can(action: START)` / `Game.can(action: END)`                           |
+| Finalize/Unfinalize results | `Game.can(action: FINALIZE_RESULTS)` / `Game.can(action: UNFINALIZE_RESULTS)` |
+| Join team button            | `TeamInstance.can(action: JOIN)`, for each team                               |
 
 ### Visibility-Based Access
 
@@ -852,10 +856,10 @@ A user can be re-invited after:
 
 ### Frontend Fields for Invitations
 
-| Field                   | Type                       | Description                                                                                            |
-| ----------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `Game.viewerInvitation` | `GameInvitation?`          | The current viewer's invitation (PENDING or ACCEPTED). Null if none. Follows `viewerGameRole` pattern. |
-| `Game.invitations(...)` | `GameInvitationConnection` | Paginated invitations for the game. Returns empty connection for non-managers (soft auth).             |
+| Field                   | Type                       | Description                                                                                |
+| ----------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
+| `Game.viewerInvitation` | `GameInvitation?`          | The current viewer's invitation (PENDING or ACCEPTED). Null if none.                       |
+| `Game.invitations(...)` | `GameInvitationConnection` | Paginated invitations for the game. Returns empty connection for non-managers (soft auth). |
 
 ### Invitation Filters on Game Queries
 

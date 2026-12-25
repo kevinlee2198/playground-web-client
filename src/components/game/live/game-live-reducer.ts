@@ -19,7 +19,6 @@ function withLiveGame(
     id: live.id ?? game.id,
     gameStatus: live.gameStatus ?? game.gameStatus,
     visibility: live.visibility ?? game.visibility,
-    viewerCan: live.viewerCan ?? game.viewerCan,
     scoreRecorded: live.scoreRecorded ?? game.scoreRecorded,
     metadata: live.metadata ?? game.metadata,
     participants: live.participants ?? game.participants,

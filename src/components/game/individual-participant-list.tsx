@@ -52,8 +52,7 @@ export function IndividualParticipantList({
     getParticipantName(participant, t),
   );
 
-  const showJoinButton =
-    !atParticipantLimit && !currentUserParticipant && canJoin;
+  const showJoinButton = !atParticipantLimit && canJoin;
 
   function handleJoinGame(): void {
     send((owner) => addIndividualParticipant(owner, { gameId, userId: currentUserId }), {

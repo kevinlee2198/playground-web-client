@@ -14,9 +14,10 @@ import {
   liveGameOf,
   type MockGame,
   mockGame,
-  mockGameViewerCan,
   mockTeam,
   mockUserRef,
+  nothingAllowed,
+  tennisDoubles,
 } from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
 
@@ -28,7 +29,8 @@ function game(revision: number, homeScore: number, homeRoster = [maya]): MockGam
     id: "game-live",
     revision,
     gameStatus: "IN_PROGRESS",
-    viewerCan: mockGameViewerCan({ enterStats: true }),
+    ...nothingAllowed,
+    canEnterStats: true,
     participants: buildConnection([
       mockTeam({
         id: "home",
@@ -54,6 +56,13 @@ function homeScore(page: Page, score: number) {
     .locator("[aria-live='polite'][aria-atomic='true']")
     .filter({ hasText: "Home Team" })
     .getByText(String(score), { exact: true });
+}
+
+function joinButtonOf(page: Page, teamName: string) {
+  return page
+    .locator(".shadow-card")
+    .filter({ hasText: teamName })
+    .getByRole("button", { name: "Join Team" });
 }
 
 function points(page: Page, value: number | "no value") {
@@ -155,9 +164,10 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   authenticatedPage: page,
   next,
 }) => {
+  const answers = { ...nothingAllowed, canUpdate: true };
   const open = {
     ...game(5, 9),
-    viewerCan: mockGameViewerCan({ update: true }),
+    ...answers,
     startDate: "2026-12-01T12:00:00Z",
     viewerInvitation: {
       id: "invitation-1",
@@ -195,7 +205,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   });
   subscription.send({
     __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf({ ...open, ...game(7, 11), viewerCan: open.viewerCan }),
+    game: liveGameOf({ ...open, ...game(7, 11), ...answers }),
   });
 
   await expect(homeScore(page, 11)).toBeVisible();
@@ -206,6 +216,49 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   await expect(form.getByRole("button", { name: "January 15, 2027" })).toBeVisible();
   await expect(form.getByRole("combobox")).toHaveValue(/New City/);
   await expect(form.getByRole("radio", { name: "Manager only" })).toBeChecked();
+});
+
+test("a live update changes the buttons", async ({ authenticatedPage: page, next }) => {
+  const noah = mockUserRef("user-noah", "Noah Kim");
+  const olive = mockUserRef("user-olive", "Olive Park");
+  const planned = mockGame({
+    id: "game-live",
+    revision: 5,
+    ...tennisDoubles,
+    participants: buildConnection([
+      mockTeam({ id: "home", name: "Home Team", roster: [maya], canJoin: true }),
+      mockTeam({ id: "away", name: "Away Team", roster: [noah, olive] }),
+    ]),
+  });
+  answerGamePage(next, planned);
+  const events = await serveGameEvents(page);
+  await page.goto("/en/game/game-live");
+  const start = page.getByRole("button", { name: "Start Game" });
+  const end = page.getByRole("button", { name: "End Game" });
+  await expect(start).toBeVisible();
+  await expect(end).toHaveCount(0);
+  await expect(joinButtonOf(page, "Home Team")).toBeVisible();
+  await expect(joinButtonOf(page, "Away Team")).toHaveCount(0);
+
+  const started = mockGame({
+    id: "game-live",
+    revision: 6,
+    gameStatus: "IN_PROGRESS",
+    ...tennisDoubles,
+    participants: buildConnection([
+      mockTeam({ id: "home", name: "Home Team", roster: [maya, noah] }),
+      mockTeam({ id: "away", name: "Away Team", roster: [olive], canJoin: true }),
+    ]),
+  });
+  (await events.subscription()).send({
+    __typename: "GameStartedEvent",
+    game: liveGameOf(started),
+  });
+
+  await expect(end).toBeVisible();
+  await expect(start).toHaveCount(0);
+  await expect(joinButtonOf(page, "Home Team")).toHaveCount(0);
+  await expect(joinButtonOf(page, "Away Team")).toBeVisible();
 });
 
 test("a player who is removed and added again gets the kept stats back", async ({

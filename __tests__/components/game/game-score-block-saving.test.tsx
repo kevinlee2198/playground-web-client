@@ -12,8 +12,8 @@ import { toast } from "@/components/ui/toast";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
 import type { ParticipantMetadataInput } from "@/graphql/inputs.generated";
+import { mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
-import { gameViewerCan } from "../../helpers/game-viewer-can";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Outcome = Awaited<ReturnType<typeof updateParticipantScores>>;
@@ -41,7 +41,7 @@ beforeEach(() => {
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
     <GameScoreBlock
-      game={basketballGameDetail({ viewerCan: gameViewerCan({ update: true }), ...overrides })}
+      game={basketballGameDetail({ canUpdate: true, ...overrides })}
       statusPill={<span id="game-status" tabIndex={-1} />}
     />
   );
@@ -60,14 +60,11 @@ function save() {
 function sides(metadata: ParticipantMetadataFragment[]): GameDetailFragment["participants"] {
   return {
     edges: metadata.map((sideMetadata, index) => ({
-      node: {
-        __typename: "TeamInstance",
+      node: mockTeam({
         id: String(10 + index),
         name: `Team ${index}`,
-        roster: [],
-        guests: [],
         metadata: sideMetadata,
-      },
+      }),
     })),
   };
 }

@@ -22,7 +22,6 @@ import { NotificationsDocument } from "@/app/api/read/notifications/notification
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameInput, UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
-import type { UserRef } from "@/lib/types/game";
 import { test, expect } from "../fixtures/test-fixtures";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -37,12 +36,14 @@ import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
-  mockGameViewerCan,
   mockIndividual,
   mockLoggedGame,
   mockTeam,
   mockUserRef,
+  nothingAllowed,
+  tennisDoubles,
   type MockGame,
+  type MockTeam,
 } from "../fixtures/mock-data/games";
 import { buildConnection, emptyConnection } from "../fixtures/mock-data/connection";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
@@ -267,7 +268,7 @@ test.describe("Game Detail Page", () => {
     const game: Partial<MockGame> = {
       gameStatus: "COMPLETE",
       participants: scoredTeams,
-      viewerCan: mockGameViewerCan(),
+      ...nothingAllowed,
     };
     answerGamePage(next, game, { BASKETBALL: null });
     await authenticatedPage.goto("/en/game/game-1");
@@ -335,7 +336,7 @@ test.describe("Game Detail Page", () => {
             mockTeam({ id: "p1", name: "Team A", roster: [alice] }),
             mockTeam({ id: "p2", name: "Team B" }),
           ]),
-          viewerCan: mockGameViewerCan(),
+          ...nothingAllowed,
         },
         { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 12 })] },
       );
@@ -451,7 +452,6 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerGamePage(next, {
       gameStatus: "COMPLETE",
-      viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
@@ -466,7 +466,6 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerGamePage(next, {
       gameStatus: "FINALIZED",
-      viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
@@ -481,7 +480,6 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerGamePage(next, {
       gameStatus: "SCHEDULED",
-      viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
@@ -490,27 +488,11 @@ test.describe("Game Detail Page", () => {
     ).not.toBeVisible();
   });
 
-  test("authenticated: editor sees Confirm Results for a finished game", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerGamePage(next, {
-      gameStatus: "COMPLETE",
-      viewerGameRole: "EDITOR",
-    });
-    await authenticatedPage.goto("/en/game/game-1");
-    await openGameMenu(authenticatedPage);
-    await expect(
-      authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
-    ).toBeVisible();
-  });
-
   test("authenticated: edit dialog shows stat entry mode radio group", async ({
     authenticatedPage,
     next,
   }) => {
     answerGamePage(next, {
-      viewerGameRole: "OWNER",
       statEntryMode: "OPEN",
     });
     await authenticatedPage.goto("/en/game/game-1");
@@ -534,7 +516,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, { viewerGameRole: "OWNER" });
+    answerGamePage(next);
     next.onFetch(
       answer(UpdateGameDocument, () => ({
         data: { updateGame: { __typename: "UpdateGameResponse" as const } },
@@ -590,7 +572,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, { viewerGameRole: "OWNER" });
+    answerGamePage(next);
     next.onFetch(
       answer(GameMembersDocument, () => ({
         data: {
@@ -743,7 +725,7 @@ test.describe("Game Detail Page", () => {
       next,
     }) => {
       const release = Promise.withResolvers<void>();
-      answerGamePage(next, { viewerGameRole: "OWNER", statEntryMode: "OPEN" });
+      answerGamePage(next, { statEntryMode: "OPEN" });
       next.onFetch(
         answer(UpdateGameDocument, () => ({
           data: {
@@ -820,53 +802,34 @@ test.describe("Game Detail Page", () => {
     });
   });
 
-  test("authenticated: admin without a GameRole sees Start", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerGamePage(next, {
-      viewerGameRole: null,
-      viewerCan: mockGameViewerCan({
-        update: true,
-        start: true,
-        cancel: true,
-        addParticipants: true,
-      }),
-    });
+  test("authenticated: only the allowed action shows", async ({ authenticatedPage, next }) => {
+    answerGamePage(next, { ...nothingAllowed, canStart: true });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
       authenticatedPage.getByRole("button", { name: "Start Game" }),
-    ).toBeVisible();
-  });
-
-  test("authenticated: owner role without flags sees no actions", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerGamePage(next, {
-      viewerGameRole: "OWNER",
-      viewerCan: mockGameViewerCan(),
-    });
-    await authenticatedPage.goto("/en/game/game-1");
-    await expect(
-      authenticatedPage.getByLabel(/basketball/i).first(),
     ).toBeVisible();
     await expect(
       authenticatedPage.getByRole("button", { name: /more options/i }),
     ).toHaveCount(0);
-    await expect(
-      authenticatedPage.getByRole("button", { name: "Start Game" }),
-    ).toHaveCount(0);
+  });
+
+  test("authenticated: a cancelled game can be deleted", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { gameStatus: "CANCELLED" });
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+
+    await expect(page.getByRole("menuitem", { name: "Delete Game" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Edit Game" })).toHaveCount(0);
   });
 
   test("unauthenticated: public game shows no management controls", async ({
     unauthenticatedPage,
     next,
   }) => {
-    answerVisitedGamePage(next, {
-      viewerGameRole: null,
-      viewerCan: mockGameViewerCan(),
-    });
+    answerVisitedGamePage(next, nothingAllowed);
     await unauthenticatedPage.goto("/en/game/game-1");
     await expect(
       unauthenticatedPage.getByLabel(/basketball/i).first(),
@@ -888,8 +851,7 @@ test.describe("Game Detail Page", () => {
       next,
       {
         gameStatus: "COMPLETE",
-        viewerGameRole: null,
-        viewerCan: mockGameViewerCan(),
+        ...nothingAllowed,
         participants: buildConnection([mockTeam({ roster: [alice] })]),
       },
       { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 23 })] },
@@ -911,9 +873,8 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerGamePage(next, {
       visibility: "PUBLIC",
-      viewerGameRole: null,
-      viewerCan: mockGameViewerCan({ join: true, addParticipants: false }),
-      participants: buildConnection([mockTeam({ id: "team-a" })]),
+      ...nothingAllowed,
+      participants: buildConnection([mockTeam({ id: "team-a", canJoin: true })]),
     });
     next.onFetch(
       answer(AddUserToTeamInstanceDocument, ({ input }) => {
@@ -923,8 +884,8 @@ test.describe("Game Detail Page", () => {
         });
         answerGamePage(next, {
           visibility: "PUBLIC",
-          viewerGameRole: null,
-          viewerCan: mockGameViewerCan({ leave: true }),
+          ...nothingAllowed,
+          canLeave: true,
           participants: buildConnection([
             mockTeam({
               id: "team-a",
@@ -954,33 +915,24 @@ test.describe("Game Detail Page", () => {
     await expect(joinButton).toHaveCount(0);
   });
 
-  test("authenticated: joining a team that filled up meanwhile brings the page up to date", async ({
-    authenticatedPage,
+  test("authenticated: joining a doubles team that filled up meanwhile brings the page up to date", async ({
+    authenticatedPage: page,
     next,
   }) => {
     const alice = mockUserRef("user-alice", "Alice Example");
     const bob = mockUserRef("user-bob", "Bob Example");
-    const carol = mockUserRef("user-carol", "Carol Example");
-    const threeOnThree = (revision: number, roster: UserRef[]): Partial<MockGame> => ({
+    const doubles = (revision: number, team: MockTeam): Partial<MockGame> => ({
+      ...tennisDoubles,
+      ...nothingAllowed,
       revision,
-      metadata: {
-        __typename: "BasketballGameMetadata",
-        basketballFormat: "THREE_ON_THREE",
-        periods: null,
-      },
-      viewerGameRole: null,
-      viewerCan: mockGameViewerCan({ join: true }),
-      participants: buildConnection([mockTeam({ roster })]),
+      participants: buildConnection([team]),
     });
-    answerGamePage(next, threeOnThree(1, [alice, bob]));
-    await authenticatedPage.goto("/en/game/game-1");
-    const main = authenticatedPage.getByRole("main");
-    const joinButton = main.getByRole("button", { name: "Join Team" });
+    answerGamePage(next, doubles(1, mockTeam({ roster: [alice], canJoin: true })));
+    await page.goto("/en/game/game-1");
+    const joinButton = page.getByRole("button", { name: "Join Team" });
     await waitUntilLive(joinButton);
-    await expect(main.getByRole("link", { name: "Bob Example" })).toBeVisible();
-    await expect(main.getByRole("link", { name: "Carol Example" })).toHaveCount(0);
 
-    answerGamePage(next, threeOnThree(2, [alice, bob, carol]));
+    answerGamePage(next, doubles(2, mockTeam({ roster: [alice, bob] })));
     next.onFetch(
       answer(AddUserToTeamInstanceDocument, () => ({
         data: {
@@ -994,9 +946,45 @@ test.describe("Game Detail Page", () => {
     await joinButton.click();
 
     await expect(
-      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+      page.getByText("That's no longer possible. This page now shows the latest."),
     ).toBeVisible();
-    await expect(main.getByRole("link", { name: "Carol Example" })).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("link", { name: "Bob Example" }),
+    ).toBeVisible();
+    await expect(joinButton).toHaveCount(0);
+  });
+
+  test("authenticated: a person who may join no team sees no Join and no reason", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, {
+      ...nothingAllowed,
+      participants: buildConnection([
+        mockTeam({
+          id: "team-a",
+          name: "Team A",
+          roster: [mockUserRef("user-alice", "Alice Example")],
+        }),
+        mockTeam({ id: "team-b", name: "Team B" }),
+      ]),
+    });
+    await page.goto("/en/game/game-1");
+
+    const participants = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Participants" }),
+    });
+    await expect(participants).toMatchAriaSnapshot(`
+      - /children: deep-equal
+      - heading "Participants" [level=2]
+      - text: Team A 1 member AE
+      - link "Alice Example":
+        - /url: /en/user/alice
+      - text: Team B 0 members
+      - paragraph: This team is waiting for members
+    `);
+    await expect(participants.locator("[title]")).toHaveCount(0);
+    await expect(page.getByRole("main").getByText(/join/i)).toHaveCount(0);
   });
 
   test("authenticated: singles side with no participant shows as a former player", async ({
@@ -1266,7 +1254,7 @@ test.describe("delete game confirmation", () => {
   }) => {
     const dialog = await openDeleteDialog(authenticatedPage, next);
 
-    answerGamePage(next, { revision: 2, viewerCan: mockGameViewerCan({ update: true }) });
+    answerGamePage(next, { revision: 2, ...nothingAllowed, canUpdate: true });
     next.onFetch(
       answer(DeleteGameDocument, () => ({
         data: { deleteGame: { __typename: "RefusedError" as const, reference: "reference-1" } },

@@ -170,7 +170,7 @@ export function GameDetailClient({
   const isParticipant =
     currentUserId != null && rosterUserIds(state.game.participants).has(currentUserId);
 
-  const canContribute = state.game.viewerCan.addMedia;
+  const canContribute = state.game.canAddMedia;
 
   const sportFormat = getFormatFromMetadata(state.game.metadata);
   const isTeamBased = isKnownSport(state.game.sportType)
@@ -207,7 +207,7 @@ export function GameDetailClient({
           initialPageInfo={initialMediaPageInfo}
           canContribute={canContribute}
           currentUserId={currentUserId}
-          canModerateMedia={state.game.viewerCan.moderateMedia}
+          canModerateMedia={state.game.canModerateMedia}
           gameVisibility={state.game.visibility}
         />
       </section>

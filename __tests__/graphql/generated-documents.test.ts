@@ -1,9 +1,25 @@
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { buildSchema, parse, validate } from "graphql";
+import {
+  assertCompositeType,
+  assertEnumType,
+  buildSchema,
+  getNamedType,
+  isListType,
+  isNonNullType,
+  Kind,
+  parse,
+  print,
+  validate,
+  type GraphQLCompositeType,
+  type GraphQLOutputType,
+  type SelectionSetNode,
+} from "graphql";
 import { describe, expect, it } from "vitest";
 
 const GENERATED = /\.generated\.ts$/;
+
+const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));
 
 const files = globSync("src/**/*.{ts,tsx}");
 const modules = await Promise.all(
@@ -14,6 +30,63 @@ const modules = await Promise.all(
 const documents = modules
   .flatMap((module) => Object.entries(module))
   .filter((entry): entry is [string, string] => entry[0].endsWith("Document"));
+
+function aliasOf(action: string): string {
+  const words = action.toLowerCase().split("_");
+  return `can${words.map((word) => word[0].toUpperCase() + word.slice(1)).join("")}`;
+}
+
+function isList(type: GraphQLOutputType): boolean {
+  return isListType(isNonNullType(type) ? type.ofType : type);
+}
+
+type Question = { document: string; alias?: string; action: string; aboutListedGame: boolean };
+
+function questionsIn([document, text]: [string, string]): Question[] {
+  const { definitions } = parse(text);
+  const fragments = new Map(
+    definitions
+      .filter((definition) => definition.kind === Kind.FRAGMENT_DEFINITION)
+      .map((fragment) => [fragment.name.value, fragment]),
+  );
+
+  function questionsBelow(
+    { selections }: SelectionSetNode,
+    parent: GraphQLCompositeType,
+    inList: boolean,
+    inListedGame: boolean,
+  ): Question[] {
+    const aboutListedGame = inListedGame || (inList && parent.name === "Game");
+    return selections.flatMap((node) => {
+      if (node.kind !== Kind.FIELD) {
+        const fragment =
+          node.kind === Kind.FRAGMENT_SPREAD ? fragments.get(node.name.value)! : node;
+        const type = fragment.typeCondition
+          ? assertCompositeType(schema.getType(fragment.typeCondition.name.value))
+          : parent;
+        return questionsBelow(fragment.selectionSet, type, inList, aboutListedGame);
+      }
+      if (node.name.value === "can") {
+        const action = (node.arguments ?? []).map(({ value }) => print(value)).join();
+        return [{ document, alias: node.alias?.value, action, aboutListedGame }];
+      }
+      if (!node.selectionSet) return [];
+      const { type } = schema.getField(parent, node.name.value)!;
+      return questionsBelow(
+        node.selectionSet,
+        assertCompositeType(getNamedType(type)),
+        inList || isList(type),
+        aboutListedGame,
+      );
+    });
+  }
+
+  return definitions
+    .filter((definition) => definition.kind === Kind.OPERATION_DEFINITION)
+    .flatMap(({ operation, selectionSet }) =>
+      questionsBelow(selectionSet, schema.getRootType(operation)!, false, false),
+    );
+}
 
 describe("generated documents", () => {
   it("exist", () => {
@@ -30,9 +103,29 @@ describe("generated documents", () => {
     expect(unused.map(([name]) => name)).toEqual([]);
   });
 
-  const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));
-
   it.each(documents)("%s is complete and fits the schema", (_name, text) => {
     expect(validate(schema, parse(text)).map(({ message }) => message)).toEqual([]);
+  });
+
+  const questions = documents.flatMap(questionsIn);
+
+  it("ask can(action: …) under the alias can + the action", () => {
+    const misnamed = questions.filter(({ alias, action }) => alias !== aliasOf(action));
+    expect(misnamed).toEqual([]);
+  });
+
+  it("ask for every action the schema has", () => {
+    const actions = assertEnumType(schema.getType("Action")).getValues();
+    const asked = new Set(questions.map(({ action }) => action));
+
+    const unasked = actions.filter(({ name }) => !asked.has(name));
+    expect(unasked.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("do not ask can(action: …) about the games of a list", () => {
+    expect(
+      questions.filter(({ aboutListedGame }) => aboutListedGame),
+      "A list of games asks can(). Add batch reads to GameActions first, with a test that counts the statements.",
+    ).toEqual([]);
   });
 });

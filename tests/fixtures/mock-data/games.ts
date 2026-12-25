@@ -2,57 +2,42 @@ import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated
 import type {
   GameLiveFragment,
   GameParticipant_IndividualParticipant_Fragment,
-  GameParticipant_TeamInstance_Fragment,
-  GameParticipantFragment,
   GameUser_User_Fragment,
 } from "@/graphql/game.generated";
 import { buildConnection, emptyConnection } from "./connection";
 
 export type MockGame = NonNullable<GamePageQuery["game"]>;
 
-export function mockGameViewerCan(
-  overrides?: Partial<MockGame["viewerCan"]>,
-): MockGame["viewerCan"] {
-  return {
-    update: false,
-    delete: false,
-    start: false,
-    end: false,
-    cancel: false,
-    finalizeResults: false,
-    unfinalizeResults: false,
-    manageEditors: false,
-    invite: false,
-    enterStats: false,
-    enterOwnStats: false,
-    join: false,
-    leave: false,
-    addParticipants: false,
-    addMedia: false,
-    moderateMedia: false,
-    reportResult: false,
-    confirmResult: false,
-    disputeResult: false,
-    voidResult: false,
-    reschedule: false,
-    forfeit: false,
-    ...overrides,
-  };
-}
+type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${string}`>>;
 
-function managerCan({
-  viewerGameRole,
+export type MockTeam = Extract<
+  MockGame["participants"]["edges"][number]["node"],
+  { __typename: "TeamInstance" }
+>;
+
+export const nothingAllowed = {
+  canUpdate: false,
+  canDelete: false,
+  canStart: false,
+  canEnd: false,
+  canFinalizeResults: false,
+  canUnfinalizeResults: false,
+  canManageEditors: false,
+  canInvite: false,
+  canAddParticipants: false,
+  canEnterStats: false,
+  canEnterOwnStats: false,
+  canAddMedia: false,
+  canModerateMedia: false,
+  canJoin: false,
+  canLeave: false,
+} satisfies MockAnswers;
+
+function ownerCan({
   gameStatus,
   recording,
   metadata,
-  participants,
-}: Omit<MockGame, "viewerCan">): MockGame["viewerCan"] {
-  if (viewerGameRole === null) {
-    throw new Error(
-      "mockGame: pass viewerCan for a viewer without a game role; the role alone does not decide it",
-    );
-  }
-  const isOwner = viewerGameRole === "OWNER";
+}: Pick<MockGame, "gameStatus" | "recording" | "metadata">): MockAnswers {
   const isPlanned = recording === null;
   const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
   const isScheduled = gameStatus === "SCHEDULED";
@@ -61,30 +46,36 @@ function managerCan({
   const isFinalized = gameStatus === "FINALIZED";
   const hasStarted = isInProgress || isComplete || isFinalized;
   const isSingles = (Object.values(metadata) as unknown[]).includes("SINGLES");
-  return mockGameViewerCan({
-    update: !isOff,
-    delete: isOwner && !isOff,
-    start: isScheduled,
-    end: isInProgress,
-    cancel: isScheduled,
-    finalizeResults: isComplete && isPlanned,
-    unfinalizeResults: isFinalized,
-    manageEditors: isOwner,
-    invite: isScheduled || isInProgress,
-    enterStats: hasStarted,
-    join:
-      isPlanned &&
-      !isOff &&
-      !isFinalized &&
-      (isSingles || participants.edges.length > 0),
-    addParticipants: !isOff,
-    addMedia: hasStarted,
-    moderateMedia: true,
-  });
+  return {
+    ...nothingAllowed,
+    canUpdate: !isOff,
+    canDelete: true,
+    canStart: isScheduled,
+    canEnd: isInProgress,
+    canFinalizeResults: isComplete && isPlanned,
+    canUnfinalizeResults: isFinalized,
+    canManageEditors: true,
+    canInvite: isScheduled || isInProgress,
+    canAddParticipants: !isOff,
+    canEnterStats: hasStarted,
+    canAddMedia: hasStarted,
+    canModerateMedia: true,
+    canJoin: isSingles && isPlanned && !isOff && !isFinalized,
+  };
 }
 
-export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): MockGame {
-  const game: Omit<MockGame, "viewerCan"> = {
+export const tennisDoubles = {
+  sportType: "TENNIS",
+  metadata: {
+    __typename: "TennisGameMetadata",
+    tennisFormat: "DOUBLES",
+    tennisBestOf: 3,
+    tiebreakFinalSet: true,
+  },
+} satisfies Partial<MockGame>;
+
+export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
+  const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",
     revision: 0,
     startDate: new Date().toISOString(),
@@ -100,7 +91,6 @@ export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): M
     },
     gameStatus: "SCHEDULED",
     description: "A test game",
-    viewerGameRole: "OWNER",
     visibility: "PUBLIC",
     statEntryMode: "OPEN",
     viewerInvitation: null,
@@ -120,7 +110,7 @@ export function mockGame({ viewerCan, ...overrides }: Partial<MockGame> = {}): M
     media: emptyConnection(),
     ...overrides,
   };
-  return { ...game, viewerCan: viewerCan ?? managerCan(game) };
+  return { ...ownerCan(game), ...game };
 }
 
 export function liveGameOf(game: MockGame): GameLiveFragment {
@@ -128,8 +118,21 @@ export function liveGameOf(game: MockGame): GameLiveFragment {
     id: game.id,
     revision: game.revision,
     gameStatus: game.gameStatus,
-    viewerGameRole: game.viewerGameRole,
-    viewerCan: game.viewerCan,
+    canUpdate: game.canUpdate,
+    canDelete: game.canDelete,
+    canStart: game.canStart,
+    canEnd: game.canEnd,
+    canFinalizeResults: game.canFinalizeResults,
+    canUnfinalizeResults: game.canUnfinalizeResults,
+    canManageEditors: game.canManageEditors,
+    canInvite: game.canInvite,
+    canAddParticipants: game.canAddParticipants,
+    canEnterStats: game.canEnterStats,
+    canEnterOwnStats: game.canEnterOwnStats,
+    canAddMedia: game.canAddMedia,
+    canModerateMedia: game.canModerateMedia,
+    canJoin: game.canJoin,
+    canLeave: game.canLeave,
     visibility: game.visibility,
     scoreRecorded: game.scoreRecorded,
     shareToken: game.shareToken,
@@ -188,9 +191,7 @@ export function mockUserRef(id: string, displayName: string): GameUser_User_Frag
   };
 }
 
-export function mockTeam(
-  overrides?: Partial<GameParticipant_TeamInstance_Fragment>,
-): GameParticipantFragment {
+export function mockTeam(overrides?: Partial<MockTeam>): MockTeam {
   return {
     __typename: "TeamInstance",
     id: "participant-1",
@@ -198,13 +199,14 @@ export function mockTeam(
     metadata: null,
     roster: [],
     guests: [],
+    canJoin: false,
     ...overrides,
   };
 }
 
 export function mockIndividual(
   overrides?: Partial<GameParticipant_IndividualParticipant_Fragment>,
-): GameParticipantFragment {
+): GameParticipant_IndividualParticipant_Fragment {
   return {
     __typename: "IndividualParticipant",
     id: "participant-1",

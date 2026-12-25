@@ -56,16 +56,15 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
 
-  const { viewerCan } = game;
-  if (showDeleteDialog && !viewerCan.delete) setShowDeleteDialog(false);
+  if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
   const hasItemsBeforeDelete =
-    viewerCan.update ||
-    viewerCan.invite ||
-    viewerCan.unfinalizeResults ||
-    viewerCan.finalizeResults ||
-    viewerCan.manageEditors;
-  const hasMenuItem = hasItemsBeforeDelete || viewerCan.delete;
-  const hasControls = viewerCan.start || viewerCan.end || hasMenuItem;
+    game.canUpdate ||
+    game.canInvite ||
+    game.canUnfinalizeResults ||
+    game.canFinalizeResults ||
+    game.canManageEditors;
+  const hasMenuItem = hasItemsBeforeDelete || game.canDelete;
+  const hasControls = game.canStart || game.canEnd || hasMenuItem;
 
   function handleStart(): void {
     sendStart((owner) => startGame(owner, game.id));
@@ -88,7 +87,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
     <>
       {hasControls && (
         <div className="mt-4 flex items-center gap-2">
-          {viewerCan.start && (
+          {game.canStart && (
             <Button
               onClick={handleStart}
               disabled={isSaving}
@@ -98,7 +97,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
               {isStarting ? t("game.actions.starting") : t("game.actions.start")}
             </Button>
           )}
-          {viewerCan.end && (
+          {game.canEnd && (
             <Button
               ref={endButtonRef}
               onClick={() => setShowEndDialog(true)}
@@ -126,37 +125,37 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                 <MoreHorizontal className="h-4 w-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {viewerCan.update && (
+                {game.canUpdate && (
                   <DropdownMenuItem onClick={() => setShowUpdateDialog(true)}>
                     <Pencil className="h-4 w-4" />
                     {t("game.actions.edit")}
                   </DropdownMenuItem>
                 )}
-                {viewerCan.invite && (
+                {game.canInvite && (
                   <DropdownMenuItem onClick={() => setShowInviteDialog(true)}>
                     <UserPlus className="h-4 w-4" />
                     {t("invitations.inviteUsers")}
                   </DropdownMenuItem>
                 )}
-                {viewerCan.unfinalizeResults && (
+                {game.canUnfinalizeResults && (
                   <DropdownMenuItem onClick={handleUnfinalize} disabled={isSaving}>
                     <LockOpen className="h-4 w-4" />
                     {isUnfinalizing ? t("game.actions.unfinalizing") : t("game.actions.unfinalizeResults")}
                   </DropdownMenuItem>
                 )}
-                {viewerCan.finalizeResults && (
+                {game.canFinalizeResults && (
                   <DropdownMenuItem onClick={handleFinalize} disabled={isSaving}>
                     <Lock className="h-4 w-4" />
                     {isFinalizing ? t("game.actions.finalizing") : t("game.actions.finalizeResults")}
                   </DropdownMenuItem>
                 )}
-                {viewerCan.manageEditors && (
+                {game.canManageEditors && (
                   <DropdownMenuItem onClick={() => setShowEditorsDialog(true)}>
                     <Users className="h-4 w-4" />
                     {t("game.editors.title")}
                   </DropdownMenuItem>
                 )}
-                {viewerCan.delete && (
+                {game.canDelete && (
                   <>
                     {hasItemsBeforeDelete && <DropdownMenuSeparator />}
                     <DropdownMenuItem

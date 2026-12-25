@@ -48,7 +48,6 @@ interface TeamCardProps {
   team: GameParticipant_TeamInstance_Fragment;
   gameStatus: GameStatus;
   currentUserId: string;
-  isUserOnAnyTeam: boolean;
   canJoin: boolean;
   canLeave: boolean;
   canManageParticipants: boolean;
@@ -59,7 +58,6 @@ export function TeamCard({
   team,
   gameStatus,
   currentUserId,
-  isUserOnAnyTeam,
   canJoin,
   canLeave,
   canManageParticipants,
@@ -79,7 +77,6 @@ export function TeamCard({
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
-  const showJoinButton = !isUserOnTeam && !isUserOnAnyTeam && canJoin;
   const showLeaveButton = isUserOnTeam && canLeave;
 
   const borderColor = BORDER_COLORS[participantIndex % BORDER_COLORS.length];
@@ -155,7 +152,7 @@ export function TeamCard({
                 {t("game.participants.leaveTeam")}
               </Button>
             )}
-            {showJoinButton && (
+            {canJoin && (
               <Button
                 variant="outline"
                 size="sm"
@@ -204,7 +201,7 @@ export function TeamCard({
                     key={member.id}
                     user={member}
                     isCurrentUser={member.id === currentUserId}
-                    isEditor={canManageParticipants}
+                    canRemove={canManageParticipants}
                     isPending={isPending}
                     onRemove={() => setUserToRemove(member)}
                   />
@@ -224,7 +221,7 @@ export function TeamCard({
               <TypographyMuted className="text-center">
                 {t("game.participants.noMembersYet")}
               </TypographyMuted>
-              {showJoinButton && (
+              {canJoin && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -357,7 +354,7 @@ function NameOnlyRow({ name }: { name: string }) {
 interface RosterRowProps {
   user: UserRef;
   isCurrentUser: boolean;
-  isEditor: boolean;
+  canRemove: boolean;
   isPending: boolean;
   onRemove: () => void;
 }
@@ -365,7 +362,7 @@ interface RosterRowProps {
 function RosterRow({
   user,
   isCurrentUser,
-  isEditor,
+  canRemove,
   isPending,
   onRemove,
 }: RosterRowProps) {
@@ -403,7 +400,7 @@ function RosterRow({
           aria-hidden="true"
         />
 
-        {isEditor && (
+        {canRemove && (
           <Button
             variant="ghost"
             size="icon"

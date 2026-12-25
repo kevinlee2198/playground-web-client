@@ -14,7 +14,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
-import { mockGameViewerCan } from "../fixtures/mock-data/games";
+import { nothingAllowed } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { PNG_1X1_DATA_URI } from "../fixtures/mock-data/chat";
 import {
@@ -135,7 +135,6 @@ test.describe("Game Media Gallery", () => {
   }) => {
     answerGamePage(next, {
       gameStatus: "IN_PROGRESS",
-      viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
@@ -200,7 +199,6 @@ test.describe("Add Link Dialog", () => {
   }) => {
     answerGamePage(next, {
       gameStatus: "IN_PROGRESS",
-      viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /add link/i }).click();
@@ -213,7 +211,7 @@ test.describe("Add Link Dialog", () => {
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
+    answerGamePage(next, { gameStatus: "IN_PROGRESS" });
     answerPreview(next);
     await authenticatedPage.goto("/en/game/game-1");
     await authenticatedPage.getByRole("button", { name: /add link/i }).click();
@@ -230,7 +228,7 @@ test.describe("Add Link Dialog", () => {
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, { gameStatus: "IN_PROGRESS", viewerGameRole: "OWNER" });
+    answerGamePage(next, { gameStatus: "IN_PROGRESS" });
     answerPreview(next);
     answerAddedLink(next);
     await authenticatedPage.goto("/en/game/game-1");
@@ -270,8 +268,7 @@ test.describe("Public Game (Unauthenticated)", () => {
   function answerVisitedGameWithPhoto(next: NextFixture) {
     answerVisitedGamePage(next, {
       gameStatus: "IN_PROGRESS",
-      viewerGameRole: null,
-      viewerCan: mockGameViewerCan(),
+      ...nothingAllowed,
       media: buildConnection([mockImageMedia({ title: "My Photo" })]),
     });
   }

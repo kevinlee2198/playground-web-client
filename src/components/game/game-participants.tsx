@@ -18,7 +18,6 @@ import {
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { useChange } from "@/hooks/use-change";
-import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
@@ -46,18 +45,9 @@ export function GameParticipants({
   const isTeamBased = knownSport
     ? getSportParticipationType(game.sportType, sportFormat) === ParticipationType.TEAM
     : game.participants.edges.every((edge) => edge.node.__typename === "TeamInstance");
-  const canJoin = knownSport && game.viewerCan.join;
   const hasParticipants = game.participants.edges.length > 0;
   const maxParticipants = getSportMaxParticipants(game.sportType, sportFormat);
   const atParticipantLimit = game.participants.edges.length >= maxParticipants;
-
-  const isUserOnAnyTeam =
-    isTeamBased &&
-    game.participants.edges.some(
-      (edge) =>
-        edge.node.__typename === "TeamInstance" &&
-        edge.node.roster.some((u) => isUserRef(u) && u.id === currentUserId),
-    );
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;
 
@@ -70,7 +60,7 @@ export function GameParticipants({
         {knownSport &&
           isTeamBased &&
           !atParticipantLimit &&
-          game.viewerCan.addParticipants && (
+          game.canAddParticipants && (
             <Button
               ref={addTeamButtonRef}
               variant="outline"
@@ -108,10 +98,9 @@ export function GameParticipants({
                   team={participant}
                   gameStatus={game.gameStatus}
                   currentUserId={currentUserId}
-                  isUserOnAnyTeam={isUserOnAnyTeam}
-                  canJoin={canJoin}
-                  canLeave={game.viewerCan.leave}
-                  canManageParticipants={game.viewerCan.addParticipants}
+                  canJoin={knownSport && participant.canJoin}
+                  canLeave={game.canLeave}
+                  canManageParticipants={game.canAddParticipants}
                   participantIndex={index}
                 />
               );
@@ -127,9 +116,9 @@ export function GameParticipants({
           gameId={game.id}
           currentUserId={currentUserId}
           atParticipantLimit={atParticipantLimit}
-          canJoin={canJoin}
-          canLeave={game.viewerCan.leave}
-          canManageParticipants={game.viewerCan.addParticipants}
+          canJoin={knownSport && game.canJoin}
+          canLeave={game.canLeave}
+          canManageParticipants={game.canAddParticipants}
         />
       )}
 
