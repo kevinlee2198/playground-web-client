@@ -275,6 +275,61 @@ test.describe("User Profile Page", () => {
     await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
   });
 
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("a follower's buttons are inside the window", async ({ authenticatedPage, next }) => {
+      next.onFetch(
+        answerGraphQL(({ field, query }) => {
+          if (field === "user" && /\bfollowers\s*[({]/.test(query)) {
+            return {
+              data: {
+                user: {
+                  followers: {
+                    edges: [
+                      {
+                        node: {
+                          id: "f-ada",
+                          follower: {
+                            id: "11",
+                            username: "ada",
+                            displayName: "Ada Lovelace",
+                            profilePicture: null,
+                            viewerFollowsUser: false,
+                            userFollowsViewer: true,
+                            viewerSentFollowRequest: null,
+                          },
+                        },
+                      },
+                    ],
+                    pageInfo: { hasNextPage: false, endCursor: null },
+                  },
+                },
+              },
+            };
+          }
+          if (field === "user") {
+            const own = mockOwnUserResponse();
+            return { data: { user: { ...own.data.user, followerCount: 1 } } };
+          }
+        }),
+      );
+      answerProfileGames(next);
+      await authenticatedPage.goto("/en/user/testuser");
+      await authenticatedPage
+        .getByRole("main")
+        .getByRole("button", { name: "1 Followers" })
+        .click();
+      const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+      await expect(dialog.getByRole("button", { name: "Follow Ada Lovelace" })).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(
+        dialog.getByRole("button", { name: "More options for Ada Lovelace" }),
+      ).toBeInViewport({ ratio: 1 });
+    });
+  });
+
   test("followed private profile with hidden history shows the hidden state, not the private notice", async ({
     authenticatedPage,
     next,

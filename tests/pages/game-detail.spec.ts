@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { EndGameDocument, UpdateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
+import { GameMembersDocument } from "@/app/[locale]/game/game-editors.generated";
 import {
   AddUserToTeamInstanceDocument,
   UpdateGameParticipantsDocument,
@@ -505,6 +506,42 @@ test.describe("Game Detail Page", () => {
     await waitUntilLive(save);
     await save.click();
     await expect(dialog).toBeHidden();
+  });
+
+  test("authenticated: a long list of editors leaves the search below it free", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerGamePage(next, { viewerGameRole: "OWNER" });
+    next.onFetch(
+      answer(GameMembersDocument, () => ({
+        data: {
+          game: {
+            members: buildConnection(
+              Array.from({ length: 10 }, (_, index) => ({
+                id: `member-${index}`,
+                user: {
+                  ...mockUserRef(`user-${index}`, `Editor ${index}`),
+                  firstName: "Editor",
+                  lastName: String(index),
+                },
+                role: "EDITOR" as const,
+              })),
+            ),
+          },
+        },
+      })),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    const moreOptions = authenticatedPage.getByRole("button", { name: /more options/i });
+    await waitUntilLive(moreOptions);
+    await moreOptions.click();
+    await authenticatedPage.getByRole("menuitem", { name: "Manage Editors" }).click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Manage Editors" });
+    await expect(dialog.getByText("Editor 0", { exact: true })).toBeVisible();
+    const search = dialog.getByRole("textbox");
+    await search.click();
+    await expect(search).toBeFocused();
   });
 
   test.describe("edit dialog while saving", () => {
