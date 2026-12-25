@@ -23,6 +23,31 @@ afterAll(async () => {
   await keycloak.close();
 });
 
+interface ReadCall {
+  path: string;
+  load: () => Promise<{ GET: (request: NextRequest) => Promise<Response> }>;
+  variables: object;
+}
+
+async function readAs(jar: CookieJar, { path, load, variables }: ReadCall, data: object = {}) {
+  const { GET } = await load();
+  const send = vi.fn<typeof fetch>(async () => Response.json({ data }));
+  vi.stubGlobal("fetch", send);
+  const query = new URLSearchParams({ variables: JSON.stringify(variables) });
+
+  const response = await runRouteHandler(jar, () =>
+    GET(new NextRequest(`${APP_URL}/api/read/${path}?${query}`)),
+  );
+
+  return {
+    result: await response.json(),
+    sent: send.mock.calls.map(([, request]) => ({
+      hasToken: new Headers(request?.headers).has("authorization"),
+      ...JSON.parse(String(request?.body)),
+    })),
+  };
+}
+
 it.each([
   ["blocked-users", () => import("@/app/api/read/blocked-users/route")],
   ["current-user", () => import("@/app/api/read/current-user/route")],
@@ -35,16 +60,10 @@ it.each([
 ])(
   "%s asks for a sign-in and sends nothing when there is no session",
   async (path, load) => {
-    const { GET } = await load();
-    const send = vi.fn();
-    vi.stubGlobal("fetch", send);
+    const { result, sent } = await readAs(createCookieJar(), { path, load, variables: {} });
 
-    const response = await runRouteHandler(createCookieJar(), () =>
-      GET(new NextRequest(`${APP_URL}/api/read/${path}?variables=%7B%7D`)),
-    );
-
-    expect(await response.json()).toEqual({ kind: "signIn" });
-    expect(send).not.toHaveBeenCalled();
+    expect(result).toEqual({ kind: "signIn" });
+    expect(sent).toEqual([]);
   },
 );
 
@@ -90,23 +109,17 @@ it.each([
     list: members,
     asksFor: "($gameId:ID!){game(id:$gameId){members(first:50){",
   },
-])("$path gives a person the list, with their token", async ({ path, load, variables, data, list, asksFor }) => {
-  const { GET } = await load();
-  const send = vi.fn<typeof fetch>(async () => Response.json({ data }));
-  vi.stubGlobal("fetch", send);
-  const query = new URLSearchParams({ variables: JSON.stringify(variables) });
+])("$path gives a person the list, with their token", async ({ data, list, asksFor, ...call }) => {
+  const { result, sent } = await readAs(signedIn, call, data);
 
-  const response = await runRouteHandler(signedIn, () =>
-    GET(new NextRequest(`${APP_URL}/api/read/${path}?${query}`)),
-  );
-
-  expect(await response.json()).toEqual({ kind: "loaded", data: list });
-  expect(send).toHaveBeenCalledOnce();
-  const request = send.mock.calls[0][1];
-  expect(new Headers(request?.headers).has("authorization")).toBe(true);
-  const sent = JSON.parse(String(request?.body));
-  expect(sent.variables).toEqual(variables);
-  expect(sent.query).toContain(asksFor);
+  expect(result).toEqual({ kind: "loaded", data: list });
+  expect(sent).toEqual([
+    expect.objectContaining({
+      hasToken: true,
+      variables: call.variables,
+      query: expect.stringContaining(asksFor),
+    }),
+  ]);
 });
 
 const moreGames = basketballGameList();
@@ -158,36 +171,26 @@ it.each([
     page: moreMedia,
     asksFor: "game(id:$gameId){media(first:12 after:$after){",
   },
-])("$path gives a visitor the next page, without a token", async ({ path, load, variables, data, page, asksFor }) => {
-  const { GET } = await load();
-  const send = vi.fn<typeof fetch>(async () => Response.json({ data }));
-  vi.stubGlobal("fetch", send);
-  const query = new URLSearchParams({ variables: JSON.stringify(variables) });
+])("$path gives a visitor the next page, without a token", async ({ data, page, asksFor, ...call }) => {
+  const { result, sent } = await readAs(createCookieJar(), call, data);
 
-  const response = await runRouteHandler(createCookieJar(), () =>
-    GET(new NextRequest(`${APP_URL}/api/read/${path}?${query}`)),
-  );
-
-  expect(await response.json()).toEqual({ kind: "loaded", data: page });
-  expect(send).toHaveBeenCalledOnce();
-  const request = send.mock.calls[0][1];
-  expect(new Headers(request?.headers).has("authorization")).toBe(false);
-  const sent = JSON.parse(String(request?.body));
-  expect(sent.variables).toEqual(variables);
-  expect(sent.query).toContain(asksFor);
+  expect(result).toEqual({ kind: "loaded", data: page });
+  expect(sent).toEqual([
+    expect.objectContaining({
+      hasToken: false,
+      variables: call.variables,
+      query: expect.stringContaining(asksFor),
+    }),
+  ]);
 });
 
 it.each([
   ["followers", () => import("@/app/api/read/followers/route")],
   ["following", () => import("@/app/api/read/following/route")],
 ])("%s says not found for a list the server hides", async (path, load) => {
-  const { GET } = await load();
-  vi.stubGlobal("fetch", async () => Response.json({ data: { user: { [path]: null } } }));
-  const query = new URLSearchParams({ variables: JSON.stringify({ userId: "7", after: null }) });
+  const variables = { userId: "7", after: null };
 
-  const response = await runRouteHandler(createCookieJar(), () =>
-    GET(new NextRequest(`${APP_URL}/api/read/${path}?${query}`)),
-  );
+  const { result } = await readAs(createCookieJar(), { path, load, variables }, { user: { [path]: null } });
 
-  expect(await response.json()).toEqual({ kind: "notFound" });
+  expect(result).toEqual({ kind: "notFound" });
 });

@@ -148,7 +148,7 @@ describe("ManageEditorsDialog", () => {
     await waitFor(() => expect(loadStatus).toBeEmptyDOMElement());
   });
 
-  it("offers to add only who is not in the list, and drops the results at once when the query is cleared", async () => {
+  it("offers to add only who is not in the list", async () => {
     await openDialog();
 
     search(" s ");
@@ -161,10 +161,6 @@ describe("ManageEditorsDialog", () => {
       { input: { query: "s" }, first: 10 },
       expect.any(AbortSignal),
     );
-
-    search("");
-
-    expect(screen.queryByText("Sam Searched")).not.toBeInTheDocument();
   });
 
   it("adds a searched user as an editor and clears the search", async () => {

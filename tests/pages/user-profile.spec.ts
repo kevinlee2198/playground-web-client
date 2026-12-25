@@ -55,6 +55,19 @@ function mockFollow(id: string, displayName: string, viewerFollowsUser: boolean 
   };
 }
 
+function mockFollowers(from: number, to: number) {
+  return buildConnection(
+    Array.from({ length: to - from + 1 }, (_, index) =>
+      mockFollow(`${from + index}`, `Follower ${from + index}`),
+    ),
+  );
+}
+
+const firstFollowersPage = {
+  ...mockFollowers(1, 20),
+  pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
+};
+
 async function openFollowList(page: Page, count: string) {
   const button = page.getByRole("main").getByRole("button", { name: count });
   await waitUntilLive(button);
@@ -352,12 +365,6 @@ test.describe("User Profile Page", () => {
   }) => {
     const nextPagesAsked: string[] = [];
     const release = Promise.withResolvers<void>();
-    const followersFrom = (first: number, count: number) =>
-      buildConnection(
-        Array.from({ length: count }, (_, index) =>
-          mockFollow(`${first + index}`, `Follower ${first + index}`),
-        ),
-      );
     next.onFetch(
       answerGraphQL(({ field }) => {
         if (field === "user") return mockUserResponse({ followerCount: 23 });
@@ -378,18 +385,9 @@ test.describe("User Profile Page", () => {
         if (after) {
           nextPagesAsked.push(after);
           await release.promise;
-          return { data: { user: { followers: followersFrom(21, 3) } } };
+          return { data: { user: { followers: mockFollowers(21, 23) } } };
         }
-        return {
-          data: {
-            user: {
-              followers: {
-                ...followersFrom(1, 20),
-                pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
-              },
-            },
-          },
-        };
+        return { data: { user: { followers: firstFollowersPage } } };
       }),
     );
     answerProfileGames(next);
@@ -419,20 +417,7 @@ test.describe("User Profile Page", () => {
     next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 21 }) }));
     next.onFetch(
       answer(FollowersDocument, ({ after }) => ({
-        data: {
-          user: {
-            followers: after
-              ? buildConnection([mockFollow("21", "Follower 21")])
-              : {
-                  ...buildConnection(
-                    Array.from({ length: 20 }, (_, index) =>
-                      mockFollow(`${index + 1}`, `Follower ${index + 1}`),
-                    ),
-                  ),
-                  pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
-                },
-          },
-        },
+        data: { user: { followers: after ? mockFollowers(21, 21) : firstFollowersPage } },
       })),
     );
     answerProfileGames(next);

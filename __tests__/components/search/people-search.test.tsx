@@ -1,9 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import messages from "../../../messages/en.json";
 import { found, foundPeople, type SearchAnswer } from "../../helpers/found-users";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { readSearchUsers } = vi.hoisted(() => ({ readSearchUsers: vi.fn() }));
 
@@ -31,11 +30,7 @@ function type(value: string) {
 }
 
 beforeEach(() => {
-  render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <Search />
-    </NextIntlClientProvider>,
-  );
+  renderWithMessages(<Search />);
 });
 
 afterEach(() => {
