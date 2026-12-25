@@ -117,6 +117,7 @@ export function NotificationBell() {
 
   useNotificationSubscription({
     enabled: !!session?.user,
+    person: session?.subject ?? null,
     onNotification: handleIncomingNotification,
     onResync: loadNotifications,
   });

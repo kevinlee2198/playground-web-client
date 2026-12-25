@@ -1,7 +1,6 @@
 "use client";
 
 import { notificationInlineFragments } from "@/lib/graphql-fragments";
-import { readLiveToken } from "@/lib/graphql/live-token";
 import {
   disposeGraphQLWsClient,
   getGraphQLWsClient,
@@ -12,6 +11,7 @@ import { useEffect, useRef } from "react";
 
 interface UseNotificationSubscriptionOptions {
   enabled: boolean;
+  person: string | null;
   onNotification: (notification: Notification) => void;
   onResync: () => void;
 }
@@ -32,6 +32,7 @@ const SUBSCRIPTION_QUERY = jsonToGraphQLQuery({
 
 export function useNotificationSubscription({
   enabled,
+  person,
   onNotification,
   onResync,
 }: UseNotificationSubscriptionOptions): void {
@@ -54,7 +55,7 @@ export function useNotificationSubscription({
 
     let isFirstConnection = true;
 
-    const client = getGraphQLWsClient(readLiveToken);
+    const client = getGraphQLWsClient(person);
 
     const unsubscribeConnected = client.on("connected", () => {
       if (isFirstConnection) {
@@ -87,5 +88,5 @@ export function useNotificationSubscription({
       unsubscribeConnected();
       unsubscribe();
     };
-  }, [enabled]);
+  }, [enabled, person]);
 }

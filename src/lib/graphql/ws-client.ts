@@ -2,12 +2,10 @@
 
 import { createClient, CloseCode, type Client } from "graphql-ws";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
-import type { LiveToken } from "./live-token";
+import { readLiveToken } from "./live-token";
 
 let client: Client | null = null;
-let expiryTimer: ReturnType<typeof setTimeout> | null = null;
-let lastExpiresAt: number | null = null;
-let disposed = false;
+let clientPerson: string | null = null;
 
 const BUFFER_MS = 30_000;
 
@@ -25,26 +23,18 @@ function getWsUrl(): string {
   return `${httpUrl.replace(/^http/, "ws")}${GRAPHQL_PATH}`;
 }
 
-function clearExpiryTimer(): void {
-  if (expiryTimer) {
-    clearTimeout(expiryTimer);
-    expiryTimer = null;
-  }
-}
-
-export function getGraphQLWsClient(
-  fetchToken: () => Promise<LiveToken | null>,
-): Client {
-  if (client) return client;
-  disposed = false;
+export function getGraphQLWsClient(person: string | null): Client {
+  if (client && clientPerson === person) return client;
+  let lastExpiresAt: number | null = null;
 
   const created: Client = createClient({
     url: getWsUrl(),
     connectionParams: async () => {
       try {
-        const tokenInfo = await fetchToken();
-        lastExpiresAt = tokenInfo?.expiresAt ?? null;
-        return tokenInfo ? { Authorization: `Bearer ${tokenInfo.token}` } : {};
+        const live = await readLiveToken();
+        const ownToken = live?.subject === person ? live : null;
+        lastExpiresAt = ownToken?.expiresAt ?? null;
+        return ownToken ? { Authorization: `Bearer ${ownToken.token}` } : {};
       } catch (error) {
         console.error("[graphql-ws] Failed to fetch token:", error);
         created.terminate();
@@ -56,7 +46,7 @@ export function getGraphQLWsClient(
       const delay = Math.min(1000 * Math.pow(2, retries), 30000);
       await new Promise((resolve) => setTimeout(resolve, delay));
     },
-    shouldRetry: () => !disposed,
+    shouldRetry: () => true,
     on: {
       error: (error) => {
         console.error("[graphql-ws] Connection error:", error);
@@ -64,12 +54,11 @@ export function getGraphQLWsClient(
       connected: (socket) => {
         console.debug("[graphql-ws] Connected");
         connectedClients.add(created);
-        clearExpiryTimer();
         const ws = socket as WebSocket;
         if (lastExpiresAt !== null) {
           const timeUntilClose = lastExpiresAt - Date.now() - BUFFER_MS;
           if (timeUntilClose > 0) {
-            expiryTimer = setTimeout(() => {
+            setTimeout(() => {
               if (ws.readyState === WebSocket.OPEN) {
                 ws.close(CloseCode.Forbidden, "Forbidden");
               }
@@ -80,18 +69,16 @@ export function getGraphQLWsClient(
       closed: (event) => {
         console.debug("[graphql-ws] Closed:", event);
         connectedClients.delete(created);
-        clearExpiryTimer();
       },
     },
   });
 
   client = created;
+  clientPerson = person;
   return created;
 }
 
 export function disposeGraphQLWsClient(): void {
-  disposed = true;
-  clearExpiryTimer();
   if (client) {
     client.dispose();
     client = null;

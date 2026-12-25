@@ -1,0 +1,175 @@
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createFakeSocketServer } from "../../helpers/fake-socket-server";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+
+const { session, cookies } = vi.hoisted(() => ({
+  session: { subject: "first", user: { name: "Someone" } },
+  cookies: { person: "first", expiresAt: null as number | null },
+}));
+
+vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: { ...session } }) }));
+vi.mock("@/lib/graphql/live-token", () => ({
+  readLiveToken: async () => ({
+    token: cookies.person,
+    expiresAt: cookies.expiresAt,
+    subject: cookies.person,
+  }),
+}));
+vi.mock("@/lib/who-is-here", () => ({
+  announcePagePerson: () => {},
+  isLeaving: () => true,
+  recheck: vi.fn(),
+  useUnfinishedLogout: () => null,
+}));
+vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => "/",
+  Link: () => null,
+}));
+vi.mock("@/app/api/read/notifications/read-notifications", () => ({
+  readNotifications: async () => ({ kind: "failed" }),
+}));
+vi.mock("@/components/notification/actions", () => ({ markNotificationsAsRead: vi.fn() }));
+vi.mock("@/components/profile/follow-request-actions", () => ({}));
+vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
+vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));
+vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
+
+import { PagePerson } from "@/components/auth/page-person";
+import { Navbar } from "@/components/playground/navbar";
+import { useChatSubscription } from "@/hooks/use-chat-subscription";
+import { useGameSubscription } from "@/hooks/use-game-subscription";
+import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
+
+const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };
+
+let server: ReturnType<typeof createFakeSocketServer>["server"];
+
+function connections() {
+  return server.connections.map(({ authorization, queries, closedByClient }) => ({
+    of: authorization,
+    reads: queries.map((query) => /\b[a-z]\w*Events/.exec(query)?.[0]),
+    isClosed: closedByClient !== null,
+  }));
+}
+
+function Chat() {
+  useChatSubscription({ enabled: true, onEvent: () => {} });
+  return null;
+}
+
+function Game() {
+  const { state } = useGameSubscription("42", {
+    onGame: () => true,
+    onBasketballStats: () => {},
+    onCatchUpStart: () => () => true,
+  });
+  return <output>{state.status}</output>;
+}
+
+async function settle() {
+  await act(() => vi.advanceTimersByTimeAsync(10));
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubEnv("NEXT_PUBLIC_API_SERVER_URL", "http://backend.test");
+  const fake = createFakeSocketServer();
+  server = fake.server;
+  vi.stubGlobal("WebSocket", fake.FakeWebSocket);
+  vi.spyOn(console, "debug").mockImplementation(() => {});
+  session.subject = "first";
+  Object.assign(cookies, { person: "first", expiresAt: null });
+});
+
+afterEach(() => {
+  disposeGraphQLWsClient();
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it("gives the bell of the next person a connection of their own", async () => {
+  const { rerender } = renderWithMessages(<Navbar />);
+  await settle();
+
+  session.subject = "second";
+  cookies.person = "second";
+  rerender(<Navbar />);
+  await settle();
+
+  expect(connections()).toEqual([
+    FIRST_BELL,
+    { of: "Bearer second", reads: ["notificationEvents"], isClosed: false },
+  ]);
+});
+
+it.each([
+  ["chat", Chat, "chatEvents"],
+  ["game", Game, "gameEvents"],
+])("gives the %s page of the next person a connection of their own while the bell is still the person's before", async (_page, Page, events) => {
+  const bar = renderWithMessages(<Navbar />);
+  await settle();
+
+  cookies.person = "second";
+  render(
+    <PagePerson subject="second">
+      <Page />
+    </PagePerson>,
+  );
+  await settle();
+  session.subject = "second";
+  bar.rerender(<Navbar />);
+  await settle();
+
+  expect(connections()).toEqual([
+    FIRST_BELL,
+    { of: "Bearer second", reads: [events, "notificationEvents"], isClosed: false },
+  ]);
+});
+
+it("keeps the game of the person before live when the bell changes to the next person", async () => {
+  const bar = renderWithMessages(<Navbar />);
+  render(
+    <PagePerson subject="first">
+      <Game />
+    </PagePerson>,
+  );
+  await settle();
+  expect(screen.getByRole("status")).toHaveTextContent("live");
+
+  session.subject = "second";
+  cookies.person = "second";
+  bar.rerender(<Navbar />);
+  await settle();
+
+  expect(screen.getByRole("status")).toHaveTextContent("live");
+});
+
+it("connects again without a token when another person has signed in meanwhile", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  renderWithMessages(<Navbar />);
+  await settle();
+
+  cookies.person = "second";
+  server.last().drop();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+
+  expect(connections().map(({ of }) => of)).toEqual(["Bearer first", null]);
+});
+
+it("ends the next person's connection before their token runs out, also when the one before closed late", async () => {
+  server.closesAfterMs = 1000;
+  const { rerender } = renderWithMessages(<Navbar />);
+  await settle();
+
+  session.subject = "second";
+  Object.assign(cookies, { person: "second", expiresAt: Date.now() + 5 * 60_000 });
+  rerender(<Navbar />);
+  await settle();
+  expect(connections().map(({ isClosed }) => isClosed)).toEqual([true, false]);
+
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 - 30_000));
+  expect(connections()[1].isClosed).toBe(true);
+});

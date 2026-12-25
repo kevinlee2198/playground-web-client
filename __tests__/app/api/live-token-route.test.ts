@@ -88,11 +88,13 @@ afterAll(async () => {
 });
 
 describe("POST /api/live-token", () => {
-  it("gives the WebSocket client the Keycloak access token and its expiry", async () => {
-    const { value } = await token(await signedInJar());
+  it("gives the WebSocket client the Keycloak access token, its expiry and its person", async () => {
+    const jar = await signedInJar();
+    const { value } = await token(jar);
 
     expect(value?.token).toBe(`stub-access-${keycloak.issued}`);
     expect(value?.expiresAt).toBeGreaterThan(Date.now());
+    expect(value?.subject).toBe((await authModule.readStoredSession(jar.headers()))?.subject);
   });
 
   it.each([1, 10])(

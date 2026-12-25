@@ -6,8 +6,8 @@ export async function POST(): Promise<Response> {
   switch (result.kind) {
     case "token": {
       await result.keep();
-      const { token, expiresAt } = result;
-      return Response.json({ token, expiresAt } satisfies LiveToken);
+      const { token, expiresAt, subject } = result;
+      return Response.json({ token, expiresAt, subject } satisfies LiveToken);
     }
     case "noSession":
     case "refused":

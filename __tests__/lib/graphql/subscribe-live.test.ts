@@ -5,6 +5,10 @@ import type { TypedDocument } from "@/lib/graphql/typed-document";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 
+vi.mock("@/lib/graphql/live-token", () => ({
+  readLiveToken: async () => ({ token: "token", expiresAt: null, subject: "person" }),
+}));
+
 const DOCUMENT = "subscription ScoreChanged($id: ID!) { score(id: $id) }" as unknown as TypedDocument<
   { score: number },
   { id: string }
@@ -42,7 +46,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "debug").mockImplementation(() => {});
   vi.spyOn(Math, "random").mockReturnValue(0);
-  client = getGraphQLWsClient(async () => ({ token: "token", expiresAt: null }));
+  client = getGraphQLWsClient("person");
 });
 
 afterEach(() => {

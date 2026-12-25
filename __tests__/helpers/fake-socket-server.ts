@@ -1,4 +1,6 @@
 interface Connection {
+  authorization: string | null;
+  queries: string[];
   subscriptions: string[];
   ended: string[];
   closedByClient: number | null;
@@ -10,6 +12,7 @@ export function createFakeSocketServer() {
     connections: [] as Connection[],
     subscribedAt: [] as number[],
     isReachable: true,
+    closesAfterMs: 0,
     onSubscribe: () => {},
     last: () => server.connections[server.connections.length - 1],
     next: (_payload: unknown) => {},
@@ -27,6 +30,8 @@ export function createFakeSocketServer() {
     onclose?: ((event: { code: number; reason: string }) => void) | null;
     onmessage?: ((event: { data: string }) => void) | null;
     connection: Connection = {
+      authorization: null,
+      queries: [],
       subscriptions: [],
       ended: [],
       closedByClient: null,
@@ -53,11 +58,15 @@ export function createFakeSocketServer() {
     }
 
     send(text: string) {
-      const { type, id } = JSON.parse(text);
-      if (type === "connection_init") setTimeout(() => this.deliver({ type: "connection_ack" }), 0);
+      const { type, id, payload } = JSON.parse(text);
+      if (type === "connection_init") {
+        this.connection.authorization = payload.Authorization ?? null;
+        setTimeout(() => this.deliver({ type: "connection_ack" }), 0);
+      }
       if (type === "complete") this.connection.ended.push(id);
       if (type !== "subscribe") return;
       this.connection.subscriptions.push(id);
+      this.connection.queries.push(payload.query);
       server.subscribedAt.push(Date.now());
       server.next = (payload) => this.deliver({ id, type: "next", payload });
       server.error = (...classifications) =>
@@ -74,8 +83,9 @@ export function createFakeSocketServer() {
     }
 
     close(code: number) {
+      this.readyState = FakeWebSocket.CLOSING;
       this.connection.closedByClient = code;
-      setTimeout(() => this.end(code), 0);
+      setTimeout(() => this.end(code), server.closesAfterMs);
     }
   }
 

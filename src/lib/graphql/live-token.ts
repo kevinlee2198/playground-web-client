@@ -1,6 +1,7 @@
 export interface LiveToken {
   token: string;
   expiresAt: number | null;
+  subject: string;
 }
 
 export async function readLiveToken(): Promise<LiveToken | null> {

@@ -1,11 +1,11 @@
 "use client";
 
+import { usePageSubject } from "@/components/auth/page-person";
 import {
   chatMessageNodeSelection,
   chatRoomInlineFragments,
   chatUserFragment,
 } from "@/lib/graphql-fragments";
-import { readLiveToken } from "@/lib/graphql/live-token";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { jsonToGraphQLQuery } from "json-to-graphql-query";
@@ -75,6 +75,7 @@ export function useChatSubscription({
   onEvent,
   onReconnect,
 }: UseChatSubscriptionOptions): void {
+  const person = usePageSubject();
   const onEventRef = useRef(onEvent);
   const onReconnectRef = useRef(onReconnect);
 
@@ -88,7 +89,7 @@ export function useChatSubscription({
 
     let isFirstConnection = true;
 
-    const client = getGraphQLWsClient(readLiveToken);
+    const client = getGraphQLWsClient(person);
 
     const unsubscribeConnected = client.on("connected", () => {
       if (!isFirstConnection) {
@@ -134,5 +135,5 @@ export function useChatSubscription({
       unsubscribeConnected();
       unsubscribe();
     };
-  }, [enabled]);
+  }, [enabled, person]);
 }

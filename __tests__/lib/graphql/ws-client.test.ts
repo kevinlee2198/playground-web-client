@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { readLiveToken } from "@/lib/graphql/live-token";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
+
+vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken: vi.fn() }));
 
 let closeDelay = 0;
 const sent: { type: string; payload?: unknown }[] = [];
@@ -49,18 +52,17 @@ afterEach(() => {
 
 it.each([0, 500, 1500])("connects again, and only with a token, when the token call failed and the socket takes %i ms to close", async (delay) => {
   closeDelay = delay;
-  const fetchToken = vi
-    .fn()
+  vi.mocked(readLiveToken)
     .mockRejectedValueOnce(new Error("Keycloak is unavailable"))
-    .mockResolvedValue({ token: "token", expiresAt: null });
+    .mockResolvedValue({ token: "token", expiresAt: null, subject: "person" });
   const error = vi.fn();
-  getGraphQLWsClient(fetchToken).subscribe(
+  getGraphQLWsClient("person").subscribe(
     { query: "subscription{gameEvents{id}}" },
     { next: vi.fn(), error, complete: vi.fn() },
   );
 
   await vi.advanceTimersByTimeAsync(500);
-  expect(fetchToken).toHaveBeenCalledOnce();
+  expect(readLiveToken).toHaveBeenCalledOnce();
   expect(sent).toEqual([]);
 
   await vi.advanceTimersByTimeAsync(5000);

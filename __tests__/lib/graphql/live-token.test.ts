@@ -10,7 +10,7 @@ function answerWith(response: Response) {
 afterEach(() => vi.unstubAllGlobals());
 
 it("sends a POST and returns the token", async () => {
-  const live = { token: "live", expiresAt: 1000 };
+  const live = { token: "live", expiresAt: 1000, subject: "person" };
   const send = answerWith(Response.json(live));
 
   expect(await readLiveToken()).toEqual(live);

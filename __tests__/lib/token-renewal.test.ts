@@ -120,7 +120,7 @@ afterAll(async () => {
 });
 
 describe("forcing a new token before the stored expiry", () => {
-  it("the live token never refreshes a token it believes valid", async () => {
+  it("getKeycloakTokens never refreshes a token it believes valid", async () => {
     const jar = await signedIn();
     const before = keycloak.refreshes;
     await getKeycloakTokens(authModule, jar.headers());

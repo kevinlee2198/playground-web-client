@@ -43,12 +43,6 @@ const {
   };
 });
 
-vi.mock("@/lib/graphql/live-token", () => ({
-  readLiveToken: vi
-    .fn()
-    .mockResolvedValue({ token: "mock-token", expiresAt: null }),
-}));
-
 vi.mock("@/lib/graphql/ws-client", () => ({
   getGraphQLWsClient: vi.fn(() => ({
     subscribe: mockSubscribe,
