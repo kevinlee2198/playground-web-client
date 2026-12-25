@@ -126,7 +126,11 @@ function buildDefaultValues(
 }
 
 type GameValues = ReturnType<typeof buildDefaultValues>;
-type ChangedValues = { [Name in keyof GameValues]?: GameValues[Name] | null };
+type ChangedValues = {
+  [Name in keyof GameValues]?:
+    | GameValues[Name]
+    | (undefined extends GameValues[Name] ? null : never);
+};
 
 function changedValues(opened: GameValues, value: GameValues): ChangedValues {
   const names = Object.keys(value) as (keyof GameValues)[];
