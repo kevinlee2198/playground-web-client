@@ -29,7 +29,13 @@ vi.mock("@/components/game/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
 vi.mock("@/components/game/game-media-section", () => ({
-  GameMediaSection: () => null,
+  GameMediaSection: ({
+    canContribute,
+    canModerateMedia,
+  }: {
+    canContribute: boolean;
+    canModerateMedia: boolean;
+  }) => <p>{`add media: ${canContribute}, moderate media: ${canModerateMedia}`}</p>,
 }));
 vi.mock("@/components/game/game-participants", () => ({
   GameParticipants: () => null,
@@ -183,6 +189,17 @@ describe("GameDetailClient invitation", () => {
     render(client({ ...singlesGame(null), ...unknownSport, viewerInvitation }));
 
     expect(screen.getByText("team based: null")).toBeInTheDocument();
+  });
+});
+
+describe("GameDetailClient media", () => {
+  it.each([
+    [{ canAddMedia: true }, "add media: true, moderate media: false"],
+    [{ canModerateMedia: true }, "add media: false, moderate media: true"],
+  ])("hands each of its answers to the media section: %o", (answers, shown) => {
+    render(client({ ...singlesGame(null), ...answers }));
+
+    expect(screen.getByText(shown)).toBeInTheDocument();
   });
 });
 
