@@ -27,15 +27,12 @@ export function LoadMore({
 }: LoadMoreProps) {
   const t = useTranslations("common");
   const ref = useRef<HTMLDivElement>(null);
-  const hadFocus = useRef(false);
   const focusShownHeading = useEffectEvent(() => focusHeading(headingId));
 
   useLayoutEffect(() => {
     const element = ref.current;
-    if (hadFocus.current) element?.querySelector("button")?.focus();
     return () => {
-      hadFocus.current = element?.contains(document.activeElement) ?? false;
-      if (hadFocus.current) focusShownHeading();
+      if (element?.contains(document.activeElement)) focusShownHeading();
     };
   }, []);
 
