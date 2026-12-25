@@ -10,18 +10,24 @@ type UserSearchEdge = SearchUsersQuery["searchUsers"]["edges"][number];
 interface UseSearchResultsReturn {
   debouncedValue: string;
   results: UserSearchEdge[];
-  hasError: boolean;
+  failure: "signIn" | "failed" | null;
   isPending: boolean;
+  searchAgain: () => void;
 }
 
 interface SearchAnswer {
   query: string;
-  edges: UserSearchEdge[] | null;
+  attempt: number;
+  edges: UserSearchEdge[];
+  failure: UseSearchResultsReturn["failure"];
 }
 
 export function useSearchResults(inputValue: string, limit: number): UseSearchResultsReturn {
   const debouncedValue = useDebounce(inputValue.trim(), DELAY_MS);
   const [answer, setAnswer] = useState<SearchAnswer | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => () => setAnswer(null), [debouncedValue, limit]);
 
   useEffect(() => {
     if (!debouncedValue) return;
@@ -33,23 +39,24 @@ export function useSearchResults(inputValue: string, limit: number): UseSearchRe
         if (signal.aborted) return;
         setAnswer({
           query: debouncedValue,
-          edges: result.kind === "loaded" ? result.data.edges : null,
+          attempt,
+          edges: result.kind === "loaded" ? result.data.edges : [],
+          failure:
+            result.kind === "loaded" ? null : result.kind === "signIn" ? "signIn" : "failed",
         });
       },
     );
 
-    return () => {
-      search.abort();
-      setAnswer(null);
-    };
-  }, [debouncedValue, limit]);
+    return () => search.abort();
+  }, [debouncedValue, limit, attempt]);
 
   const currentAnswer = answer?.query === debouncedValue ? answer : null;
 
   return {
     debouncedValue,
     results: currentAnswer?.edges ?? [],
-    hasError: currentAnswer !== null && currentAnswer.edges === null,
-    isPending: debouncedValue !== "" && currentAnswer === null,
+    failure: currentAnswer?.failure ?? null,
+    isPending: debouncedValue !== "" && currentAnswer?.attempt !== attempt,
+    searchAgain: () => setAttempt((count) => count + 1),
   };
 }
