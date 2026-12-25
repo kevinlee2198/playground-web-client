@@ -228,6 +228,7 @@ describe("ManageEditorsDialog", () => {
 
     expect(await screen.findByText("No editors yet")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Manage Editors" })).toHaveFocus());
     expect(mockRemoveEditor).toHaveBeenCalledExactlyOnceWith("alice", "7", erin.id);
     expect(mockLoadMembers).toHaveBeenCalledOnce();
   });
@@ -260,12 +261,16 @@ describe("ManageEditorsDialog", () => {
     await confirm(name);
 
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    const sending = within(screen.getByRole("alertdialog")).getByRole("button", { name });
+    const keepsFocusWhileSending = sending.getAttribute("aria-disabled") === "true";
     await act(async () => failing.resolve({ kind: "failed" }));
     const question = screen.getByRole("alertdialog");
+    expect(keepsFocusWhileSending).toBe(true);
 
     fireEvent.click(within(question).getByRole("button", { name }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus());
     expect(toast.add).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
   });
 

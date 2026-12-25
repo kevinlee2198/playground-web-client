@@ -345,20 +345,22 @@ describe("GameParticipants changes", () => {
     });
   });
 
-  it("keeps the add-team dialog open while it is saving, and closes it when it worked", async () => {
+  it("keeps the add-team dialog open while it is saving, and closes it when the last team was added", async () => {
     const answer = Promise.withResolvers<Awaited<ReturnType<typeof addTeamParticipant>>>();
     vi.mocked(addTeamParticipant).mockReturnValue(answer.promise);
-    renderParticipants(all);
+    const { rerender } = renderParticipants(all, [bobsTeam]);
     press("Add Team");
     press("Save");
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     const isOpenWhileSaving = screen.queryByRole("button", { name: "Save" }) !== null;
+    rerender(participants(all, [bobsTeam, { ...emptyTeam, id: "8" }]));
     await act(async () =>
       answer.resolve({ kind: "worked", data: { __typename: "AddGameParticipantResponse" } }),
     );
 
     expect(isOpenWhileSaving).toBe(true);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Participants$/));
   });
 });

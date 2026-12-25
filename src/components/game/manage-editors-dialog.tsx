@@ -88,6 +88,7 @@ export function ManageEditorsDialog({
   }
 
   const openingRef = useRef(0);
+  const questionOpenerRef = useRef<HTMLButtonElement>(null);
 
   const loadMembers = useCallback(
     (opening: number) =>
@@ -185,6 +186,11 @@ export function ManageEditorsDialog({
     });
   };
 
+  const focusAfterQuestion = () =>
+    questionOpenerRef.current?.isConnected
+      ? questionOpenerRef.current
+      : document.getElementById(titleId);
+
   const memberUserIds = new Set(
     members.flatMap((e) =>
       e.node.user.__typename === "User" ? [e.node.user.id] : [],
@@ -199,7 +205,7 @@ export function ManageEditorsDialog({
       <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle id={titleId}>{t("title")}</DialogTitle>
+            <DialogTitle id={titleId} tabIndex={-1}>{t("title")}</DialogTitle>
           </DialogHeader>
 
           <div>
@@ -260,7 +266,10 @@ export function ManageEditorsDialog({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setTransferTarget(member)}
+                                onClick={(event) => {
+                                  questionOpenerRef.current = event.currentTarget;
+                                  setTransferTarget(member);
+                                }}
                                 disabled={isPending}
                               >
                                 {tCommon("actions.transferOwnership")}
@@ -269,7 +278,10 @@ export function ManageEditorsDialog({
                                 variant="ghost"
                                 size="icon"
                                 aria-label={t("removeEditor")}
-                                onClick={() => setRemoveTarget(member)}
+                                onClick={(event) => {
+                                  questionOpenerRef.current = event.currentTarget;
+                                  setRemoveTarget(member);
+                                }}
                                 disabled={isPending}
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -346,7 +358,7 @@ export function ManageEditorsDialog({
         open={!!removeTarget}
         onOpenChange={isPending ? undefined : () => setRemoveTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={focusAfterQuestion}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("removeEditor")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -365,6 +377,7 @@ export function ManageEditorsDialog({
             <AlertDialogAction
               onClick={handleConfirmRemove}
               disabled={isPending}
+              focusableWhenDisabled
             >
               {t("removeEditor")}
             </AlertDialogAction>
@@ -376,7 +389,7 @@ export function ManageEditorsDialog({
         open={!!transferTarget}
         onOpenChange={isPending ? undefined : () => setTransferTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={focusAfterQuestion}>
           <AlertDialogHeader>
             <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -395,6 +408,7 @@ export function ManageEditorsDialog({
             <AlertDialogAction
               onClick={handleConfirmTransfer}
               disabled={isPending}
+              focusableWhenDisabled
             >
               {tCommon("actions.transferOwnership")}
             </AlertDialogAction>

@@ -21,7 +21,7 @@ import { useChange } from "@/hooks/use-change";
 import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AddTeamForm } from "./add-team-form";
 import { IndividualParticipantList } from "./individual-participant-list";
 import { TeamCard } from "./team-card";
@@ -39,6 +39,7 @@ export function GameParticipants({
   const addTeamChange = useChange();
   const [isAddingTeam] = addTeamChange;
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
+  const addTeamButtonRef = useRef<HTMLButtonElement>(null);
 
   const sportFormat = getFormatFromMetadata(game.metadata);
   const knownSport = isKnownSport(game.sportType);
@@ -71,6 +72,7 @@ export function GameParticipants({
           !atParticipantLimit &&
           game.viewerCan.addParticipants && (
             <Button
+              ref={addTeamButtonRef}
               variant="outline"
               size="sm"
               onClick={() => setShowAddTeamDialog(true)}
@@ -135,7 +137,11 @@ export function GameParticipants({
         open={showAddTeamDialog}
         onOpenChange={isAddingTeam ? undefined : setShowAddTeamDialog}
       >
-        <DialogContent>
+        <DialogContent
+          finalFocus={() =>
+            addTeamButtonRef.current ?? document.getElementById("participants-title")
+          }
+        >
           <DialogHeader>
             <DialogTitle>{t("game.participants.addTeam")}</DialogTitle>
           </DialogHeader>
