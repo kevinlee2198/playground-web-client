@@ -35,14 +35,14 @@ import {
   type VolleyballFormat,
 } from "@/graphql/enums.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
+import { useChange } from "@/hooks/use-change";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
 import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useState } from "react";
 import { createGameFormSchema } from "./game-form-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
@@ -58,15 +58,11 @@ function validateCreateGameForm({ value }: { value: unknown }) {
   }));
 }
 
-interface CreateGameFormProps {
-  onSuccess?: () => void;
-}
-
-export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
+export function CreateGameForm() {
   const t = useTranslations();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [isPending, send] = useChange();
+  const [requestId] = useState(() => crypto.randomUUID());
 
   const form = useForm({
     defaultValues: {
@@ -90,95 +86,85 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
       onBlur: validateCreateGameForm,
       onSubmit: validateCreateGameForm,
     },
-    onSubmit: async ({ value }) => {
-      setError(null);
+    onSubmit: ({ value }) => {
+      const sportType = value.sportType;
 
-      startTransition(async () => {
-        const sportType = value.sportType;
+      const common = {
+        requestId,
+        startDate: value.startDate.toISOString(),
+        visibility: value.visibility,
+        statEntryMode: value.statEntryMode,
+        location: value.location && {
+          address: value.location.address,
+          coordinates: value.location.coordinates,
+        },
+      };
 
-        const common = {
-          startDate: value.startDate.toISOString(),
-          visibility: value.visibility,
-          statEntryMode: value.statEntryMode,
-          location: value.location && {
-            address: value.location.address,
-            coordinates: value.location.coordinates,
+      let input: CreateGameInput;
+
+      if (sportType === SportType.BASEBALL) {
+        input = { baseball: { ...common, metadata: { innings: value.innings } } };
+      } else if (sportType === SportType.BASKETBALL) {
+        input = {
+          basketball: {
+            ...common,
+            metadata: {
+              format: value.format as BasketballFormat,
+              periods: value.periods,
+            },
           },
         };
+      } else if (sportType === SportType.FOOTBALL) {
+        input = {
+          football: {
+            ...common,
+            metadata: {
+              format: value.format as FootballFormat,
+              periods: value.periods,
+            },
+          },
+        };
+      } else if (sportType === SportType.PICKLEBALL) {
+        input = {
+          pickleball: {
+            ...common,
+            metadata: {
+              format: value.format as PickleballFormat,
+              bestOf: value.bestOf,
+              pointsPerGame: value.pointsPerGame,
+              winByTwo: value.winByTwo,
+              scoringType: value.scoringType,
+            },
+          },
+        };
+      } else if (sportType === SportType.VOLLEYBALL) {
+        input = {
+          volleyball: {
+            ...common,
+            metadata: {
+              format: value.format as VolleyballFormat,
+              bestOf: value.bestOf,
+              pointsPerSet: value.pointsPerSet,
+              pointsPerFinalSet: value.pointsPerFinalSet,
+              winByTwo: value.winByTwo,
+            },
+          },
+        };
+      } else {
+        input = {
+          tennis: {
+            ...common,
+            metadata: {
+              format: value.format as TennisFormat,
+              bestOf: value.bestOf,
+              tiebreakFinalSet: value.tiebreakFinalSet,
+            },
+          },
+        };
+      }
 
-        let input: CreateGameInput;
-
-        if (sportType === SportType.BASEBALL) {
-          input = { baseball: { ...common, metadata: { innings: value.innings } } };
-        } else if (sportType === SportType.BASKETBALL) {
-          input = {
-            basketball: {
-              ...common,
-              metadata: {
-                format: value.format as BasketballFormat,
-                periods: value.periods,
-              },
-            },
-          };
-        } else if (sportType === SportType.FOOTBALL) {
-          input = {
-            football: {
-              ...common,
-              metadata: {
-                format: value.format as FootballFormat,
-                periods: value.periods,
-              },
-            },
-          };
-        } else if (sportType === SportType.PICKLEBALL) {
-          input = {
-            pickleball: {
-              ...common,
-              metadata: {
-                format: value.format as PickleballFormat,
-                bestOf: value.bestOf,
-                pointsPerGame: value.pointsPerGame,
-                winByTwo: value.winByTwo,
-                scoringType: value.scoringType,
-              },
-            },
-          };
-        } else if (sportType === SportType.VOLLEYBALL) {
-          input = {
-            volleyball: {
-              ...common,
-              metadata: {
-                format: value.format as VolleyballFormat,
-                bestOf: value.bestOf,
-                pointsPerSet: value.pointsPerSet,
-                pointsPerFinalSet: value.pointsPerFinalSet,
-                winByTwo: value.winByTwo,
-              },
-            },
-          };
-        } else {
-          input = {
-            tennis: {
-              ...common,
-              metadata: {
-                format: value.format as TennisFormat,
-                bestOf: value.bestOf,
-                tiebreakFinalSet: value.tiebreakFinalSet,
-              },
-            },
-          };
-        }
-
-        const result = await createGame(input);
-
-        if (result.success && result.gameId) {
-          toast.add({ title: t("game.success.created"), type: "success" });
-          router.push(`/game/${result.gameId}`);
-          onSuccess?.();
-        } else {
-          setError(result.message || t("game.errors.createError"));
-          toast.add({ title: result.message || t("game.errors.createError"), type: "error" });
-        }
+      send((owner) => createGame(owner, input), {
+        worked: ({ game }) => router.push(`/game/${game.id}`),
       });
     },
   });
@@ -598,12 +584,6 @@ export function CreateGameForm({ onSuccess }: CreateGameFormProps) {
             )}
           </CollapsibleContent>
         </Collapsible>
-      )}
-
-      {error && (
-        <div className="rounded-md border border-destructive bg-destructive/10 p-3">
-          <p className="text-sm text-destructive">{error}</p>
-        </div>
       )}
 
       <div className="flex justify-end gap-3 pt-2">

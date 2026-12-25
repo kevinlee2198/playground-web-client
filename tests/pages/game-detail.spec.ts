@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { EndGameDocument, UpdateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
+import {
+  DeleteGameDocument,
+  EndGameDocument,
+  UpdateGameDocument,
+} from "@/app/[locale]/game/game-lifecycle.generated";
 import {
   AddUserToTeamInstanceDocument,
   UpdateGameParticipantsDocument,
@@ -13,9 +17,11 @@ import type {
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
-import type { UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
+import type { UpdateGameInput, UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
+import type { UserRef } from "@/lib/types/game";
 import { test, expect } from "../fixtures/test-fixtures";
 import { openWithoutSession } from "../fixtures/sign-in-state";
+import { waitUntilLive } from "../fixtures/live-control";
 import {
   answerGamePage,
   answerMissingGamePage,
@@ -92,6 +98,12 @@ const HEADER_READS = [
       }),
   },
 ];
+
+async function openGameMenu(page: Page) {
+  const menuButton = page.getByRole("button", { name: /more options/i });
+  await waitUntilLive(menuButton);
+  await menuButton.click();
+}
 
 test.describe("Game Detail Page", () => {
   test("[CRITICAL] unauthenticated: asks to sign in for a private game, at the same address", async ({
@@ -182,8 +194,10 @@ test.describe("Game Detail Page", () => {
     await expect(main.getByText("Final", { exact: true })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveText("Something went wrong");
 
+    const retry = stats.getByRole("button", { name: "Try again" });
+    await waitUntilLive(retry);
     answerGamePage(next, rosteredGame);
-    await stats.getByRole("button", { name: "Try again" }).click();
+    await retry.click();
 
     await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveCount(0);
@@ -204,8 +218,10 @@ test.describe("Game Detail Page", () => {
       await expect(stats.getByRole("alert")).toBeVisible();
       await request;
 
+      const retry = stats.getByRole("button", { name: "Try again" });
+      await waitUntilLive(retry);
       answerGamePage(next, rosteredGame);
-      await stats.getByRole("button", { name: "Try again" }).click();
+      await retry.click();
 
       await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
       release.resolve();
@@ -226,7 +242,7 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
     const retry = main.getByRole("button", { name: "Try again" });
-    await expect(retry).toBeVisible();
+    await waitUntilLive(retry);
 
     answerGamePage(next, game);
     await retry.click();
@@ -297,6 +313,7 @@ test.describe("Game Detail Page", () => {
       const stats = authenticatedPage.getByRole("region", { name: "Stats", exact: true });
       const team = stats.getByRole("button", { name: /Team A/ });
       await expect(team).toHaveAttribute("aria-expanded", "false");
+      await waitUntilLive(team);
       await team.click();
       await expect(stats.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
     });
@@ -406,7 +423,7 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    await openGameMenu(authenticatedPage);
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).toBeVisible();
@@ -421,7 +438,7 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    await openGameMenu(authenticatedPage);
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /reopen results/i }),
     ).toBeVisible();
@@ -436,7 +453,7 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "OWNER",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    await openGameMenu(authenticatedPage);
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).not.toBeVisible();
@@ -451,7 +468,7 @@ test.describe("Game Detail Page", () => {
       viewerGameRole: "EDITOR",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    await openGameMenu(authenticatedPage);
     await expect(
       authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
     ).toBeVisible();
@@ -466,7 +483,7 @@ test.describe("Game Detail Page", () => {
       statEntryMode: "OPEN",
     });
     await authenticatedPage.goto("/en/game/game-1");
-    await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+    await openGameMenu(authenticatedPage);
     await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
     await expect(
       authenticatedPage.getByText(/who can enter stats/i),
@@ -494,14 +511,15 @@ test.describe("Game Detail Page", () => {
       next.onFetch(
         answer(UpdateGameDocument, () => ({
           data: {
-            updateGame: { __typename: "GameReadOnlyError" as const, message: "This game is closed" },
+            updateGame: { __typename: "InputError" as const, reference: "reference-1" },
           },
         })),
       );
       await authenticatedPage.goto("/en/game/game-1");
-      await authenticatedPage.getByRole("button", { name: /more options/i }).click();
+      await openGameMenu(authenticatedPage);
       await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
       const dialog = authenticatedPage.getByRole("dialog");
+      await dialog.getByRole("radio", { name: "Private" }).click();
       next.onFetch(async () => {
         await release.promise;
         return undefined;
@@ -518,7 +536,51 @@ test.describe("Game Detail Page", () => {
         .toHaveCSS("opacity", "0.5");
       await expect.soft(card).toHaveCSS("cursor", "not-allowed");
       release.resolve();
-      await expect(dialog.getByText("This game is closed").first()).toBeVisible();
+      await expect(dialog.getByRole("alert")).toHaveText("Check the date and time.");
+    });
+
+    test("authenticated: an edit form keeps what was typed after someone else changed the game", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const sent: UpdateGameInput[] = [];
+      answerGamePage(next, { revision: 1, startDate: "2027-03-04T18:00:00Z" });
+      await authenticatedPage.goto("/en/game/game-1");
+      await openGameMenu(authenticatedPage);
+      await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
+      const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
+      const chosen = dialog.getByRole("radio", { name: "Private" });
+      const saveButton = dialog.getByRole("button", { name: "Save" });
+      await chosen.click();
+
+      answerGamePage(next, { revision: 2, startDate: "2027-03-11T18:00:00Z" });
+      next.onFetch(
+        answer(UpdateGameDocument, ({ input }) => {
+          sent.push(input);
+          return {
+            data: { updateGame: { __typename: "RefusedError" as const, reference: "reference-1" } },
+          };
+        }),
+      );
+      await saveButton.click();
+
+      await expect(
+        authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+      ).toBeVisible();
+      await expect(authenticatedPage.getByText(/Mar(ch)? 11/).first()).toBeVisible();
+      await expect(chosen).toBeChecked();
+
+      next.onFetch(
+        answer(UpdateGameDocument, ({ input }) => {
+          sent.push(input);
+          return { data: { updateGame: { __typename: "UpdateGameResponse" as const } } };
+        }),
+      );
+      await saveButton.click();
+
+      await expect(dialog).toHaveCount(0);
+      const onlyTheVisibility = { id: "game-1", visibility: "PRIVATE" };
+      expect(sent).toEqual([onlyTheVisibility, onlyTheVisibility]);
     });
   });
 
@@ -599,7 +661,9 @@ test.describe("Game Detail Page", () => {
     await unauthenticatedPage.goto("/en/game/game-1");
 
     const main = unauthenticatedPage.getByRole("main");
-    await main.getByRole("button", { name: /Team A/ }).click();
+    const team = main.getByRole("button", { name: /Team A/ });
+    await waitUntilLive(team);
+    await team.click();
     await expect(
       main.getByRole("gridcell", { name: "Alice Example, Points, 23" }),
     ).toHaveText("23");
@@ -621,11 +685,21 @@ test.describe("Game Detail Page", () => {
           teamInstanceId: "team-a",
           userId: TEST_BACKEND_USER_ID,
         });
+        answerGamePage(next, {
+          visibility: "PUBLIC",
+          viewerGameRole: null,
+          viewerCan: mockGameViewerCan({ leave: true }),
+          participants: buildConnection([
+            mockTeam({
+              id: "team-a",
+              roster: [mockUserRef(TEST_BACKEND_USER_ID, "Test Player")],
+            }),
+          ]),
+        });
         return {
           data: {
             addUserToTeamInstance: {
               __typename: "AddUserToTeamInstanceResponse" as const,
-              teamInstance: { id: "team-a" },
             },
           },
         };
@@ -638,8 +712,55 @@ test.describe("Game Detail Page", () => {
       authenticatedPage.getByRole("button", { name: /add team/i }),
     ).toHaveCount(0);
 
+    await waitUntilLive(joinButton);
     await joinButton.click();
-    await expect(authenticatedPage.getByText("Participant added").first()).toBeVisible();
+    await expect(authenticatedPage.getByRole("button", { name: "Leave Team" })).toBeVisible();
+    await expect(joinButton).toHaveCount(0);
+  });
+
+  test("authenticated: joining a team that filled up meanwhile brings the page up to date", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const alice = mockUserRef("user-alice", "Alice Example");
+    const bob = mockUserRef("user-bob", "Bob Example");
+    const carol = mockUserRef("user-carol", "Carol Example");
+    const threeOnThree = (revision: number, roster: UserRef[]): Partial<MockGame> => ({
+      revision,
+      metadata: {
+        __typename: "BasketballGameMetadata",
+        basketballFormat: "THREE_ON_THREE",
+        periods: null,
+      },
+      viewerGameRole: null,
+      viewerCan: mockGameViewerCan({ join: true }),
+      participants: buildConnection([mockTeam({ roster })]),
+    });
+    answerGamePage(next, threeOnThree(1, [alice, bob]));
+    await authenticatedPage.goto("/en/game/game-1");
+    const main = authenticatedPage.getByRole("main");
+    const joinButton = main.getByRole("button", { name: "Join Team" });
+    await waitUntilLive(joinButton);
+    await expect(main.getByRole("link", { name: "Bob Example" })).toBeVisible();
+    await expect(main.getByRole("link", { name: "Carol Example" })).toHaveCount(0);
+
+    answerGamePage(next, threeOnThree(2, [alice, bob, carol]));
+    next.onFetch(
+      answer(AddUserToTeamInstanceDocument, () => ({
+        data: {
+          addUserToTeamInstance: {
+            __typename: "RefusedError" as const,
+            reference: "reference-1",
+          },
+        },
+      })),
+    );
+    await joinButton.click();
+
+    await expect(
+      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(main.getByRole("link", { name: "Carol Example" })).toBeVisible();
   });
 
   test("authenticated: singles side with no participant shows as a former player", async ({
@@ -754,20 +875,19 @@ test.describe("Game Detail Page", () => {
         sent = input;
         return {
           data: {
-            updateGameParticipants: {
-              __typename: "UpdateGameParticipantsResponse" as const,
-              participants: [],
-            },
+            updateGameParticipants: { __typename: "UpdateGameParticipantsResponse" as const },
           },
         };
       }),
     );
     await authenticatedPage.goto("/en/game/game-1");
 
-    await authenticatedPage.getByRole("button", { name: "Edit Score" }).click();
+    const editButton = authenticatedPage.getByRole("button", { name: "Edit Score" });
+    await waitUntilLive(editButton);
+    await editButton.click();
     await authenticatedPage.getByRole("button", { name: "Save Score" }).click();
 
-    await expect(authenticatedPage.getByText("Score updated").first()).toBeVisible();
+    await expect(editButton).toBeFocused();
     expect(sent).toEqual({
       individuals: {
         individuals: [
@@ -790,7 +910,9 @@ test.describe("Game Detail Page", () => {
 
 test.describe("ending a game", () => {
   async function confirmEnd(page: Page) {
-    await page.getByRole("button", { name: "End Game" }).click();
+    const endButton = page.getByRole("button", { name: "End Game" });
+    await waitUntilLive(endButton);
+    await endButton.click();
     await page
       .getByRole("alertdialog", { name: "End this game?" })
       .getByRole("button", { name: "End Game" })
@@ -895,12 +1017,33 @@ test.describe("delete game confirmation", () => {
   async function openDeleteDialog(page: Page, next: NextFixture) {
     answerGamePage(next);
     await page.goto("/en/game/game-1");
-    await page.getByRole("button", { name: /more options/i }).click();
+    await openGameMenu(page);
     await page.getByRole("menuitem", { name: /delete/i }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
     return dialog;
   }
+
+  test("closes when a refusal shows that the person may no longer delete", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const dialog = await openDeleteDialog(authenticatedPage, next);
+
+    answerGamePage(next, { revision: 2, viewerCan: mockGameViewerCan({ update: true }) });
+    next.onFetch(
+      answer(DeleteGameDocument, () => ({
+        data: { deleteGame: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      })),
+    );
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(
+      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(authenticatedPage.getByRole("button", { name: /more options/i })).toBeFocused();
+  });
 
   test.describe("on a 320px-wide phone", () => {
     test.use({ viewport: { width: 320, height: 640 } });

@@ -30,8 +30,7 @@ import type { GameDetailFragment } from "@/components/game/live/game-detail-clie
 import { useChange } from "@/hooks/use-change";
 import { Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useRef, useState } from "react";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
@@ -43,8 +42,13 @@ interface GameDetailActionsProps {
 
 export function GameDetailActions({ game }: GameDetailActionsProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
+  const [isStarting, sendStart] = useChange();
   const [isEnding, sendEnd] = useChange();
+  const [isFinalizing, sendFinalize] = useChange();
+  const [isUnfinalizing, sendUnfinalize] = useChange();
+  const updateChange = useChange();
+  const [isUpdating] = updateChange;
+  const isSaving = isStarting || isEnding || isFinalizing || isUnfinalizing;
   const [showEndDialog, setShowEndDialog] = useState(false);
   const endButtonRef = useRef<HTMLButtonElement>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -53,6 +57,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
 
   const { viewerCan } = game;
+  if (showDeleteDialog && !viewerCan.delete) setShowDeleteDialog(false);
   const hasItemsBeforeDelete =
     viewerCan.update ||
     viewerCan.invite ||
@@ -62,29 +67,8 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const hasMenuItem = hasItemsBeforeDelete || viewerCan.delete;
   const hasControls = viewerCan.start || viewerCan.end || hasMenuItem;
 
-  function handleGameAction(
-    action: (id: string) => Promise<{ success: boolean; message?: string }>,
-    successKey:
-      | "game.success.started"
-      | "game.success.resultsFinalized"
-      | "game.success.resultsUnfinalized",
-    errorKey:
-      | "game.errors.startError"
-      | "game.errors.finalizeError"
-      | "game.errors.unfinalizeError",
-  ): void {
-    startTransition(async () => {
-      const result = await action(game.id);
-      if (result.success) {
-        toast.add({ title: t(successKey), type: "success" });
-      } else {
-        toast.add({ title: result.message || t(errorKey), type: "error" });
-      }
-    });
-  }
-
   function handleStart(): void {
-    handleGameAction(startGame, "game.success.started", "game.errors.startError");
+    sendStart((owner) => startGame(owner, game.id));
   }
 
   function handleEnd(): void {
@@ -93,19 +77,11 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   }
 
   function handleFinalize(): void {
-    handleGameAction(
-      finalizeGameResults,
-      "game.success.resultsFinalized",
-      "game.errors.finalizeError",
-    );
+    sendFinalize((owner) => finalizeGameResults(owner, game.id));
   }
 
   function handleUnfinalize(): void {
-    handleGameAction(
-      unfinalizeGameResults,
-      "game.success.resultsUnfinalized",
-      "game.errors.unfinalizeError",
-    );
+    sendUnfinalize((owner) => unfinalizeGameResults(owner, game.id));
   }
 
   return (
@@ -115,18 +91,18 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           {viewerCan.start && (
             <Button
               onClick={handleStart}
-              disabled={isPending}
+              disabled={isSaving}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Play className="mr-2 h-4 w-4" />
-              {isPending ? t("game.actions.starting") : t("game.actions.start")}
+              {isStarting ? t("game.actions.starting") : t("game.actions.start")}
             </Button>
           )}
           {viewerCan.end && (
             <Button
               ref={endButtonRef}
               onClick={() => setShowEndDialog(true)}
-              disabled={isPending}
+              disabled={isSaving}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Square className="mr-2 h-4 w-4" />
@@ -141,7 +117,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                   <Button
                     variant="outline"
                     size="icon"
-                    disabled={isPending}
+                    disabled={isSaving}
                     aria-label={t("common.actions.moreOptions")}
                     className="ml-auto min-h-11 min-w-11"
                   />
@@ -163,15 +139,15 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
                   </DropdownMenuItem>
                 )}
                 {viewerCan.unfinalizeResults && (
-                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isPending}>
+                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isSaving}>
                     <LockOpen className="h-4 w-4" />
-                    {isPending ? t("game.actions.unfinalizing") : t("game.actions.unfinalizeResults")}
+                    {isUnfinalizing ? t("game.actions.unfinalizing") : t("game.actions.unfinalizeResults")}
                   </DropdownMenuItem>
                 )}
                 {viewerCan.finalizeResults && (
-                  <DropdownMenuItem onClick={handleFinalize} disabled={isPending}>
+                  <DropdownMenuItem onClick={handleFinalize} disabled={isSaving}>
                     <Lock className="h-4 w-4" />
-                    {isPending ? t("game.actions.finalizing") : t("game.actions.finalizeResults")}
+                    {isFinalizing ? t("game.actions.finalizing") : t("game.actions.finalizeResults")}
                   </DropdownMenuItem>
                 )}
                 {viewerCan.manageEditors && (
@@ -245,7 +221,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
         onOpenChange={setShowInviteDialog}
       />
 
-      <Dialog open={showUpdateDialog} onOpenChange={setShowUpdateDialog}>
+      <Dialog open={showUpdateDialog} onOpenChange={isUpdating ? undefined : setShowUpdateDialog}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("game.actions.edit")}</DialogTitle>
@@ -254,6 +230,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             </DialogDescription>
           </DialogHeader>
           <UpdateGameForm
+            change={updateChange}
             gameId={game.id}
             isStartEditable={game.recording === null}
             currentStartDate={game.startDate}

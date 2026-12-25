@@ -71,13 +71,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.success.started",
-      "notifications.templates.title.GameStartedNotification",
-    ],
-    reason: "the confirmation of an action; the title of a backend notification type",
-  },
-  {
-    keys: [
       "game.visibility.name.PUBLIC",
       "settings.privacy.profileVisibilityOptions.PUBLIC",
     ],
@@ -93,10 +86,9 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   {
     keys: [
       "invitations.invited",
-      "invitations.resultSuccess",
       "game.myGamesFilter.invited",
     ],
-    reason: "the viewer is invited; a person was just invited; games with an invitation",
+    reason: "the viewer is invited; games with an invitation",
   },
   {
     keys: [

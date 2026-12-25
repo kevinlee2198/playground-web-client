@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
@@ -9,8 +9,13 @@ vi.mock("@/app/[locale]/game/invitation-actions", () => ({
   acceptGameInvitation: vi.fn(),
   declineGameInvitation: vi.fn(),
 }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
+import {
+  acceptGameInvitation,
+  declineGameInvitation,
+} from "@/app/[locale]/game/invitation-actions";
 import { InvitationActionCard } from "@/components/game/invitation-action-card";
 
 const hiddenInviter = null as unknown as InvitationActionCardFragment["inviter"];
@@ -40,6 +45,18 @@ describe("InvitationActionCard", () => {
     });
 
     expect(screen.getByText("Invited by Olive")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Accept", acceptGameInvitation],
+    ["Decline", declineGameInvitation],
+  ])("%s answers the invitation for the person the page shows", async (name, action) => {
+    vi.mocked(action).mockResolvedValue({ kind: "failed" });
+    renderCard({ id: "i1", status: GameInvitationStatus.PENDING, inviter: hiddenInviter });
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name })));
+
+    expect(action).toHaveBeenCalledExactlyOnceWith("alice", "i1");
   });
 
   it("does not tell an accepted invitee to join a game that offers no join action", () => {

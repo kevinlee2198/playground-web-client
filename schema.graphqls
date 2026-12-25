@@ -1,4 +1,4 @@
-# From the backend at 623d8eafaaa97f51e6390f8647f39b04501b6955
+# From the backend at 3f94f468e4095bbb4803a998db51613fc55c5b56
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -489,9 +489,9 @@ Clients can use `... on Error { message }` as a catch-all.
 
 Conventions:
 - Unauthenticated callers always fail with a top-level UNAUTHORIZED error.
-- Legacy core mutations keep a top-level FORBIDDEN error when the caller lacks permission.
-- League, group, invite and organization mutations, and new core mutations, return a typed
-  `AuthorizationError` instead.
+- Game media mutations, and chat and user mutations whose union has no error for it, keep a top-level FORBIDDEN error
+  when the caller lacks permission.
+- League, group, invite and organization mutations return a typed `AuthorizationError` instead.
 - Authorize before revealing: a caller who may not see a resource is told it does not exist or is
   denied, never which of the two.
 - `InvalidInputError` reports server-only input and target-state rules (for example clearing a non-nullable field).
@@ -654,10 +654,6 @@ type GameNotFoundError implements Error {
   gameId: ID!
 }
 
-type InvalidSportConfigError implements Error {
-  message: String!
-}
-
 type InvalidDateRangeError implements Error {
   message: String!
 }
@@ -667,45 +663,9 @@ type InvalidGameStatusTransitionError implements Error {
   currentStatus: GameStatus!
 }
 
-type ParticipantNotFoundError implements Error {
-  message: String!
-  participantId: ID!
-}
-
 type TeamInstanceNotFoundError implements Error {
   message: String!
   teamInstanceId: ID!
-}
-
-"""
-No one on this team matches that HiddenUser.id for you: they already left or are on another team, or the handle is
-from another game, another viewer, or malformed.
-"""
-type HiddenUserNotFoundError implements Error {
-  message: String!
-}
-
-type InvalidParticipantTypeError implements Error {
-  message: String!
-}
-
-"""
-The caller may not add these accounts to this Game. Deliberately gives no reason. userIds lists every refused account
-in the request, ascending by numeric id; nothing in the request was saved. Only a caller who may make the add
-receives it; any other caller gets the top-level FORBIDDEN error.
-"""
-type PlayerNotAddableError implements Error {
-  message: String!
-  userIds: [ID!]!
-}
-
-"""
-These accounts removed themselves from this game and cannot be added back. userIds lists every such account in the
-request, ascending by numeric id; nothing in the request was saved. Only a caller who may make the add receives it.
-"""
-type PlayerLeftGameError implements Error {
-  message: String!
-  userIds: [ID!]!
 }
 
 type UserNotFoundError implements Error {
@@ -735,15 +695,6 @@ type ChatRoomReadOnlyError implements Error {
   chatRoomId: ID!
 }
 
-"""
-This Game is read-only because its League or Group is archived. The error names the League or Group nowhere: read
-Game.league or Game.group, which are null for a viewer who cannot read them.
-"""
-type GameReadOnlyError implements Error {
-  message: String!
-  gameId: ID!
-}
-
 type ChatMessageNotFoundError implements Error {
   message: String!
 }
@@ -770,11 +721,6 @@ type CannotRemoveOwnerError implements Error {
 
 type InsufficientRoleError implements Error & AuthorizationError {
   message: String!
-}
-
-type InsufficientGameRoleError implements Error & AuthorizationError {
-  message: String!
-  gameId: ID!
 }
 
 type InvalidRoleTransitionError implements Error {
@@ -1718,8 +1664,11 @@ input GameSortInput {
 """
 Add a team instance to a game.
 Use for team sports (5v5 basketball, doubles tennis, football).
+It takes nobody who is already on another team of the game, and no more people than the team size.
 """
 input AddTeamInstanceInput {
+  """Made by the app when the form opens. Sending it again returns the team that was created the first time."""
+  requestId: ID!
   gameId: ID!
   name: String!
   description: String
@@ -1730,6 +1679,7 @@ input AddTeamInstanceInput {
 """
 Add an individual participant to a game.
 Use for individual sports (singles tennis, 3v3 basketball).
+Adding someone who is already in the game returns their participant.
 """
 input AddIndividualParticipantInput {
   gameId: ID!
@@ -1752,59 +1702,20 @@ type AddGameParticipantResponse {
 }
 
 """
-Team instance data for bulk add (gameId is at parent level).
-"""
-input AddTeamInstanceData {
-  name: String!
-  description: String
-  """At most 100 ids; more is rejected with a BAD_REQUEST error."""
-  userIds: [ID!]
-}
-
-"""
-Add multiple team instances to a game.
-"""
-input AddTeamInstancesInput {
-  gameId: ID!
-  """At most 20 entries; more is rejected with a BAD_REQUEST error."""
-  teamInstances: [AddTeamInstanceData!]!
-}
-
-"""
-Add multiple individual participants to a game.
-"""
-input AddIndividualParticipantsInput {
-  gameId: ID!
-  """At most 100 ids; more is rejected with a BAD_REQUEST error."""
-  userIds: [ID!]!
-}
-
-"""
-Add multiple participants to a game.
-The participant type must match the game's format.
-Schema enforces that all participants in a batch are the same type.
-"""
-input AddGameParticipantsInput @oneOf {
-  teamInstances: AddTeamInstancesInput
-  individuals: AddIndividualParticipantsInput
-}
-
-type AddGameParticipantsResponse {
-  participants: [GameParticipant!]!
-}
-
-"""
 Update a team instance.
 Fields not specified will not be updated.
 """
 input UpdateTeamInstanceInput {
   id: ID!
   """
-  Omit to leave the name unchanged. An explicit null is rejected with a BAD_REQUEST error.
+  Omit to leave the name unchanged. An explicit null is refused.
   """
   name: String
   description: String
-  """At most 100 ids; more is rejected with a BAD_REQUEST error."""
+  """
+  Replaces the roster. At most 100 ids; more is rejected with a BAD_REQUEST error.
+  Nobody who is on another team of the game can be added, and nobody beyond the team size.
+  """
   userIds: [ID!]
   """
   Sport-specific participant metadata (e.g. score).
@@ -1892,34 +1803,8 @@ type RemoveGameParticipantResponse {
 }
 
 """
-Remove multiple team instances from a game.
-"""
-input RemoveTeamInstancesInput {
-  ids: [ID!]!
-}
-
-"""
-Remove multiple individual participants from a game.
-"""
-input RemoveIndividualParticipantsInput {
-  ids: [ID!]!
-}
-
-"""
-Remove multiple participants from a game.
-Schema enforces that all participants in a batch are the same type.
-"""
-input RemoveGameParticipantsInput @oneOf {
-  teamInstances: RemoveTeamInstancesInput
-  individuals: RemoveIndividualParticipantsInput
-}
-
-type RemoveGameParticipantsResponse {
-  ids: [ID!]!
-}
-
-"""
 Add a user to an existing team instance.
+Refused when the team is full. Nobody who is on another team of the game can be added.
 """
 input AddUserToTeamInstanceInput {
   teamInstanceId: ID!
@@ -1931,25 +1816,13 @@ type AddUserToTeamInstanceResponse {
 }
 
 """
-Add multiple users to an existing team instance.
-"""
-input AddUsersToTeamInstanceInput {
-  teamInstanceId: ID!
-  """At most 100 ids; more is rejected with a BAD_REQUEST error."""
-  userIds: [ID!]!
-}
-
-type AddUsersToTeamInstanceResponse {
-  teamInstance: TeamInstance!
-}
-
-"""
 Add a named guest (someone without an account) to an existing team instance.
-Guests do not count toward the team-size cap.
+On a game whose result was entered after it was played, guests count toward the team size and a full team takes no
+guest. On any other game guests do not count, and a full team still takes one.
 """
 input AddGuestToTeamInstanceInput {
   teamInstanceId: ID!
-  """1 to 100 characters, not only spaces."""
+  """1 to 50 characters, not only spaces."""
   displayName: String!
 }
 
@@ -2137,6 +2010,8 @@ input CreateGameInput @oneOf {
 Create a baseball game
 """
 input CreateBaseballGameInput {
+  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
+  requestId: ID!
   startDate: DateTime!
   description: String
   location: LocationInput
@@ -2155,6 +2030,8 @@ input CreateBaseballGameInput {
 Create a basketball game
 """
 input CreateBasketballGameInput {
+  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
+  requestId: ID!
   startDate: DateTime!
   description: String
   location: LocationInput
@@ -2173,6 +2050,8 @@ input CreateBasketballGameInput {
 Create a football game
 """
 input CreateFootballGameInput {
+  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
+  requestId: ID!
   startDate: DateTime!
   description: String
   location: LocationInput
@@ -2191,6 +2070,8 @@ input CreateFootballGameInput {
 Create a tennis game
 """
 input CreateTennisGameInput {
+  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
+  requestId: ID!
   startDate: DateTime!
   description: String
   location: LocationInput
@@ -2209,6 +2090,8 @@ input CreateTennisGameInput {
 Create a pickleball game
 """
 input CreatePickleballGameInput {
+  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
+  requestId: ID!
   startDate: DateTime!
   description: String
   location: LocationInput
@@ -2224,6 +2107,8 @@ input CreatePickleballGameInput {
 }
 
 input CreateVolleyballGameInput {
+  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
+  requestId: ID!
   startDate: DateTime!
   description: String
   location: LocationInput
@@ -2250,11 +2135,11 @@ input GameStartInput {
 
 """One person on a side. Exactly one field."""
 input GamePlayerInput @oneOf {
-  """An account: you or someone else. Each account at most once in the whole game (InvalidInputError DUPLICATE_PLAYER); an unknown id returns UserNotFoundError; an account you cannot add returns PlayerNotAddableError. Accounts other than you are told they were added."""
+  """An account: you or someone else. Each account at most once in the whole game. Refused for an unknown id and for an account you cannot add. Accounts other than you are told they were added."""
   userId: ID
-  """An existing guest, by id. Each guest at most once in the whole game (InvalidInputError DUPLICATE_PLAYER). In logGame it must be one of your guests (CurrentUser.guests); any other id returns InvalidInputError GUEST_NOT_FOUND."""
+  """An existing guest, by id. Each guest at most once in the whole game. In logGame it must be one of your guests (CurrentUser.guests); any other id is refused."""
   guestId: ID
-  """A new guest, by name: at most 50 characters, stored trimmed; a name of only spaces returns InvalidInputError NAME_BLANK. Anyone who can see the game sees it."""
+  """A new guest, by name: at most 50 characters, stored trimmed and not only spaces. Anyone who can see the game sees it."""
   newGuestName: String
 }
 
@@ -2271,8 +2156,8 @@ input LogGameSportInput @oneOf {
 """One side of a logged game."""
 input LogGameSideInput {
   """
-  Team formats only: at most 50 characters, stored trimmed; only spaces returns InvalidInputError NAME_BLANK. A team side needs a name or at least one player.
-  A singles side takes no name (InvalidInputError NAME_NOT_ALLOWED).
+  Team formats only: at most 50 characters, stored trimmed and not only spaces. A team side needs a name or at least one player.
+  Refused on a singles side.
   """
   name: String
   """Singles: exactly 1. Doubles: 1 or 2, guests included. Other team sports: 0 to 50."""
@@ -2291,7 +2176,7 @@ input LogGameInput {
   """Caption, at most 1,000 characters."""
   description: String
   location: LocationInput
-  """PUBLIC ("Anyone with the link") or PRIVATE ("Only people in this game"). PROTECTED returns InvalidInputError VISIBILITY_NOT_ALLOWED."""
+  """PUBLIC ("Anyone with the link") or PRIVATE ("Only people in this game"). PROTECTED is refused."""
   visibility: GameVisibility!
 }
 
@@ -2301,11 +2186,11 @@ type LogGameResponse {
 
 input UpdateGameInput {
   id: ID!
-  """On a game whose result was entered after it was played, at most 1,000 characters (InvalidInputError DESCRIPTION_TOO_LONG)."""
+  """On a game whose result was entered after it was played, at most 1,000 characters."""
   description: String
   """
-  Omit to leave the start date unchanged. An explicit null is rejected with a BAD_REQUEST error.
-  Not accepted on a game whose result was entered after it was played (InvalidInputError START_NOT_EDITABLE).
+  Omit to leave the start date unchanged. An explicit null is refused.
+  Refused on a game whose result was entered after it was played.
   """
   startDate: DateTime
   location: LocationInput
@@ -2314,9 +2199,9 @@ input UpdateGameInput {
   If null will not be updated.
   """
   metadata: GameMetadataInput
-  """If null will not be updated. A LOGGED game accepts only PUBLIC or PRIVATE (InvalidInputError VISIBILITY_NOT_ALLOWED); changing a LOGGED game from PUBLIC to PRIVATE replaces its link (Game.shareToken), so links shared before stop working."""
+  """If null will not be updated. A LOGGED game accepts only PUBLIC or PRIVATE; changing a LOGGED game from PUBLIC to PRIVATE replaces its link (Game.shareToken), so links shared before stop working."""
   visibility: GameVisibility
-  """If null will not be updated. Fixed at SELF_REPORT on a game whose result was entered after it was played (InvalidInputError STAT_ENTRY_MODE_FIXED)."""
+  """If null will not be updated. Fixed at SELF_REPORT on a game whose result was entered after it was played."""
   statEntryMode: StatEntryMode
 }
 
@@ -2407,27 +2292,24 @@ type CancelGameResponse {
   game: Game!
 }
 
-union CreateGameResult = CreateGameResponse | InvalidSportConfigError
-union LogGameResult = LogGameResponse | InvalidInputError | InvalidSportConfigError | UserNotFoundError | PlayerNotAddableError | RateLimitedError
-union UpdateGameResult = UpdateGameResponse | GameNotFoundError | InvalidSportConfigError | InvalidDateRangeError | GameReadOnlyError | InvalidInputError
-union DeleteGameResult = DeleteGameResponse | GameNotFoundError | GameReadOnlyError
-union StartGameResult = StartGameResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
+union CreateGameResult = CreateGameResponse | RefusedError
+union LogGameResult = LogGameResponse | RefusedError | InputError | RateLimitedError
+union UpdateGameResult = UpdateGameResponse | RefusedError | InputError
+union DeleteGameResult = DeleteGameResponse | RefusedError
+union StartGameResult = StartGameResponse | RefusedError
 union EndGameResult = EndGameResponse | RefusedError
-union FinalizeGameResultsResult = FinalizeGameResultsResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
-union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | GameNotFoundError | InvalidGameStatusTransitionError | GameReadOnlyError
-union CancelGameResult = CancelGameResponse | GameNotFoundError | InvalidGameStatusTransitionError | InsufficientGameRoleError | GameReadOnlyError
-union AddGameParticipantResult = AddGameParticipantResponse | GameNotFoundError | UserNotFoundError | InvalidParticipantTypeError | GameReadOnlyError | PlayerNotAddableError | PlayerLeftGameError | InvalidInputError
-union AddGameParticipantsResult = AddGameParticipantsResponse | GameNotFoundError | UserNotFoundError | InvalidParticipantTypeError | GameReadOnlyError | PlayerNotAddableError | PlayerLeftGameError | InvalidInputError
-union UpdateGameParticipantResult = UpdateGameParticipantResponse | GameNotFoundError | ParticipantNotFoundError | GameReadOnlyError | PlayerNotAddableError | PlayerLeftGameError | InvalidInputError
-union UpdateGameParticipantsResult = UpdateGameParticipantsResponse | GameNotFoundError | ParticipantNotFoundError | GameReadOnlyError | PlayerNotAddableError | PlayerLeftGameError | InvalidInputError
-union RemoveGameParticipantResult = RemoveGameParticipantResponse | GameNotFoundError | ParticipantNotFoundError | GameReadOnlyError
-union RemoveGameParticipantsResult = RemoveGameParticipantsResponse | GameNotFoundError | ParticipantNotFoundError | GameReadOnlyError
-union AddUserToTeamInstanceResult = AddUserToTeamInstanceResponse | TeamInstanceNotFoundError | UserNotFoundError | GameReadOnlyError | PlayerNotAddableError | PlayerLeftGameError | InvalidInputError
-union AddUsersToTeamInstanceResult = AddUsersToTeamInstanceResponse | TeamInstanceNotFoundError | UserNotFoundError | GameReadOnlyError | PlayerNotAddableError | PlayerLeftGameError | InvalidInputError
-union AddGuestToTeamInstanceResult = AddGuestToTeamInstanceResponse | TeamInstanceNotFoundError | GameReadOnlyError
-union RemoveUserFromTeamInstanceResult = RemoveUserFromTeamInstanceResponse | TeamInstanceNotFoundError | UserNotFoundError | GameReadOnlyError
-union RemoveUsersFromTeamInstanceResult = RemoveUsersFromTeamInstanceResponse | TeamInstanceNotFoundError | UserNotFoundError | GameReadOnlyError
-union RemoveHiddenUserFromTeamInstanceResult = RemoveHiddenUserFromTeamInstanceResponse | TeamInstanceNotFoundError | HiddenUserNotFoundError | GameReadOnlyError
+union FinalizeGameResultsResult = FinalizeGameResultsResponse | RefusedError
+union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | RefusedError
+union CancelGameResult = CancelGameResponse | RefusedError
+union AddGameParticipantResult = AddGameParticipantResponse | RefusedError | InputError
+union UpdateGameParticipantResult = UpdateGameParticipantResponse | RefusedError | InputError
+union UpdateGameParticipantsResult = UpdateGameParticipantsResponse | RefusedError | InputError
+union RemoveGameParticipantResult = RemoveGameParticipantResponse | RefusedError
+union AddUserToTeamInstanceResult = AddUserToTeamInstanceResponse | RefusedError | InputError
+union AddGuestToTeamInstanceResult = AddGuestToTeamInstanceResponse | RefusedError | InputError
+union RemoveUserFromTeamInstanceResult = RemoveUserFromTeamInstanceResponse | RefusedError
+union RemoveUsersFromTeamInstanceResult = RemoveUsersFromTeamInstanceResponse | RefusedError
+union RemoveHiddenUserFromTeamInstanceResult = RemoveHiddenUserFromTeamInstanceResponse | RefusedError
 
 """
 Add a user as an editor to a game.
@@ -2466,9 +2348,9 @@ type TransferGameOwnershipResponse {
   gameMember: GameMember!
 }
 
-union AddGameEditorResult = AddGameEditorResponse | GameNotFoundError | UserNotFoundError
-union RemoveGameEditorResult = RemoveGameEditorResponse | GameNotFoundError | UserNotFoundError
-union TransferGameOwnershipResult = TransferGameOwnershipResponse | GameNotFoundError | UserNotFoundError
+union AddGameEditorResult = AddGameEditorResponse | RefusedError
+union RemoveGameEditorResult = RemoveGameEditorResponse | RefusedError
+union TransferGameOwnershipResult = TransferGameOwnershipResponse | RefusedError
 
 interface GameEvent {
   """The game this event belongs to."""
@@ -2595,11 +2477,6 @@ type GameInvitationConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-input SendGameInvitationInput {
-  gameId: ID!
-  userId: ID!
-}
-
 input SendGameInvitationsInput {
   gameId: ID!
   """The people to invite, 1 to 100; any other number is rejected with a BAD_REQUEST error."""
@@ -2618,23 +2495,11 @@ input CancelGameInvitationInput {
   invitationId: ID!
 }
 
-type SendGameInvitationResponse {
-  """Null when the invitation was silently skipped (self-invite or invitee is already a manager)."""
-  invitation: GameInvitation
-}
-
-"""Per-invitee result for bulk invitation sending."""
-type SendGameInvitationItemResult {
-  """The user ID this result corresponds to."""
-  userId: ID!
-  """The created/updated invitation, if successful."""
-  invitation: GameInvitation
-  """The error, if this invitee could not be invited."""
-  error: Error
-}
-
 type SendGameInvitationsResponse {
-  results: [SendGameInvitationItemResult!]!
+  """The open invitation of everyone asked who has one now, whether it was sent now or before."""
+  invitations: [GameInvitation!]!
+  """The people asked who have no open invitation now. Why is never said."""
+  notInvited: [ID!]!
 }
 
 type AcceptGameInvitationResponse {
@@ -2650,31 +2515,14 @@ type CancelGameInvitationResponse {
   invitation: GameInvitation!
 }
 
-type AlreadyInvitedError implements Error {
-  message: String!
-}
-
-type AlreadyParticipantError implements Error {
-  message: String!
-}
-
 type InvitationNotFoundError implements Error {
   message: String!
 }
 
-type InvalidInvitationStatusError implements Error {
-  message: String!
-}
-
-type GameCompleteError implements Error {
-  message: String!
-}
-
-union SendGameInvitationResult = SendGameInvitationResponse | GameNotFoundError | UserNotFoundError | AlreadyInvitedError | AlreadyParticipantError | UserBlockedError | GameCompleteError | GameReadOnlyError
-union SendGameInvitationsResult = SendGameInvitationsResponse | GameNotFoundError | GameCompleteError | GameReadOnlyError
-union AcceptGameInvitationResult = AcceptGameInvitationResponse | InvitationNotFoundError | InvalidInvitationStatusError
-union DeclineGameInvitationResult = DeclineGameInvitationResponse | InvitationNotFoundError | InvalidInvitationStatusError
-union CancelGameInvitationResult = CancelGameInvitationResponse | InvitationNotFoundError | InvalidInvitationStatusError
+union SendGameInvitationsResult = SendGameInvitationsResponse | RefusedError
+union AcceptGameInvitationResult = AcceptGameInvitationResponse | RefusedError
+union DeclineGameInvitationResult = DeclineGameInvitationResponse | RefusedError
+union CancelGameInvitationResult = CancelGameInvitationResponse | RefusedError
 
 extend type Game {
   """The casual Group this Game was materialized for. Null for non-group Games and for non-members."""
@@ -3436,7 +3284,7 @@ extend type Mutation {
   return GroupArchivedError; acceptInvitation and redeemInviteLink return
   InvitationOwnerArchivedError.
   Group placeholder-player writes then return GroupArchivedError.
-  Afterwards the core game mutations return GameReadOnlyError on its games:
+  Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media, answering a game invitation and managing a game's
@@ -3574,7 +3422,7 @@ input UpsertOccurrenceRsvpInput {
   occurrenceDate: Date!
   answer: RsvpAnswer!
   """
-  Optional "+1" name (1-100 characters), only with `answer: YES`. Replaces the
+  Optional "+1" name (1-50 characters), only with `answer: YES`. Replaces the
   stored guest: a YES without it drops the guest.
   """
   guestName: String
@@ -5935,7 +5783,7 @@ extend type Mutation {
   Afterwards league competition writes return LeagueArchivedError: result
   reports, confirmations, disputes and voids, scheduling, rescheduling,
   forfeits, team-instance refreshes, and every season, team and player write.
-  Afterwards the core game mutations return GameReadOnlyError on its games:
+  Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media, answering a game invitation and managing a game's
@@ -7376,113 +7224,72 @@ type Mutation {
   """
   Save a game that was already played, in one step. It is never listed in Discover.
   It is final at once (COMPLETE), never upcoming or live, nobody can join it, and stats are self-reported.
-  Each account on it other than you is told with an AddedToGameNotification. All or nothing: on any error nothing is saved.
-  At most 20 per hour (RateLimitedError).
+  Each account on it other than you is told with an AddedToGameNotification. All or nothing.
+  Refused when an account or a guest cannot be added by you, the sport, visibility or time zone does not allow what was
+  entered, or you logged 20 games within the hour.
   """
   logGame(input: LogGameInput!): LogGameResult!
   """
   Update a game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the game is gone, the caller may not edit it, its League or Group is archived, or the game
+  does not take the setting.
   """
   updateGame(input: UpdateGameInput!): UpdateGameResult!
   """
   Delete a game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the game is gone, the caller may not delete it, or its League or Group is archived.
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
   Add a participant to a game.
   Use teamInstance for team sports, individual for individual competition formats.
   individual: a caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
-  Returns PlayerNotAddableError when an account cannot be added by this caller; nothing is saved.
-  On a game whose result was entered after it was played: an account already on another side returns InvalidInputError
-  DUPLICATE_PLAYER, a third singles side or a doubles side over two (guests included) returns InvalidInputError
-  SIDE_SIZE, and accounts that removed themselves return PlayerLeftGameError. Each account added by someone else is
-  told with an AddedToGameNotification the first time it is added to that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Each account added by someone else to a game whose result was entered after it was played is told with an
+  AddedToGameNotification the first time it is added to that game.
+  Refused when the game is gone or takes the other kind of participant, the caller may not add one of the accounts, one
+  of them took itself off a game whose result was entered after it was played, both singles sides of such a game are
+  taken, or the Game's League or Group is archived.
   """
   addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
   """
-  Add multiple participants to a game.
-  All or nothing: on any error nothing is saved.
-  individuals: a caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves.
-  Returns PlayerNotAddableError listing every account this caller cannot add.
-  On a game whose result was entered after it was played: an account already on another side returns InvalidInputError
-  DUPLICATE_PLAYER, a third singles side or a doubles side over two (guests included) returns InvalidInputError
-  SIDE_SIZE, and accounts that removed themselves return PlayerLeftGameError. Each account added by someone else is
-  told with an AddedToGameNotification the first time it is added to that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
-  """
-  addGameParticipants(input: AddGameParticipantsInput!): AddGameParticipantsResult!
-  """
-  Update a participant in a game.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others.
-  Currently only team instances have updatable fields.
-  Returns PlayerNotAddableError when userIds adds an account this caller cannot add; nothing is saved.
-  On a game whose result was entered after it was played: an account already on another side returns InvalidInputError
-  DUPLICATE_PLAYER, a third singles side or a doubles side over two (guests included) returns InvalidInputError
-  SIDE_SIZE, and accounts that removed themselves return PlayerLeftGameError. Each account added by someone else is
-  told with an AddedToGameNotification the first time it is added to that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Update a participant in a game: the name, description, roster or score of a team, or the score of an individual.
+  On a game whose result was entered after it was played, an account taken off it loses its stats for that game, one that
+  takes itself off cannot be added back by others, and each account added by someone else is told with an
+  AddedToGameNotification the first time it is added to that game.
+  Refused when the participant is gone, the caller may not make the change or add one of the accounts, the score is of
+  another sport, or the Game's League or Group is archived.
   """
   updateGameParticipant(input: UpdateGameParticipantInput!): UpdateGameParticipantResult!
   """
-  Update multiple participants in a game.
-  Name each participant at most once; a batch naming one twice is refused as a bad request and nothing is saved.
-  If one of the participants does not exist, the whole request returns ParticipantNotFoundError and nothing is saved.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others.
-  Returns PlayerNotAddableError when userIds adds an account this caller cannot add; nothing is saved.
-  On a game whose result was entered after it was played: an account already on another side returns InvalidInputError
-  DUPLICATE_PLAYER, a third singles side or a doubles side over two (guests included) returns InvalidInputError
-  SIDE_SIZE, and accounts that removed themselves return PlayerLeftGameError. Each account added by someone else is
-  told with an AddedToGameNotification the first time it is added to that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Update multiple participants in a game. All or nothing.
+  On a game whose result was entered after it was played, an account taken off it loses its stats for that game, one that
+  takes itself off cannot be added back by others, and each account added by someone else is told with an
+  AddedToGameNotification the first time it is added to that game.
+  Refused when a participant is named twice or is gone, the caller may not make one of the changes or add one of the
+  accounts, a score is of another sport, or the League or Group of one of the Games is archived.
   """
   updateGameParticipants(input: UpdateGameParticipantsInput!): UpdateGameParticipantsResult!
   """
   Remove a participant from a game.
-  Returns ParticipantNotFoundError when the participant does not exist, also when it was removed just before.
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
   takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
   player, and the id returned is that side's.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the participant is gone, the caller may not remove it, or the Game's League or Group is archived.
   """
   removeGameParticipant(input: RemoveGameParticipantInput!): RemoveGameParticipantResult!
   """
-  Remove multiple participants from a game.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
-  player, and the id returned is that side's.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
-  """
-  removeGameParticipants(input: RemoveGameParticipantsInput!): RemoveGameParticipantsResult!
-  """
   Add a user to an existing team instance.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
-  Returns PlayerNotAddableError when the account cannot be added by this caller.
-  On a game whose result was entered after it was played: an account already on another side returns InvalidInputError
-  DUPLICATE_PLAYER, a third singles side or a doubles side over two (guests included) returns InvalidInputError
-  SIDE_SIZE, and accounts that removed themselves return PlayerLeftGameError. Each account added by someone else is
-  told with an AddedToGameNotification the first time it is added to that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Each account added by someone else to a game whose result was entered after it was played is told with an
+  AddedToGameNotification the first time it is added to that game.
+  Refused when the team is full or gone, the caller may not add the account, the account took itself off a game whose
+  result was entered after it was played, or the Game's League or Group is archived.
   """
   addUserToTeamInstance(input: AddUserToTeamInstanceInput!): AddUserToTeamInstanceResult!
   """
-  Add multiple users to an existing team instance.
-  A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
-  Returns PlayerNotAddableError listing every account this caller cannot add; nothing is saved.
-  On a game whose result was entered after it was played: an account already on another side returns InvalidInputError
-  DUPLICATE_PLAYER, a third singles side or a doubles side over two (guests included) returns InvalidInputError
-  SIDE_SIZE, and accounts that removed themselves return PlayerLeftGameError. Each account added by someone else is
-  told with an AddedToGameNotification the first time it is added to that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
-  """
-  addUsersToTeamInstance(input: AddUsersToTeamInstanceInput!): AddUsersToTeamInstanceResult!
-  """
-  Add a named guest (no account) to an existing team instance. Game managers only.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Add a named guest (no account) to an existing team instance.
+  Refused when the team is gone, the caller does not manage the Game, its League or Group is archived, or the team is
+  full on a game whose result was entered after it was played.
   """
   addGuestToTeamInstance(input: AddGuestToTeamInstanceInput!): AddGuestToTeamInstanceResult!
   """
@@ -7491,14 +7298,14 @@ type Mutation {
   takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
   player, and the id returned is that side's.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may remove only themselves.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the team is gone, the caller may not remove the user, or the Game's League or Group is archived.
   """
   removeUserFromTeamInstance(input: RemoveUserFromTeamInstanceInput!): RemoveUserFromTeamInstanceResult!
   """
-  Remove a team member shown to you as a HiddenUser. Only the Game's owner, an editor, or an admin of its League or
-  Group may remove one; anyone else gets a FORBIDDEN error.
+  Remove a team member shown to you as a HiddenUser.
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the caller is not the Game's owner, an editor, or an admin of its League or Group, that person is no
+  longer on the team, or the League or Group is archived.
   """
   removeHiddenUserFromTeamInstance(input: RemoveHiddenUserFromTeamInstanceInput!): RemoveHiddenUserFromTeamInstanceResult!
   """
@@ -7507,7 +7314,7 @@ type Mutation {
   takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
   player, and the id returned is that side's.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may remove only themselves.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the team is gone, the caller may not remove one of the users, or the Game's League or Group is archived.
   """
   removeUsersFromTeamInstance(input: RemoveUsersFromTeamInstanceInput!): RemoveUsersFromTeamInstanceResult!
   """
@@ -7517,7 +7324,7 @@ type Mutation {
   """
   Start a game.
   Enables saving of statistics to the game.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the game is not scheduled, the caller may not start it, or its League or Group is archived.
   """
   startGame(input: StartGameInput!): StartGameResult!
   """
@@ -7529,32 +7336,34 @@ type Mutation {
   Finalize the game. Transitions status from COMPLETE to FINALIZED.
   Participants can then no longer change scores, statistics or rosters. The Game's owner, its editors and the admins of
   its League or Group can still change what they could while it was COMPLETE.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
-  Returns InvalidGameStatusTransitionError for a game whose result was entered after it was played; such a game is never finalized.
+  Refused when the game is not COMPLETE, its result was entered after it was played, the caller may not finalize it, or
+  its League or Group is archived.
   """
   finalizeGameResults(input: FinalizeGameResultsInput!): FinalizeGameResultsResult!
   """
   Reverse finalization. Transitions status from FINALIZED back to COMPLETE,
   allowing participants to edit scores and statistics again.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the game is not FINALIZED, the caller may not reopen it, or its League or Group is archived.
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
   """
   Cancel a SCHEDULED game. Owner, editor, group admin (group games) or league admin (league games).
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Refused when the game is not SCHEDULED, the caller is none of these, or its League or Group is archived.
   """
   cancelGame(input: CancelGameInput!): CancelGameResult!
   """
-  Add a user as an editor to a game. Only the game owner can do this.
+  Add a user as an editor to a game. Someone who is one already stays one.
+  Refused when the caller is not the game's owner, or the user does not exist or cannot be added by them.
   """
   addGameEditor(input: AddGameEditorInput!): AddGameEditorResult!
   """
-  Remove an editor from a game. Only the game owner can do this.
+  Remove an editor from a game.
+  Refused when the caller is not the game's owner, or the user is the owner or has no role in the game.
   """
   removeGameEditor(input: RemoveGameEditorInput!): RemoveGameEditorResult!
   """
   Transfer game ownership to another user. The current owner becomes an editor.
-  Only the game owner can do this.
+  Refused when the caller is not the game's owner, or the user does not exist or cannot be added by them.
   """
   transferGameOwnership(input: TransferGameOwnershipInput!): TransferGameOwnershipResult!
   """
@@ -7718,26 +7527,23 @@ type Mutation {
     input: SaveVolleyballStatsInput!
   ): SaveVolleyballStatsResult!
   """
-  Send a game invitation to a user. Only managers (owner/editor) can send.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
-  """
-  sendGameInvitation(input: SendGameInvitationInput!): SendGameInvitationResult!
-  """
-  Send game invitations to multiple users. Partial-failure semantics per invitee;
-  GameNotFoundError, GameCompleteError and GameReadOnlyError refuse the whole call and send nothing.
-  Returns GameReadOnlyError once the Game's League or Group is archived.
+  Invite people to a game. The answer says who has an open invitation now and who was not invited.
+  Refused, and nothing is sent, when the game is over, the caller does not manage it, or its League or Group is archived.
   """
   sendGameInvitations(input: SendGameInvitationsInput!): SendGameInvitationsResult!
   """
-  Accept a game invitation. Only the invitee can accept.
+  Accept a game invitation. Accepting it again changes nothing.
+  Refused when the invitation is gone or cancelled, or is not the caller's.
   """
   acceptGameInvitation(input: AcceptGameInvitationInput!): AcceptGameInvitationResult!
   """
-  Decline a game invitation. Deletes the invitation. Only the invitee can decline.
+  Decline a game invitation. Deletes the invitation.
+  Refused when the invitation is gone or no longer pending, or is not the caller's.
   """
   declineGameInvitation(input: DeclineGameInvitationInput!): DeclineGameInvitationResult!
   """
-  Cancel a pending game invitation. Any manager of the game can cancel.
+  Cancel a pending game invitation.
+  Refused when the invitation is gone or no longer pending, or the caller does not manage the game.
   """
   cancelGameInvitation(input: CancelGameInvitationInput!): CancelGameInvitationResult!
   """

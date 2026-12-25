@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { mockCreateGame } = vi.hoisted(() => ({ mockCreateGame: vi.fn() }));
+const { mockCreateGame, push } = vi.hoisted(() => ({
+  mockCreateGame: vi.fn(),
+  push: vi.fn(),
+}));
 
 const place = {
   address: { city: "Boston", country: "USA" },
@@ -11,8 +14,9 @@ const place = {
 };
 
 vi.mock("@/app/[locale]/game/actions", () => ({ createGame: mockCreateGame }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: ({ onSelect }: { onSelect: (value: unknown) => void }) => (
     <button
@@ -25,6 +29,7 @@ vi.mock("@/components/location/location-autocomplete", () => ({
 }));
 
 import { CreateGameForm } from "@/components/game/create-game-form";
+import { toast } from "@/components/ui/toast";
 
 async function choose(placeholder: string, option: string) {
   fireEvent.keyDown(await screen.findByPlaceholderText(placeholder), {
@@ -48,11 +53,18 @@ function flip(name: string) {
 async function createdInput() {
   fireEvent.click(screen.getByRole("button", { name: "Create Game" }));
   await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(1));
-  return mockCreateGame.mock.calls[0][0];
+  const [owner, input] = mockCreateGame.mock.calls[0];
+  expect(owner).toBe("alice");
+  return input;
 }
 
 beforeEach(() => {
-  mockCreateGame.mockReset().mockResolvedValue({ success: true, gameId: "1" });
+  mockCreateGame.mockReset().mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "CreateGameResponse", game: { id: "1" } },
+  });
+  push.mockReset();
+  vi.mocked(toast.add).mockReset();
 });
 
 describe("CreateGameForm", () => {
@@ -127,6 +139,7 @@ describe("CreateGameForm", () => {
     const [[key, metadata]] = Object.entries(expected);
     expect(await createdInput()).toEqual({
       [key]: {
+        requestId: expect.any(String),
         startDate: expect.any(String),
         visibility: "PUBLIC",
         statEntryMode: "OPEN",
@@ -141,5 +154,55 @@ describe("CreateGameForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
 
     expect((await createdInput()).baseball.location).toStrictEqual(place);
+  });
+
+  it("opens the created game, without a message", async () => {
+    renderWithMessages(<CreateGameForm />);
+    await choose("Select a sport", "Baseball");
+    await createdInput();
+
+    await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/game/1"));
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("keeps the entries and the request id after a failure", async () => {
+    mockCreateGame.mockResolvedValueOnce({ kind: "failed" });
+    renderWithMessages(<CreateGameForm />);
+    await choose("Select a sport", "Baseball");
+    openAdvancedOptions();
+    type(/innings/i, "7");
+    const first = await createdInput();
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "Something went wrong. Try again.",
+        type: "error",
+      }),
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/innings/i)).toHaveValue(7);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Create Game" }));
+
+    await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
+    expect(first.baseball.requestId).toEqual(expect.any(String));
+    expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
+  });
+
+  it("a new form has another request id", async () => {
+    async function requestIdOfANewForm() {
+      mockCreateGame.mockClear();
+      const { unmount } = renderWithMessages(<CreateGameForm />);
+      await choose("Select a sport", "Baseball");
+      const { requestId } = (await createdInput()).baseball;
+      unmount();
+      return requestId;
+    }
+
+    const first = await requestIdOfANewForm();
+    const second = await requestIdOfANewForm();
+
+    expect(first).toEqual(expect.any(String));
+    expect(second).toEqual(expect.any(String));
+    expect(second).not.toBe(first);
   });
 });

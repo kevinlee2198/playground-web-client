@@ -8,14 +8,3 @@ fragment GameInvitation on GameInvitation {
   }
   status
 }
-
-fragment InvitationSendResult on SendGameInvitationItemResult {
-  userId
-  invitation {
-    id
-  }
-  error {
-    __typename
-    ...ErrorFields
-  }
-}

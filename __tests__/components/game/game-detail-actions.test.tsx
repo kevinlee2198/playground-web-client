@@ -17,8 +17,6 @@ vi.mock("next-intl", () => ({
       "game.actions.finalizeResults": "Confirm Results",
       "game.actions.unfinalizeResults": "Reopen Results",
       "invitations.inviteUsers": "Invite Users",
-      "game.success.started": "Game started",
-      "game.errors.startError": "Failed to start",
       refused: "That's no longer possible.",
     };
     return map[key] ?? key;
@@ -30,8 +28,11 @@ vi.mock("@/components/game/live/game-detail-client", () => ({
 }));
 
 vi.mock("@/app/[locale]/game/actions", () => ({
-  startGame: vi.fn(() => Promise.resolve({ success: true })),
+  startGame: vi.fn(),
   endGame: vi.fn(),
+  finalizeGameResults: vi.fn(),
+  unfinalizeGameResults: vi.fn(),
+  updateGame: vi.fn(),
 }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -51,13 +52,31 @@ vi.mock("@/components/game/manage-editors-dialog", () => ({
 }));
 
 vi.mock("@/components/game/update-game-form", () => ({
-  UpdateGameForm: ({ isStartEditable }: { isStartEditable: boolean }) => (
-    <div data-testid="update-form">{isStartEditable ? "Start editable" : "Start fixed"}</div>
+  UpdateGameForm: ({
+    isStartEditable,
+    change: [, send],
+  }: Pick<Parameters<typeof UpdateGameForm>[0], "isStartEditable" | "change">) => (
+    <div data-testid="update-form">
+      {isStartEditable ? "Start editable" : "Start fixed"}
+      <button
+        type="button"
+        onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
+      >
+        Save
+      </button>
+    </div>
   ),
 }));
 
-import { endGame, startGame } from "@/app/[locale]/game/actions";
+import {
+  endGame,
+  finalizeGameResults,
+  startGame,
+  unfinalizeGameResults,
+  updateGame,
+} from "@/app/[locale]/game/actions";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
+import type { UpdateGameForm } from "@/components/game/update-game-form";
 import { toast } from "@/components/ui/toast";
 import {
   GameRole,
@@ -115,6 +134,23 @@ describe("GameDetailActions", () => {
     rerender(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan() })} />);
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
+  });
+
+  it("keeps the edit dialog open while it is saving, and closes it on Escape after a failure", async () => {
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof updateGame>>>();
+    vi.mocked(updateGame).mockReturnValue(answer.promise);
+    render(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ update: true }) })} />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    const isOpenWhileSaving = screen.queryByTestId("update-form") !== null;
+    await act(async () => answer.resolve({ kind: "failed" }));
+    expect(isOpenWhileSaving).toBe(true);
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("update-form")).not.toBeInTheDocument());
   });
 
   it("renders nothing when every flag is false even for an OWNER role", () => {
@@ -354,16 +390,66 @@ describe("GameDetailActions", () => {
     expect(screen.getByTestId("update-form")).toHaveTextContent(shown);
   });
 
-  it("calls startGame action and shows success toast when Start is clicked", async () => {
-    render(
-      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ start: true }) })} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Start Game/i }));
-
-    await waitFor(() => {
-      expect(startGame).toHaveBeenCalledWith("1");
-      expect(toast.add).toHaveBeenCalledWith({ title: "Game started", type: "success" });
+  describe("start, confirm and reopen", () => {
+    const everything = makeGame({
+      viewerCan: gameViewerCan({
+        start: true,
+        end: true,
+        finalizeResults: true,
+        unfinalizeResults: true,
+      }),
     });
+
+    const pressStart = () => fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    const pressMenuItem = (name: string) => () => {
+      openMenu();
+      fireEvent.click(screen.getByRole("menuitem", { name }));
+    };
+
+    it.each([
+      ["Start Game", startGame, pressStart, "Starting…"],
+      ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results"), "Start Game"],
+      ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results"), "Start Game"],
+    ])(
+      "%s sends its own change and disables every button until it is answered, without a message",
+      async (_name, action, press, startText) => {
+        const answer = Promise.withResolvers<never>();
+        vi.mocked(action).mockReturnValue(answer.promise);
+        render(<GameDetailActions game={everything} />);
+
+        press();
+        await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+        for (const name of [startText, "End Game", "More options"]) {
+          expect(screen.getByRole("button", { name })).toBeDisabled();
+        }
+
+        await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
+
+        for (const name of ["Start Game", "End Game", "More options"]) {
+          expect(screen.getByRole("button", { name })).toBeEnabled();
+        }
+        expect(action).toHaveBeenCalledExactlyOnceWith("alice", "1");
+        expect(toast.add).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it("closes the delete question when the person may no longer delete", () => {
+    const { rerender } = render(
+      <GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />,
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Delete/i }));
+    expect(screen.getByTestId("delete-dialog")).toBeInTheDocument();
+
+    rerender(<GameDetailActions game={makeGame()} />);
+
+    expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
+
+    rerender(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />);
+
+    expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
   });
 
   describe("End Game", () => {

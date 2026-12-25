@@ -27,13 +27,16 @@ const addLink = vi.fn<(owner: Owner, url: string) => Promise<Outcome<Link, LinkE
 const endGame = vi.fn<(owner: Owner, id: string) => Promise<Outcome<Link, Refused>>>();
 const worked = vi.fn();
 const input = vi.fn();
+const readAgain = vi.fn();
 
 function AddLink() {
   const [isSaving, send] = useChange();
   return (
     <button
       disabled={isSaving}
-      onClick={() => send((owner) => addLink(owner, "https://a.test"), { worked, input })}
+      onClick={() =>
+        send((owner) => addLink(owner, "https://a.test"), { worked, input, readAgain })
+      }
     >
       Add
     </button>
@@ -135,6 +138,44 @@ describe("useChange", () => {
     expect(addToast).toHaveBeenCalledExactlyOnceWith({ title: FAILED, type: "error" });
   });
 
+  it("reads again after a refusal", async () => {
+    addLink.mockResolvedValue(refusedWith("RefusedError"));
+
+    await press(<AddLink />);
+
+    expect(readAgain).toHaveBeenCalledOnce();
+    expect(readAgain).toHaveBeenCalledAfter(addToast);
+  });
+
+  it("is saving until the data is read again", async () => {
+    const reading = Promise.withResolvers<void>();
+    readAgain.mockReturnValueOnce(reading.promise);
+    addLink.mockResolvedValue(refusedWith("RefusedError"));
+
+    await press(<AddLink />);
+    expect(button()).toBeDisabled();
+
+    await act(async () => reading.resolve());
+    expect(button()).toBeEnabled();
+  });
+
+  it.each<[string, Outcome<Link, never>]>([
+    ["worked", { kind: "worked", data: { id: "1" } }],
+    ["InputError", refusedWith("InputError")],
+    ["RateLimitedError", refusedWith("RateLimitedError")],
+    ["an error the app does not know", refusedWith("NewError")],
+    ["signIn", { kind: "signIn" }],
+    ["differentPerson", { kind: "differentPerson" }],
+    ["failed", { kind: "failed" }],
+  ])("does not read again after any other outcome: %s", async (_name, outcome) => {
+    addLink.mockResolvedValue(outcome);
+
+    await press(<AddLink />);
+
+    expect(addLink).toHaveBeenCalledOnce();
+    expect(readAgain).not.toHaveBeenCalled();
+  });
+
   it("says nothing when a different person is signed in", async () => {
     addLink.mockResolvedValue({ kind: "differentPerson" });
 
@@ -215,6 +256,8 @@ describe("useChange", () => {
       send((owner) => addLink(owner, ""));
       // @ts-expect-error an InputError needs a sentence of the screen
       send((owner) => addLink(owner, ""), { worked });
+      send((owner) => endGame(owner, "7"), { readAgain });
+      send((owner) => addLink(owner, ""), { input, readAgain });
       // @ts-expect-error the union has no InputError
       send((owner) => endGame(owner, "7"), { input });
     };

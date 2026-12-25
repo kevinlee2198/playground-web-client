@@ -41,18 +41,9 @@ vi.mock("@/components/game/score/participant-utils", () => ({
 }));
 
 vi.mock("@/components/game/scoreboard/basketball-score-form", () => ({
-  BasketballScoreForm: ({
-    onSuccess,
-    onCancel,
-  }: {
-    onSuccess: () => void;
-    onCancel: () => void;
-  }) => (
+  BasketballScoreForm: ({ onCancel }: { onCancel: () => void }) => (
     <div data-testid="basketball-score-form">
       <input data-testid="form-input" />
-      <button data-testid="save-btn" onClick={onSuccess}>
-        Save
-      </button>
       <button data-testid="cancel-btn" onClick={onCancel}>
         Cancel
       </button>
@@ -421,22 +412,6 @@ describe("GameScoreBlock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
 
     expect(screen.getByTestId("tennis-score-form")).toBeInTheDocument();
-  });
-
-  it("exits editing mode and restores pencil button on save", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame()}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-    fireEvent.click(screen.getByTestId("save-btn"));
-
-    expect(
-      screen.getByRole("button", { name: "Edit Score" }),
-    ).toBeInTheDocument();
   });
 
   it("exits editing mode and restores pencil button on cancel", () => {

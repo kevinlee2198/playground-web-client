@@ -30,9 +30,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { Edge } from "@/lib/graphql-connection";
 import { GameRole } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
 import { getFullName } from "@/lib/utils";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -42,9 +44,7 @@ import {
   useId,
   useRef,
   useState,
-  useTransition,
 } from "react";
-import { toast } from "@/components/ui/toast";
 import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
 interface ManageEditorsDialogProps {
@@ -66,7 +66,7 @@ export function ManageEditorsDialog({
   const [members, setMembers] = useState<Edge<GameMemberFragment>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserSearchResultFragment[]>([]);
@@ -88,6 +88,7 @@ export function ManageEditorsDialog({
   }
 
   const openingRef = useRef(0);
+  const questionOpenerRef = useRef<HTMLButtonElement>(null);
 
   const loadMembers = useCallback(
     (opening: number) =>
@@ -140,56 +141,55 @@ export function ManageEditorsDialog({
     if (!value.trim()) setSearchResults([]);
   };
 
+  const readMembersAgain = () => {
+    setRemoveTarget(null);
+    setTransferTarget(null);
+    return loadMembers(openingRef.current);
+  };
+
   const handleAdd = (user: UserSearchResultFragment) => {
-    startTransition(async () => {
-      const result = await addGameEditor(gameId, user.id);
-      if (result.success && result.gameMember) {
-        const newMember = result.gameMember;
+    send((owner) => addGameEditor(owner, gameId, user.id), {
+      worked: ({ gameMember }) => {
+        const added = { cursor: gameMember.id, node: gameMember };
         setMembers((prev) => [
-          ...prev,
-          { cursor: newMember.id, node: newMember },
+          ...new Map([...prev, added].map((edge) => [edge.node.id, edge])).values(),
         ]);
         setSearchQuery("");
         setSearchResults([]);
-        toast.add({ title: t("success.added"), type: "success" });
-      } else {
-        toast.add({ title: result.message ?? t("errors.addFailed"), type: "error" });
-      }
+      },
+      readAgain: readMembersAgain,
     });
   };
 
   const handleConfirmRemove = () => {
     if (removeTarget?.user.__typename !== "User") return;
-    const userId = removeTarget.user.id;
-    startTransition(async () => {
-      const result = await removeGameEditor(gameId, userId);
-      if (result.success) {
-        setMembers((prev) =>
-          prev.filter((e) => e.node.id !== removeTarget.id),
-        );
-        toast.add({ title: t("success.removed"), type: "success" });
+    const { id: userId } = removeTarget.user;
+    send((owner) => removeGameEditor(owner, gameId, userId), {
+      worked: () => {
+        setMembers((prev) => prev.filter((e) => e.node.id !== removeTarget.id));
         setRemoveTarget(null);
-      } else {
-        toast.add({ title: result.message ?? t("errors.removeFailed"), type: "error" });
-      }
+      },
+      readAgain: readMembersAgain,
     });
   };
 
   const handleConfirmTransfer = () => {
     if (transferTarget?.user.__typename !== "User") return;
-    const userId = transferTarget.user.id;
-    startTransition(async () => {
-      const result = await transferGameOwnership(gameId, userId);
-      if (result.success) {
-        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
+    const { id: userId } = transferTarget.user;
+    send((owner) => transferGameOwnership(owner, gameId, userId), {
+      worked: () => {
         setTransferTarget(null);
-        setIsLoading(true);
-        await loadMembers(openingRef.current);
-      } else {
-        toast.add({ title: result.message ?? t("errors.transferFailed"), type: "error" });
-      }
+        onOpenChange(false);
+        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
+      },
+      readAgain: readMembersAgain,
     });
   };
+
+  const focusAfterQuestion = () =>
+    questionOpenerRef.current?.isConnected
+      ? questionOpenerRef.current
+      : document.getElementById(titleId);
 
   const memberUserIds = new Set(
     members.flatMap((e) =>
@@ -202,10 +202,10 @@ export function ManageEditorsDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle id={titleId}>{t("title")}</DialogTitle>
+            <DialogTitle id={titleId} tabIndex={-1}>{t("title")}</DialogTitle>
           </DialogHeader>
 
           <div>
@@ -266,7 +266,10 @@ export function ManageEditorsDialog({
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => setTransferTarget(member)}
+                                onClick={(event) => {
+                                  questionOpenerRef.current = event.currentTarget;
+                                  setTransferTarget(member);
+                                }}
                                 disabled={isPending}
                               >
                                 {tCommon("actions.transferOwnership")}
@@ -275,7 +278,10 @@ export function ManageEditorsDialog({
                                 variant="ghost"
                                 size="icon"
                                 aria-label={t("removeEditor")}
-                                onClick={() => setRemoveTarget(member)}
+                                onClick={(event) => {
+                                  questionOpenerRef.current = event.currentTarget;
+                                  setRemoveTarget(member);
+                                }}
                                 disabled={isPending}
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -350,9 +356,9 @@ export function ManageEditorsDialog({
 
       <AlertDialog
         open={!!removeTarget}
-        onOpenChange={(open) => !open && setRemoveTarget(null)}
+        onOpenChange={isPending ? undefined : () => setRemoveTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={focusAfterQuestion}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("removeEditor")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -371,6 +377,7 @@ export function ManageEditorsDialog({
             <AlertDialogAction
               onClick={handleConfirmRemove}
               disabled={isPending}
+              focusableWhenDisabled
             >
               {t("removeEditor")}
             </AlertDialogAction>
@@ -380,9 +387,9 @@ export function ManageEditorsDialog({
 
       <AlertDialog
         open={!!transferTarget}
-        onOpenChange={(open) => !open && setTransferTarget(null)}
+        onOpenChange={isPending ? undefined : () => setTransferTarget(null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={focusAfterQuestion}>
           <AlertDialogHeader>
             <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -401,6 +408,7 @@ export function ManageEditorsDialog({
             <AlertDialogAction
               onClick={handleConfirmTransfer}
               disabled={isPending}
+              focusableWhenDisabled
             >
               {tCommon("actions.transferOwnership")}
             </AlertDialogAction>

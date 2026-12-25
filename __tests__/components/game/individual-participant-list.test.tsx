@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) => {
@@ -19,9 +19,11 @@ vi.mock("next-intl", () => ({
 }));
 
 vi.mock("@/app/[locale]/game/participant-actions", () => ({
-  addIndividualParticipant: vi.fn(() => Promise.resolve({ success: true })),
-  removeIndividualParticipant: vi.fn(() => Promise.resolve({ success: true })),
+  addIndividualParticipant: vi.fn(),
+  removeIndividualParticipant: vi.fn(),
 }));
+
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -33,8 +35,12 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-import { removeIndividualParticipant } from "@/app/[locale]/game/participant-actions";
+import {
+  addIndividualParticipant,
+  removeIndividualParticipant,
+} from "@/app/[locale]/game/participant-actions";
 import { IndividualParticipantList } from "@/components/game/individual-participant-list";
+import { toast } from "@/components/ui/toast";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
 
 const otherParticipant = {
@@ -94,6 +100,13 @@ function renderList(overrides: Partial<Props> = {}) {
   };
   return render(<IndividualParticipantList {...props} />);
 }
+
+beforeEach(() => {
+  vi.mocked(removeIndividualParticipant).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "RemoveGameParticipantResponse" },
+  });
+});
 
 describe("IndividualParticipantList", () => {
   it("shows Join only when canJoin", () => {
@@ -203,7 +216,7 @@ describe("IndividualParticipantList", () => {
     });
     fireEvent.click(screen.getByLabelText("Remove member Hidden player"));
     await waitFor(() =>
-      expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: "14" }),
+      expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", { id: "14" }),
     );
   });
 
@@ -238,6 +251,31 @@ describe("IndividualParticipantList", () => {
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove member Hidden player (3 of 3)" }));
-    await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledWith({ id: "15" }));
+    await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", { id: "15" }));
   });
+
+  const joining = { gameId: "1", userId: "1" };
+
+  it.each([
+    ["Join Game", addIndividualParticipant, joining, [otherParticipant]],
+    ["Leave Game", removeIndividualParticipant, { id: "12" }, [otherParticipant, mine]],
+    ["Remove member Bob", removeIndividualParticipant, { id: "11" }, [otherParticipant]],
+  ])(
+    "%s sends its own change and disables every button until it is answered, without a message",
+    async (name, action, input, participants) => {
+      const answer = Promise.withResolvers<never>();
+      vi.mocked(action).mockReturnValue(answer.promise);
+      renderList({ participants, canJoin: true, canLeave: true, canManageParticipants: true });
+      const buttons = screen.getAllByRole("button");
+      expect(buttons.length).toBeGreaterThan(1);
+
+      fireEvent.click(screen.getByRole("button", { name }));
+
+      await waitFor(() => buttons.forEach((button) => expect(button).toBeDisabled()));
+      await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
+      buttons.forEach((button) => expect(button).toBeEnabled());
+      expect(action).toHaveBeenCalledExactlyOnceWith("alice", input);
+      expect(toast.add).not.toHaveBeenCalled();
+    },
+  );
 });

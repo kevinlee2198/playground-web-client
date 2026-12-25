@@ -1,14 +1,11 @@
 mutation AddGameParticipant($input: AddGameParticipantInput!) {
   addGameParticipant(input: $input) {
     __typename
-    ... on AddGameParticipantResponse {
-      participant {
-        __typename
-        id
-      }
+    ... on RefusedError {
+      reference
     }
-    ... on Error {
-      ...ErrorFields
+    ... on InputError {
+      reference
     }
   }
 }
@@ -16,14 +13,11 @@ mutation AddGameParticipant($input: AddGameParticipantInput!) {
 mutation UpdateGameParticipants($input: UpdateGameParticipantsInput!) {
   updateGameParticipants(input: $input) {
     __typename
-    ... on UpdateGameParticipantsResponse {
-      participants {
-        __typename
-        id
-      }
+    ... on RefusedError {
+      reference
     }
-    ... on Error {
-      ...ErrorFields
+    ... on InputError {
+      reference
     }
   }
 }
@@ -31,11 +25,8 @@ mutation UpdateGameParticipants($input: UpdateGameParticipantsInput!) {
 mutation RemoveGameParticipant($input: RemoveGameParticipantInput!) {
   removeGameParticipant(input: $input) {
     __typename
-    ... on RemoveGameParticipantResponse {
-      id
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -43,13 +34,11 @@ mutation RemoveGameParticipant($input: RemoveGameParticipantInput!) {
 mutation AddUserToTeamInstance($input: AddUserToTeamInstanceInput!) {
   addUserToTeamInstance(input: $input) {
     __typename
-    ... on AddUserToTeamInstanceResponse {
-      teamInstance {
-        id
-      }
+    ... on RefusedError {
+      reference
     }
-    ... on Error {
-      ...ErrorFields
+    ... on InputError {
+      reference
     }
   }
 }
@@ -57,13 +46,8 @@ mutation AddUserToTeamInstance($input: AddUserToTeamInstanceInput!) {
 mutation RemoveUserFromTeamInstance($input: RemoveUserFromTeamInstanceInput!) {
   removeUserFromTeamInstance(input: $input) {
     __typename
-    ... on RemoveUserFromTeamInstanceResponse {
-      teamInstance {
-        id
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }

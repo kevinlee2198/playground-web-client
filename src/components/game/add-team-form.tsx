@@ -3,10 +3,10 @@
 import { addTeamParticipant } from "@/app/[locale]/game/participant-actions";
 import { Button } from "@/components/ui/button";
 import { FormTextareaField, FormTextField } from "@/components/ui/form-field";
-import type { AddTeamInstanceInput } from "@/graphql/inputs.generated";
+import type { useChange } from "@/hooks/use-change";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
@@ -22,14 +22,18 @@ const addTeamSchema = z.object({
 });
 
 interface AddTeamFormProps {
+  change: ReturnType<typeof useChange>;
   gameId: string;
-  onSuccess?: () => void;
+  onSuccess: () => void;
 }
 
-export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
+export function AddTeamForm({
+  change: [isPending, send],
+  gameId,
+  onSuccess,
+}: AddTeamFormProps) {
   const t = useTranslations();
-  const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const form = useForm({
     defaultValues: {
@@ -39,27 +43,24 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
     validators: {
       onBlur: addTeamSchema,
     },
-    onSubmit: async ({ value }) => {
-      setError(null);
-
-      startTransition(async () => {
-        const input: AddTeamInstanceInput = {
-          gameId,
-          name: value.name.trim(),
-          description: value.description || undefined,
-        };
-
-        const result = await addTeamParticipant(input);
-
-        if (result.success) {
-          toast.add({ title: t("game.success.participantAdded"), type: "success" });
-          form.reset();
-          onSuccess?.();
-        } else {
-          setError(result.message || t("game.errors.participantError"));
-          toast.add({ title: result.message || t("game.errors.participantError"), type: "error" });
-        }
-      });
+    onSubmit: ({ value }) => {
+      send(
+        (owner) =>
+          addTeamParticipant(owner, {
+            requestId,
+            gameId,
+            name: value.name.trim(),
+            description: value.description || undefined,
+          }),
+        {
+          worked: () => {
+            form.reset();
+            setRequestId(crypto.randomUUID());
+            onSuccess();
+          },
+          input: () => toast.add({ title: t("common.outcomes.failed"), type: "error" }),
+        },
+      );
     },
   });
 
@@ -94,12 +95,6 @@ export function AddTeamForm({ gameId, onSuccess }: AddTeamFormProps) {
           />
         )}
       </form.Field>
-
-      {error && (
-        <div className="rounded-md border border-destructive bg-destructive/10 p-3">
-          <p className="text-sm text-destructive">{error}</p>
-        </div>
-      )}
 
       <div className="flex justify-end gap-3 pt-2">
         <Button type="submit" disabled={isPending}>

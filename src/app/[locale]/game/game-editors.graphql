@@ -19,8 +19,8 @@ mutation AddGameEditor($input: AddGameEditorInput!) {
         ...GameMember
       }
     }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -28,11 +28,8 @@ mutation AddGameEditor($input: AddGameEditorInput!) {
 mutation RemoveGameEditor($input: RemoveGameEditorInput!) {
   removeGameEditor(input: $input) {
     __typename
-    ... on RemoveGameEditorResponse {
-      id
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }
@@ -40,13 +37,8 @@ mutation RemoveGameEditor($input: RemoveGameEditorInput!) {
 mutation TransferGameOwnership($input: TransferGameOwnershipInput!) {
   transferGameOwnership(input: $input) {
     __typename
-    ... on TransferGameOwnershipResponse {
-      gameMember {
-        ...GameMember
-      }
-    }
-    ... on Error {
-      ...ErrorFields
+    ... on RefusedError {
+      reference
     }
   }
 }

@@ -13,13 +13,43 @@ import { unknownSport } from "../../helpers/unknown-sport";
 
 const { mockUpdateGame } = vi.hoisted(() => ({ mockUpdateGame: vi.fn() }));
 
+const boston = {
+  address: { city: "Boston", country: "USA" },
+  coordinates: { latitude: 42.36, longitude: -71.06 },
+};
+
 vi.mock("@/app/[locale]/game/actions", () => ({ updateGame: mockUpdateGame }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/components/location/location-autocomplete", () => ({
-  LocationAutocomplete: () => null,
+  LocationAutocomplete: ({
+    onSelect,
+    onClear,
+  }: {
+    onSelect: (value: unknown) => void;
+    onClear: () => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => onSelect({ ...boston, displayName: "Boston, USA" })}>
+        Pick Boston
+      </button>
+      <button type="button" onClick={onClear}>
+        Clear location
+      </button>
+    </>
+  ),
 }));
 
 import { UpdateGameForm } from "@/components/game/update-game-form";
+import { toast } from "@/components/ui/toast";
+import { useChange } from "@/hooks/use-change";
+
+const worked = { kind: "worked", data: { __typename: "UpdateGameResponse" } };
+const refusedInput = {
+  kind: "refused",
+  error: { __typename: "InputError", reference: "reference-1" },
+};
+const CHECK = "Check the date and time.";
 
 const basketball: GameMetadataFragment = {
   __typename: "BasketballGameMetadata",
@@ -65,9 +95,15 @@ function pickleball(scoringType: string): GameMetadataFragment {
   };
 }
 
-function renderForm(overrides: Partial<Parameters<typeof UpdateGameForm>[0]> = {}) {
-  return renderWithMessages(
-    <UpdateGameForm
+type FormProps = Omit<Parameters<typeof UpdateGameForm>[0], "change">;
+
+function Form(props: FormProps) {
+  return <UpdateGameForm change={useChange()} {...props} />;
+}
+
+function form(overrides: Partial<FormProps> = {}) {
+  return (
+    <Form
       gameId="1"
       isStartEditable
       currentStartDate="2026-03-10T19:00:00.000Z"
@@ -76,8 +112,12 @@ function renderForm(overrides: Partial<Parameters<typeof UpdateGameForm>[0]> = {
       currentVisibility={GameVisibility.PUBLIC}
       currentStatEntryMode={StatEntryMode.OPEN}
       {...overrides}
-    />,
+    />
   );
+}
+
+function renderForm(overrides?: Parameters<typeof form>[0]) {
+  return renderWithMessages(form(overrides));
 }
 
 function changeNumber(label: RegExp, value: string) {
@@ -93,14 +133,33 @@ function changePeriods(value: string) {
   changeNumber(/periods/i, value);
 }
 
-async function savedInput() {
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(mockUpdateGame).toHaveBeenCalledTimes(1));
-  return mockUpdateGame.mock.calls[0][0];
+function choose(name: string) {
+  fireEvent.click(screen.getByRole("radio", { name }));
+}
+
+function press(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+async function savedInput(call = 1) {
+  fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mockUpdateGame).toHaveBeenCalledTimes(call));
+  const [owner, input] = mockUpdateGame.mock.lastCall!;
+  expect(owner).toBe("alice");
+  return input;
+}
+
+async function changeStartTime() {
+  fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
+  fireEvent.change(await screen.findByLabelText("Start Time"), { target: { value: "05:30" } });
+  const changed = new Date("2026-03-10T19:00:00.000Z");
+  changed.setHours(5, 30);
+  return changed.toISOString();
 }
 
 beforeEach(() => {
-  mockUpdateGame.mockReset().mockResolvedValue({ success: true, gameId: "1" });
+  mockUpdateGame.mockReset().mockResolvedValue(worked);
+  vi.mocked(toast.add).mockReset();
 });
 
 describe("UpdateGameForm's advanced options", () => {
@@ -175,27 +234,6 @@ describe("UpdateGameForm's advanced options", () => {
 
     expect((await savedInput()).metadata).toEqual(expected);
   });
-
-  it.each<[SportType, GameMetadataFragment, () => void, object]>([
-    [
-      SportType.TENNIS,
-      tennis,
-      () => flip("Tiebreak in Final Set"),
-      { tennis: { tiebreakFinalSet: false } },
-    ],
-    [
-      SportType.VOLLEYBALL,
-      volleyball,
-      () => changeNumber(/points per set/i, "21"),
-      { volleyball: { pointsPerSet: 21 } },
-    ],
-  ])("send only the changed value of a %s game", async (sportType, metadata, change, expected) => {
-    renderForm({ sportType, metadata });
-    fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
-    change();
-
-    expect((await savedInput()).metadata).toEqual(expected);
-  });
 });
 
 describe("UpdateGameForm for a sport the app does not know", () => {
@@ -224,9 +262,7 @@ describe("UpdateGameForm with a current value the app does not know", () => {
     }
     changePeriods("2");
 
-    const input = await savedInput();
-    expect(input.metadata).toEqual({ basketball: { periods: 2 } });
-    expect(input).not.toHaveProperty("visibility");
+    expect(await savedInput()).toEqual({ id: "1", metadata: { basketball: { periods: 2 } } });
   });
 
   it("sends a visibility the person picks instead", async () => {
@@ -240,9 +276,7 @@ describe("UpdateGameForm with a current value the app does not know", () => {
     renderForm({ currentStatEntryMode: "REFEREES" as StatEntryMode });
     changePeriods("2");
 
-    const input = await savedInput();
-    expect(input.metadata).toEqual({ basketball: { periods: 2 } });
-    expect(input).not.toHaveProperty("statEntryMode");
+    expect(await savedInput()).toEqual({ id: "1", metadata: { basketball: { periods: 2 } } });
   });
 
   it("shows no scoring type, and saves another field without sending one", async () => {
@@ -259,21 +293,9 @@ describe("UpdateGameForm with a current value the app does not know", () => {
 describe("UpdateGameForm's start date", () => {
   it("is sent when it changed", async () => {
     renderForm();
-    fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
-    fireEvent.change(await screen.findByLabelText("Start Time"), { target: { value: "05:30" } });
+    const startDate = await changeStartTime();
 
-    const { startDate } = await savedInput();
-
-    const changed = new Date("2026-03-10T19:00:00.000Z");
-    changed.setHours(5, 30);
-    expect(startDate).toBe(changed.toISOString());
-  });
-
-  it("is not sent when it did not change", async () => {
-    renderForm();
-    changePeriods("2");
-
-    expect(await savedInput()).not.toHaveProperty("startDate");
+    expect(await savedInput()).toEqual({ id: "1", startDate });
   });
 
   it("is not offered for a game recorded after it was played", async () => {
@@ -281,6 +303,142 @@ describe("UpdateGameForm's start date", () => {
     expect(screen.queryByRole("button", { name: /Start Date/ })).toBeNull();
     changePeriods("2");
 
-    expect(await savedInput()).not.toHaveProperty("startDate");
+    expect(await savedInput()).toEqual({ id: "1", metadata: { basketball: { periods: 2 } } });
+  });
+});
+
+describe("UpdateGameForm's location", () => {
+  const currentLocation = {
+    id: "location-1",
+    name: null,
+    address: { street: null, city: "Denver", state: null, postalCode: null, country: "USA" },
+    coordinates: null,
+  };
+
+  it("is sent when another place was picked, without its label", async () => {
+    renderForm({ currentLocation });
+    press("Pick Boston");
+
+    expect(await savedInput()).toEqual({ id: "1", location: boston });
+  });
+
+  it("is sent as null when it was cleared", async () => {
+    renderForm({ currentLocation });
+    press("Clear location");
+
+    expect(await savedInput()).toEqual({ id: "1", location: null });
+  });
+});
+
+describe("UpdateGameForm", () => {
+  it.each<[SportType, GameMetadataFragment]>([
+    [SportType.BASEBALL, { __typename: "BaseballGameMetadata", innings: null }],
+    [SportType.BASKETBALL, { ...basketball, periods: null } as GameMetadataFragment],
+    [SportType.FOOTBALL, { ...football, periods: null } as GameMetadataFragment],
+    [SportType.TENNIS, tennis],
+    [
+      SportType.PICKLEBALL,
+      {
+        __typename: "PickleballGameMetadata",
+        pickleballFormat: "SINGLES",
+        pickleballBestOf: null,
+        pointsPerGame: null,
+        winByTwo: null,
+        scoringType: null,
+      },
+    ],
+    [
+      SportType.VOLLEYBALL,
+      {
+        __typename: "VolleyballGameMetadata",
+        volleyballFormat: "INDOOR",
+        volleyballBestOf: null,
+        pointsPerSet: null,
+        pointsPerFinalSet: null,
+        winByTwo: null,
+      },
+    ],
+  ])("sends only what the person changed of a %s game", async (sportType, metadata) => {
+    renderForm({ sportType, metadata });
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+
+  it("does not send back a change by someone else", async () => {
+    const { rerender } = renderForm();
+    rerender(
+      form({
+        currentStartDate: "2026-04-01T10:00:00.000Z",
+        currentStatEntryMode: StatEntryMode.MANAGER_ONLY,
+        metadata: { ...basketball, periods: 2 } as GameMetadataFragment,
+      }),
+    );
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+
+  it("closes without a request when nothing differs", async () => {
+    const onSuccess = vi.fn();
+    renderForm({ onSuccess });
+    choose("Private");
+    choose("Public");
+    press("Clear location");
+    fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
+    const time = await screen.findByLabelText("Start Time");
+    const opened = (time as HTMLInputElement).value;
+    fireEvent.change(time, { target: { value: "05:30" } });
+    fireEvent.change(time, { target: { value: opened } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(mockUpdateGame).not.toHaveBeenCalled();
+  });
+
+  it("closes without a message when the change worked", async () => {
+    const onSuccess = vi.fn();
+    renderForm({ onSuccess });
+    choose("Private");
+    await savedInput();
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("keeps the entries after a failure", async () => {
+    mockUpdateGame.mockResolvedValueOnce({ kind: "failed" });
+    const onSuccess = vi.fn();
+    renderForm({ onSuccess });
+    choose("Private");
+    changePeriods("2");
+    const first = await savedInput();
+
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "Something went wrong. Try again.",
+        type: "error",
+      }),
+    );
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(screen.getByLabelText(/periods/i)).toHaveValue(2);
+    expect(await savedInput(2)).toEqual(first);
+  });
+
+  it("shows the sentence for a refused date, keeps the entries, and drops the sentence with the next send", async () => {
+    mockUpdateGame.mockResolvedValueOnce(refusedInput);
+    const onSuccess = vi.fn();
+    renderForm({ onSuccess });
+    const startDate = await changeStartTime();
+    await savedInput();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHECK);
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+
+    expect(await savedInput(2)).toEqual({ id: "1", startDate });
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(screen.queryByText(CHECK)).toBeNull();
   });
 });
