@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
@@ -19,12 +19,7 @@ import {
   RequestUploadDocument,
 } from "@/app/[locale]/upload/upload.generated";
 import type { Owner } from "@/lib/graphql/change";
-import {
-  answerWith,
-  describeChange,
-  sentRequests,
-  stubBackend,
-} from "../../helpers/game-action";
+import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();
 
@@ -87,27 +82,4 @@ describeChange("deleteResource", {
   document: DeleteResourceDocument,
   answer: { deleteResource: { __typename: "DeleteResourceResponse" } },
   input: { resourceId: "r1" },
-});
-
-describe("the check of a file before it is requested", () => {
-  it("accepts a filename and MIME type of exactly the longest length", async () => {
-    answerWith({ data: target });
-
-    await requestProfilePictureUpload("subject", {
-      ...file,
-      filename: "a".repeat(255),
-      mimeType: `image/${"a".repeat(121)}`,
-    });
-
-    expect(sentRequests()).toHaveLength(1);
-  });
-
-  it.each([
-    ["filename", { ...file, filename: "\u{1F3C0}".repeat(128) }],
-    ["MIME type", { ...file, mimeType: `image/${"\u{1F3C0}".repeat(61)}` }],
-  ])("sends nothing when the %s has too many UTF-16 units", async (_name, tooLong) => {
-    await expect(requestProfilePictureUpload("subject", tooLong)).rejects.toThrow();
-
-    expect(sentRequests()).toEqual([]);
-  });
 });

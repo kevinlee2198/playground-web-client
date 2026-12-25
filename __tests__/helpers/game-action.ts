@@ -53,9 +53,10 @@ export function describeChange<TResult extends object, TVariables>(
   describe(name, () => {
     const onSuccess = refreshes ? "refreshes the page" : "leaves the page alone";
 
-    it(`sends its document and input, and ${onSuccess}`, async () => {
+    it(`sends its document and input for the page's person only, and ${onSuccess}`, async () => {
       answerWith({ data: answer });
 
+      expect(await call("another person")).toStrictEqual({ kind: "differentPerson" });
       expect(await call("subject")).toStrictEqual({ kind: "worked", data: response });
 
       expect(sentRequests()).toEqual([

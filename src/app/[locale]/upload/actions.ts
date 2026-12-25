@@ -1,9 +1,8 @@
 "use server";
 
-import type { UploadContextInput } from "@/graphql/inputs.generated";
+import type { RequestUploadInput, UploadContextInput } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
-import { z } from "zod";
 import {
   ConfirmGameMediaUploadDocument,
   ConfirmUploadDocument,
@@ -11,19 +10,10 @@ import {
   RequestUploadDocument,
 } from "./upload.generated";
 
-// zod's max() counts code points; the backend's @Size counts UTF-16 units, as .length does.
-const uploadInputSchema = z.object({
-  filename: z.string().min(1).refine((value) => value.length <= 255),
-  mimeType: z.string().min(1).refine((value) => value.length <= 127),
-  size: z.number().int().positive(),
-});
-
-type UploadInput = z.infer<typeof uploadInputSchema>;
+type UploadInput = Omit<RequestUploadInput, "context">;
 
 async function requestUpload(owner: Owner, file: UploadInput, context: UploadContextInput) {
-  return change(owner, RequestUploadDocument, {
-    input: { ...uploadInputSchema.parse(file), context },
-  });
+  return change(owner, RequestUploadDocument, { input: { ...file, context } });
 }
 
 export async function requestProfilePictureUpload(owner: Owner, file: UploadInput) {
