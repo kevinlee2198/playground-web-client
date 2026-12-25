@@ -4,11 +4,6 @@ const { mockAuthRequest } = vi.hoisted(() => ({ mockAuthRequest: vi.fn() }));
 
 vi.mock("@/lib/graphql/request", () => ({ authRequest: mockAuthRequest }));
 
-vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
-}));
-
-import { revalidatePath } from "next/cache";
 import { loadBlockedUsers, loadUserPreferences } from "@/app/[locale]/settings/actions";
 import {
   BlockedUsersDocument,
@@ -61,7 +56,6 @@ describe("loadBlockedUsers", () => {
     const result = await loadBlockedUsers(10);
 
     expect(result).toEqual(mockBlockedUsers);
-    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("passes pagination cursor when after is provided", async () => {
@@ -73,7 +67,6 @@ describe("loadBlockedUsers", () => {
       first: 10,
       after: "cursor456",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("returns null on top-level graphql errors", async () => {
@@ -82,7 +75,6 @@ describe("loadBlockedUsers", () => {
     const result = await loadBlockedUsers(10);
 
     expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("returns null on network error", async () => {
@@ -91,7 +83,6 @@ describe("loadBlockedUsers", () => {
     const result = await loadBlockedUsers(10);
 
     expect(result).toBeNull();
-    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

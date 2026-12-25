@@ -16,6 +16,7 @@ import { TypographyH3 } from "@/components/ui/typography";
 import { ProfileVisibility } from "@/graphql/enums.generated";
 import type { UpdateUserPreferencesInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useOptimistic } from "react";
 import { updatePreferences } from "../actions";
@@ -54,7 +55,7 @@ export function PrivacySettingsForm({
             readOnly={visibility.isSaving}
             items={visibilityOptions}
           >
-            <SelectTrigger id="profileVisibility" className={`w-full ${READ_ONLY}`}>
+            <SelectTrigger id="profileVisibility" className={cn("w-full", READ_ONLY)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

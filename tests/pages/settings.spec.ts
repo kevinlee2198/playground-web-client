@@ -2,6 +2,7 @@ import {
   UpdateUserPreferencesDocument,
   UserPreferencesDocument,
 } from "@/app/[locale]/settings/settings.generated";
+import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { accountMenu, signInInTheBar } from "../fixtures/app-bar";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -164,14 +165,14 @@ test.describe("Settings Pages", () => {
     authenticatedPage,
     next,
   }) => {
-    const stored = mockPreferencesResponse().data.me.preferences;
+    let profileVisibility: ProfileVisibility = "PUBLIC";
     const inputs: unknown[] = [];
     answerPrivacyLists(next);
-    next.onFetch(answer(UserPreferencesDocument, () => mockPreferencesResponse(stored)));
+    next.onFetch(answer(UserPreferencesDocument, () => mockPreferencesResponse({ profileVisibility })));
     next.onFetch(
       answer(UpdateUserPreferencesDocument, ({ input }) => {
         inputs.push(input);
-        stored.profileVisibility = "PRIVATE";
+        profileVisibility = "PRIVATE";
         return {
           data: { updateUserPreferences: { __typename: "UpdateUserPreferencesResponse" as const } },
         };
