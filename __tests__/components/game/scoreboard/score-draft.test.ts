@@ -62,9 +62,9 @@ describe("a saved score", () => {
     [
       "sets",
       sets,
-      [setsScore(1, [25, 9]), setsScore(1, [20, 25])],
-      setsDraft([25, 20], [9, 25]),
-      [{ sets: [{ points: 25 }, { points: 9 }] }, { sets: [{ points: 20 }, { points: 25 }] }],
+      [setsScore(1, [25, 0]), setsScore(1, [0, 25])],
+      setsDraft([25, 0], [0, 25]),
+      [{ sets: [{ points: 25 }, { points: 0 }] }, { sets: [{ points: 0 }, { points: 25 }] }],
     ],
     [
       "tennis",

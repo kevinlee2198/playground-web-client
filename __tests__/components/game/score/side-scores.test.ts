@@ -15,9 +15,9 @@ describe("sidesScore", () => {
   });
 
   it("has the sets won as the server counts them, and each set", () => {
-    expect(sidesScore(setsScore(2, [25, 20, 9]), setsScore(1, [20, 25, 7]))).toEqual({
-      totalA: 2,
-      totalB: 1,
+    expect(sidesScore(setsScore(4, [25, 20, 9]), setsScore(3, [20, 25, 7]))).toEqual({
+      totalA: 4,
+      totalB: 3,
       sets: [
         { a: 25, b: 20, ...noTiebreak },
         { a: 20, b: 25, ...noTiebreak },
@@ -26,15 +26,19 @@ describe("sidesScore", () => {
     });
   });
 
-  it("has a tennis tiebreak only for the loser of a 7–6 set", () => {
-    const a = tennisScore(1, [[7, 7], [6, 4], [6, 2]]);
-    const b = tennisScore(1, [[6, 5], [7, 7], [3, 1]]);
+  it("has the tennis sets won as the server counts them, and a tiebreak only for the loser of a 7–6 set", () => {
+    const a = tennisScore(4, [[7, 7], [6, 4], [6, 2]]);
+    const b = tennisScore(3, [[6, 5], [7, 7], [3, 1]]);
 
-    expect(sidesScore(a, b)?.sets).toEqual([
-      { a: 7, b: 6, tiebreakA: null, tiebreakB: 5 },
-      { a: 6, b: 7, tiebreakA: 4, tiebreakB: null },
-      { a: 6, b: 3, ...noTiebreak },
-    ]);
+    expect(sidesScore(a, b)).toEqual({
+      totalA: 4,
+      totalB: 3,
+      sets: [
+        { a: 7, b: 6, tiebreakA: null, tiebreakB: 5 },
+        { a: 6, b: 7, tiebreakA: 4, tiebreakB: null },
+        { a: 6, b: 3, ...noTiebreak },
+      ],
+    });
   });
 
   it.each([
