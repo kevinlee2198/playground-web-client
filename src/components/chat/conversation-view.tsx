@@ -7,9 +7,11 @@ import {
   updateMessage,
 } from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
+import { usePageSubject } from "@/components/auth/page-person";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { outcomeOf, sentenceOf } from "@/hooks/use-change";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
 import { uploadToS3 } from "@/lib/s3-upload";
@@ -20,8 +22,6 @@ import type {
 } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
-import { uploadFailureReason, type UploadFailureReason } from "@/lib/upload-errors";
-import { getMaxSizeLabel } from "@/lib/upload-validation";
 import { useTranslations } from "next-intl";
 import {
   useEffect,
@@ -39,15 +39,6 @@ import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
 import type { MessagesPage } from "./message-thread";
-
-const UPLOAD_ERROR_KEYS = {
-  invalidType: "common.errors.invalidFileType",
-  fileTooLarge: "common.errors.fileTooLarge",
-  uploadRateLimited: "common.errors.uploadRateLimited",
-  notPermitted: "chat.media.errors.notPermitted",
-  targetUnavailable: "chat.media.errors.targetUnavailable",
-  targetNotFound: "chat.media.errors.targetNotFound",
-} as const satisfies Record<UploadFailureReason, string>;
 
 interface ConversationViewProps {
   roomId: string;
@@ -80,6 +71,7 @@ export function ConversationView({
 }: ConversationViewProps) {
   const t = useTranslations("chat");
   const tRoot = useTranslations();
+  const owner = usePageSubject();
 
   const { room, changeMembers, closeSending, startRoomRead } = useConversationRoom();
   const {
@@ -267,31 +259,25 @@ export function ConversationView({
     replyToId?: string,
   ) => {
     messageListRef.current?.scrollToNewest();
-    const uploadResult = await requestChatMediaUpload(
-      file.name,
-      file.type,
-      file.size,
-      roomId,
+    const requested = await outcomeOf(() =>
+      requestChatMediaUpload(
+        owner,
+        { filename: file.name, mimeType: file.type, size: file.size },
+        roomId,
+      ),
     );
-    if (!uploadResult.success) {
-      const reason = uploadFailureReason(uploadResult);
-      toast.add({
-        title: reason
-          ? tRoot(UPLOAD_ERROR_KEYS[reason], {
-              limit: getMaxSizeLabel(file.type),
-              seconds: String(uploadResult.retryAfterSeconds ?? 60),
-            })
-          : uploadResult.message || t("errors.sendMessage"),
-        type: "error",
-      });
+    if (requested.kind !== "worked") {
+      const sentence = sentenceOf(requested);
+      if (sentence) {
+        toast.add({ title: tRoot(`common.outcomes.${sentence}`), type: "error" });
+      } else if (requested.kind === "refused") {
+        toast.add({ title: tRoot("common.errors.invalidFile"), type: "error" });
+      }
       throw new Error("Request upload failed");
     }
 
-    const s3Result = await uploadToS3(
-      file,
-      uploadResult.uploadUrl,
-      uploadResult.uploadHeaders,
-    );
+    const { uploadUrl, uploadHeaders, resourceId } = requested.data;
+    const s3Result = await uploadToS3(file, uploadUrl, uploadHeaders);
     if (!s3Result.success) {
       toast.add({ title: t("errors.sendMessage"), type: "error" });
       throw new Error("S3 upload failed");
@@ -300,7 +286,7 @@ export function ConversationView({
     // Auto-confirms the resource -- do NOT call confirmUpload.
     const sendResult = await sendMediaMessage(
       roomId,
-      uploadResult.resourceId,
+      resourceId,
       caption,
       replyToId,
     );

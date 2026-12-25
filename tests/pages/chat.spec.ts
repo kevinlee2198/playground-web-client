@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
+import { RequestUploadDocument } from "@/app/[locale]/upload/upload.generated";
 import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { openWithoutSession } from "../fixtures/sign-in-state";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
@@ -27,6 +28,24 @@ const chatRoomsError = () => ({
 
 function minutesAfter(isoDate: string, minutes: number): string {
   return new Date(Date.parse(isoDate) + minutes * 60 * 1000).toISOString();
+}
+
+function acceptUpload(next: NextFixture) {
+  next.onFetch(
+    answer(RequestUploadDocument, () => ({
+      data: {
+        requestUpload: {
+          __typename: "RequestUploadResponse" as const,
+          uploadUrl: "/test-s3-put",
+          resourceId: "resource-uploaded-1",
+          uploadHeaders: [
+            { name: "content-type", value: "image/webp" },
+            { name: "if-none-match", value: "*" },
+          ],
+        },
+      },
+    })),
+  );
 }
 
 function serveRoomWithOlderHistory(
@@ -375,6 +394,7 @@ test.describe("Chat Page", () => {
     const roomListEntry = mockChatRoomListNode({ id: "room-media-caption" });
 
     next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    acceptUpload(next);
 
     let putCalled = false;
     let putMethod: string | undefined;
@@ -435,6 +455,7 @@ test.describe("Chat Page", () => {
         },
       }),
     );
+    acceptUpload(next);
     await authenticatedPage.route("**/test-s3-put", (route) =>
       route.fulfill({ status: 200 }),
     );
@@ -851,6 +872,7 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     serveRoomWithOlderHistory(next);
+    acceptUpload(next);
     await authenticatedPage.route("**/test-s3-put", (route) =>
       route.fulfill({ status: 200 }),
     );

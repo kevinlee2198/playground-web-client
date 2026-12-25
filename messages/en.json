@@ -40,8 +40,7 @@
       "signInToSee": "Sign in to see this.",
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
-      "invalidFile": "This file can't be used. Choose another one.",
-      "uploadRateLimited": "Too many uploads. Try again in {seconds}s."
+      "invalidFile": "This file can't be used. Choose another one."
     },
     "outcomes": {
       "refused": "That's no longer possible. This page now shows the latest.",
@@ -837,11 +836,6 @@
     "media": {
       "attachFile": "Attach file",
       "removeAttachment": "Remove attachment",
-      "errors": {
-        "notPermitted": "You can't send files here.",
-        "targetUnavailable": "This conversation is read-only.",
-        "targetNotFound": "This conversation is no longer available."
-      },
       "rejection": {
         "NOT_UPLOADED": "The file didn't finish uploading. Try again.",
         "CONTENT_MISMATCH": "This file isn't a valid image or video."
@@ -915,18 +909,9 @@
         "title": "Upload Profile Picture",
         "confirm": "Upload"
       },
-      "success": "Profile picture updated",
-      "removed": "Profile picture removed",
       "errors": {
-        "uploadFailed": "Failed to upload profile picture",
-        "saveFailed": "Failed to save profile picture",
-        "removeFailed": "Failed to remove profile picture",
         "fileTooLarge": "Image must be less than 5 MB",
         "invalidType": "Please select a JPEG, PNG, or WebP image"
-      },
-      "rejection": {
-        "NOT_UPLOADED": "The photo didn't finish uploading. Try again.",
-        "CONTENT_MISMATCH": "This file isn't a valid JPEG, PNG, or WebP image."
       }
     },
     "errors": {

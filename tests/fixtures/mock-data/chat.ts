@@ -142,23 +142,6 @@ export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockRequestUploadResponse(overrides?: Record<string, unknown>) {
-  return {
-    data: {
-      requestUpload: {
-        __typename: "RequestUploadResponse",
-        uploadUrl: "/test-s3-put",
-        resourceId: "resource-uploaded-1",
-        uploadHeaders: [
-          { name: "content-type", value: "image/webp" },
-          { name: "if-none-match", value: "*" },
-        ],
-        ...overrides,
-      },
-    },
-  };
-}
-
 export function mockSendChatMessageResponse(queryString: string) {
   const replyToId = queryString.match(/replyToId\s*:\s*"([^"]*)"/)?.[1];
   const replyTo = replyToId
@@ -203,7 +186,6 @@ interface ChatConversationHandlerOptions {
   roomListEntry: Record<string, unknown>;
   room: Record<string, unknown>;
   olderMessages?: { cursor: string; chatMessages: Record<string, unknown> };
-  requestUpload?: Record<string, unknown>;
   sendChatMessage?: Record<string, unknown>;
 }
 
@@ -211,7 +193,6 @@ export function mockChatConversationHandler({
   roomListEntry,
   room,
   olderMessages,
-  requestUpload,
   sendChatMessage,
 }: ChatConversationHandlerOptions) {
   return answerGraphQL(({ field, query }) => {
@@ -223,7 +204,6 @@ export function mockChatConversationHandler({
       }
       return { data: { chatRoom: room } };
     }
-    if (field === "requestUpload") return requestUpload ?? mockRequestUploadResponse();
     if (field === "sendChatMessage") {
       return sendChatMessage ?? mockSendChatMessageResponse(query);
     }
