@@ -295,6 +295,51 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
 
+  it("leaves the focus alone when a five-minute load fails", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    await settle(POLL_INTERVAL);
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(document.body).toHaveFocus();
+
+    answer.resolve(FAILED);
+    await settle();
+
+    expect(screen.getByRole("button", { name: "Try again" })).not.toHaveFocus();
+  });
+
+  it("keeps the focus on Try again when a five-minute load fails after Load More did", async () => {
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    readNotifications.mockResolvedValue(FAILED);
+    screen.getByRole("button", { name: "Load More" }).focus();
+    await press("Load More");
+
+    await settle(POLL_INTERVAL);
+
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+  });
+
+  it("does not show an earlier failure while the list opens again", async () => {
+    readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    readNotifications.mockResolvedValueOnce(FAILED);
+    await press("Load More");
+    await pressBell();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    readNotifications.mockReturnValueOnce(new Promise(() => {}));
+
+    await pressBell();
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
   it("moves the focus to the title when Load More brings the last entries, so that Enter cannot mark everything read", async () => {
     readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();

@@ -22,7 +22,7 @@ interface NotificationListProps {
   notifications: Notification[];
   isLoading: boolean;
   isLoadingMore: boolean;
-  hasError: boolean;
+  failed: "list" | "more" | null;
   hasNextPage: boolean;
   loadMoreRef: RefObject<HTMLButtonElement | null>;
   onLoadMore: () => void;
@@ -35,7 +35,7 @@ export function NotificationList({
   notifications,
   isLoading,
   isLoadingMore,
-  hasError,
+  failed,
   hasNextPage,
   loadMoreRef,
   onLoadMore,
@@ -45,7 +45,7 @@ export function NotificationList({
   const t = useTranslations("notifications");
   const tCommon = useTranslations("common");
 
-  if (isLoading && !hasError) {
+  if (isLoading && !failed) {
     return (
       <div className="divide-y">
         {Array.from({ length: 3 }).map((_, i) => (
@@ -60,7 +60,7 @@ export function NotificationList({
   }
 
   if (notifications.length === 0) {
-    return hasError ? (
+    return failed ? (
       <LoadError
         headingId={headingId}
         onRetry={onRetry}
@@ -81,6 +81,8 @@ export function NotificationList({
     );
   }
 
+  const FailedBelowEntries = failed === "more" ? LoadMoreError : LoadError;
+
   return (
     <div className="divide-y">
       {notifications.map((notification) => (
@@ -91,8 +93,8 @@ export function NotificationList({
         />
       ))}
 
-      {hasError ? (
-        <LoadMoreError
+      {failed ? (
+        <FailedBelowEntries
           headingId={headingId}
           onRetry={onRetry}
           isLoading={isLoading || isLoadingMore}
