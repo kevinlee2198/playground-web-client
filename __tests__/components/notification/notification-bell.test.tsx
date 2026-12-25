@@ -275,17 +275,24 @@ describe("NotificationBell when no answer comes", () => {
     expect(readNotifications).toHaveBeenCalledTimes(3);
   });
 
-  it("moves the focus to the title when Load More gets no answer", async () => {
+  it("keeps the focus on Load More while it loads, then moves it to Try again when no answer comes", async () => {
     readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
-    readNotifications.mockResolvedValueOnce(FAILED);
-    screen.getByRole("button", { name: "Load More" }).focus();
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    const loadMore = screen.getByRole("button", { name: "Load More" });
+    loadMore.focus();
 
     await press("Load More");
+    expect(loadMore).toHaveAttribute("aria-disabled", "true");
+    expect(loadMore).toBeEnabled();
+    expect(loadMore).toHaveFocus();
 
-    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
-    expect(screen.getByRole("heading", { name: "Notifications" })).toHaveFocus();
+    answer.resolve(FAILED);
+    await settle();
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
 
   it("moves the focus to the title when Load More brings the last entries, so that Enter cannot mark everything read", async () => {

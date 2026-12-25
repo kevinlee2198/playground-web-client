@@ -189,12 +189,12 @@ export function NotificationBell() {
     const result = await readNotifications({ first: PAGE_SIZE, after });
     if (newestRequestRef.current !== request) return;
     const next = result.kind === "loaded" ? result.data : null;
-    if (!next?.pageInfo.hasNextPage && document.activeElement === loadMoreRef.current) {
-      focusHeading(titleId);
-    }
     if (!next) {
       setShown((prev) => ({ ...prev, loading: null, failed: "more" }));
       return;
+    }
+    if (!next.pageInfo.hasNextPage && document.activeElement === loadMoreRef.current) {
+      focusHeading(titleId);
     }
     setShown((prev) => ({
       notifications: [...prev.notifications, ...next.edges.map(({ node }) => node)],

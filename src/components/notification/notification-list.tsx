@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadError } from "@/components/playground/load-error";
+import { LoadMoreError } from "@/components/playground/load-more-error";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -58,19 +59,15 @@ export function NotificationList({
     );
   }
 
-  const loadError = hasError ? (
-    <LoadError
-      headingId={headingId}
-      onRetry={onRetry}
-      isLoading={isLoading || isLoadingMore}
-      failure="failed"
-    />
-  ) : null;
-
-  if (loadError && notifications.length === 0) return loadError;
-
   if (notifications.length === 0) {
-    return (
+    return hasError ? (
+      <LoadError
+        headingId={headingId}
+        onRetry={onRetry}
+        isLoading={isLoading}
+        failure="failed"
+      />
+    ) : (
       <Empty className="border-0 py-8">
         <EmptyHeader>
           <EmptyMedia variant="icon">
@@ -94,8 +91,14 @@ export function NotificationList({
         />
       ))}
 
-      {loadError}
-      {hasNextPage && !loadError ? (
+      {hasError ? (
+        <LoadMoreError
+          headingId={headingId}
+          onRetry={onRetry}
+          isLoading={isLoading || isLoadingMore}
+          failure="failed"
+        />
+      ) : hasNextPage ? (
         <div className="flex justify-center px-4 py-3">
           <Button
             ref={loadMoreRef}
