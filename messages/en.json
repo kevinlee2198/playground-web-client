@@ -941,7 +941,6 @@
     "nowFollowing": "Now following {name}",
     "unfollowedName": "Unfollowed {name}",
     "moreOptionsFor": "More options for {name}",
-    "loadMoreError": "Couldn't load more",
     "requested": "Requested",
     "cancelRequest": "Cancel follow request for {name}",
     "requestSent": "Follow request sent to {name}",

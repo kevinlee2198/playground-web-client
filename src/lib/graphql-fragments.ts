@@ -146,21 +146,6 @@ export const followUserStateFragment = {
   followingCount: true,
 };
 
-export const followUserRefFragment = {
-  id: true,
-  username: true,
-  displayName: true,
-  profilePicture: profilePictureThumbnailFragment,
-  viewerFollowsUser: true,
-  userFollowsViewer: true,
-  viewerSentFollowRequest: { id: true },
-};
-
-export const forwardPageInfoFragment = {
-  hasNextPage: true,
-  endCursor: true,
-};
-
 /**
  * Catch-all fragment for the Error interface in union result types.
  * Every error type implements this interface, so this matches all errors.

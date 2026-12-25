@@ -110,6 +110,10 @@ it.each([
 });
 
 const moreGames = basketballGameList();
+const follows = {
+  edges: [{ node: { id: "21", user: { id: "11", displayName: "Ada" } } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
 const moreMedia = {
   edges: [{ cursor: "cursor-13", node: { __typename: "ImageMedia", id: "13" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -127,6 +131,24 @@ it.each([
     data: { games: moreGames },
     page: moreGames,
     asksFor: "first:20 after:$after)",
+  },
+  {
+    path: "followers",
+    load: () => import("@/app/api/read/followers/route"),
+    variables: { userId: "7", after: "cursor-20" },
+    data: { user: { followers: follows } },
+    page: follows,
+    asksFor:
+      "user(input:{id:$userId}){followers(first:20 after:$after){edges{node{id user:follower{",
+  },
+  {
+    path: "following",
+    load: () => import("@/app/api/read/following/route"),
+    variables: { userId: "7", after: "cursor-20" },
+    data: { user: { following: follows } },
+    page: follows,
+    asksFor:
+      "user(input:{id:$userId}){following(first:20 after:$after){edges{node{id user:following{",
   },
   {
     path: "game-media",
@@ -153,4 +175,19 @@ it.each([
   const sent = JSON.parse(String(request?.body));
   expect(sent.variables).toEqual(variables);
   expect(sent.query).toContain(asksFor);
+});
+
+it.each([
+  ["followers", () => import("@/app/api/read/followers/route")],
+  ["following", () => import("@/app/api/read/following/route")],
+])("%s says not found for a list the server hides", async (path, load) => {
+  const { GET } = await load();
+  vi.stubGlobal("fetch", async () => Response.json({ data: { user: { [path]: null } } }));
+  const query = new URLSearchParams({ variables: JSON.stringify({ userId: "7", after: null }) });
+
+  const response = await runRouteHandler(createCookieJar(), () =>
+    GET(new NextRequest(`${APP_URL}/api/read/${path}?${query}`)),
+  );
+
+  expect(await response.json()).toEqual({ kind: "notFound" });
 });

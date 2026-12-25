@@ -1,19 +1,21 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { FollowListResult } from "@/lib/types/follow";
+import { stubIntersectionObserver } from "../../helpers/intersection-observer";
+import type { readFollowers } from "@/app/api/read/followers/read-followers";
 
 const {
-  mockLoadFollowers,
-  mockLoadFollowing,
+  mockReadFollowers,
+  mockReadFollowing,
   mockRemoveFollower,
   mockFollowUser,
   mockUnfollowUser,
   mockToastAdd,
 } = vi.hoisted(() => ({
-  mockLoadFollowers: vi.fn(),
-  mockLoadFollowing: vi.fn(),
+  mockReadFollowers: vi.fn(),
+  mockReadFollowing: vi.fn(),
   mockRemoveFollower: vi.fn(),
   mockFollowUser: vi.fn(),
   mockUnfollowUser: vi.fn(),
@@ -21,11 +23,17 @@ const {
 }));
 
 vi.mock("@/app/[locale]/user/[username]/actions", () => ({
-  loadFollowers: mockLoadFollowers,
-  loadFollowing: mockLoadFollowing,
   removeFollower: mockRemoveFollower,
   followUser: mockFollowUser,
   unfollowUser: mockUnfollowUser,
+}));
+
+vi.mock("@/app/api/read/followers/read-followers", () => ({
+  readFollowers: mockReadFollowers,
+}));
+
+vi.mock("@/app/api/read/following/read-following", () => ({
+  readFollowing: mockReadFollowing,
 }));
 
 vi.mock("@/components/profile/follow-request-actions", () => ({
@@ -54,35 +62,41 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { FollowListDialog } from "@/components/profile/follow-list-dialog";
 
+type FollowListAnswer = Awaited<ReturnType<typeof readFollowers>>;
+
 function deferred() {
-  let resolve!: (value: FollowListResult) => void;
-  const promise = new Promise<FollowListResult>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
+  return Promise.withResolvers<FollowListAnswer>();
 }
 
 function page(
   names: string[],
   nextCursor: string | null = null,
   viewerFollowsUser = false,
-): FollowListResult {
+): FollowListAnswer {
   return {
-    status: "loaded",
-    items: names.map((name, i) => ({
-      id: `follow-${name}`,
-      user: {
-        id: String(i + 1),
-        username: name.toLowerCase(),
-        displayName: name,
-        profilePicture: null,
-        viewerFollowsUser,
-        userFollowsViewer: false,
-        viewerSentFollowRequest: null,
-      },
-    })),
-    nextCursor,
+    kind: "loaded",
+    data: {
+      edges: names.map((name, i) => ({
+        node: {
+          id: `follow-${name}`,
+          user: {
+            id: String(i + 1),
+            username: name.toLowerCase(),
+            displayName: name,
+            profilePicture: null,
+            viewerFollowsUser,
+            userFollowsViewer: false,
+            viewerSentFollowRequest: null,
+          },
+        },
+      })),
+      pageInfo: { hasNextPage: nextCursor !== null, endCursor: nextCursor },
+    },
   };
+}
+
+function expectLastRead(read: typeof mockReadFollowers, after: string | null, userId = "7") {
+  expect(read).toHaveBeenLastCalledWith({ userId, after }, expect.any(AbortSignal));
 }
 
 interface DialogProps {
@@ -111,34 +125,6 @@ function dialog({
   );
 }
 
-function stubIntersectionObserver() {
-  let observing: IntersectionObserverCallback | null = null;
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      callback: IntersectionObserverCallback;
-      constructor(callback: IntersectionObserverCallback) {
-        this.callback = callback;
-      }
-      observe() {
-        observing = this.callback;
-      }
-      disconnect() {
-        if (observing === this.callback) observing = null;
-      }
-    },
-  );
-  return async function intersect() {
-    await waitFor(() => expect(observing).not.toBeNull());
-    await act(async () => {
-      observing?.(
-        [{ isIntersecting: true } as IntersectionObserverEntry],
-        {} as IntersectionObserver,
-      );
-    });
-  };
-}
-
 function liveRegionText() {
   return Array.from(document.querySelectorAll("[aria-live]"))
     .map((region) => region.textContent)
@@ -153,6 +139,12 @@ async function renderDialog(props?: DialogProps) {
     ),
   );
   return view;
+}
+
+async function pressTryAgain() {
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  retry.focus();
+  fireEvent.click(retry);
 }
 
 function nextFrame() {
@@ -190,197 +182,84 @@ async function undoFromToast() {
 }
 
 describe("FollowListDialog", () => {
+  let intersect: () => Promise<void>;
+  let intersectIfObserved: () => void;
+
   beforeEach(() => {
     vi.resetAllMocks();
-    stubIntersectionObserver();
+    ({ intersect, intersectIfObserved } = stubIntersectionObserver());
   });
 
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "getAnimations");
   });
 
   it("lists the people loaded", async () => {
-    mockLoadFollowers.mockResolvedValueOnce(page(["Ada", "Grace"]));
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada", "Grace"]));
 
     await renderDialog();
 
     expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
-    expect(mockLoadFollowers).toHaveBeenCalledWith("7", undefined);
-  });
-
-  it("says the account is private, and that following it shows the list, with no retry", async () => {
-    mockLoadFollowers.mockResolvedValueOnce({ status: "private" });
-
-    await renderDialog();
-
-    expect(await screen.findByText("This account is private")).toBeInTheDocument();
-    expect(
-      screen.getByText("This account's full profile is only visible to followers"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-  });
-
-  it("treats a request that never reaches the server as a failure", async () => {
-    mockLoadFollowers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-
-    await renderDialog();
-
-    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(mockReadFollowers).toHaveBeenCalledOnce();
+    expectLastRead(mockReadFollowers, null);
   });
 
   it("says nobody is there when the list is empty", async () => {
-    mockLoadFollowers.mockResolvedValueOnce(page([]));
+    mockReadFollowers.mockResolvedValueOnce(page([]));
 
     await renderDialog();
 
     expect(await screen.findByText("No followers yet")).toBeInTheDocument();
   });
 
-  it("says the account is private when the next page comes back hidden, and moves focus to the title", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
+  it("says the person is not found, with no retry, when their list is hidden or they are gone", async () => {
+    mockReadFollowers.mockResolvedValueOnce({ kind: "notFound" });
+
+    await renderDialog();
+
+    expect(await screen.findByText("User not found")).toBeInTheDocument();
+    expect(liveRegionText()).not.toContain("Loading…");
+    expect(screen.queryByText("No followers yet")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("takes the rows away when the next page is not found, and moves focus from them to the title", async () => {
+    mockReadFollowers
       .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce({ status: "private" });
+      .mockResolvedValueOnce({ kind: "notFound" });
 
     await renderDialog();
     (await screen.findByRole("link", { name: "Ada" })).focus();
-
-    await intersect();
-
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c1");
-    expect(await screen.findByText("This account is private")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Followers" })).toHaveFocus();
-  });
-
-  it("says the person is not found, with no retry, when they are gone", async () => {
-    mockLoadFollowers.mockResolvedValueOnce({ status: "unavailable" });
-
-    await renderDialog();
-
-    expect(await screen.findByText("User not found")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-  });
-
-  it("says the person is not found when they are gone by the next page", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
-      .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce({ status: "unavailable" });
-
-    await renderDialog();
-    await screen.findByRole("link", { name: "Ada" });
     await intersect();
 
     expect(await screen.findByText("User not found")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-  });
-
-  it("asks for the next page once while it is loading, and adds it under the first", async () => {
-    const intersect = stubIntersectionObserver();
-    const nextPage = deferred();
-    mockLoadFollowers
-      .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockReturnValueOnce(nextPage.promise);
-
-    await renderDialog();
-    await screen.findByRole("link", { name: "Ada" });
-    await intersect();
-    await intersect();
-
-    expect(mockLoadFollowers).toHaveBeenCalledTimes(2);
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c1");
-
-    await act(async () => nextPage.resolve(page(["Grace"])));
-
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
-  });
-
-  it("offers a retry when loading fails, shows the loading state while it runs so it cannot load twice, and moves focus to the title", async () => {
-    const retry = deferred();
-    mockLoadFollowers
-      .mockResolvedValueOnce({ status: "error" })
-      .mockReturnValueOnce(retry.promise);
-
-    await renderDialog();
-
-    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
-    expect(screen.queryByText("This account is private")).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
-    expect(liveRegionText()).toContain("Loading…");
     expect(screen.getByRole("heading", { name: "Followers" })).toHaveFocus();
-    expect(mockLoadFollowers).toHaveBeenCalledTimes(2);
-
-    await act(async () => retry.resolve(page(["Ada"])));
-
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
   });
 
-  it("keeps the people loaded when the next page fails, and retries only that page with focus on the last control in the list", async () => {
-    const intersect = stubIntersectionObserver();
-    const retry = deferred();
-    mockLoadFollowers
+  it("moves focus to the title when a retried next page is not found", async () => {
+    mockReadFollowers
       .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce({ status: "error" })
-      .mockReturnValueOnce(retry.promise);
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockResolvedValueOnce({ kind: "notFound" });
 
     await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
     await intersect();
+    await pressTryAgain();
 
-    expect(await screen.findByText("Couldn't load more")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
-    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
-    expect(liveRegionText()).toContain("Couldn't load more");
-
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-
-    expect(screen.getByRole("button", { name: "Follow Ada" })).toHaveFocus();
-    expect(mockLoadFollowers).toHaveBeenCalledTimes(3);
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c1");
-
-    await act(async () => retry.resolve(page(["Grace"])));
-
-    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
+    expect(await screen.findByText("User not found")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Followers" })).toHaveFocus();
   });
 
-  it("keeps paging after a failed next page is retried", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
+  it("leaves focus alone when it is outside the list as the next page is not found", async () => {
+    mockReadFollowers
       .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce({ status: "error" })
-      .mockResolvedValueOnce(page(["Grace"], "c2"))
-      .mockResolvedValueOnce(page(["Linus"]));
-
-    await renderDialog();
-    await screen.findByRole("link", { name: "Ada" });
-    await intersect();
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    });
-    await screen.findByRole("link", { name: "Grace" });
-    await intersect();
-
-    expect(mockLoadFollowers).toHaveBeenLastCalledWith("7", "c2");
-    expect(await screen.findByRole("link", { name: "Linus" })).toBeInTheDocument();
-    expect(screen.queryByText("Couldn't load more")).not.toBeInTheDocument();
-  });
-
-  it("leaves focus alone when it is outside the list as a next page comes back private", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
-      .mockResolvedValueOnce(page(["Ada"], "c1"))
-      .mockResolvedValueOnce({ status: "private" });
+      .mockResolvedValueOnce({ kind: "notFound" });
 
     await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
@@ -388,13 +267,116 @@ describe("FollowListDialog", () => {
     close.focus();
     await intersect();
 
-    expect(await screen.findByText("This account is private")).toBeInTheDocument();
+    expect(await screen.findByText("User not found")).toBeInTheDocument();
     expect(close).toHaveFocus();
   });
 
+  it("asks for the next page once while it is loading, and adds it under the first", async () => {
+    const nextPage = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockReturnValueOnce(nextPage.promise);
+
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+    const [endInView] = vi.mocked(IntersectionObserver).mock.lastCall!;
+    const entry = { isIntersecting: true } as IntersectionObserverEntry;
+    act(() => endInView([entry], {} as IntersectionObserver));
+
+    expect(mockReadFollowers).toHaveBeenCalledTimes(2);
+    expectLastRead(mockReadFollowers, "c1");
+    expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain("Loading…");
+
+    await act(async () => nextPage.resolve(page(["Grace"])));
+
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Ada"),
+      expect.stringContaining("Grace"),
+    ]);
+  });
+
+  it("offers a retry when loading fails, keeps it busy while it runs, and moves focus to the title", async () => {
+    const retry = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockReturnValueOnce(retry.promise);
+
+    await renderDialog();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(liveRegionText()).toBe("");
+
+    await pressTryAgain();
+
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");
+    expect(mockReadFollowers).toHaveBeenCalledTimes(2);
+    expectLastRead(mockReadFollowers, null);
+
+    await act(async () => retry.resolve(page(["Ada"])));
+
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Followers" })).toHaveFocus();
+  });
+
+  it("asks the person to sign in when that is why the list did not load", async () => {
+    mockReadFollowers.mockResolvedValueOnce({ kind: "signIn" });
+
+    await renderDialog();
+
+    expect(await screen.findByText("Sign in, then try again.")).toBeInTheDocument();
+  });
+
+  it("keeps the people loaded when the next page fails, and retries only that page with focus on the last row", async () => {
+    const retry = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockReturnValueOnce(retry.promise);
+
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    intersectIfObserved();
+    expect(mockReadFollowers).toHaveBeenCalledTimes(2);
+
+    await pressTryAgain();
+
+    expect(mockReadFollowers).toHaveBeenCalledTimes(3);
+    expectLastRead(mockReadFollowers, "c1");
+
+    await act(async () => retry.resolve(page(["Grace"])));
+
+    const [ada, grace] = screen.getAllByRole("listitem");
+    expect(ada).toHaveFocus();
+    expect(grace).toHaveTextContent("Grace");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("keeps paging after a failed next page is retried", async () => {
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockResolvedValueOnce(page(["Grace"], "c2"))
+      .mockResolvedValueOnce(page(["Linus"]));
+
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+    await pressTryAgain();
+    await screen.findByRole("link", { name: "Grace" });
+    await intersect();
+
+    expectLastRead(mockReadFollowers, "c2");
+    expect(await screen.findByRole("link", { name: "Linus" })).toBeInTheDocument();
+  });
+
   it("loads the next page instead of saying nobody is there when every loaded follower is removed", async () => {
-    const intersect = stubIntersectionObserver();
-    mockLoadFollowers
+    mockReadFollowers
       .mockResolvedValueOnce(page(["Ada"], "c1"))
       .mockResolvedValueOnce(page(["Grace"]));
 
@@ -410,8 +392,26 @@ describe("FollowListDialog", () => {
     expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
   });
 
+  it("does not bring back a follower removed while the next page was loading", async () => {
+    const nextPage = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada", "Linus"], "c1"))
+      .mockReturnValueOnce(nextPage.promise);
+
+    await renderDialog({ isOwnProfile: true });
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+    await removeFollowerNamed("Ada");
+    await act(async () => nextPage.resolve(page(["Grace"])));
+
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Linus" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+    expect(mockReadFollowers).toHaveBeenCalledTimes(2);
+  });
+
   it("moves focus to the next row, else the previous, else the title, after removing a follower", async () => {
-    mockLoadFollowers.mockResolvedValueOnce(page(["Ada", "Grace", "Linus"]));
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada", "Grace", "Linus"]));
 
     await renderDialog({ isOwnProfile: true });
     await screen.findByRole("link", { name: "Ada" });
@@ -428,7 +428,7 @@ describe("FollowListDialog", () => {
 
   it("announces the state, not the rows", async () => {
     const firstPage = deferred();
-    mockLoadFollowers.mockReturnValueOnce(firstPage.promise);
+    mockReadFollowers.mockReturnValueOnce(firstPage.promise);
 
     await renderDialog();
 
@@ -441,7 +441,7 @@ describe("FollowListDialog", () => {
   });
 
   it("puts only rows inside the list", async () => {
-    mockLoadFollowers.mockResolvedValueOnce(page(["Ada"], "c1"));
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada"], "c1"));
 
     await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
@@ -452,11 +452,12 @@ describe("FollowListDialog", () => {
   it("shows the list that is open when an answer for the other list lands late", async () => {
     const followers = deferred();
     const following = deferred();
-    mockLoadFollowers.mockReturnValueOnce(followers.promise);
-    mockLoadFollowing.mockReturnValueOnce(following.promise);
+    mockReadFollowers.mockReturnValueOnce(followers.promise);
+    mockReadFollowing.mockReturnValueOnce(following.promise);
 
     const { rerender } = await renderDialog({ type: "followers" });
     rerender(dialog({ type: "following" }));
+    await waitFor(() => expectLastRead(mockReadFollowing, null));
 
     await act(async () => following.resolve(page(["Followee"])));
     await act(async () => followers.resolve(page(["Follower"])));
@@ -468,11 +469,12 @@ describe("FollowListDialog", () => {
   it("keeps loading the open list when the other list answers first", async () => {
     const followers = deferred();
     const following = deferred();
-    mockLoadFollowers.mockReturnValueOnce(followers.promise);
-    mockLoadFollowing.mockReturnValueOnce(following.promise);
+    mockReadFollowers.mockReturnValueOnce(followers.promise);
+    mockReadFollowing.mockReturnValueOnce(following.promise);
 
     const { rerender } = await renderDialog({ type: "followers" });
     rerender(dialog({ type: "following" }));
+    await waitFor(() => expectLastRead(mockReadFollowing, null));
 
     await act(async () => followers.resolve(page(["Follower"])));
 
@@ -485,8 +487,8 @@ describe("FollowListDialog", () => {
 
   it("does not show the list loaded before while the open list loads", async () => {
     const following = deferred();
-    mockLoadFollowers.mockResolvedValueOnce(page(["Follower"]));
-    mockLoadFollowing.mockReturnValueOnce(following.promise);
+    mockReadFollowers.mockResolvedValueOnce(page(["Follower"]));
+    mockReadFollowing.mockReturnValueOnce(following.promise);
 
     const { rerender } = await renderDialog({ type: "followers" });
     await screen.findByRole("link", { name: "Follower" });
@@ -502,36 +504,70 @@ describe("FollowListDialog", () => {
   it("shows the open profile's list when another profile's answer lands late", async () => {
     const first = deferred();
     const second = deferred();
-    mockLoadFollowers
+    mockReadFollowers
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
 
     const { rerender } = await renderDialog({ userId: "1" });
     rerender(dialog({ userId: "2" }));
+    await waitFor(() => expectLastRead(mockReadFollowers, null, "2"));
 
-    await act(async () => second.resolve({ status: "private" }));
+    await act(async () => second.resolve({ kind: "notFound" }));
     await act(async () => first.resolve(page(["Ada"])));
 
-    expect(screen.getByText("This account is private")).toBeInTheDocument();
+    expect(screen.getByText("User not found")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
   });
 
   it("drops an answer from before the dialog was closed and opened again", async () => {
     const beforeClosing = deferred();
     const afterReopening = deferred();
-    mockLoadFollowers
+    mockReadFollowers
       .mockReturnValueOnce(beforeClosing.promise)
       .mockReturnValueOnce(afterReopening.promise);
 
     const { rerender } = await renderDialog();
     rerender(dialog({ open: false }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     rerender(dialog());
+    await waitFor(() => expect(mockReadFollowers).toHaveBeenCalledTimes(2));
 
     await act(async () => afterReopening.resolve(page(["Grace"])));
     await act(async () => beforeClosing.resolve(page(["Ada"])));
 
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+  });
+
+  it("ignores the answer of a read that was given up", async () => {
+    const givenUp = deferred();
+    const newest = deferred();
+    mockReadFollowers
+      .mockReturnValueOnce(givenUp.promise)
+      .mockReturnValueOnce(newest.promise);
+
+    render(<StrictMode>{dialog()}</StrictMode>);
+    await waitFor(() => expect(mockReadFollowers).toHaveBeenCalledTimes(2));
+    await act(async () => newest.resolve(page(["Ada"])));
+    await act(async () => givenUp.resolve(page(["Ada"])));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("goes on with the same list when it reopens during the closing animation", async () => {
+    const firstPage = deferred();
+    mockReadFollowers.mockReturnValueOnce(firstPage.promise);
+    const { rerender } = await renderDialog();
+    const { promise: closing } = Promise.withResolvers<void>();
+    Element.prototype.getAnimations = () => [{ finished: closing }] as unknown as Animation[];
+
+    rerender(dialog({ open: false }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    rerender(dialog());
+    await act(async () => firstPage.resolve(page(["Ada"])));
+
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    expect(mockReadFollowers).toHaveBeenCalledOnce();
   });
 
   describe("unfollowing on your own Following list", () => {
@@ -549,7 +585,7 @@ describe("FollowListDialog", () => {
     };
 
     async function openOwnFollowing() {
-      mockLoadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+      mockReadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
       await renderDialog({ isOwnProfile: true, type: "following" });
       await screen.findByRole("link", { name: "Ada" });
     }

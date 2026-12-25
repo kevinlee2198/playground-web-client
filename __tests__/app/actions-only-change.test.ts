@@ -17,7 +17,6 @@ const CHECKS_WHAT_WAS_ENTERED: Record<string, string[]> = {
 
 const NOT_YET_CONVERTED: Record<string, string[]> = {
   "app/[locale]/chat/actions.ts": ["authQuery"],
-  "app/[locale]/user/[username]/actions.ts": ["authQuery"],
 };
 
 const ALLOWED = { ...NOT_YET_CONVERTED, ...CHECKS_WHAT_WAS_ENTERED };

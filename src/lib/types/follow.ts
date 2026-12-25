@@ -29,24 +29,3 @@ export function canSeeFullProfile(
     profile.viewerFollowsUser === true
   );
 }
-
-export interface FollowListUser {
-  id: string;
-  username: string;
-  displayName: string;
-  profilePicture: { __typename: string; thumbnailUrl?: string | null } | null;
-  viewerFollowsUser: boolean | null;
-  userFollowsViewer: boolean | null;
-  viewerSentFollowRequest: { id: string } | null;
-}
-
-export interface FollowListItem {
-  id: string;
-  user: FollowListUser;
-}
-
-export type FollowListResult =
-  | { status: "loaded"; items: FollowListItem[]; nextCursor: string | null }
-  | { status: "private" }
-  | { status: "unavailable" }
-  | { status: "error" };

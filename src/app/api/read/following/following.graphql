@@ -1,0 +1,18 @@
+query Following($userId: ID!, $after: String) {
+  user(input: { id: $userId }) {
+    following(first: 20, after: $after) {
+      edges {
+        node {
+          id
+          user: following {
+            ...FollowListUser
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
