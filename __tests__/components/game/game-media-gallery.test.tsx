@@ -375,7 +375,8 @@ describe("GameMediaSection when photos are uploaded", () => {
     );
     const { rerender } = renderWithMessages(section());
 
-    choose(photo("quick.jpg"), photo("slow.jpg"));
+    choose(photo("slow.jpg"), photo("quick.jpg"));
+    expect(screen.getByText("quick.jpg")).toBeInTheDocument();
 
     await waitFor(() => expect(screen.queryByText("quick.jpg")).not.toBeInTheDocument());
     rerender(section({ initialMedia: [edge("quick", "7"), ...media] }));

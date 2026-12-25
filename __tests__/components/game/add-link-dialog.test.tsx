@@ -19,7 +19,8 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 type Resolved = Awaited<ReturnType<typeof resolveUrl>>;
 type Added = Awaited<ReturnType<typeof addGameMediaLink>>;
 
-const LINK = "https://youtube.com/watch?v=abc123";
+const LINK = "https://youtu.be/abc123";
+const RESOLVED_LINK = "https://youtube.com/watch?v=abc123";
 const NOT_OPENED = "We couldn't open this link. Check it and try again.";
 const TOO_MANY = "That's too many in a short time. Try again later.";
 
@@ -42,7 +43,7 @@ function resolved(overrides: Partial<LinkPreviewFragment> = {}): Resolved {
       __typename: "ResolveUrlResponse",
       type: "VIDEO",
       source: "YOUTUBE",
-      resolvedUrl: LINK,
+      resolvedUrl: RESOLVED_LINK,
       title: "Sample Video Title",
       description: "A sample description",
       thumbnailUrl: "https://img.youtube.com/vi/abc123/hqdefault.jpg",
@@ -178,7 +179,7 @@ describe("AddLinkDialog", () => {
     await previewThenAdd();
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false));
-    expect(addGameMediaLink).toHaveBeenCalledExactlyOnceWith("alice", LINK, "42");
+    expect(addGameMediaLink).toHaveBeenCalledExactlyOnceWith("alice", RESOLVED_LINK, "42");
     expect(toast.add).not.toHaveBeenCalled();
   });
 

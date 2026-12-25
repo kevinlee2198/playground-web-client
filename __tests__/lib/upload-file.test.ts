@@ -5,7 +5,7 @@ const { uploadToS3 } = vi.hoisted(() => ({ uploadToS3: vi.fn() }));
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3 }));
 
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
-import { uploadFile, type UploadTarget } from "@/lib/upload-file";
+import { uploadFailureMessage, uploadFile, type UploadTarget } from "@/lib/upload-file";
 
 const file = new File(["x"], "photo.png", { type: "image/png" });
 
@@ -65,5 +65,22 @@ describe("uploadFile", () => {
     confirm.mockResolvedValue(refused);
 
     expect(await uploadFile(file, request, confirm)).toEqual(refused);
+  });
+});
+
+function refusedWith(typename: ChangeError["__typename"]): Outcome<never, ChangeError> {
+  return { kind: "refused", error: { __typename: typename, reference: "reference-1" } };
+}
+
+describe("uploadFailureMessage", () => {
+  it.each<[string, Outcome<never, ChangeError>, string | null]>([
+    ["RefusedError", refusedWith("RefusedError"), "common.outcomes.refused"],
+    ["InputError", refusedWith("InputError"), "common.errors.invalidFile"],
+    ["RateLimitedError", refusedWith("RateLimitedError"), "common.outcomes.tooMany"],
+    ["signIn", { kind: "signIn" }, "common.outcomes.signIn"],
+    ["failed", { kind: "failed" }, "common.outcomes.failed"],
+    ["differentPerson", { kind: "differentPerson" }, null],
+  ])("names the message for %s", (_name, outcome, message) => {
+    expect(uploadFailureMessage(outcome)).toBe(message);
   });
 });
