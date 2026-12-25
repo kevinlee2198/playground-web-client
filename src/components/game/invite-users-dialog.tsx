@@ -201,13 +201,12 @@ function InviteUsersPanel({
       </div>
     );
     return status || isStaged ? (
-      <div key={user.id} className="flex min-h-11 items-center justify-between p-2">
+      <div className="flex min-h-11 items-center justify-between p-2">
         {name}
         {status ? renderStatus(status) : <Badge variant="secondary">{t("chosen")}</Badge>}
       </div>
     ) : (
       <button
-        key={user.id}
         type="button"
         className="flex w-full min-h-11 items-center justify-between rounded-md p-2 text-left hover:bg-accent"
         onClick={() => handleStageUser(user)}

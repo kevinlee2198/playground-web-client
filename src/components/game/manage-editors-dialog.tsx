@@ -164,10 +164,7 @@ export function ManageEditorsDialog({
   const renderFoundPerson = (user: UserSearchResultFragment) => {
     const role = memberRoles.get(user.id);
     return (
-      <div
-        key={user.id}
-        className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
-      >
+      <div className="flex items-center justify-between rounded-md p-2 hover:bg-accent">
         <div>
           <span className="text-sm">{getFullName(user)}</span>
           <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>

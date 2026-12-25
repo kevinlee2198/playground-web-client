@@ -33,16 +33,25 @@ export function PeopleSearch({ text, search, renderPerson, children }: PeopleSea
           label={tCommon("pending.searching")}
           className="mt-2 py-2"
         />
+        <div aria-live="polite">
+          {searchedText && foundNobody ? (
+            <TypographyMuted className="mt-2 py-2 text-center">{t("noResults")}</TypographyMuted>
+          ) : null}
+          {searchedText && people.length > 0 ? (
+            <TypographyMuted className="sr-only">{t("results")}</TypographyMuted>
+          ) : null}
+        </div>
       </div>
       {searchedText ? (
         <>
           {search.hasError ? <SearchError /> : null}
-          {foundNobody ? (
-            <TypographyMuted className="py-2 text-center">{t("noResults")}</TypographyMuted>
-          ) : null}
           {people.length > 0 ? (
             <ScrollArea className="max-h-[200px]">
-              <div className="space-y-1">{people.map(renderPerson)}</div>
+              <ul aria-label={t("results")} className="space-y-1">
+                {people.map((user) => (
+                  <li key={user.id}>{renderPerson(user)}</li>
+                ))}
+              </ul>
             </ScrollArea>
           ) : null}
         </>

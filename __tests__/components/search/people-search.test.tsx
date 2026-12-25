@@ -18,7 +18,7 @@ function Search() {
     <PeopleSearch
       text={text}
       search={search}
-      renderPerson={(user) => <p key={user.id}>{user.displayName}</p>}
+      renderPerson={(user) => <p>{user.displayName}</p>}
     >
       <input value={text} onChange={(event) => setText(event.target.value)} />
     </PeopleSearch>
@@ -27,6 +27,10 @@ function Search() {
 
 function type(value: string) {
   fireEvent.change(screen.getByRole("textbox"), { target: { value } });
+}
+
+function liveText() {
+  return document.querySelector("[aria-live=polite]")?.textContent;
 }
 
 beforeEach(() => {
@@ -65,6 +69,15 @@ it("stops saying that it is searching at once when the box is emptied", async ()
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });
 
+it("names the list of people, and says that they arrived", async () => {
+  readSearchUsers.mockResolvedValue(found("alice", "Alice"));
+
+  type("al");
+
+  expect(await screen.findByRole("list", { name: "Results" })).toHaveTextContent("Alice");
+  expect(liveText()).toBe("Results");
+});
+
 it("drops the people at once when the box is emptied", async () => {
   readSearchUsers.mockResolvedValue(found("alice", "Alice"));
   type("al");
@@ -91,6 +104,7 @@ it("says that nobody was found, but not while typing", async () => {
   type("al");
 
   expect(await screen.findByText("No users found")).toBeInTheDocument();
+  expect(liveText()).toBe("No users found");
 
   type("ali");
 
