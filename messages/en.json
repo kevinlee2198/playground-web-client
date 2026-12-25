@@ -13,7 +13,7 @@
       "declinePerson": "Decline {name}",
       "retry": "Try again",
       "loadMore": "Load More",
-      "closeToast": "Close toast",
+      "close": "Close",
       "moreOptions": "More options",
       "transferOwnership": "Transfer Ownership"
     },

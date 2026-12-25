@@ -24,6 +24,8 @@ import { NotificationItem } from "@/components/notification/notification-item";
 import Footer from "@/components/playground/footer";
 import { TabBar } from "@/components/playground/tab-bar";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Toaster, toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 
@@ -36,7 +38,7 @@ const translated = {
     actions: {
       ...common.actions,
       declinePerson: "{name} ablehnen",
-      closeToast: "Meldung schließen",
+      close: "Schließen",
     },
   },
   follow: { ...follow, requests: { ...follow.requests, approvePerson: "{name} annehmen" } },
@@ -79,8 +81,16 @@ function ToasterWithMessage() {
   return <Toaster />;
 }
 
+function renderTranslated(element: ReactElement) {
+  render(
+    <NextIntlClientProvider locale="en" messages={translated} timeZone="UTC">
+      {element}
+    </NextIntlClientProvider>,
+  );
+}
+
 it.each<[string, ReactElement, string | RegExp]>([
-  ["the button that closes a message", <ToasterWithMessage key="toast" />, "Meldung schließen"],
+  ["the button that closes a message", <ToasterWithMessage key="toast" />, "Schließen"],
   ["the tab bar", <TabBar key="tabs" signedInOnServer />, "Hauptnavigation"],
   ["the footer's links", <Footer key="footer" />, "Fußzeile"],
   ["the settings' links", <SettingsSidebarNav key="settings" />, "Einstellungen"],
@@ -90,11 +100,16 @@ it.each<[string, ReactElement, string | RegExp]>([
   ["Decline in a notification", notification, "Alice ablehnen"],
   ["the start of an upcoming game", upcomingGame, /^Am .+ beginnt das Spiel$/],
 ])("takes the name of %s from the messages", async (_what, element, name) => {
-  render(
-    <NextIntlClientProvider locale="en" messages={translated} timeZone="UTC">
-      {element}
-    </NextIntlClientProvider>,
-  );
+  renderTranslated(element);
 
   expect(await screen.findByLabelText(name)).toBeInTheDocument();
+});
+
+it.each([
+  ["a dialog", <Dialog key="dialog" open><DialogContent /></Dialog>],
+  ["a side panel", <Sheet key="sheet" open><SheetContent /></Sheet>],
+])("takes the name of the button that closes %s from the messages", (_what, element) => {
+  renderTranslated(element);
+
+  expect(screen.getByRole("button", { name: "Schließen" })).toBeInTheDocument();
 });
