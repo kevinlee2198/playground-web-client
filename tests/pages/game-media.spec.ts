@@ -9,9 +9,10 @@ import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameViewerCan } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { PNG_1X1_BASE64 } from "../fixtures/mock-data/chat";
+import { PNG_1X1_BASE64, mockRequestUploadResponse } from "../fixtures/mock-data/chat";
 import {
   mockImageMedia,
   mockVideoMedia,
@@ -335,6 +336,54 @@ test.describe("Photo upload", () => {
     await expect(dismiss).toBeVisible();
     await dismiss.click();
     await expect(authenticatedPage.getByText("team-photo.png")).toHaveCount(0);
+  });
+
+  test("a photo that has arrived after the page was left is still added to the game", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const arrive = Promise.withResolvers<void>();
+    const confirmed: string[] = [];
+    answerGameWithMedia(next, mockImageMedia());
+    next.onFetch(
+      answerGraphQL(({ query }) => {
+        if (/\brequestUpload\s*[({]/.test(query)) return mockRequestUploadResponse();
+        if (!/\bconfirmGameMediaUpload\s*[({]/.test(query)) return undefined;
+        confirmed.push(query);
+        return {
+          data: {
+            confirmGameMediaUpload: {
+              __typename: "ConfirmGameMediaUploadResponse",
+              gameMedia: mockImageMedia({ id: "photo-late" }),
+            },
+          },
+        };
+      }),
+    );
+    await authenticatedPage.route("**/test-s3-put", async (route) => {
+      await arrive.promise;
+      await route.fulfill({ status: 200 });
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    await waitUntilLive(
+      authenticatedPage.getByRole("button", { name: "Upload media" }).first(),
+    );
+    const isBeingSent = authenticatedPage.waitForRequest("**/test-s3-put");
+    await choosePhoto(authenticatedPage);
+    await isBeingSent;
+
+    await authenticatedPage
+      .getByRole("navigation", { name: "Footer" })
+      .getByRole("link", { name: "About" })
+      .press("Enter");
+    const about = authenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" });
+    await expect(about).toBeVisible();
+    arrive.resolve();
+
+    const messages = authenticatedPage.locator('[data-slot="toast"]');
+    await expect(messages).toHaveText(["Media uploaded"]);
+    expect(confirmed).toEqual([expect.stringContaining("resource-uploaded-1")]);
+    await expect(about).toBeVisible();
   });
 
   test.describe("with reduced motion", () => {
