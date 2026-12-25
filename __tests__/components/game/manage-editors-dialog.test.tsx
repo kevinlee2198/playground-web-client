@@ -177,13 +177,15 @@ describe("ManageEditorsDialog", () => {
     expect(searchStatus).toBeEmptyDOMElement();
   });
 
-  it("searches non-members and drops the results at once when the query is cleared", async () => {
+  it("offers to add only who is not in the list, and drops the results at once when the query is cleared", async () => {
     await openDialog();
 
     search(" s ");
 
     expect(await screen.findByText("Sam Searched")).toBeInTheDocument();
-    expect(screen.getAllByText("Erin Editor")).toHaveLength(1);
+    expect(screen.getAllByText("Erin Editor")).toHaveLength(2);
+    expect(screen.getAllByText("Editor")).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Add Editor" })).toHaveLength(1);
     expect(mockSearchUsers).toHaveBeenCalledWith(
       { input: { query: "s" }, first: 10 },
       expect.any(AbortSignal),

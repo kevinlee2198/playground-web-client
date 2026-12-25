@@ -153,17 +153,22 @@ export function ManageEditorsDialog({
       ? questionOpenerRef.current
       : document.getElementById(titleId);
 
-  const memberUserIds = new Set(
-    members?.flatMap(({ user }) => (user.__typename === "User" ? [user.id] : [])),
+  const memberRoles = new Map(
+    members?.flatMap(({ user, role }) =>
+      user.__typename === "User" ? [[user.id, role] as const] : [],
+    ),
   );
+  const roleLabel = (role: GameRole) =>
+    role === GameRole.OWNER ? tCommon("labels.owner") : t(`role.${role}`);
   const searchedText = searchQuery.trim();
-  const people = search.results
-    .map(({ node }) => node)
-    .filter(({ id }) => !memberUserIds.has(id));
+  const people = search.results.map(({ node }) => ({
+    user: node,
+    role: memberRoles.get(node.id),
+  }));
   const foundNobody =
     !search.isPending &&
     !search.hasError &&
-    search.results.length === 0 &&
+    people.length === 0 &&
     search.debouncedValue === searchedText;
 
   return (
@@ -195,10 +200,7 @@ export function ManageEditorsDialog({
                     {members.map((member) => {
                       const isOwner = member.role === GameRole.OWNER;
                       const user = member.user;
-                      const roleLabel =
-                        member.role === GameRole.OWNER
-                          ? tCommon("labels.owner")
-                          : t(`role.${member.role}`);
+                      const label = roleLabel(member.role);
 
                       return (
                         <div
@@ -216,9 +218,9 @@ export function ManageEditorsDialog({
                                   {tParticipants("hiddenPlayer")}
                                 </TypographyMuted>
                               )}
-                              {roleLabel ? (
+                              {label ? (
                                 <Badge variant={isOwner ? "default" : "secondary"}>
-                                  {roleLabel}
+                                  {label}
                                 </Badge>
                               ) : null}
                             </div>
@@ -294,7 +296,7 @@ export function ManageEditorsDialog({
                       {people.length > 0 && (
                         <ScrollArea className="max-h-[200px]">
                           <div className="space-y-1">
-                            {people.map((user) => (
+                            {people.map(({ user, role }) => (
                               <div
                                 key={user.id}
                                 className="flex items-center justify-between rounded-md p-2 hover:bg-accent"
@@ -307,14 +309,18 @@ export function ManageEditorsDialog({
                                     @{user.username}
                                   </span>
                                 </div>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleAdd(user)}
-                                  disabled={isPending}
-                                >
-                                  {t("addEditor")}
-                                </Button>
+                                {role ? (
+                                  <Badge variant="secondary">{roleLabel(role)}</Badge>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleAdd(user)}
+                                    disabled={isPending}
+                                  >
+                                    {t("addEditor")}
+                                  </Button>
+                                )}
                               </div>
                             ))}
                           </div>
