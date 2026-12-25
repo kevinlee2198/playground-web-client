@@ -103,7 +103,7 @@ it("a failure puts the stored value back", async () => {
   ]);
 });
 
-it("a refusal reads the page again and shows the stored value", async () => {
+it("a refusal shows what the page then holds", async () => {
   const answer = holdSave();
   const { rerender } = renderWithMessages(form());
 
