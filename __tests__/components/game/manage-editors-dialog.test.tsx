@@ -159,6 +159,7 @@ describe("ManageEditorsDialog", () => {
 
     await waitFor(() => expect(searchStatus).toHaveTextContent("Searching…"));
     expect(screen.getAllByRole("status")).toContain(searchStatus);
+    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
 
     await act(async () => results.resolve(foundPeople(sam)));
     await waitFor(() => expect(searchStatus).toBeEmptyDOMElement());
