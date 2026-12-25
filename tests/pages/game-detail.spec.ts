@@ -20,6 +20,7 @@ import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { openWithoutSession } from "../fixtures/sign-in-state";
+import { waitUntilLive } from "../fixtures/live-control";
 import {
   answerGamePage,
   answerMissingGamePage,
@@ -899,7 +900,9 @@ test.describe("delete game confirmation", () => {
   async function openDeleteDialog(page: Page, next: NextFixture) {
     answerGamePage(next);
     await page.goto("/en/game/game-1");
-    await page.getByRole("button", { name: /more options/i }).click();
+    const menuButton = page.getByRole("button", { name: /more options/i });
+    await waitUntilLive(menuButton);
+    await menuButton.click();
     await page.getByRole("menuitem", { name: /delete/i }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();

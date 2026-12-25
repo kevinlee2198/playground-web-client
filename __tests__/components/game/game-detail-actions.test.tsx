@@ -415,6 +415,10 @@ describe("GameDetailActions", () => {
     rerender(<GameDetailActions game={makeGame()} />);
 
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
+
+    rerender(<GameDetailActions game={makeGame({ viewerCan: gameViewerCan({ delete: true }) })} />);
+
+    expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
   });
 
   describe("End Game", () => {

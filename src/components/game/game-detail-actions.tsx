@@ -55,6 +55,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
 
   const { viewerCan } = game;
+  if (showDeleteDialog && !viewerCan.delete) setShowDeleteDialog(false);
   const hasItemsBeforeDelete =
     viewerCan.update ||
     viewerCan.invite ||
@@ -200,13 +201,11 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
         </AlertDialogContent>
       </AlertDialog>
 
-      {viewerCan.delete && (
-        <DeleteGameDialog
-          gameId={game.id}
-          open={showDeleteDialog}
-          onOpenChange={setShowDeleteDialog}
-        />
-      )}
+      <DeleteGameDialog
+        gameId={game.id}
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+      />
 
       <ManageEditorsDialog
         gameId={game.id}

@@ -265,6 +265,7 @@ describe("ManageEditorsDialog", () => {
     fireEvent.click(within(question).getByRole("button", { name }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(toast.add).not.toHaveBeenCalledWith(expect.objectContaining({ type: "success" }));
   });
 
   it("starts over and reloads the members each time it opens", async () => {
