@@ -139,10 +139,10 @@ export function FormTextareaField({
   );
 }
 
-export function selectedOptionValue(
-  options: { value: string }[],
+export function selectedOptionValue<T extends string>(
+  options: { value: T }[],
   value: unknown,
-): string | null {
+): T | null {
   return options.find((option) => option.value === value)?.value ?? null;
 }
 

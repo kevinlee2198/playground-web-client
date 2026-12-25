@@ -1,25 +1,16 @@
 "use server";
 
-import { ProfileVisibility } from "@/graphql/enums.generated";
-import { currentSession } from "@/lib/graphql/access-token";
-import { MutationErrorType, type MutationError } from "@/lib/graphql-result";
+import type { UpdateUserPreferencesInput } from "@/graphql/inputs.generated";
+import { change, type Owner } from "@/lib/graphql/change";
 import { authRequest } from "@/lib/graphql/request";
-import { mutationResult } from "@/lib/graphql/result";
+import { refresh } from "next/cache";
 import { cache } from "react";
-import { z } from "zod";
 import {
   BlockedUsersDocument,
   type PreferencesFieldsFragment,
   UpdateUserPreferencesDocument,
   UserPreferencesDocument,
 } from "./settings.generated";
-
-const updatePreferencesSchema = z.object({
-  profileVisibility: z.enum(ProfileVisibility).optional(),
-  showGameHistory: z.boolean().optional(),
-});
-
-export type UpdatePreferencesInput = z.infer<typeof updatePreferencesSchema>;
 
 export const loadUserPreferences = cache(
   async (): Promise<PreferencesFieldsFragment | null> => {
@@ -33,43 +24,10 @@ export const loadUserPreferences = cache(
   },
 );
 
-type UpdatePreferencesResult =
-  | { success: true; preferences: PreferencesFieldsFragment }
-  | MutationError;
-
-function unexpectedError(message: string): MutationError {
-  return {
-    success: false,
-    errorType: MutationErrorType.UNEXPECTED_ERROR,
-    message,
-    isAuthorizationError: false,
-    field: null,
-    code: null,
-  };
-}
-
-export async function updatePreferences(
-  input: UpdatePreferencesInput,
-): Promise<UpdatePreferencesResult> {
-  const session = await currentSession();
-  if (!session?.user) return unexpectedError("Not authenticated");
-
-  try {
-    const result = mutationResult(
-      await authRequest(UpdateUserPreferencesDocument, {
-        input: updatePreferencesSchema.parse(input),
-      }),
-      "updateUserPreferences",
-      "UpdateUserPreferencesResponse",
-    );
-    if (!result.success) {
-      const { error: _error, ...failure } = result;
-      return failure;
-    }
-    return { success: true, preferences: result.data.preferences };
-  } catch {
-    return unexpectedError("Failed to update preferences");
-  }
+export async function updatePreferences(owner: Owner, input: UpdateUserPreferencesInput) {
+  const outcome = await change(owner, UpdateUserPreferencesDocument, { input });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function loadBlockedUsers(first: number, after?: string) {
