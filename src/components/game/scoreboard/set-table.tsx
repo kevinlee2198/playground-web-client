@@ -40,7 +40,7 @@ export function SetTable<SetEntry>({
   const remove = t(unit === "game" ? "removeGame" : "removeSet");
 
   if (sets.length === 0) {
-    return <TypographyMuted className="text-center">{t("noScores")}</TypographyMuted>;
+    return <TypographyMuted className="text-center">{t("noScoreRecorded")}</TypographyMuted>;
   }
 
   return (
