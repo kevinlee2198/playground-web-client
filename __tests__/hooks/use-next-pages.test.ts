@@ -1,0 +1,145 @@
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { useNextPages } from "@/hooks/use-next-pages";
+import type { ReadResult } from "@/lib/graphql/read-for";
+
+type Page = Parameters<typeof useNextPages<string>>[0];
+type Answer = ReadResult<Page>;
+
+const readPage = vi.fn<(after: string) => Promise<Answer>>();
+
+function listOf(id: string): Page {
+  return { edges: [id], pageInfo: { hasNextPage: true, endCursor: `after-${id}` } };
+}
+
+function lastPage(id: string): Answer {
+  return {
+    kind: "loaded",
+    data: { edges: [id], pageInfo: { hasNextPage: false, endCursor: `after-${id}` } },
+  };
+}
+
+function renderList(firstPage: Page) {
+  return renderHook((page: Page) => useNextPages(page, readPage), { initialProps: firstPage });
+}
+
+afterEach(() => {
+  vi.resetAllMocks();
+});
+
+it("leaves a new list alone when a page arrives for the list before it", async () => {
+  const late = Promise.withResolvers<Answer>();
+  readPage.mockReturnValueOnce(late.promise);
+  const { result, rerender } = renderList(listOf("old-1"));
+  act(() => result.current.loadNextPage());
+  rerender(listOf("new-1"));
+
+  await act(async () => late.resolve(lastPage("old-2")));
+
+  expect(result.current.edges).toEqual(["new-1"]);
+  expect(result.current.hasNextPage).toBe(true);
+});
+
+it("loads the next page of a new list while the request of the list before it is still out", async () => {
+  const oldAnswer = Promise.withResolvers<Answer>();
+  const newAnswer = Promise.withResolvers<Answer>();
+  readPage.mockReturnValueOnce(oldAnswer.promise).mockReturnValueOnce(newAnswer.promise);
+  const { result, rerender } = renderList(listOf("old-1"));
+  act(() => result.current.loadNextPage());
+  expect(result.current.isPending).toBe(true);
+  rerender(listOf("new-1"));
+  expect(result.current.isPending).toBe(false);
+
+  act(() => result.current.loadNextPage());
+  expect(readPage).toHaveBeenLastCalledWith("after-new-1");
+  await act(async () => oldAnswer.resolve({ kind: "failed" }));
+  expect(result.current.isPending).toBe(true);
+  expect(result.current.failure).toBeNull();
+
+  await act(async () => newAnswer.resolve(lastPage("new-2")));
+  expect(result.current.edges).toEqual(["new-1", "new-2"]);
+  expect(result.current.isPending).toBe(false);
+});
+
+it("adds the next page once when a list comes back while its first request is still out", async () => {
+  const first = Promise.withResolvers<Answer>();
+  const second = Promise.withResolvers<Answer>();
+  readPage.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const listA = listOf("a-1");
+  const { result, rerender } = renderList(listA);
+  act(() => result.current.loadNextPage());
+  rerender(listOf("b-1"));
+  rerender(listA);
+  act(() => result.current.loadNextPage());
+
+  await act(async () => first.resolve(lastPage("a-2")));
+  await act(async () => second.resolve(lastPage("a-2")));
+
+  expect(result.current.edges).toEqual(["a-1", "a-2"]);
+});
+
+it("leaves a new list alone when the list before it asks for more too late", async () => {
+  readPage.mockResolvedValueOnce(lastPage("old-2"));
+  const { result, rerender } = renderList(listOf("old-1"));
+  const loadOldNextPage = result.current.loadNextPage;
+  rerender(listOf("new-1"));
+
+  await act(async () => loadOldNextPage());
+
+  expect(result.current.edges).toEqual(["new-1"]);
+});
+
+it("keeps the list when the first page is a new object with the same edges", async () => {
+  readPage.mockResolvedValueOnce(lastPage("a-2"));
+  const firstPage = listOf("a-1");
+  const { result, rerender } = renderList(firstPage);
+  await act(async () => result.current.loadNextPage());
+
+  rerender({ ...firstPage });
+
+  expect(result.current.edges).toEqual(["a-1", "a-2"]);
+});
+
+it("goes on from the last page it loaded, also after a failure, and stops at the end", async () => {
+  readPage
+    .mockResolvedValueOnce({ kind: "loaded", data: listOf("a-2") })
+    .mockResolvedValueOnce({ kind: "failed" })
+    .mockResolvedValueOnce(lastPage("a-3"));
+  const { result } = renderList(listOf("a-1"));
+  const loadNextPage = () => act(async () => result.current.loadNextPage());
+
+  await loadNextPage();
+  await loadNextPage();
+  expect(result.current.edges).toEqual(["a-1", "a-2"]);
+  await loadNextPage();
+  await loadNextPage();
+
+  expect(result.current.edges).toEqual(["a-1", "a-2", "a-3"]);
+  expect(result.current.hasNextPage).toBe(false);
+  expect(readPage.mock.calls).toEqual([["after-a-1"], ["after-a-2"], ["after-a-2"]]);
+});
+
+it.each([
+  { kind: "signIn", failure: "signIn" },
+  { kind: "failed", failure: "failed" },
+  { kind: "notFound", failure: "failed" },
+] as const)(
+  "says why a page did not load, and forgets it when the page arrives: $kind",
+  async ({ kind, failure }) => {
+    const retry = Promise.withResolvers<Answer>();
+    readPage.mockResolvedValueOnce({ kind }).mockReturnValueOnce(retry.promise);
+    const { result } = renderList(listOf("a-1"));
+
+    await act(async () => result.current.loadNextPage());
+    expect(result.current.failure).toBe(failure);
+    expect(result.current.isPending).toBe(false);
+
+    act(() => result.current.loadNextPage());
+    expect(result.current.failure).toBe(failure);
+    expect(result.current.isPending).toBe(true);
+
+    await act(async () => retry.resolve(lastPage("a-2")));
+    expect(result.current.failure).toBeNull();
+    expect(result.current.edges).toEqual(["a-1", "a-2"]);
+  },
+);

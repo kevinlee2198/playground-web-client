@@ -38,6 +38,12 @@ it("announces the failure", () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
 });
 
+it("asks the person to sign in when that is what is missing", () => {
+  renderWithMessages(<LoadError headingId="people" onRetry={vi.fn()} failure="signIn" />);
+
+  expect(screen.getByRole("alert")).toHaveTextContent("Sign in, then try again.");
+});
+
 it("is busy while the retry runs, takes no second press and keeps the focus", async () => {
   const { answer, button, load } = renderAndRetry();
 
