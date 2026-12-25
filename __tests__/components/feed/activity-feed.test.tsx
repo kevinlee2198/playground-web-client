@@ -23,10 +23,10 @@ const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 
 const edge = { distance: null, node: basketballGameCard() };
 
-function renderFeed(initialEdges = [edge]) {
+function renderFeed(edges = [edge]) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <ActivityFeed initialEdges={initialEdges} initialPageInfo={pageInfo} />
+      <ActivityFeed firstPage={{ edges, pageInfo }} />
     </NextIntlClientProvider>,
   );
 }
@@ -70,8 +70,8 @@ describe("ActivityFeed", () => {
 
     expect(shownCards()).toEqual([`game-card-${edge.node.id}`, "game-card-later"]);
     expect(readFeedGames.mock.calls).toEqual([
-      [{ first: 10, after: "c-1" }],
-      [{ first: 10, after: "c-1" }],
+      [{ after: "c-1" }],
+      [{ after: "c-1" }],
     ]);
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(container.querySelector(`#game-card-${edge.node.id}`)).toHaveFocus();

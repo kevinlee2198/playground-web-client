@@ -3,5 +3,4 @@ fragment FollowRequestItem on FollowRequest {
   requester {
     ...UserRef
   }
-  createdDate
 }

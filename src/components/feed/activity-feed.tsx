@@ -9,18 +9,13 @@ import { useNextPages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
 
 interface ActivityFeedProps {
-  initialEdges: GameListFragment["edges"];
-  initialPageInfo: GameListFragment["pageInfo"];
+  firstPage: GameListFragment;
 }
 
-export function ActivityFeed({
-  initialEdges,
-  initialPageInfo,
-}: ActivityFeedProps) {
+export function ActivityFeed({ firstPage }: ActivityFeedProps) {
   const t = useTranslations();
-  const { edges, ...endOfList } = useNextPages(
-    { edges: initialEdges, pageInfo: initialPageInfo },
-    (after) => readFeedGames({ first: 10, after }),
+  const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
+    readFeedGames({ after }),
   );
 
   return (

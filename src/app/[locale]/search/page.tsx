@@ -45,8 +45,7 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
           <SearchResultsList
             key={q}
             query={q}
-            initialEdges={result.data.edges}
-            initialPageInfo={result.data.pageInfo}
+            firstPage={result.data}
             isAuthenticated={viewer !== null}
           />
         )}

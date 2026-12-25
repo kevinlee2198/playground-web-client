@@ -25,8 +25,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 interface DiscoverFeedProps {
-  initialEdges: GameListFragment["edges"];
-  initialPageInfo: GameListFragment["pageInfo"];
+  firstPage: GameListFragment;
   initialFilters: GameFilterInput;
   statusChoice: StatusChoice | null;
   initialSort: GameSortParams;
@@ -39,8 +38,7 @@ interface DiscoverFeedProps {
 }
 
 export function DiscoverFeed({
-  initialEdges,
-  initialPageInfo,
+  firstPage,
   initialFilters,
   statusChoice,
   initialSort,
@@ -101,9 +99,8 @@ export function DiscoverFeed({
     }
   }, [showLocationSearch]);
 
-  const { edges, ...endOfList } = useNextPages(
-    { edges: initialEdges, pageInfo: initialPageInfo },
-    (after) => readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
+  const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
+    readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
   );
 
   function updateLocationInUrl(lat: number, lng: number, loc: string) {

@@ -11,12 +11,19 @@ interface UserSearchResultProps {
   isAuthenticated: boolean;
 }
 
+export function userSearchResultId(userId: string) {
+  return `user-search-result-${userId}`;
+}
+
 export function UserSearchResult({ user, isAuthenticated }: UserSearchResultProps) {
   const showFollowControls =
     isAuthenticated && user.viewerFollowsUser !== null;
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted">
+    <div
+      id={userSearchResultId(user.id)}
+      className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
+    >
       <Link
         href={`/user/${user.username}`}
         className="flex min-w-0 flex-1 flex-col"

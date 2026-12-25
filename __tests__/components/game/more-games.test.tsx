@@ -60,8 +60,7 @@ const lists = [
     closingText: "You've reached the end",
     list: (edges: Edges, filters: GameFilterInput) => (
       <GameInfiniteList
-        initialEdges={edges}
-        initialPageInfo={nextPage}
+        firstPage={{ edges, pageInfo: nextPage }}
         filters={filters}
         sort={sort}
       />
@@ -73,8 +72,7 @@ const lists = [
     closingText: "Try adjusting your filters or create a new game.",
     list: (edges: Edges, filters: GameFilterInput) => (
       <DiscoverFeed
-        initialEdges={edges}
-        initialPageInfo={nextPage}
+        firstPage={{ edges, pageInfo: nextPage }}
         initialFilters={filters}
         statusChoice={null}
         initialSort={sort}

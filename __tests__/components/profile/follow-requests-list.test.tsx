@@ -78,7 +78,6 @@ const nextPage = { hasNextPage: true, endCursor: "cursor-1" };
 function requestsOf(numbers: number[], pageInfo: FollowRequests["pageInfo"] = lastPage): FollowRequests {
   return {
     edges: numbers.map((i) => ({
-      cursor: `cursor-${i}`,
       node: {
         id: `req-${i}`,
         requester: {
@@ -87,7 +86,6 @@ function requestsOf(numbers: number[], pageInfo: FollowRequests["pageInfo"] = la
           displayName: `User ${i}`,
           profilePicture: null,
         },
-        createdDate: "2026-12-01T00:00:00Z",
       },
     })),
     pageInfo,
@@ -194,7 +192,7 @@ describe("FollowRequestsList", () => {
     await intersect();
 
     expect(status).toHaveTextContent("Loading…");
-    expect(readFollowRequests).toHaveBeenCalledExactlyOnceWith({ first: 20, after: "cursor-1" });
+    expect(readFollowRequests).toHaveBeenCalledExactlyOnceWith({ after: "cursor-1" });
 
     await act(async () => answer.resolve({ kind: "loaded", data: requestsOf([2]) }));
 

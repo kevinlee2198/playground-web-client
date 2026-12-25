@@ -29,7 +29,7 @@ async function renderPrivacySettings() {
     readFor(
       "person",
       FollowRequestsDocument,
-      { first: 20 },
+      {},
       (data) => data.followRequests,
     ),
   ]);

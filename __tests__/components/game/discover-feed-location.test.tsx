@@ -27,8 +27,7 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const feed = () => (
   <DiscoverFeed
-    initialEdges={[]}
-    initialPageInfo={{ hasNextPage: false, endCursor: null }}
+    firstPage={{ edges: [], pageInfo: { hasNextPage: false, endCursor: null } }}
     initialFilters={{}}
     statusChoice={null}
     initialSort={{ field: GameSortField.START_DATE, direction: SortDirection.DESC }}

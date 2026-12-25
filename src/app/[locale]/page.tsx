@@ -42,7 +42,7 @@ async function renderFeed() {
   const feed = await readFor(
     "person",
     FeedGamesDocument,
-    { first: 10 },
+    {},
     ({ followingActivityFeed }) => followingActivityFeed,
   );
 
@@ -97,10 +97,7 @@ async function renderFeed() {
           </EmptyContent>
         </Empty>
       ) : (
-        <ActivityFeed
-          initialEdges={feed.data.edges}
-          initialPageInfo={feed.data.pageInfo}
-        />
+        <ActivityFeed firstPage={feed.data} />
       )}
     </main>
   );
@@ -181,8 +178,7 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <IntegratedHero>
         <DiscoverFeed
-          initialEdges={games.edges}
-          initialPageInfo={games.pageInfo}
+          firstPage={games}
           initialFilters={filters}
           statusChoice={statusChoice}
           initialSort={{ field: sortField, direction: sortDirection }}

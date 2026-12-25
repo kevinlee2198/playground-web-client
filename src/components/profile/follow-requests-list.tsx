@@ -120,7 +120,7 @@ interface FollowRequestsListProps {
 export function FollowRequestsList({ firstPage }: FollowRequestsListProps) {
   const t = useTranslations("follow.requests");
   const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
-    readFollowRequests({ first: 20, after }),
+    readFollowRequests({ after }),
   );
 
   if (edges.length === 0) {

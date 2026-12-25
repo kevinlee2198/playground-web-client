@@ -1,7 +1,6 @@
-query FollowRequests($first: Int!, $after: String) {
-  followRequests(direction: INCOMING, first: $first, after: $after) {
+query FollowRequests($after: String) {
+  followRequests(direction: INCOMING, first: 20, after: $after) {
     edges {
-      cursor
       node {
         ...FollowRequestItem
       }

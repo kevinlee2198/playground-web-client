@@ -37,15 +37,14 @@ const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };
 const edge = { distance: null, node: basketballGameCard() };
 
 function renderFeed(
-  initialEdges = [edge],
+  edges = [edge],
   statusChoice: StatusChoice | null = null,
   showFollowing?: boolean,
 ) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <DiscoverFeed
-        initialEdges={initialEdges}
-        initialPageInfo={pageInfo}
+        firstPage={{ edges, pageInfo }}
         initialFilters={{}}
         statusChoice={statusChoice}
         initialSort={sort}

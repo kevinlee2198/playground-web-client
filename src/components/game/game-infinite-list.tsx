@@ -10,22 +10,19 @@ import { useTranslations } from "next-intl";
 import { GameCardGrid, gameCardId } from "./game-card-grid";
 
 interface GameInfiniteListProps {
-  initialEdges: GameListFragment["edges"];
-  initialPageInfo: GameListFragment["pageInfo"];
+  firstPage: GameListFragment;
   filters: GameFilterInput;
   sort: GameSortParams;
 }
 
 export function GameInfiniteList({
-  initialEdges,
-  initialPageInfo,
+  firstPage,
   filters,
   sort,
 }: GameInfiniteListProps) {
   const t = useTranslations();
-  const { edges, ...endOfList } = useNextPages(
-    { edges: initialEdges, pageInfo: initialPageInfo },
-    (after) => readMyGames({ input: filters, sort: [sort], after }),
+  const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
+    readMyGames({ input: filters, sort: [sort], after }),
   );
 
   return (

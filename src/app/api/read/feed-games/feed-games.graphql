@@ -1,5 +1,5 @@
-query FeedGames($first: Int!, $after: String) {
-  followingActivityFeed(first: $first, after: $after) {
+query FeedGames($after: String) {
+  followingActivityFeed(first: 10, after: $after) {
     ...GameList
   }
 }

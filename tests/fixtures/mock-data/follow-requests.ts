@@ -13,7 +13,6 @@ export function mockFollowRequest(
       displayName: "Requester User",
       profilePicture: null,
     },
-    createdDate: new Date().toISOString(),
     ...overrides,
   };
 }

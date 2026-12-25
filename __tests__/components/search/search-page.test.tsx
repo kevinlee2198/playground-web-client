@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import type { ComponentProps, ReactNode } from "react";
+import { Fragment, StrictMode, type ComponentProps, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { found, foundPeople, type SearchAnswer } from "../../helpers/found-users";
@@ -222,21 +222,61 @@ it("loads more of the search that is shown while another text stands in the box"
   expect(searchBox()).toHaveValue("bob");
 });
 
-it("keeps the results when Load More gets no answer, and pressing it again adds the next ones", async () => {
+it.each([
+  { kind: "failed", text: "Something went wrong" },
+  { kind: "signIn", text: "Sign in, then try again." },
+] as const)("says at the end of the results why Load More did not work: $kind", async ({ kind, text }) => {
   await openAli();
+  readSearchUsers.mockResolvedValueOnce({ kind });
+
+  await press("Load More");
+
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent(text);
+  expect(screen.getByText("Alice").compareDocumentPosition(alert)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(screen.queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
+});
+
+it("tries again once at a time, and then goes on from the last person already there", async () => {
+  const firstPage = found("alice", "Alice", "cursor-ali");
+  firstPage.data.edges.push(...found("ann", "Ann").data.edges);
+  renderWithMessages(await pageAt("ali", firstPage));
   readSearchUsers.mockResolvedValueOnce(FAILED);
-
   await press("Load More");
+  const answer = Promise.withResolvers<SearchAnswer>();
+  readSearchUsers.mockReturnValueOnce(answer.promise);
+  const retry = screen.getByRole("button", { name: "Try again" });
+  retry.focus();
 
-  expect(screen.getByRole("alert")).toHaveTextContent(FAILURE);
-  expect(screen.getByText("Alice")).toBeInTheDocument();
+  await press("Try again");
+  await press("Try again");
 
-  readSearchUsers.mockResolvedValueOnce(found("alina", "Alina"));
-  await press("Load More");
+  expect(retry).toHaveAttribute("aria-busy", "true");
+  expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+  expect(readSearchUsers).toHaveBeenCalledTimes(2);
 
-  expect(screen.getByText("Alice")).toBeInTheDocument();
+  await act(async () => answer.resolve(found("alina", "Alina", "cursor-alina")));
+
   expect(screen.getByText("Alina")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Load More" })).toBeInTheDocument();
+  expect(document.activeElement).toHaveTextContent(/^Ann@ann$/);
+});
+
+it.each([
+  { where: "on Load More", from: "Load More", to: "Try again", mode: "production", Mode: Fragment },
+  { where: "on Load More", from: "Load More", to: "Try again", mode: "Strict Mode", Mode: StrictMode },
+  { where: "somewhere else", from: "Search", to: "Search", mode: "Strict Mode", Mode: StrictMode },
+])("keeps the focus of a person who is $where when Load More fails, in $mode", async ({ from, to, Mode }) => {
+  renderWithMessages(<Mode>{await pageAt("ali", found("alice", "Alice", "cursor-ali"))}</Mode>);
+  readSearchUsers.mockResolvedValueOnce(FAILED);
+  screen.getByRole("button", { name: from }).focus();
+
+  await press("Load More");
+
+  expect(screen.getByRole("button", { name: to })).toHaveFocus();
 });
 
 it("keeps the focus on Load More while and after more results load", async () => {

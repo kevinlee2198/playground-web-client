@@ -20,6 +20,7 @@ import {
   answerPreferences,
   answerPrivacyPage,
 } from "../fixtures/settings-answers";
+import { waitUntilLive } from "../fixtures/live-control";
 import { settingsNav } from "../fixtures/settings-nav";
 
 test.describe("Follow Requests", () => {
@@ -186,7 +187,9 @@ test.describe("Follow Requests", () => {
       const requester = authenticatedPage.getByText("Requester User");
 
       await authenticatedPage.goto("/en/settings/privacy");
-      await authenticatedPage.getByRole("button", { name: `${name} Requester User` }).click();
+      const decide = authenticatedPage.getByRole("button", { name: `${name} Requester User` });
+      await waitUntilLive(decide);
+      await decide.click();
       await expect(authenticatedPage.getByText("No pending follow requests")).toBeVisible();
       await expect(requester).toHaveCount(0);
 
@@ -222,7 +225,6 @@ test.describe("Follow Requests", () => {
               followRequests: {
                 edges: [
                   {
-                    cursor: `request-${page}`,
                     node: mockFollowRequest({
                       id: `follow-req-${page}`,
                       requester: {
@@ -247,9 +249,9 @@ test.describe("Follow Requests", () => {
       await expect(authenticatedPage.getByText("Requester 0")).toBeVisible();
       await expect(authenticatedPage.getByText("Requester 1")).toBeVisible();
       expect(asked).toEqual([
-        { first: 20 },
-        { first: 20, after: "page-0" },
-        { first: 20, after: "page-1" },
+        {},
+        { after: "page-0" },
+        { after: "page-1" },
       ]);
     });
   });

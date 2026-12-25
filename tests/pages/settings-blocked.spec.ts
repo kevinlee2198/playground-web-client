@@ -1,5 +1,6 @@
 import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
 import { BlockedUsersDocument } from "@/app/[locale]/settings/settings.generated";
+import { waitUntilLive } from "../fixtures/live-control";
 import { settingsNav } from "../fixtures/settings-nav";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -83,6 +84,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
       await held.promise;
       return undefined;
     });
+    await waitUntilLive(retry);
     await retry.press("Enter");
     await expect(retry).toHaveAttribute("aria-busy", "true");
     await expect(retry).toBeFocused();

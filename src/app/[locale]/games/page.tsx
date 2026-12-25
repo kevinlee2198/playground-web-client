@@ -154,8 +154,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
 
         <div className="mt-6">
           <DiscoverFeed
-            initialEdges={discoverGames.edges}
-            initialPageInfo={discoverGames.pageInfo}
+            firstPage={discoverGames}
             initialFilters={discoverFilters}
             statusChoice={statusChoice}
             initialSort={{
@@ -288,8 +287,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
             </Empty>
           ) : (
             <GameInfiniteList
-              initialEdges={games.edges}
-              initialPageInfo={games.pageInfo}
+              firstPage={games}
               filters={input}
               sort={{ field: sortField, direction: sortDirection }}
             />

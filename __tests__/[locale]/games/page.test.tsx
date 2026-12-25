@@ -71,7 +71,7 @@ describe("the discover tab", () => {
       sort: [{ field: "DISTANCE", direction: "ASC" }],
     });
     expect(discoverFeed).toHaveBeenCalledWith(
-      expect.objectContaining({ initialEdges: games.edges, showFollowing: true }),
+      expect.objectContaining({ firstPage: games, showFollowing: true }),
     );
   });
 

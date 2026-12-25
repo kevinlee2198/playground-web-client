@@ -165,6 +165,18 @@ describe("the follow requests on the privacy page", () => {
     expect(sent).not.toContain("FollowRequests");
   });
 
+  it("are asked for 20 at a time", async () => {
+    readToken.mockResolvedValue(SIGNED_IN);
+    answerWith(ANSWERS);
+
+    await open(PrivacySettingsPage);
+
+    const queries = fetchMock.mock.calls.map(([, { body }]) => JSON.parse(body).query);
+    expect(queries).toContainEqual(
+      expect.stringContaining("followRequests(direction:INCOMING first:20 "),
+    );
+  });
+
   it("say so when they do not load, and never that there are none", async () => {
     readToken.mockResolvedValue(SIGNED_IN);
     answerWith({ ...ANSWERS, FollowRequests: FAILED });

@@ -30,8 +30,7 @@ function renderList() {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <GameInfiniteList
-        initialEdges={[edge]}
-        initialPageInfo={pageInfo}
+        firstPage={{ edges: [edge], pageInfo }}
         filters={{}}
         sort={sort}
       />
