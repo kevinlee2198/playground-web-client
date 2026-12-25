@@ -99,8 +99,6 @@ export function NotificationList({
           isLoading={isLoading || isLoadingMore}
           failure={failed === "more" ? "failed" : null}
           className="px-4 py-3"
-          variant="ghost"
-          size="sm"
         />
       ) : null}
     </div>

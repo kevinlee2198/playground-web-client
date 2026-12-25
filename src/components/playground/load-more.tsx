@@ -6,9 +6,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { focusHeading } from "@/lib/focus-heading";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useEffectEvent, useLayoutEffect, useRef, type ComponentProps } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
-interface LoadMoreProps extends Pick<ComponentProps<typeof Button>, "variant" | "size"> {
+interface LoadMoreProps {
   headingId: string;
   onLoadMore: () => void;
   isLoading: boolean;
@@ -22,8 +22,6 @@ export function LoadMore({
   isLoading,
   failure,
   className,
-  variant = "outline",
-  size,
 }: LoadMoreProps) {
   const t = useTranslations("common");
   const ref = useRef<HTMLDivElement>(null);
@@ -40,8 +38,7 @@ export function LoadMore({
     <div ref={ref} className={cn("flex justify-center", className)}>
       {failure === null ? (
         <Button
-          variant={variant}
-          size={size}
+          variant="outline"
           onClick={onLoadMore}
           disabled={isLoading}
           focusableWhenDisabled
