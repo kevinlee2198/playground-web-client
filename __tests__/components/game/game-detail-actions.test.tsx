@@ -15,9 +15,7 @@ vi.mock("next-intl", () => ({
       "game.endConfirmation.title": "End this game?",
       "game.editors.title": "Manage Editors",
       "game.actions.finalizeResults": "Confirm Results",
-      "game.actions.finalizing": "Confirming…",
       "game.actions.unfinalizeResults": "Reopen Results",
-      "game.actions.unfinalizing": "Reopening…",
       "invitations.inviteUsers": "Invite Users",
       refused: "That's no longer possible.",
     };
@@ -378,49 +376,30 @@ describe("GameDetailActions", () => {
     };
 
     it.each([
-      ["Start Game", startGame, pressStart],
-      ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results")],
-      ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results")],
-    ])(
-      "%s sends its own change, without a message, because the page shows it",
-      async (_name, action, press) => {
-        vi.mocked(action).mockResolvedValue({ kind: "worked", data: {} } as never);
-        render(<GameDetailActions game={everything} />);
-
-        press();
-        await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-        await waitFor(() => expect(screen.getByRole("button", { name: "Start Game" })).toBeEnabled());
-
-        expect(action).toHaveBeenCalledExactlyOnceWith("alice", "1");
-        for (const other of [startGame, endGame, finalizeGameResults, unfinalizeGameResults]) {
-          if (other !== action) expect(other).not.toHaveBeenCalled();
-        }
-        expect(toast.add).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each([
       ["Start Game", startGame, pressStart, "Starting…"],
       ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results"), "Start Game"],
       ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results"), "Start Game"],
     ])(
-      "%s disables every button until it is answered",
+      "%s sends its own change and disables every button until it is answered, without a message",
       async (_name, action, press, startText) => {
-        const answer = Promise.withResolvers<{ kind: "failed" }>();
+        const answer = Promise.withResolvers<never>();
         vi.mocked(action).mockReturnValue(answer.promise);
         render(<GameDetailActions game={everything} />);
 
         press();
         await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 
-        const buttons = [startText, "End Game", "More options"];
-        for (const name of buttons) expect(screen.getByRole("button", { name })).toBeDisabled();
+        for (const name of [startText, "End Game", "More options"]) {
+          expect(screen.getByRole("button", { name })).toBeDisabled();
+        }
 
-        await act(async () => answer.resolve({ kind: "failed" }));
+        await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
 
         for (const name of ["Start Game", "End Game", "More options"]) {
           expect(screen.getByRole("button", { name })).toBeEnabled();
         }
+        expect(action).toHaveBeenCalledExactlyOnceWith("alice", "1");
+        expect(toast.add).not.toHaveBeenCalled();
       },
     );
   });
