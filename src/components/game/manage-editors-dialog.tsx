@@ -203,7 +203,7 @@ export function ManageEditorsDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={isPending ? undefined : onOpenChange}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle id={titleId} tabIndex={-1}>{t("title")}</DialogTitle>
           </DialogHeader>

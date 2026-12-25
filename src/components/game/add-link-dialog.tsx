@@ -177,7 +177,7 @@ export function AddLinkDialog({
       onOpenChange={onOpenChange}
       onOpenChangeComplete={handleOpenChangeComplete}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("addLinkDialog.title")}</DialogTitle>
         </DialogHeader>

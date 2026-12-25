@@ -50,7 +50,7 @@ export function InviteUsersDialog({
 
   return (
     <Dialog open={open} onOpenChange={isSending || isCancelling ? undefined : onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>
         </DialogHeader>
