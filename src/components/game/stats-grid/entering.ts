@@ -51,7 +51,7 @@ function isInRange(value: number, kind: NumberKind): boolean {
   return value >= LIMITS[kind].min && value <= LIMITS[kind].max;
 }
 
-function problemOfValue(value: CellValue | undefined, kind: InputKind): CellProblem | null {
+function problemOfValue(value: CellValue, kind: InputKind): CellProblem | null {
   if (typeof value !== "number" || kind === "flag") return null;
   if (kind === "innings" && ![0, 1, 2].includes(Number(((value % 1) * 10).toFixed(6)))) {
     return "innings";
@@ -130,7 +130,7 @@ export function problemsOf(
     if (problem) problems[field] = problem;
   }
   for (;;) {
-    const fine = withoutProblems(entries, problems);
+    const fine = without(entries, problems);
     const result = applied(row, fine, inputs);
     const held = rules
       .filter((rule) => isBroken(rule, result))
@@ -144,11 +144,8 @@ export function problemsOf(
   }
 }
 
-function withoutProblems(
-  entries: RowEntries,
-  problems: Readonly<Record<string, CellProblem>>,
-): RowEntries {
-  return Object.fromEntries(Object.entries(entries).filter(([field]) => !(field in problems)));
+function without(entries: RowEntries, fields: Readonly<Record<string, unknown>>): RowEntries {
+  return Object.fromEntries(Object.entries(entries).filter(([field]) => !(field in fields)));
 }
 
 export function nextRequest(
@@ -159,10 +156,8 @@ export function nextRequest(
   const held: Record<string, RowEntries> = {};
   const ready: Record<string, RowEntries> = {};
   for (const [userId, row] of Object.entries(entering.unsaved)) {
-    const problems = problemsIn(userId, row);
-    const [bad, good] = [true, false].map((isHeld) =>
-      Object.fromEntries(Object.entries(row).filter(([field]) => field in problems === isHeld)),
-    );
+    const good = without(row, problemsIn(userId, row));
+    const bad = without(row, good);
     if (Object.keys(bad).length > 0) held[userId] = bad;
     if (Object.keys(good).length > 0) ready[userId] = good;
   }
