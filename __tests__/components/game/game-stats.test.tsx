@@ -512,6 +512,19 @@ describe("stats that failed to load", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("says so once for a sport with several sections", () => {
+    renderStats(teamGame({ sportType: SportType.FOOTBALL }), {
+      FOOTBALL_OFFENSIVE: null,
+      FOOTBALL_DEFENSIVE: null,
+      FOOTBALL_SPECIAL_TEAMS: null,
+    });
+
+    expect(headings()).toEqual(["H2 Stats"]);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+    expect(screen.queryByText("No stats yet")).toBeNull();
+  });
+
   it("keeps the sections that loaded beside the one that failed", () => {
     renderStats(teamGame({ sportType: SportType.BASEBALL }), {
       BASEBALL_BATTING: [rowOf(alice)],
@@ -521,7 +534,6 @@ describe("stats that failed to load", () => {
 
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Batting",
-      "Pitching",
     ]);
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });

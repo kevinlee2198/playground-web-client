@@ -196,14 +196,14 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   if (shown.length === 0 && !hasReadFailed) return null;
 
   const sections =
-    groups.length > 0 ? shown : shown.filter((category) => failed.includes(category));
+    groups.length > 0 ? shown.filter((category) => !failed.includes(category)) : [];
 
   return (
     <section id={sectionId} aria-labelledby={headingId} className="mt-8 space-y-6">
       <TypographyH2 id={headingId} className="border-b-0 pb-0 text-2xl">
         {t("stats.title")}
       </TypographyH2>
-      {sections.length === 0 ? (
+      {sections.length === 0 && failed.length === 0 ? (
         <TypographyMuted>
           <NoStats needsAccounts={enterStats && hasOnlyGuestSides(participants)} />
         </TypographyMuted>
@@ -218,23 +218,20 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
                 {t(sectionKey)}
               </TypographyH3>
             ) : null}
-            {failed.includes(category) ? (
-              <PageLoadError headingId={sectionId} />
-            ) : (
-              groups.map((group) => (
-                <TeamGrid
-                  key={group.id}
-                  category={category}
-                  group={group}
-                  viewer={viewer}
-                  sectionHeadingId={sectionKey === null ? null : sectionHeadingId}
-                  openGroups={openGroups}
-                />
-              ))
-            )}
+            {groups.map((group) => (
+              <TeamGrid
+                key={group.id}
+                category={category}
+                group={group}
+                viewer={viewer}
+                sectionHeadingId={sectionKey === null ? null : sectionHeadingId}
+                openGroups={openGroups}
+              />
+            ))}
           </div>
         );
       })}
+      {failed.length > 0 ? <PageLoadError headingId={sectionId} /> : null}
     </section>
   );
 }
