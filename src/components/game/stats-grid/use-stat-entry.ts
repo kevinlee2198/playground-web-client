@@ -43,7 +43,8 @@ export function useNewStatEntry(
   const t = useTranslations();
   const owner = usePageSubject();
 
-  const [statEntry] = useState(() => {
+  const [{ statEntry, setOnPage }] = useState(() => {
+    let isOnPage = false;
     const toldToSignIn = new Set<string>();
 
     async function send<K extends StatCategoryKey>(
@@ -68,13 +69,25 @@ export function useNewStatEntry(
           }
           return { kind: "noAnswer" };
         case "failed":
+          if (!isOnPage) toast.add({ title: t("common.outcomes.failed"), type: "error" });
+          return { kind: "noAnswer" };
         case "differentPerson":
           return { kind: "noAnswer" };
       }
     }
 
-    return createStatEntry(stats, send);
+    return {
+      statEntry: createStatEntry(stats, send),
+      setOnPage: (next: boolean) => {
+        isOnPage = next;
+      },
+    };
   });
+
+  useEffect(() => {
+    setOnPage(true);
+    return () => setOnPage(false);
+  }, [setOnPage]);
 
   const { participants, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
   const isFinalized = game.gameStatus === GameStatus.FINALIZED;

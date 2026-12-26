@@ -334,6 +334,18 @@ describe("GameDetailClient entries", () => {
     expect(told()).toEqual([]);
   });
 
+  it("says that a save failed when the person has left the page meanwhile", async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    saveStats.mockReturnValue(promise);
+    const { unmount } = render(client(mayEnter));
+    await enter("aces");
+    unmount();
+
+    await act(async () => resolve({ kind: "failed" }));
+
+    expect(told()).toEqual(["common.outcomes.failed"]);
+  });
+
   it("drops what was entered for someone who left, without a word", async () => {
     saveStats.mockResolvedValue({ kind: "failed" });
     render(client(mayEnter));
