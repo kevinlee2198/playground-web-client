@@ -29,7 +29,6 @@ import {
 } from "@/components/ui/sheet";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
-import { useRouter } from "@/i18n/navigation";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import type { ChatRoomViewerCan } from "@/lib/types/chat";
 import { LogOut, UserPlus } from "lucide-react";
@@ -61,6 +60,7 @@ interface MemberListPanelProps {
   currentUserId: string;
   isDirectMessage: boolean;
   onMembersChange: (change: MembersChange) => void;
+  onLeft: () => void;
   currentUserRole: ChatRoomRole | null;
   viewerCan: ChatRoomViewerCan;
 }
@@ -73,10 +73,10 @@ export function MemberListPanel({
   currentUserId,
   isDirectMessage,
   onMembersChange,
+  onLeft,
   currentUserRole,
   viewerCan,
 }: MemberListPanelProps) {
-  const router = useRouter();
   const t = useTranslations("chat.members");
   const tChat = useTranslations("chat");
   const tCommon = useTranslations("common");
@@ -215,7 +215,7 @@ export function MemberListPanel({
         toast.add({ title: t("leaveSuccess"), type: "success" });
         setLeaveDialogOpen(false);
         onOpenChange(false);
-        router.push("/chat");
+        onLeft();
         return;
       }
 

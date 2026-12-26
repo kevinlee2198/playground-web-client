@@ -41,6 +41,7 @@ interface ConversationViewProps {
   roomId: string;
   currentUserId: string;
   onBack: () => void;
+  onLeft: () => void;
   onLastMessageUpdate: (roomId: string, message: ChatMessageFragment) => void;
   subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
   reconnectCounter: number;
@@ -62,6 +63,7 @@ export function ConversationView({
   roomId,
   currentUserId,
   onBack,
+  onLeft,
   onLastMessageUpdate,
   subscribeToEvents,
   reconnectCounter,
@@ -463,6 +465,7 @@ export function ConversationView({
         currentUserId={currentUserId}
         isDirectMessage={room.__typename === "DirectMessageChatRoom"}
         onMembersChange={handleMembersChange}
+        onLeft={onLeft}
         viewerCan={room.viewerCan}
         currentUserRole={currentUserRole}
       />

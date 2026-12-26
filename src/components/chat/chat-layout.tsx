@@ -110,6 +110,16 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     [],
   );
 
+  const removeRoom = useCallback(
+    (roomId: string) => {
+      changeRooms((prev) => prev.filter((e) => e.node.id !== roomId));
+      if (roomId !== selectedRoomIdRef.current) return;
+      setSelectedRoomId(null);
+      setMobileView("list");
+    },
+    [changeRooms],
+  );
+
   const handleChatEvent = useCallback(
     (event: ChatEvent) => {
       const { chatRoom, chatRoomId: roomId } = event;
@@ -152,11 +162,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
         case "ChatRoomMemberRemovedEvent": {
           if (event.userId === currentUserId) {
-            changeRooms((prev) => prev.filter((e) => e.node.id !== roomId));
-            if (isActiveRoom) {
-              setSelectedRoomId(null);
-              setMobileView("list");
-            }
+            removeRoom(roomId);
           } else if (isActiveRoom) {
             dispatchToConversation(event);
           }
@@ -164,7 +170,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         }
       }
     },
-    [currentUserId, changeRooms, dispatchToConversation],
+    [currentUserId, changeRooms, removeRoom, dispatchToConversation],
   );
 
   const handleReconnect = useCallback(() => {
@@ -235,6 +241,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
             roomId={selectedRoomId}
             currentUserId={currentUserId}
             onBack={() => setMobileView("list")}
+            onLeft={() => removeRoom(selectedRoomId)}
             onLastMessageUpdate={handleRoomLastMessageUpdate}
             subscribeToEvents={subscribeToConversationEvents}
             reconnectCounter={reconnectCounter}

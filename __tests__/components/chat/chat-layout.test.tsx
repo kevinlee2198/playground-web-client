@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   updateMessage: vi.fn(),
   deleteMessage: vi.fn(),
   removeMember: vi.fn(),
+  leaveChat: vi.fn(),
   subscription: {} as {
     onEvent?: (event: ChatEvent) => void;
     onReconnect?: () => void;
@@ -73,6 +74,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
     isDirectMessage,
     viewerCan,
     onMembersChange,
+    onLeft,
   }: {
     open: boolean;
     roomId: string;
@@ -80,9 +82,19 @@ vi.mock("@/components/chat/member-list-panel", () => ({
     isDirectMessage: boolean;
     viewerCan: ChatRoomDetailNode["viewerCan"];
     onMembersChange: (change: MembersChange) => void;
+    onLeft: () => void;
   }) =>
     open ? (
       <section aria-label="Member panel">
+        <button
+          type="button"
+          onClick={async () => {
+            await mocks.leaveChat(roomId);
+            onLeft();
+          }}
+        >
+          Leave
+        </button>
         <p>room {roomId}</p>
         <p>{isDirectMessage ? "direct message" : "group"}</p>
         <p>{viewerCan.removeMember ? "can remove" : "cannot remove"}</p>
@@ -827,6 +839,7 @@ describe("ChatLayout conversation", () => {
           currentUserId={me.id}
           onBack={vi.fn()}
           onLastMessageUpdate={vi.fn()}
+          onLeft={vi.fn()}
           subscribeToEvents={subscribeToEvents}
           reconnectCounter={0}
         />
@@ -864,6 +877,19 @@ describe("ChatLayout address", () => {
     expect(address()).toBe("/en/chat?room=r-fox");
   });
 
+  it("leaves the address of another page alone when leaving a chat finishes there", async () => {
+    const leaving = Promise.withResolvers<void>();
+    mocks.leaveChat.mockReturnValue(leaving.promise);
+    renderLayout({ roomInAddress: "r-bravo" });
+    fireEvent.click(await screen.findByRole("button", { name: "Members" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    cleanup();
+    window.history.replaceState(null, "", "/en/games?tab=mine");
+
+    await act(async () => leaving.resolve());
+
+    expect(address()).toBe("/en/games?tab=mine");
+  });
 });
 
 describe("ChatLayout picking a chat while an event arrives", () => {
@@ -978,7 +1004,30 @@ describe("ChatLayout member panel", () => {
     expectBravoPanel(openMembers());
   });
 
+  it("closes a chat the viewer left and takes it off the list without waiting for the event", async () => {
+    await openRoom("r-bravo");
+    const leave = within(openMembers()).getByRole("button", { name: "Leave" });
 
+    await act(async () => fireEvent.click(leave));
+
+    expect(roomNames()).toEqual(["Alpha", "Charlie"]);
+    expect(screen.getByText("Select a conversation or start a new one")).toBeInTheDocument();
+    expect(address()).toBe("/en/chat");
+  });
+
+  it("keeps the picked room open when leaving the previous one finishes after the switch", async () => {
+    const leaving = Promise.withResolvers<void>();
+    mocks.leaveChat.mockReturnValue(leaving.promise);
+    await openRoom("r-alpha");
+    fireEvent.click(within(openMembers()).getByRole("button", { name: "Leave" }));
+
+    await switchToBravo();
+    await act(async () => leaving.resolve());
+
+    expect(roomNames()).toEqual(["Bravo", "Charlie"]);
+    expect(address()).toBe("/en/chat?room=r-bravo");
+    expectBravoPanel(openMembers());
+  });
 
   it("applies a member change to the open room's panel", async () => {
     mocks.removeMember.mockResolvedValue({ success: true });
@@ -1056,6 +1105,7 @@ describe("ChatLayout member panel", () => {
           currentUserId={me.id}
           onBack={vi.fn()}
           onLastMessageUpdate={vi.fn()}
+          onLeft={vi.fn()}
           subscribeToEvents={(next) => {
             listener = next;
             return vi.fn();
