@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import type { ActiveCell } from "./grid-navigation";
+import { createListeners } from "./listeners";
 
 export interface ActiveCellStore {
   get: () => ActiveCell;
@@ -20,13 +21,9 @@ function keyOf({ rowKey, targetId }: ActiveCell): string {
 
 export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
   let active = initial;
-  const listeners = new Map<string, Set<() => void>>();
+  const { subscribe, tell } = createListeners();
   const moveListeners = new Set<() => void>();
   const open = new Map<string, { cell: ActiveCell; text: string | null }>();
-
-  function tell(key: string) {
-    listeners.get(key)?.forEach((listener) => listener());
-  }
 
   return {
     get: () => active,
@@ -40,15 +37,7 @@ export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
       tell(next);
       moveListeners.forEach((listener) => listener());
     },
-    subscribe: (cell, listener) => {
-      const key = keyOf(cell);
-      const others = listeners.get(key) ?? new Set();
-      listeners.set(key, others.add(listener));
-      return () => {
-        others.delete(listener);
-        if (others.size === 0 && listeners.get(key) === others) listeners.delete(key);
-      };
-    },
+    subscribe: (cell, listener) => subscribe(keyOf(cell), listener),
     subscribeMoves: (listener) => {
       moveListeners.add(listener);
       return () => moveListeners.delete(listener);

@@ -1,5 +1,6 @@
 import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/lib/stats/categories";
 import type { InputKind } from "@/lib/stats/definition";
+import { createListeners } from "./listeners";
 import type { StatsStore } from "./stats-store";
 import {
   type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type StatValues,
@@ -34,7 +35,7 @@ const CATEGORIES = Object.keys(STAT_CATEGORIES) as StatCategoryKey[];
 
 export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
   const held = new Map<StatCategoryKey, Entering>();
-  const listeners = new Map<StatCategoryKey, Set<() => void>>();
+  const { subscribe, tell } = createListeners();
   let mayEnter: ReadonlySet<string> = new Set();
 
   const get = (category: StatCategoryKey) => held.get(category) ?? NOTHING_ENTERED;
@@ -42,7 +43,7 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
   function put(category: StatCategoryKey, entering: Entering) {
     if (entering === get(category)) return;
     held.set(category, entering);
-    listeners.get(category)?.forEach((listener) => listener());
+    tell(category);
   }
 
   function serverRow(category: StatCategoryKey, userId: string): StatValues | null {
@@ -118,11 +119,7 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
 
   return {
     get,
-    subscribe(category, listener) {
-      const others = listeners.get(category) ?? new Set();
-      listeners.set(category, others.add(listener));
-      return () => others.delete(listener);
-    },
+    subscribe,
     problems: (category, userId) =>
       problemsIn(category, userId, get(category).unsaved[userId] ?? {}),
     shown,

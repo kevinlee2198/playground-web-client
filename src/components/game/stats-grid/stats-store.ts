@@ -5,6 +5,7 @@ import type {
   StatsRows,
 } from "@/lib/stats/categories";
 import { isUserStatsRow } from "@/lib/types/stats/base";
+import { createListeners } from "./listeners";
 
 export interface RowView<K extends StatCategoryKey> {
   server: StatsRows<K>[number] | null;
@@ -29,20 +30,7 @@ function rowKey(category: StatCategoryKey, userId: string): string {
 
 export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore {
   const views: { [K in StatCategoryKey]?: RowViews<K> } = {};
-  const listeners = new Map<string, Set<() => void>>();
-
-  function subscribe(key: string, listener: () => void) {
-    const others = listeners.get(key) ?? new Set();
-    listeners.set(key, others.add(listener));
-    return () => {
-      others.delete(listener);
-      if (others.size === 0 && listeners.get(key) === others) listeners.delete(key);
-    };
-  }
-
-  function notify(key: string) {
-    for (const listener of listeners.get(key) ?? []) listener();
-  }
+  const { subscribe, tell } = createListeners();
 
   function viewsOf<K extends StatCategoryKey>(category: K): RowViews<K> | undefined {
     return views[category];
@@ -64,8 +52,8 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
 
     const userIds = new Set([...(held?.keys() ?? []), ...next.keys()]);
     const changed = [...userIds].filter((userId) => held?.get(userId) !== next.get(userId));
-    for (const userId of changed) notify(rowKey(category, userId));
-    if (!held || changed.length > 0) notify(category);
+    for (const userId of changed) tell(rowKey(category, userId));
+    if (!held || changed.length > 0) tell(category);
   }
 
   function isReadFailed(category: StatCategoryKey) {
