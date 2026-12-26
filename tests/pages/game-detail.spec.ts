@@ -1297,6 +1297,23 @@ test("authenticated: a typed number replaces the old one, and a failed save keep
   await expect(teamA).toHaveValue("51");
 });
 
+test("authenticated: a clicked number is replaced by what is typed", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  await page.goto("/en/game/game-1");
+  const editButton = page.getByRole("button", { name: "Edit Score" });
+  await waitUntilLive(editButton);
+  await editButton.click();
+
+  const teamB = page.getByRole("spinbutton", { name: "Team B" });
+  await teamB.click();
+  await page.keyboard.type("51");
+
+  await expect(teamB).toHaveValue("51");
+});
+
 test.describe("ending a game", () => {
   async function confirmEnd(page: Page) {
     const endButton = page.getByRole("button", { name: "End Game" });
