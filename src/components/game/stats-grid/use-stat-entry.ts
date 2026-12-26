@@ -7,21 +7,23 @@ import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
 import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { type Entering, type Entries, NOTHING_ENTERED, onlyOf } from "./entering";
+  type CellProblem,
+  type CellState,
+  cellState,
+  type Entering,
+  type Entries,
+  NOTHING_ENTERED,
+  onlyOf,
+} from "./entering";
 import { canEditRow } from "./rows";
 import { saveStats } from "./save-stats";
 import { createStatEntry, type SaveAnswer, type StatEntry } from "./stat-entry";
 import type { StatsStore } from "./stats-store";
+import { useDerivedFrom, useStatsStore } from "./use-stats-store";
 
 const ANSWER_LIMIT_MS = 40_000;
 
@@ -128,7 +130,59 @@ export function useRowEntering(category: StatCategoryKey, userId: string): Enter
     (listener: () => void) => statEntry.subscribe(category, listener),
     [statEntry, category],
   );
-  const read = () => JSON.stringify(enteringOf(statEntry.get(category), userId));
-  const entering = useSyncExternalStore(subscribe, read, read);
-  return useMemo(() => JSON.parse(entering) as Entering, [entering]);
+  return useDerivedFrom(subscribe, () => enteringOf(statEntry.get(category), userId));
+}
+
+export interface GridEntering {
+  state: CellState;
+  canRetry: boolean;
+  problems: { userId: string; field: string; problem: CellProblem }[];
+}
+
+function gridEnteringOf(
+  statEntry: StatEntry,
+  category: StatCategoryKey,
+  players: readonly UserRef[],
+): GridEntering {
+  const entering = statEntry.get(category);
+  const { unsaved, request } = entering;
+  const cells = players.flatMap(({ id: userId }) => {
+    const problems = statEntry.problems(category, userId);
+    const requested = request?.entries[userId] ?? {};
+    return Object.keys({ ...requested, ...unsaved[userId] }).map((field) => ({
+      userId,
+      field,
+      problem: problems[field],
+      isRequested: field in requested,
+      state: cellState(entering, userId, field, problems[field]),
+    }));
+  });
+  const states = new Set(cells.map(({ state }) => state));
+  const isWaiting = request !== null && request.state !== "sending";
+  return {
+    state: (["notSaved", "saving"] as const).find((state) => states.has(state)) ?? "saved",
+    canRetry: isWaiting && cells.some(({ isRequested, problem }) => isRequested || !problem),
+    problems: cells.flatMap(({ userId, field, problem }) =>
+      problem ? [{ userId, field, problem }] : [],
+    ),
+  };
+}
+
+export function useGridEntering(
+  category: StatCategoryKey,
+  players: readonly UserRef[],
+): GridEntering {
+  const statEntry = useStatEntry();
+  const stats = useStatsStore();
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const stops = [
+        statEntry.subscribe(category, listener),
+        stats.subscribeCategory(category, listener),
+      ];
+      return () => stops.forEach((stop) => stop());
+    },
+    [statEntry, stats, category],
+  );
+  return useDerivedFrom(subscribe, () => gridEnteringOf(statEntry, category, players));
 }

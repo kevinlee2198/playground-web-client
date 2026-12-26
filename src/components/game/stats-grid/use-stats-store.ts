@@ -17,7 +17,7 @@ const StatsStoreContext = createContext<StatsStore | null>(null);
 
 export const StatsStoreProvider = StatsStoreContext.Provider;
 
-function useStatsStore(): StatsStore {
+export function useStatsStore(): StatsStore {
   const store = useContext(StatsStoreContext);
   if (!store) throw new Error("There is no StatsStoreProvider around this component");
   return store;
@@ -36,6 +36,15 @@ export function useStatsRow<K extends StatCategoryKey>(
   return useSyncExternalStore(subscribe, read, read);
 }
 
+export function useDerivedFrom<T>(
+  subscribe: (listener: () => void) => () => void,
+  derive: () => T,
+): T {
+  const read = () => JSON.stringify(derive());
+  const derived = useSyncExternalStore(subscribe, read, read);
+  return useMemo(() => JSON.parse(derived) as T, [derived]);
+}
+
 function useDerived<T>(
   categories: readonly StatCategoryKey[],
   derive: (store: StatsStore) => T,
@@ -48,9 +57,7 @@ function useDerived<T>(
     },
     [store, categories],
   );
-  const read = () => JSON.stringify(derive(store));
-  const derived = useSyncExternalStore(subscribe, read, read);
-  return useMemo(() => JSON.parse(derived) as T, [derived]);
+  return useDerivedFrom(subscribe, () => derive(store));
 }
 
 export function useFailedCategories(categories: readonly StatCategoryKey[]): StatCategoryKey[] {

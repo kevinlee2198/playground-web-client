@@ -37,7 +37,7 @@ export const LIMITS = {
   innings: { min: 0, max: 999 },
 } as const;
 
-type NumberKind = keyof typeof LIMITS;
+export type NumberKind = keyof typeof LIMITS;
 
 const OUTS = 3;
 

@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -33,6 +34,7 @@ import {
 } from "./grid-navigation";
 import { GridTooltip, useGridTooltip } from "./grid-tooltip";
 import { canEditRow, isOwnRow, type StatsViewer } from "./rows";
+import { StatsEntryBar } from "./stats-entry-bar";
 import { StatsGridHeader } from "./stats-grid-header";
 import { StatsGridRow } from "./stats-grid-row";
 import { useBestStats, useCategoryRowIds } from "./use-stats-store";
@@ -119,6 +121,7 @@ function GridTable<K extends StatCategoryKey>({
   const table = useRef<HTMLTableElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);
   const tooltip = useGridTooltip();
+  const problemId = useId();
 
   const layout = useMemo(() => gridLayout(definition), [definition]);
   const columns = useMemo(
@@ -181,6 +184,11 @@ function GridTable<K extends StatCategoryKey>({
     if (!cell) return;
     (cell.querySelector("button") ?? cell).focus({ preventScroll: true });
     cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function focusActiveCell() {
+    const position = positionOf(matrix, activeCell.get());
+    if (position) focusCell(position);
   }
 
   function sortBy(columnId: string) {
@@ -272,12 +280,23 @@ function GridTable<K extends StatCategoryKey>({
                 best={best[player.id] ?? ""}
                 activeCell={activeCell}
                 tooltip={tooltip}
+                problemId={problemId}
               />
             ))}
           </tbody>
         </table>
       </div>
       <GridTooltip handle={tooltip} />
+      {STAT_ENTRY_ENABLED && players.some(({ id }) => canEditRow(viewer, id)) ? (
+        <StatsEntryBar
+          category={category}
+          players={players}
+          targets={targets}
+          activeCell={activeCell}
+          focusActiveCell={focusActiveCell}
+          problemId={problemId}
+        />
+      ) : null}
     </>
   );
 }

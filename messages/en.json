@@ -347,7 +347,19 @@
     "grid": {
       "sortBy": "Sort by {stat}",
       "cell": "{player}, {stat}, {value}",
+      "cellState": "{cell}, {state}",
       "noValue": "no value",
+      "state": {
+        "saved": "Saved",
+        "notSaved": "Not saved"
+      },
+      "problem": "{player}, {stat}: {problem}",
+      "problems": {
+        "number": "Enter a number from {min, number} to {max, number}.",
+        "innings": "Write outs as .1 or .2.",
+        "notMore": "{stats} can't be more than {limit}.",
+        "atMostOne": "Only one of {stats} can be marked."
+      },
       "empty": {
         "noAccounts": "Stats can be kept only for players with an account. Guests need an account first."
       }

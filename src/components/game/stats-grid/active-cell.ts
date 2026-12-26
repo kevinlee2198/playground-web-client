@@ -6,6 +6,7 @@ export interface ActiveCellStore {
   set: (cell: ActiveCell) => void;
   isActive: (cell: ActiveCell) => boolean;
   subscribe: (cell: ActiveCell, listener: () => void) => () => void;
+  subscribeMoves: (listener: () => void) => () => void;
 }
 
 function keyOf({ rowKey, targetId }: ActiveCell): string {
@@ -14,7 +15,8 @@ function keyOf({ rowKey, targetId }: ActiveCell): string {
 
 export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
   let active = initial;
-  const listeners = new Map<string, () => void>();
+  const listeners = new Map<string, Set<() => void>>();
+  const moveListeners = new Set<() => void>();
 
   return {
     get: () => active,
@@ -24,17 +26,27 @@ export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
       const next = keyOf(cell);
       if (previous === next) return;
       active = cell;
-      listeners.get(previous)?.();
-      listeners.get(next)?.();
+      for (const key of [previous, next]) listeners.get(key)?.forEach((listener) => listener());
+      moveListeners.forEach((listener) => listener());
     },
     subscribe: (cell, listener) => {
       const key = keyOf(cell);
-      listeners.set(key, listener);
+      const others = listeners.get(key) ?? new Set();
+      listeners.set(key, others.add(listener));
       return () => {
-        if (listeners.get(key) === listener) listeners.delete(key);
+        others.delete(listener);
+        if (others.size === 0 && listeners.get(key) === others) listeners.delete(key);
       };
     },
+    subscribeMoves: (listener) => {
+      moveListeners.add(listener);
+      return () => moveListeners.delete(listener);
+    },
   };
+}
+
+export function useActiveCell({ subscribeMoves, get }: ActiveCellStore): ActiveCell {
+  return useSyncExternalStore(subscribeMoves, get, get);
 }
 
 export function useTabIndex(store: ActiveCellStore, rowKey: string, targetId: string): 0 | -1 {

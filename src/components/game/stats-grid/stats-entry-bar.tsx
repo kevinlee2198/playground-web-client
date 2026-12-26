@@ -1,0 +1,98 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { TypographyMuted } from "@/components/ui/typography";
+import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { UserRef } from "@/lib/types/game";
+import { useFormatter, useTranslations } from "next-intl";
+import { useState } from "react";
+import { type ActiveCellStore, useActiveCell } from "./active-cell";
+import { type CellProblem, LIMITS, type NumberKind } from "./entering";
+import { STATE_TEXT } from "./grid-layout";
+import type { NamedTarget } from "./stats-grid-row";
+import { useGridEntering, useStatEntry } from "./use-stat-entry";
+
+interface StatsEntryBarProps {
+  category: StatCategoryKey;
+  players: readonly UserRef[];
+  targets: readonly Pick<NamedTarget<never>, "id" | "name" | "input">[];
+  activeCell: ActiveCellStore;
+  focusActiveCell: () => void;
+  problemId: string;
+}
+
+export function StatsEntryBar({
+  category,
+  players,
+  targets,
+  activeCell,
+  focusActiveCell,
+  problemId,
+}: StatsEntryBarProps) {
+  const t = useTranslations();
+  const format = useFormatter();
+  const { goOn } = useStatEntry();
+  const { state, canRetry, problems } = useGridEntering(category, players);
+  const { rowKey, targetId } = useActiveCell(activeCell);
+  const [hasEntered, setHasEntered] = useState(false);
+  if (!hasEntered && state !== "saved") setHasEntered(true);
+
+  const shown =
+    problems.find(({ userId, field }) => userId === rowKey && field === targetId) ?? problems[0];
+
+  const targetOf = (field: string) => targets.find(({ id }) => id === field)!;
+  const namesOf = (fields: readonly string[]) =>
+    format.list(fields.map((field) => targetOf(field).name));
+
+  function problemText(field: string, problem: CellProblem): string {
+    if (problem === "innings") return t("stats.grid.problems.innings");
+    if (problem === "range") {
+      return t("stats.grid.problems.number", LIMITS[targetOf(field).input as NumberKind]);
+    }
+    return problem.kind === "notMore"
+      ? t("stats.grid.problems.notMore", {
+          stats: namesOf(problem.parts),
+          limit: targetOf(problem.limit).name,
+        })
+      : t("stats.grid.problems.atMostOne", { stats: namesOf(problem.flags) });
+  }
+
+  function retry() {
+    goOn(category);
+    focusActiveCell();
+  }
+
+  return (
+    <div className="touch-manipulation space-y-1 border-t px-4 py-2">
+      <div className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
+        {state === "saving" ? <TypographyMuted>{t(STATE_TEXT.saving)}</TypographyMuted> : null}
+        <div role="status" className={shown ? "sr-only" : undefined}>
+          {hasEntered && state !== "saving" ? (
+            <TypographyMuted className={state === "notSaved" ? "text-destructive" : undefined}>
+              {t(STATE_TEXT[state])}
+            </TypographyMuted>
+          ) : null}
+        </div>
+        {canRetry ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto pointer-coarse:h-11"
+            onClick={retry}
+          >
+            {t("common.actions.retry")}
+          </Button>
+        ) : null}
+      </div>
+      {shown ? (
+        <TypographyMuted id={problemId} className="wrap-anywhere text-destructive">
+          {t("stats.grid.problem", {
+            player: players.find(({ id }) => id === shown.userId)!.displayName,
+            stat: targetOf(shown.field).name,
+            problem: problemText(shown.field, shown.problem),
+          })}
+        </TypographyMuted>
+      ) : null}
+    </div>
+  );
+}

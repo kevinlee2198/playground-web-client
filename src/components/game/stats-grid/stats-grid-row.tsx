@@ -1,13 +1,26 @@
 "use client";
 
-import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
+import {
+  STAT_CATEGORIES,
+  type StatCategoryKey,
+  type StatsFragment,
+} from "@/lib/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import { useFormatter, useTranslations } from "next-intl";
 import { memo } from "react";
 import type { ActiveCellStore } from "./active-cell";
-import { type GridTarget, isEditableTarget, targetText } from "./grid-layout";
+import { cellState } from "./entering";
+import {
+  enteredRow,
+  type GridTarget,
+  isEditableTarget,
+  showsSlash,
+  STATE_TEXT,
+  targetText,
+} from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
 import { StatsGridCell, StatsGridPlayerCell } from "./stats-grid-cell";
+import { useRowEntering, useStatEntry } from "./use-stat-entry";
 import { useStatsRow } from "./use-stats-store";
 
 export type NamedTarget<T> = GridTarget<T> & { name: string };
@@ -21,6 +34,7 @@ interface StatsGridRowProps<K extends StatCategoryKey> {
   best: string;
   activeCell: ActiveCellStore;
   tooltip: GridTooltipHandle;
+  problemId: string;
 }
 
 function Row<K extends StatCategoryKey>({
@@ -32,8 +46,12 @@ function Row<K extends StatCategoryKey>({
   best,
   activeCell,
   tooltip,
+  problemId,
 }: StatsGridRowProps<K>) {
-  const stats: StatsFragment<K> | null = useStatsRow(category, player.id)?.server ?? null;
+  const server: StatsFragment<K> | null = useStatsRow(category, player.id)?.server ?? null;
+  const entering = useRowEntering(category, player.id);
+  const problems = useStatEntry().problems(category, player.id);
+  const entered = enteredRow(STAT_CATEGORIES[category].definition, server, entering);
   const bestTargets = best.split(" ");
   const t = useTranslations();
   const format = useFormatter();
@@ -52,7 +70,16 @@ function Row<K extends StatCategoryKey>({
         isYou={isYou}
       />
       {targets.map((target) => {
-        const text = targetText(target, stats, format);
+        const stats = target.input === null ? server : entered;
+        const writable = isEditableTarget({ canEdit }, target);
+        const text = targetText(target, stats, format, writable);
+        const problem = problems[target.id];
+        const state = cellState(entering, player.id, target.id, problem);
+        const label = t("stats.grid.cell", {
+          player: player.displayName,
+          stat: target.name,
+          value: spoken(target, text),
+        });
         return (
           <StatsGridCell
             key={target.id}
@@ -61,13 +88,16 @@ function Row<K extends StatCategoryKey>({
             targetId={target.id}
             kind={target.kind}
             text={text}
-            label={t("stats.grid.cell", {
-              player: player.displayName,
-              stat: target.name,
-              value: spoken(target, text),
-            })}
+            slash={showsSlash(target, stats)}
+            label={
+              state === "saved"
+                ? label
+                : t("stats.grid.cellState", { cell: label, state: t(STATE_TEXT[state]) })
+            }
             best={bestTargets.includes(target.id)}
-            writable={isEditableTarget({ canEdit }, target)}
+            writable={writable}
+            state={state}
+            problemId={problem ? problemId : null}
           />
         );
       })}

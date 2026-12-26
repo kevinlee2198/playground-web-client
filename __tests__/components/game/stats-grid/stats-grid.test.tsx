@@ -1,6 +1,6 @@
 import type { StatsViewer } from "@/components/game/stats-grid/rows";
 import { StatsGridRow } from "@/components/game/stats-grid/stats-grid-row";
-import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
+import type { SendStats } from "@/components/game/stats-grid/stat-entry";
 import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
 import { gridLayout } from "@/components/game/stats-grid/grid-layout";
 import { baseballPitchingStatsDefinition } from "@/lib/stats/baseball";
@@ -9,7 +9,7 @@ import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generate
 import type { UserRef } from "@/lib/types/game";
 import type { UserStatsRow } from "@/lib/types/stats/base";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mockBaseballPitchingStatsRow,
@@ -19,6 +19,8 @@ import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
   SortableStatsGrid,
   type SortableStatsGridProps,
+  statEntryOf,
+  StatsProviders,
   storeOf,
 } from "../../../helpers/sortable-stats-grid";
 
@@ -66,6 +68,40 @@ function gridElement(props: Partial<GridProps> = {}) {
 function renderGrid(props: Partial<GridProps> = {}) {
   const { rerender } = renderWithMessages(gridElement(props));
   return { update: (next: Partial<GridProps>) => rerender(gridElement(next)) };
+}
+
+function renderEditableRow(row?: BasketballRow, send?: SendStats) {
+  const store = storeOf({ BASKETBALL: row ? [row] : [] });
+  const statEntry = statEntryOf(store, [maya], send);
+  const activeCell = createActiveCellStore({ rowKey: "1", targetId: "player" });
+  const targets = gridLayout(basketballStatsDefinition).targets.map((target) => ({
+    ...target,
+    name: target.id,
+  }));
+  renderWithMessages(
+    <StatsProviders store={store} statEntry={statEntry}>
+      <table role="grid">
+        <tbody>
+          <StatsGridRow
+            category="BASKETBALL"
+            player={maya}
+            isYou={false}
+            canEdit
+            targets={targets}
+            best=""
+            activeCell={activeCell}
+            tooltip={Tooltip.createHandle()}
+            problemId="sentence"
+          />
+        </tbody>
+      </table>
+    </StatsProviders>,
+  );
+  return {
+    enter: (field: string, value: number | null) =>
+      act(() => statEntry.enter("BASKETBALL", maya.id, field, value)),
+    activate: (targetId: string) => act(() => activeCell.set({ rowKey: maya.id, targetId })),
+  };
 }
 
 function grid() {
@@ -457,33 +493,70 @@ describe("how cells look", () => {
     }
   });
 
+  it("has no bar for entering", () => {
+    renderGrid({ viewer: STAFF });
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("looks writable in a row that can be edited, except in worked-out stats", () => {
-    const targets = gridLayout(basketballStatsDefinition).targets.map((target) => ({
-      ...target,
-      name: target.id,
-    }));
-    renderWithMessages(
-      <StatsStoreProvider value={storeOf({ BASKETBALL: [STATS[0]] })}>
-        <table role="grid">
-          <tbody>
-            <StatsGridRow
-              category="BASKETBALL"
-              player={maya}
-              isYou={false}
-              canEdit
-              targets={targets}
-              best=""
-              activeCell={createActiveCellStore({ rowKey: "1", targetId: "player" })}
-              tooltip={Tooltip.createHandle()}
-            />
-          </tbody>
-        </table>
-      </StatsStoreProvider>,
-    );
+    renderEditableRow(statsOf(maya, { points: 10 }));
 
     expect(cell("Maya Lee, assists, no value")).toHaveClass("cursor-cell", "font-medium");
     expect(cell("Maya Lee, assists, no value")).toHaveAttribute("aria-readonly", "false");
     expect(cell("Maya Lee, points, 10")).toHaveClass("cursor-default");
     expect(cell("Maya Lee, points, 10")).toHaveAttribute("aria-readonly", "true");
+  });
+});
+
+describe("a row that is entered in", () => {
+  it("shows an entered number over the server's, and worked-out stats from the server only", () => {
+    const { enter } = renderEditableRow(
+      statsOf(maya, { points: 10, freeThrowsMade: 3, freeThrowsAttempted: 6, freeThrowPercentage: 0.5 }),
+    );
+
+    enter("freeThrowsMade", 6);
+
+    expect(cell("Maya Lee, freeThrowsMade, 6, Saving…")).toHaveTextContent(/^6\/$/);
+    expect(cell("Maya Lee, freeThrowPercentage, 50%")).toBeInTheDocument();
+    expect(cell("Maya Lee, points, 10")).toBeInTheDocument();
+  });
+
+  it("shows an empty half of a pair as empty, with its slash", () => {
+    const { enter } = renderEditableRow();
+
+    enter("freeThrowsAttempted", 5);
+
+    const made = cell("Maya Lee, freeThrowsMade, no value");
+    expect(made).toHaveTextContent(/^\/$/);
+    expect(made.nextElementSibling).toHaveTextContent(/^5$/);
+  });
+
+  it.each<[string, SendStats | undefined, number, string, string]>([
+    ["saving", undefined, 7, "Saving…", "saving"],
+    ["not saved", async () => ({ kind: "noAnswer" }), 7, "Not saved", "notSaved"],
+    ["breaking a rule", undefined, 1000, "Not saved", "notSaved"],
+  ])("says and marks the state of a cell: %s", async (_state, send, value, spoken, mark) => {
+    const { enter } = renderEditableRow(statsOf(maya), send);
+
+    await act(async () => enter("assists", value));
+
+    const entered = cell(`Maya Lee, assists, ${value}, ${spoken}`);
+    expect(entered.querySelector("[data-state]")).toHaveAttribute("data-state", mark);
+    expect(entered.hasAttribute("aria-invalid")).toBe(value === 1000);
+    expect(cell("Maya Lee, steals, no value").querySelector("[data-state]")).toBeNull();
+  });
+
+  it("ties the active cell to the sentence of the rule it breaks", () => {
+    const { enter, activate } = renderEditableRow();
+    enter("assists", 1000);
+    const entered = cell("Maya Lee, assists, 1000, Not saved");
+    expect(entered).not.toHaveAttribute("aria-describedby");
+
+    activate("assists");
+    expect(entered).toHaveAttribute("aria-describedby", "sentence");
+
+    enter("assists", 9);
+    expect(entered).not.toHaveAttribute("aria-describedby");
   });
 });

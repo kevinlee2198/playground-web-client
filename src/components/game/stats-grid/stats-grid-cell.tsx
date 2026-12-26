@@ -7,6 +7,7 @@ import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { type ActiveCellStore, useTabIndex } from "./active-cell";
+import type { CellState } from "./entering";
 import { type GridTarget, PLAYER_COLUMN } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
 
@@ -18,8 +19,13 @@ export const PINNED_CELL =
 const PINNED_CONTENT = "w-[calc(var(--grid-player-width)-1rem)]";
 
 const PRINTED = "cursor-default font-normal text-muted-foreground";
-const WRITABLE = "cursor-cell font-medium text-foreground transition-none hover:bg-muted";
+const WRITABLE = "relative cursor-cell font-medium text-foreground transition-none hover:bg-muted";
 const BEST = "font-semibold text-primary";
+
+const MARK = {
+  saving: "border-muted-foreground",
+  notSaved: "border-destructive bg-destructive",
+} as const satisfies Record<Exclude<CellState, "saved">, string>;
 
 const PAIR_CELL = {
   made: "pr-0",
@@ -34,9 +40,12 @@ interface StatsGridCellProps {
   targetId: string;
   kind: GridTarget<never>["kind"];
   text: string;
+  slash: boolean;
   label: string;
   best: boolean;
   writable: boolean;
+  state: CellState;
+  problemId: string | null;
 }
 
 export function StatsGridCell({
@@ -45,16 +54,22 @@ export function StatsGridCell({
   targetId,
   kind,
   text,
+  slash,
   label,
   best,
   writable,
+  state,
+  problemId,
 }: StatsGridCellProps) {
+  const tabIndex = useTabIndex(activeCell, rowKey, targetId);
   return (
     <td
       role="gridcell"
-      tabIndex={useTabIndex(activeCell, rowKey, targetId)}
+      tabIndex={tabIndex}
       aria-label={label}
       aria-readonly={!writable}
+      aria-invalid={problemId !== null || undefined}
+      aria-describedby={problemId !== null && tabIndex === 0 ? problemId : undefined}
       className={cn(
         CELL,
         NUMBER_CELL,
@@ -64,7 +79,14 @@ export function StatsGridCell({
       )}
     >
       {text}
-      {kind === "made" && text !== "" ? <span aria-hidden="true">/</span> : null}
+      {slash ? <span aria-hidden="true">/</span> : null}
+      {state === "saved" ? null : (
+        <span
+          aria-hidden="true"
+          data-state={state}
+          className={cn("absolute top-1 right-1 size-1.5 rounded-full border", MARK[state])}
+        />
+      )}
     </td>
   );
 }
