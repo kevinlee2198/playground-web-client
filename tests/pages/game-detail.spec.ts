@@ -1142,6 +1142,23 @@ test("authenticated: adding the score of a complete game shows it, with the focu
   await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeFocused();
 });
 
+test("authenticated: a click at the edge of a score does not change it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  await page.goto("/en/game/game-1");
+  const editButton = page.getByRole("button", { name: "Edit Score" });
+  await waitUntilLive(editButton);
+  await editButton.click();
+
+  const teamB = page.getByRole("spinbutton", { name: "Team B" });
+  await teamB.click({ position: { x: 62, y: 14 } });
+
+  await expect(teamB).toBeFocused();
+  await expect(teamB).toHaveValue("38");
+});
+
 test.describe("a long tennis score on a 320px-wide phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 

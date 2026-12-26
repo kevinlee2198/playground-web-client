@@ -55,7 +55,7 @@ export function ScoreRows<Entry extends string>({
                 onEnter(entry, target.value === "" ? null : Number(target.value))
               }
               disabled={isSaving}
-              className="h-11 w-20 shrink-0 text-center tabular-nums"
+              className="h-11 w-20 shrink-0 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
             />
           </Field>
         );
