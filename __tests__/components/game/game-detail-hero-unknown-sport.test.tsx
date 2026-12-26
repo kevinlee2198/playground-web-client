@@ -32,8 +32,8 @@ describe("GameDetailHero with a sport it does not know", () => {
     [GameStatus.SCHEDULED, "Upcoming"],
     [GameStatus.IN_PROGRESS, "Live"],
     [GameStatus.COMPLETE, "Final"],
-  ])("shows a %s game's matchup and status on the neutral surface", async (gameStatus, status) => {
-    const { container } = await renderHero({ gameStatus });
+  ])("shows a %s game's matchup and status on the neutral surface", (gameStatus, status) => {
+    const { container } = renderHero({ gameStatus });
 
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.getByText(status)).toBeInTheDocument();

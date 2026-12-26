@@ -93,16 +93,16 @@ describe("GameDetailHero on a recorded game", () => {
     zone.current = "UTC";
   });
 
-  it("shows Played with the calendar day in UTC−11 and UTC+14", async () => {
+  it("shows Played with the calendar day in UTC−11 and UTC+14", () => {
     zone.current = "Pacific/Pago_Pago";
-    const { container, unmount } = await renderHero(loggedDateOnly);
+    const { container, unmount } = renderHero(loggedDateOnly);
 
     expect(dateRow(container)).toHaveTextContent("Played Sunday, Nov 22, 2026");
     expect(dateRow(container).textContent).not.toMatch(/\d:\d\d/);
     unmount();
 
     zone.current = "Pacific/Kiritimati";
-    const rerendered = await renderHero(loggedDateOnly);
+    const rerendered = renderHero(loggedDateOnly);
 
     expect(dateRow(rerendered.container)).toHaveTextContent(
       "Played Sunday, Nov 22, 2026",
@@ -110,15 +110,15 @@ describe("GameDetailHero on a recorded game", () => {
     expect(dateRow(rerendered.container).textContent).not.toMatch(/\d:\d\d/);
   });
 
-  it("wraps only the date in a time element", async () => {
-    const { container } = await renderHero(loggedDateOnly);
+  it("wraps only the date in a time element", () => {
+    const { container } = renderHero(loggedDateOnly);
 
     const time = container.querySelector('time[datetime="2026-11-22"]');
     expect(normalized(time?.textContent)).toBe("Sunday, Nov 22, 2026");
   });
 
-  it("links Recorded by to the recorder's profile, underlined, with a hidden separator", async () => {
-    const { container } = await renderHero(loggedDateOnly);
+  it("links Recorded by to the recorder's profile, underlined, with a hidden separator", () => {
+    const { container } = renderHero(loggedDateOnly);
 
     const link = screen.getByRole("link", { name: "@dev" });
     expect(link).toHaveAttribute("href", "/user/dev");
@@ -130,8 +130,8 @@ describe("GameDetailHero on a recorded game", () => {
     expect(separator?.nextSibling).toContainElement(link);
   });
 
-  it("keeps the calendar icon, Played and its date in one phrase, stacked over Recorded by on phones", async () => {
-    const { container } = await renderHero(loggedDateOnly);
+  it("keeps the calendar icon, Played and its date in one phrase, stacked over Recorded by on phones", () => {
+    const { container } = renderHero(loggedDateOnly);
 
     const row = dateRow(container);
     const phrase = container.querySelector('time[datetime="2026-11-22"]')?.parentElement;
@@ -142,15 +142,15 @@ describe("GameDetailHero on a recorded game", () => {
     expect(row.querySelector('span[aria-hidden="true"]')).toHaveClass("hidden", "sm:inline");
   });
 
-  it("lets Recorded by wrap anywhere, so a long username stays inside the hero", async () => {
-    const { container } = await renderHero(loggedDateOnly);
+  it("lets Recorded by wrap anywhere, so a long username stays inside the hero", () => {
+    const { container } = renderHero(loggedDateOnly);
 
     const separator = dateRow(container).querySelector('span[aria-hidden="true"]');
     expect(separator?.nextSibling).toHaveClass("max-w-full", "wrap-anywhere");
   });
 
-  it("shows Played without Recorded by when the recorder is gone", async () => {
-    const { container } = await renderHero({
+  it("shows Played without Recorded by when the recorder is gone", () => {
+    const { container } = renderHero({
       ...loggedDateOnly,
       recording: { ...recording, recordedBy: null },
     });
@@ -163,9 +163,9 @@ describe("GameDetailHero on a recorded game", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("shows a timed recorded game's time and zone", async () => {
+  it("shows a timed recorded game's time and zone", () => {
     zone.current = "America/Chicago";
-    const { container } = await renderHero({
+    const { container } = renderHero({
       ...loggedDateOnly,
       startDay: null,
       startDate: "2026-11-23T00:30:00Z",
@@ -176,8 +176,8 @@ describe("GameDetailHero on a recorded game", () => {
     );
   });
 
-  it("shows a planned game's date without Played, in the hero style", async () => {
-    const { container } = await renderHero({
+  it("shows a planned game's date without Played, in the hero style", () => {
+    const { container } = renderHero({
       recording: null,
       startDate: "2026-03-10T19:00:00Z",
     });
