@@ -17,8 +17,8 @@ function textMessage(id: string, content: string): UserChatMessage {
     deletedDate: null,
     replyTo: null,
     content,
-    user: { id: "2", displayName: "Other Person" },
-  } as unknown as UserChatMessage;
+    user: { id: "2", firstName: null, lastName: null, displayName: "Other Person" },
+  };
 }
 
 function sendText(text: string) {

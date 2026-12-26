@@ -173,11 +173,15 @@ vi.mock("@/components/chat/message-list", () => ({
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { ConversationView } from "@/components/chat/conversation-view";
 
-const me: ChatUser = { id: "1", displayName: "Me" } as ChatUser;
-const other: ChatUser = { id: "2", displayName: "Other" } as ChatUser;
-const bob = { id: "4", displayName: "Bob" } as ChatUser;
+const me: ChatUser = { id: "1", displayName: "Me" };
+const other: ChatUser = { id: "2", displayName: "Other" };
+const bob: ChatUser = { id: "4", displayName: "Bob" };
 
-function text(id: string, content: string, minutesAgo = 5): ChatMessageFragment {
+function text(
+  id: string,
+  content: string,
+  minutesAgo = 5,
+): ChatMessage_TextChatMessage_Fragment {
   return {
     __typename: "TextChatMessage",
     id,
@@ -186,8 +190,8 @@ function text(id: string, content: string, minutesAgo = 5): ChatMessageFragment 
     deletedDate: null,
     replyTo: null,
     content,
-    user: other,
-  } as unknown as ChatMessageFragment;
+    user: { ...other, firstName: null, lastName: null },
+  };
 }
 
 function listRoom(id: string, name: string, last?: ChatMessageFragment): ChatRoomListNode {
@@ -198,7 +202,7 @@ function listRoom(id: string, name: string, last?: ChatMessageFragment): ChatRoo
     lastModifiedDate: last?.createdDate ?? "2026-01-01T00:00:00Z",
     members: { edges: [{ node: { user: me } }, { node: { user: other } }] },
     chatMessages: { edges: last ? [{ node: last }] : [] },
-  } as ChatRoomListNode;
+  };
 }
 
 function detailRoom(id: string, name: string): ChatRoomDetailNode {
@@ -214,10 +218,10 @@ function detailRoom(id: string, name: string): ChatRoomDetailNode {
       updateMemberRole: false,
     },
     members: {
-      edges: [{ node: { id: "m1", user: me, role: "MEMBER", joinedDate: "" } }],
+      edges: [{ node: { id: "m1", user: me, role: ChatRoomRole.MEMBER, joinedDate: "" } }],
       pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
     },
-  } as ChatRoomDetailNode;
+  };
 }
 
 function withGuest(room: ChatRoomDetailNode, guest: ChatUser): ChatRoomDetailNode {
@@ -227,10 +231,10 @@ function withGuest(room: ChatRoomDetailNode, guest: ChatUser): ChatRoomDetailNod
       ...room.members,
       edges: [
         ...room.members.edges,
-        { cursor: `${room.id}-guest`, node: { id: `${room.id}-guest`, user: guest, role: "MEMBER", joinedDate: "" } },
+        { node: { id: `${room.id}-guest`, user: guest, role: ChatRoomRole.MEMBER, joinedDate: "" } },
       ],
     },
-  } as ChatRoomDetailNode;
+  };
 }
 
 function page<T>(nodes: T[], hasMore = false) {
@@ -281,7 +285,7 @@ function memberAdded(room: ChatRoomListNode, user: ChatUser): ChatEvent {
     createdDate: "2026-01-01T00:00:00Z",
     chatRoomId: room.id,
     chatRoom: room,
-    member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberFragment,
+    member: { id: `m-${user.id}`, user, role: ChatRoomRole.MEMBER, joinedDate: "" },
   };
 }
 
@@ -416,7 +420,7 @@ describe("ChatLayout room list", () => {
       createdDate: "2026-01-02T00:00:00Z",
       chatRoomId: bravo.id,
       chatRoom: null,
-      chatMessage: message as ChatMessageFragment,
+      chatMessage: message,
     });
 
     expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
@@ -497,7 +501,7 @@ describe("ChatLayout conversation", () => {
       createdDate: new Date().toISOString(),
       chatRoomId: bravo.id,
       chatRoom: bravo,
-      chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() } as ChatMessageFragment,
+      chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() },
     });
 
     expect(within(thread).getByText("bravo edited")).toBeInTheDocument();
@@ -577,7 +581,7 @@ describe("ChatLayout conversation", () => {
       createdDate: new Date().toISOString(),
       chatRoomId: bravo.id,
       chatRoom: bravo,
-      chatMessage: { ...text("b1", "bravo hello"), content: null, deletedDate: new Date().toISOString() } as ChatMessageFragment,
+      chatMessage: { ...text("b1", "bravo hello"), content: null, deletedDate: new Date().toISOString() },
     });
 
     expect(within(thread).getByText(/\(deleted\)/)).toBeInTheDocument();
@@ -613,12 +617,12 @@ describe("ChatLayout conversation", () => {
 });
 
 describe("ChatLayout member panel", () => {
-  const alice = { id: "3", displayName: "Alice" } as ChatUser;
+  const alice: ChatUser = { id: "3", displayName: "Alice" };
 
-  const alphaRoom = {
+  const alphaRoom: ChatRoomDetailNode = {
     ...withGuest(detailRoom("r-alpha", "alpha"), alice),
     __typename: "DirectMessageChatRoom",
-  } as ChatRoomDetailNode;
+  };
   const bravoRoom = withGuest(
     {
       ...detailRoom("r-bravo", "bravo"),
@@ -829,7 +833,7 @@ describe("ChatLayout member panel", () => {
 describe("ChatLayout conversation answers out of order", () => {
   type MessagesPage = ReturnType<typeof page<ChatMessageFragment>>;
 
-  const old = text("a1", "alpha hello", 60) as ChatMessage_TextChatMessage_Fragment;
+  const old = text("a1", "alpha hello", 60);
   const missed = text("a2", "alpha missed", 1);
   const opened = detailRoom("r-alpha", "alpha");
   const withBob = withGuest(opened, bob);
@@ -1213,7 +1217,7 @@ describe("ChatLayout conversation answers out of order", () => {
   });
 
   it("keeps a member who joins while the room is read again after a removal", async () => {
-    const carol = { id: "5", displayName: "Carol" } as ChatUser;
+    const carol: ChatUser = { id: "5", displayName: "Carol" };
     const refresh = Promise.withResolvers<ChatRoomDetailNode>();
     mocks.readChatRoom.mockResolvedValueOnce(withBob).mockReturnValueOnce(refresh.promise);
     await openRoom("r-alpha");
