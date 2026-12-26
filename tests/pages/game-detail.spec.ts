@@ -531,6 +531,32 @@ test.describe("Game Detail Page", () => {
     await expect(dialog).toBeHidden();
   });
 
+  test("authenticated: edits a tennis game that was created without Best Of", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const sent: UpdateGameInput[] = [];
+    answerGamePage(next, {
+      ...tennisDoubles,
+      metadata: { ...tennisDoubles.metadata, tennisBestOf: 0, tiebreakFinalSet: false },
+    });
+    next.onFetch(
+      answer(UpdateGameDocument, ({ input }) => {
+        sent.push(input);
+        return { data: { updateGame: { __typename: "UpdateGameResponse" as const } } };
+      }),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    await openGameMenu(authenticatedPage);
+    await authenticatedPage.getByRole("menuitem", { name: "Edit Game" }).click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
+    await dialog.getByRole("radio", { name: "Private" }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+
+    await expect(dialog).toBeHidden();
+    expect(sent).toEqual([{ id: "game-1", visibility: "PRIVATE" }]);
+  });
+
   for (const { list, title, answerAfter } of DIALOG_READS) {
     test(`authenticated: starting the game does not wait for the list of ${list}`, async ({
       authenticatedPage,
@@ -755,6 +781,7 @@ test.describe("Game Detail Page", () => {
       await expect.soft(card).toHaveCSS("cursor", "not-allowed");
       release.resolve();
       await expect(dialog.getByRole("alert")).toHaveText("Check the date and time.");
+      await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
     });
 
     test("authenticated: an edit form keeps what was typed after someone else changed the game", async ({
