@@ -4,12 +4,13 @@ import { TooltipTrigger } from "@/components/ui/tooltip";
 import { TypographyMuted } from "@/components/ui/typography";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { InputKind } from "@/lib/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { type ActiveCellStore, useEditing, useTabIndex } from "./active-cell";
 import { CellEditor } from "./cell-editor";
-import type { CellState, NumberKind } from "./entering";
+import { type CellState, isNumberKind } from "./entering";
 import { type GridTarget, PLAYER_COLUMN } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
 
@@ -46,8 +47,7 @@ interface StatsGridCellProps {
   slash: boolean;
   label: string;
   best: boolean;
-  writable: boolean;
-  fieldKind: NumberKind | null;
+  input: InputKind | null;
   state: CellState;
   problemId: string | null;
 }
@@ -62,28 +62,27 @@ export function StatsGridCell({
   slash,
   label,
   best,
-  writable,
-  fieldKind,
+  input,
   state,
   problemId,
 }: StatsGridCellProps) {
   const activeTabIndex = useTabIndex(activeCell, rowKey, targetId);
   const editing = useEditing(activeCell, rowKey, targetId);
-  const isOpen = editing !== null && fieldKind !== null;
+  const isOpen = editing !== null && isNumberKind(input);
   const tabIndex = isOpen ? -1 : activeTabIndex;
   return (
     <td
       role="gridcell"
       tabIndex={tabIndex}
       aria-label={label}
-      aria-readonly={!writable}
+      aria-readonly={input === null}
       aria-invalid={problemId !== null || undefined}
       aria-describedby={problemId !== null && tabIndex === 0 ? problemId : undefined}
       className={cn(
         CELL,
         NUMBER_CELL,
         PAIR_CELL[kind],
-        writable ? WRITABLE : PRINTED,
+        input === null ? PRINTED : WRITABLE,
         best && BEST,
       )}
     >
@@ -102,7 +101,7 @@ export function StatsGridCell({
           category={category}
           rowKey={rowKey}
           targetId={targetId}
-          kind={fieldKind}
+          kind={input}
           firstText={editing.text}
           label={label}
           problemId={problemId}

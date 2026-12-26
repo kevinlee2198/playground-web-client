@@ -13,7 +13,6 @@ import { cellState } from "./entering";
 import {
   enteredRow,
   type GridTarget,
-  isEditableTarget,
   showsSlash,
   STATE_TEXT,
   targetText,
@@ -75,8 +74,8 @@ function Row<K extends StatCategoryKey>({
       />
       {targets.map((target) => {
         const stats = target.input === null ? server : entered;
-        const writable = isEditableTarget({ canEdit }, target);
-        const text = targetText(target, stats, format, writable);
+        const input = canEdit ? target.input : null;
+        const text = targetText(target, stats, format, input !== null);
         const problem = problems[target.id];
         const state = cellState(entering, player.id, target.id, problem);
         const label = t("stats.grid.cell", {
@@ -100,8 +99,7 @@ function Row<K extends StatCategoryKey>({
                 : t("stats.grid.cellState", { cell: label, state: t(STATE_TEXT[state]) })
             }
             best={bestTargets.includes(target.id)}
-            writable={writable}
-            fieldKind={writable && target.input !== "flag" ? target.input : null}
+            input={input}
             state={state}
             problemId={problem ? problemId : null}
           />

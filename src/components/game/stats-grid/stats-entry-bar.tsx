@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { type ActiveCellStore, useActiveCell } from "./active-cell";
-import { type CellProblem, LIMITS, type NumberKind } from "./entering";
-import { enteredRow, STATE_TEXT, targetText } from "./grid-layout";
+import { type CellProblem, isNumberKind, LIMITS, type NumberKind } from "./entering";
+import { enteredRow, type GridMatrix, STATE_TEXT, targetText } from "./grid-layout";
+import { inputAt } from "./grid-navigation";
 import { type NamedTarget, useSpokenValue } from "./stats-grid-row";
 import { useGridEntering, useRowEntering, useStatEntry } from "./use-stat-entry";
 import { useStatsRow } from "./use-stats-store";
@@ -66,7 +67,7 @@ function ChosenCell<K extends StatCategoryKey>({
 interface StatsEntryBarProps<K extends StatCategoryKey> {
   category: K;
   players: readonly UserRef[];
-  editableRows: ReadonlySet<string>;
+  matrix: GridMatrix;
   targets: readonly NamedTarget<StatsFragment<K>>[];
   activeCell: ActiveCellStore;
   focusActiveCell: () => void;
@@ -76,7 +77,7 @@ interface StatsEntryBarProps<K extends StatCategoryKey> {
 export function StatsEntryBar<K extends StatCategoryKey>({
   category,
   players,
-  editableRows,
+  matrix,
   targets,
   activeCell,
   focusActiveCell,
@@ -89,8 +90,8 @@ export function StatsEntryBar<K extends StatCategoryKey>({
   const { rowKey, targetId } = useActiveCell(activeCell);
   const player = players.find(({ id }) => id === rowKey);
   const target = targets.find(({ id }) => id === targetId);
-  const input = editableRows.has(rowKey) ? (target?.input ?? null) : null;
-  const canCount = input !== null && input !== "flag";
+  const input = inputAt(matrix, { rowKey, targetId });
+  const canCount = isNumberKind(input);
   const [isOnCountButton, setIsOnCountButton] = useState(false);
   const roster = players.map(({ id }) => id).join(" ");
   const [enteredIn, setEnteredIn] = useState<string | null>(null);

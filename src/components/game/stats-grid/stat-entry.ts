@@ -1,9 +1,8 @@
 import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/lib/stats/categories";
-import type { InputKind } from "@/lib/stats/definition";
 import { createListeners } from "./listeners";
 import type { StatsStore } from "./stats-store";
 import {
-  type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type StatValues,
+  type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type RowRules, type StatValues,
   nextRequest, NOTHING_ENTERED, onlyOf, problemsOf, shownOf, tapped, unsent, withEntry,
 } from "./entering";
 
@@ -126,8 +125,8 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     enter: (category, userId, field, value) =>
       add(category, userId, field, { shown: value, send: { set: value } }),
     tap(category, userId, field, by) {
-      const { inputs } = STAT_CATEGORIES[category].definition;
-      const kind = (inputs as Readonly<Partial<Record<string, InputKind>>>)[field];
+      const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
+      const kind = inputs[field];
       const entry = kind && tapped(shown(category, userId, field), by, kind);
       if (entry) add(category, userId, field, entry);
     },

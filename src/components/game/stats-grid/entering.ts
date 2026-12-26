@@ -39,6 +39,10 @@ export const LIMITS = {
 
 export type NumberKind = keyof typeof LIMITS;
 
+export function isNumberKind(input: InputKind | null): input is NumberKind {
+  return input !== null && input !== "flag";
+}
+
 const OUTS = 3;
 
 function added(value: number, by: number, kind: NumberKind): number {

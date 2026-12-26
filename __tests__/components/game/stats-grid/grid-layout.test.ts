@@ -4,7 +4,6 @@ import {
   gridLayout,
   gridMatrix,
   type GridTarget,
-  isEditableTarget,
   showsSlash,
   targetText,
 } from "@/components/game/stats-grid/grid-layout";
@@ -92,16 +91,6 @@ describe("gridLayout", () => {
 
     expect(new Set(columns.map(columnLabel)).size).toBe(columns.length);
     expect(new Set(targets.map(({ id }) => id)).size).toBe(targets.length);
-  });
-});
-
-describe("isEditableTarget", () => {
-  it.each([
-    [true, true, "count"],
-    [false, true, null],
-    [false, false, "count"],
-  ] as const)("is %s when the row's right is %s and the input is %s", (editable, canEdit, input) => {
-    expect(isEditableTarget({ canEdit }, { input })).toBe(editable);
   });
 });
 

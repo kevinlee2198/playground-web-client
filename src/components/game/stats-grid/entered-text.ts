@@ -1,6 +1,6 @@
-import type { InputKind } from "@/lib/stats/definition";
+import type { NumberKind } from "./entering";
 
-export function allowedText(text: string, kind: Exclude<InputKind, "flag">): string {
+export function allowedText(text: string, kind: NumberKind): string {
   switch (kind) {
     case "count":
       return text.replace(/\D/g, "");

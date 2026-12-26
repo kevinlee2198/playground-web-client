@@ -153,13 +153,6 @@ export function gridMatrix<T>(
   };
 }
 
-export function isEditableTarget(
-  row: { canEdit: boolean },
-  target: { input: InputKind | null },
-): boolean {
-  return row.canEdit && target.input !== null;
-}
-
 export function enteredRow<T>(
   { inputs }: Pick<StatsDefinition<T>, "inputs">,
   server: T | null,

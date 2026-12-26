@@ -25,6 +25,7 @@ import {
   useState,
 } from "react";
 import { createActiveCellStore } from "./active-cell";
+import { isNumberKind } from "./entering";
 import { gridLayout, gridMatrix, PLAYER_COLUMN } from "./grid-layout";
 import {
   type ActiveCell,
@@ -235,8 +236,7 @@ function GridTable<K extends StatCategoryKey>({
   }
 
   function isNumberCell(cell: ActiveCell | null): cell is ActiveCell {
-    const input = cell && inputAt(matrix, cell);
-    return input !== null && input !== "flag";
+    return cell !== null && isNumberKind(inputAt(matrix, cell));
   }
 
   function handleFocus({ target }: FocusEvent<HTMLTableElement>) {
@@ -396,7 +396,7 @@ function GridTable<K extends StatCategoryKey>({
           <StatsEntryBar
             category={category}
             players={players}
-            editableRows={matrix.editableRows}
+            matrix={matrix}
             targets={targets}
             activeCell={activeCell}
             focusActiveCell={() => focusCell(activeCell.get())}

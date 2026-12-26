@@ -1,6 +1,6 @@
 import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
 import type { CellValue, Entries } from "@/components/game/stats-grid/entering";
-import { gridLayout } from "@/components/game/stats-grid/grid-layout";
+import { gridLayout, gridMatrix } from "@/components/game/stats-grid/grid-layout";
 import type { SaveAnswer, SendStats } from "@/components/game/stats-grid/stat-entry";
 import { StatsEntryBar } from "@/components/game/stats-grid/stats-entry-bar";
 import {
@@ -56,7 +56,9 @@ function setUp(
   const definition = STAT_CATEGORIES[category].definition as unknown as StatsDefinition<
     StatsFragment<StatCategoryKey>
   >;
-  const targets = gridLayout(definition).targets.map((target) => ({
+  const layout = gridLayout(definition);
+  const matrix = gridMatrix(layout, [maya.id, noor.id, omar.id], editableRows);
+  const targets = layout.targets.map((target) => ({
     ...target,
     name: nameOf(category, target.id),
   }));
@@ -65,7 +67,7 @@ function setUp(
       <StatsEntryBar
         category={category}
         players={players}
-        editableRows={editableRows}
+        matrix={matrix}
         targets={targets}
         activeCell={activeCell}
         focusActiveCell={focusActiveCell}

@@ -133,7 +133,7 @@ export function useRowEntering(category: StatCategoryKey, userId: string): Enter
   return useDerivedFrom(subscribe, () => enteringOf(statEntry.get(category), userId));
 }
 
-export interface GridEntering {
+interface GridEntering {
   state: CellState;
   canRetry: boolean;
   problems: { userId: string; field: string; problem: CellProblem }[];
