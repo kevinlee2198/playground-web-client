@@ -206,10 +206,9 @@ describe("ScoreForm", () => {
 
     press("Add Game");
 
-    for (const name of ["Game 1", "Game 2"]) {
-      const card = within(screen.getByRole("group", { name }));
-      const values = card.getAllByRole("spinbutton").map((input) => (input as HTMLInputElement).value);
-      expect(values).toEqual([`${start ?? ""}`, `${start ?? ""}`]);
+    for (const game of ["Game 1", "Game 2"]) {
+      expect(number(`Team Alpha, ${game}`)).toHaveValue(start);
+      expect(number(`Team Beta, ${game}`)).toHaveValue(start);
     }
   });
 

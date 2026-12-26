@@ -82,19 +82,19 @@ export function draftSchema(
       return z.object({ kind: z.literal(kind), sets: z.array(z.object({ a: points, b: points })) });
     case "tennis": {
       const games = numberUpTo(MAX_GAMES);
-      const tiebreak = numberUpTo(MAX_TIEBREAK_POINTS);
+      const tiebreak = numberUpTo(MAX_TIEBREAK_POINTS).nullable();
       const typed = z.number().nullable();
       const error = t("common.errors.numberRange", { max: MAX_TIEBREAK_POINTS });
       const set = z
         .object({ a: games, b: games, tiebreakA: typed, tiebreakB: typed })
         .refine(
           ({ a, b, tiebreakA }) =>
-            !lostInTiebreak(a, b) || tiebreakA === null || tiebreak.safeParse(tiebreakA).success,
+            !lostInTiebreak(a, b) || tiebreak.safeParse(tiebreakA).success,
           { error, path: ["tiebreakA"] },
         )
         .refine(
           ({ a, b, tiebreakB }) =>
-            !lostInTiebreak(b, a) || tiebreakB === null || tiebreak.safeParse(tiebreakB).success,
+            !lostInTiebreak(b, a) || tiebreak.safeParse(tiebreakB).success,
           { error, path: ["tiebreakB"] },
         );
       return z.object({ kind: z.literal(kind), sets: z.array(set) });
