@@ -133,6 +133,12 @@ async function openGameMenu(page: Page) {
   await menuButton.click();
 }
 
+async function openScoreForm(page: Page) {
+  const editButton = page.getByRole("button", { name: "Edit Score" });
+  await waitUntilLive(editButton);
+  await editButton.click();
+}
+
 async function expectNoSidewaysScroll(box: Locator) {
   expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
@@ -1148,9 +1154,7 @@ test("authenticated: a click at the edge of a score does not change it", async (
 }) => {
   answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
   await page.goto("/en/game/game-1");
-  const editButton = page.getByRole("button", { name: "Edit Score" });
-  await waitUntilLive(editButton);
-  await editButton.click();
+  await openScoreForm(page);
 
   const teamB = page.getByRole("spinbutton", { name: "Team B" });
   await teamB.click({ position: { x: 62, y: 14 } });
@@ -1162,6 +1166,17 @@ test("authenticated: a click at the edge of a score does not change it", async (
 test.describe("a long tennis score on a 320px-wide phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
+  function players(longNamedScore: SideScoreFragment, bobScore: SideScoreFragment) {
+    return buildConnection([
+      mockIndividual({ id: "p1", participant: longNamed, score: longNamedScore }),
+      mockIndividual({
+        id: "p2",
+        participant: mockUserRef("user-bob", "Bob Example"),
+        score: bobScore,
+      }),
+    ]);
+  }
+
   const longTennisGame = {
     sportType: "TENNIS",
     metadata: {
@@ -1170,18 +1185,10 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
       tennisBestOf: 5,
       tiebreakFinalSet: true,
     },
-    participants: buildConnection([
-      mockIndividual({
-        id: "p1",
-        participant: longNamed,
-        score: tennisScore(2, [7, [6, 4], 7, [6, 10]]),
-      }),
-      mockIndividual({
-        id: "p2",
-        participant: mockUserRef("user-bob", "Bob Example"),
-        score: tennisScore(2, [[6, 5], 7, [6, 3], 7]),
-      }),
-    ]),
+    participants: players(
+      tennisScore(2, [7, [6, 4], 7, [6, 10]]),
+      tennisScore(2, [[6, 5], 7, [6, 3], 7]),
+    ),
   } satisfies Partial<MockGame>;
 
   test("authenticated: every part of its form is in reach", async ({
@@ -1190,9 +1197,7 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
   }) => {
     answerGamePage(next, { ...longTennisGame, gameStatus: "IN_PROGRESS" });
     await page.goto("/en/game/game-1");
-    const editButton = page.getByRole("button", { name: "Edit Score" });
-    await waitUntilLive(editButton);
-    await editButton.click();
+    await openScoreForm(page);
 
     const form = page.locator("form", { has: page.getByRole("button", { name: "Save Score" }) });
     await expect(form.getByRole("spinbutton")).toHaveCount(12);
@@ -1219,10 +1224,8 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
   }) => {
     answerGamePage(next, { ...longTennisGame, gameStatus: "COMPLETE" });
     await page.goto("/en/game/game-1");
-    const editButton = page.getByRole("button", { name: "Edit Score" });
-    await waitUntilLive(editButton);
     const newGame = (await page.locator("[data-slot=new-game]").boundingBox())!;
-    await editButton.click();
+    await openScoreForm(page);
     await expect(
       page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 4` }),
     ).toBeFocused();
@@ -1248,18 +1251,10 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     answerGamePage(next, {
       ...longTennisGame,
       gameStatus: "IN_PROGRESS",
-      participants: buildConnection([
-        mockIndividual({
-          id: "p1",
-          participant: longNamed,
-          score: tennisScore(3, [7, [6, 4], 7, [6, 10], 7]),
-        }),
-        mockIndividual({
-          id: "p2",
-          participant: mockUserRef("user-bob", "Bob Example"),
-          score: tennisScore(2, [[6, 5], 7, [6, 3], 7, [6, 8]]),
-        }),
-      ]),
+      participants: players(
+        tennisScore(3, [7, [6, 4], 7, [6, 10], 7]),
+        tennisScore(2, [[6, 5], 7, [6, 3], 7, [6, 8]]),
+      ),
     });
     await page.goto("/en/game/game-1");
 
@@ -1284,9 +1279,7 @@ test("authenticated: a typed number replaces the old one, and a failed save keep
   answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
   next.onFetch(answer(SaveGameScoreDocument, () => new Response(null, { status: 500 })));
   await page.goto("/en/game/game-1");
-  const editButton = page.getByRole("button", { name: "Edit Score" });
-  await waitUntilLive(editButton);
-  await editButton.click();
+  await openScoreForm(page);
   const teamA = page.getByRole("spinbutton", { name: "Team A" });
   await expect(teamA).toBeFocused();
 
@@ -1306,9 +1299,7 @@ test("authenticated: a clicked number is replaced by what is typed", async ({
 }) => {
   answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
   await page.goto("/en/game/game-1");
-  const editButton = page.getByRole("button", { name: "Edit Score" });
-  await waitUntilLive(editButton);
-  await editButton.click();
+  await openScoreForm(page);
 
   const teamB = page.getByRole("spinbutton", { name: "Team B" });
   await teamB.click();

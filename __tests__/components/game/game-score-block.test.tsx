@@ -14,6 +14,7 @@ import {
   pointsScore,
   setsScore,
   tennisDoubles,
+  tennisScore,
 } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -185,16 +186,8 @@ describe("GameScoreBlock", () => {
 
   it("opens the sets of a score with the focus in the last one", async () => {
     openForm({
-      sportType: "VOLLEYBALL",
-      metadata: {
-        __typename: "VolleyballGameMetadata",
-        volleyballFormat: "INDOOR",
-        volleyballBestOf: 5,
-        pointsPerSet: null,
-        pointsPerFinalSet: null,
-        winByTwo: null,
-      },
-      participants: equalTotals,
+      ...tennisDoubles,
+      participants: teamSides(tennisScore(1, [6, 3]), tennisScore(1, [4, 6])),
     });
 
     await waitFor(() =>
