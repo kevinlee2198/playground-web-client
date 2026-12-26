@@ -86,7 +86,7 @@ The `implementation` and `qa` agents have no Skill tool: give them the paths of 
 These hold on every screen. New and changed code follows them; existing code is being brought in line. A feature that has to break one says so in its design, with the reason.
 
 - **The person's next step.** Add a separate outcome, message, state or setting only where the person's next step differs and the app cannot take that step for them. Otherwise use the general one.
-- **Explicit types.** Simplify by removing cases nobody reads, never by turning types into codes, strings to parse or field/value pairs. The one exception is what a person may do, which has one general shape for every kind of thing.
+- **Explicit types.** Where the product defines what something contains, as a sport defines its statistics and its kind of score, it has a type of its own, so that the schema and the compiler keep it accurate. Never replace such a type with codes, strings to parse or field/value pairs; simplify by removing cases nobody reads. Where things mean the same whatever they are about, one general type is the explicit choice: what a person may do has one shape for every kind of thing.
 
 **After an action** a person meets one of these, and nothing else:
 
