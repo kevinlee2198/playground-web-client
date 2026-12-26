@@ -44,8 +44,8 @@ async function choose(placeholder: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-function openAdvancedOptions() {
-  fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
+function openRules() {
+  fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
 }
 
 function type(label: RegExp, value: string) {
@@ -143,7 +143,7 @@ describe("CreateGameForm", () => {
     renderForm();
     await choose("Select a sport", sport);
     if (format) await choose("Select a format", format);
-    openAdvancedOptions();
+    openRules();
     await fill();
 
     const [[key, metadata]] = Object.entries(expected);
@@ -156,6 +156,51 @@ describe("CreateGameForm", () => {
         metadata,
       },
     });
+  });
+
+  it.each<[string, string, [string, string][]]>([
+    ["Tennis", "Singles", [["Best Of", "3"]]],
+    [
+      "Pickleball",
+      "Singles",
+      [
+        ["Best Of", "1"],
+        ["Points Per Game", "11"],
+        ["Scoring Type", "Side-out scoring"],
+      ],
+    ],
+    ["Volleyball", "Beach", [["Best Of", "5"]]],
+  ])("leaves out the choices of a %s game that were taken back", async (sport, format, choices) => {
+    renderForm();
+    await choose("Select a sport", sport);
+    await choose("Select a format", format);
+    openRules();
+    for (const [list, choice] of choices) {
+      const field = screen.getByRole("combobox", { name: list });
+      expect(field).toHaveTextContent("Not set");
+      await pickOption(list, choice);
+      expect(field).toHaveTextContent(choice);
+      await pickOption(list, "Not set");
+      expect(field).toHaveTextContent("Not set");
+    }
+
+    const [{ metadata }] = Object.values(await createdInput()) as [{ metadata: object }];
+    expect(metadata).toEqual({ format: expect.any(String) });
+  });
+
+  it.each([
+    ["Baseball", 1],
+    ["Basketball", 1],
+    ["Football", 1],
+    ["Volleyball", 2],
+  ])("promises no number that nobody typed for a %s game", async (sport, count) => {
+    renderForm();
+    await choose("Select a sport", sport);
+    openRules();
+
+    const numbers = screen.getAllByRole("spinbutton");
+    expect(numbers).toHaveLength(count);
+    for (const number of numbers) expect(number).not.toHaveAttribute("placeholder");
   });
 
   it("sends the address and the coordinates of the place, without its label", async () => {
@@ -179,7 +224,7 @@ describe("CreateGameForm", () => {
     mockCreateGame.mockResolvedValueOnce({ kind: "failed" });
     renderForm();
     await choose("Select a sport", "Baseball");
-    openAdvancedOptions();
+    openRules();
     type(/innings/i, "7");
     const first = await createdInput();
     await waitFor(() =>
@@ -218,7 +263,7 @@ describe("CreateGameForm", () => {
 });
 
 describe("CreateGameForm with something missing or wrong", () => {
-  const NUMBER = "Enter a whole number above 0.";
+  const NUMBER = "Enter a whole number from 1 to 99.";
 
   it("asks for the sport when nothing was chosen", async () => {
     renderForm();
@@ -240,7 +285,7 @@ describe("CreateGameForm with something missing or wrong", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Select a format");
     expect(screen.getByRole("combobox", { name: /^Format/ })).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Advanced Options" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Game Rules" })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -254,13 +299,13 @@ describe("CreateGameForm with something missing or wrong", () => {
     });
   });
 
-  it.each(["0", "2.5"])("opens the folded options for %s innings", async (innings) => {
+  it.each(["0", "2.5", "100"])("opens the folded options for %s innings", async (innings) => {
     renderForm();
     await choose("Select a sport", "Baseball");
-    openAdvancedOptions();
+    openRules();
     type(/innings/i, innings);
-    openAdvancedOptions();
-    const options = screen.getByRole("button", { name: "Advanced Options" });
+    openRules();
+    const options = screen.getByRole("button", { name: "Game Rules" });
     expect(options).toHaveAttribute("aria-expanded", "false");
     pressCreate();
 
@@ -280,7 +325,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   it("says both when the format is missing and a number is wrong", async () => {
     renderForm();
     await choose("Select a sport", "Basketball");
-    openAdvancedOptions();
+    openRules();
     type(/periods/i, "2.5");
     pressCreate();
 
@@ -292,7 +337,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   it("does not send text that is not a number as if nothing was typed", async () => {
     renderForm();
     await choose("Select a sport", "Baseball");
-    openAdvancedOptions();
+    openRules();
     type(/innings/i, "7");
     const field = screen.getByLabelText(/innings/i);
     Object.defineProperty(field, "validity", { value: { badInput: true } });
@@ -310,7 +355,7 @@ describe("CreateGameForm after the sport was changed", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
     await choose("Select a sport", "Pickleball");
-    openAdvancedOptions();
+    openRules();
     await pickOption("Best Of", "3");
     flip("Win by Two");
     await choose("Select a sport", "Volleyball");
@@ -325,7 +370,7 @@ describe("CreateGameForm after the sport was changed", () => {
     renderForm();
     await choose("Select a sport", "Basketball");
     await choose("Select a format", "3v3");
-    openAdvancedOptions();
+    openRules();
     type(/periods/i, "2");
     await choose("Select a sport", "Football");
     pressCreate();
@@ -336,10 +381,34 @@ describe("CreateGameForm after the sport was changed", () => {
     expect((await createdInput()).football.metadata).toEqual({ format: "FLAG_FOOTBALL" });
   });
 
+  it("leaves out a choice that the new sport does not offer", async () => {
+    renderForm();
+    await choose("Select a sport", "Pickleball");
+    openRules();
+    await pickOption("Best Of", "1");
+    await choose("Select a sport", "Tennis");
+    await choose("Select a format", "Singles");
+    expect(screen.getByRole("combobox", { name: "Best Of" })).toHaveTextContent("Not set");
+
+    expect((await createdInput()).tennis.metadata).toEqual({ format: "SINGLES" });
+  });
+
+  it("empties a number, also for when the old sport is chosen again", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    openRules();
+    type(/innings/i, "7");
+    await choose("Select a sport", "Tennis");
+    await choose("Select a sport", "Baseball");
+
+    expect(screen.getByLabelText(/innings/i)).toHaveValue(null);
+    expect((await createdInput()).baseball.metadata).toEqual({});
+  });
+
   it("keeps the settings when the same sport was chosen again", async () => {
     renderForm();
     await choose("Select a sport", "Baseball");
-    openAdvancedOptions();
+    openRules();
     type(/innings/i, "7");
     await choose("Select a sport", "Baseball");
 
@@ -349,7 +418,7 @@ describe("CreateGameForm after the sport was changed", () => {
   it("is not stopped by a wrong number of the old sport", async () => {
     renderForm();
     await choose("Select a sport", "Baseball");
-    openAdvancedOptions();
+    openRules();
     type(/innings/i, "0");
     pressCreate();
     expect(await screen.findByRole("alert")).toBeInTheDocument();

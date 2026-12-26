@@ -877,6 +877,56 @@ test.describe("Game Detail Page", () => {
     });
   });
 
+  test.describe("editing the rules on a phone", () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test("authenticated: a rule changed to Not set is no longer said on the page", async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      const pickleball = {
+        __typename: "PickleballGameMetadata" as const,
+        pickleballFormat: "DOUBLES" as const,
+        pickleballBestOf: 3,
+        pointsPerGame: 11,
+        scoringType: null,
+        winByTwo: null,
+      };
+      const sent: UpdateGameInput[] = [];
+      answerGamePage(next, { sportType: "PICKLEBALL", metadata: pickleball, revision: 1 });
+      await page.goto("/en/game/game-1");
+      const said = page.getByRole("list", { name: "Game rules" }).getByRole("listitem");
+      await expect(said).toHaveText([/^Best of 3 games/, "Games to 11"]);
+      await openGameMenu(page);
+      await page.getByRole("menuitem", { name: "Edit Game" }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit Game" });
+      await dialog.getByRole("button", { name: "Game Rules" }).click();
+      const bestOf = dialog.getByRole("combobox", { name: "Best Of" });
+      await expect(bestOf).toContainText("3");
+      await bestOf.click();
+      await page.getByRole("option", { name: "Not set" }).click();
+      await expect(bestOf).toContainText("Not set");
+      await expectNoSidewaysScroll(dialog);
+
+      answerGamePage(next, {
+        sportType: "PICKLEBALL",
+        metadata: { ...pickleball, pickleballBestOf: null },
+        revision: 2,
+      });
+      next.onFetch(
+        answer(UpdateGameDocument, ({ input }) => {
+          sent.push(input);
+          return { data: { updateGame: { __typename: "UpdateGameResponse" as const } } };
+        }),
+      );
+      await dialog.getByRole("button", { name: "Save" }).click();
+
+      await expect(dialog).toHaveCount(0);
+      await expect(said).toHaveText(["Games to 11"]);
+      expect(sent).toEqual([{ id: "game-1", metadata: { pickleball: { bestOf: null } } }]);
+    });
+  });
+
   test("unauthenticated: a public game shows the stats of its players", async ({
     unauthenticatedPage,
     next,

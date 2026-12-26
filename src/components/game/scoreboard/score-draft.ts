@@ -69,7 +69,7 @@ export function draftSchema(
   t: Translator,
 ): z.ZodType<ScoreDraft<number>, ScoreDraft> {
   function numberUpTo(max: number) {
-    const error = t("common.errors.numberRange", { max });
+    const error = t("common.errors.numberRange", { min: 0, max });
     return z.int(error).min(0, error).max(max, error);
   }
 
@@ -84,7 +84,7 @@ export function draftSchema(
       const games = numberUpTo(MAX_GAMES);
       const tiebreak = numberUpTo(MAX_TIEBREAK_POINTS).nullable();
       const typed = z.number().or(z.nan()).nullable();
-      const error = t("common.errors.numberRange", { max: MAX_TIEBREAK_POINTS });
+      const error = t("common.errors.numberRange", { min: 0, max: MAX_TIEBREAK_POINTS });
       const set = z
         .object({ a: games, b: games, tiebreakA: typed, tiebreakB: typed })
         .refine(

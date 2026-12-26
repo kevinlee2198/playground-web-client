@@ -3,31 +3,16 @@
 import { createGame } from "@/app/[locale]/game/actions";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   FormComboboxField,
   FormDateTimeField,
-  FormSwitchField,
-  FormTextField,
 } from "@/components/ui/form-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   type BasketballFormat,
   type FootballFormat,
   GameVisibility,
   type PickleballFormat,
-  PickleballScoringType,
   SportType,
   StatEntryMode,
   type TennisFormat,
@@ -37,29 +22,17 @@ import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
+import { type GameRules, getRules } from "@/lib/game-rules";
 import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { createGameFormSchema, showFirstComplaint } from "./game-form-fields";
+import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
 
 const sportTypeOptions = Object.values(SportType);
-
-const sportSettings = [
-  "format",
-  "periods",
-  "bestOf",
-  "tiebreakFinalSet",
-  "pointsPerGame",
-  "winByTwo",
-  "scoringType",
-  "innings",
-  "pointsPerSet",
-  "pointsPerFinalSet",
-] as const;
 
 interface CreateGameFormProps {
   startDate: Date;
@@ -70,7 +43,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
   const router = useRouter();
   const [isPending, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
-  const [areOptionsOpen, setAreOptionsOpen] = useState(false);
+  const [areRulesOpen, setAreRulesOpen] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
@@ -78,15 +51,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
       sportType: undefined as unknown as SportType,
       format: undefined as SportFormat | undefined,
       startDate,
-      periods: undefined as number | undefined,
-      bestOf: undefined as number | undefined,
-      tiebreakFinalSet: undefined as boolean | undefined,
-      pointsPerGame: undefined as number | undefined,
-      winByTwo: undefined as boolean | undefined,
-      scoringType: undefined as PickleballScoringType | undefined,
-      innings: undefined as number | undefined,
-      pointsPerSet: undefined as number | undefined,
-      pointsPerFinalSet: undefined as number | undefined,
+      rules: {} as Partial<GameRules>,
       location: undefined as LocationValue | undefined,
       visibility: GameVisibility.PUBLIC as GameVisibility,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
@@ -109,14 +74,14 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
       let input: CreateGameInput;
 
       if (sportType === SportType.BASEBALL) {
-        input = { baseball: { ...common, metadata: { innings: value.innings } } };
+        input = { baseball: { ...common, metadata: value.rules } };
       } else if (sportType === SportType.BASKETBALL) {
         input = {
           basketball: {
             ...common,
             metadata: {
               format: value.format as BasketballFormat,
-              periods: value.periods,
+              ...value.rules,
             },
           },
         };
@@ -126,7 +91,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             ...common,
             metadata: {
               format: value.format as FootballFormat,
-              periods: value.periods,
+              ...value.rules,
             },
           },
         };
@@ -136,10 +101,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             ...common,
             metadata: {
               format: value.format as PickleballFormat,
-              bestOf: value.bestOf,
-              pointsPerGame: value.pointsPerGame,
-              winByTwo: value.winByTwo,
-              scoringType: value.scoringType,
+              ...value.rules,
             },
           },
         };
@@ -149,10 +111,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             ...common,
             metadata: {
               format: value.format as VolleyballFormat,
-              bestOf: value.bestOf,
-              pointsPerSet: value.pointsPerSet,
-              pointsPerFinalSet: value.pointsPerFinalSet,
-              winByTwo: value.winByTwo,
+              ...value.rules,
             },
           },
         };
@@ -162,8 +121,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             ...common,
             metadata: {
               format: value.format as TennisFormat,
-              bestOf: value.bestOf,
-              tiebreakFinalSet: value.tiebreakFinalSet,
+              ...value.rules,
             },
           },
         };
@@ -174,7 +132,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
       });
     },
     onSubmitInvalid: () =>
-      showFirstComplaint(formRef.current, () => setAreOptionsOpen(true)),
+      showFirstComplaint(formRef.current, () => setAreRulesOpen(true)),
   });
 
   const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
@@ -183,6 +141,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
     selectedSportType && selectedSportType in SportType
       ? getFormats(selectedSportType)
       : [];
+  const rules = getRules(selectedSportType);
 
   return (
     <form
@@ -198,7 +157,10 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         name="sportType"
         listeners={{
           onChange: () => {
-            for (const setting of sportSettings) form.setFieldValue(setting, undefined);
+            form.setFieldValue("format", undefined);
+            for (const rule of Object.keys(form.state.values.rules) as (keyof GameRules)[]) {
+              form.setFieldValue(`rules.${rule}`, undefined);
+            }
           },
         }}
       >
@@ -284,239 +246,14 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         )}
       </form.Field>
 
-      {selectedSportType && (
-        <Collapsible open={areOptionsOpen} onOpenChange={setAreOptionsOpen}>
-          <CollapsibleTrigger
-            render={<Button variant="link" type="button" className="px-0" />}
-          >
-            {t("game.form.advancedOptions")}
-            <ChevronDown className="ml-1 h-4 w-4" />
-          </CollapsibleTrigger>
-          <CollapsibleContent keepMounted className="space-y-4 pt-2">
-            {(selectedSportType === SportType.BASKETBALL ||
-              selectedSportType === SportType.FOOTBALL) && (
-              <form.Field name="periods">
-                {(field) => (
-                  <FormTextField
-                    field={field}
-                    label={t("game.form.periods")}
-                    type="number"
-                    disabled={isPending}
-                    placeholder="4"
-                  />
-                )}
-              </form.Field>
-            )}
-
-            {selectedSportType === SportType.TENNIS && (
-              <>
-                <form.Field name="bestOf">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel htmlFor={field.name}>
-                        {t("game.form.bestOf")}
-                      </FieldLabel>
-                      <Select
-                        value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => field.handleChange(Number(v))}
-                        disabled={isPending}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={t("game.form.bestOfPlaceholder")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="3">3</SelectItem>
-                          <SelectItem value="5">5</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="tiebreakFinalSet">
-                  {(field) => (
-                    <FormSwitchField
-                      field={field}
-                      label={t("game.form.tiebreakFinalSet")}
-                      disabled={isPending}
-                    />
-                  )}
-                </form.Field>
-              </>
-            )}
-
-            {selectedSportType === SportType.PICKLEBALL && (
-              <>
-                <form.Field name="bestOf">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel htmlFor={field.name}>
-                        {t("game.form.bestOf")}
-                      </FieldLabel>
-                      <Select
-                        value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => field.handleChange(Number(v))}
-                        disabled={isPending}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={t("game.form.bestOfPlaceholder")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="1">1</SelectItem>
-                          <SelectItem value="3">3</SelectItem>
-                          <SelectItem value="5">5</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="pointsPerGame">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel htmlFor={field.name}>
-                        {t("game.form.pointsPerGame")}
-                      </FieldLabel>
-                      <Select
-                        value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => field.handleChange(Number(v))}
-                        disabled={isPending}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={t("game.form.pointsPerGamePlaceholder")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="11">11</SelectItem>
-                          <SelectItem value="15">15</SelectItem>
-                          <SelectItem value="21">21</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="scoringType">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel htmlFor={field.name}>
-                        {t("game.form.scoringType")}
-                      </FieldLabel>
-                      <Select
-                        value={field.state.value ?? null}
-                        onValueChange={(v) => field.handleChange(v as PickleballScoringType)}
-                        disabled={isPending}
-                        items={[
-                          { value: PickleballScoringType.RALLY, label: t("game.metadata.scoringType.RALLY") },
-                          { value: PickleballScoringType.SIDE_OUT, label: t("game.metadata.scoringType.SIDE_OUT") },
-                        ]}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={t("game.form.selectScoringType")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={PickleballScoringType.RALLY}>
-                            {t("game.metadata.scoringType.RALLY")}
-                          </SelectItem>
-                          <SelectItem value={PickleballScoringType.SIDE_OUT}>
-                            {t("game.metadata.scoringType.SIDE_OUT")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="winByTwo">
-                  {(field) => (
-                    <FormSwitchField
-                      field={field}
-                      label={t("game.form.winByTwo")}
-                      disabled={isPending}
-                    />
-                  )}
-                </form.Field>
-              </>
-            )}
-
-            {selectedSportType === SportType.VOLLEYBALL && (
-              <>
-                <form.Field name="bestOf">
-                  {(field) => (
-                    <Field>
-                      <FieldLabel htmlFor={field.name}>
-                        {t("game.form.bestOf")}
-                      </FieldLabel>
-                      <Select
-                        value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => field.handleChange(Number(v))}
-                        disabled={isPending}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={t("game.form.bestOfPlaceholder")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="3">3</SelectItem>
-                          <SelectItem value="5">5</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="pointsPerSet">
-                  {(field) => (
-                    <FormTextField
-                      field={field}
-                      label={t("game.form.pointsPerSet")}
-                      type="number"
-                      disabled={isPending}
-                      placeholder={t("game.form.pointsPerSetPlaceholder")}
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="pointsPerFinalSet">
-                  {(field) => (
-                    <FormTextField
-                      field={field}
-                      label={t("game.form.pointsPerFinalSet")}
-                      type="number"
-                      disabled={isPending}
-                      placeholder={t("game.form.pointsPerFinalSetPlaceholder")}
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="winByTwo">
-                  {(field) => (
-                    <FormSwitchField
-                      field={field}
-                      label={t("game.form.winByTwo")}
-                      disabled={isPending}
-                    />
-                  )}
-                </form.Field>
-              </>
-            )}
-
-            {selectedSportType === SportType.BASEBALL && (
-              <form.Field name="innings">
-                {(field) => (
-                  <FormTextField
-                    field={field}
-                    label={t("game.form.innings")}
-                    type="number"
-                    disabled={isPending}
-                    placeholder={t("game.form.inningsPlaceholder")}
-                  />
-                )}
-              </form.Field>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
+      {rules.length > 0 && (
+        <GameRulesSection open={areRulesOpen} onOpenChange={setAreRulesOpen}>
+          {rules.map((rule) => (
+            <form.Field key={rule.name} name={`rules.${rule.name}`}>
+              {(field) => <GameRuleField field={field} rule={rule} disabled={isPending} />}
+            </form.Field>
+          ))}
+        </GameRulesSection>
       )}
 
       <div className="flex justify-end gap-3 pt-2">

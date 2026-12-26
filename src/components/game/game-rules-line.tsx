@@ -2,7 +2,7 @@ import { TypographyMuted } from "@/components/ui/typography";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { getSetUnit } from "@/lib/constants";
-import { GAME_RULES, type GameRule, rulesOf } from "@/lib/game-rules";
+import { type GameRules, getRules, rulesOf } from "@/lib/game-rules";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -15,7 +15,7 @@ export function GameRulesLine({ sportType, metadata }: GameRulesLineProps) {
   const t = useTranslations();
   const rules = rulesOf(metadata);
 
-  const texts: Record<GameRule, ReactNode> = {
+  const texts: Record<keyof GameRules, ReactNode> = {
     bestOf:
       rules.bestOf &&
       t("game.rules.bestOf", { unit: getSetUnit(sportType), count: rules.bestOf }),
@@ -35,7 +35,7 @@ export function GameRulesLine({ sportType, metadata }: GameRulesLineProps) {
     periods: rules.periods && t("game.rules.periods", { count: rules.periods }),
     innings: rules.innings && t("game.rules.innings", { count: rules.innings }),
   };
-  const chosen = GAME_RULES.filter((rule) => texts[rule]);
+  const chosen = getRules(sportType).filter(({ name }) => texts[name]);
   if (chosen.length === 0) return null;
 
   return (
@@ -44,9 +44,9 @@ export function GameRulesLine({ sportType, metadata }: GameRulesLineProps) {
       aria-label={t("game.rules.label")}
       className="flex flex-wrap justify-center gap-x-1 text-center"
     >
-      {chosen.map((rule, index) => (
-        <TypographyMuted key={rule} as="li">
-          {texts[rule]}
+      {chosen.map(({ name }, index) => (
+        <TypographyMuted key={name} as="li">
+          {texts[name]}
           {index < chosen.length - 1 ? <span aria-hidden="true"> ·</span> : null}
         </TypographyMuted>
       ))}

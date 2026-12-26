@@ -85,6 +85,13 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
+      "game.form.rules",
+      "game.rules.label",
+    ],
+    reason: "the part of the form that opens; what a screen reader calls the list on the page",
+  },
+  {
+    keys: [
       "search.submit",
       "search.title",
     ],

@@ -1,40 +1,55 @@
 import { SportType } from "@/graphql/enums.generated";
 import { getFormats, SportFormat } from "@/lib/constants";
+import { type GameRules, getRules } from "@/lib/game-rules";
 import type { Translator } from "@/i18n/translator";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 
-function numberFields(t: Translator) {
-  const number = z
-    .custom<number>((value) => Number.isInteger(value) && Number(value) > 0, {
-      error: t("common.errors.positiveNumber"),
-      abort: false,
-    })
-    .optional();
-  return {
-    periods: number,
-    innings: number,
-    pointsPerSet: number,
-    pointsPerFinalSet: number,
-  };
+function checkRules(
+  t: Translator,
+  sportType: SportType,
+  value: Partial<GameRules>,
+  opened: Partial<GameRules>,
+  context: z.RefinementCtx,
+) {
+  for (const rule of getRules(sportType)) {
+    if (rule.kind !== "number") continue;
+    const typed = value[rule.name] ?? null;
+    if (typed === null || typed === opened[rule.name]) continue;
+    if (z.int().min(1).max(rule.max).safeParse(typed).success) continue;
+    context.addIssue({
+      code: "custom",
+      message: t("common.errors.numberRange", { min: 1, max: rule.max }),
+      path: ["rules", rule.name],
+    });
+  }
 }
 
 export function createGameFormSchema(t: Translator) {
   const schema = z
     .object({
-      ...numberFields(t),
       sportType: z.enum(SportType, t("game.form.selectSport")),
       format: z.enum(SportFormat).nullish(),
+      rules: z.custom<Partial<GameRules>>(),
     })
     .refine(
       ({ sportType, format }) => !!format || getFormats(sportType).length === 0,
       { error: t("game.form.selectFormat"), path: ["format"] },
+    )
+    .superRefine(({ sportType, rules }, context) =>
+      checkRules(t, sportType, rules, {}, context),
     );
   return z.any().pipe(schema);
 }
 
-export function updateGameFormSchema(t: Translator) {
-  return z.any().pipe(z.object(numberFields(t)));
+export function updateGameFormSchema(
+  t: Translator,
+  sportType: SportType,
+  opened: Partial<GameRules>,
+) {
+  return z
+    .any()
+    .superRefine(({ rules }, context) => checkRules(t, sportType, rules, opened, context));
 }
 
 export function scrollToComplaint(complaint: Element | null) {
@@ -43,9 +58,9 @@ export function scrollToComplaint(complaint: Element | null) {
 
 export function showFirstComplaint(
   form: HTMLFormElement | null,
-  openAdvancedOptions: () => void,
+  openRules: () => void,
 ) {
-  if (form?.querySelector("[hidden] [aria-invalid=true]")) flushSync(openAdvancedOptions);
+  if (form?.querySelector("[hidden] [aria-invalid=true]")) flushSync(openRules);
   const control = form?.querySelector<HTMLElement>("[aria-invalid=true]");
   if (!control) return;
   control.focus({ preventScroll: true });

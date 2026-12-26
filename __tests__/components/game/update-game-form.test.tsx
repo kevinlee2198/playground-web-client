@@ -129,7 +129,7 @@ function flip(name: string) {
 }
 
 function changePeriods(value: string) {
-  fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
+  fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
   changeNumber(/periods/i, value);
 }
 
@@ -162,7 +162,7 @@ beforeEach(() => {
   vi.mocked(toast.add).mockReset();
 });
 
-describe("UpdateGameForm's advanced options", () => {
+describe("UpdateGameForm's game rules", () => {
   it.each<[SportType, GameMetadataFragment, () => void | Promise<void>, object]>([
     [
       SportType.BASEBALL,
@@ -229,17 +229,55 @@ describe("UpdateGameForm's advanced options", () => {
     ],
   ])("send every changed value of a %s game", async (sportType, metadata, change, expected) => {
     renderForm({ sportType, metadata });
-    fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
     await change();
 
     expect((await savedInput()).metadata).toEqual(expected);
   });
 });
 
+describe("UpdateGameForm's lists", () => {
+  it.each<[string, SportType, GameMetadataFragment, string, object]>([
+    ["Best Of", SportType.TENNIS, tennis, "3", { tennis: { bestOf: null } }],
+    ["Best Of", SportType.PICKLEBALL, pickleball("RALLY"), "3", { pickleball: { bestOf: null } }],
+    [
+      "Points Per Game",
+      SportType.PICKLEBALL,
+      pickleball("RALLY"),
+      "11",
+      { pickleball: { pointsPerGame: null } },
+    ],
+    [
+      "Scoring Type",
+      SportType.PICKLEBALL,
+      pickleball("RALLY"),
+      "Rally scoring",
+      { pickleball: { scoringType: null } },
+    ],
+    ["Best Of", SportType.VOLLEYBALL, volleyball, "3", { volleyball: { bestOf: null } }],
+  ])(
+    "%s of a %s game is sent as null when it was taken back, and not at all when it was chosen again",
+    async (list, sportType, metadata, opened, expected) => {
+      renderForm({ sportType, metadata });
+      press("Game Rules");
+      const field = screen.getByRole("combobox", { name: list });
+      expect(field).toHaveTextContent(opened);
+      await pickOption(list, "Not set");
+      expect(field).toHaveTextContent("Not set");
+      expect(await savedInput()).toEqual({ id: "1", metadata: expected });
+
+      await screen.findByRole("button", { name: "Save" });
+      await pickOption(list, opened);
+      choose("Private");
+      expect(await savedInput(2)).toEqual({ id: "1", visibility: "PRIVATE" });
+    },
+  );
+});
+
 describe("UpdateGameForm's numbers", () => {
   function openWith(sportType: SportType, metadata: GameMetadataFragment) {
     renderForm({ sportType, metadata });
-    press("Advanced Options");
+    press("Game Rules");
   }
 
   it.each<[string, SportType, GameMetadataFragment, RegExp, object]>([
@@ -302,10 +340,10 @@ describe("UpdateGameForm for a sport the app does not know", () => {
     });
   });
 
-  it("offers no advanced options", () => {
+  it("offers no game rules", () => {
     renderForm(unknownSport);
 
-    expect(screen.queryByRole("button", { name: "Advanced Options" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Game Rules" })).toBeNull();
   });
 });
 
@@ -336,9 +374,9 @@ describe("UpdateGameForm with a current value the app does not know", () => {
 
   it("shows no scoring type, and saves another field without sending one", async () => {
     renderForm({ sportType: SportType.PICKLEBALL, metadata: pickleball("GOLDEN") });
-    fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
+    fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
     expect(screen.queryByText("GOLDEN")).toBeNull();
-    expect(screen.getByText("Select scoring type")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Scoring Type" })).toHaveTextContent("Not set");
     fireEvent.click(screen.getByRole("switch", { name: /win by/i }));
 
     expect((await savedInput()).metadata).toEqual({ pickleball: { winByTwo: false } });
@@ -504,8 +542,8 @@ describe("UpdateGameForm for a tennis game", () => {
       sportType: SportType.TENNIS,
       metadata: { ...tennis, tennisBestOf: null, tiebreakFinalSet: null } as GameMetadataFragment,
     });
-    press("Advanced Options");
-    expect(screen.getByText("Default: 3")).toBeInTheDocument();
+    press("Game Rules");
+    expect(screen.getByRole("combobox", { name: "Best Of" })).toHaveTextContent("Not set");
     choose("Private");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
@@ -513,17 +551,17 @@ describe("UpdateGameForm for a tennis game", () => {
 });
 
 describe("UpdateGameForm with something wrong", () => {
-  it("opens the folded options at the wrong number, and keeps the entries", async () => {
+  it.each(["0", "2.5", "100"])("opens the folded options at %s, and keeps the entries", async (typed) => {
     renderForm();
     choose("Private");
-    changePeriods("0");
-    press("Advanced Options");
+    changePeriods(typed);
+    press("Game Rules");
     press("Save");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a whole number above 0.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a whole number from 1 to 99.");
     const field = screen.getByRole("spinbutton", { name: "Number of Periods" });
     expect(field).toHaveFocus();
-    expect(field).toHaveValue(0);
+    expect(field).toHaveValue(Number(typed));
     expect(mockUpdateGame).not.toHaveBeenCalled();
 
     changeNumber(/periods/i, "2");
@@ -532,6 +570,24 @@ describe("UpdateGameForm with something wrong", () => {
       visibility: "PRIVATE",
       metadata: { basketball: { periods: 2 } },
     });
+  });
+
+  it("says it itself where the browser would only show its own bubble", async () => {
+    renderForm();
+    changePeriods("0");
+    screen.getByLabelText<HTMLInputElement>(/periods/i).setCustomValidity("wrong");
+    press("Save");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter a whole number from 1 to 99.",
+    );
+  });
+
+  it("is not stopped by a stored number above the limit", async () => {
+    renderForm({ metadata: { ...basketball, periods: 120 } as GameMetadataFragment });
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
 
   it("is not stopped by a stored choice that its list does not offer", async () => {
