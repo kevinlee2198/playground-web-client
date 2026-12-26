@@ -1,17 +1,14 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { GameCatchUpDocument } from "@/app/api/games/[id]/live/game-catch-up.generated";
 import {
-  answerCatchUp,
   answerGamePage,
+  answerMissingGamePage,
   answerVisitedGamePage,
 } from "../fixtures/game-answers";
 import { serveGameEvents } from "../fixtures/game-events";
-import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { mockBasketballStatsRow, mockGameStats } from "../fixtures/mock-data/game-stats";
+import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
-  liveGameOf,
   type MockGame,
   type MockTeam,
   mockGame,
@@ -104,15 +101,30 @@ test("an event changes the score and the stats of an open game", async ({
   const events = await openGame(page, next);
   const subscription = await events.subscription();
 
-  subscription.send({ __typename: "GameScoreUpdatedEvent", game: liveGameOf(game(6, 11)) });
-  subscription.send({
-    __typename: "GameStatsChangedEvent",
-    stats: mockGameStats(statsOf(11, 2)),
-  });
+  subscription.change(game(6, 11));
+  subscription.stats(statsOf(11, 2));
 
   await expect(homeScore(page, 11)).toBeVisible();
   await expect(points(page, 11)).toBeVisible();
   await expect(page.getByText(NOT_LIVE)).toHaveCount(0);
+});
+
+test("an event changes the stats of a tennis game", async ({ authenticatedPage: page, next }) => {
+  const tennisGame = { ...game(5, 0), ...tennisDoubles };
+  const acesOf = (aces: number, version: number) => ({
+    TENNIS: [
+      mockTennisStatsRow({ id: "7", version, user: { __typename: "User", id: maya.id }, aces }),
+    ],
+  });
+  const aces = (value: number) => page.getByRole("gridcell", { name: `Maya Lee, Aces, ${value}` });
+  answerGamePage(next, tennisGame, acesOf(2, 1));
+  const events = await serveGameEvents(page);
+  await page.goto("/en/game/game-live");
+  await expect(aces(2)).toBeVisible();
+
+  (await events.subscription()).stats(acesOf(3, 2));
+
+  await expect(aces(3)).toBeVisible();
 });
 
 test("one event changes the score of both sides", async ({ authenticatedPage: page, next }) => {
@@ -121,10 +133,7 @@ test("one event changes the score of both sides", async ({ authenticatedPage: pa
   await page.goto("/en/game/game-live");
   await expect(scoreboard(page)).toHaveText(/^Home Team9\D+Away Team4$/);
 
-  (await events.subscription()).send({
-    __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf(scoredGame(6, pointsScore(11), pointsScore(8))),
-  });
+  (await events.subscription()).change(scoredGame(6, pointsScore(11), pointsScore(8)));
 
   await expect(scoreboard(page)).toHaveText(/^Home Team11\D+Away Team8$/);
 });
@@ -135,10 +144,7 @@ test("a first score replaces the matchup", async ({ authenticatedPage: page, nex
   await page.goto("/en/game/game-live");
   await expect(scoreboard(page)).toContainText("Home Team vs Away Team");
 
-  (await events.subscription()).send({
-    __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf(scoredGame(6, pointsScore(2), pointsScore(0))),
-  });
+  (await events.subscription()).change(scoredGame(6, pointsScore(2), pointsScore(0)));
 
   await expect(scoreboard(page)).toHaveText(/^Home Team2\D+Away Team0$/);
 });
@@ -148,46 +154,14 @@ test("the start of the subscription brings what the page missed", async ({
   next,
 }) => {
   const events = await openGame(page, next);
-  answerCatchUp(next, game(7, 13), statsOf(13, 3));
 
-  (await events.subscription()).start();
+  (await events.subscription()).start(game(7, 13), statsOf(13, 3));
 
   await expect(homeScore(page, 13)).toBeVisible();
   await expect(points(page, 13)).toBeVisible();
 });
 
-test("a catch-up older than what the page shows is dropped, stats included, and another brings what it had", async ({
-  authenticatedPage: page,
-  next,
-}) => {
-  const events = await openGame(page, next);
-  const subscription = await events.subscription();
-  subscription.send({ __typename: "GameScoreUpdatedEvent", game: liveGameOf(game(8, 15)) });
-  await expect(homeScore(page, 15)).toBeVisible();
-  const seen = await page.evaluateHandle(() => {
-    const texts = new Set<string>();
-    new MutationObserver(() => texts.add(document.body.innerText)).observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
-    return texts;
-  });
-
-  answerCatchUp(next, game(6, 77), statsOf(88, 9));
-  const caughtUp = page.waitForResponse("**/api/games/game-live/live");
-  subscription.start();
-  await (await caughtUp).finished();
-  answerCatchUp(next, game(9, 17), statsOf(19, 10));
-
-  await expect(homeScore(page, 17)).toBeVisible();
-  await expect(points(page, 19)).toBeVisible();
-  await expect(page.getByText(NOT_LIVE)).toHaveCount(0);
-  const texts = await seen.evaluate((each) => [...each].join(" "));
-  expect(texts).not.toMatch(/77|88/);
-});
-
-test("an error leads to a new subscription and a catch-up, and the page says it is not live meanwhile", async ({
+test("an error leads to a new subscription, and the page says it is not live meanwhile", async ({
   authenticatedPage: page,
   next,
 }) => {
@@ -199,8 +173,7 @@ test("an error leads to a new subscription and a catch-up, and the page says it 
   await expect(page.getByRole("status").filter({ hasText: NOT_LIVE })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
 
-  answerCatchUp(next, game(7, 13), statsOf(13, 3));
-  second.start();
+  second.start(game(7, 13), statsOf(13, 3));
 
   await expect(page.getByText(NOT_LIVE)).toHaveCount(0);
   await expect(homeScore(page, 13)).toBeVisible();
@@ -228,31 +201,25 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   await expect(page.getByRole("button", { name: "Decline" })).toBeVisible();
   const subscription = await events.subscription();
 
-  subscription.send({
-    __typename: "GameUpdatedEvent",
-    game: {
-      ...open,
-      revision: 6,
-      startDate: "2027-01-15T12:00:00Z",
-      statEntryMode: "MANAGER_ONLY",
-      viewerInvitation: null,
-      location: {
-        id: "location-2",
-        name: "Harbor Gym",
-        address: {
-          street: null,
-          city: "New City",
-          state: "NC",
-          postalCode: null,
-          country: "US",
-        },
-        coordinates: null,
+  subscription.change({
+    ...open,
+    ...game(6, 11),
+    ...answers,
+    startDate: "2027-01-15T12:00:00Z",
+    statEntryMode: "MANAGER_ONLY",
+    viewerInvitation: null,
+    location: {
+      id: "location-2",
+      name: "Harbor Gym",
+      address: {
+        street: null,
+        city: "New City",
+        state: "NC",
+        postalCode: null,
+        country: "US",
       },
+      coordinates: null,
     },
-  });
-  subscription.send({
-    __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf({ ...open, ...game(7, 11), ...answers }),
   });
 
   await expect(homeScore(page, 11)).toBeVisible();
@@ -297,10 +264,7 @@ test("a live update changes the buttons", async ({ authenticatedPage: page, next
       mockTeam({ id: "away", name: "Away Team", roster: [olive], canJoin: true }),
     ]),
   });
-  (await events.subscription()).send({
-    __typename: "GameStartedEvent",
-    game: liveGameOf(started),
-  });
+  (await events.subscription()).change(started);
 
   await expect(end).toBeVisible();
   await expect(start).toHaveCount(0);
@@ -314,86 +278,88 @@ test("a player who is removed and added again gets the kept stats back", async (
 }) => {
   const events = await openGame(page, next);
   const subscription = await events.subscription();
-  subscription.send({ __typename: "TeamRosterUpdatedEvent", game: liveGameOf(game(6, 11, [])) });
+  subscription.change(game(6, 11, []));
   await expect(homeScore(page, 11)).toBeVisible();
   await expect(points(page, 9)).toHaveCount(0);
 
-  answerCatchUp(next, game(7, 13), statsOf(9, 1));
-  subscription.send({ __typename: "TeamRosterUpdatedEvent", game: liveGameOf(game(7, 13)) });
+  subscription.change(game(7, 13));
 
   await expect(homeScore(page, 13)).toBeVisible();
   await expect(points(page, 9)).toBeVisible();
 });
 
-test("a catch-up takes away stats the server has deleted", async ({
-  authenticatedPage: page,
-  next,
-}) => {
+test("stats deleted on the server go away", async ({ authenticatedPage: page, next }) => {
   const events = await openGame(page, next);
-  answerCatchUp(next, game(7, 13), { BASKETBALL: [] });
 
-  (await events.subscription()).start();
+  (await events.subscription()).stats({ BASKETBALL: [] });
 
-  await expect(homeScore(page, 13)).toBeVisible();
   await expect(points(page, "no value")).toBeVisible();
   await expect(points(page, 9)).toHaveCount(0);
 });
 
-test("stats deleted with a player who was removed and added again at once go away", async ({
+test("a game the viewer may no longer see becomes a page that is not found", async ({
   authenticatedPage: page,
   next,
 }) => {
   const events = await openGame(page, next);
   const subscription = await events.subscription();
-  answerCatchUp(next, game(7, 13), { BASKETBALL: [] });
-  const caughtUp = page.waitForResponse("**/api/games/game-live/live");
+  answerMissingGamePage(next);
 
-  subscription.send({ __typename: "TeamRosterUpdatedEvent", game: liveGameOf(game(6, 11, [])) });
-  subscription.send({ __typename: "TeamRosterUpdatedEvent", game: liveGameOf(game(7, 13)) });
-  await (await caughtUp).finished();
+  subscription.fail("FORBIDDEN");
 
-  await expect(homeScore(page, 13)).toBeVisible();
-  await expect(points(page, "no value")).toBeVisible();
-  await expect(points(page, 9)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(homeScore(page, 9)).toHaveCount(0);
 });
 
-test("a failed catch-up is repeated until it brings what the page missed", async ({
+test("a silent connection is replaced, and the page says so meanwhile", async ({
   authenticatedPage: page,
   next,
 }) => {
+  await page.clock.install();
   const events = await openGame(page, next);
-  const subscription = await events.subscription();
-  next.onFetch(answer(GameCatchUpDocument, () => new Response(null, { status: 503 })));
+  (await events.subscription()).start(game(5, 9), statsOf(9, 1));
+  await expect(page.getByText(NOT_LIVE)).toHaveCount(0);
 
-  subscription.start();
-  await expect(page.getByRole("status").filter({ hasText: NOT_LIVE })).toBeVisible({
-    timeout: 15_000,
-  });
-  answerCatchUp(next, game(7, 13), statsOf(13, 3));
+  await page.clock.fastForward(46_000);
+  const second = await events.subscription(2);
+  await page.clock.fastForward(4_000);
+  await expect(page.getByText(NOT_LIVE)).toBeVisible();
 
-  await expect(homeScore(page, 13)).toBeVisible({ timeout: 15_000 });
-  await expect(points(page, 13)).toBeVisible();
+  second.start(game(7, 13), statsOf(13, 3));
+  await expect(homeScore(page, 13)).toBeVisible();
   await expect(page.getByText(NOT_LIVE)).toHaveCount(0);
 });
 
-test("a game that is gone stops the live updates, and stays on the page", async ({
+test("without a first event the page says it is not live, and subscribes again", async ({
   authenticatedPage: page,
   next,
 }) => {
+  await page.clock.install();
   const events = await openGame(page, next);
-  const subscription = await events.subscription();
-  next.onFetch(answer(GameCatchUpDocument, () => ({ data: { game: null } })));
+  await events.subscription();
 
-  subscription.start();
+  await page.clock.fastForward(11_000);
+  await page.clock.fastForward(3_500);
 
-  await expect(
-    page.getByRole("status").filter({ hasText: "Live updates have stopped" }),
-  ).toBeVisible();
-  await expect(homeScore(page, 9)).toBeVisible();
-  await expect(points(page, 9)).toBeVisible();
+  await expect(page.getByText(NOT_LIVE)).toBeVisible();
+  await events.subscription(2);
 });
 
-test("a signed-out viewer catches up, and is told on a narrow screen when live updates stop", async ({
+test("when the sign-in has ended the page offers sign in, and keeps the game", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  await page.route("**/api/live-token", (route) => route.fulfill({ json: null }));
+  const events = await openGame(page, next);
+
+  await expect(
+    page.getByRole("status").filter({ hasText: "Sign in to see live updates" }),
+  ).toBeVisible();
+  await events.subscription(0);
+  await expect(homeScore(page, 9)).toBeVisible();
+});
+
+test("a signed-out viewer sees what changed, and is told on a narrow screen when live updates stop", async ({
   unauthenticatedPage: page,
   next,
 }) => {
@@ -401,13 +367,12 @@ test("a signed-out viewer catches up, and is told on a narrow screen when live u
   answerVisitedGamePage(next, game(5, 9), statsOf(9, 1));
   const events = await serveGameEvents(page);
   await page.goto("/en/game/game-live");
-  answerCatchUp(next, game(7, 13), statsOf(13, 3));
   const subscription = await events.subscription();
-  subscription.start();
+  subscription.start(game(7, 13), statsOf(13, 3));
   await expect(homeScore(page, 13)).toBeVisible();
   await expect(page.getByText("Live updates have stopped")).toHaveCount(0);
 
-  subscription.fail("FORBIDDEN");
+  subscription.fail("BAD_REQUEST");
 
   const status = page.getByRole("status").filter({ hasText: "Live updates have stopped" });
   await expect(status).toBeVisible();

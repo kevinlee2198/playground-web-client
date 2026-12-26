@@ -86,7 +86,7 @@ describe("the game page for someone who is signed in", () => {
     ]);
     expect(props.currentUserId).toBe("7");
     expect(props.initialMediaPageInfo).toEqual({ hasNextPage: true, endCursor: "m1" });
-    expect(props.initialStats).toEqual({ BASKETBALL: [] });
+    expect(props.initialStats).toEqual(game.stats);
     expect(props.game).not.toHaveProperty("media");
     expect(props.game).not.toHaveProperty("stats");
   });
@@ -107,13 +107,13 @@ describe("the game page for someone who is signed in", () => {
     const props = await openPage();
 
     expect(screen.getByText("the game")).toBeInTheDocument();
-    expect(props.initialStats).toEqual({ BASKETBALL: null });
+    expect(props.initialStats).toBeNull();
   });
 
   it.each(Object.values(GameStatus))("reads the stats of a %s game", async (gameStatus) => {
     answers.set(GamePageDocument, { data: { game: { ...game, gameStatus } } });
 
-    expect((await openPage()).initialStats).toEqual({ BASKETBALL: [] });
+    expect((await openPage()).initialStats).toEqual(game.stats);
   });
 
   it("shows the game when errors came with it", async () => {
@@ -139,7 +139,7 @@ describe("the game page for a visitor", () => {
 
     expect(sentDocuments()).toEqual([GamePageDocument]);
     expect(props.currentUserId).toBeNull();
-    expect(props.initialStats).toEqual({ BASKETBALL: [] });
+    expect(props.initialStats).toEqual(game.stats);
   });
 
   it.each([

@@ -1,6 +1,6 @@
 import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type {
-  GameLiveFragment,
   GameParticipant_IndividualParticipant_Fragment,
   GameUser_User_Fragment,
   SideScore_PointsScore_Fragment,
@@ -115,31 +115,9 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
   return { ...ownerCan(game), ...game };
 }
 
-export function liveGameOf(game: MockGame): GameLiveFragment {
-  return {
-    id: game.id,
-    revision: game.revision,
-    gameStatus: game.gameStatus,
-    canUpdate: game.canUpdate,
-    canDelete: game.canDelete,
-    canStart: game.canStart,
-    canEnd: game.canEnd,
-    canFinalizeResults: game.canFinalizeResults,
-    canUnfinalizeResults: game.canUnfinalizeResults,
-    canManageEditors: game.canManageEditors,
-    canInvite: game.canInvite,
-    canAddParticipants: game.canAddParticipants,
-    canEnterStats: game.canEnterStats,
-    canEnterOwnStats: game.canEnterOwnStats,
-    canAddMedia: game.canAddMedia,
-    canModerateMedia: game.canModerateMedia,
-    canJoin: game.canJoin,
-    canLeave: game.canLeave,
-    visibility: game.visibility,
-    shareToken: game.shareToken,
-    metadata: game.metadata,
-    participants: game.participants,
-  };
+export function eventGameOf(game: MockGame): GameDetailFragment {
+  const { media: _media, ...eventGame } = game;
+  return eventGame;
 }
 
 export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {

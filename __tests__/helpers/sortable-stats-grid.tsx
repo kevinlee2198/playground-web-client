@@ -8,17 +8,13 @@ import {
 } from "@/lib/stats/categories";
 import type { StatsDefinition } from "@/lib/stats/definition";
 import { initialSort, toggleSort } from "@/lib/stats/sort";
-import type { UserRef } from "@/lib/types/game";
 import type { StatsNode, UserStatsRow } from "@/lib/types/stats/base";
 import { type ComponentProps, useMemo, useState } from "react";
 
+const NO_ROWS = Object.fromEntries(Object.keys(STAT_CATEGORIES).map((category) => [category, []]));
+
 export function storeOf(stats: GameStatsSnapshot): StatsStore {
-  const rows = Object.values(stats) as ({ user: UserRef }[] | null)[];
-  return createStatsStore({
-    revision: 0,
-    rosterUserIds: new Set(rows.flatMap((each) => each?.map(({ user }) => user.id) ?? [])),
-    stats,
-  });
+  return createStatsStore({ ...NO_ROWS, ...stats });
 }
 
 type StatsGridProps<K extends StatCategoryKey> = Omit<

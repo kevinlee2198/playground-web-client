@@ -1,6 +1,6 @@
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type { Translator } from "@/i18n/translator";
 import type {
-  GameLiveFragment,
   GameParticipant_TeamInstance_Fragment,
   GameParticipantFragment,
 } from "@/graphql/game.generated";
@@ -39,7 +39,7 @@ export function getParticipantName(
   return who.displayName;
 }
 
-export function rosterUserIds({ edges }: GameLiveFragment["participants"]): Set<string> {
+export function rosterUserIds({ edges }: GameDetailFragment["participants"]): Set<string> {
   const members = edges.flatMap(({ node }) =>
     node.__typename === "TeamInstance" ? node.roster : [node.participant],
   );

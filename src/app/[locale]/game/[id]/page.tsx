@@ -7,7 +7,7 @@ import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
 import { formatAddress } from "@/lib/location-utils";
-import { statsSnapshotOf } from "@/lib/stats/stats-snapshot";
+import { userStatsOf } from "@/lib/stats/user-stats";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound, unstable_rethrow } from "next/navigation";
@@ -80,7 +80,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
         game={game}
         initialMedia={media.edges}
         initialMediaPageInfo={media.pageInfo}
-        initialStats={statsSnapshotOf(game.sportType, stats)}
+        initialStats={stats && userStatsOf(stats)}
         currentUserId={currentUserId}
       >
         <GameDetailHero game={game} locationText={locationText} />

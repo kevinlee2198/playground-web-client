@@ -6,11 +6,10 @@ import { GameMediaSection } from "@/components/game/game-media-section";
 import { GameParticipants } from "@/components/game/game-participants";
 import { InvitationActionCard } from "@/components/game/invitation-action-card";
 import { getParticipantName, rosterUserIds } from "@/components/game/score/participant-utils";
-import { createStatsStore, type StatsStoreSnapshot } from "@/components/game/stats-grid/stats-store";
+import { createStatsStore } from "@/components/game/stats-grid/stats-store";
 import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import { NotLive } from "@/components/playground/not-live";
-import type { GameLiveFragment } from "@/graphql/game.generated";
-import { useGameSubscription } from "@/hooks/use-game-subscription";
+import { useGameEvents } from "@/hooks/use-game-events";
 import {
   getSportParticipationType,
   isKnownSport,
@@ -18,8 +17,7 @@ import {
   ParticipationType,
 } from "@/lib/constants";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
-import type { GameStatsSnapshot, StatCategoryKey } from "@/lib/stats/categories";
-import { statsSnapshotOf } from "@/lib/stats/stats-snapshot";
+import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { useTranslations } from "next-intl";
 import {
@@ -27,41 +25,28 @@ import {
   type ReactNode,
   useContext,
   useEffect,
-  useReducer,
   useRef,
   useState,
 } from "react";
 import type { GameDetailFragment } from "./game-detail-client.generated";
-import { gameLiveReducer, type LiveGameState } from "./game-live-reducer";
 
-const GameLiveContext = createContext<LiveGameState | null>(null);
+const GameLiveContext = createContext<GameDetailFragment | null>(null);
 
-export function useGameLiveContext(): LiveGameState | null {
+export function useGameLiveContext(): GameDetailFragment | null {
   return useContext(GameLiveContext);
-}
-
-function statsSnapshot(
-  { revision, participants }: GameLiveFragment,
-  stats: GameStatsSnapshot,
-): StatsStoreSnapshot {
-  return {
-    revision,
-    rosterUserIds: participants ? rosterUserIds(participants) : null,
-    stats,
-  };
 }
 
 interface GameDetailClientProps {
   game: GameDetailFragment;
   initialMedia: Edge<GameMediaFragment>[];
   initialMediaPageInfo: ForwardPageInfo;
-  initialStats: GameStatsSnapshot;
+  initialStats: GameStatsSnapshot | null;
   currentUserId: string | null;
   children: ReactNode;
 }
 
 export function GameDetailClient({
-  game,
+  game: pageGame,
   initialMedia,
   initialMediaPageInfo,
   initialStats,
@@ -69,73 +54,55 @@ export function GameDetailClient({
   children,
 }: GameDetailClientProps) {
   const t = useTranslations();
-  const [state, dispatch] = useReducer(gameLiveReducer, { game });
-  const [statsStore] = useState(() => createStatsStore(statsSnapshot(game, initialStats)));
+  const [game, setGame] = useState(pageGame);
+  const [statsStore] = useState(() => createStatsStore(initialStats));
 
-  const { state: liveState, requestCatchUp } = useGameSubscription(game.id, {
-    onGame: (liveGame) => {
-      dispatch({ type: "GAME_EVENT", game: liveGame });
-      const { isApplied, hasNewPlayers } = statsStore.applySnapshot(statsSnapshot(liveGame, {}));
-      if (hasNewPlayers) requestCatchUp();
-      return isApplied;
-    },
-    onStats: (stats) => {
-      const changed = statsSnapshotOf(game.sportType, stats);
-      for (const category of Object.keys(changed) as StatCategoryKey[]) {
-        const rows = changed[category];
-        if (rows) statsStore.applySaved(category, { rows });
-      }
-    },
-    onCatchUpStart: () => {
-      const applyToStore = statsStore.startCatchUp();
-      return ({ game: nextGame, stats }) => {
-        dispatch({ type: "SYNC_FROM_SERVER", game: nextGame });
-        return applyToStore(statsSnapshot(nextGame, stats)).isApplied;
-      };
-    },
-  });
+  function swapGame(next: GameDetailFragment) {
+    setGame((held) => (next.revision < held.revision ? held : next));
+  }
+
+  const liveState = useGameEvents(pageGame.id, { onGame: swapGame, onStats: statsStore.swap });
+
+  const prevPageGameRef = useRef(pageGame);
+  useEffect(() => {
+    if (prevPageGameRef.current !== pageGame) {
+      prevPageGameRef.current = pageGame;
+      swapGame(pageGame);
+      if (initialStats) statsStore.fill(initialStats);
+    }
+  }, [pageGame, initialStats, statsStore]);
 
   const prevGameRef = useRef(game);
-  useEffect(() => {
-    if (prevGameRef.current !== game) {
-      prevGameRef.current = game;
-      dispatch({ type: "SYNC_FROM_SERVER", game });
-      const { isApplied } = statsStore.applySnapshot(statsSnapshot(game, initialStats));
-      if (!isApplied) requestCatchUp();
-    }
-  }, [game, initialStats, statsStore, requestCatchUp]);
-
-  const prevStateRef = useRef(state);
   const announcerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const prev = prevStateRef.current;
-    prevStateRef.current = state;
+    const prev = prevGameRef.current;
+    prevGameRef.current = game;
 
-    if (prev === state) return;
+    if (prev === game) return;
 
     let message = "";
 
-    if (prev.game.gameStatus !== state.game.gameStatus) {
-      if (state.game.gameStatus === "FINALIZED") {
+    if (prev.gameStatus !== game.gameStatus) {
+      if (game.gameStatus === "FINALIZED") {
         message = t("game.live.resultsFinalized");
-      } else if (prev.game.gameStatus === "FINALIZED") {
+      } else if (prev.gameStatus === "FINALIZED") {
         message = t("game.live.resultsUnfinalized");
-      } else if (state.game.gameStatus === "IN_PROGRESS") {
+      } else if (game.gameStatus === "IN_PROGRESS") {
         message = t("game.live.gameStarted");
-      } else if (state.game.gameStatus === "COMPLETE") {
+      } else if (game.gameStatus === "COMPLETE") {
         message = t("game.live.gameEnded");
-      } else if (state.game.gameStatus === "CANCELLED") {
+      } else if (game.gameStatus === "CANCELLED") {
         message = t("game.live.gameCancelled");
       }
     } else if (
-      prev.game.participants.edges.length !==
-      state.game.participants.edges.length
+      prev.participants.edges.length !==
+      game.participants.edges.length
     ) {
       const prevIds = new Set(
-        prev.game.participants.edges.map((e) => e.node.id),
+        prev.participants.edges.map((e) => e.node.id),
       );
-      const newParticipant = state.game.participants.edges.find(
+      const newParticipant = game.participants.edges.find(
         (e) => !prevIds.has(e.node.id),
       );
       if (newParticipant) {
@@ -146,7 +113,7 @@ export function GameDetailClient({
       }
     } else {
       const namedSideIds = new Set(
-        prev.game.participants.edges
+        prev.participants.edges
           .filter(
             (e) =>
               e.node.__typename === "IndividualParticipant" &&
@@ -154,7 +121,7 @@ export function GameDetailClient({
           )
           .map((e) => e.node.id),
       );
-      const sideVacated = state.game.participants.edges.some(
+      const sideVacated = game.participants.edges.some(
         (e) =>
           e.node.__typename === "IndividualParticipant" &&
           e.node.participant === null &&
@@ -172,55 +139,55 @@ export function GameDetailClient({
       }, 5000);
       return () => clearTimeout(timeout);
     }
-  }, [state, t]);
+  }, [game, t]);
 
   const isParticipant =
-    currentUserId != null && rosterUserIds(state.game.participants).has(currentUserId);
+    currentUserId != null && rosterUserIds(game.participants).has(currentUserId);
 
-  const canContribute = state.game.canAddMedia;
+  const canContribute = game.canAddMedia;
 
-  const sportFormat = getFormatFromMetadata(state.game.metadata);
-  const isTeamBased = isKnownSport(state.game.sportType)
-    ? getSportParticipationType(state.game.sportType, sportFormat) ===
+  const sportFormat = getFormatFromMetadata(game.metadata);
+  const isTeamBased = isKnownSport(game.sportType)
+    ? getSportParticipationType(game.sportType, sportFormat) ===
       ParticipationType.TEAM
     : null;
 
   return (
-    <GameLiveContext.Provider value={state}>
+    <GameLiveContext.Provider value={game}>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
       {children}
 
-      {state.game.viewerInvitation && (
+      {game.viewerInvitation && (
         <InvitationActionCard
-          invitation={state.game.viewerInvitation}
+          invitation={game.viewerInvitation}
           isParticipant={isParticipant}
           isTeamBased={isTeamBased}
         />
       )}
 
-      <GameDetailActions game={state.game} />
+      <GameDetailActions game={game} />
 
       <section className="mt-8">
         {currentUserId != null && (
-          <GameParticipants game={state.game} currentUserId={currentUserId} />
+          <GameParticipants game={game} currentUserId={currentUserId} />
         )}
       </section>
 
       <section className="mt-8">
         <GameMediaSection
-          gameId={state.game.id}
+          gameId={game.id}
           initialMedia={initialMedia}
           initialPageInfo={initialMediaPageInfo}
           canContribute={canContribute}
           currentUserId={currentUserId}
-          canModerateMedia={state.game.canModerateMedia}
-          gameVisibility={state.game.visibility}
+          canModerateMedia={game.canModerateMedia}
+          gameVisibility={game.visibility}
         />
       </section>
 
       <StatsStoreProvider value={statsStore}>
-        <GameStats game={state.game} currentUserId={currentUserId} />
+        <GameStats game={game} currentUserId={currentUserId} />
       </StatsStoreProvider>
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />

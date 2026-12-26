@@ -18,8 +18,7 @@ interface GameHeroContentProps {
 
 export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
   const t = useTranslations();
-  const liveContext = useGameLiveContext();
-  const liveGame = liveContext?.game ?? game;
+  const liveGame = useGameLiveContext() ?? game;
 
   const isLive = liveGame.gameStatus === GameStatus.IN_PROGRESS;
   const badgeVariant = GameStatusBadgeVariant[liveGame.gameStatus];

@@ -4,8 +4,10 @@ import {
   type GamePageQuery,
   GamePageViewerDocument,
 } from "@/app/[locale]/game/[id]/game-page.generated";
-import { GameCatchUpDocument } from "@/app/api/games/[id]/live/game-catch-up.generated";
-import type { GameWithStatsFragment } from "@/components/game/live/game-detail-client.generated";
+import type {
+  GameDetailFragment,
+  GameWithStatsFragment,
+} from "@/components/game/live/game-detail-client.generated";
 import { isKnownSport } from "@/lib/constants";
 import { SPORT_CATEGORIES } from "@/lib/stats/categories";
 import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
@@ -33,9 +35,12 @@ export function answerMissingGamePage(next: NextFixture) {
   answerViewer(next);
 }
 
-type MockStats = Partial<GameStatsFragment> | null;
+export type MockStats = Partial<GameStatsFragment> | null;
 
-function withStats(game: MockGame, stats: MockStats): GameWithStatsFragment & MockGame {
+export function withStats<TGame extends GameDetailFragment>(
+  game: TGame,
+  stats: MockStats,
+): TGame & GameWithStatsFragment {
   if (!stats) return { ...game, stats: null };
   const categories = isKnownSport(game.sportType) ? SPORT_CATEGORIES[game.sportType] : [];
   const emptyLists = Object.fromEntries(categories.map((category) => [category, []]));
@@ -57,13 +62,4 @@ export function answerGamePage(
 ) {
   answerGame(next, withStats(mockGame(overrides), stats));
   answerViewer(next);
-}
-
-export function answerCatchUp(
-  next: NextFixture,
-  overrides?: Partial<MockGame>,
-  stats: MockStats = {},
-) {
-  const game = withStats(mockGame(overrides), stats);
-  next.onFetch(answer(GameCatchUpDocument, () => ({ data: { game } })));
 }

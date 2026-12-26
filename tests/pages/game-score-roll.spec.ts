@@ -4,7 +4,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage } from "../fixtures/game-answers";
 import { serveGameEvents } from "../fixtures/game-events";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { liveGameOf, mockGame, mockTeam, pointsScore } from "../fixtures/mock-data/games";
+import { mockGame, mockTeam, pointsScore } from "../fixtures/mock-data/games";
 
 const WHOLE_PIXEL_ROUNDING = 1;
 
@@ -28,7 +28,7 @@ function gameWith(homeScore: number) {
 
 async function homeScores(events: Awaited<ReturnType<typeof serveGameEvents>>, score: number) {
   const subscription = await events.subscription();
-  subscription.send({ __typename: "GameScoreUpdatedEvent", game: liveGameOf(gameWith(score)) });
+  subscription.change(gameWith(score));
 }
 
 async function watchScoreMotion(page: Page) {

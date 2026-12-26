@@ -1,20 +1,13 @@
-import type { GameStatsSnapshot, StatCategoryKey, StatsRows } from "@/lib/stats/categories";
-
-type StatsRow<K extends StatCategoryKey> = StatsRows<K>[number];
+import type {
+  GameStatsSnapshot,
+  StatCategoryKey,
+  StatsFragment,
+  StatsRows,
+} from "@/lib/stats/categories";
+import { isUserStatsRow } from "@/lib/types/stats/base";
 
 export interface RowView<K extends StatCategoryKey> {
-  server: StatsRow<K> | null;
-}
-
-export interface StatsStoreSnapshot {
-  revision: number;
-  rosterUserIds: ReadonlySet<string> | null;
-  stats: GameStatsSnapshot;
-}
-
-interface SnapshotOutcome {
-  isApplied: boolean;
-  hasNewPlayers: boolean;
+  server: StatsRows<K>[number] | null;
 }
 
 export interface StatsStore {
@@ -23,33 +16,19 @@ export interface StatsStore {
   isReadFailed: (category: StatCategoryKey) => boolean;
   subscribeRow: (category: StatCategoryKey, userId: string, listener: () => void) => () => void;
   subscribeCategory: (category: StatCategoryKey, listener: () => void) => () => void;
-  applySaved: <K extends StatCategoryKey>(category: K, event: { rows: StatsRows<K> }) => void;
-  applySnapshot: (snapshot: StatsStoreSnapshot) => SnapshotOutcome;
-  startCatchUp: () => (snapshot: StatsStoreSnapshot) => SnapshotOutcome;
+  swap: (stats: GameStatsSnapshot) => void;
+  fill: (stats: GameStatsSnapshot) => void;
 }
 
-type RowViews = {
-  [K in StatCategoryKey]?: Map<string, RowView<K>>;
-};
-
-type RowIds = ReadonlyMap<StatCategoryKey, ReadonlySet<string>>;
+type RowViews<K extends StatCategoryKey> = ReadonlyMap<string, RowView<K>>;
 
 function rowKey(category: StatCategoryKey, userId: string): string {
   return `${category} ${userId}`;
 }
 
-function supersedes<K extends StatCategoryKey>(row: StatsRow<K>, current: StatsRow<K>): boolean {
-  return row.id === current.id
-    ? row.version > current.version
-    : BigInt(row.id) > BigInt(current.id);
-}
-
-export function createStatsStore(initial: StatsStoreSnapshot): StatsStore {
-  const views: RowViews = {};
-  const reads = new Map<StatCategoryKey, "loaded" | "failed">();
+export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore {
+  const views: { [K in StatCategoryKey]?: RowViews<K> } = {};
   const listeners = new Map<string, Set<() => void>>();
-  let revision = initial.revision;
-  let roster: ReadonlySet<string> = new Set();
 
   function subscribe(key: string, listener: () => void) {
     const others = listeners.get(key) ?? new Set();
@@ -64,105 +43,50 @@ export function createStatsStore(initial: StatsStoreSnapshot): StatsStore {
     for (const listener of listeners.get(key) ?? []) listener();
   }
 
-  function viewsOf<K extends StatCategoryKey>(category: K): Map<string, RowView<K>> {
-    return (views[category] ??= new Map() as RowViews[K])!;
+  function viewsOf<K extends StatCategoryKey>(category: K): RowViews<K> | undefined {
+    return views[category];
   }
 
-  function merge<K extends StatCategoryKey>(category: K, rows: StatsRows<K>) {
-    const current = viewsOf(category);
-    const changedUserIds: string[] = [];
-    for (const row of rows) {
-      const known = current.get(row.user.id)?.server;
-      if (known && !supersedes<K>(row, known)) continue;
-      current.set(row.user.id, { server: row });
-      changedUserIds.push(row.user.id);
-    }
-    for (const userId of changedUserIds) notify(rowKey(category, userId));
-    return changedUserIds.length > 0;
-  }
-
-  function drop(category: StatCategoryKey, userIds: string[]) {
-    const dropped = userIds.filter((userId) => views[category]?.delete(userId));
-    for (const userId of dropped) notify(rowKey(category, userId));
-    return dropped.length > 0;
-  }
-
-  function dropDeleted<K extends StatCategoryKey>(
+  function swapCategory<K extends StatCategoryKey>(
     category: K,
-    rows: StatsRows<K>,
-    rowIdsAtStart: RowIds,
+    rows: readonly StatsFragment<K>[],
   ) {
-    const userIdsInRead = new Set(rows.map(({ user }) => user.id));
-    const deletedUserIds = store
-      .getServerRows(category)
-      .filter(({ id, user }) => rowIdsAtStart.get(category)?.has(id) && !userIdsInRead.has(user.id))
-      .map(({ user }) => user.id);
-    return drop(category, deletedUserIds);
-  }
-
-  function onRosterChanged(userIdsOnRoster: ReadonlySet<string>) {
-    const removed = [...roster].filter((userId) => !userIdsOnRoster.has(userId));
-    roster = userIdsOnRoster;
-    for (const category of Object.keys(views) as StatCategoryKey[]) {
-      if (drop(category, removed)) notify(category);
+    const held = viewsOf(category);
+    const next = new Map<string, RowView<K>>();
+    for (const row of rows.filter(isUserStatsRow)) {
+      const known = held?.get(row.user.id);
+      const isKnown = known?.server?.id === row.id && row.version <= known.server.version;
+      next.set(row.user.id, isKnown ? known : { server: row });
     }
+    (views as Record<K, RowViews<K>>)[category] = next;
+
+    const userIds = new Set([...(held?.keys() ?? []), ...next.keys()]);
+    const changed = [...userIds].filter((userId) => held?.get(userId) !== next.get(userId));
+    for (const userId of changed) notify(rowKey(category, userId));
+    if (!held || changed.length > 0) notify(category);
   }
 
-  function applyRead<K extends StatCategoryKey>(
-    category: K,
-    rows: StatsRows<K> | null,
-    rowIdsAtStart: RowIds,
-  ) {
-    const before = reads.get(category);
-    if (rows !== null) reads.set(category, "loaded");
-    else if (before !== "loaded") reads.set(category, "failed");
-    const hasDropped = rows !== null && dropDeleted(category, rows, rowIdsAtStart);
-    const hasNewRows = merge(category, rows?.filter(({ user }) => roster.has(user.id)) ?? []);
-    if (hasDropped || hasNewRows || reads.get(category) !== before) notify(category);
+  function isReadFailed(category: StatCategoryKey) {
+    return views[category] === undefined;
   }
 
-  function heldRowIds(): RowIds {
-    const categories = Object.keys(views) as StatCategoryKey[];
-    return new Map(
-      categories.map((category) => [
-        category,
-        new Set(store.getServerRows(category).map(({ id }) => id)),
-      ]),
-    );
-  }
-
-  function apply(
-    { revision: newRevision, rosterUserIds: newRoster, stats }: StatsStoreSnapshot,
-    rowIdsAtStart: RowIds,
-  ): SnapshotOutcome {
-    if (newRevision < revision) return { isApplied: false, hasNewPlayers: false };
-    revision = newRevision;
-    const rosterUserIds = newRoster ?? roster;
-    const hasNewPlayers = [...rosterUserIds].some((userId) => !roster.has(userId));
-    onRosterChanged(rosterUserIds);
+  function swapWhere(stats: GameStatsSnapshot, isWanted: (category: StatCategoryKey) => boolean) {
     for (const category of Object.keys(stats) as StatCategoryKey[]) {
       const rows = stats[category];
-      if (rows !== undefined) applyRead(category, rows, rowIdsAtStart);
+      if (rows && isWanted(category)) swapCategory(category, rows);
     }
-    return { isApplied: true, hasNewPlayers };
   }
 
   const store: StatsStore = {
-    getRow: (category, userId) => viewsOf(category).get(userId),
+    getRow: (category, userId) => viewsOf(category)?.get(userId),
     getServerRows: (category) =>
-      [...viewsOf(category).values()].flatMap(({ server }) => server ?? []),
-    isReadFailed: (category) => reads.get(category) === "failed",
+      [...(viewsOf(category)?.values() ?? [])].flatMap(({ server }) => server ?? []),
+    isReadFailed,
     subscribeRow: (category, userId, listener) => subscribe(rowKey(category, userId), listener),
     subscribeCategory: subscribe,
-    applySaved(category, { rows }) {
-      if (merge(category, rows)) notify(category);
-    },
-    applySnapshot: (snapshot) => apply(snapshot, new Map()),
-    startCatchUp() {
-      const rowIdsAtStart = heldRowIds();
-      return (snapshot) => apply(snapshot, rowIdsAtStart);
-    },
+    swap: (stats) => swapWhere(stats, () => true),
+    fill: (stats) => swapWhere(stats, isReadFailed),
   };
-  store.applySnapshot(initial);
+  if (initial) store.fill(initial);
   return store;
 }

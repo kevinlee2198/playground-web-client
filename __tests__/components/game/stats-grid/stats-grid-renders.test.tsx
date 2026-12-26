@@ -66,7 +66,8 @@ describe("a row that changes live", () => {
   });
 
   function renderLive() {
-    const store = storeOf({ BASKETBALL: PLAYERS.map((_, index) => rowOf(index, 100 - index)) });
+    const rows = PLAYERS.map((_, index) => rowOf(index, 100 - index));
+    const store = storeOf({ BASKETBALL: rows });
     renderWithMessages(
       <StatsStoreProvider value={store}>
         <StatsGrid
@@ -83,7 +84,11 @@ describe("a row that changes live", () => {
     vi.mocked(useTabIndex).mockClear();
     return (index: number, points: number) =>
       act(() =>
-        store.applySaved("BASKETBALL", { rows: [{ ...rowOf(index, points, 1), assists: 1 }] }),
+        store.swap({
+          BASKETBALL: rows.map((row, each) =>
+            each === index ? { ...rowOf(index, points, 1), assists: 1 } : { ...row },
+          ),
+        }),
       );
   }
 
