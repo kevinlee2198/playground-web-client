@@ -18,7 +18,7 @@ This document describes every authorization rule enforced by the backend. Use it
   - [Individual Participant](#individual-participant)
   - [Players on a Team](#players-on-a-team)
 - [Game Results and Statistics](#game-results-and-statistics)
-  - [Scores (Participant Metadata)](#scores-participant-metadata)
+  - [Scores](#scores)
   - [Sport-Specific Statistics](#sport-specific-statistics)
   - [Results Finalization](#results-finalization)
 - [Game Media](#game-media)
@@ -119,6 +119,7 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Read (PUBLIC/PROTECTED) | Any user or anonymous                    | `game(id)`, `games(...)` |
 | Read (PRIVATE)          | Managers, participants, or invitees only | `game(id)`, `games(...)` |
 | Update                  | Game owner or editor                     | `updateGame`             |
+| Save the score          | Game owner or editor                     | `saveGameScore`          |
 | Start                   | Game owner or editor                     | `startGame`              |
 | End                     | Game owner or editor                     | `endGame`                |
 | Delete                  | Game owner only                          | `deleteGame`             |
@@ -126,7 +127,7 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Remove editor           | Game owner only                          | `removeGameEditor`       |
 | Transfer ownership      | Game owner only                          | `transferGameOwnership`  |
 
-An admin of the game's league or group may update, start and end it too.
+An admin of the game's league or group may update, start and end it and save its score too.
 
 ### Frontend Fields for Game Management
 
@@ -141,6 +142,7 @@ An admin of the game's league or group may update, start and end it too.
 | UI Element                  | Asks                                                                          |
 | --------------------------- | ----------------------------------------------------------------------------- |
 | Edit game button            | `Game.can(action: UPDATE)`                                                    |
+| Add Score/Edit Score button | `Game.can(action: UPDATE)`, while the game is in progress or complete         |
 | Delete game button          | `Game.can(action: DELETE)`                                                    |
 | Manage editors button       | `Game.can(action: MANAGE_EDITORS)`                                            |
 | Start/End game button       | `Game.can(action: START)` / `Game.can(action: END)`                           |
@@ -190,13 +192,13 @@ games(filter: { organizedByMe: true }) { ... }
 | --------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `visibility`    | `PUBLIC` / `PROTECTED` / `PRIVATE`                     | Controls who can discover, view, and join the game. `PUBLIC`: anyone can view and self-join. `PROTECTED`: anyone can view, only managers or invited users can join. `PRIVATE`: only managers, participants, and invitees can view or join. Defaults to `PUBLIC`. |
 | `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `FINALIZED` | The game's lifecycle state. `FINALIZED` locks the entire game record — scores, statistics, rosters, and participants cannot be modified except by managers (owner/editors). Managers can unfinalize (`FINALIZED` → `COMPLETE`) to allow corrections.             |
-| `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                | Controls who can enter scores and statistics while the game is not finalized. Defaults to `OPEN`.                                                                                                                                                                |
+| `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                | Controls who can enter statistics while the game is not finalized. Defaults to `OPEN`.                                                                                                                                                                           |
 
 **Stat entry modes:**
 
-- **`OPEN`**: Any game participant can enter or edit scores and statistics for anyone. Suitable for casual, trust-based games.
-- **`SELF_REPORT`**: Participants can only enter their own statistics. For team sports, team members can update their own team's score. Suitable for individual sports or accountability-focused games.
-- **`MANAGER_ONLY`**: Only the game owner and editors can enter scores and statistics. Regular participants cannot modify any scores or stats regardless of other conditions. Suitable for organized games with a dedicated scorekeeper.
+- **`OPEN`**: Any game participant can enter or edit statistics for anyone. Suitable for casual, trust-based games.
+- **`SELF_REPORT`**: Participants can only enter their own statistics. Suitable for individual sports or accountability-focused games.
+- **`MANAGER_ONLY`**: Only the game owner and editors can enter statistics. Regular participants cannot modify any stats regardless of other conditions. Suitable for organized games with a dedicated scorekeeper.
 
 The `visibility` and `statEntryMode` properties are orthogonal — visibility controls who can be in the game, while `statEntryMode` controls what participants can do once they're in.
 
@@ -210,14 +212,11 @@ Game participants are either **TeamInstance** (team sports) or **IndividualParti
 
 ### Team Instance
 
-| Operation                  | Who Can Do It         | GraphQL                                           |
-| -------------------------- | --------------------- | ------------------------------------------------- |
-| Read                       | Any user or anonymous | via `game.participants`                           |
-| Create                     | Game owner or editor  | `addGameParticipant`, `addGameParticipants`       |
-| Update (name, description) | Game owner or editor  | `updateGameParticipant`, `updateGameParticipants` |
-| Delete                     | Game owner or editor  | `removeGameParticipant`, `removeGameParticipants` |
-
-**Score updates** on team instances follow the [Scores](#scores-participant-metadata) rules below.
+| Operation | Who Can Do It         | GraphQL                                           |
+| --------- | --------------------- | ------------------------------------------------- |
+| Read      | Any user or anonymous | via `game.participants`                           |
+| Create    | Game owner or editor  | `addGameParticipant`, `addGameParticipants`       |
+| Delete    | Game owner or editor  | `removeGameParticipant`, `removeGameParticipants` |
 
 ### Individual Participant
 
@@ -227,8 +226,6 @@ Game participants are either **TeamInstance** (team sports) or **IndividualParti
 | Create (join)        | Game owner or editor       | Always                                      | `addGameParticipant`, `addGameParticipants` |
 | Create (self-join)   | Any authenticated user     | Game visibility is `PUBLIC`                 | `addGameParticipant`                        |
 | Create (self-join)   | Accepted invitee           | Game visibility is `PROTECTED` or `PRIVATE` | `addGameParticipant`                        |
-| Update               | Game owner or editor       | Always                                      | `updateGameParticipant`                     |
-| Update (own)         | The participant themselves | Always                                      | `updateGameParticipant`                     |
 | Delete (remove)      | Game owner or editor       | Always                                      | `removeGameParticipant`                     |
 | Delete (self-remove) | The participant themselves | Always                                      | `removeGameParticipant`                     |
 
@@ -246,20 +243,9 @@ Game participants are either **TeamInstance** (team sports) or **IndividualParti
 
 ## Game Results and Statistics
 
-### Scores (Participant Metadata)
+### Scores
 
-Scores are updated via `updateGameParticipant` / `updateGameParticipants` using the `metadata` field. Score updates are governed by `gameStatus` and `statEntryMode`:
-
-| Who                           | When                                                         | Can Update Scores?  |
-| ----------------------------- | ------------------------------------------------------------ | ------------------- |
-| Game owner or editor          | Always (even when finalized)                                 | Yes                 |
-| Any game participant          | `gameStatus != FINALIZED` AND `statEntryMode == OPEN`        | Yes                 |
-| Game participant (own scores) | `gameStatus != FINALIZED` AND `statEntryMode == SELF_REPORT` | Yes (own only)      |
-| Team member (team scores)     | `gameStatus != FINALIZED` AND `statEntryMode == SELF_REPORT` | Yes (own team only) |
-| Any game participant          | `statEntryMode == MANAGER_ONLY`                              | No                  |
-| Any game participant          | `gameStatus == FINALIZED`                                    | No                  |
-
-**`SELF_REPORT` and team scores:** For team sports, `SELF_REPORT` restricts team score updates to members of that team — any member can update their own team's score, but not the opposing team's.
+`saveGameScore` saves the score of both sides. Whoever may update the game may save it, so the app asks `Game.can(action: UPDATE)`. While the game is in progress or complete, it then offers Add Score, or Edit Score when there is a score. `statEntryMode` is about statistics only.
 
 ### Sport-Specific Statistics
 
@@ -306,7 +292,8 @@ Attempting to finalize a game that is not `COMPLETE` (or unfinalize a game that 
 
 When results are finalized (`gameStatus == FINALIZED`), the game record is frozen:
 
-- **Scores and statistics**: Only the game owner or editor can modify
+- **Scores**: The app offers no change until the results are unfinalized
+- **Statistics**: Only the game owner or editor can modify
 - **Rosters**: No adding or removing players from teams
 - **Participants**: No adding or removing teams/individuals
 - **Reads**: Participants and viewers can still read all data
@@ -990,7 +977,7 @@ Common error scenarios:
 
 | Action                  | Owner or Editor | Participant (OPEN) | Participant (SELF_REPORT) | Participant (MANAGER_ONLY) | Participant (finalized) |
 | ----------------------- | --------------- | ------------------ | ------------------------- | -------------------------- | ----------------------- |
-| Update scores           | Yes             | Yes                | Own only                  | No                         | No                      |
+| Update scores           | Yes             | No                 | No                        | No                         | No                      |
 | Save statistics         | Yes             | Yes                | Own only                  | No                         | No                      |
 | Modify rosters          | Yes             | —                  | —                         | —                          | No                      |
 | Add/remove participants | Yes             | —                  | —                         | —                          | No                      |
