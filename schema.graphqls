@@ -1,4 +1,4 @@
-# From the backend at 490d98bb5aec8c5a974e73abe6520caab2dd58b9
+# From the backend at 5fff7cdba1de4846ffe9258d60b174ff46c122c3
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -6520,7 +6520,7 @@ type Query {
   ): UserConnection!
   """
   Activity feed: games the current user plays in, and games played by people they follow whose Show game history is on.
-  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, including games they play in.
+  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, except games they play in.
   Ordered by start date DESC (most recent first).
   User must be authenticated.
   """
