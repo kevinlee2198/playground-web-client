@@ -4,9 +4,7 @@ import { updateGame } from "@/app/[locale]/game/actions";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import {
-  FormDateTimeField,
-} from "@/components/ui/form-field";
+import { FormDateTimeField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { type GameRules, getRules, rulesOf } from "@/lib/game-rules";
@@ -60,11 +58,6 @@ function buildDefaultValues(
 }
 
 type GameValues = ReturnType<typeof buildDefaultValues>;
-type Changed<Values> = {
-  [Name in keyof Values]?:
-    | Values[Name]
-    | (undefined extends Values[Name] ? null : never);
-};
 
 function isSame(opened: unknown, value: unknown) {
   return opened instanceof Date && value instanceof Date
@@ -72,13 +65,13 @@ function isSame(opened: unknown, value: unknown) {
     : (opened ?? null) === (value ?? null);
 }
 
-function changedValues<Values extends object>(opened: Values, value: Values): Changed<Values> {
+function changedValues<Values extends object>(opened: Values, value: Values): Partial<Values> {
   const names = Object.keys(value) as (keyof Values)[];
   return Object.fromEntries(
     names
       .filter((name) => !isSame(opened[name], value[name]))
       .map((name) => [name, value[name] ?? null]),
-  ) as Changed<Values>;
+  ) as Partial<Values>;
 }
 
 function changedInput(
