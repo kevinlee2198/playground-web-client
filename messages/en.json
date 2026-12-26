@@ -44,7 +44,8 @@
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
       "invalidFile": "This file can't be used. Choose another one.",
-      "numberRange": "Enter a whole number from 0 to {max, number}."
+      "numberRange": "Enter a whole number from 0 to {max, number}.",
+      "positiveNumber": "Enter a whole number above 0."
     },
     "outcomes": {
       "refused": "That's no longer possible. This page now shows the latest.",
