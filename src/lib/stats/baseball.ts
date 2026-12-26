@@ -41,8 +41,8 @@ export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStat
     sacrifices: "count",
   },
   rules: [
-    { kind: "notMore", parts: ["hits"], limit: "atBats", code: "HITS_EXCEED_AT_BATS" },
-    { kind: "notMore", parts: ["doubles", "triples", "homeRuns"], limit: "hits", code: "EXTRA_BASE_HITS_EXCEED_HITS" },
+    { kind: "notMore", parts: ["hits"], limit: "atBats" },
+    { kind: "notMore", parts: ["doubles", "triples", "homeRuns"], limit: "hits" },
   ],
 };
 
@@ -82,8 +82,8 @@ export const baseballPitchingStatsDefinition: StatsDefinition<BaseballPitchingSt
     creditedSave: "flag",
   },
   rules: [
-    { kind: "notMore", parts: ["earnedRuns"], limit: "runsAllowed", code: "EARNED_RUNS_EXCEED_RUNS" },
-    { kind: "atMostOne", flags: ["win", "loss", "creditedSave"], code: "MORE_THAN_ONE_DECISION" },
+    { kind: "notMore", parts: ["earnedRuns"], limit: "runsAllowed" },
+    { kind: "atMostOne", flags: ["win", "loss", "creditedSave"] },
   ],
 };
 
