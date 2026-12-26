@@ -537,17 +537,6 @@ describe("UpdateGameForm with something wrong", () => {
     });
   });
 
-  it("opens the folded options when the server refuses an entry", async () => {
-    mockUpdateGame.mockResolvedValueOnce(refusedInput);
-    renderForm();
-    changePeriods("2");
-    press("Advanced Options");
-    await savedInput();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(CHECK);
-    expect(screen.getByRole("spinbutton", { name: "Number of Periods" })).toHaveValue(2);
-  });
-
   it("is not stopped by a stored choice that its list does not offer", async () => {
     renderForm({
       sportType: SportType.PICKLEBALL,

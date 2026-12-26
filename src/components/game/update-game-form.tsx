@@ -226,10 +226,7 @@ export function UpdateGameForm({
 
       send((owner) => updateGame(owner, input), {
         worked: onSuccess,
-        input: () => {
-          setIsInputRefused(true);
-          setAreOptionsOpen(true);
-        },
+        input: () => setIsInputRefused(true),
       });
     },
     onSubmitInvalid: () =>

@@ -782,6 +782,7 @@ test.describe("Game Detail Page", () => {
       release.resolve();
       await expect(dialog.getByRole("alert")).toHaveText("Check the date and time.");
       await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
     });
 
     test("authenticated: an edit form keeps what was typed after someone else changed the game", async ({
