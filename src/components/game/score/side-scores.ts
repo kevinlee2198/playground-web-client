@@ -6,7 +6,7 @@ export interface SidesScore {
   sets: { a: number; b: number; tiebreakA: number | null; tiebreakB: number | null }[];
 }
 
-export function lostInTiebreak(games: number, otherGames: number): boolean {
+export function lostInTiebreak(games: number | null, otherGames: number | null): boolean {
   return games === 6 && otherGames === 7;
 }
 

@@ -9,18 +9,20 @@ import {
   draftSchema,
   type ScoreDraft,
   toSideScores,
-  withNewSet,
 } from "@/components/game/scoreboard/score-draft";
+import type { ScoreIssue } from "@/components/game/scoreboard/score-rows";
 import { SetsFields } from "@/components/game/scoreboard/sets-fields";
 import { TennisFields } from "@/components/game/scoreboard/tennis-fields";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameMetadataFragment, GameParticipantFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
 import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
-import { cn } from "@/lib/utils";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
+
+const MAX_SETS = 25;
 
 function chosenBestOf(metadata: GameMetadataFragment): number | null {
   switch (metadata.__typename) {
@@ -35,13 +37,9 @@ function chosenBestOf(metadata: GameMetadataFragment): number | null {
   }
 }
 
-function setLimit(
-  settings: SportScoreSettings,
-  metadata: GameMetadataFragment,
-  saved: ScoreDraft,
-): number {
-  if (settings.kind === "points" || saved.kind === "points") return 0;
-  return Math.max(chosenBestOf(metadata) || settings.bestOf, saved.sets.length);
+function setLimit(metadata: GameMetadataFragment, saved: ScoreDraft): number {
+  if (saved.kind === "points") return 0;
+  return Math.max(chosenBestOf(metadata) || MAX_SETS, saved.sets.length);
 }
 
 interface ScoreFormProps {
@@ -61,11 +59,11 @@ export function ScoreForm({
 }: ScoreFormProps) {
   const t = useTranslations();
   const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
-  const hasSets = settings.kind !== "points";
-  const unit = hasSets ? settings.unit : "set";
+  const unit = settings.kind === "points" ? "set" : settings.unit;
   const start = game.gameStatus === GameStatus.IN_PROGRESS ? 0 : null;
   const saved = draftOf(settings, participantA.score, participantB.score, start);
-  const schema = draftSchema(settings, setLimit(settings, game.metadata, saved), t);
+  const limit = setLimit(game.metadata, saved);
+  const schema = draftSchema(settings, t);
 
   const form = useForm({
     defaultValues: { draft: saved },
@@ -94,56 +92,68 @@ export function ScoreForm({
     },
   });
 
+  function renderFields(
+    draft: ScoreDraft,
+    onChange: (draft: ScoreDraft) => void,
+    issues: ScoreIssue[],
+  ) {
+    const shared = {
+      onChange,
+      nameA: getParticipantName(participantA, t),
+      nameB: getParticipantName(participantB, t),
+      isSaving,
+      issues,
+    };
+    const cards = { start, unit, limit };
+    switch (draft.kind) {
+      case "points":
+        return <PointsFields value={draft} {...shared} />;
+      case "sets":
+        return <SetsFields value={draft} {...shared} {...cards} />;
+      case "tennis":
+        return <TennisFields value={draft} {...shared} {...cards} />;
+      default:
+        draft satisfies never;
+    }
+  }
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit();
       }}
-      className="space-y-4"
+      className="flex w-md max-w-full flex-col gap-4 max-lg:[&_:is(input,button)]:scroll-mb-[calc(8.5rem+env(safe-area-inset-bottom))]"
     >
       <form.Field name="draft" validators={{ onSubmit: schema }}>
         {(field) => {
-          const draft = field.state.value;
-          const shared = {
-            onChange: field.handleChange,
-            nameA: getParticipantName(participantA, t),
-            nameB: getParticipantName(participantB, t),
-            disabled: isSaving,
-            errors: field.state.meta.errors,
-          };
-          switch (draft.kind) {
-            case "points":
-              return <PointsFields value={draft} {...shared} />;
-            case "sets":
-              return <SetsFields value={draft} unit={unit} {...shared} />;
-            case "tennis":
-              return <TennisFields value={draft} unit={unit} {...shared} />;
-            default:
-              draft satisfies never;
-          }
+          const issues = field.state.meta.errors.filter((issue) => issue !== undefined);
+          return (
+            <>
+              {renderFields(
+                field.state.value,
+                field.handleChange,
+                issues.filter(({ path }) => path !== undefined),
+              )}
+              <FieldError errors={issues.filter(({ path }) => path === undefined)} />
+            </>
+          );
         }}
       </form.Field>
 
-      <div className={cn("flex", hasSets ? "justify-between" : "justify-end")}>
-        {hasSets ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => form.setFieldValue("draft", (draft) => withNewSet(draft, start))}
-            disabled={isSaving}
-          >
-            {t(unit === "game" ? "game.scoreboard.addGame" : "game.scoreboard.addSet")}
-          </Button>
-        ) : null}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-            {t("common.actions.cancel")}
-          </Button>
-          <Button type="submit" disabled={isSaving}>
-            {isSaving ? t("common.pending.saving") : t("game.scoreboard.save")}
-          </Button>
-        </div>
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={onClose}
+          disabled={isSaving}
+        >
+          {t("common.actions.cancel")}
+        </Button>
+        <Button type="submit" className="min-h-11" disabled={isSaving}>
+          {isSaving ? t("common.pending.saving") : t("game.scoreboard.save")}
+        </Button>
       </div>
     </form>
   );

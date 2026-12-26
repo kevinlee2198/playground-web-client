@@ -1142,6 +1142,61 @@ test("authenticated: adding the score of a complete game shows it, with the focu
   await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeFocused();
 });
 
+test.describe("a long tennis score on a 320px-wide phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  const longTennisGame = {
+    sportType: "TENNIS",
+    metadata: {
+      __typename: "TennisGameMetadata",
+      tennisFormat: "SINGLES",
+      tennisBestOf: 5,
+      tiebreakFinalSet: true,
+    },
+    participants: buildConnection([
+      mockIndividual({
+        id: "p1",
+        participant: longNamed,
+        score: tennisScore(2, [7, [6, 4], 7, [6, 10]]),
+      }),
+      mockIndividual({
+        id: "p2",
+        participant: mockUserRef("user-bob", "Bob Example"),
+        score: tennisScore(2, [[6, 5], 7, [6, 3], 7]),
+      }),
+    ]),
+  } satisfies Partial<MockGame>;
+
+  test("authenticated: every part of its form is in reach", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { ...longTennisGame, gameStatus: "IN_PROGRESS" });
+    await page.goto("/en/game/game-1");
+    const editButton = page.getByRole("button", { name: "Edit Score" });
+    await waitUntilLive(editButton);
+    await editButton.click();
+
+    const form = page.locator("form", { has: page.getByRole("button", { name: "Save Score" }) });
+    await expect(form.getByRole("spinbutton")).toHaveCount(12);
+    await expect(form.getByRole("button")).toHaveCount(7);
+    const outOfReach = await form.locator("input, button").evaluateAll((controls) =>
+      controls
+        .map((control) => control.getBoundingClientRect())
+        .filter(
+          ({ left, right, width, height }) =>
+            left < 0 || right > window.innerWidth || width < 44 || height < 44,
+        ),
+    );
+    expect(outOfReach).toEqual([]);
+    await expectNoSidewaysScroll(form);
+    for (const card of await form.getByRole("group", { name: /^Set \d$/ }).all()) {
+      await expectNoSidewaysScroll(card);
+    }
+    await expectNoSidewaysScroll(page.locator("html"));
+  });
+});
+
 test.describe("ending a game", () => {
   async function confirmEnd(page: Page) {
     const endButton = page.getByRole("button", { name: "End Game" });

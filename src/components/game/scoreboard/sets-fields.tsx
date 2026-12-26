@@ -1,48 +1,30 @@
 import type { DraftOf } from "@/components/game/scoreboard/score-draft";
-import { ScoreInput } from "@/components/game/scoreboard/score-input";
-import { SetTable } from "@/components/game/scoreboard/set-table";
-import { FieldError } from "@/components/ui/field";
+import type { ScoreIssue } from "@/components/game/scoreboard/score-rows";
+import { SetCards } from "@/components/game/scoreboard/set-cards";
 
 interface SetsFieldsProps {
   value: DraftOf<"sets">;
   onChange: (value: DraftOf<"sets">) => void;
   nameA: string;
   nameB: string;
+  start: number | null;
   unit: "set" | "game";
-  disabled: boolean;
-  errors: ({ message: string } | undefined)[];
+  limit: number;
+  isSaving: boolean;
+  issues: ScoreIssue[];
 }
 
-export function SetsFields({
-  value,
-  onChange,
-  nameA,
-  nameB,
-  unit,
-  disabled,
-  errors,
-}: SetsFieldsProps) {
+export function SetsFields({ value, onChange, nameA, nameB, start, ...cards }: SetsFieldsProps) {
   return (
-    <>
-      <SetTable
-        sets={value.sets}
-        onChange={(sets) => onChange({ ...value, sets })}
-        nameA={nameA}
-        nameB={nameB}
-        unit={unit}
-        disabled={disabled}
-      >
-        {(set, side, label, enter) => (
-          <ScoreInput
-            className="w-16"
-            aria-label={label}
-            value={set[side]}
-            onChange={(points) => enter({ [side]: points })}
-            disabled={disabled}
-          />
-        )}
-      </SetTable>
-      <FieldError errors={errors} />
-    </>
+    <SetCards
+      {...cards}
+      sets={value.sets}
+      onChange={(sets) => onChange({ ...value, sets })}
+      newSet={{ a: start, b: start }}
+      rowsOf={({ a, b }) => [
+        { entry: "a", label: nameA, value: a },
+        { entry: "b", label: nameB, value: b },
+      ]}
+    />
   );
 }

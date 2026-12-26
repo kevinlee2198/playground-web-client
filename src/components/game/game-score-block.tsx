@@ -42,7 +42,8 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     if (isEditing) {
       requestAnimationFrame(() => {
         const form = formContainerRef.current;
-        (form?.querySelector("input") ?? form?.querySelector("button"))?.focus();
+        const input = form?.querySelector<HTMLInputElement>("[data-slot=card]:last-child input");
+        (input ?? form?.querySelector("input"))?.focus();
       });
     } else if (wasEditingRef.current) {
       (editButtonRef.current ?? document.getElementById("game-status"))?.focus();

@@ -175,10 +175,31 @@ describe("GameScoreBlock", () => {
     expect(screen.getByLabelText("Team Gamma")).toHaveValue(0);
   });
 
-  it("focuses the first button of a score form that has no input yet", async () => {
+  it("opens a score of sets with the focus in its first set", async () => {
     openForm({ ...tennisDoubles, participants: noScore });
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add Set" })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("spinbutton", { name: "Team Alpha, Set 1" })).toHaveFocus(),
+    );
+  });
+
+  it("opens the sets of a score with the focus in the last one", async () => {
+    openForm({
+      sportType: "VOLLEYBALL",
+      metadata: {
+        __typename: "VolleyballGameMetadata",
+        volleyballFormat: "INDOOR",
+        volleyballBestOf: 5,
+        pointsPerSet: null,
+        pointsPerFinalSet: null,
+        winByTwo: null,
+      },
+      participants: equalTotals,
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole("spinbutton", { name: "Team Alpha, Set 2" })).toHaveFocus(),
+    );
   });
 
   it.each([

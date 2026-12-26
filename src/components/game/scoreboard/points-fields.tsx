@@ -1,15 +1,13 @@
 import type { DraftOf } from "@/components/game/scoreboard/score-draft";
-import { ScoreInput } from "@/components/game/scoreboard/score-input";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { useId } from "react";
+import { type ScoreIssue, ScoreRows } from "@/components/game/scoreboard/score-rows";
 
 interface PointsFieldsProps {
   value: DraftOf<"points">;
   onChange: (value: DraftOf<"points">) => void;
   nameA: string;
   nameB: string;
-  disabled: boolean;
-  errors: ({ message: string } | undefined)[];
+  isSaving: boolean;
+  issues: ScoreIssue[];
 }
 
 export function PointsFields({
@@ -17,27 +15,18 @@ export function PointsFields({
   onChange,
   nameA,
   nameB,
-  disabled,
-  errors,
+  isSaving,
+  issues,
 }: PointsFieldsProps) {
-  const id = useId();
-
   return (
-    <>
-      <div className="flex items-center gap-4">
-        {([["a", nameA], ["b", nameB]] as const).map(([side, name]) => (
-          <Field key={side} className="flex-1">
-            <FieldLabel htmlFor={id + side}>{name}</FieldLabel>
-            <ScoreInput
-              id={id + side}
-              value={value[side]}
-              onChange={(points) => onChange({ ...value, [side]: points })}
-              disabled={disabled}
-            />
-          </Field>
-        ))}
-      </div>
-      <FieldError errors={errors} />
-    </>
+    <ScoreRows
+      rows={[
+        { entry: "a", label: nameA, value: value.a },
+        { entry: "b", label: nameB, value: value.b },
+      ]}
+      onEnter={(side, points) => onChange({ ...value, [side]: points })}
+      isSaving={isSaving}
+      issues={issues}
+    />
   );
 }
