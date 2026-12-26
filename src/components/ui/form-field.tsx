@@ -138,7 +138,7 @@ export function FormTextareaField({
   );
 }
 
-export function selectedOptionValue<T extends string>(
+export function selectedOptionValue<T>(
   options: { value: T }[],
   value: unknown,
 ): T | null {

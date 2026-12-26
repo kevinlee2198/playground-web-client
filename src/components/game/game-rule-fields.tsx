@@ -7,7 +7,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { FormSwitchField, FormTextField } from "@/components/ui/form-field";
+import {
+  FormSwitchField,
+  FormTextField,
+  selectedOptionValue,
+} from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -70,13 +74,12 @@ export function GameRuleField({ field, rule, disabled }: GameRuleFieldProps) {
               : t(`game.metadata.scoringType.${choice}`),
         })),
       ];
-      const selected = options.find(({ value }) => value === field.state.value);
 
       return (
         <Field>
           <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
           <Select<number | PickleballScoringType>
-            value={selected?.value ?? null}
+            value={selectedOptionValue(options, field.state.value)}
             onValueChange={(value) => field.handleChange(value ?? undefined)}
             disabled={disabled}
             items={options}
