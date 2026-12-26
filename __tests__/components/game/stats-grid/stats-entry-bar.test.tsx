@@ -167,15 +167,16 @@ describe("Retry", () => {
     expect(retry()).toBeInTheDocument();
   });
 
-  it("is offered also beside a broken rule", async () => {
+  it("is offered also beside a broken rule, whose sentence has a line of its own and is not announced", async () => {
     const { enter, answer } = setUp();
     enter(maya, "assists", 7);
     enter(noor, "assists", 1000);
 
     await answer(NO_ANSWER);
 
-    expect(bar()).toHaveTextContent("Noor Aziz, Assists: Enter a number from 0 to 999.");
-    expect(retry()).toBeInTheDocument();
+    const problem = within(bar()).getByText("Noor Aziz, Assists: Enter a number from 0 to 999.");
+    expect(retry()!.parentElement).not.toContainElement(problem);
+    expect(problem.closest("[role=status], [aria-live]")).toBeNull();
   });
 
   it("is offered also when the waiting number has a wrong one on top", async () => {
