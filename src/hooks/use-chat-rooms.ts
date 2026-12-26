@@ -4,7 +4,7 @@ import {
   readChatRooms,
 } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import { createAnswerOrder } from "@/components/chat/answer-order";
-import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
 import { useMoreOfLiveList, withNextPage } from "./use-more-of-live-list";
 
 function byNewest(a: ChatRoomEdge, b: ChatRoomEdge) {
@@ -50,7 +50,6 @@ export function useChatRooms(firstPage: ChatRoomsPage) {
   const [list, setList] = useState(firstPage);
   const [{ changeRooms, readAgain, readPage }] = useState(() => createRoomsWriters(setList));
   const more = useMoreOfLiveList(list.pageInfo, readPage);
-  const rooms = useMemo(() => list.edges.toSorted(byNewest), [list.edges]);
 
-  return { rooms, more, changeRooms, readAgain };
+  return { rooms: list.edges.toSorted(byNewest), more, changeRooms, readAgain };
 }
