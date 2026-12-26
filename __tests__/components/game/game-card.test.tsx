@@ -198,6 +198,7 @@ describe("GameCard", () => {
   it.each([
     [GameStatus.COMPLETE, 45, "Winner"],
     [GameStatus.COMPLETE, 38, "Tie"],
+    [GameStatus.FINALIZED, 45, "Winner"],
     [GameStatus.IN_PROGRESS, 38, undefined],
     [GameStatus.FORFEITED, 45, undefined],
   ])("of a %s game with %i to 38 says %s", (gameStatus, pointsA, result) => {
@@ -222,7 +223,7 @@ describe("GameCard", () => {
   it("renders an upcoming game with date prominently and no score block", () => {
     const upcoming = basketballGameCard({
       gameStatus: GameStatus.SCHEDULED,
-      participants: teamSides(null, null),
+      participants: teamSides(pointsScore(45), pointsScore(38)),
     });
     renderWithMessages(<GameCard game={upcoming} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();

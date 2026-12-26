@@ -155,6 +155,7 @@ describe("ScoreForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/^Check the score\.$/);
     expect(screen.getByLabelText("Team Alpha")).toHaveValue(38);
     expect(toast.add).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(await screen.findByRole("button", { name: "Save Score" }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());

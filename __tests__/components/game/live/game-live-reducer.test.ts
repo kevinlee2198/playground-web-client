@@ -56,8 +56,10 @@ function makeGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetail
   };
 }
 
-function makeTeamParticipant(id: string, score: number) {
-  return { node: mockTeam({ id, name: `Team ${id}`, score: pointsScore(score) }) };
+function makeTeamParticipant(id: string, score: number | null) {
+  return {
+    node: mockTeam({ id, name: `Team ${id}`, score: score === null ? null : pointsScore(score) }),
+  };
 }
 
 function afterEvent(game: GameDetailFragment, live: Partial<GameLiveFragment>) {
@@ -76,10 +78,10 @@ describe("a game that arrives with an event", () => {
   });
 
   it("brings scores, participants and the share token", () => {
-    const edges = [makeTeamParticipant("10", 15), makeTeamParticipant("20", 12)];
+    const edges = [makeTeamParticipant("10", 15), makeTeamParticipant("20", null)];
     const game = makeGameDetail({
       shareToken: "AbCdEfGhIjKlMnOpQrStUv",
-      participants: { edges: [makeTeamParticipant("10", 0)] },
+      participants: { edges: [makeTeamParticipant("10", 0), makeTeamParticipant("20", 12)] },
     });
 
     const next = afterEvent(game, {
