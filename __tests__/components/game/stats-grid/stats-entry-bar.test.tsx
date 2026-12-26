@@ -231,7 +231,7 @@ describe("a broken rule", () => {
   });
 
   it.each<[StatCategoryKey, string, number, string]>([
-    ["FOOTBALL_OFFENSIVE", "passingYards", -100, "Enter a number from -99 to 999."],
+    ["FOOTBALL_OFFENSIVE", "passingYards", -100, "Enter a number from \u221299 to 999."],
     ["BASEBALL_PITCHING", "inningsPitched", 1000, "Enter a number from 0 to 999."],
     ["BASEBALL_PITCHING", "inningsPitched", 6.3, "Write outs as .1 or .2."],
   ])("says what a number of %s %s may be, not %d", (category, field, value, text) => {

@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { StatCategoryKey } from "@/lib/stats/categories";
+import { formatStat } from "@/lib/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -48,7 +49,11 @@ export function StatsEntryBar({
   function problemText(field: string, problem: CellProblem): string {
     if (problem === "innings") return t("stats.grid.problems.innings");
     if (problem === "range") {
-      return t("stats.grid.problems.number", LIMITS[targetOf(field).input as NumberKind]);
+      const { min, max } = LIMITS[targetOf(field).input as NumberKind];
+      return t("stats.grid.problems.number", {
+        min: formatStat(min, undefined, format),
+        max: formatStat(max, undefined, format),
+      });
     }
     return problem.kind === "notMore"
       ? t("stats.grid.problems.notMore", {
