@@ -95,6 +95,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
       return (
         <div ref={formContainerRef}>
           <ScoreForm
+            key={`${participantA.id} ${participantB.id}`}
             game={game}
             participantA={participantA}
             participantB={participantB}

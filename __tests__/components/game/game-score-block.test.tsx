@@ -9,7 +9,12 @@ import { GameScoreBlock } from "@/components/game/game-score-block";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { toast } from "@/components/ui/toast";
 import { GameStatus, StatEntryMode } from "@/graphql/enums.generated";
-import { pointsScore, setsScore, tennisDoubles } from "../../../tests/fixtures/mock-data/games";
+import {
+  mockTeam,
+  pointsScore,
+  setsScore,
+  tennisDoubles,
+} from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { teamSides } from "../../helpers/team-sides";
@@ -155,6 +160,20 @@ describe("GameScoreBlock", () => {
       await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus());
     },
   );
+
+  it("keeps typed numbers when an event changes the score, and starts again when it replaces a side", () => {
+    const { rerender } = openForm();
+    fireEvent.change(screen.getByLabelText("Team Alpha"), { target: { value: "51" } });
+
+    rerender(block({ revision: 1, participants: teamSides(pointsScore(47), pointsScore(40)) }));
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
+
+    const [, beta] = aWinner.edges;
+    const gamma = { node: mockTeam({ id: "12", name: "Team Gamma" }) };
+    rerender(block({ revision: 2, participants: { edges: [beta, gamma] } }));
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
+    expect(screen.getByLabelText("Team Gamma")).toHaveValue(0);
+  });
 
   it("focuses the first button of a score form that has no input yet", async () => {
     openForm({ ...tennisDoubles, participants: noScore });
