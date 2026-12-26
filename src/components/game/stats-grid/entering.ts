@@ -53,10 +53,9 @@ function isInRange(value: number, kind: NumberKind): boolean {
 
 function problemOfValue(value: CellValue, kind: InputKind): CellProblem | null {
   if (typeof value !== "number" || kind === "flag") return null;
-  if (kind === "innings" && ![0, 1, 2].includes(Number(((value % 1) * 10).toFixed(6)))) {
-    return "innings";
-  }
-  return isInRange(value, kind) ? null : "range";
+  if (!isInRange(value, kind)) return "range";
+  const isOuts = [0, 1, 2].includes(Number(((value % 1) * 10).toFixed(6)));
+  return kind === "innings" && !isOuts ? "innings" : null;
 }
 
 export function tapped(shown: CellValue, by: 1 | -1, kind: InputKind): Entry | null {

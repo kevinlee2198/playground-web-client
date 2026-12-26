@@ -159,6 +159,14 @@ describe("the problems of a row", () => {
     expect(problemsOf(batting, { walks: 999 }, entries)).toEqual({ walks: "range" });
   });
 
+  it("says the range when an out is taken from a number that is 0 by now", () => {
+    const entries = { inningsPitched: counted(0, -1) };
+
+    expect(problemsOf(pitching, { inningsPitched: 0 }, entries)).toEqual({
+      inningsPitched: "range",
+    });
+  });
+
   it.each<[string, StatValues | null, RowEntries]>([
     ["the player has no row", null, { hits: typed(4) }],
     ["the row has none", { atBats: null }, { hits: typed(4) }],
