@@ -1243,6 +1243,35 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     const lowerEdge = () => number.evaluate((input) => input.getBoundingClientRect().bottom);
     await expect.poll(lowerEdge).toBeLessThanOrEqual(newGame.y + 1);
   });
+
+  test("authenticated: each set stays on one line", async ({ authenticatedPage: page, next }) => {
+    answerGamePage(next, {
+      ...longTennisGame,
+      gameStatus: "COMPLETE",
+      participants: buildConnection([
+        mockIndividual({
+          id: "p1",
+          participant: longNamed,
+          score: tennisScore(3, [7, [6, 4], 7, [6, 10], 7]),
+        }),
+        mockIndividual({
+          id: "p2",
+          participant: mockUserRef("user-bob", "Bob Example"),
+          score: tennisScore(2, [[6, 5], 7, [6, 3], 7, [6, 8]]),
+        }),
+      ]),
+    });
+    await page.goto("/en/game/game-1");
+
+    const hero = page.locator("section", { has: page.getByText("7-6(5)", { exact: true }) }).first();
+    const heroBox = (await hero.boundingBox())!;
+    for (const set of ["7-6(5)", "6(4)-7", "7-6(3)", "6(10)-7", "7-6(8)"]) {
+      const box = (await hero.getByText(set, { exact: true }).boundingBox())!;
+      expect(box.height).toBeLessThan(40);
+      expect(box.x).toBeGreaterThanOrEqual(heroBox.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(heroBox.x + heroBox.width);
+    }
+  });
 });
 
 test("authenticated: a typed number replaces the old one, and a failed save keeps it and the keyboard's place", async ({
