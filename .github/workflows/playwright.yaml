@@ -4,11 +4,22 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+# A new push to a pull request cancels its older run; a run on main has a group of its own and is never cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
-  e2e:
-    name: Integration Tests
-    timeout-minutes: 60
+  browser:
+    name: Browser Tests (${{ matrix.engine }} ${{ matrix.shard }}/${{ matrix.shards }})
+    timeout-minutes: 20
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+        # Split across jobs because playwright.config.ts must keep one worker on CI
+        shard: [1, 2, 3]
+        shards: [3]
     env:
       PLAYWRIGHT: "1"
       BETTER_AUTH_SECRET: "test-secret-for-playwright-integ-tests-32chars!!"
@@ -23,17 +34,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Generate GraphQL types
         run: npm run generate
       - name: Run Playwright tests
-        run: npx playwright test
+        run: npx playwright test --project=${{ matrix.engine }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.engine }}-${{ matrix.shard }}
           path: playwright-report/
-          retention-days: 30
+          retention-days: 7
+  e2e:
+    name: Integration Tests
+    needs: browser
+    # Without always(), a failed browser job would leave this check skipped, which GitHub counts as passed
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every browser job passed
+        run: test "${{ needs.browser.result }}" = "success"
