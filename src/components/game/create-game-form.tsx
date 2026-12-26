@@ -61,7 +61,11 @@ const sportSettings = [
   "pointsPerFinalSet",
 ] as const;
 
-export function CreateGameForm() {
+interface CreateGameFormProps {
+  startDate: Date;
+}
+
+export function CreateGameForm({ startDate }: CreateGameFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, send] = useChange();
@@ -73,7 +77,7 @@ export function CreateGameForm() {
     defaultValues: {
       sportType: undefined as unknown as SportType,
       format: undefined as SportFormat | undefined,
-      startDate: new Date(),
+      startDate,
       periods: undefined as number | undefined,
       bestOf: undefined as number | undefined,
       tiebreakFinalSet: undefined as boolean | undefined,

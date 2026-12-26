@@ -1,7 +1,9 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { pickOption } from "../../helpers/pick-option";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
 const { mockCreateGame, push } = vi.hoisted(() => ({
   mockCreateGame: vi.fn(),
@@ -30,6 +32,10 @@ vi.mock("@/components/location/location-autocomplete", () => ({
 
 import { CreateGameForm } from "@/components/game/create-game-form";
 import { toast } from "@/components/ui/toast";
+
+function renderForm() {
+  return renderWithMessages(<CreateGameForm startDate={new Date()} />);
+}
 
 async function choose(placeholder: string, option: string) {
   fireEvent.keyDown(await screen.findByPlaceholderText(placeholder), {
@@ -134,7 +140,7 @@ describe("CreateGameForm", () => {
       },
     ],
   ])("sends every value of a %s game under its own key", async (sport, format, fill, expected) => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", sport);
     if (format) await choose("Select a format", format);
     openAdvancedOptions();
@@ -153,7 +159,7 @@ describe("CreateGameForm", () => {
   });
 
   it("sends the address and the coordinates of the place, without its label", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
 
@@ -161,7 +167,7 @@ describe("CreateGameForm", () => {
   });
 
   it("opens the created game, without a message", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     await createdInput();
 
@@ -171,7 +177,7 @@ describe("CreateGameForm", () => {
 
   it("keeps the entries and the request id after a failure", async () => {
     mockCreateGame.mockResolvedValueOnce({ kind: "failed" });
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     openAdvancedOptions();
     type(/innings/i, "7");
@@ -195,7 +201,7 @@ describe("CreateGameForm", () => {
   it("a new form has another request id", async () => {
     async function requestIdOfANewForm() {
       mockCreateGame.mockClear();
-      const { unmount } = renderWithMessages(<CreateGameForm />);
+      const { unmount } = renderForm();
       await choose("Select a sport", "Baseball");
       const { requestId } = (await createdInput()).baseball;
       unmount();
@@ -215,7 +221,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   const NUMBER = "Enter a whole number above 0.";
 
   it("asks for the sport when nothing was chosen", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     pressCreate();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Select a sport");
@@ -226,7 +232,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   });
 
   it("asks for the format only once Create was pressed, and keeps the rest", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
     await choose("Select a sport", "Volleyball");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -249,7 +255,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   });
 
   it.each(["0", "2.5"])("opens the folded options for %s innings", async (innings) => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     openAdvancedOptions();
     type(/innings/i, innings);
@@ -272,7 +278,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   });
 
   it("says both when the format is missing and a number is wrong", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Basketball");
     openAdvancedOptions();
     type(/periods/i, "2.5");
@@ -284,7 +290,7 @@ describe("CreateGameForm with something missing or wrong", () => {
   });
 
   it("does not send text that is not a number as if nothing was typed", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     openAdvancedOptions();
     type(/innings/i, "7");
@@ -300,7 +306,7 @@ describe("CreateGameForm with something missing or wrong", () => {
 
 describe("CreateGameForm after the sport was changed", () => {
   it("leaves out the old sport's settings and keeps the rest", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
     await choose("Select a sport", "Pickleball");
@@ -316,7 +322,7 @@ describe("CreateGameForm after the sport was changed", () => {
   });
 
   it("asks for the new sport's format and leaves out a number both sports have", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Basketball");
     await choose("Select a format", "3v3");
     openAdvancedOptions();
@@ -331,7 +337,7 @@ describe("CreateGameForm after the sport was changed", () => {
   });
 
   it("keeps the settings when the same sport was chosen again", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     openAdvancedOptions();
     type(/innings/i, "7");
@@ -341,7 +347,7 @@ describe("CreateGameForm after the sport was changed", () => {
   });
 
   it("is not stopped by a wrong number of the old sport", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     openAdvancedOptions();
     type(/innings/i, "0");
@@ -352,4 +358,31 @@ describe("CreateGameForm after the sport was changed", () => {
 
     expect((await createdInput()).basketball.metadata).toEqual({ format: "THREE_ON_THREE" });
   });
+});
+
+it("is drawn once and keeps the keyboard's place when the minute changes before the browser is ready", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T19:21:59.900Z") });
+  const page = (
+    <WithMessages>
+      <CreateGameForm startDate={new Date()} />
+    </WithMessages>
+  );
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(page);
+  document.body.append(container);
+  const radio = screen.getByRole("radio", { name: "Public" });
+  radio.focus();
+  vi.setSystemTime(new Date("2026-03-10T19:22:00.100Z"));
+
+  const onRecoverableError = vi.fn();
+  const root = await act(async () => hydrateRoot(container, page, { onRecoverableError }));
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+  });
+
+  expect(onRecoverableError).not.toHaveBeenCalled();
+  expect(radio).toHaveFocus();
+  expect(screen.getByRole("button", { name: /Start Date/ })).toHaveTextContent("07:21 PM");
 });
