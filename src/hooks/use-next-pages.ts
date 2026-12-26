@@ -2,7 +2,7 @@ import type { ReadResult } from "@/lib/graphql/read-for";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 
-interface Page<TEdge> {
+export interface Page<TEdge> {
   edges: TEdge[];
   pageInfo: ForwardPageInfo;
 }

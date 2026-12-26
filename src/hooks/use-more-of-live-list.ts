@@ -1,12 +1,7 @@
 import type { ReadResult } from "@/lib/graphql/read-for";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { NextPages } from "./use-next-pages";
-
-interface Page<TEdge> {
-  edges: TEdge[];
-  pageInfo: ForwardPageInfo;
-}
+import type { NextPages, Page } from "./use-next-pages";
 
 interface PageRequest {
   after: string;
