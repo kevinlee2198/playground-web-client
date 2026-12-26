@@ -124,7 +124,11 @@ describe("the rules", () => {
     ["the highest tiebreak points", tennis, tennisDraft([7, 6, null, 99], [6, 7, 0])],
     ["a set without a winner", tennis, tennisDraft([3, 3])],
     ["a 7–6 set without its tiebreak", tennis, tennisDraft([7, 6], [6, 7])],
-    ["tiebreak points that no longer belong to the set", tennis, tennisDraft([7, 5, null, 100])],
+    [
+      "tiebreak points that no longer belong to the set",
+      tennis,
+      tennisDraft([7, 5, null, 100], [7, 5, null, NaN]),
+    ],
   ])("take %s", (_case, settings, draft) => {
     expect(problems(settings, draft)).toEqual([]);
   });

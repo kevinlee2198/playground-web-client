@@ -291,6 +291,22 @@ describe("ScoreForm", () => {
     ]);
   });
 
+  it("refuses a tiebreak that the browser cannot read as a number", async () => {
+    renderWithMessages(
+      <Form scores={[tennisScore(1, [7]), tennisScore(0, [[6, 4]])]} game={tennisGame(3)} />,
+    );
+    const tiebreak = number("Team Beta, tiebreak points, Set 1");
+    Object.defineProperty(tiebreak, "validity", { value: { badInput: true } });
+    fireEvent.change(tiebreak, { target: { value: "" } });
+
+    press("Save Score");
+
+    await waitFor(() =>
+      expect(tiebreak).toHaveAccessibleDescription("Enter a whole number from 0 to 99."),
+    );
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+
   it("marks every wrong number, and says in its own set what to enter", async () => {
     renderWithMessages(
       <Form

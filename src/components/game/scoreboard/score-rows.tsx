@@ -50,10 +50,11 @@ export function ScoreRows<Entry extends string>({
               type="number"
               inputMode="numeric"
               min={0}
-              value={value ?? ""}
-              onChange={({ target }) =>
-                onEnter(entry, target.value === "" ? null : Number(target.value))
-              }
+              value={Number.isNaN(value) ? "" : (value ?? "")}
+              onChange={({ target }) => {
+                const isEmpty = target.value === "" && !target.validity.badInput;
+                onEnter(entry, isEmpty ? null : target.valueAsNumber);
+              }}
               onFocus={({ target }) => {
                 target.select();
                 if (!target.matches(":active")) target.scrollIntoView({ block: "nearest" });

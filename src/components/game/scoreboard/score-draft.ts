@@ -83,7 +83,7 @@ export function draftSchema(
     case "tennis": {
       const games = numberUpTo(MAX_GAMES);
       const tiebreak = numberUpTo(MAX_TIEBREAK_POINTS).nullable();
-      const typed = z.number().nullable();
+      const typed = z.number().or(z.nan()).nullable();
       const error = t("common.errors.numberRange", { max: MAX_TIEBREAK_POINTS });
       const set = z
         .object({ a: games, b: games, tiebreakA: typed, tiebreakB: typed })
