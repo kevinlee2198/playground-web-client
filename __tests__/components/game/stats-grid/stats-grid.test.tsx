@@ -488,9 +488,11 @@ describe("how cells look", () => {
   it("does not look writable, even to someone who may enter stats", () => {
     renderGrid({ viewer: STAFF });
 
+    expect(grid()).not.toHaveAttribute("data-editable");
     for (const each of screen.getAllByRole("gridcell")) {
       expect(each).toHaveClass("cursor-default");
       expect(each).not.toHaveClass("cursor-cell");
+      expect(each).not.toHaveClass("min-w-11");
       expect(each).toHaveAttribute("aria-readonly", "true");
     }
   });

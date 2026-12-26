@@ -101,6 +101,15 @@ it("opens at once with the number shown, or with the text it is given, ready to 
   expect(field(/^Noor Aziz/).selectionStart).toBe(1);
 });
 
+it("opens with an entered number, as it is typed and not as the grid prints it", () => {
+  const { edit, enterElsewhere } = setUp("BASEBALL_PITCHING");
+  enterElsewhere("inningsPitched", 6);
+
+  edit(maya, "inningsPitched");
+
+  expect(field(/^Maya Lee/)).toHaveValue("6");
+});
+
 it.each<[string, StatCategoryKey, string, boolean]>([
   ["a yes/no stat", "BASEBALL_PITCHING", "win", true],
   ["a worked-out stat", "BASKETBALL", "points", true],
