@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -9,19 +9,36 @@ const { useGameEvents } = vi.hoisted(() => ({ useGameEvents: vi.fn() }));
 vi.mock("@/hooks/use-game-events", () => ({ useGameEvents }));
 vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
 
+const { addToast, saveStats } = vi.hoisted(() => ({ addToast: vi.fn(), saveStats: vi.fn() }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast } }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "subject" }));
+vi.mock("@/components/game/stats-grid/save-stats", () => ({ saveStats }));
+
 vi.mock("@/components/game/game-stats", async () => {
   const { useFailedCategories, useStatsRow } = await import(
     "@/components/game/stats-grid/use-stats-store"
   );
+  const { useRowEntering, useStatEntry } = await import(
+    "@/components/game/stats-grid/use-stat-entry"
+  );
+  const { cellState } = await import("@/components/game/stats-grid/entering");
   const categories = ["TENNIS"] as const;
   return {
     GameStats: ({ game }: { game: GameDetailFragment }) => {
       const failed = useFailedCategories(categories);
       const aces = useStatsRow("TENNIS", "7")?.server?.aces;
+      const { enter } = useStatEntry();
+      const entering = useRowEntering("TENNIS", "7");
       return (
-        <p>
-          {`${game.gameStatus} at ${game.location?.name}, failed: ${failed}, Alice's aces: ${aces}`}
-        </p>
+        <>
+          <p>
+            {`${game.gameStatus} at ${game.location?.name}, failed: ${failed}, Alice's aces: ${aces}`}
+          </p>
+          <p>{`entry: ${cellState(entering, "7", "aces", undefined)}`}</p>
+          <button onClick={() => enter("TENNIS", "7", "aces", 4)}>Enter aces</button>
+          <button onClick={() => enter("TENNIS", "7", "winners", 2)}>Enter winners</button>
+          <button onClick={() => enter("PICKLEBALL", "7", "dinks", 2)}>Enter dinks</button>
+        </>
       );
     },
   };
@@ -285,6 +302,158 @@ describe("GameDetailClient swaps", () => {
 
     rerender(client(at(5), { TENNIS: aces(2) }));
     expect(shown()).toMatch(/failed: , Alice's aces: 2$/);
+  });
+});
+
+describe("GameDetailClient entries", () => {
+  const mayEnter = { ...singlesGame(alice), canEnterStats: true };
+  const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
+  const entry = () => screen.getByText(/^entry/).textContent;
+  const enter = (what: "aces" | "winners" | "dinks") =>
+    act(async () => fireEvent.click(screen.getByRole("button", { name: `Enter ${what}` })));
+  const showGame = (game: GameDetailFragment) => act(async () => live().onGame(game));
+  const told = () => addToast.mock.calls.map(([{ title }]) => title);
+
+  beforeEach(() => {
+    addToast.mockReset();
+    saveStats.mockReset();
+  });
+
+  it("saves for the page's person, and shows the stored row", async () => {
+    const row = mockTennisStatsRow({ aces: 4, version: 1, user: alice });
+    saveStats.mockResolvedValue({ kind: "worked", data: { stats: [row] } });
+    render(client(mayEnter, { TENNIS: [] }));
+
+    await enter("aces");
+
+    expect(saveStats).toHaveBeenCalledExactlyOnceWith("TENNIS", "subject", "1", expect.any(String), {
+      "7": { aces: { shown: 4, send: { set: 4 } } },
+    });
+    expect(screen.getByText(/Alice's aces: 4$/)).toBeInTheDocument();
+    expect(entry()).toBe("entry: saved");
+    expect(told()).toEqual([]);
+  });
+
+  it("says that a save failed when the person has left the page meanwhile", async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    saveStats.mockReturnValue(promise);
+    const { unmount } = render(client(mayEnter));
+    await enter("aces");
+    unmount();
+
+    await act(async () => resolve({ kind: "failed" }));
+
+    expect(told()).toEqual(["common.outcomes.failed"]);
+  });
+
+  it("drops what was entered for someone who left, without a word", async () => {
+    saveStats.mockResolvedValue({ kind: "failed" });
+    render(client(mayEnter));
+    await enter("aces");
+    expect(entry()).toBe("entry: notSaved");
+
+    await showGame({ ...mayEnter, ...singlesGame(null), canEnterStats: true });
+
+    expect(entry()).toBe("entry: saved");
+    expect(told()).toEqual([]);
+  });
+
+  it.each([
+    ["the result was confirmed", "FINALIZED", "game.live.resultsFinalizedWhileEditing"],
+    ["it can't be done", "COMPLETE", "common.outcomes.refused"],
+  ])("says that %s when the right to enter ends and the game is %s", async (_what, gameStatus, sentence) => {
+    saveStats.mockResolvedValue({ kind: "failed" });
+    render(client(mayEnter));
+    await enter("aces");
+
+    await showGame({ ...mayEnter, canEnterStats: false, gameStatus } as GameDetailFragment);
+
+    expect(entry()).toBe("entry: saved");
+    expect(told()).toEqual([sentence]);
+  });
+
+  it("keeps the entries of someone who may still enter their own", async () => {
+    saveStats.mockResolvedValue({ kind: "failed" });
+    render(client(mayEnter));
+    await enter("aces");
+
+    await showGame({ ...mayEnter, canEnterStats: false, canEnterOwnStats: true });
+
+    expect(entry()).toBe("entry: notSaved");
+    expect(told()).toEqual([]);
+  });
+
+  it("says it once when a save is refused because the right is gone", async () => {
+    saveStats.mockResolvedValue(refused);
+    const { rerender } = render(client(mayEnter));
+    await enter("aces");
+    expect(told()).toEqual(["common.outcomes.refused"]);
+
+    await act(async () => rerender(client({ ...mayEnter, canEnterStats: false })));
+
+    expect(entry()).toBe("entry: saved");
+    expect(told()).toEqual(["common.outcomes.refused"]);
+  });
+
+  it("asks to sign in once for one waiting request", async () => {
+    saveStats.mockResolvedValue({ kind: "signIn" });
+    render(client(mayEnter));
+
+    await enter("aces");
+    await enter("winners");
+
+    expect(saveStats).toHaveBeenCalledTimes(2);
+    expect(entry()).toBe("entry: notSaved");
+    expect(told()).toEqual(["common.outcomes.signIn"]);
+  });
+
+  it("asks to sign in once for each category that waits, also when they take turns", async () => {
+    saveStats.mockResolvedValue({ kind: "signIn" });
+    render(client(mayEnter));
+
+    await enter("aces");
+    await enter("dinks");
+    await enter("winners");
+
+    expect(saveStats).toHaveBeenCalledTimes(3);
+    expect(told()).toEqual(["common.outcomes.signIn", "common.outcomes.signIn"]);
+  });
+
+  it("says nothing when another person is here, because the page loads anew", async () => {
+    saveStats.mockResolvedValue({ kind: "differentPerson" });
+    render(client(mayEnter));
+
+    await enter("aces");
+
+    expect(entry()).toBe("entry: notSaved");
+    expect(told()).toEqual([]);
+  });
+
+  const storedLate = {
+    kind: "worked",
+    data: { stats: [mockTennisStatsRow({ aces: 4, version: 1, user: alice })] },
+  };
+  it.each([refused, storedLate])('says "not saved" when no answer comes for 40 seconds, and ignores a later one: $kind', async (late) => {
+    vi.useFakeTimers();
+    try {
+      const { promise, resolve } = Promise.withResolvers();
+      saveStats.mockReturnValue(promise);
+      render(client(mayEnter));
+      await enter("aces");
+
+      await act(() => vi.advanceTimersByTimeAsync(39_999));
+      expect(entry()).toBe("entry: saving");
+
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(entry()).toBe("entry: notSaved");
+
+      await act(async () => resolve(late));
+      expect(entry()).toBe("entry: notSaved");
+      expect(screen.getByText(/Alice's aces: undefined$/)).toBeInTheDocument();
+      expect(told()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

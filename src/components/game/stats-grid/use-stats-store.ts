@@ -9,7 +9,14 @@ import {
 import type { NumberStatKey } from "@/lib/stats/definition";
 import type { StatSort } from "@/lib/stats/sort";
 import type { UserRef } from "@/lib/types/game";
-import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { bestStats, type GridRow, gridRows, orderRows, type StatsViewer } from "./rows";
 import type { RowView, StatsStore } from "./stats-store";
 
@@ -17,7 +24,7 @@ const StatsStoreContext = createContext<StatsStore | null>(null);
 
 export const StatsStoreProvider = StatsStoreContext.Provider;
 
-function useStatsStore(): StatsStore {
+export function useStatsStore(): StatsStore {
   const store = useContext(StatsStoreContext);
   if (!store) throw new Error("There is no StatsStoreProvider around this component");
   return store;
@@ -36,6 +43,15 @@ export function useStatsRow<K extends StatCategoryKey>(
   return useSyncExternalStore(subscribe, read, read);
 }
 
+export function useDerivedFrom<T>(
+  subscribe: (listener: () => void) => () => void,
+  derive: () => T,
+): T {
+  const read = () => JSON.stringify(derive());
+  const derived = useSyncExternalStore(subscribe, read, read);
+  return useMemo(() => JSON.parse(derived) as T, [derived]);
+}
+
 function useDerived<T>(
   categories: readonly StatCategoryKey[],
   derive: (store: StatsStore) => T,
@@ -48,9 +64,7 @@ function useDerived<T>(
     },
     [store, categories],
   );
-  const read = () => JSON.stringify(derive(store));
-  const derived = useSyncExternalStore(subscribe, read, read);
-  return useMemo(() => JSON.parse(derived) as T, [derived]);
+  return useDerivedFrom(subscribe, () => derive(store));
 }
 
 export function useFailedCategories(categories: readonly StatCategoryKey[]): StatCategoryKey[] {
@@ -91,6 +105,27 @@ export function useCategoryRowIds<K extends StatCategoryKey>(
   return useDerivedFromGridRows(category, options, (rows) =>
     orderRows(rows, sort).map(({ player }) => player.id),
   );
+}
+
+export function useSteadyOrder(
+  liveIds: readonly string[],
+  sort: object | null,
+  isSteady: boolean,
+): readonly string[] {
+  const [kept, setKept] = useState<{ ids: readonly string[]; sort: object | null } | null>(null);
+  if (!isSteady) {
+    if (kept) setKept(null);
+    return liveIds;
+  }
+
+  const shown = kept?.sort === sort ? kept.ids : [];
+  const ids = [
+    ...shown.filter((id) => liveIds.includes(id)),
+    ...liveIds.filter((id) => !shown.includes(id)),
+  ];
+  if (shown.join(" ") === ids.join(" ")) return shown;
+  setKept({ ids, sort });
+  return ids;
 }
 
 export function useBestStats<K extends StatCategoryKey>(

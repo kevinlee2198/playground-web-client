@@ -8,6 +8,7 @@ import { GameParticipants } from "@/components/game/game-participants";
 import { InvitationActionCard } from "@/components/game/invitation-action-card";
 import { getParticipantName, rosterUserIds } from "@/components/game/score/participant-utils";
 import { createStatsStore } from "@/components/game/stats-grid/stats-store";
+import { StatEntryProvider, useNewStatEntry } from "@/components/game/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import { NotLive } from "@/components/playground/not-live";
 import { useGameEvents } from "@/hooks/use-game-events";
@@ -42,6 +43,7 @@ export function GameDetailClient({
   const t = useTranslations();
   const [game, setGame] = useState(pageGame);
   const [statsStore] = useState(() => createStatsStore(initialStats));
+  const statEntry = useNewStatEntry(statsStore, game, currentUserId);
 
   function swapGame(next: GameDetailFragment) {
     setGame((held) => (next.revision < held.revision ? held : next));
@@ -174,7 +176,9 @@ export function GameDetailClient({
       </section>
 
       <StatsStoreProvider value={statsStore}>
-        <GameStats game={game} currentUserId={currentUserId} />
+        <StatEntryProvider value={statEntry}>
+          <GameStats game={game} currentUserId={currentUserId} />
+        </StatEntryProvider>
       </StatsStoreProvider>
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />

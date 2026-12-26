@@ -3,10 +3,14 @@
 import { TooltipTrigger } from "@/components/ui/tooltip";
 import { TypographyMuted } from "@/components/ui/typography";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { InputKind } from "@/lib/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { type ActiveCellStore, useTabIndex } from "./active-cell";
+import { type ActiveCellStore, useEditing, useTabIndex } from "./active-cell";
+import { CellEditor } from "./cell-editor";
+import { type CellState, isNumberKind } from "./entering";
 import { type GridTarget, PLAYER_COLUMN } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
 
@@ -18,53 +22,91 @@ export const PINNED_CELL =
 const PINNED_CONTENT = "w-[calc(var(--grid-player-width)-1rem)]";
 
 const PRINTED = "cursor-default font-normal text-muted-foreground";
-const WRITABLE = "cursor-cell font-medium text-foreground transition-none hover:bg-muted";
+const WRITABLE = "relative min-w-11 cursor-cell font-medium text-foreground transition-none hover:bg-muted";
 const BEST = "font-semibold text-primary";
 
+const MARK = {
+  saving: "border-muted-foreground",
+  notSaved: "border-destructive bg-destructive",
+} as const satisfies Record<Exclude<CellState, "saved">, string>;
+
 const PAIR_CELL = {
-  made: "pr-0",
-  attempted: "w-px pl-0",
+  made: "scroll-mr-11 pr-0",
+  attempted: "w-px pl-0 group-data-editable/grid:text-left",
   number: "",
   flag: "",
 } as const satisfies Record<GridTarget<never>["kind"], string>;
 
 interface StatsGridCellProps {
+  category: StatCategoryKey;
   activeCell: ActiveCellStore;
   rowKey: string;
   targetId: string;
   kind: GridTarget<never>["kind"];
   text: string;
+  slash: boolean;
   label: string;
   best: boolean;
-  writable: boolean;
+  input: InputKind | null;
+  state: CellState;
+  problemId: string | null;
 }
 
 export function StatsGridCell({
+  category,
   activeCell,
   rowKey,
   targetId,
   kind,
   text,
+  slash,
   label,
   best,
-  writable,
+  input,
+  state,
+  problemId,
 }: StatsGridCellProps) {
+  const activeTabIndex = useTabIndex(activeCell, rowKey, targetId);
+  const editing = useEditing(activeCell, rowKey, targetId);
+  const isOpen = editing !== null && isNumberKind(input);
+  const tabIndex = isOpen ? -1 : activeTabIndex;
   return (
     <td
       role="gridcell"
-      tabIndex={useTabIndex(activeCell, rowKey, targetId)}
+      tabIndex={tabIndex}
       aria-label={label}
-      aria-readonly={!writable}
+      aria-readonly={input === null}
+      aria-invalid={problemId !== null || undefined}
+      aria-describedby={problemId !== null && tabIndex === 0 ? problemId : undefined}
       className={cn(
         CELL,
         NUMBER_CELL,
         PAIR_CELL[kind],
-        writable ? WRITABLE : PRINTED,
+        input === null ? PRINTED : WRITABLE,
         best && BEST,
       )}
     >
       {text}
-      {kind === "made" && text !== "" ? <span aria-hidden="true">/</span> : null}
+      {slash ? <span aria-hidden="true">/</span> : null}
+      {state === "saved" ? null : (
+        <span
+          aria-hidden="true"
+          data-state={state}
+          className={cn("absolute top-1 right-1 size-1.5 rounded-full border", MARK[state])}
+        />
+      )}
+      {isOpen ? (
+        <CellEditor
+          activeCell={activeCell}
+          category={category}
+          rowKey={rowKey}
+          targetId={targetId}
+          kind={input}
+          firstText={editing.text}
+          label={label}
+          problemId={problemId}
+        />
+      ) : null}
     </td>
   );
 }

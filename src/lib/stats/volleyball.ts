@@ -40,6 +40,6 @@ export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsRowFragme
     receptionErrors: "count",
   },
   rules: [
-    { kind: "notMore", parts: ["kills", "attackErrors"], limit: "attackAttempts", code: "ATTACKS_EXCEED_ATTEMPTS" },
+    { kind: "notMore", parts: ["kills", "attackErrors"], limit: "attackAttempts" },
   ],
 };

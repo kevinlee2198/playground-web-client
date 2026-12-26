@@ -346,8 +346,26 @@
     "player": "Player",
     "grid": {
       "sortBy": "Sort by {stat}",
+      "help": "Type to enter a number, or press + or − to change it by 1. Press Enter or Tab to go on. To leave the grid, press Escape, then Tab; while typing, press Escape twice.",
       "cell": "{player}, {stat}, {value}",
+      "chosen": "<name>{player}, {stat},</name> <number>{value}</number>",
+      "add": "Add 1 to {stat} for {player}",
+      "take": "Take 1 from {stat} for {player}",
+      "addOut": "Add one out to {stat} for {player}",
+      "takeOut": "Take one out from {stat} for {player}",
+      "cellState": "{cell}, {state}",
       "noValue": "no value",
+      "state": {
+        "saved": "Saved",
+        "notSaved": "Not saved"
+      },
+      "problem": "{player}, {stat}: {problem}",
+      "problems": {
+        "number": "Enter a number from {min} to {max}.",
+        "innings": "Write outs as .1 or .2.",
+        "notMore": "{count, plural, one {{stats} can't be more than {limit}.} other {{stats} together can't be more than {limit}.}}",
+        "atMostOne": "Only one of {stats} can be marked."
+      },
       "empty": {
         "noAccounts": "Stats can be kept only for players with an account. Guests need an account first."
       }

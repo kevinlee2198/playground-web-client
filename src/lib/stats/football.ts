@@ -47,8 +47,8 @@ export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensive
   },
   rules: [
     ...pairRules(["completions", "passAttempts"]),
-    { kind: "notMore", parts: ["fumblesLost"], limit: "fumbles", code: "FUMBLES_LOST_EXCEED_FUMBLES" },
-    { kind: "notMore", parts: ["receptions"], limit: "targets", code: "RECEPTIONS_EXCEED_TARGETS" },
+    { kind: "notMore", parts: ["fumblesLost"], limit: "fumbles" },
+    { kind: "notMore", parts: ["receptions"], limit: "targets" },
   ],
 };
 

@@ -37,6 +37,18 @@ describe("swap", () => {
     expect(store.pointsOf("alice")).toBe(20);
   });
 
+  it("goes on telling the other listeners of a row when one stops", () => {
+    const { subscribeRow, swap, stopAlice, calls } = storeWith([row("alice", { points: 10 })]);
+    const other = vi.fn();
+    subscribeRow("BASKETBALL", "alice", other);
+
+    stopAlice();
+    swap({ BASKETBALL: [row("alice", { version: 1, points: 12 })] });
+
+    expect(calls()).toEqual([0, 0, 1, 0]);
+    expect(other).toHaveBeenCalledOnce();
+  });
+
   it("drops a player missing from the new rows, and tells only their listeners and the category", () => {
     const store = storeWith([row("alice"), row("bob")]);
 
@@ -95,6 +107,45 @@ describe("swap", () => {
   });
 });
 
+describe("saved", () => {
+  it("puts the rows in and keeps the other players'", () => {
+    const store = storeWith([row("alice", { points: 10 }), row("bob", { points: 4 })]);
+
+    store.saved("BASKETBALL", [row("alice", { version: 1, points: 20 }), row("carol")]);
+
+    expect(store.userIds()).toEqual(["alice", "bob", "carol"]);
+    expect(store.pointsOf("alice")).toBe(20);
+    expect(store.pointsOf("bob")).toBe(4);
+  });
+
+  it("keeps a row of the same id with a higher version", () => {
+    const store = storeWith([row("alice", { version: 2, points: 10 })]);
+
+    store.saved("BASKETBALL", [row("alice", { version: 1, points: 20 })]);
+
+    expect(store.pointsOf("alice")).toBe(10);
+    expect(store.calls()).toEqual([0, 0, 0, 0]);
+  });
+
+  it("tells only the listeners of the rows that changed", () => {
+    const store = storeWith([row("alice"), row("bob")]);
+
+    store.saved("BASKETBALL", [row("alice", { version: 1 })]);
+
+    expect(store.calls()).toEqual([1, 0, 1, 0]);
+  });
+});
+
+describe("fill", () => {
+  it("keeps the row held when a later read brings another row of the same player", () => {
+    const store = createStatsStore({ BASKETBALL: [row("alice", { id: "2", points: 10 })] });
+
+    store.fill({ BASKETBALL: [row("alice", { id: "1", version: 9, points: 4 })] });
+
+    expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(10);
+  });
+});
+
 describe("a category that could not be read", () => {
   it("has failed until its first rows come, an empty list included", () => {
     const store = storeWith(null);
@@ -113,12 +164,33 @@ describe("a category that could not be read", () => {
     expect(createStatsStore(null).isReadFailed("TENNIS")).toBe(true);
   });
 
-  it("is filled by a later read, which leaves a category that has rows", () => {
-    const store = createStatsStore({ BASKETBALL: [row("alice", { points: 10 })], TENNIS: null });
+  it("is filled by a later read, which elsewhere brings newer versions and rows not seen before", () => {
+    const store = createStatsStore({
+      BASKETBALL: [row("alice", { version: 3, points: 10 }), row("bob", { version: 3, points: 10 })],
+      TENNIS: null,
+    });
 
-    store.fill({ BASKETBALL: [row("alice", { version: 9, points: 90 })], TENNIS: [] });
+    store.fill({
+      BASKETBALL: [
+        row("alice", { version: 4, points: 11 }),
+        row("bob", { version: 2, points: 9 }),
+        row("carol", { version: 1, points: 8 }),
+      ],
+      TENNIS: [],
+    });
 
-    expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(10);
+    expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(11);
+    expect(store.getRow("BASKETBALL", "bob")?.server?.points).toBe(10);
+    expect(store.getRow("BASKETBALL", "carol")?.server?.points).toBe(8);
     expect(store.isReadFailed("TENNIS")).toBe(false);
+  });
+
+  it("does not bring back a row that a live event has removed", () => {
+    const store = createStatsStore({ BASKETBALL: [row("alice"), row("bob", { id: "2" })] });
+    store.swap({ BASKETBALL: [row("alice")] });
+
+    store.fill({ BASKETBALL: [row("alice"), row("bob", { id: "2", version: 9 })] });
+
+    expect(store.getRow("BASKETBALL", "bob")).toBeUndefined();
   });
 });

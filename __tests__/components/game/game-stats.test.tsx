@@ -1,5 +1,4 @@
 import { GameStats } from "@/components/game/game-stats";
-import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
@@ -12,7 +11,7 @@ import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";
 import { mockTeam, nothingAllowed, type MockTeam } from "../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../helpers/render-with-messages";
-import { storeOf } from "../../helpers/sortable-stats-grid";
+import { StatsProviders, storeOf } from "../../helpers/sortable-stats-grid";
 import { CATEGORY_KEYS, statFieldsOf } from "../../helpers/stat-fields";
 import { unknownSport } from "../../helpers/unknown-sport";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -118,9 +117,9 @@ function renderStats(
   currentUserId: string | null = null,
 ) {
   const element = (shownGame: GameDetailFragment, shownStats: GameStatsSnapshot) => (
-    <StatsStoreProvider value={storeOf(shownStats)}>
+    <StatsProviders store={storeOf(shownStats)}>
       <GameStats game={shownGame} currentUserId={currentUserId} />
-    </StatsStoreProvider>
+    </StatsProviders>
   );
   const view = renderWithMessages(element(game, stats));
   return {

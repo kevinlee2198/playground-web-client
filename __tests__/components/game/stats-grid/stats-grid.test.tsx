@@ -1,24 +1,30 @@
 import type { StatsViewer } from "@/components/game/stats-grid/rows";
+import { StatsGrid } from "@/components/game/stats-grid/stats-grid";
 import { StatsGridRow } from "@/components/game/stats-grid/stats-grid-row";
-import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
+import type { SendStats } from "@/components/game/stats-grid/stat-entry";
 import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
 import { gridLayout } from "@/components/game/stats-grid/grid-layout";
 import { baseballPitchingStatsDefinition } from "@/lib/stats/baseball";
 import { basketballStatsDefinition } from "@/lib/stats/basketball";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { StatCategoryKey, StatsRows } from "@/lib/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import type { UserStatsRow } from "@/lib/types/stats/base";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mockBaseballPitchingStatsRow,
   mockBasketballStatsRow,
+  mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
+  SortableGrid,
   SortableStatsGrid,
   type SortableStatsGridProps,
+  statEntryOf,
+  StatsProviders,
   storeOf,
 } from "../../../helpers/sortable-stats-grid";
 
@@ -68,6 +74,40 @@ function renderGrid(props: Partial<GridProps> = {}) {
   return { update: (next: Partial<GridProps>) => rerender(gridElement(next)) };
 }
 
+function renderEditableRow(row?: BasketballRow, send?: SendStats) {
+  const store = storeOf({ BASKETBALL: row ? [row] : [] });
+  const statEntry = statEntryOf(store, [maya], send);
+  const activeCell = createActiveCellStore({ rowKey: "1", targetId: "player" });
+  const targets = gridLayout(basketballStatsDefinition).targets.map((target) => ({
+    ...target,
+    name: target.id,
+  }));
+  renderWithMessages(
+    <StatsProviders store={store} statEntry={statEntry}>
+      <table role="grid">
+        <tbody>
+          <StatsGridRow
+            category="BASKETBALL"
+            player={maya}
+            isYou={false}
+            canEdit
+            targets={targets}
+            best=""
+            activeCell={activeCell}
+            tooltip={Tooltip.createHandle()}
+            problemId="sentence"
+          />
+        </tbody>
+      </table>
+    </StatsProviders>,
+  );
+  return {
+    enter: (field: string, value: number | null) =>
+      act(() => statEntry.enter("BASKETBALL", maya.id, field, value)),
+    activate: (targetId: string) => act(() => activeCell.set({ rowKey: maya.id, targetId })),
+  };
+}
+
 function grid() {
   return screen.getByRole("grid", { name: "Home" });
 }
@@ -95,7 +135,50 @@ function tabStops(): Element[] {
 }
 
 function press(key: string, modifiers: { ctrlKey?: boolean; repeat?: boolean } = {}) {
-  fireEvent.keyDown(document.activeElement!, { key, ...modifiers });
+  return fireEvent.keyDown(document.activeElement!, { key, ...modifiers });
+}
+
+function click(element: HTMLElement) {
+  if (fireEvent.mouseDown(element)) act(() => element.focus());
+  fireEvent.mouseUp(element);
+  fireEvent.click(element);
+}
+
+function field() {
+  return screen.getByRole<HTMLInputElement>("textbox");
+}
+
+function type(text: string) {
+  fireEvent.change(field(), { target: { value: text } });
+}
+
+function renderEntry<K extends StatCategoryKey>(
+  category: K,
+  stats: StatsRows<K>,
+  { send, players: firstPlayers = [maya, noor, omar] }: { send?: SendStats; players?: UserRef[] } = {},
+) {
+  const store = storeOf({ [category]: stats });
+  const statEntry = statEntryOf(store, firstPlayers, send);
+  const enter = vi.spyOn(statEntry, "enter");
+  const element = (viewer: StatsViewer, players: readonly UserRef[]) => (
+    <StatsProviders store={store} statEntry={statEntry}>
+      <p id="team">Home</p>
+      <SortableGrid
+        category={category}
+        labelledBy="team"
+        players={players}
+        onlyGuests={false}
+        viewer={viewer}
+      />
+    </StatsProviders>
+  );
+  const { rerender } = renderWithMessages(element(STAFF, firstPlayers));
+  return {
+    enter,
+    statEntry,
+    event: (rows: StatsRows<K>) => act(() => store.swap({ [category]: rows })),
+    update: ({ viewer = STAFF, players = firstPlayers }) => rerender(element(viewer, players)),
+  };
 }
 
 function focus(element: HTMLElement) {
@@ -306,6 +389,294 @@ describe("the tooltip of a name", () => {
   });
 });
 
+describe("entering", () => {
+  it("a second press opens the cell, the first chooses it", () => {
+    renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    const assists = cell("Maya Lee, Assists, 7");
+
+    click(assists);
+    expect(assists).toHaveFocus();
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    click(assists);
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveValue("7");
+  });
+
+  it("a press on a worked-out stat only chooses it, however often", () => {
+    renderEntry("BASKETBALL", [statsOf(maya, { points: 10 })]);
+    const points = cell("Maya Lee, Points, 10");
+
+    click(points);
+    click(points);
+
+    expect(points).toHaveFocus();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("types over a number, once per key, and Enter enters it and goes down", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+
+    expect(press("4")).toBe(false);
+    expect(field()).toHaveValue("4");
+    press("Enter");
+
+    expect(enter.mock.calls).toEqual([["BASKETBALL", maya.id, "assists", 4]]);
+    expect(cell("Noor Aziz, Assists, no value")).toHaveFocus();
+  });
+
+  it("goes from made to attempted with a slash, and types over what is there", () => {
+    const { enter } = renderEntry("BASKETBALL", [
+      statsOf(maya, { freeThrowsMade: 3, freeThrowsAttempted: 5 }),
+    ]);
+    focus(cell("Maya Lee, Free throws made, 3"));
+
+    press("4");
+    press("/");
+
+    expect(enter.mock.calls).toEqual([["BASKETBALL", maya.id, "freeThrowsMade", 4]]);
+    expect(field()).toHaveValue("5");
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 1]);
+  });
+
+  it("a sort leaves the field open, with what is typed", () => {
+    const { enter } = renderEntry("BASKETBALL", STATS);
+    focus(cell("Maya Lee, Assists, no value"));
+    press("4");
+
+    expect(fireEvent.mouseDown(sortButton("Points"))).toBe(false);
+    fireEvent.click(sortButton("Points"));
+
+    expect(order()).toEqual(["Maya Lee", "Omar Diaz", "Noor Aziz"]);
+    expect(field()).toHaveFocus();
+    expect(field()).toHaveValue("4");
+    expect(enter).not.toHaveBeenCalled();
+  });
+
+  it("Escape gives the number back", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    press("4");
+    expect(field()).toHaveValue("4");
+
+    press("Escape");
+
+    expect(enter).not.toHaveBeenCalled();
+    expect(cell("Maya Lee, Assists, 7")).toHaveFocus();
+  });
+
+  it("Escape lets go of Tab until the focus comes to a cell again", () => {
+    renderEntry("BASKETBALL", []);
+    focus(cell("Maya Lee, Assists, no value"));
+
+    press("Escape");
+    expect(press("Tab")).toBe(true);
+
+    focus(cell("Noor Aziz, Assists, no value"));
+    expect(press("Tab")).toBe(false);
+  });
+
+  it("Delete empties a cell, and does nothing in an empty one", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+
+    press("Delete");
+    press("Delete");
+
+    expect(enter.mock.calls).toEqual([["BASKETBALL", maya.id, "assists", null]]);
+  });
+
+  it("switches a yes/no cell with one press, and empties it with the next", () => {
+    const { enter } = renderEntry("BASEBALL_PITCHING", []);
+
+    click(cell("Maya Lee, Win, no value"));
+    expect(cell("Maya Lee, Win, Yes, Saving…")).toHaveFocus();
+    press(" ");
+    press(" ", { repeat: true });
+
+    expect(enter.mock.calls.map(([, , , value]) => value)).toEqual([true, null]);
+  });
+
+  it("goes on typing where a finger presses while typing", () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({ matches: media === "(pointer: coarse)" }));
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7, points: 10 })]);
+    const assists = cell("Maya Lee, Assists, 7");
+    click(assists);
+    click(assists);
+    type("8");
+
+    const steals = cell("Noor Aziz, Steals, no value");
+    expect(fireEvent.mouseDown(steals)).toBe(false);
+    fireEvent.click(steals);
+
+    expect(field()).toHaveFocus();
+    expect(steals).toContainElement(field());
+    expect(enter.mock.calls).toEqual([["BASKETBALL", maya.id, "assists", 8]]);
+    expect(fireEvent.mouseDown(cell("Maya Lee, Points, 10"))).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the focus on the cell when the right to edit it ends while typing", () => {
+    const { enter, update } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    press("4");
+    expect(field()).toHaveValue("4");
+
+    update({ viewer: WATCHER });
+    expect(cell("Maya Lee, Assists, 7")).toHaveFocus();
+
+    update({ viewer: STAFF });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(enter).not.toHaveBeenCalled();
+  });
+
+  it("moves it to the first cell when the player is gone", () => {
+    const { update } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    press("4");
+    expect(field()).toHaveValue("4");
+
+    update({ players: [noor, omar] });
+    expect(screen.getByRole("rowheader", { name: "Noor Aziz" })).toHaveFocus();
+
+    update({ players: [noor, omar, maya] });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("rowheader", { name: "Noor Aziz" })).toHaveFocus();
+  });
+
+  it("moves it to the first cell when the player of a chosen cell is gone", () => {
+    const { update } = renderEntry("BASKETBALL", []);
+    focus(cell("Maya Lee, Assists, no value"));
+
+    update({ players: [noor, omar] });
+
+    expect(screen.getByRole("rowheader", { name: "Noor Aziz" })).toHaveFocus();
+  });
+
+  it("moves it to the chosen cell when the right ends while the focus is on +1", () => {
+    const { update } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    focus(screen.getByRole("button", { name: "Add 1 to Assists for Maya Lee" }));
+
+    update({ viewer: { ...STAFF, enterStats: false } });
+
+    expect(screen.queryByRole("button", { name: /^Add 1/ })).toBeNull();
+    expect(cell("Maya Lee, Assists, 7")).toHaveFocus();
+  });
+
+  it("takes no focus when a player leaves after the person has left the grid", () => {
+    const { update } = renderEntry("BASKETBALL", []);
+    const assists = cell("Maya Lee, Assists, no value");
+    act(() => assists.focus());
+    act(() => assists.blur());
+
+    update({ players: [noor, omar] });
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it("Retry gives the focus back to the cell the person was in", async () => {
+    const { statEntry } = renderEntry("BASKETBALL", [], {
+      send: async () => ({ kind: "noAnswer" }),
+    });
+    await act(async () => statEntry.enter("BASKETBALL", maya.id, "assists", 7));
+    const assists = cell("Maya Lee, Assists, 7, Not saved");
+    focus(assists);
+    const retry = screen.getByRole("button", { name: "Try again" });
+    act(() => retry.focus());
+
+    await act(async () => fireEvent.click(retry));
+
+    expect(assists).toHaveFocus();
+  });
+
+  it("counts with + and −, once for every repeat of a held key", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+
+    expect(press("+")).toBe(false);
+    press("+", { repeat: true });
+    press("-");
+
+    expect(cell("Maya Lee, Assists, 8, Saving…")).toHaveFocus();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(enter).not.toHaveBeenCalled();
+  });
+
+  it("a press on +1 leaves the focus on the chosen cell, and ends the typing first", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    press("4");
+
+    click(screen.getByRole("button", { name: "Add 1 to Assists for Maya Lee" }));
+
+    expect(enter.mock.calls).toEqual([["BASKETBALL", maya.id, "assists", 4]]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(cell("Maya Lee, Assists, 5, Saving…")).toHaveFocus();
+
+    click(screen.getByRole("button", { name: "Take 1 from Assists for Maya Lee" }));
+    expect(cell("Maya Lee, Assists, 4, Saving…")).toHaveFocus();
+  });
+
+  it("ties the cell the person is in to the sentence in the bar", () => {
+    const { statEntry } = renderEntry("BASKETBALL", []);
+    act(() => statEntry.enter("BASKETBALL", maya.id, "assists", 1000));
+    const assists = cell("Maya Lee, Assists, 1000, Not saved");
+
+    focus(assists);
+
+    expect(assists).toHaveAccessibleDescription(
+      "Maya Lee, Assists: Enter a number from 0 to 999.",
+    );
+  });
+});
+
+describe("the order of the rows for someone who may enter", () => {
+  it("stays while numbers change, until they sort", () => {
+    const { event } = renderEntry("BASKETBALL", STATS);
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz", "Maya Lee"]);
+
+    event([{ ...statsOf(maya, { points: 50 }), version: 1 }, ...STATS.slice(1)]);
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz", "Maya Lee"]);
+
+    fireEvent.click(sortButton("Points"));
+    expect(order()).toEqual(["Omar Diaz", "Noor Aziz", "Maya Lee"]);
+  });
+
+  it("stays when a player leaves, and has a new player at the end", () => {
+    const nina = player("4", "Nina Novak");
+    const { update } = renderEntry("BASKETBALL", [...STATS, statsOf(nina, { points: 99 })]);
+
+    update({ players: [nina, maya, noor] });
+
+    expect(order()).toEqual(["Noor Aziz", "Maya Lee", "Nina Novak"]);
+  });
+
+  it("is that of the grid, with their own row first, when they get the right to enter", () => {
+    const { update } = renderGrid({ stats: STATS.slice(1) });
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz"]);
+
+    update({
+      stats: STATS.slice(1),
+      viewer: { userId: "1", enterStats: false, enterOwnStats: true },
+    });
+
+    expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
+  });
+
+  it("is not remembered while they may not enter", () => {
+    const { event, update } = renderEntry("BASKETBALL", STATS);
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz", "Maya Lee"]);
+
+    update({ viewer: WATCHER });
+    event([{ ...statsOf(maya, { points: 50 }), version: 1 }, ...STATS.slice(1)]);
+    update({ viewer: STAFF });
+
+    expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
+  });
+});
+
 describe("sorting", () => {
   it("starts with the highest value of the default stat first", () => {
     renderGrid();
@@ -447,43 +818,106 @@ describe("how cells look", () => {
     expect(cell("Maya Lee, Points, 10")).not.toHaveClass("font-semibold");
   });
 
-  it("does not look writable, even to someone who may enter stats", () => {
-    renderGrid({ viewer: STAFF });
+  it("does not look writable to someone who may enter nothing", () => {
+    renderGrid();
 
+    expect(grid()).not.toHaveAttribute("data-editable");
     for (const each of screen.getAllByRole("gridcell")) {
       expect(each).toHaveClass("cursor-default");
       expect(each).not.toHaveClass("cursor-cell");
+      expect(each).not.toHaveClass("min-w-11");
       expect(each).toHaveAttribute("aria-readonly", "true");
     }
   });
 
-  it("looks writable in a row that can be edited, except in worked-out stats", () => {
-    const targets = gridLayout(basketballStatsDefinition).targets.map((target) => ({
-      ...target,
-      name: target.id,
-    }));
+  it("looks writable to someone who may enter, except in worked-out stats", () => {
+    renderGrid({ viewer: STAFF });
+
+    expect(grid()).toHaveAttribute("data-editable");
+    expect(cell("Maya Lee, Assists, no value")).toHaveClass(
+      "cursor-cell",
+      "min-w-11",
+      "font-medium",
+    );
+    expect(cell("Maya Lee, Assists, no value")).toHaveAttribute("aria-readonly", "false");
+    expect(cell("Maya Lee, Points, 10")).toHaveClass("cursor-default");
+    expect(cell("Maya Lee, Points, 10")).toHaveAttribute("aria-readonly", "true");
+  });
+
+  it("has a bar for entering, and tells how to use the grid, only to someone who may enter", () => {
+    const { update } = renderGrid();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(grid()).not.toHaveAccessibleDescription();
+
+    update({ viewer: STAFF });
+
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(grid()).toHaveAccessibleDescription(
+      "Type to enter a number, or press + or − to change it by 1. Press Enter or Tab to go on. To leave the grid, press Escape, then Tab; while typing, press Escape twice.",
+    );
+  });
+});
+
+describe("a row that is entered in", () => {
+  it("shows an entered number over the server's, and worked-out stats from the server only", () => {
+    const row = mockTennisStatsRow({ firstServesIn: 1, firstServeAttempts: 4 });
+    const store = storeOf({ TENNIS: [{ ...row, user: maya }] });
+    const statEntry = statEntryOf(store, [maya]);
     renderWithMessages(
-      <StatsStoreProvider value={storeOf({ BASKETBALL: [STATS[0]] })}>
-        <table role="grid">
-          <tbody>
-            <StatsGridRow
-              category="BASKETBALL"
-              player={maya}
-              isYou={false}
-              canEdit
-              targets={targets}
-              best=""
-              activeCell={createActiveCellStore({ rowKey: "1", targetId: "player" })}
-              tooltip={Tooltip.createHandle()}
-            />
-          </tbody>
-        </table>
-      </StatsStoreProvider>,
+      <StatsProviders store={store} statEntry={statEntry}>
+        <StatsGrid
+          category="TENNIS"
+          labelledBy="team"
+          players={[maya]}
+          onlyGuests={false}
+          viewer={STAFF}
+          sort={null}
+          onSort={vi.fn()}
+        />
+      </StatsProviders>,
     );
 
-    expect(cell("Maya Lee, assists, no value")).toHaveClass("cursor-cell", "font-medium");
-    expect(cell("Maya Lee, assists, no value")).toHaveAttribute("aria-readonly", "false");
-    expect(cell("Maya Lee, points, 10")).toHaveClass("cursor-default");
-    expect(cell("Maya Lee, points, 10")).toHaveAttribute("aria-readonly", "true");
+    act(() => statEntry.enter("TENNIS", maya.id, "firstServesIn", 2));
+
+    expect(cell("Maya Lee, First serves in, 2, Saving…")).toHaveTextContent(/^2\/$/);
+    expect(cell("Maya Lee, First serve percentage, 25%")).toBeInTheDocument();
+  });
+
+  it("shows an empty half of a pair as empty, with its slash", () => {
+    const { enter } = renderEditableRow();
+
+    enter("freeThrowsAttempted", 5);
+
+    const made = cell("Maya Lee, freeThrowsMade, no value");
+    expect(made).toHaveTextContent(/^\/$/);
+    expect(made.nextElementSibling).toHaveTextContent(/^5$/);
+  });
+
+  it.each<[string, SendStats | undefined, number, string, string]>([
+    ["saving", undefined, 7, "Saving…", "saving"],
+    ["not saved", async () => ({ kind: "noAnswer" }), 7, "Not saved", "notSaved"],
+    ["breaking a rule", undefined, 1000, "Not saved", "notSaved"],
+  ])("says and marks the state of a cell: %s", async (_state, send, value, spoken, mark) => {
+    const { enter } = renderEditableRow(statsOf(maya), send);
+
+    await act(async () => enter("assists", value));
+
+    const entered = cell(`Maya Lee, assists, ${value}, ${spoken}`);
+    expect(entered.querySelector("[data-state]")).toHaveAttribute("data-state", mark);
+    expect(entered.hasAttribute("aria-invalid")).toBe(value === 1000);
+    expect(cell("Maya Lee, steals, no value").querySelector("[data-state]")).toBeNull();
+  });
+
+  it("ties the active cell to the sentence of the rule it breaks", () => {
+    const { enter, activate } = renderEditableRow();
+    enter("assists", 1000);
+    const entered = cell("Maya Lee, assists, 1000, Not saved");
+    expect(entered).not.toHaveAttribute("aria-describedby");
+
+    activate("assists");
+    expect(entered).toHaveAttribute("aria-describedby", "sentence");
+
+    enter("assists", 9);
+    expect(entered).not.toHaveAttribute("aria-describedby");
   });
 });

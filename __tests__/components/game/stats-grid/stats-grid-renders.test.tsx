@@ -1,13 +1,17 @@
 import { useTabIndex } from "@/components/game/stats-grid/active-cell";
 import { StatsGrid } from "@/components/game/stats-grid/stats-grid";
-import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import { footballOffensiveStatsDefinition } from "@/lib/stats/football";
 import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
-import { SortableStatsGrid, storeOf } from "../../../helpers/sortable-stats-grid";
+import {
+  SortableStatsGrid,
+  statEntryOf,
+  StatsProviders,
+  storeOf,
+} from "../../../helpers/sortable-stats-grid";
 
 vi.mock("@/components/game/stats-grid/active-cell", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/components/game/stats-grid/active-cell")>();
@@ -68,8 +72,9 @@ describe("a row that changes live", () => {
   function renderLive() {
     const rows = PLAYERS.map((_, index) => rowOf(index, 100 - index));
     const store = storeOf({ BASKETBALL: rows });
+    const statEntry = statEntryOf(store, PLAYERS);
     renderWithMessages(
-      <StatsStoreProvider value={store}>
+      <StatsProviders store={store} statEntry={statEntry}>
         <StatsGrid
           category="BASKETBALL"
           labelledBy="team"
@@ -79,17 +84,21 @@ describe("a row that changes live", () => {
           sort={{ key: "points", direction: "descending" }}
           onSort={vi.fn()}
         />
-      </StatsStoreProvider>,
+      </StatsProviders>,
     );
     vi.mocked(useTabIndex).mockClear();
-    return (index: number, points: number) =>
-      act(() =>
-        store.swap({
-          BASKETBALL: rows.map((row, each) =>
-            each === index ? { ...rowOf(index, points, 1), assists: 1 } : { ...row },
-          ),
-        }),
-      );
+    return {
+      enter: (index: number, field: string, value: number) =>
+        act(() => statEntry.enter("BASKETBALL", PLAYERS[index].id, field, value)),
+      save: (index: number, points: number) =>
+        act(() =>
+          store.swap({
+            BASKETBALL: rows.map((row, each) =>
+              each === index ? { ...rowOf(index, points, 1), assists: 1 } : { ...row },
+            ),
+          }),
+        ),
+    };
   }
 
   function order(): string[] {
@@ -97,7 +106,7 @@ describe("a row that changes live", () => {
   }
 
   it("renders that row and no other", () => {
-    const save = renderLive();
+    const { save } = renderLive();
 
     save(9, 91);
 
@@ -105,8 +114,20 @@ describe("a row that changes live", () => {
     expect(screen.getByRole("gridcell", { name: "Player 10, Assists, 1" })).toBeInTheDocument();
   });
 
+  it("draws only the row that was entered in", () => {
+    const { enter } = renderLive();
+
+    enter(9, "assists", 7);
+    enter(9, "steals", 2);
+
+    expect(renderedRows()).toEqual(["10"]);
+    expect(
+      screen.getByRole("gridcell", { name: "Player 10, Steals, 2, Saving…" }),
+    ).toBeInTheDocument();
+  });
+
   it("renders only the rows whose best mark changes when it takes the lead, and moves up", () => {
-    const save = renderLive();
+    const { save } = renderLive();
 
     save(9, 120);
 

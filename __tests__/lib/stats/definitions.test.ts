@@ -51,6 +51,12 @@ function inputKind(field: string): string {
   return field === "inningsPitched" ? "innings" : "count";
 }
 
+function pairsOf(category: StatCategoryKey): string[][] {
+  return STAT_CATEGORIES[category].definition.columns.flatMap((column) =>
+    column.kind === "madeAttempted" ? [[column.made, column.attempted]] : [],
+  );
+}
+
 describe.each(CATEGORY_KEYS)("the %s definition", (category) => {
   const { definition } = STAT_CATEGORIES[category];
   const computed = new Set(SERVER_COMPUTED[category]);
@@ -96,17 +102,13 @@ describe.each(CATEGORY_KEYS)("the %s definition", (category) => {
   });
 
   it("refuses more made than attempted in every pair a person can enter", () => {
-    const pairs = definition.columns.flatMap((column) =>
-      column.kind === "madeAttempted" && enterable.includes(column.made)
-        ? [[column.made, column.attempted]]
-        : [],
-    );
+    const pairs = pairsOf(category).filter(([made]) => enterable.includes(made));
 
     expect(
       definition.rules.flatMap((rule) =>
-        rule.code === "MADE_EXCEEDS_ATTEMPTED" ? [[...rule.parts, rule.limit]] : [],
+        rule.kind === "notMore" ? [[...rule.parts, rule.limit]] : [],
       ),
-    ).toEqual(pairs);
+    ).toEqual(expect.arrayContaining(pairs));
   });
 
   it("sorts by default only by a sortable column, or not at all", () => {
@@ -119,24 +121,25 @@ describe.each(CATEGORY_KEYS)("the %s definition", (category) => {
 });
 
 it("has the rules between stats that are not made/attempted pairs", () => {
-  const rules = CATEGORY_KEYS.flatMap((category) =>
-    STAT_CATEGORIES[category].definition.rules
-      .filter((rule) => rule.code !== "MADE_EXCEEDS_ATTEMPTED")
+  const rules = CATEGORY_KEYS.flatMap((category) => {
+    const pairs = pairsOf(category).map((pair) => pair.join(" <= "));
+    return STAT_CATEGORIES[category].definition.rules
       .map((rule) =>
         rule.kind === "notMore"
-          ? `${rule.code}: ${rule.parts.join(" + ")} <= ${rule.limit}`
-          : `${rule.code}: ${rule.flags.join(", ")}`,
-      ),
-  );
+          ? `${rule.parts.join(" + ")} <= ${rule.limit}`
+          : rule.flags.join(", "),
+      )
+      .filter((rule) => !pairs.includes(rule));
+  });
 
   expect(rules.toSorted()).toEqual([
-    "ATTACKS_EXCEED_ATTEMPTS: kills + attackErrors <= attackAttempts",
-    "EARNED_RUNS_EXCEED_RUNS: earnedRuns <= runsAllowed",
-    "EXTRA_BASE_HITS_EXCEED_HITS: doubles + triples + homeRuns <= hits",
-    "FUMBLES_LOST_EXCEED_FUMBLES: fumblesLost <= fumbles",
-    "HITS_EXCEED_AT_BATS: hits <= atBats",
-    "MORE_THAN_ONE_DECISION: win, loss, creditedSave",
-    "RECEPTIONS_EXCEED_TARGETS: receptions <= targets",
+    "doubles + triples + homeRuns <= hits",
+    "earnedRuns <= runsAllowed",
+    "fumblesLost <= fumbles",
+    "hits <= atBats",
+    "kills + attackErrors <= attackAttempts",
+    "receptions <= targets",
+    "win, loss, creditedSave",
   ]);
 });
 

@@ -14,9 +14,16 @@ import {
   type StatName,
   type StatsDefinition,
 } from "@/lib/stats/definition";
+import { type CellState, type Entering, shownOf } from "./entering";
 
 export const HEADER_ROW = "header";
 export const PLAYER_COLUMN = "player";
+
+export const STATE_TEXT = {
+  saving: "common.pending.saving",
+  saved: "stats.grid.state.saved",
+  notSaved: "stats.grid.state.notSaved",
+} as const satisfies Record<CellState, string>;
 
 const TICK = "✓";
 
@@ -59,7 +66,8 @@ export interface GridLayout<T> {
 export interface GridMatrix {
   rowKeys: readonly string[];
   header: readonly { id: string; sortable: boolean }[];
-  body: readonly { id: string; columnId: string }[];
+  body: readonly { id: string; columnId: string; input: InputKind | null }[];
+  editableRows: ReadonlySet<string>;
 }
 
 function targetsOf<T>(
@@ -129,31 +137,45 @@ export function gridLayout<T>(definition: StatsDefinition<T>): GridLayout<T> {
 export function gridMatrix<T>(
   { columns, targets }: GridLayout<T>,
   rowKeys: readonly string[],
+  editableRows: ReadonlySet<string>,
 ): GridMatrix {
   return {
     rowKeys,
+    editableRows,
     header: [
       { id: PLAYER_COLUMN, sortable: false },
       ...columns.map(({ id, sortKey }) => ({ id, sortable: sortKey !== null })),
     ],
     body: [
-      { id: PLAYER_COLUMN, columnId: PLAYER_COLUMN },
-      ...targets.map(({ id, columnId }) => ({ id, columnId })),
+      { id: PLAYER_COLUMN, columnId: PLAYER_COLUMN, input: null },
+      ...targets.map(({ id, columnId, input }) => ({ id, columnId, input })),
     ],
   };
 }
 
-export function isEditableTarget(
-  row: { canEdit: boolean },
-  target: { input: InputKind | null },
-): boolean {
-  return row.canEdit && target.input !== null;
+export function enteredRow<T>(
+  { inputs }: Pick<StatsDefinition<T>, "inputs">,
+  server: T | null,
+  { unsaved, request }: Entering,
+): T {
+  const empty = Object.fromEntries(Object.keys(inputs).map((field) => [field, null]));
+  const entries = [...Object.values(request?.entries ?? {}), ...Object.values(unsaved)];
+  return Object.assign(empty, server, ...entries.map(shownOf)) as T;
+}
+
+function hasPairValue<T>({ key, otherKey }: PairTarget<T>, stats: T): boolean {
+  return numberStat(stats, key) !== null || numberStat(stats, otherKey) !== null;
+}
+
+export function showsSlash<T>(target: GridTarget<T>, stats: T | null): boolean {
+  return target.kind === "made" && stats !== null && hasPairValue(target, stats);
 }
 
 export function targetText<T>(
   target: GridTarget<T>,
   stats: T | null,
   formatter: NumberFormatter,
+  isEditable: boolean,
 ): string {
   if (stats === null) return "";
   switch (target.kind) {
@@ -166,8 +188,8 @@ export function targetText<T>(
     case "made":
     case "attempted": {
       const value = numberStat(stats, target.key);
-      if (value === null && numberStat(stats, target.otherKey) === null) return "";
-      return formatStat(value ?? 0, undefined, formatter);
+      const isEmpty = value === null && (isEditable || !hasPairValue(target, stats));
+      return isEmpty ? "" : formatStat(value ?? 0, undefined, formatter);
     }
   }
 }

@@ -89,28 +89,18 @@ type StatInputs<T> = Readonly<
   >
 >;
 
-export type StatRuleCode =
-  | "MADE_EXCEEDS_ATTEMPTED"
-  | "ATTACKS_EXCEED_ATTEMPTS"
-  | "HITS_EXCEED_AT_BATS"
-  | "EXTRA_BASE_HITS_EXCEED_HITS"
-  | "EARNED_RUNS_EXCEED_RUNS"
-  | "FUMBLES_LOST_EXCEED_FUMBLES"
-  | "RECEPTIONS_EXCEED_TARGETS"
-  | "MORE_THAN_ONE_DECISION";
-
 interface NotMoreRule<N extends string> {
   kind: "notMore";
   parts: readonly N[];
   limit: N;
-  code: Exclude<StatRuleCode, "MORE_THAN_ONE_DECISION">;
 }
 
 interface AtMostOneRule<F extends string> {
   kind: "atMostOne";
   flags: readonly F[];
-  code: "MORE_THAN_ONE_DECISION";
 }
+
+export type AnyStatRule = NotMoreRule<string> | AtMostOneRule<string>;
 
 export type StatRule<T> =
   | NotMoreRule<NumberStatKey<T>>
@@ -190,7 +180,6 @@ export function pairRules<N extends string>(
     kind: "notMore",
     parts: [made],
     limit: attempted,
-    code: "MADE_EXCEEDS_ATTEMPTED",
   }));
 }
 

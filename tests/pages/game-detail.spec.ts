@@ -83,6 +83,10 @@ const rosteredGame: Partial<MockGame> = {
   ]),
 };
 
+function retryOfRead(stats: Locator) {
+  return stats.getByRole("alert").locator("xpath=following-sibling::button");
+}
+
 const HEADER_READS = [
   {
     read: "the current user",
@@ -232,7 +236,7 @@ test.describe("Game Detail Page", () => {
     await expect(main.getByText("Final", { exact: true })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveText("Something went wrong");
 
-    const retry = stats.getByRole("button", { name: "Try again" });
+    const retry = retryOfRead(stats);
     await waitUntilLive(retry);
     const alerts = await stats.evaluateHandle((section) => {
       const seen: (string | null | undefined)[] = [];
@@ -264,7 +268,7 @@ test.describe("Game Detail Page", () => {
       await expect(stats.getByRole("alert")).toBeVisible();
       await request;
 
-      const retry = stats.getByRole("button", { name: "Try again" });
+      const retry = retryOfRead(stats);
       await waitUntilLive(retry);
       answerGamePage(next, rosteredGame);
       await retry.click();
