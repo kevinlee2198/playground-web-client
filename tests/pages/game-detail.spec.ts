@@ -1247,7 +1247,7 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
   test("authenticated: each set stays on one line", async ({ authenticatedPage: page, next }) => {
     answerGamePage(next, {
       ...longTennisGame,
-      gameStatus: "COMPLETE",
+      gameStatus: "IN_PROGRESS",
       participants: buildConnection([
         mockIndividual({
           id: "p1",
@@ -1264,12 +1264,15 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     await page.goto("/en/game/game-1");
 
     const hero = page.locator("section", { has: page.getByText("7-6(5)", { exact: true }) }).first();
-    const heroBox = (await hero.boundingBox())!;
-    for (const set of ["7-6(5)", "6(4)-7", "7-6(3)", "6(10)-7", "7-6(8)"]) {
-      const box = (await hero.getByText(set, { exact: true }).boundingBox())!;
-      expect(box.height).toBeLessThan(40);
-      expect(box.x).toBeGreaterThanOrEqual(heroBox.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(heroBox.x + heroBox.width);
+    for (const textSize of [1, 2]) {
+      await page.addStyleTag({ content: `html { font-size: ${textSize * 100}% }` });
+      const heroBox = (await hero.boundingBox())!;
+      for (const set of ["7-6(5)", "6(4)-7", "7-6(3)", "6(10)-7", "7-6(8)"]) {
+        const box = (await hero.getByText(set, { exact: true }).boundingBox())!;
+        expect(box.height).toBeLessThan(40 * textSize);
+        expect(box.x).toBeGreaterThanOrEqual(heroBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(heroBox.x + heroBox.width);
+      }
     }
   });
 });
