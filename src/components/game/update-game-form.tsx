@@ -40,19 +40,10 @@ import type { LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { updateGameFormSchema } from "./game-form-fields";
+import { useRef, useState } from "react";
+import { scrollToComplaint, showFirstComplaint, updateGameFormSchema } from "./game-form-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
-
-function validateUpdateGameForm({ value }: { value: unknown }) {
-  const result = updateGameFormSchema.safeParse(value);
-  if (result.success) return undefined;
-  return result.error.issues.map((issue) => ({
-    message: issue.message,
-    path: issue.path,
-  }));
-}
 
 interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
@@ -85,7 +76,7 @@ function buildDefaultValues(
 
   let bestOf: number | undefined;
   if (isTennis) {
-    bestOf = metadata.tennisBestOf;
+    bestOf = metadata.tennisBestOf || undefined;
   } else if (isPickleball) {
     bestOf = metadata.pickleballBestOf ?? undefined;
   } else if (isVolleyball) {
@@ -99,7 +90,7 @@ function buildDefaultValues(
       : (undefined as number | undefined),
     bestOf,
     tiebreakFinalSet: isTennis
-      ? (metadata.tiebreakFinalSet as boolean | undefined)
+      ? (metadata.tiebreakFinalSet ?? undefined)
       : (undefined as boolean | undefined),
     pointsPerGame: isPickleball
       ? (metadata.pointsPerGame ?? undefined)
@@ -205,6 +196,7 @@ export function UpdateGameForm({
 }: UpdateGameFormProps) {
   const t = useTranslations();
   const [isInputRefused, setIsInputRefused] = useState(false);
+  const [areOptionsOpen, setAreOptionsOpen] = useState(false);
   const [opened] = useState(() =>
     buildDefaultValues(
       currentStartDate,
@@ -220,12 +212,10 @@ export function UpdateGameForm({
     { value: PickleballScoringType.SIDE_OUT, label: t("game.metadata.scoringType.SIDE_OUT") },
   ];
 
+  const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: opened,
-    validators: {
-      onBlur: validateUpdateGameForm,
-      onSubmit: validateUpdateGameForm,
-    },
+    validators: { onSubmit: updateGameFormSchema(t) },
     onSubmit: ({ value }) => {
       setIsInputRefused(false);
 
@@ -237,13 +227,20 @@ export function UpdateGameForm({
 
       send((owner) => updateGame(owner, input), {
         worked: onSuccess,
-        input: () => setIsInputRefused(true),
+        input: () => {
+          setIsInputRefused(true);
+          setAreOptionsOpen(true);
+        },
       });
     },
+    onSubmitInvalid: () =>
+      showFirstComplaint(formRef.current, () => setAreOptionsOpen(true)),
   });
 
   return (
     <form
+      ref={formRef}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         form.handleSubmit();
@@ -303,14 +300,18 @@ export function UpdateGameForm({
         )}
       </form.Field>
 
-      <Collapsible hidden={!isKnownSport(sportType)}>
+      <Collapsible
+        hidden={!isKnownSport(sportType)}
+        open={areOptionsOpen}
+        onOpenChange={setAreOptionsOpen}
+      >
         <CollapsibleTrigger
           render={<Button variant="link" type="button" className="px-0" />}
         >
           {t("game.form.advancedOptions")}
           <ChevronDown className="ml-1 h-4 w-4" />
         </CollapsibleTrigger>
-        <CollapsibleContent className="space-y-4 pt-2">
+        <CollapsibleContent keepMounted className="space-y-4 pt-2">
           {(sportType === SportType.BASKETBALL ||
             sportType === SportType.FOOTBALL) && (
             <form.Field name="periods">
@@ -609,7 +610,11 @@ export function UpdateGameForm({
       </Collapsible>
 
       {isInputRefused && (
-        <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3">
+        <div
+          ref={scrollToComplaint}
+          role="alert"
+          className="rounded-md border border-destructive bg-destructive/10 p-3"
+        >
           <TypographyMuted className="text-destructive">
             {t("game.errors.checkGame")}
           </TypographyMuted>

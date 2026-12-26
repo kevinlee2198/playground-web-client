@@ -58,14 +58,12 @@ export function FormTextField({
   placeholder,
   type,
 }: FormTextFieldProps) {
+  const isInvalid =
+    (field.state.meta.isTouched && field.state.meta.errors.length > 0) || undefined;
+  const errorId = `${field.name}-error`;
+
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
@@ -74,22 +72,23 @@ export function FormTextField({
         id={field.name}
         name={field.name}
         type={type}
-        value={field.state.value ?? ""}
+        value={Number.isNaN(field.state.value) ? "" : (field.state.value ?? "")}
         onBlur={field.handleBlur}
-        onChange={(e) => {
+        onChange={({ target }) => {
           if (type === "number") {
-            field.handleChange(
-              e.target.value === "" ? undefined : Number(e.target.value),
-            );
+            const isEmpty = target.value === "" && !target.validity.badInput;
+            field.handleChange(isEmpty ? undefined : target.valueAsNumber);
           } else {
-            field.handleChange(e.target.value);
+            field.handleChange(target.value);
           }
         }}
         disabled={disabled}
         placeholder={placeholder}
+        aria-invalid={isInvalid}
+        aria-describedby={isInvalid && errorId}
       />
       {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+        <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
       )}
     </Field>
   );
@@ -224,14 +223,12 @@ export function FormComboboxField({
   const selectedOption =
     options.find((opt) => opt.value === field.state.value) ?? null;
 
+  const isInvalid =
+    (field.state.meta.isTouched && field.state.meta.errors.length > 0) || undefined;
+  const errorId = `${field.name}-error`;
+
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
@@ -239,13 +236,21 @@ export function FormComboboxField({
       <Combobox
         value={selectedOption}
         onValueChange={(val) => {
+          if (val?.value === field.state.value) return;
           field.handleChange(val?.value ?? null);
           field.handleBlur();
         }}
         disabled={disabled}
         items={options}
       >
-        <ComboboxInput placeholder={placeholder} showClear showTrigger />
+        <ComboboxInput
+          id={field.name}
+          placeholder={placeholder}
+          aria-invalid={isInvalid}
+          aria-describedby={isInvalid && errorId}
+          showClear
+          showTrigger
+        />
         <ComboboxContent>
           <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
           <ComboboxList>
@@ -258,7 +263,7 @@ export function FormComboboxField({
         </ComboboxContent>
       </Combobox>
       {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+        <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
       )}
     </Field>
   );

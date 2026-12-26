@@ -42,28 +42,33 @@ import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { createGameFormSchema } from "./game-form-fields";
+import { useRef, useState } from "react";
+import { createGameFormSchema, showFirstComplaint } from "./game-form-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
 
 const sportTypeOptions = Object.values(SportType);
 
-function validateCreateGameForm({ value }: { value: unknown }) {
-  const result = createGameFormSchema.safeParse(value);
-  if (result.success) return undefined;
-  return result.error.issues.map((issue) => ({
-    message: issue.message,
-    path: issue.path,
-  }));
-}
+const sportSettings = [
+  "periods",
+  "bestOf",
+  "tiebreakFinalSet",
+  "pointsPerGame",
+  "winByTwo",
+  "scoringType",
+  "innings",
+  "pointsPerSet",
+  "pointsPerFinalSet",
+] as const;
 
 export function CreateGameForm() {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
+  const [areOptionsOpen, setAreOptionsOpen] = useState(false);
 
+  const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: {
       sportType: undefined as unknown as SportType,
@@ -82,10 +87,7 @@ export function CreateGameForm() {
       visibility: GameVisibility.PUBLIC as GameVisibility,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
     },
-    validators: {
-      onBlur: validateCreateGameForm,
-      onSubmit: validateCreateGameForm,
-    },
+    validators: { onSubmit: createGameFormSchema(t) },
     onSubmit: ({ value }) => {
       const sportType = value.sportType;
 
@@ -167,6 +169,8 @@ export function CreateGameForm() {
         worked: ({ game }) => router.push(`/game/${game.id}`),
       });
     },
+    onSubmitInvalid: () =>
+      showFirstComplaint(formRef.current, () => setAreOptionsOpen(true)),
   });
 
   const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
@@ -178,6 +182,8 @@ export function CreateGameForm() {
 
   return (
     <form
+      ref={formRef}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         form.handleSubmit();
@@ -189,6 +195,7 @@ export function CreateGameForm() {
         listeners={{
           onChange: () => {
             form.setFieldValue("format", undefined as unknown as SportFormat);
+            for (const setting of sportSettings) form.setFieldValue(setting, undefined);
           },
         }}
       >
@@ -277,14 +284,14 @@ export function CreateGameForm() {
       </form.Field>
 
       {selectedSportType && (
-        <Collapsible>
+        <Collapsible open={areOptionsOpen} onOpenChange={setAreOptionsOpen}>
           <CollapsibleTrigger
             render={<Button variant="link" type="button" className="px-0" />}
           >
             {t("game.form.advancedOptions")}
             <ChevronDown className="ml-1 h-4 w-4" />
           </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-4 pt-2">
+          <CollapsibleContent keepMounted className="space-y-4 pt-2">
             {(selectedSportType === SportType.BASKETBALL ||
               selectedSportType === SportType.FOOTBALL) && (
               <form.Field name="periods">

@@ -497,3 +497,64 @@ describe("UpdateGameForm", () => {
     expect(screen.queryByText(CHECK)).toBeNull();
   });
 });
+
+describe("UpdateGameForm for a tennis game", () => {
+  it.each<[string, number | null, boolean | null]>([
+    ["0 and false", 0, false],
+    ["null", null, null],
+  ])("saves when nobody chose its settings: %s", async (_name, tennisBestOf, tiebreakFinalSet) => {
+    renderForm({
+      sportType: SportType.TENNIS,
+      metadata: { ...tennis, tennisBestOf, tiebreakFinalSet } as GameMetadataFragment,
+    });
+    press("Advanced Options");
+    expect(screen.getByText("Default: 3")).toBeInTheDocument();
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+});
+
+describe("UpdateGameForm with something wrong", () => {
+  it("opens the folded options at the wrong number, and keeps the entries", async () => {
+    renderForm();
+    choose("Private");
+    changePeriods("0");
+    press("Advanced Options");
+    press("Save");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a whole number above 0.");
+    const field = screen.getByRole("spinbutton", { name: "Number of Periods" });
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue(0);
+    expect(mockUpdateGame).not.toHaveBeenCalled();
+
+    changeNumber(/periods/i, "2");
+    expect(await savedInput()).toEqual({
+      id: "1",
+      visibility: "PRIVATE",
+      metadata: { basketball: { periods: 2 } },
+    });
+  });
+
+  it("opens the folded options when the server refuses an entry", async () => {
+    mockUpdateGame.mockResolvedValueOnce(refusedInput);
+    renderForm();
+    changePeriods("2");
+    press("Advanced Options");
+    await savedInput();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(CHECK);
+    expect(screen.getByRole("spinbutton", { name: "Number of Periods" })).toHaveValue(2);
+  });
+
+  it("is not stopped by a stored choice that its list does not offer", async () => {
+    renderForm({
+      sportType: SportType.PICKLEBALL,
+      metadata: { ...pickleball("RALLY"), pickleballBestOf: 7, pointsPerGame: 9 } as GameMetadataFragment,
+    });
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+});
