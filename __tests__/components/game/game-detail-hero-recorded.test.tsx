@@ -4,16 +4,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const zone = vi.hoisted(() => ({ current: "UTC" }));
 
-vi.mock("next-intl/server", async () => {
-  const { createFormatter, createTranslator } = await import("next-intl");
+vi.mock("next-intl", async (original) => {
+  const actual = await original<typeof import("next-intl")>();
   const { default: messages } = await import("../../../messages/en.json");
+  const t = actual.createTranslator({ locale: "en", messages });
   return {
-    getTranslations: () =>
-      Promise.resolve(createTranslator({ locale: "en", messages })),
-    getFormatter: () =>
-      Promise.resolve(createFormatter({ locale: "en", timeZone: zone.current })),
+    ...actual,
+    useTranslations: () => t,
+    useFormatter: () => actual.createFormatter({ locale: "en", timeZone: zone.current }),
   };
 });
+
+vi.mock("@/components/game/live/game-detail-client", () => ({
+  useGameLiveContext: () => null,
+}));
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
@@ -74,9 +78,9 @@ const loggedDateOnly: Partial<GameDetailFragment> = {
   startDate: "2026-11-21T11:00:00Z",
 };
 
-async function renderHero(overrides: Partial<GameDetailFragment>) {
+function renderHero(overrides: Partial<GameDetailFragment>) {
   const game = basketballGameDetail({ gameStatus: GameStatus.COMPLETE, ...overrides });
-  return render(await GameDetailHero({ game, locationText: null }));
+  return render(<GameDetailHero game={game} />);
 }
 
 function normalized(text: string | null | undefined): string {

@@ -9,7 +9,6 @@ import { GameStatusBadgeVariant } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useGameLiveContext } from "./game-detail-client";
 
 interface GameHeroContentProps {
   game: GameDetailFragment;
@@ -18,27 +17,26 @@ interface GameHeroContentProps {
 
 export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
   const t = useTranslations();
-  const liveGame = useGameLiveContext() ?? game;
 
-  const isLive = liveGame.gameStatus === GameStatus.IN_PROGRESS;
-  const badgeVariant = GameStatusBadgeVariant[liveGame.gameStatus];
+  const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
+  const badgeVariant = GameStatusBadgeVariant[game.gameStatus];
 
-  const statusPill = t.has(`game.status.${liveGame.gameStatus}`) ? (
+  const statusPill = t.has(`game.status.${game.gameStatus}`) ? (
     <Badge
       id="game-status"
       tabIndex={-1}
       variant={badgeVariant}
       aria-label={
-        t(`game.statusAriaLabel.${liveGame.gameStatus}`) || undefined
+        t(`game.statusAriaLabel.${game.gameStatus}`) || undefined
       }
       className={cn("text-xs", isLive && "bg-live text-live-foreground gap-1.5")}
     >
       {isLive ? <BreathingDot className="size-1.5" /> : null}
-      {t(`game.status.${liveGame.gameStatus}`)}
+      {t(`game.status.${game.gameStatus}`)}
     </Badge>
   ) : null;
 
-  if (liveGame.gameStatus === GameStatus.SCHEDULED) {
+  if (game.gameStatus === GameStatus.SCHEDULED) {
     return (
       <div className="flex flex-col items-center gap-2 py-4 text-center">
         <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
@@ -57,7 +55,7 @@ export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
         isLive && "rounded-2xl ring-1 ring-live/12 bg-secondary/80 p-4",
       )}
     >
-      <GameScoreBlock game={liveGame} statusPill={statusPill} />
+      <GameScoreBlock game={game} statusPill={statusPill} />
     </div>
   );
 }

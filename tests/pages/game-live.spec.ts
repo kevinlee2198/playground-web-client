@@ -149,6 +149,27 @@ test("a first score replaces the matchup", async ({ authenticatedPage: page, nex
   await expect(scoreboard(page)).toHaveText(/^Home Team2\D+Away Team0$/);
 });
 
+test("an event changes the date, the place, the description and who may see the game", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const events = await openGame(page, next);
+  const main = page.getByRole("main");
+
+  (await events.subscription()).change({
+    ...game(6, 11),
+    description: "Moved indoors",
+    startDate: "2027-01-15T12:00:00Z",
+    visibility: "PRIVATE",
+    location: null,
+  });
+
+  await expect(main.getByText("Moved indoors")).toBeVisible();
+  await expect(main.getByText(/Jan 15, 2027/)).toBeVisible();
+  await expect(main.getByText("Private", { exact: true })).toBeVisible();
+  await expect(main.getByText(/Test City/)).toHaveCount(0);
+});
+
 test("the start of the subscription brings what the page missed", async ({
   authenticatedPage: page,
   next,

@@ -6,7 +6,6 @@ import { SignInState } from "@/components/playground/sign-in-state";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
-import { formatAddress } from "@/lib/location-utils";
 import { userStatsOf } from "@/lib/stats/user-stats";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -66,10 +65,6 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
 
   const { media, stats, ...game } = loadedGame;
 
-  const locationText = game.location
-    ? formatAddress(game.location.address)
-    : null;
-
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <div className="mb-6">
@@ -83,7 +78,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
         initialStats={stats && userStatsOf(stats)}
         currentUserId={currentUserId}
       >
-        <GameDetailHero game={game} locationText={locationText} />
+        <GameDetailHero game={game} />
       </GameDetailClient>
     </div>
   );

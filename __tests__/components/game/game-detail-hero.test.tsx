@@ -18,19 +18,21 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-vi.mock("next-intl/server", async () => {
-  const { createTranslator } = await import("next-intl");
+vi.mock("next-intl", async (original) => {
+  const actual = await original<typeof import("next-intl")>();
   const { getMessageFallback } = await import("@/i18n/message-fallback");
   const { default: messages } = await import("../../../messages/en.json");
+  const t = actual.createTranslator({ locale: "en", messages, getMessageFallback });
   return {
-    getTranslations: () =>
-      Promise.resolve(createTranslator({ locale: "en", messages, getMessageFallback })),
-    getFormatter: () =>
-      Promise.resolve({
-        dateTime: (date: Date) => date.toISOString(),
-      }),
+    ...actual,
+    useTranslations: () => t,
+    useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
   };
 });
+
+vi.mock("@/components/game/live/game-detail-client", () => ({
+  useGameLiveContext: () => null,
+}));
 
 vi.mock("@/components/game/live/game-hero-content", () => ({
   GameHeroContent: ({
@@ -60,16 +62,8 @@ import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
-async function renderHero(
-  gameOverrides: Partial<GameDetailFragment> = {},
-  locationText: string | null = null,
-) {
-  return render(
-    await GameDetailHero({
-      game: basketballGameDetail(gameOverrides),
-      locationText,
-    }),
-  );
+function renderHero(gameOverrides: Partial<GameDetailFragment> = {}) {
+  return render(<GameDetailHero game={basketballGameDetail(gameOverrides)} />);
 }
 
 describe("GameDetailHero", () => {
@@ -144,12 +138,19 @@ describe("GameDetailHero", () => {
   });
 
   it("renders venue and date metadata", async () => {
-    await renderHero({}, "Los Angeles, CA");
+    await renderHero({
+      location: {
+        id: "1",
+        name: null,
+        address: { street: null, city: "Los Angeles", state: "CA", postalCode: null, country: "US" },
+        coordinates: null,
+      },
+    });
 
-    expect(screen.getByText("Los Angeles, CA")).toBeInTheDocument();
+    expect(screen.getByText("Los Angeles, CA, US")).toBeInTheDocument();
   });
 
-  it("does not render location when locationText is null", async () => {
+  it("does not render location without a location", async () => {
     await renderHero();
 
     expect(screen.queryByTestId("map-pin")).not.toBeInTheDocument();
