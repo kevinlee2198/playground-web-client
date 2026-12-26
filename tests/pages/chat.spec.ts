@@ -48,6 +48,15 @@ function minutesAfter(isoDate: string, minutes: number): string {
   return new Date(Date.parse(isoDate) + minutes * 60 * 1000).toISOString();
 }
 
+function chatNumber(place: number) {
+  return mockChatRoomListNode({
+    __typename: "GroupChatRoom",
+    id: `room-${place}`,
+    name: `Chat number ${place}`,
+    lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
+  });
+}
+
 function serveRoomWithOlderHistory(
   next: NextFixture,
   {
@@ -330,21 +339,14 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const chat = (place: number) =>
-      mockChatRoomListNode({
-        __typename: "GroupChatRoom",
-        id: `room-${place}`,
-        name: `Chat number ${place}`,
-        lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
-      });
     answerChatViewer(next);
     next.onFetch(
       answer(ChatRoomsDocument, ({ after }) => ({
         data: {
           chatRooms: after
-            ? buildConnection([chat(21)])
+            ? buildConnection([chatNumber(21)])
             : {
-                ...buildConnection(Array.from({ length: 20 }, (_, i) => chat(i + 1))),
+                ...buildConnection(Array.from({ length: 20 }, (_, i) => chatNumber(i + 1))),
                 pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
               },
         },
@@ -362,6 +364,36 @@ test.describe("Chat Page", () => {
       await authenticatedPage.mouse.wheel(0, 2000);
       await expect(last).toBeInViewport({ timeout: 500 });
     }).toPass();
+  });
+
+  test("a message for a chat in view further down leaves the list where it is", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const events = await serveChatEvents(authenticatedPage);
+    answerChatPage(next, {
+      rooms: [
+        ...Array.from({ length: 19 }, (_, i) => chatNumber(i + 1)),
+        mockChatRoomListNode({
+          id: "room-scroll-preserve",
+          lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -20),
+        }),
+      ],
+    });
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(authenticatedPage.getByRole("button", { name: /Chat number 1\b/ }));
+    const list = authenticatedPage.locator('[data-slot="scroll-area-viewport"]');
+    const moving = authenticatedPage.getByRole("button", { name: /Other Person/ });
+    await moving.scrollIntoViewIfNeeded();
+    await waitForAnimationFrames(list, 2);
+    const before = await distanceFromTop(list);
+    expect(before).toBeGreaterThan(0);
+    await events.messageSent(mockTextMessage({ content: "Up to the top" }));
+
+    await expect(authenticatedPage.getByText("Up to the top")).toHaveCount(1);
+    await waitForAnimationFrames(list, 2);
+    expect(await distanceFromTop(list)).toBe(before);
   });
 
   test("sending a message does not wait for more chats", async ({ authenticatedPage, next }) => {

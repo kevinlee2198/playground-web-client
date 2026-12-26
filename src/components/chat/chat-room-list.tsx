@@ -87,7 +87,7 @@ export function ChatRoomList({
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
-        <div id={listId} className="flex flex-col">
+        <div id={listId} className="flex flex-col [overflow-anchor:none]">
           {rooms.map((edge) => (
             <div key={edge.node.id} id={chatRowId(edge.node.id)}>
               <ChatRoomListItem
