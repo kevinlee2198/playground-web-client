@@ -142,12 +142,24 @@ describe("a category that could not be read", () => {
     expect(createStatsStore(null).isReadFailed("TENNIS")).toBe(true);
   });
 
-  it("is filled by a later read, which leaves a category that has rows", () => {
-    const store = createStatsStore({ BASKETBALL: [row("alice", { points: 10 })], TENNIS: null });
+  it("is filled by a later read, which elsewhere brings only newer versions of the rows held", () => {
+    const store = createStatsStore({
+      BASKETBALL: [row("alice", { version: 3, points: 10 }), row("bob", { version: 3, points: 10 })],
+      TENNIS: null,
+    });
 
-    store.fill({ BASKETBALL: [row("alice", { version: 9, points: 90 })], TENNIS: [] });
+    store.fill({
+      BASKETBALL: [
+        row("alice", { version: 4, points: 11 }),
+        row("bob", { version: 2, points: 9 }),
+        row("carol", { version: 1, points: 8 }),
+      ],
+      TENNIS: [],
+    });
 
-    expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(10);
+    expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(11);
+    expect(store.getRow("BASKETBALL", "bob")?.server?.points).toBe(10);
+    expect(store.getRow("BASKETBALL", "carol")).toBeUndefined();
     expect(store.isReadFailed("TENNIS")).toBe(false);
   });
 });

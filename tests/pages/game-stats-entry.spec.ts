@@ -60,6 +60,7 @@ async function openGame(
 
   return {
     grid,
+    rows,
     saves,
     pageReads: () => pageReads,
     answerSaves: ({ failures = 0 } = {}) => {
@@ -163,6 +164,29 @@ test("a number stays when no answer comes, and Retry sends it again", async ({
   await expect(cell(grid, "Noor Aziz, Assists, no value")).toBeFocused();
   expect(saves).toHaveLength(2);
   expect(saves[1]).toEqual(saves[0]);
+});
+
+test("a refused − gives way to the true number, also without live updates", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const { grid, rows } = await openGame(page, next);
+  let saves = 0;
+  next.onFetch(
+    answer(SaveBasketballStatsDocument, () => {
+      saves += 1;
+      return { data: { saveBasketballStats: { __typename: "RefusedError" as const, reference: "1" } } };
+    }),
+  );
+  await cell(grid, "Maya Lee, Assists, 7").click();
+  rows.set(maya.id, { ...rows.get(maya.id)!, version: 1, assists: 0 });
+
+  await page.keyboard.press("-");
+
+  await expect(page.getByText("That's no longer possible. This page now shows the latest.")).toBeVisible();
+  await expect(cell(grid, "Maya Lee, Assists, 0")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  expect(saves).toBe(1);
 });
 
 for (const leave of ["a press on Retry", "Tab"] as const) {

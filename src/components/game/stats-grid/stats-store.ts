@@ -67,6 +67,16 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     }
   }
 
+  function takeNewer<K extends StatCategoryKey>(stats: GameStatsSnapshot, category: K) {
+    const held = viewsOf(category);
+    const rows: readonly StatsFragment<K>[] = stats[category] ?? [];
+    const newer = rows.filter((row) => {
+      const known = isUserStatsRow(row) ? held?.get(row.user.id)?.server : null;
+      return known?.id === row.id && row.version > known.version;
+    });
+    if (newer.length > 0) putRows(category, newer, held);
+  }
+
   const store: StatsStore = {
     getRow: (category, userId) => viewsOf(category)?.get(userId),
     getServerRows: (category) =>
@@ -76,7 +86,10 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     subscribeCategory: subscribe,
     saved: (category, rows) => putRows(category, rows, viewsOf(category)),
     swap: (stats) => swapWhere(stats, () => true),
-    fill: (stats) => swapWhere(stats, isReadFailed),
+    fill(stats) {
+      swapWhere(stats, isReadFailed);
+      for (const category of Object.keys(stats) as StatCategoryKey[]) takeNewer(stats, category);
+    },
   };
   if (initial) store.fill(initial);
   return store;
