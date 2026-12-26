@@ -760,12 +760,17 @@ describe("how cells look", () => {
     }
   });
 
-  it("looks writable to someone who may enter", () => {
+  it("looks writable to someone who may enter, except in worked-out stats", () => {
     renderGrid({ viewer: STAFF });
 
     expect(grid()).toHaveAttribute("data-editable");
-    expect(cell("Maya Lee, Assists, no value")).toHaveClass("cursor-cell", "min-w-11");
+    expect(cell("Maya Lee, Assists, no value")).toHaveClass(
+      "cursor-cell",
+      "min-w-11",
+      "font-medium",
+    );
     expect(cell("Maya Lee, Assists, no value")).toHaveAttribute("aria-readonly", "false");
+    expect(cell("Maya Lee, Points, 10")).toHaveClass("cursor-default");
     expect(cell("Maya Lee, Points, 10")).toHaveAttribute("aria-readonly", "true");
   });
 
@@ -780,15 +785,6 @@ describe("how cells look", () => {
     expect(grid()).toHaveAccessibleDescription(
       "Type to enter a number, press Enter or Tab to go on, and press Escape, then Tab, to leave the grid.",
     );
-  });
-
-  it("looks writable in a row that can be edited, except in worked-out stats", () => {
-    renderEditableRow(statsOf(maya, { points: 10 }));
-
-    expect(cell("Maya Lee, assists, no value")).toHaveClass("cursor-cell", "font-medium");
-    expect(cell("Maya Lee, assists, no value")).toHaveAttribute("aria-readonly", "false");
-    expect(cell("Maya Lee, points, 10")).toHaveClass("cursor-default");
-    expect(cell("Maya Lee, points, 10")).toHaveAttribute("aria-readonly", "true");
   });
 });
 
