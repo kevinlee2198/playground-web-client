@@ -1,5 +1,6 @@
 import { PickleballScoringType, type SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
+import type { GameMetadataInput } from "@/graphql/inputs.generated";
 import { isKnownSport } from "@/lib/constants";
 
 export interface GameRules {
@@ -44,7 +45,11 @@ const SPORT_RULES = {
     { name: "pointsPerFinalSet", kind: "number", max: 99 },
     { name: "winByTwo", kind: "switch" },
   ],
-} as const satisfies Record<SportType, readonly SportRule[]>;
+} as const satisfies {
+  [Sport in SportType]: readonly (SportRule & {
+    name: keyof NonNullable<GameMetadataInput[Lowercase<Sport>]>;
+  })[];
+};
 
 type RulesOf<Sport extends SportType> = Pick<
   GameRules,
