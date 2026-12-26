@@ -21,7 +21,7 @@ import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GameDetailFragment } from "./game-detail-client.generated";
 
 interface GameDetailClientProps {
@@ -50,7 +50,7 @@ export function GameDetailClient({
   const liveState = useGameEvents(pageGame.id, { onGame: swapGame, onStats: statsStore.swap });
 
   const prevPageGameRef = useRef(pageGame);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (prevPageGameRef.current !== pageGame) {
       prevPageGameRef.current = pageGame;
       swapGame(pageGame);

@@ -234,12 +234,20 @@ test.describe("Game Detail Page", () => {
 
     const retry = stats.getByRole("button", { name: "Try again" });
     await waitUntilLive(retry);
+    const alerts = await stats.evaluateHandle((section) => {
+      const seen: (string | null | undefined)[] = [];
+      new MutationObserver(() => {
+        seen.push(section.querySelector("[role='alert']")?.textContent);
+      }).observe(section, { subtree: true, childList: true });
+      return seen;
+    });
     answerGamePage(next, rosteredGame);
     await retry.click();
 
     await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveCount(0);
     await expect(stats).toBeFocused();
+    expect(await alerts.jsonValue()).not.toContain("Something went wrong");
   });
 
   for (const { read, address, answerAfter } of HEADER_READS) {
