@@ -197,18 +197,18 @@ describe("ScoreForm", () => {
   });
 
   it.each([
-    [GameStatus.IN_PROGRESS, 0],
-    [GameStatus.COMPLETE, null],
-  ])("opens a %s game with its first set, and adds another, with the starting value %s", (gameStatus, start) => {
-    renderWithMessages(
-      <Form scores={[null, null]} game={{ ...pickleballGame(3), gameStatus }} />,
-    );
+    ["Game", pickleballGame(3), GameStatus.IN_PROGRESS, 0],
+    ["Game", pickleballGame(3), GameStatus.COMPLETE, null],
+    ["Set", tennisGame(3), GameStatus.IN_PROGRESS, 0],
+    ["Set", tennisGame(3), GameStatus.COMPLETE, null],
+  ])("opens with %s 1 and adds another, %#", (unit, game, gameStatus, start) => {
+    renderWithMessages(<Form scores={[null, null]} game={{ ...game, gameStatus }} />);
 
-    press("Add Game");
+    press(`Add ${unit}`);
 
-    for (const game of ["Game 1", "Game 2"]) {
-      expect(number(`Team Alpha, ${game}`)).toHaveValue(start);
-      expect(number(`Team Beta, ${game}`)).toHaveValue(start);
+    for (const set of [`${unit} 1`, `${unit} 2`]) {
+      expect(number(`Team Alpha, ${set}`)).toHaveValue(start);
+      expect(number(`Team Beta, ${set}`)).toHaveValue(start);
     }
   });
 
