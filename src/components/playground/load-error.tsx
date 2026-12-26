@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
 import { focusHeading } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
-import { useLayoutEffect, useRef } from "react";
+import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
 interface LoadErrorProps {
   headingId: string;
@@ -17,13 +17,14 @@ interface LoadErrorProps {
 export function LoadError({ headingId, onRetry, isLoading, failure }: LoadErrorProps) {
   const t = useTranslations("common");
   const retryRef = useRef<HTMLButtonElement>(null);
+  const focusShownHeading = useEffectEvent(() => focusHeading(headingId));
 
   useLayoutEffect(() => {
     const retryButton = retryRef.current;
     return () => {
-      if (document.activeElement === retryButton) focusHeading(headingId);
+      if (document.activeElement === retryButton) focusShownHeading();
     };
-  }, [headingId]);
+  }, []);
 
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-8">

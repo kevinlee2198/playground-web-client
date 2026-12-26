@@ -89,6 +89,29 @@ it("moves the focus to the section's heading when the retry succeeds", async () 
   expect(screen.getByRole("heading", { name: "People" })).toHaveFocus();
 });
 
+it("moves the focus only when it goes away, and then to the heading of that moment", () => {
+  const sections = (headingId: string, failed: boolean) => (
+    <>
+      <h3 id="first">First</h3>
+      <h3 id="second">Second</h3>
+      {failed && (
+        <LoadError headingId={headingId} onRetry={vi.fn()} isLoading={false} failure="failed" />
+      )}
+    </>
+  );
+  const { rerender } = renderWithMessages(sections("first", true));
+  const button = screen.getByRole("button", { name: "Try again" });
+  const onBlur = vi.fn();
+  button.focus();
+  button.addEventListener("blur", onBlur);
+
+  rerender(sections("second", true));
+  expect(onBlur).not.toHaveBeenCalled();
+
+  rerender(sections("second", false));
+  expect(screen.getByRole("heading", { name: "Second" })).toHaveFocus();
+});
+
 it("leaves the focus alone when it is somewhere else", async () => {
   const { answer, button } = renderAndRetry();
   button.blur();
