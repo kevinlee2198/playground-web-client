@@ -212,6 +212,13 @@ describe("GameScoreBlock", () => {
     expect(container.firstElementChild?.getAttribute("aria-atomic")).toBe(atomic);
   });
 
+  it("is no live region while its form is open", () => {
+    const { container } = openForm({ gameStatus: GameStatus.IN_PROGRESS });
+
+    expect(container.firstElementChild).not.toHaveAttribute("aria-live");
+    expect(container.firstElementChild).not.toHaveAttribute("aria-atomic");
+  });
+
   it("shows the matchup with the status when a side has no score", () => {
     renderWithMessages(block({ participants: oneSideWithoutScore }));
 

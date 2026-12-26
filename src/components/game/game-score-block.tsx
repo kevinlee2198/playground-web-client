@@ -153,8 +153,10 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     </Badge>
   );
 
+  const isAnnounced = isLive && !isEditing;
+
   return (
-    <div aria-live={isLive ? "polite" : undefined} aria-atomic={isLive || undefined}>
+    <div aria-live={isAnnounced ? "polite" : undefined} aria-atomic={isAnnounced || undefined}>
       {renderScoreArea()}
       {confirmedBadge}
     </div>

@@ -113,7 +113,9 @@ describe("ScoreForm", () => {
 
     press("Save Score");
     const saving = await screen.findByRole("button", { name: "Saving…" });
-    screen.getAllByRole("button").forEach((button) => expect(button).toBeDisabled());
+    expect(saving).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(number("Team Alpha")).toHaveAttribute("readonly");
     await act(async () => {
       fireEvent.submit(saving);
     });
@@ -337,6 +339,30 @@ describe("ScoreForm", () => {
     for (let button = add(); button && cards().length < 30; button = add()) fireEvent.click(button);
 
     expect(cards()).toHaveLength(limit);
+  });
+
+  it("moves the focus to the first wrong number", async () => {
+    renderWithMessages(
+      <Form scores={[setsScore(1, [11, 4]), setsScore(1, [7, 11])]} game={pickleballGame(3)} />,
+    );
+    type("Team Beta, Game 1", "-1");
+    type("Team Alpha, Game 2", "");
+
+    press("Save Score");
+
+    await waitFor(() => expect(number("Team Beta, Game 1")).toHaveFocus());
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+
+  it("the wheel scrolls the page and leaves the number", () => {
+    renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    const teamBeta = number("Team Beta");
+    act(() => teamBeta.focus());
+    expect(teamBeta).toHaveFocus();
+
+    fireEvent.wheel(teamBeta);
+
+    expect(teamBeta).not.toHaveFocus();
   });
 
   it("moves the focus to the added set, and after removing to the one before it", () => {

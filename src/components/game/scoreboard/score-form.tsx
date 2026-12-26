@@ -21,6 +21,7 @@ import type { useChange } from "@/hooks/use-change";
 import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
 
 const MAX_SETS = 25;
 
@@ -65,6 +66,7 @@ export function ScoreForm({
   const limit = setLimit(game.metadata, saved);
   const schema = draftSchema(settings, t);
 
+  const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: { draft: saved },
     onSubmit: ({ value }) => {
@@ -90,6 +92,8 @@ export function ScoreForm({
           })),
       });
     },
+    onSubmitInvalid: () =>
+      formRef.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus(),
   });
 
   function renderFields(
@@ -119,6 +123,8 @@ export function ScoreForm({
 
   return (
     <form
+      ref={formRef}
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit();
@@ -151,7 +157,7 @@ export function ScoreForm({
         >
           {t("common.actions.cancel")}
         </Button>
-        <Button type="submit" className="min-h-11" disabled={isSaving}>
+        <Button type="submit" className="min-h-11" disabled={isSaving} focusableWhenDisabled>
           {isSaving ? t("common.pending.saving") : t("game.scoreboard.save")}
         </Button>
       </div>

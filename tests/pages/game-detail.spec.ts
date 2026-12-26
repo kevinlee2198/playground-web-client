@@ -1245,6 +1245,29 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
   });
 });
 
+test("authenticated: a typed number replaces the old one, and a failed save keeps it and the keyboard's place", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  next.onFetch(answer(SaveGameScoreDocument, () => new Response(null, { status: 500 })));
+  await page.goto("/en/game/game-1");
+  const editButton = page.getByRole("button", { name: "Edit Score" });
+  await waitUntilLive(editButton);
+  await editButton.click();
+  const teamA = page.getByRole("spinbutton", { name: "Team A" });
+  await expect(teamA).toBeFocused();
+
+  await page.keyboard.type("51");
+  await expect(teamA).toHaveValue("51");
+  const saveButton = page.getByRole("button", { name: "Save Score" });
+  await saveButton.press("Enter");
+
+  await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
+  await expect(saveButton).toBeFocused();
+  await expect(teamA).toHaveValue("51");
+});
+
 test.describe("ending a game", () => {
   async function confirmEnd(page: Page) {
     const endButton = page.getByRole("button", { name: "End Game" });

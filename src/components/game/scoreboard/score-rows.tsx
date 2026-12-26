@@ -54,7 +54,9 @@ export function ScoreRows<Entry extends string>({
               onChange={({ target }) =>
                 onEnter(entry, target.value === "" ? null : Number(target.value))
               }
-              disabled={isSaving}
+              onFocus={({ target }) => target.select()}
+              onWheel={({ currentTarget }) => currentTarget.blur()}
+              readOnly={isSaving}
               className="h-11 w-20 shrink-0 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
             />
           </Field>
