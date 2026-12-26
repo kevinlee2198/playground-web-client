@@ -28,7 +28,6 @@ import {
   type ActiveCell,
   cellAt,
   type GridKey,
-  type GridPosition,
   positionOf,
   resolveKey,
 } from "./grid-navigation";
@@ -179,16 +178,12 @@ function GridTable<K extends StatCategoryKey>({
     return () => scroller.removeEventListener("scroll", markScrolled);
   }, []);
 
-  function focusCell({ row, index }: GridPosition) {
-    const cell = table.current?.rows[row]?.cells[index];
+  function focusCell(target: ActiveCell) {
+    const position = positionOf(matrix, target);
+    const cell = position && table.current?.rows[position.row]?.cells[position.index];
     if (!cell) return;
     (cell.querySelector("button") ?? cell).focus({ preventScroll: true });
     cell.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-
-  function focusActiveCell() {
-    const position = positionOf(matrix, activeCell.get());
-    if (position) focusCell(position);
   }
 
   function sortBy(columnId: string) {
@@ -218,12 +213,10 @@ function GridTable<K extends StatCategoryKey>({
       visibleRows(container.current, table.current),
     );
     switch (intent.kind) {
-      case "move": {
+      case "move":
         event.preventDefault();
-        const position = positionOf(matrix, intent.to);
-        if (position) focusCell(position);
+        focusCell(intent.to);
         return;
-      }
       case "sort":
         event.preventDefault();
         if (!event.repeat) sortBy(intent.columnId);
@@ -293,7 +286,7 @@ function GridTable<K extends StatCategoryKey>({
           players={players}
           targets={targets}
           activeCell={activeCell}
-          focusActiveCell={focusActiveCell}
+          focusActiveCell={() => focusCell(activeCell.get())}
           problemId={problemId}
         />
       ) : null}
