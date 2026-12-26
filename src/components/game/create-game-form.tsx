@@ -253,7 +253,6 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
           <VisibilityRadioGroup
             value={field.state.value}
             onChange={field.handleChange}
-            onBlur={field.handleBlur}
             disabled={isPending}
           />
         )}
@@ -264,7 +263,6 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
           <StatEntryModeRadioGroup
             value={field.state.value}
             onChange={field.handleChange}
-            onBlur={field.handleBlur}
             disabled={isPending}
           />
         )}

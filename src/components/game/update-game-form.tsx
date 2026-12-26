@@ -263,7 +263,6 @@ export function UpdateGameForm({
           <VisibilityRadioGroup
             value={field.state.value}
             onChange={field.handleChange}
-            onBlur={field.handleBlur}
             disabled={isPending}
           />
         )}
@@ -274,7 +273,6 @@ export function UpdateGameForm({
           <StatEntryModeRadioGroup
             value={field.state.value}
             onChange={field.handleChange}
-            onBlur={field.handleBlur}
             disabled={isPending}
           />
         )}
