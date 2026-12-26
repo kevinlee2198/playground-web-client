@@ -84,7 +84,6 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     startDate: new Date().toISOString(),
     startDay: null,
     recording: null,
-    shareToken: null,
     sportType: "BASKETBALL",
     metadata: {
       __typename: "BasketballGameMetadata",
@@ -142,7 +141,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
         profilePicture: null,
       },
     },
-    shareToken: "AbCdEfGhIjKlMnOpQrStUv",
     visibility: "PUBLIC",
     description: null,
     participants: buildConnection([
