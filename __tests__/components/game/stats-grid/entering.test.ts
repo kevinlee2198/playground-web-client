@@ -85,9 +85,10 @@ describe("a tap", () => {
     expect(tapped(shown, -1, kind)).toBeNull();
   });
 
-  it("takes yards below 0", () => {
+  it("takes yards from -99 to 999", () => {
     expect(tapped(null, -1, "signedYards")).toEqual(counted(-1, -1));
     expect(tapped(-98, -1, "signedYards")).toEqual(counted(-99, -1));
+    expect(tapped(998, 1, "signedYards")).toEqual(counted(999, 1));
   });
 
   it.each<InputKind>(["count", "signedYards", "innings"])(
@@ -268,6 +269,12 @@ describe("the state of a cell", () => {
       "behind one without an answer",
       { unsaved: here, request: request("noAnswer", elsewhere) },
       undefined,
+      "notSaved",
+    ],
+    [
+      "with a problem, over a request that is out",
+      { unsaved: here, request: request("sending", here) },
+      "range",
       "notSaved",
     ],
     [
