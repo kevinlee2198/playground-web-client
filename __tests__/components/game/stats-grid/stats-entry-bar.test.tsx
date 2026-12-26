@@ -199,8 +199,9 @@ describe("a broken rule", () => {
     expect(problem()).toHaveTextContent(/^Maya Lee, Assists: /);
   });
 
-  it("goes when an event brings the number that was missing", () => {
+  it("goes when an event brings the number that was missing, also while a save is out", () => {
     const { enter, event } = setUp();
+    enter(omar, "assists", 7);
     event(maya, { version: 1, freeThrowsAttempted: 2 });
     enter(maya, "freeThrowsMade", 3);
     expect(bar()).toHaveTextContent("Free throws made can't be more than Free throws attempted.");

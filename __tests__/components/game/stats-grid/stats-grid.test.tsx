@@ -1,4 +1,5 @@
 import type { StatsViewer } from "@/components/game/stats-grid/rows";
+import { StatsGrid } from "@/components/game/stats-grid/stats-grid";
 import { StatsGridRow } from "@/components/game/stats-grid/stats-grid-row";
 import type { SendStats } from "@/components/game/stats-grid/stat-entry";
 import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
@@ -14,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mockBaseballPitchingStatsRow,
   mockBasketballStatsRow,
+  mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
@@ -511,15 +513,27 @@ describe("how cells look", () => {
 
 describe("a row that is entered in", () => {
   it("shows an entered number over the server's, and worked-out stats from the server only", () => {
-    const { enter } = renderEditableRow(
-      statsOf(maya, { points: 10, freeThrowsMade: 3, freeThrowsAttempted: 6, freeThrowPercentage: 0.5 }),
+    const row = mockTennisStatsRow({ firstServesIn: 1, firstServeAttempts: 4 });
+    const store = storeOf({ TENNIS: [{ ...row, user: maya }] });
+    const statEntry = statEntryOf(store, [maya]);
+    renderWithMessages(
+      <StatsProviders store={store} statEntry={statEntry}>
+        <StatsGrid
+          category="TENNIS"
+          labelledBy="team"
+          players={[maya]}
+          onlyGuests={false}
+          viewer={STAFF}
+          sort={null}
+          onSort={vi.fn()}
+        />
+      </StatsProviders>,
     );
 
-    enter("freeThrowsMade", 6);
+    act(() => statEntry.enter("TENNIS", maya.id, "firstServesIn", 2));
 
-    expect(cell("Maya Lee, freeThrowsMade, 6, Saving…")).toHaveTextContent(/^6\/$/);
-    expect(cell("Maya Lee, freeThrowPercentage, 50%")).toBeInTheDocument();
-    expect(cell("Maya Lee, points, 10")).toBeInTheDocument();
+    expect(cell("Maya Lee, First serves in, 2, Saving…")).toHaveTextContent(/^2\/$/);
+    expect(cell("Maya Lee, First serve percentage, 25%")).toBeInTheDocument();
   });
 
   it("shows an empty half of a pair as empty, with its slash", () => {
