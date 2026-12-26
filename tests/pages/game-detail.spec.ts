@@ -1109,21 +1109,24 @@ test.describe("Game Detail Page", () => {
 });
 
 test.describe("saving a score", () => {
-  async function saveScore(page: Page, button: string, scoreA: number, scoreB: number) {
-    const openButton = page.getByRole("button", { name: button });
-    await waitUntilLive(openButton);
-    await openButton.click();
-    await page.getByRole("spinbutton", { name: "Team A" }).fill(String(scoreA));
-    await page.getByRole("spinbutton", { name: "Team B" }).fill(String(scoreB));
-    await page.getByRole("button", { name: "Save Score" }).click();
-  }
-
-  function answerSave(next: NextFixture) {
+  async function saveScore(
+    page: Page,
+    next: NextFixture,
+    button: string,
+    game: Partial<MockGame>,
+  ) {
+    answerGamePage(next, { ...game, revision: 2, participants: scoredTeams });
     next.onFetch(
       answer(SaveGameScoreDocument, () => ({
         data: { saveGameScore: { __typename: "SaveGameScoreResponse" as const } },
       })),
     );
+    const openButton = page.getByRole("button", { name: button });
+    await waitUntilLive(openButton);
+    await openButton.click();
+    await page.getByRole("spinbutton", { name: "Team A" }).fill("45");
+    await page.getByRole("spinbutton", { name: "Team B" }).fill("38");
+    await page.getByRole("button", { name: "Save Score" }).click();
   }
 
   async function expectSaved(page: Page) {
@@ -1137,9 +1140,10 @@ test.describe("saving a score", () => {
     authenticatedPage,
     next,
   }) => {
-    const complete: Partial<MockGame> = { gameStatus: "COMPLETE", revision: 1 };
+    const complete: Partial<MockGame> = { gameStatus: "COMPLETE" };
     answerGamePage(next, {
       ...complete,
+      revision: 1,
       participants: buildConnection([
         mockTeam({ id: "p1", name: "Team A" }),
         mockTeam({ id: "p2", name: "Team B" }),
@@ -1148,9 +1152,7 @@ test.describe("saving a score", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
 
-    answerGamePage(next, { ...complete, revision: 2, participants: scoredTeams });
-    answerSave(next);
-    await saveScore(authenticatedPage, "Add Score", 45, 38);
+    await saveScore(authenticatedPage, next, "Add Score", complete);
 
     await expectSaved(authenticatedPage);
   });
@@ -1179,9 +1181,7 @@ test.describe("saving a score", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeVisible();
 
-    answerGamePage(next, { ...seenByAdmin, revision: 2, participants: scoredTeams });
-    answerSave(next);
-    await saveScore(authenticatedPage, "Edit Score", 45, 38);
+    await saveScore(authenticatedPage, next, "Edit Score", seenByAdmin);
 
     await expectSaved(authenticatedPage);
   });

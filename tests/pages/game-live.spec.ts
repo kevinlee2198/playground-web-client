@@ -13,6 +13,7 @@ import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   liveGameOf,
   type MockGame,
+  type MockTeam,
   mockGame,
   mockTeam,
   mockUserRef,
@@ -48,13 +49,16 @@ function game(revision: number, homeScore: number, homeRoster = [maya]): MockGam
   });
 }
 
-function scoredGame(revision: number, home: number | null, away: number | null): MockGame {
-  const score = (points: number | null) => (points === null ? null : pointsScore(points));
+function scoredGame(
+  revision: number,
+  home: MockTeam["score"],
+  away: MockTeam["score"],
+): MockGame {
   return {
     ...game(revision, 0),
     participants: buildConnection([
-      mockTeam({ id: "home", name: "Home Team", score: score(home) }),
-      mockTeam({ id: "away", name: "Away Team", score: score(away) }),
+      mockTeam({ id: "home", name: "Home Team", score: home }),
+      mockTeam({ id: "away", name: "Away Team", score: away }),
     ]),
   };
 }
@@ -112,14 +116,14 @@ test("an event changes the score and the stats of an open game", async ({
 });
 
 test("one event changes the score of both sides", async ({ authenticatedPage: page, next }) => {
-  answerGamePage(next, scoredGame(5, 9, 4));
+  answerGamePage(next, scoredGame(5, pointsScore(9), pointsScore(4)));
   const events = await serveGameEvents(page);
   await page.goto("/en/game/game-live");
   await expect(scoreboard(page)).toHaveText(/^Home Team9\D+Away Team4$/);
 
   (await events.subscription()).send({
     __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf(scoredGame(6, 11, 8)),
+    game: liveGameOf(scoredGame(6, pointsScore(11), pointsScore(8))),
   });
 
   await expect(scoreboard(page)).toHaveText(/^Home Team11\D+Away Team8$/);
@@ -133,7 +137,7 @@ test("a first score replaces the matchup", async ({ authenticatedPage: page, nex
 
   (await events.subscription()).send({
     __typename: "GameScoreUpdatedEvent",
-    game: liveGameOf(scoredGame(6, 2, 0)),
+    game: liveGameOf(scoredGame(6, pointsScore(2), pointsScore(0))),
   });
 
   await expect(scoreboard(page)).toHaveText(/^Home Team2\D+Away Team0$/);

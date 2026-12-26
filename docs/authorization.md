@@ -127,7 +127,7 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Remove editor           | Game owner only                          | `removeGameEditor`       |
 | Transfer ownership      | Game owner only                          | `transferGameOwnership`  |
 
-An admin of the game's league or group may update, start and end it and save its score too.
+An admin of the game's league or group may also update, start and end it, and save its score.
 
 ### Frontend Fields for Game Management
 
@@ -245,7 +245,7 @@ Game participants are either **TeamInstance** (team sports) or **IndividualParti
 
 ### Scores
 
-`saveGameScore` saves the score of both sides. Whoever may update the game may save it, so the app asks `Game.can(action: UPDATE)`. While the game is in progress or complete, it then offers Add Score, or Edit Score when there is a score. `statEntryMode` is about statistics only.
+`saveGameScore` saves the score of both sides. Whoever may update the game may save it, whatever its `statEntryMode`.
 
 ### Sport-Specific Statistics
 
