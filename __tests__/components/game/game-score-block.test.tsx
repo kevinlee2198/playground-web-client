@@ -8,7 +8,7 @@ vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }))
 import { GameScoreBlock } from "@/components/game/game-score-block";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { toast } from "@/components/ui/toast";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameStatus, StatEntryMode } from "@/graphql/enums.generated";
 import { pointsScore, setsScore, tennisDoubles } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -86,6 +86,12 @@ describe("GameScoreBlock", () => {
       expect(addButton() !== null).toBe(offers);
       expect(editButton()).toBeNull();
     }
+  });
+
+  it("offers to edit the score when only managers enter the statistics", () => {
+    renderWithMessages(block({ statEntryMode: StatEntryMode.MANAGER_ONLY }));
+
+    expect(editButton()).toBeInTheDocument();
   });
 
   it.each<[GameStatus, string[], string[], string[]]>([
