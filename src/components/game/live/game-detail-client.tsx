@@ -74,6 +74,7 @@ export function GameDetailClient({
 
   const prevGameRef = useRef(game);
   const announcerRef = useRef<HTMLDivElement>(null);
+  const clearAnnouncerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     const prev = prevGameRef.current;
@@ -134,10 +135,10 @@ export function GameDetailClient({
 
     if (message && announcerRef.current) {
       announcerRef.current.textContent = message;
-      const timeout = setTimeout(() => {
+      clearTimeout(clearAnnouncerRef.current);
+      clearAnnouncerRef.current = setTimeout(() => {
         if (announcerRef.current) announcerRef.current.textContent = "";
       }, 5000);
-      return () => clearTimeout(timeout);
     }
   }, [game, t]);
 

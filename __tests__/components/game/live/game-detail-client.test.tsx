@@ -157,6 +157,24 @@ describe("GameDetailClient live announcements", () => {
 
     expect(announcement(container)).toBe("");
   });
+
+  it("clears an announcement after five seconds, also when the game changes meanwhile", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(client(singlesGame(alice)));
+      act(() => live().onGame(singlesGame(null)));
+      expect(announcement(container)).toBe("game.live.participantRemoved");
+
+      act(() => vi.advanceTimersByTime(3_000));
+      act(() => live().onGame(singlesGame(null)));
+      expect(announcement(container)).toBe("game.live.participantRemoved");
+
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(announcement(container)).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("GameDetailClient invitation", () => {
