@@ -6,8 +6,9 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { mockTeam, nothingAllowed, pointsScore } from "../../tests/fixtures/mock-data/games";
+import { nothingAllowed, pointsScore } from "../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "./planned-game-fields";
+import { teamSides } from "./team-sides";
 
 export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return {
@@ -26,24 +27,7 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
     viewerInvitation: null,
     statEntryMode: StatEntryMode.OPEN,
     location: null,
-    participants: {
-      edges: [
-        {
-          node: mockTeam({
-            id: "10",
-            name: "Team Alpha",
-            score: pointsScore(45),
-          }),
-        },
-        {
-          node: mockTeam({
-            id: "11",
-            name: "Team Beta",
-            score: pointsScore(38),
-          }),
-        },
-      ],
-    },
+    participants: teamSides(pointsScore(45), pointsScore(38)),
     ...plannedGameFields,
     ...overrides,
   };

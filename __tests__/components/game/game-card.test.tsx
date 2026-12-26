@@ -222,28 +222,7 @@ describe("GameCard", () => {
   it("renders an upcoming game with date prominently and no score block", () => {
     const upcoming = basketballGameCard({
       gameStatus: GameStatus.SCHEDULED,
-      participants: {
-        edges: [
-          {
-            node: {
-              __typename: "TeamInstance",
-              id: "1",
-              name: "Team Alpha",
-              roster: [], guests: [],
-              score: null,
-            },
-          },
-          {
-            node: {
-              __typename: "TeamInstance",
-              id: "2",
-              name: "Team Beta",
-              roster: [], guests: [],
-              score: null,
-            },
-          },
-        ],
-      },
+      participants: teamSides(null, null),
     });
     renderWithMessages(<GameCard game={upcoming} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();

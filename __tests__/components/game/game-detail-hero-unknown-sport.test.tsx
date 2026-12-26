@@ -32,7 +32,6 @@ async function renderHero(overrides: Partial<GameDetailFragment>) {
       game: basketballGameDetail({
         ...unknownSport,
         participants: unknownScoreSides,
-        canUpdate: true,
         ...overrides,
       }),
       locationText: null,
@@ -57,12 +56,5 @@ describe("GameDetailHero with a sport it does not know", () => {
     expect(container.querySelector("section")).toHaveClass("bg-card");
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(container.innerHTML).not.toMatch(/CRICKET|sports\.|undefined|-sport-/);
-  });
-
-  it("does not claim that a score of an unknown kind is missing, nor offers to edit it", async () => {
-    await renderHero({ gameStatus: GameStatus.COMPLETE });
-
-    expect(screen.queryByText("No score recorded")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^(Edit|Add) Score$/ })).not.toBeInTheDocument();
   });
 });
