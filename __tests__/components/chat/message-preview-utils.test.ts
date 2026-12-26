@@ -4,13 +4,14 @@ import {
   getMessagePreviewContent,
   getReplyPreviewContent,
 } from "@/components/chat/message-preview-utils";
-import type {
-  ChatUser,
-  MediaChatMessageNode,
-  MediaChatMessageReplyTo,
-} from "@/lib/types/chat";
-import type { ImageResource } from "@/lib/types/resource";
+import type { ChatResourceFragment } from "@/components/chat/message-bubble.generated";
+import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
 import messages from "../../../messages/en.json";
+
+type MediaReply = Extract<
+  NonNullable<ChatMessage_MediaChatMessage_Fragment["replyTo"]>,
+  { __typename: "MediaChatMessage" }
+>;
 
 const t = createTranslator({
   locale: "en",
@@ -18,29 +19,25 @@ const t = createTranslator({
   namespace: "chat.message",
 });
 
-const user: ChatUser = {
+const user: ChatMessage_MediaChatMessage_Fragment["user"] = {
   id: "1",
   firstName: null,
   lastName: null,
   displayName: "User 1",
 };
 
-const image: ImageResource = {
+const image: ChatResourceFragment = {
   __typename: "ImageResource",
-  id: "r1",
   filename: "court.png",
   size: 10,
   mimeType: "image/png",
   downloadUrl: "https://files.test/court.png",
-  createdDate: "2026-01-01T00:00:00Z",
-  width: null,
-  height: null,
   thumbnailUrl: null,
 };
 
 function mediaMessage(
-  overrides: Partial<MediaChatMessageNode> = {},
-): MediaChatMessageNode {
+  overrides: Partial<ChatMessage_MediaChatMessage_Fragment> = {},
+): ChatMessage_MediaChatMessage_Fragment {
   return {
     __typename: "MediaChatMessage",
     id: "m1",
@@ -56,8 +53,8 @@ function mediaMessage(
 }
 
 function mediaReply(
-  overrides: Partial<MediaChatMessageReplyTo> = {},
-): MediaChatMessageReplyTo {
+  overrides: Partial<MediaReply> = {},
+): MediaReply {
   return {
     __typename: "MediaChatMessage",
     id: "m1",

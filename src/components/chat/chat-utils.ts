@@ -1,12 +1,10 @@
-import type {
-  ChatMessageNode,
-  ChatRoomDetailNode,
-  ChatRoomListNode,
-} from "@/lib/types/chat";
+import type { ChatRoomDetailNode } from "@/lib/types/chat";
 import {
   isSystemChatMessage,
   isUserChatMessage,
 } from "@/lib/types/chat-guards";
+import type { ChatRoomEntryFragment } from "./chat-room-list-item.generated";
+import type { ChatMessageFragment } from "./message-list.generated";
 
 export interface TimeLabels {
   yesterday: string;
@@ -109,7 +107,7 @@ export function formatRelativeTime(
 }
 
 export function getChatRoomDisplayName(
-  room: ChatRoomListNode | ChatRoomDetailNode,
+  room: ChatRoomEntryFragment | ChatRoomDetailNode,
   currentUserId: string,
 ): string {
   if (room.__typename === "GroupChatRoom") return room.name;
@@ -121,7 +119,7 @@ export function getChatRoomDisplayName(
 }
 
 export function shouldShowSender(
-  messages: ChatMessageNode[],
+  messages: ChatMessageFragment[],
   index: number,
 ): boolean {
   if (index === 0) return true;

@@ -3,18 +3,17 @@ import { NextIntlClientProvider } from "next-intl";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { Edge } from "@/lib/graphql-connection";
 import { ChatRoomRole } from "@/graphql/enums.generated";
+import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
 import type {
-  ChatMessageNode,
-  ChatRoomDetailNode,
-  ChatRoomListNode,
-  ChatRoomMemberNode,
-  ChatUser,
-  TextChatMessageNode,
-} from "@/lib/types/chat";
+  ChatMessage_TextChatMessage_Fragment,
+  ChatMessageFragment,
+} from "@/components/chat/message-list.generated";
+import type { ChatRoomDetailNode, ChatRoomListNode } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { type MembersChange, removeMemberOf, setRoles } from "@/components/chat/chat-members";
+
+type ChatUser = ChatRoomMemberFragment["user"];
 
 const mocks = vi.hoisted(() => ({
   readChatRoom: vi.fn(),
@@ -72,7 +71,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
   }: {
     open: boolean;
     roomId: string;
-    members: Edge<ChatRoomMemberNode>[];
+    members: { node: ChatRoomMemberFragment }[];
     isDirectMessage: boolean;
     viewerCan: ChatRoomDetailNode["viewerCan"];
     onMembersChange: (change: MembersChange) => void;
@@ -132,10 +131,10 @@ vi.mock("@/components/chat/message-list", () => ({
     hasOlderMessages,
     onLoadOlder,
   }: {
-    messages: Edge<ChatMessageNode>[];
+    messages: { node: ChatMessageFragment }[];
     currentUserRole: ChatRoomRole | null;
     editingMessageId: string | null;
-    onReply: (message: ChatMessageNode) => void;
+    onReply: (message: ChatMessageFragment) => void;
     onStartEdit: (messageId: string) => void;
     onSaveEdit: (messageId: string, content: string) => void;
     onDelete: (messageId: string) => void;
@@ -178,7 +177,7 @@ const me: ChatUser = { id: "1", displayName: "Me" } as ChatUser;
 const other: ChatUser = { id: "2", displayName: "Other" } as ChatUser;
 const bob = { id: "4", displayName: "Bob" } as ChatUser;
 
-function text(id: string, content: string, minutesAgo = 5): ChatMessageNode {
+function text(id: string, content: string, minutesAgo = 5): ChatMessageFragment {
   return {
     __typename: "TextChatMessage",
     id,
@@ -188,15 +187,15 @@ function text(id: string, content: string, minutesAgo = 5): ChatMessageNode {
     replyTo: null,
     content,
     user: other,
-  } as unknown as ChatMessageNode;
+  } as unknown as ChatMessageFragment;
 }
 
-function listRoom(id: string, name: string, last?: ChatMessageNode): ChatRoomListNode {
+function listRoom(id: string, name: string, last?: ChatMessageFragment): ChatRoomListNode {
   return {
     __typename: "GroupChatRoom",
     id,
     name,
-    createdDate: "2026-01-01T00:00:00Z",
+    lastModifiedDate: last?.createdDate ?? "2026-01-01T00:00:00Z",
     members: { edges: [{ node: { user: me } }, { node: { user: other } }] },
     chatMessages: { edges: last ? [{ node: last }] : [] },
   } as ChatRoomListNode;
@@ -207,7 +206,6 @@ function detailRoom(id: string, name: string): ChatRoomDetailNode {
     __typename: "GroupChatRoom",
     id,
     name,
-    createdDate: "2026-01-01T00:00:00Z",
     viewerCan: {
       sendMessage: true,
       addMember: false,
@@ -216,7 +214,7 @@ function detailRoom(id: string, name: string): ChatRoomDetailNode {
       updateMemberRole: false,
     },
     members: {
-      edges: [{ cursor: "m1", node: { id: "m1", user: me, role: "MEMBER", joinedDate: "" } }],
+      edges: [{ node: { id: "m1", user: me, role: "MEMBER", joinedDate: "" } }],
       pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
     },
   } as ChatRoomDetailNode;
@@ -251,13 +249,13 @@ const alpha = listRoom("r-alpha", "Alpha", text("a1", "alpha hello"));
 const bravo = listRoom("r-bravo", "Bravo", text("b1", "bravo hello"));
 const charlie = listRoom("r-charlie", "Charlie", text("c1", "charlie hello"));
 
-const threads: Record<string, ChatMessageNode[]> = {
+const threads: Record<string, ChatMessageFragment[]> = {
   "r-alpha": [text("a1", "alpha hello")],
   "r-bravo": [text("b1", "bravo hello")],
   "r-charlie": [text("c1", "charlie hello")],
 };
 
-function sent(room: ChatRoomListNode, message: ChatMessageNode): ChatEvent {
+function sent(room: ChatRoomListNode, message: ChatMessageFragment): ChatEvent {
   return {
     __typename: "ChatMessageSentEvent",
     createdDate: message.createdDate,
@@ -267,7 +265,7 @@ function sent(room: ChatRoomListNode, message: ChatMessageNode): ChatEvent {
   };
 }
 
-function edited(message: ChatMessageNode): ChatEvent {
+function edited(message: ChatMessageFragment): ChatEvent {
   return {
     __typename: "ChatMessageUpdatedEvent",
     createdDate: message.createdDate,
@@ -283,7 +281,7 @@ function memberAdded(room: ChatRoomListNode, user: ChatUser): ChatEvent {
     createdDate: "2026-01-01T00:00:00Z",
     chatRoomId: room.id,
     chatRoom: room,
-    member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberNode,
+    member: { id: `m-${user.id}`, user, role: "MEMBER", joinedDate: "" } as ChatRoomMemberFragment,
   };
 }
 
@@ -418,7 +416,7 @@ describe("ChatLayout room list", () => {
       createdDate: "2026-01-02T00:00:00Z",
       chatRoomId: bravo.id,
       chatRoom: null,
-      chatMessage: message as ChatMessageNode,
+      chatMessage: message as ChatMessageFragment,
     });
 
     expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
@@ -499,7 +497,7 @@ describe("ChatLayout conversation", () => {
       createdDate: new Date().toISOString(),
       chatRoomId: bravo.id,
       chatRoom: bravo,
-      chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() } as ChatMessageNode,
+      chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() } as ChatMessageFragment,
     });
 
     expect(within(thread).getByText("bravo edited")).toBeInTheDocument();
@@ -579,7 +577,7 @@ describe("ChatLayout conversation", () => {
       createdDate: new Date().toISOString(),
       chatRoomId: bravo.id,
       chatRoom: bravo,
-      chatMessage: { ...text("b1", "bravo hello"), content: null, deletedDate: new Date().toISOString() } as ChatMessageNode,
+      chatMessage: { ...text("b1", "bravo hello"), content: null, deletedDate: new Date().toISOString() } as ChatMessageFragment,
     });
 
     expect(within(thread).getByText(/\(deleted\)/)).toBeInTheDocument();
@@ -829,9 +827,9 @@ describe("ChatLayout member panel", () => {
 });
 
 describe("ChatLayout conversation answers out of order", () => {
-  type MessagesPage = ReturnType<typeof page<ChatMessageNode>>;
+  type MessagesPage = ReturnType<typeof page<ChatMessageFragment>>;
 
-  const old = text("a1", "alpha hello", 60) as TextChatMessageNode;
+  const old = text("a1", "alpha hello", 60) as ChatMessage_TextChatMessage_Fragment;
   const missed = text("a2", "alpha missed", 1);
   const opened = detailRoom("r-alpha", "alpha");
   const withBob = withGuest(opened, bob);

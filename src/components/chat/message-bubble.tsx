@@ -20,9 +20,8 @@ import {
   MessageHeader,
 } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
-import type { UserChatMessageNode } from "@/lib/types/chat";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
-import type { Resource } from "@/lib/types/resource";
+import type { UserChatMessage } from "@/lib/types/chat-guards";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
 import { cn, getInitials } from "@/lib/utils";
 import { Download, FileIcon } from "lucide-react";
@@ -30,10 +29,11 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { formatMessageTime } from "./chat-utils";
 import { MessageActionsMenu } from "./message-actions-menu";
+import type { ChatResourceFragment } from "./message-bubble.generated";
 import { getReplyPreviewContent } from "./message-preview-utils";
 import { ReplyPreview } from "./reply-preview";
 
-function MediaContent({ resource }: { resource: Resource }) {
+function MediaContent({ resource }: { resource: ChatResourceFragment }) {
   if (resource.__typename === "ImageResource") {
     return (
       <a
@@ -94,7 +94,7 @@ function MediaContent({ resource }: { resource: Resource }) {
 }
 
 interface MessageBubbleProps {
-  message: UserChatMessageNode;
+  message: UserChatMessage;
   isOwn: boolean;
   isGroupStart: boolean;
   currentUserRole: ChatRoomRole | null;

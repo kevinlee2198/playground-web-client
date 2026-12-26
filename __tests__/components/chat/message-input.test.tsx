@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { UserChatMessageNode } from "@/lib/types/chat";
+import type { UserChatMessage } from "@/lib/types/chat-guards";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -8,7 +8,7 @@ vi.mock("next-intl", () => ({
 
 import { MessageInput } from "@/components/chat/message-input";
 
-function textMessage(id: string, content: string): UserChatMessageNode {
+function textMessage(id: string, content: string): UserChatMessage {
   return {
     __typename: "TextChatMessage",
     id,
@@ -18,7 +18,7 @@ function textMessage(id: string, content: string): UserChatMessageNode {
     replyTo: null,
     content,
     user: { id: "2", displayName: "Other Person" },
-  } as unknown as UserChatMessageNode;
+  } as unknown as UserChatMessage;
 }
 
 function sendText(text: string) {

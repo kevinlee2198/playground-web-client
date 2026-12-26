@@ -1,0 +1,44 @@
+fragment ChatRoomEntry on ChatRoom {
+  __typename
+  id
+  lastModifiedDate
+  ... on GroupChatRoom {
+    name
+  }
+  members(first: 10) {
+    edges {
+      node {
+        user {
+          id
+          displayName
+        }
+      }
+    }
+  }
+}
+
+fragment ChatMessagePreview on ChatMessage {
+  __typename
+  createdDate
+  ... on UserChatMessage {
+    deletedDate
+  }
+  ... on TextChatMessage {
+    content
+  }
+  ... on MediaChatMessage {
+    resource {
+      __typename
+    }
+  }
+  ... on MemberJoinedChatMessage {
+    member {
+      displayName
+    }
+  }
+  ... on MemberLeftChatMessage {
+    member {
+      displayName
+    }
+  }
+}

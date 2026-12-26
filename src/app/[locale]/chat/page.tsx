@@ -71,12 +71,7 @@ async function renderChat(searchParams: PageProps["searchParams"]) {
       <ChatLayout
         initialRooms={chatRoomsData.edges}
         initialPageInfo={chatRoomsData.pageInfo}
-        currentUser={{
-          id: currentUser.id,
-          firstName: currentUser.firstName,
-          lastName: currentUser.lastName,
-          displayName: currentUser.displayName,
-        }}
+        currentUser={currentUser}
         initialRoomId={initialRoomId}
       />
     </div>

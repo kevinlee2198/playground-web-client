@@ -41,7 +41,6 @@ const pageInfo = {
 const room: ChatRoomDetailNode = {
   __typename: "DirectMessageChatRoom",
   id: "1",
-  createdDate: "2026-01-01T00:00:00Z",
   viewerCan: {
     sendMessage: true,
     addMember: false,
@@ -68,7 +67,7 @@ async function pressSend() {
   const { container } = renderWithMessages(
     <ConversationView
       roomId="1"
-      currentUser={{ id: "7", firstName: null, lastName: null, displayName: "Ada" }}
+      currentUser={{ id: "7" }}
       onBack={vi.fn()}
       onLastMessageUpdate={vi.fn()}
       subscribeToEvents={() => () => {}}

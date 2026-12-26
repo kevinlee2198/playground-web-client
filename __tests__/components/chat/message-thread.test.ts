@@ -7,15 +7,15 @@ import {
   type MessageThread,
   restartFromPage,
 } from "@/components/chat/message-thread";
+import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
 import type { PageInfo } from "@/lib/graphql-connection";
-import type { TextChatMessageNode } from "@/lib/types/chat";
 import { describe, expect, it } from "vitest";
 
 function message(
   id: string,
   minute: number,
-  changes: Partial<TextChatMessageNode> = {},
-): TextChatMessageNode {
+  changes: Partial<ChatMessage_TextChatMessage_Fragment> = {},
+): ChatMessage_TextChatMessage_Fragment {
   return {
     __typename: "TextChatMessage",
     id,
@@ -29,7 +29,7 @@ function message(
   };
 }
 
-function page(messages: TextChatMessageNode[], startCursor = "start") {
+function page(messages: ChatMessage_TextChatMessage_Fragment[], startCursor = "start") {
   const pageInfo = { hasPreviousPage: true, startCursor } as PageInfo;
   return { edges: messages.map((node) => ({ cursor: node.id, node })), pageInfo };
 }

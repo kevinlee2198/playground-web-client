@@ -77,6 +77,7 @@ export function mockChatRoomListNode(overrides?: Record<string, unknown>) {
     __typename: "DirectMessageChatRoom",
     id: "room-1",
     createdDate: new Date().toISOString(),
+    lastModifiedDate: new Date().toISOString(),
     members: {
       edges: [{ node: { user: CHAT_CURRENT_USER } }, { node: { user: CHAT_OTHER_USER } }],
     },

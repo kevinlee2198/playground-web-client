@@ -21,6 +21,7 @@ const chatRoomListNodeSelection = {
   __typename: true,
   id: true,
   createdDate: true,
+  lastModifiedDate: true,
   __on: chatRoomInlineFragments,
   members: {
     __args: { first: 10 },

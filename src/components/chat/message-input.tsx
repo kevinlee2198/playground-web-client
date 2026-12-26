@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { TypographyMuted } from "@/components/ui/typography";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
-import type { UserChatMessageNode } from "@/lib/types/chat";
+import type { UserChatMessage } from "@/lib/types/chat-guards";
 import {
   getMaxSizeLabel,
   isImageMimeType,
@@ -26,7 +26,7 @@ interface MessageInputProps {
     caption?: string,
     replyToId?: string,
   ) => Promise<void>;
-  replyTo: UserChatMessageNode | null;
+  replyTo: UserChatMessage | null;
   onClearReply: () => void;
   disabled?: boolean;
 }

@@ -95,6 +95,12 @@ describe("useChatSubscription", () => {
     expect(validateDocument(payload.query)).toEqual([]);
   });
 
+  it("asks for the date the room last changed", () => {
+    renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
+    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
+    expect(payload.query).toContain("lastModifiedDate");
+  });
+
   it("passes a query payload containing chatEvents", () => {
     renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
     const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };

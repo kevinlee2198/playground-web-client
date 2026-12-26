@@ -14,14 +14,13 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
-import type { Edge } from "@/lib/graphql-connection";
 import type { ChatRoomListNode } from "@/lib/types/chat";
 import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 
 interface ChatRoomListProps {
-  rooms: Edge<ChatRoomListNode>[];
+  rooms: { node: ChatRoomListNode }[];
   isLoadingMore: boolean;
   onLoadMore: () => void;
   selectedRoomId: string | null;

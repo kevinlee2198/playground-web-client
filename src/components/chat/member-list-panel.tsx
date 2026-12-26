@@ -31,14 +31,14 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import { useRouter } from "@/i18n/navigation";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
-import type { Edge } from "@/lib/graphql-connection";
-import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
+import type { ChatRoomViewerCan } from "@/lib/types/chat";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
+import type { ChatRoomMemberFragment } from "./member-list-panel.generated";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const MutualFollowSelector = dynamic(
@@ -57,7 +57,7 @@ interface MemberListPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roomId: string;
-  members: Edge<ChatRoomMemberNode>[];
+  members: { node: ChatRoomMemberFragment }[];
   currentUserId: string;
   isDirectMessage: boolean;
   onMembersChange: (change: MembersChange) => void;

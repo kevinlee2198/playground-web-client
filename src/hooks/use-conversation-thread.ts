@@ -1,5 +1,6 @@
 import { createAnswerOrder } from "@/components/chat/answer-order";
 import { hasReconnectGap } from "@/components/chat/chat-thread-utils";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import {
   changeShown,
   EMPTY_THREAD,
@@ -11,7 +12,6 @@ import {
   type MessageThread,
   restartFromPage,
 } from "@/components/chat/message-thread";
-import type { ChatMessageNode } from "@/lib/types/chat";
 import { type Dispatch, type SetStateAction, useState } from "react";
 
 function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>) {
@@ -20,14 +20,14 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
   let olderRead: AbortController | null = null;
 
   return {
-    addArrived(message: ChatMessageNode) {
+    addArrived(message: ChatMessageFragment) {
       arrivedSinceReconnect?.add(message.id);
-      setThread((prev) => mergeMessages(prev, [{ cursor: message.id, node: message }]));
+      setThread((prev) => mergeMessages(prev, [{ node: message }]));
     },
-    applyLiveChange(message: ChatMessageNode) {
+    applyLiveChange(message: ChatMessageFragment) {
       setThread((prev) => mergeChange(prev, message));
     },
-    changeMessage(messageId: string, change: (message: ChatMessageNode) => ChatMessageNode) {
+    changeMessage(messageId: string, change: (message: ChatMessageFragment) => ChatMessageFragment) {
       setThread((prev) => changeShown(prev, messageId, change));
     },
     startFirstRead() {

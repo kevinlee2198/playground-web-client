@@ -1,5 +1,7 @@
 "use server";
 
+import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole, UploadRejectionReason } from "@/graphql/enums.generated";
 import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import { EnumType } from "json-to-graphql-query";
@@ -13,12 +15,7 @@ import {
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
-import type {
-  ChatMessageNode,
-  ChatRoomDetailNode,
-  ChatRoomListNode,
-  ChatRoomMemberNode,
-} from "@/lib/types/chat";
+import type { ChatRoomDetailNode, ChatRoomListNode } from "@/lib/types/chat";
 import { z } from "zod";
 
 const sendMessageSchema = z.object({
@@ -52,6 +49,7 @@ const chatRoomListNodeSelection = {
   __typename: true,
   id: true,
   createdDate: true,
+  lastModifiedDate: true,
   __on: chatRoomInlineFragments,
   members: {
     __args: { first: 10 },
@@ -154,7 +152,7 @@ export async function loadMessages(
   chatRoomId: string,
   last: number,
   before?: string,
-): Promise<{ edges: Edge<ChatMessageNode>[]; pageInfo: PageInfo } | null> {
+): Promise<{ edges: Edge<ChatMessageFragment>[]; pageInfo: PageInfo } | null> {
   try {
     const response = await authQuery({
       chatRoom: {
@@ -316,7 +314,7 @@ export async function sendMessage(
   replyToId?: string,
 ): Promise<{
   success: boolean;
-  chatMessage?: ChatMessageNode;
+  chatMessage?: ChatMessageFragment;
   errorType?: string;
   message?: string;
 }> {
@@ -375,7 +373,7 @@ export async function sendMediaMessage(
   replyToId?: string,
 ): Promise<{
   success: boolean;
-  chatMessage?: ChatMessageNode;
+  chatMessage?: ChatMessageFragment;
   errorType?: string;
   message?: string;
   rejectionReason?: UploadRejectionReason | null;
@@ -508,7 +506,7 @@ export async function deleteMessage(id: string): Promise<{
 
 export async function addMember(chatRoomId: string, userId: string): Promise<{
   success: boolean;
-  member?: ChatRoomMemberNode;
+  member?: ChatRoomMemberFragment;
   errorType?: string;
   message?: string;
 }> {
@@ -541,7 +539,7 @@ export async function addMember(chatRoomId: string, userId: string): Promise<{
     const result = extractMutationResult(response.data.addChatRoomMember, "AddChatRoomMemberResponse");
     if (!result.success) return result;
 
-    return { success: true, member: result.data.member as ChatRoomMemberNode };
+    return { success: true, member: result.data.member as ChatRoomMemberFragment };
   } catch (error) {
     console.error("Failed to add member:", error);
     return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to add member" };

@@ -15,13 +15,8 @@ import { outcomeOf } from "@/hooks/use-change";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
 import { uploadToS3 } from "@/lib/s3-upload";
-import type {
-  ChatMessageNode,
-  ChatUser,
-  UserChatMessageNode,
-} from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
-import { isUserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
 import { uploadFailureMessage } from "@/lib/upload-file";
 import { useTranslations } from "next-intl";
 import {
@@ -39,20 +34,21 @@ import { DmDisabledBanner } from "./dm-disabled-banner";
 import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
+import type { ChatMessageFragment } from "./message-list.generated";
 import type { MessagesPage } from "./message-thread";
 
 interface ConversationViewProps {
   roomId: string;
-  currentUser: ChatUser;
+  currentUser: { id: string };
   onBack: () => void;
-  onLastMessageUpdate: (roomId: string, message: ChatMessageNode) => void;
+  onLastMessageUpdate: (roomId: string, message: ChatMessageFragment) => void;
   subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
   reconnectCounter: number;
 }
 
 function didUserMessageChange(
-  prev: ChatMessageNode | undefined,
-  next: ChatMessageNode,
+  prev: ChatMessageFragment | undefined,
+  next: ChatMessageFragment,
 ): boolean {
   if (!prev) return true;
   if (!isUserChatMessage(prev) || !isUserChatMessage(next)) return true;
@@ -85,7 +81,7 @@ export function ConversationView({
     startOlderRead,
   } = useConversationThread();
   const { edges: messages, pageInfo: messagesPageInfo } = thread;
-  const [replyTo, setReplyTo] = useState<UserChatMessageNode | null>(null);
+  const [replyTo, setReplyTo] = useState<UserChatMessage | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);

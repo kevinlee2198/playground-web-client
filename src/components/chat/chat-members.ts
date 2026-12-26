@@ -1,15 +1,14 @@
-import type { Edge } from "@/lib/graphql-connection";
-import type { ChatRoomMemberNode } from "@/lib/types/chat";
+import type { ChatRoomMemberFragment } from "./member-list-panel.generated";
 
-type MemberEdges = Edge<ChatRoomMemberNode>[];
+type MemberEdges = { node: ChatRoomMemberFragment }[];
 export type MembersChange = (members: MemberEdges) => MemberEdges;
 
-export function addMembers(added: ChatRoomMemberNode[]): MembersChange {
+export function addMembers(added: ChatRoomMemberFragment[]): MembersChange {
   return (members) => [
     ...members,
     ...added
       .filter(({ id }) => !members.some(({ node }) => node.id === id))
-      .map((node) => ({ cursor: node.id, node })),
+      .map((node) => ({ node })),
   ];
 }
 
@@ -17,7 +16,7 @@ export function removeMemberOf(userId: string): MembersChange {
   return (members) => members.filter(({ node }) => node.user.id !== userId);
 }
 
-export function setRoles(roles: Record<string, ChatRoomMemberNode["role"]>): MembersChange {
+export function setRoles(roles: Record<string, ChatRoomMemberFragment["role"]>): MembersChange {
   return (members) =>
     members.map((edge) => {
       const role = roles[edge.node.user.id];

@@ -9,34 +9,36 @@ import {
 } from "@/components/ui/empty";
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import type {
-  ChatMessageNode,
-  ChatRoomListNode,
-  ChatUser,
-} from "@/lib/types/chat";
+import type { PageInfo } from "@/lib/graphql-connection";
+import type { ChatRoomListNode } from "@/lib/types/chat";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { MessageSquarePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatRoomList } from "./chat-room-list";
+import type {
+  ChatMessagePreviewFragment,
+  ChatRoomEntryFragment,
+} from "./chat-room-list-item.generated";
 import { ConversationView } from "./conversation-view";
 import { CreateChatRoomDialog } from "./create-chat-room-dialog";
 
+type RoomEntry = { node: ChatRoomListNode };
+
 interface ChatLayoutProps {
-  initialRooms: Edge<ChatRoomListNode>[];
+  initialRooms: RoomEntry[];
   initialPageInfo: PageInfo;
-  currentUser: ChatUser;
+  currentUser: { id: string };
   initialRoomId: string | null;
 }
 
 type MobileView = "list" | "conversation";
 
 function withLastMessage(
-  rooms: Edge<ChatRoomListNode>[],
+  rooms: RoomEntry[],
   roomId: string,
-  message: ChatMessageNode,
-): Edge<ChatRoomListNode>[] {
+  message: ChatMessagePreviewFragment,
+): RoomEntry[] {
   return rooms.map((edge) =>
     edge.node.id === roomId
       ? {
@@ -48,15 +50,15 @@ function withLastMessage(
 }
 
 function upsertRoom(
-  rooms: Edge<ChatRoomListNode>[],
-  room: ChatRoomListNode,
-): Edge<ChatRoomListNode>[] {
+  rooms: RoomEntry[],
+  room: ChatRoomEntryFragment,
+): RoomEntry[] {
   const existing = rooms.find((e) => e.node.id === room.id);
   const node = existing
     ? { ...room, chatMessages: existing.node.chatMessages }
     : room;
   return [
-    { cursor: room.id, node },
+    { node },
     ...rooms.filter((e) => e.node.id !== room.id),
   ];
 }
@@ -79,7 +81,7 @@ export function ChatLayout({
   );
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  const [rooms, setRooms] = useState<Edge<ChatRoomListNode>[]>(initialRooms);
+  const [rooms, setRooms] = useState<RoomEntry[]>(initialRooms);
   const [roomsPageInfo, setRoomsPageInfo] = useState<PageInfo>(initialPageInfo);
   const [isLoadingMoreRooms, setIsLoadingMoreRooms] = useState(false);
 
@@ -231,7 +233,7 @@ export function ChatLayout({
   };
 
   const handleRoomLastMessageUpdate = useCallback(
-    (roomId: string, message: ChatMessageNode) => {
+    (roomId: string, message: ChatMessagePreviewFragment) => {
       setRooms((prev) => withLastMessage(prev, roomId, message));
     },
     [],
@@ -241,7 +243,7 @@ export function ChatLayout({
     setRooms((prev) =>
       prev.some((e) => e.node.id === room.id)
         ? prev
-        : [{ cursor: room.id, node: room }, ...prev],
+        : [{ node: room }, ...prev],
     );
     setSelectedRoomId(room.id);
     setMobileView("conversation");
