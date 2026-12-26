@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { mockGameStats } from "../../../tests/fixtures/mock-data/game-stats";
 import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -43,7 +44,7 @@ import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };
 const GAME_EVENT = {
-  data: { gameEvents: { __typename: "BasketballStatsSavedEvent", basketballStats: [] } },
+  data: { gameEvents: { __typename: "GameStatsChangedEvent", stats: mockGameStats() } },
 };
 
 let server: ReturnType<typeof createFakeSocketServer>["server"];
@@ -64,7 +65,7 @@ function Chat() {
 function Game() {
   const { state } = useGameSubscription("42", {
     onGame: () => true,
-    onBasketballStats: () => {},
+    onStats: () => {},
     onCatchUpStart: () => () => true,
   });
   return <output>{state.status}</output>;

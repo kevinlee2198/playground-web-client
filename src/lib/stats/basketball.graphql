@@ -2,7 +2,10 @@ fragment BasketballStatsRow on BasketballStats {
   id
   version
   user {
-    ...GameUser
+    __typename
+    ... on User {
+      id
+    }
   }
   points
   assists

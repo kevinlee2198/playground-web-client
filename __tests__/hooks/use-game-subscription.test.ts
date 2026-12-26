@@ -2,9 +2,11 @@ import { act, renderHook } from "@testing-library/react";
 import { parse, print, visit } from "graphql";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
+import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
 import { buildConnection } from "../../tests/fixtures/mock-data/connection";
-import { mockBasketballStatsRow } from "../../tests/fixtures/mock-data/game-stats";
+import { mockGameStats } from "../../tests/fixtures/mock-data/game-stats";
 import { mockTeam, mockUserRef } from "../../tests/fixtures/mock-data/games";
+import { CATEGORY_KEYS } from "../helpers/stat-fields";
 
 const { subscribeLive, unsubscribe, fetchMock, client } = vi.hoisted(() => ({
   subscribeLive: vi.fn(),
@@ -46,15 +48,15 @@ function withPlayers(revision: number, players: string[], typename?: string) {
   return { __typename, game: { ...game, participants: buildConnection([mockTeam({ roster })]) } };
 }
 
-function saved(...rows: unknown[]) {
-  return { __typename: "BasketballStatsSavedEvent", basketballStats: rows };
+function statsChanged(stats: GameStatsFragment) {
+  return { __typename: "GameStatsChangedEvent", stats };
 }
 
 function watchGame() {
   const onCatchUp = vi.fn(() => true);
   const handlers = {
     onGame: vi.fn<(game: { revision: number }) => boolean>(() => true),
-    onBasketballStats: vi.fn(),
+    onStats: vi.fn(),
     onCatchUpStart: vi.fn(() => onCatchUp),
   };
   const view = renderHook(({ gameId }) => useGameSubscription(gameId, handlers), {
@@ -141,7 +143,7 @@ describe("the subscription", () => {
     expect(fields).toEqual({
       ...Object.fromEntries(SNAPSHOT_EVENTS.map((name) => [name, "game { ...GameLive }"])),
       GameUpdatedEvent: "game { ...GameDetail }",
-      BasketballStatsSavedEvent: "basketballStats { ...BasketballStatsRow }",
+      GameStatsChangedEvent: "stats { ...GameStats }",
     });
   });
 });
@@ -231,28 +233,17 @@ describe("the game an event brings", () => {
   });
 });
 
-describe("saved stats", () => {
-  const alice = mockBasketballStatsRow({ id: "1", points: 2 });
-  const later = mockBasketballStatsRow({ id: "1", version: 1, points: 4 });
+it("statistics of every category arrive at once, between game events and in a hidden tab", () => {
+  const { receive, onStats } = watchGame();
+  const changes = CATEGORY_KEYS.map((category) => mockGameStats({ [category]: [] }));
+  setHidden(true);
 
-  it("all arrive at once, between game events and in a hidden tab", () => {
-    const { receive, onBasketballStats } = watchGame();
-    setHidden(true);
-
-    receive(saved(alice));
+  for (const stats of changes) {
     receive(snapshot(1));
-    receive(saved(later));
+    receive(statsChanged(stats));
+  }
 
-    expect(onBasketballStats.mock.calls).toEqual([[[alice]], [[later]]]);
-  });
-
-  it("leave out hidden players and rows that are missing", () => {
-    const { receive, onBasketballStats } = watchGame();
-
-    receive(saved({ ...alice, user: { __typename: "HiddenUser" } }, null, later));
-
-    expect(onBasketballStats).toHaveBeenCalledWith([later]);
-  });
+  expect(onStats.mock.calls).toEqual(changes.map((stats) => [stats]));
 });
 
 describe("a catch-up", () => {
@@ -385,7 +376,6 @@ describe("a catch-up", () => {
       "no updated game",
       { data: { gameEvents: { __typename: "GameUpdatedEvent", game: null } }, errors },
     ],
-    ["no stats", { data: { gameEvents: { ...saved(), basketballStats: null } }, errors }],
     ["a type this page does not know", { data: { gameEvents: { __typename: "NewEvent" } } }],
   ])("makes up for an event with %s", async (_what, result) => {
     const { receiveResult, onCatchUp, onGame } = watchGame();
@@ -402,7 +392,7 @@ describe("a catch-up", () => {
 
     receive(snapshot(1));
     receive(snapshot(2, "GameUpdatedEvent"));
-    receive(saved());
+    receive(statsChanged(mockGameStats({ BASKETBALL: [] })));
     await pass(5000);
 
     expect(fetchMock).not.toHaveBeenCalled();

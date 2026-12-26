@@ -1,4 +1,4 @@
-# From the backend at 46c864ea9f78ef90249b7223ec3f67e9ecc07bfb
+# From the backend at c216e82c87f1f54e07b6228298844c6b11223b37
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2132,10 +2132,11 @@ type GameUpdatedEvent implements GameEvent {
   occurredAt: DateTime!
 }
 
-type BasketballStatsSavedEvent implements GameEvent {
+"""All current rows of the category that changed. Rows may also have been deleted."""
+type GameStatsChangedEvent implements GameEvent {
   game: Game!
   occurredAt: DateTime!
-  basketballStats: [BasketballStats!]!
+  stats: GameStats!
 }
 
 enum GameInvitationStatus {
@@ -7281,18 +7282,39 @@ type Subscription {
   notificationEvents: NotificationEvent!
   """
   Subscribe to real-time events for a specific game.
-  Receives every change that raises Game.revision, and saved basketball stats. A GameUpdatedEvent stands for a change that
-  no other event describes: the game's details, a team's name or description, a team refreshed from its league team, its
-  editors or owner, its media, its invitations, or its season being deleted.
+  Receives every change that raises Game.revision, and every change of a statistics row. A GameUpdatedEvent stands for a
+  change that no other event describes: the game's details, a team's name or description, a team refreshed from its
+  league team, its editors or owner, its media, its invitations, or its season being deleted.
   Events of changes saved at nearly the same time can arrive in any order; compare Game.revision to tell which is newer.
-  Nothing is sent when the game is deleted, when its league or group is archived without cancelling the game, when
-  basketball stats are deleted, or when another sport's stats change.
+  Nothing is sent when the game is deleted, or when its league or group is archived without cancelling the game.
   Does not require the subscriber to be a participant — anyone viewing the game can subscribe.
   Someone not in a LOGGED game cannot subscribe to it, even with its token.
   The first event is always a GameSubscriptionStartedEvent, and no event published after it is left out. A subscriber
   that falls too far behind is ended with an error; subscribe again and fetch what you missed.
   """
   gameEvents(gameId: ID!): GameEvent!
+}
+
+"""
+The statistics rows of one game, by category. An empty list: there is no row you may see.
+In Game.stats, null: not a category of this sport. In GameStatsChangedEvent, null: unchanged.
+"""
+type GameStats {
+  basketball: [BasketballStats!]
+  pickleball: [PickleballStats!]
+  tennis: [TennisStats!]
+  volleyball: [VolleyballStats!]
+  baseballBatting: [BaseballBattingStats!]
+  baseballPitching: [BaseballPitchingStats!]
+  baseballFielding: [BaseballFieldingStats!]
+  footballOffensive: [FootballOffensiveStats!]
+  footballDefensive: [FootballDefensiveStats!]
+  footballSpecialTeams: [FootballSpecialTeamsStats!]
+}
+
+extend type Game {
+  """Every statistics row of the game that you may see. Null: they could not be read."""
+  stats: GameStats
 }
 
 """

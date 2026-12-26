@@ -18,7 +18,8 @@ import {
   ParticipationType,
 } from "@/lib/constants";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
-import type { GameStatsSnapshot } from "@/lib/stats/categories";
+import type { GameStatsSnapshot, StatCategoryKey } from "@/lib/stats/categories";
+import { statsSnapshotOf } from "@/lib/stats/stats-snapshot";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { useTranslations } from "next-intl";
 import {
@@ -78,7 +79,13 @@ export function GameDetailClient({
       if (hasNewPlayers) requestCatchUp();
       return isApplied;
     },
-    onBasketballStats: (rows) => statsStore.applySaved("BASKETBALL", { rows }),
+    onStats: (stats) => {
+      const changed = statsSnapshotOf(game.sportType, stats);
+      for (const category of Object.keys(changed) as StatCategoryKey[]) {
+        const rows = changed[category];
+        if (rows) statsStore.applySaved(category, { rows });
+      }
+    },
     onCatchUpStart: () => {
       const applyToStore = statsStore.startCatchUp();
       return ({ game: nextGame, stats }) => {

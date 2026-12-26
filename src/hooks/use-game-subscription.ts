@@ -12,8 +12,7 @@ import { rosterUserIds } from "@/components/game/score/participant-utils";
 import type { GameLiveFragment } from "@/graphql/game.generated";
 import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
-import type { StatsRows } from "@/lib/stats/categories";
-import { isUserStatsRow } from "@/lib/types/stats/base";
+import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   GameEventsDocument,
@@ -24,7 +23,7 @@ const SNAPSHOT_INTERVAL_MS = 300;
 
 interface GameSubscriptionHandlers {
   onGame: (game: GameLiveFragment) => boolean;
-  onBasketballStats: (rows: StatsRows<"BASKETBALL">) => void;
+  onStats: (stats: GameStatsFragment) => void;
   onCatchUpStart: () => (catchUp: GameCatchUp) => boolean;
 }
 
@@ -59,7 +58,7 @@ export function useGameSubscription(
   const [catchUpState, setCatchUpState] = useState<CatchUpState>("current");
   const catchUpsRef = useRef<CatchUps>(null);
   const onGame = useEffectEvent(handlers.onGame);
-  const onBasketballStats = useEffectEvent(handlers.onBasketballStats);
+  const onStats = useEffectEvent(handlers.onStats);
   const onCatchUpStart = useEffectEvent(handlers.onCatchUpStart);
 
   useEffect(() => {
@@ -103,11 +102,8 @@ export function useGameSubscription(
       switch (event.__typename) {
         case "GameSubscriptionStartedEvent":
           return catchUps.requestAfterStart();
-        case "BasketballStatsSavedEvent":
-          if (!event.basketballStats) break;
-          return onBasketballStats(
-            event.basketballStats.filter((row) => row !== null).filter(isUserStatsRow),
-          );
+        case "GameStatsChangedEvent":
+          return onStats(event.stats);
         case "GameUpdatedEvent":
           if (!event.game) break;
           wholeGame = newerOf(wholeGame, event.game);

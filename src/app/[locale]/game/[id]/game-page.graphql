@@ -1,6 +1,6 @@
 query GamePage($id: ID!) {
   game(id: $id) {
-    ...GameDetail
+    ...GameWithStats
     media(first: 12) {
       edges {
         cursor

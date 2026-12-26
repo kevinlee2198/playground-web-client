@@ -18,3 +18,10 @@ fragment GameDetail on Game {
     ...LocationFields
   }
 }
+
+fragment GameWithStats on Game {
+  ...GameDetail
+  stats {
+    ...GameStats
+  }
+}

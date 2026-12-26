@@ -5,7 +5,7 @@ import { parseClassification } from "@/lib/graphql/error-classification";
 import type { GraphQLError } from "@/lib/graphql/exchange";
 import { authRequest } from "@/lib/graphql/request";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
-import { loadGameStats } from "@/lib/stats/load-game-stats";
+import { statsSnapshotOf } from "@/lib/stats/stats-snapshot";
 import { GameCatchUpDocument } from "./game-catch-up.generated";
 
 export interface GameCatchUp {
@@ -32,12 +32,12 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/game
   const { id } = await params;
   try {
     const { data, errors = [] } = await authRequest(GameCatchUpDocument, { id });
-    const game = data?.game;
-    if (!game) return failure(errors.every(saysNoGame) ? 404 : 502);
+    if (!data?.game) return failure(errors.every(saysNoGame) ? 404 : 502);
+    const { stats, ...game } = data.game;
     if (game.visibility === GameVisibility.PRIVATE && (await isSignedOut())) {
       return failure(404);
     }
-    const catchUp: GameCatchUp = { game, stats: await loadGameStats(game) };
+    const catchUp: GameCatchUp = { game, stats: statsSnapshotOf(game.sportType, stats) };
     return Response.json(catchUp, { headers: NO_STORE });
   } catch (error) {
     if (error instanceof SignedOutError) return failure(401);

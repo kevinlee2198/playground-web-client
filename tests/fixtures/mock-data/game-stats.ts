@@ -1,7 +1,23 @@
 import type { BaseballPitchingStatsRowFragment } from "@/lib/stats/baseball.generated";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
 import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
-import { mockUserRef } from "./games";
+
+export function mockGameStats(lists: Partial<GameStatsFragment> = {}): GameStatsFragment {
+  return {
+    BASKETBALL: null,
+    PICKLEBALL: null,
+    TENNIS: null,
+    VOLLEYBALL: null,
+    BASEBALL_BATTING: null,
+    BASEBALL_PITCHING: null,
+    BASEBALL_FIELDING: null,
+    FOOTBALL_OFFENSIVE: null,
+    FOOTBALL_DEFENSIVE: null,
+    FOOTBALL_SPECIAL_TEAMS: null,
+    ...lists,
+  };
+}
 
 export function mockBasketballStatsRow(
   overrides?: Partial<BasketballStatsRowFragment>,
@@ -9,7 +25,7 @@ export function mockBasketballStatsRow(
   return {
     id: "1",
     version: 0,
-    user: mockUserRef("user-alice", "Alice Example"),
+    user: { __typename: "User", id: "user-alice" },
     points: null,
     assists: null,
     totalRebounds: null,
@@ -41,7 +57,7 @@ export function mockTennisStatsRow(
   return {
     id: "1",
     version: 0,
-    user: mockUserRef("user-alice", "Alice Example"),
+    user: { __typename: "User", id: "user-alice" },
     aces: null,
     doubleFaults: null,
     firstServesIn: null,
@@ -69,7 +85,7 @@ export function mockBaseballPitchingStatsRow(
   return {
     id: "1",
     version: 0,
-    user: mockUserRef("user-alice", "Alice Example"),
+    user: { __typename: "User", id: "user-alice" },
     strikeouts: null,
     inningsPitched: null,
     hitsAllowed: null,

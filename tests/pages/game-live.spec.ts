@@ -9,7 +9,7 @@ import {
 import { serveGameEvents } from "../fixtures/game-events";
 import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
+import { mockBasketballStatsRow, mockGameStats } from "../fixtures/mock-data/game-stats";
 import {
   liveGameOf,
   type MockGame,
@@ -106,8 +106,8 @@ test("an event changes the score and the stats of an open game", async ({
 
   subscription.send({ __typename: "GameScoreUpdatedEvent", game: liveGameOf(game(6, 11)) });
   subscription.send({
-    __typename: "BasketballStatsSavedEvent",
-    basketballStats: statsOf(11, 2).BASKETBALL,
+    __typename: "GameStatsChangedEvent",
+    stats: mockGameStats(statsOf(11, 2)),
   });
 
   await expect(homeScore(page, 11)).toBeVisible();

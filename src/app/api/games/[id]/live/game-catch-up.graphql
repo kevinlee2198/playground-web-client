@@ -1,5 +1,5 @@
 query GameCatchUp($id: ID!) {
   game(id: $id) {
-    ...GameDetail
+    ...GameWithStats
   }
 }

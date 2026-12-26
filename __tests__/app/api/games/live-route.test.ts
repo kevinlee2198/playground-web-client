@@ -15,34 +15,24 @@ vi.mock("@/lib/graphql/access-token", () => ({
 import { GameCatchUpDocument } from "@/app/api/games/[id]/live/game-catch-up.generated";
 import { GET } from "@/app/api/games/[id]/live/route";
 import { SignedOutError } from "@/lib/graphql/access-token";
-import { GameBasketballStatsDocument } from "@/lib/stats/game-stats.generated";
-import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import { mockBasketballStatsRow, mockGameStats } from "../../../../tests/fixtures/mock-data/game-stats";
 import { startKeycloakStub } from "../../../../tests/fixtures/keycloak-stub";
 import { mockGame } from "../../../../tests/fixtures/mock-data/games";
 import { createSignedInJar, loadAuth } from "../../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../../helpers/next-request";
 
 const alice = mockBasketballStatsRow({ points: 12 });
-const hidden = { ...mockBasketballStatsRow({ id: "2" }), user: { __typename: "HiddenUser" } };
+const hidden: BasketballStatsRowFragment = {
+  ...mockBasketballStatsRow({ id: "2" }),
+  user: { __typename: "HiddenUser" },
+};
+const stats = mockGameStats({ BASKETBALL: [alice, hidden] });
 
 function answerGame(game: unknown, ...classifications: string[]) {
-  authRequest.mockImplementation(async (document: string) => {
-    if (document === GameCatchUpDocument) {
-      return {
-        data: { game },
-        errors: classifications.map((classification) => ({ extensions: { classification } })),
-      };
-    }
-    if (document === GameBasketballStatsDocument) {
-      return {
-        data: {
-          stats: {
-            edges: [{ node: alice }, { node: hidden }],
-            pageInfo: { hasNextPage: false, endCursor: null },
-          },
-        },
-      };
-    }
+  authRequest.mockResolvedValue({
+    data: { game },
+    errors: classifications.map((classification) => ({ extensions: { classification } })),
   });
 }
 
@@ -64,19 +54,19 @@ beforeEach(() => {
 
 it("a visitor still gets a public game with its stats, not to be stored", async () => {
   const game = mockGame({ id: "7", revision: 3 });
-  answerGame(game);
+  answerGame({ ...game, stats });
 
   const response = await get();
 
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ game, stats: { BASKETBALL: [alice] } });
-  expect(authRequest).toHaveBeenCalledWith(GameCatchUpDocument, { id: "7" });
+  expect(authRequest).toHaveBeenCalledExactlyOnceWith(GameCatchUpDocument, { id: "7" });
 });
 
 it("answers a signed-in viewer of a private game", async () => {
   currentSession.mockResolvedValue({ user: { id: "1" } });
-  answerGame(mockGame({ visibility: "PRIVATE" }));
+  answerGame({ ...mockGame({ visibility: "PRIVATE" }), stats });
 
   expect((await get()).status).toBe(200);
 });
@@ -129,12 +119,7 @@ it.each([
 
 it("answers with the game when only its stats could not be read", async () => {
   const game = mockGame();
-  answerGame(game);
-  const answered = authRequest.getMockImplementation()!;
-  authRequest.mockImplementation(async (document: string) => {
-    if (document === GameBasketballStatsDocument) throw new Error("The stats are away");
-    return answered(document);
-  });
+  answerGame({ ...game, stats: null }, "UNAVAILABLE");
 
   expect(await (await get()).json()).toEqual({ game, stats: { BASKETBALL: null } });
 });
@@ -149,7 +134,7 @@ it("a session that is remembered as ended is answered as a visitor", async () =>
   const sentWithToken: boolean[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     sentWithToken.push(new Request(input, init).headers.has("authorization"));
-    return Response.json({ data: { game: mockGame({ visibility: "PRIVATE" }) } });
+    return Response.json({ data: { game: { ...mockGame({ visibility: "PRIVATE" }), stats } } });
   });
   const read = async () =>
     (
@@ -167,5 +152,5 @@ it("a session that is remembered as ended is answered as a visitor", async () =>
   await keycloak.close();
 
   expect([whileOpen, onceEnded]).toEqual([200, 404]);
-  expect([sentWithToken[0], sentWithToken.at(-1)]).toEqual([true, false]);
+  expect(sentWithToken).toEqual([true, false]);
 });

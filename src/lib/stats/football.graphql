@@ -2,7 +2,10 @@ fragment FootballOffensiveStatsRow on FootballOffensiveStats {
   id
   version
   user {
-    ...GameUser
+    __typename
+    ... on User {
+      id
+    }
   }
   completions
   passAttempts
@@ -26,7 +29,10 @@ fragment FootballDefensiveStatsRow on FootballDefensiveStats {
   id
   version
   user {
-    ...GameUser
+    __typename
+    ... on User {
+      id
+    }
   }
   soloTackles
   assistedTackles
@@ -47,7 +53,10 @@ fragment FootballSpecialTeamsStatsRow on FootballSpecialTeamsStats {
   id
   version
   user {
-    ...GameUser
+    __typename
+    ... on User {
+      id
+    }
   }
   fieldGoalsMade
   fieldGoalsAttempted

@@ -9,7 +9,7 @@ import type {
 } from "@/graphql/game.generated";
 import { buildConnection, emptyConnection } from "./connection";
 
-export type MockGame = NonNullable<GamePageQuery["game"]>;
+export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
 
 type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${string}`>>;
 

@@ -56,7 +56,7 @@ import type {
 } from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
 import {
-  mockBasketballStatsRow,
+  mockGameStats,
   mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
 import { nothingAllowed } from "../../../../tests/fixtures/mock-data/games";
@@ -358,12 +358,14 @@ describe("GameDetailClient snapshots", () => {
     expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 1");
   });
 
-  it("does not put saved basketball stats among another sport's", () => {
+  it("shows the stats an event brings, and leaves the categories it does not bring", () => {
     render(client(at(5), { TENNIS: aces(1) }));
 
-    act(() => live().onBasketballStats([{ ...mockBasketballStatsRow({ version: 9 }), user: alice }]));
+    act(() => live().onStats(mockGameStats({ TENNIS: aces(3, 1) })));
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 3");
 
-    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 1");
+    act(() => live().onStats(mockGameStats()));
+    expect(shown()).toBe("COMPLETE, failed: , Alice's aces: 3");
   });
 });
 

@@ -224,7 +224,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, rosteredGame, { BASKETBALL: null });
+    answerGamePage(next, rosteredGame, null);
     await authenticatedPage.goto("/en/game/game-1");
 
     const main = authenticatedPage.getByRole("main");
@@ -248,7 +248,7 @@ test.describe("Game Detail Page", () => {
       next.onFetch(answerAfter(release.promise));
       const request = authenticatedPage.waitForRequest(address);
       const response = authenticatedPage.waitForResponse(address);
-      answerGamePage(next, rosteredGame, { BASKETBALL: null });
+      answerGamePage(next, rosteredGame, null);
       await authenticatedPage.goto("/en/game/game-1");
       const stats = authenticatedPage
         .getByRole("main")
@@ -276,7 +276,7 @@ test.describe("Game Detail Page", () => {
       participants: scoredTeams,
       ...nothingAllowed,
     };
-    answerGamePage(next, game, { BASKETBALL: null });
+    answerGamePage(next, game, null);
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
     const retry = main.getByRole("button", { name: "Try again" });
