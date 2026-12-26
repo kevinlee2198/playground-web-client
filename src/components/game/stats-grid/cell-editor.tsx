@@ -1,14 +1,7 @@
 "use client";
 
 import type { StatCategoryKey } from "@/lib/stats/categories";
-import {
-  type ChangeEvent,
-  type FocusEvent,
-  type HTMLAttributes,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ChangeEvent, type FocusEvent, useState } from "react";
 import type { ActiveCellStore } from "./active-cell";
 import { allowedText, textOfValue, valueOfText } from "./entered-text";
 import type { NumberKind } from "./entering";
@@ -18,7 +11,14 @@ const INPUT_MODE = {
   count: "numeric",
   signedYards: "text",
   innings: "decimal",
-} as const satisfies Record<NumberKind, HTMLAttributes<HTMLInputElement>["inputMode"]>;
+} as const satisfies Record<NumberKind, string>;
+
+function focusAtEnd(input: HTMLInputElement | null) {
+  if (!input) return;
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.closest("td")!.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 
 interface CellEditorProps {
   activeCell: ActiveCellStore;
@@ -42,18 +42,10 @@ export function CellEditor({
   problemId,
 }: CellEditorProps) {
   const statEntry = useStatEntry();
-  const field = useRef<HTMLInputElement>(null);
   const [firstValue] = useState(() => {
     const shown = statEntry.shown(category, rowKey, targetId);
     return typeof shown === "number" ? shown : null;
   });
-
-  useLayoutEffect(() => {
-    const input = field.current!;
-    input.focus({ preventScroll: true });
-    input.setSelectionRange(input.value.length, input.value.length);
-    input.closest("td")!.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, []);
 
   function keepAllowed({ currentTarget: input }: ChangeEvent<HTMLInputElement>) {
     const text = allowedText(input.value, kind);
@@ -75,7 +67,7 @@ export function CellEditor({
 
   return (
     <input
-      ref={field}
+      ref={focusAtEnd}
       type="text"
       inputMode={INPUT_MODE[kind]}
       enterKeyHint="next"
@@ -89,7 +81,7 @@ export function CellEditor({
       defaultValue={firstText ?? textOfValue(firstValue)}
       onChange={keepAllowed}
       onBlur={leave}
-      className="absolute inset-0 size-full bg-card px-1.5 text-inherit outline-2 -outline-offset-2 outline-ring [text-align:inherit]"
+      className="absolute inset-0 size-full bg-card px-1.5 outline-2 -outline-offset-2 outline-ring [text-align:inherit]"
     />
   );
 }
