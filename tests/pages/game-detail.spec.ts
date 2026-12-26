@@ -6,10 +6,8 @@ import {
   StartGameDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
-import {
-  AddUserToTeamInstanceDocument,
-  UpdateGameParticipantsDocument,
-} from "@/app/[locale]/game/game-participants.generated";
+import { AddUserToTeamInstanceDocument } from "@/app/[locale]/game/game-participants.generated";
+import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import type {
   GameStatus,
   GameVisibility,
@@ -20,8 +18,8 @@ import { GameInvitationsDocument } from "@/app/api/read/game-invitations/game-in
 import { GameMembersDocument } from "@/app/api/read/game-members/game-members.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
-import type { GameMetadataFragment } from "@/graphql/game.generated";
-import type { UpdateGameInput, UpdateGameParticipantsInput } from "@/graphql/inputs.generated";
+import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.generated";
+import type { SaveGameScoreInput, UpdateGameInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -41,7 +39,9 @@ import {
   mockTeam,
   mockUserRef,
   nothingAllowed,
+  pointsScore,
   tennisDoubles,
+  tennisScore,
   type MockGame,
   type MockTeam,
 } from "../fixtures/mock-data/games";
@@ -57,12 +57,12 @@ const scoredTeams = buildConnection([
   mockTeam({
     id: "p1",
     name: "Team A",
-    metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
+    score: pointsScore(45),
   }),
   mockTeam({
     id: "p2",
     name: "Team B",
-    metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
+    score: pointsScore(38),
   }),
 ]);
 
@@ -73,12 +73,12 @@ const rosteredGame: Partial<MockGame> = {
       id: "p1",
       name: "Team A",
       roster: [mockUserRef("user-alice", "Alice Example")],
-      metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
+      score: pointsScore(45),
     }),
     mockTeam({
       id: "p2",
       name: "Team B",
-      metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
+      score: pointsScore(38),
     }),
   ]),
 };
@@ -433,11 +433,15 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
+    const score = { __typename: "CricketScore" } as unknown as SideScoreFragment;
     answerGamePage(next, {
       sportType: "CRICKET" as SportType,
       metadata: { __typename: "CricketGameMetadata" } as unknown as GameMetadataFragment,
       gameStatus: "COMPLETE",
-      participants: scoredTeams,
+      participants: buildConnection([
+        mockTeam({ id: "p1", name: "Team A", score }),
+        mockTeam({ id: "p2", name: "Team B", score }),
+      ]),
     });
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
@@ -1004,28 +1008,12 @@ test.describe("Game Detail Page", () => {
         mockIndividual({
           id: "p1",
           participant: mockUserRef("user-99", "Alice Example"),
-          metadata: {
-            __typename: "TennisParticipantMetadata",
-            setsWon: 2,
-            sets: [
-              { gamesWon: 6, tiebreakPoints: null },
-              { gamesWon: 3, tiebreakPoints: null },
-              { gamesWon: 6, tiebreakPoints: null },
-            ],
-          },
+          score: tennisScore(2, [6, 3, 6]),
         }),
         mockIndividual({
           id: "p2",
           participant: null,
-          metadata: {
-            __typename: "TennisParticipantMetadata",
-            setsWon: 1,
-            sets: [
-              { gamesWon: 4, tiebreakPoints: null },
-              { gamesWon: 6, tiebreakPoints: null },
-              { gamesWon: 2, tiebreakPoints: null },
-            ],
-          },
+          score: tennisScore(1, [4, 6, 2]),
         }),
       ]),
     });
@@ -1057,7 +1045,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    let sent: UpdateGameParticipantsInput | undefined;
+    let sent: SaveGameScoreInput | undefined;
     answerGamePage(next, {
       sportType: "TENNIS",
       gameStatus: "COMPLETE",
@@ -1071,37 +1059,19 @@ test.describe("Game Detail Page", () => {
         mockIndividual({
           id: "p1",
           participant: mockUserRef("user-1", "Alice Example"),
-          metadata: {
-            __typename: "TennisParticipantMetadata",
-            setsWon: 2,
-            sets: [
-              { gamesWon: 6, tiebreakPoints: null },
-              { gamesWon: 6, tiebreakPoints: null },
-            ],
-          },
+          score: tennisScore(2, [6, 6]),
         }),
         mockIndividual({
           id: "p2",
           participant: mockUserRef("user-2", "Bob Example"),
-          metadata: {
-            __typename: "TennisParticipantMetadata",
-            setsWon: 0,
-            sets: [
-              { gamesWon: 3, tiebreakPoints: null },
-              { gamesWon: 4, tiebreakPoints: null },
-            ],
-          },
+          score: tennisScore(0, [3, 4]),
         }),
       ]),
     });
     next.onFetch(
-      answer(UpdateGameParticipantsDocument, ({ input }) => {
+      answer(SaveGameScoreDocument, ({ input }) => {
         sent = input;
-        return {
-          data: {
-            updateGameParticipants: { __typename: "UpdateGameParticipantsResponse" as const },
-          },
-        };
+        return { data: { saveGameScore: { __typename: "SaveGameScoreResponse" as const } } };
       }),
     );
     await authenticatedPage.goto("/en/game/game-1");
@@ -1113,23 +1083,63 @@ test.describe("Game Detail Page", () => {
 
     await expect(editButton).toBeFocused();
     expect(sent).toEqual({
-      individuals: {
-        individuals: [
-          {
-            id: "p1",
-            metadata: { tennis: { setsWon: 2, sets: [{ gamesWon: 6 }, { gamesWon: 6 }] } },
+      gameId: "game-1",
+      sides: [
+        {
+          participantId: "p1",
+          score: {
+            tennisSets: [
+              { games: 6, tiebreakPoints: null },
+              { games: 6, tiebreakPoints: null },
+            ],
           },
-          {
-            id: "p2",
-            metadata: { tennis: { setsWon: 0, sets: [{ gamesWon: 3 }, { gamesWon: 4 }] } },
+        },
+        {
+          participantId: "p2",
+          score: {
+            tennisSets: [
+              { games: 3, tiebreakPoints: null },
+              { games: 4, tiebreakPoints: null },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
-    await expect(
-      authenticatedPage.getByText(/Cannot exceed 0 sets/),
-    ).toHaveCount(0);
   });
+});
+
+test("authenticated: adding the score of a complete game shows it, with the focus on the pencil", async ({
+  authenticatedPage,
+  next,
+}) => {
+  answerGamePage(next, {
+    gameStatus: "COMPLETE",
+    revision: 1,
+    participants: buildConnection([
+      mockTeam({ id: "p1", name: "Team A" }),
+      mockTeam({ id: "p2", name: "Team B" }),
+    ]),
+  });
+  await authenticatedPage.goto("/en/game/game-1");
+  await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+
+  answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, participants: scoredTeams });
+  next.onFetch(
+    answer(SaveGameScoreDocument, () => ({
+      data: { saveGameScore: { __typename: "SaveGameScoreResponse" as const } },
+    })),
+  );
+  const addButton = authenticatedPage.getByRole("button", { name: "Add Score" });
+  await waitUntilLive(addButton);
+  await addButton.click();
+  await authenticatedPage.getByRole("spinbutton", { name: "Team A" }).fill("45");
+  await authenticatedPage.getByRole("spinbutton", { name: "Team B" }).fill("38");
+  await authenticatedPage.getByRole("button", { name: "Save Score" }).click();
+
+  const main = authenticatedPage.getByRole("main");
+  await expect(main.getByText("45", { exact: true })).toBeVisible();
+  await expect(main.getByText("38", { exact: true })).toBeVisible();
+  await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeFocused();
 });
 
 test.describe("ending a game", () => {

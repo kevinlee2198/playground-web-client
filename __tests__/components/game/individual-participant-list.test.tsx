@@ -68,21 +68,21 @@ const formerPlayerSide: GameParticipantFragment = {
   __typename: "IndividualParticipant",
   id: "13",
   participant: null,
-  metadata: null,
+  score: null,
 };
 
 const hiddenSide: GameParticipantFragment = {
   __typename: "IndividualParticipant",
   id: "14",
   participant: { __typename: "HiddenUser" },
-  metadata: null,
+  score: null,
 };
 
 const guestSide: GameParticipantFragment = {
   __typename: "IndividualParticipant",
   id: "16",
   participant: { __typename: "GuestParticipant", id: "guest-1", displayName: "Gus" },
-  metadata: null,
+  score: null,
 };
 
 type Props = Parameters<typeof IndividualParticipantList>[0];

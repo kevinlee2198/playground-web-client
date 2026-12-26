@@ -34,7 +34,7 @@ describe("getParticipantName", () => {
       name: "Red Dragons",
       roster: [user("1", "Alice")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Red Dragons");
   });
@@ -46,7 +46,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Alice")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Alice");
   });
@@ -58,7 +58,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Alice"), user("2", "Bob")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Alice & Bob");
   });
@@ -70,7 +70,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Alice"), user("2", "Bob"), user("3", "Carol")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Alice, Bob +1");
   });
@@ -82,7 +82,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Alice"), user("2", "Bob"), user("3", "Carol"), user("4", "Dan")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Alice, Bob +2");
   });
@@ -94,7 +94,7 @@ describe("getParticipantName", () => {
       name: "",
       roster: [user("1", "Alice")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Alice");
   });
@@ -106,7 +106,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", ""), user("2", "Bob"), user("3", "   ")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Bob");
   });
@@ -118,7 +118,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Alice"), user("2", "Bob")],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(deriveTeamName(team, "Unnamed")).toBe("Alice & Bob");
   });
@@ -130,7 +130,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Alice")],
       guests: [guest("g1", "Jamie")],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Alice & Jamie");
   });
@@ -142,7 +142,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "Ann"), hidden],
       guests: [],
-      metadata: null,
+      score: null,
     };
     const two: GameParticipantFragment = {
       __typename: "TeamInstance",
@@ -150,7 +150,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [user("1", "A"), user("2", "B"), hidden],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(one, t)).toBe("Ann +1");
     expect(getParticipantName(two, t)).toBe("A, B +1");
@@ -163,7 +163,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [hidden, hidden],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Unnamed Team");
   });
@@ -175,7 +175,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [hidden],
       guests: [guest("g1", "Gus")],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Gus +1");
   });
@@ -187,7 +187,7 @@ describe("getParticipantName", () => {
       name: null,
       roster: [],
       guests: [],
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(team, t)).toBe("Unnamed Team");
   });
@@ -197,7 +197,7 @@ describe("getParticipantName", () => {
       __typename: "IndividualParticipant",
       id: "2",
       participant: user("1", "Alice"),
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(individual, t)).toBe("Alice");
   });
@@ -207,7 +207,7 @@ describe("getParticipantName", () => {
       __typename: "IndividualParticipant",
       id: "3",
       participant: guest("guest-1", "Jamie (guest)"),
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(individual, t)).toBe("Jamie (guest)");
   });
@@ -217,7 +217,7 @@ describe("getParticipantName", () => {
       __typename: "IndividualParticipant",
       id: "4",
       participant: null,
-      metadata: null,
+      score: null,
     };
     expect(getParticipantName(individual, t)).toBe(
       "Former player",
@@ -231,7 +231,7 @@ describe("getParticipantName", () => {
           __typename: "IndividualParticipant",
           id: "1",
           participant: hidden,
-          metadata: null,
+          score: null,
         },
         t,
       ),

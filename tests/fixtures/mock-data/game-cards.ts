@@ -8,7 +8,6 @@ export function mockGameCard(overrides?: Partial<GameCardFragment>): GameCardFra
     id: "game-1",
     startDate: new Date().toISOString(),
     startDay: null,
-    scoreRecorded: true,
     sportType: "BASKETBALL",
     metadata: {
       __typename: "BasketballGameMetadata",
@@ -44,7 +43,6 @@ export function mockRecentDateOnlyGame() {
     id: "game-logged-1",
     startDay: day,
     startDate: `${day}T06:00:00Z`,
-    scoreRecorded: false,
     sportType: "TENNIS",
     metadata: {
       __typename: "TennisGameMetadata",

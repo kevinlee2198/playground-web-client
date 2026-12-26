@@ -1,0 +1,306 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+
+vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+
+import { saveGameScore } from "@/app/[locale]/game/score-actions";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { ScoreForm } from "@/components/game/scoreboard/score-form";
+import { toast } from "@/components/ui/toast";
+import { GameStatus } from "@/graphql/enums.generated";
+import type { SideScoreFragment } from "@/graphql/game.generated";
+import { useChange } from "@/hooks/use-change";
+import {
+  mockTeam,
+  pointsScore,
+  setsScore,
+  tennisScore,
+} from "../../../../tests/fixtures/mock-data/games";
+import { basketballGameDetail } from "../../../helpers/basketball-game-detail";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
+
+type Outcome = Awaited<ReturnType<typeof saveGameScore>>;
+
+const worked: Outcome = { kind: "worked", data: { __typename: "SaveGameScoreResponse" } };
+const failed: Outcome = { kind: "failed" };
+const inputError: Outcome = {
+  kind: "refused",
+  error: { __typename: "InputError", reference: "reference-1" },
+};
+
+const saveScore = vi.mocked(saveGameScore);
+const onClose = vi.fn();
+
+beforeEach(() => {
+  saveScore.mockReset();
+  onClose.mockReset();
+  vi.mocked(toast.add).mockReset();
+});
+
+function Form({
+  scores: [scoreA, scoreB],
+  game,
+}: {
+  scores: [SideScoreFragment | null, SideScoreFragment | null];
+  game?: Partial<GameDetailFragment>;
+}) {
+  return (
+    <ScoreForm
+      game={basketballGameDetail(game)}
+      participantA={mockTeam({ id: "10", name: "Team Alpha", score: scoreA })}
+      participantB={mockTeam({ id: "11", name: "Team Beta", score: scoreB })}
+      change={useChange()}
+      onClose={onClose}
+    />
+  );
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function press(name: string) {
+  fireEvent.click(screen.getByRole("button", { name }));
+}
+
+const tennisGame = (tennisBestOf: number): Partial<GameDetailFragment> => ({
+  sportType: "TENNIS",
+  metadata: {
+    __typename: "TennisGameMetadata",
+    tennisFormat: "SINGLES",
+    tennisBestOf,
+    tiebreakFinalSet: true,
+  },
+});
+
+const pickleballGame = (pickleballBestOf: number | null): Partial<GameDetailFragment> => ({
+  sportType: "PICKLEBALL",
+  metadata: {
+    __typename: "PickleballGameMetadata",
+    pickleballFormat: "SINGLES",
+    pickleballBestOf,
+    pointsPerGame: null,
+    winByTwo: null,
+    scoringType: null,
+  },
+});
+
+const volleyballGame = (volleyballBestOf: number | null): Partial<GameDetailFragment> => ({
+  sportType: "VOLLEYBALL",
+  metadata: {
+    __typename: "VolleyballGameMetadata",
+    volleyballFormat: "INDOOR",
+    volleyballBestOf,
+    pointsPerSet: null,
+    pointsPerFinalSet: null,
+    winByTwo: null,
+  },
+});
+
+describe("ScoreForm", () => {
+  it("sends both sides once for the page's person, and closes without a message", async () => {
+    const answer = Promise.withResolvers<Outcome>();
+    saveScore.mockReturnValueOnce(answer.promise);
+    onTestFinished(() => answer.resolve(failed));
+    renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    type("Team Alpha", "51");
+
+    press("Save Score");
+    const saving = await screen.findByRole("button", { name: "Saving…" });
+    screen.getAllByRole("button").forEach((button) => expect(button).toBeDisabled());
+    await act(async () => {
+      fireEvent.submit(saving);
+    });
+    await act(async () => answer.resolve(worked));
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(saveScore).toHaveBeenCalledExactlyOnceWith("alice", {
+      gameId: "1",
+      sides: [
+        { participantId: "10", score: { points: 51 } },
+        { participantId: "11", score: { points: 38 } },
+      ],
+    });
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("keeps the scores after a failure", async () => {
+    saveScore.mockResolvedValueOnce(failed);
+    renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    type("Team Alpha", "51");
+
+    press("Save Score");
+
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "Something went wrong. Try again.",
+        type: "error",
+      }),
+    );
+    expect(await screen.findByRole("button", { name: "Save Score" })).toBeEnabled();
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("asks to check a score the server cannot use, keeps it, and can save again", async () => {
+    saveScore.mockResolvedValueOnce(inputError).mockResolvedValueOnce(worked);
+    renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    type("Team Alpha", "38");
+
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Check the score\.$/);
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(38);
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save Score" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(saveScore).toHaveBeenCalledTimes(2);
+  });
+
+  it("says once what to fix, sends nothing, and takes the sentence away with the next number", async () => {
+    renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    type("Team Alpha", "");
+    type("Team Beta", "");
+
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /^Enter a whole number from 0 to 999\.$/,
+    );
+    expect(saveScore).not.toHaveBeenCalled();
+
+    type("Team Alpha", "3");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("starts a score at 0 during the game, and leaves it empty after the game", async () => {
+    const { rerender } = renderWithMessages(<Form scores={[null, null]} />);
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(0);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(0);
+
+    rerender(<Form scores={[null, null]} game={{ gameStatus: GameStatus.COMPLETE }} />);
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(null);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(null);
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [GameStatus.IN_PROGRESS, 0],
+    [GameStatus.COMPLETE, null],
+  ])("adds a set to a %s game with the starting value %s", (gameStatus, start) => {
+    renderWithMessages(
+      <Form scores={[null, null]} game={{ ...pickleballGame(3), gameStatus }} />,
+    );
+
+    press("Add Game");
+
+    expect(screen.getByLabelText("Team Alpha Game 1")).toHaveValue(start);
+    expect(screen.getByLabelText("Team Beta Game 1")).toHaveValue(start);
+  });
+
+  it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, string, string]>([
+    ["sets", pickleballGame(3), setsScore(0, [11]), "Team Alpha Game 1", "999"],
+    ["tennis", tennisGame(3), tennisScore(0, [6]), "Team Alpha Set 1", "99"],
+  ])("an emptied number must be filled in %s", async (_kind, game, score, label, max) => {
+    renderWithMessages(<Form scores={[score, score]} game={game} />);
+
+    type(label, "");
+    expect(screen.getByLabelText(label)).toHaveValue(null);
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `Enter a whole number from 0 to ${max}.`,
+    );
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+
+  it("a live event keeps typed numbers", () => {
+    const { rerender } = renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    type("Team Alpha", "51");
+
+    rerender(<Form scores={[pointsScore(47), pointsScore(40)]} />);
+
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
+  });
+
+  it("a live event brings its score into a form nobody typed in", () => {
+    const { rerender } = renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    fireEvent.blur(screen.getByLabelText("Team Alpha"));
+
+    rerender(<Form scores={[pointsScore(47), pointsScore(40)]} />);
+
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(47);
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(40);
+  });
+
+  it("adds and removes games, and sends those that are left", async () => {
+    saveScore.mockResolvedValueOnce(worked);
+    renderWithMessages(
+      <Form scores={[setsScore(1, [11, 4]), setsScore(1, [7, 11])]} game={pickleballGame(3)} />,
+    );
+
+    press("Remove Game 1");
+    press("Add Game");
+    type("Team Alpha Game 2", "11");
+    type("Team Beta Game 2", "9");
+    press("Save Score");
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(saveScore.mock.calls[0][1].sides.map(({ score }) => score)).toEqual([
+      { sets: [{ points: 4 }, { points: 11 }] },
+      { sets: [{ points: 11 }, { points: 9 }] },
+    ]);
+  });
+
+  it("enters the tiebreak of the side that lost a 7–6 set", async () => {
+    saveScore.mockResolvedValueOnce(worked);
+    renderWithMessages(<Form scores={[null, null]} game={tennisGame(3)} />);
+
+    press("Add Set");
+    type("Team Alpha Set 1", "7");
+    type("Team Beta Set 1", "6");
+    press("Save Score");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Enter tiebreak points/);
+
+    type("Team Beta Set 1 TB", "4");
+    press("Save Score");
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(saveScore.mock.calls[0][1].sides.map(({ score }) => score)).toEqual([
+      { tennisSets: [{ games: 7, tiebreakPoints: null }] },
+      { tennisSets: [{ games: 6, tiebreakPoints: 4 }] },
+    ]);
+  });
+
+  const sets = (count: number) => setsScore(0, Array<number>(count).fill(9));
+  const tennisSets = (count: number) => tennisScore(0, Array<number>(count).fill(3));
+
+  it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, SideScoreFragment, string]>([
+    ["tennis stored as 0", tennisGame(0), tennisSets(2), tennisSets(2), "3 sets"],
+    ["tennis best of 5", tennisGame(5), tennisSets(2), tennisSets(2), "5 sets"],
+    ["more tennis sets of one side saved", tennisGame(3), tennisSets(2), tennisSets(5), "5 sets"],
+    ["pickleball without best of", pickleballGame(null), sets(2), sets(2), "3 games"],
+    ["pickleball best of 5", pickleballGame(5), sets(2), sets(2), "5 games"],
+    ["volleyball without best of", volleyballGame(null), sets(2), sets(2), "5 sets"],
+    ["volleyball best of 3", volleyballGame(3), sets(2), sets(2), "3 sets"],
+  ])("limits the sets: %s", async (_case, game, scoreA, scoreB, limit) => {
+    renderWithMessages(<Form scores={[scoreA, scoreB]} game={game} />);
+    const add = screen.getByRole("button", { name: /^Add/ });
+    const removeButtons = () => screen.getAllByRole("button", { name: /^Remove/ });
+
+    while (removeButtons().length <= parseInt(limit)) fireEvent.click(add);
+    press("Save Score");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(`Enter at most ${limit}.`);
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+});

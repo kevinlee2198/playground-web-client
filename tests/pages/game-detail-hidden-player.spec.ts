@@ -129,12 +129,12 @@ test("singles game: a hidden side keeps its remove control and the stats show on
         mockIndividual({
           id: "participant-alice",
           participant: alice,
-          metadata: null,
+          score: null,
         }),
         mockIndividual({
           id: "participant-hidden",
           participant: hidden,
-          metadata: null,
+          score: null,
         }),
       ]),
     }),

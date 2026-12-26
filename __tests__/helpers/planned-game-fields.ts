@@ -4,6 +4,5 @@ export const plannedGameFields = {
   revision: 0,
   startDay: null,
   recording: null,
-  scoreRecorded: true,
   shareToken: null,
-} satisfies Pick<GameDetailFragment, "revision" | "startDay" | "recording" | "scoreRecorded" | "shareToken">;
+} satisfies Pick<GameDetailFragment, "revision" | "startDay" | "recording" | "shareToken">;

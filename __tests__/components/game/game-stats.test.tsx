@@ -104,7 +104,7 @@ function singlesGame(
           __typename: "IndividualParticipant",
           id: String(10 + index),
           participant,
-          metadata: null,
+          score: null,
         },
       })),
     },

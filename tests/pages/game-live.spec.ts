@@ -13,10 +13,12 @@ import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   liveGameOf,
   type MockGame,
+  type MockTeam,
   mockGame,
   mockTeam,
   mockUserRef,
   nothingAllowed,
+  pointsScore,
   tennisDoubles,
 } from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -36,26 +38,43 @@ function game(revision: number, homeScore: number, homeRoster = [maya]): MockGam
         id: "home",
         name: "Home Team",
         roster: homeRoster,
-        metadata: { __typename: "BasketballParticipantMetadata", score: homeScore },
+        score: pointsScore(homeScore),
       }),
       mockTeam({
         id: "away",
         name: "Away Team",
-        metadata: { __typename: "BasketballParticipantMetadata", score: 4 },
+        score: pointsScore(4),
       }),
     ]),
   });
+}
+
+function scoredGame(
+  revision: number,
+  home: MockTeam["score"],
+  away: MockTeam["score"],
+): MockGame {
+  return {
+    ...game(revision, 0),
+    participants: buildConnection([
+      mockTeam({ id: "home", name: "Home Team", score: home }),
+      mockTeam({ id: "away", name: "Away Team", score: away }),
+    ]),
+  };
 }
 
 function statsOf(points: number, version: number) {
   return { BASKETBALL: [mockBasketballStatsRow({ id: "7", version, user: maya, points })] };
 }
 
-function homeScore(page: Page, score: number) {
+function scoreboard(page: Page) {
   return page
     .locator("[aria-live='polite'][aria-atomic='true']")
-    .filter({ hasText: "Home Team" })
-    .getByText(String(score), { exact: true });
+    .filter({ hasText: "Home Team" });
+}
+
+function homeScore(page: Page, score: number) {
+  return scoreboard(page).getByText(String(score), { exact: true });
 }
 
 function joinButtonOf(page: Page, teamName: string) {
@@ -94,6 +113,34 @@ test("an event changes the score and the stats of an open game", async ({
   await expect(homeScore(page, 11)).toBeVisible();
   await expect(points(page, 11)).toBeVisible();
   await expect(page.getByText(NOT_LIVE)).toHaveCount(0);
+});
+
+test("one event changes the score of both sides", async ({ authenticatedPage: page, next }) => {
+  answerGamePage(next, scoredGame(5, pointsScore(9), pointsScore(4)));
+  const events = await serveGameEvents(page);
+  await page.goto("/en/game/game-live");
+  await expect(scoreboard(page)).toHaveText(/^Home Team9\D+Away Team4$/);
+
+  (await events.subscription()).send({
+    __typename: "GameScoreUpdatedEvent",
+    game: liveGameOf(scoredGame(6, pointsScore(11), pointsScore(8))),
+  });
+
+  await expect(scoreboard(page)).toHaveText(/^Home Team11\D+Away Team8$/);
+});
+
+test("a first score replaces the matchup", async ({ authenticatedPage: page, next }) => {
+  answerGamePage(next, scoredGame(5, null, null));
+  const events = await serveGameEvents(page);
+  await page.goto("/en/game/game-live");
+  await expect(scoreboard(page)).toContainText("Home Team vs Away Team");
+
+  (await events.subscription()).send({
+    __typename: "GameScoreUpdatedEvent",
+    game: liveGameOf(scoredGame(6, pointsScore(2), pointsScore(0))),
+  });
+
+  await expect(scoreboard(page)).toHaveText(/^Home Team2\D+Away Team0$/);
 });
 
 test("the start of the subscription brings what the page missed", async ({

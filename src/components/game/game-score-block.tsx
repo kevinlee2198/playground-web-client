@@ -6,36 +6,15 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/components/game/score/game-score";
 import { getParticipantName } from "@/components/game/score/participant-utils";
-import { BaseballScoreForm } from "@/components/game/scoreboard/baseball-score-form";
-import { BasketballScoreForm } from "@/components/game/scoreboard/basketball-score-form";
-import { FootballScoreForm } from "@/components/game/scoreboard/football-score-form";
-import { PickleballScoreForm } from "@/components/game/scoreboard/pickleball-score-form";
-import { TennisScoreForm } from "@/components/game/scoreboard/tennis-score-form";
-import { VolleyballScoreForm } from "@/components/game/scoreboard/volleyball-score-form";
+import { sidesScore } from "@/components/game/score/side-scores";
+import { ScoreForm } from "@/components/game/scoreboard/score-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
-import { GameStatus, SportType } from "@/graphql/enums.generated";
+import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { isKnownSport } from "@/lib/constants";
-import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
+import { hasResult, isKnownSport } from "@/lib/constants";
 import type { GameDetailFragment } from "./live/game-detail-client.generated";
-
-function editableBestOf(bestOf: number | null, fallback: number, savedSets: number): number {
-  return Math.max(bestOf != null && bestOf >= 1 ? bestOf : fallback, savedSets);
-}
-
-function savedSetCount(metadata: ParticipantMetadataFragment | null): number {
-  switch (metadata?.__typename) {
-    case "TennisParticipantMetadata":
-    case "VolleyballParticipantMetadata":
-      return metadata.sets.length;
-    case "PickleballParticipantMetadata":
-      return metadata.games.length;
-    default:
-      return 0;
-  }
-}
 
 interface GameScoreBlockProps {
   game: GameDetailFragment;
@@ -71,15 +50,27 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
+  const isButtonFocusedRef = useRef(false);
+  useEffect(() => {
+    if (canEdit || !isButtonFocusedRef.current) return;
+    isButtonFocusedRef.current = false;
+    document.getElementById("game-status")?.focus();
+  }, [canEdit]);
+
   const isFinalized = game.gameStatus === GameStatus.FINALIZED;
   useEffect(() => {
-    if (!isFinalized || !isEditing || isSaving) return;
+    if (canEdit || !isEditing || isSaving) return;
     const frame = requestAnimationFrame(() => {
       setIsEditing(false);
-      toast.add({ title: t("game.live.resultsFinalizedWhileEditing"), type: "error" });
+      toast.add({
+        title: t(
+          isFinalized ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused",
+        ),
+        type: "error",
+      });
     });
     return () => cancelAnimationFrame(frame);
-  }, [isFinalized, isEditing, isSaving, t]);
+  }, [canEdit, isFinalized, isEditing, isSaving, t]);
 
   function handleClose() {
     setIsEditing(false);
@@ -94,159 +85,63 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   }
 
   const [participantA, participantB] = participants;
-  const nameA = getParticipantName(participantA, t);
-  const nameB = getParticipantName(participantB, t);
-  const savedSets = Math.max(
-    savedSetCount(participantA.metadata),
-    savedSetCount(participantB.metadata),
-  );
+  const score = sidesScore(participantA.score, participantB.score);
 
-  function renderScoreForm(): ReactNode {
-    switch (game.sportType) {
-      case SportType.BASEBALL:
-        return (
-          <BaseballScoreForm
-            change={scoreChange}
-            sportType={SportType.BASEBALL}
-            participantA={participantA}
-            participantB={participantB}
-            nameA={nameA}
-            nameB={nameB}
-            onSuccess={handleClose}
-            onCancel={handleClose}
-          />
-        );
-      case SportType.BASKETBALL:
-        return (
-          <BasketballScoreForm
-            change={scoreChange}
-            sportType={SportType.BASKETBALL}
-            participantA={participantA}
-            participantB={participantB}
-            nameA={nameA}
-            nameB={nameB}
-            onSuccess={handleClose}
-            onCancel={handleClose}
-          />
-        );
-      case SportType.FOOTBALL:
-        return (
-          <FootballScoreForm
-            change={scoreChange}
-            sportType={SportType.FOOTBALL}
-            participantA={participantA}
-            participantB={participantB}
-            nameA={nameA}
-            nameB={nameB}
-            onSuccess={handleClose}
-            onCancel={handleClose}
-          />
-        );
-      case SportType.TENNIS:
-        return (
-          <TennisScoreForm
-            change={scoreChange}
-            participantA={participantA}
-            participantB={participantB}
-            nameA={nameA}
-            nameB={nameB}
-            bestOf={editableBestOf(
-              game.metadata.__typename === "TennisGameMetadata"
-                ? game.metadata.tennisBestOf
-                : null,
-              3,
-              savedSets,
-            )}
-            onSuccess={handleClose}
-            onCancel={handleClose}
-          />
-        );
-      case SportType.PICKLEBALL:
-        return (
-          <PickleballScoreForm
-            change={scoreChange}
-            participantA={participantA}
-            participantB={participantB}
-            nameA={nameA}
-            nameB={nameB}
-            bestOf={editableBestOf(
-              game.metadata.__typename === "PickleballGameMetadata"
-                ? game.metadata.pickleballBestOf
-                : null,
-              3,
-              savedSets,
-            )}
-            onSuccess={handleClose}
-            onCancel={handleClose}
-          />
-        );
-      case SportType.VOLLEYBALL:
-        return (
-          <VolleyballScoreForm
-            change={scoreChange}
-            participantA={participantA}
-            participantB={participantB}
-            nameA={nameA}
-            nameB={nameB}
-            bestOf={editableBestOf(
-              game.metadata.__typename === "VolleyballGameMetadata"
-                ? game.metadata.volleyballBestOf
-                : null,
-              5,
-              savedSets,
-            )}
-            onSuccess={handleClose}
-            onCancel={handleClose}
-          />
-        );
-      default:
-        game.sportType satisfies never;
-        return null;
-    }
-  }
-
-  const editButton = canEdit ? (
-    <Button
-      ref={editButtonRef}
-      variant="ghost"
-      size="icon"
-      className="min-h-11 min-w-11"
-      aria-label={t("game.scoreboard.edit")}
-      onClick={() => setIsEditing(true)}
-    >
-      <Pencil className="h-4 w-4" />
-    </Button>
-  ) : null;
+  const scoreMissing = participantA.score === null || participantB.score === null;
+  const showResult = hasResult(game.gameStatus);
 
   function renderScoreArea(): ReactNode {
     if (isEditing) {
-      return <div ref={formContainerRef}>{renderScoreForm()}</div>;
-    }
-    if (!game.scoreRecorded || !isKnownSport(game.sportType)) {
       return (
-        <div className="flex flex-col items-center gap-2 text-center">
-          {statusPill}
-          <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
-            {`${nameA} ${t("profile.games.vs")} ${nameB}`}
-          </TypographyLarge>
-          {game.scoreRecorded ? null : (
-            <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
-          )}
-          {editButton}
+        <div ref={formContainerRef}>
+          <ScoreForm
+            key={`${participantA.id} ${participantB.id}`}
+            game={game}
+            participantA={participantA}
+            participantB={participantB}
+            change={scoreChange}
+            onClose={handleClose}
+          />
         </div>
       );
     }
     return (
-      <>
-        <GameScore
-          sportType={game.sportType}
-          participants={participants}
-          statusPill={statusPill}
-          size="lg"
-          showWinner={!isLive}
-        />
-        {editButton}
-      </>
+      <div className={score ? undefined : "flex flex-col items-center gap-2 text-center"}>
+        {score ? (
+          <GameScore
+            score={score}
+            participantA={participantA}
+            participantB={participantB}
+            statusPill={statusPill}
+            size="lg"
+            showResult={showResult}
+          />
+        ) : (
+          <>
+            {statusPill}
+            <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
+              {`${getParticipantName(participantA, t)} ${t("profile.games.vs")} ${getParticipantName(participantB, t)}`}
+            </TypographyLarge>
+            {showResult && scoreMissing ? (
+              <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
+            ) : null}
+          </>
+        )}
+        {canEdit ? (
+          <Button
+            ref={editButtonRef}
+            variant={scoreMissing ? "outline" : "ghost"}
+            size={scoreMissing ? "default" : "icon"}
+            className="min-h-11 min-w-11"
+            aria-label={scoreMissing ? undefined : t("game.scoreboard.edit")}
+            onClick={() => setIsEditing(true)}
+            onFocus={() => (isButtonFocusedRef.current = true)}
+            onBlur={() => (isButtonFocusedRef.current = false)}
+          >
+            {scoreMissing ? t("game.scoreboard.addScore") : <Pencil className="h-4 w-4" />}
+          </Button>
+        ) : null}
+      </div>
     );
   }
 

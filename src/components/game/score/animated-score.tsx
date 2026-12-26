@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 const ANIMATION_DURATION = 600;
 
 function useScoreAnimation(
-  value: number | null,
+  value: number,
   blockRef: React.RefObject<HTMLDivElement | null>,
 ): void {
   const isFirstRender = useRef(true);
@@ -39,7 +39,7 @@ function useScoreAnimation(
 }
 
 interface AnimatedScoreProps {
-  value: number | null;
+  value: number;
   winning: boolean;
   scoreClass: string;
 }

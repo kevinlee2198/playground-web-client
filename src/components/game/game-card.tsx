@@ -4,6 +4,7 @@ import { BreathingDot } from "@/components/game/breathing-dot";
 import { FollowingAvatars } from "@/components/game/following-avatars";
 import { GameScore } from "@/components/game/score/game-score";
 import { getParticipantName } from "@/components/game/score/participant-utils";
+import { sidesScore } from "@/components/game/score/side-scores";
 import { SportIcon } from "@/components/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
@@ -17,6 +18,7 @@ import {
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
+  hasResult,
   isKnownSport,
 } from "@/lib/constants";
 import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
@@ -80,6 +82,10 @@ export function GameCard({
   const formatLabel = sportFormat != null ? t(`sportFormats.${sportFormat}`) : null;
   const sportFormatLabel = formatLabel ? `${sportLabel} · ${formatLabel}` : sportLabel;
 
+  const score =
+    isUpcoming || participants.length < 2
+      ? null
+      : sidesScore(participants[0].score, participants[1].score);
   const participantsDisplay = participants.length >= 2
     ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
     : null;
@@ -193,21 +199,22 @@ export function GameCard({
             <div className="shrink-0">{statusIndicator}</div>
           </div>
 
-          {isUpcoming || participants.length < 2 || !game.scoreRecorded || !knownSport ? (
-            <p className="font-heading text-lg font-bold text-pretty">
-              {headline}
-            </p>
-          ) : (
+          {score ? (
             <div
               aria-live={isLive ? "polite" : undefined}
               aria-atomic={isLive ? true : undefined}
             >
               <GameScore
-                sportType={game.sportType}
-                participants={participants}
-                showWinner={!isLive}
+                score={score}
+                participantA={participants[0]}
+                participantB={participants[1]}
+                showResult={hasResult(game.gameStatus)}
               />
             </div>
+          ) : (
+            <p className="font-heading text-lg font-bold text-pretty">
+              {headline}
+            </p>
           )}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

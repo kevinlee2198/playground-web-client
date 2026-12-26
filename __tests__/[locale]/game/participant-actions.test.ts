@@ -9,7 +9,6 @@ import {
   AddUserToTeamInstanceDocument,
   RemoveGameParticipantDocument,
   RemoveUserFromTeamInstanceDocument,
-  UpdateGameParticipantsDocument,
 } from "@/app/[locale]/game/game-participants.generated";
 import {
   addIndividualParticipant,
@@ -18,7 +17,6 @@ import {
   leaveTeam,
   removeIndividualParticipant,
   removeTeamParticipant,
-  updateParticipantScores,
 } from "@/app/[locale]/game/participant-actions";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
@@ -74,57 +72,4 @@ describeChange("removeIndividualParticipant", {
   document: RemoveGameParticipantDocument,
   answer: { removeGameParticipant: { __typename: "RemoveGameParticipantResponse" } },
   input: { individual: { id: "55" } },
-});
-
-const scores = {
-  document: UpdateGameParticipantsDocument,
-  answer: {
-    updateGameParticipants: { __typename: "UpdateGameParticipantsResponse" as const },
-  },
-  checksInput: true,
-};
-
-describeChange("updateParticipantScores for teams", {
-  ...scores,
-  call: (owner) =>
-    updateParticipantScores(owner, [
-      { id: "1", isTeam: true, metadata: { basketball: { score: 10 } } },
-      { id: "2", isTeam: true, metadata: { basketball: { score: 20 } } },
-    ]),
-  input: {
-    teamInstances: {
-      teamInstances: [
-        { id: "1", metadata: { basketball: { score: 10 } } },
-        { id: "2", metadata: { basketball: { score: 20 } } },
-      ],
-    },
-  },
-});
-
-describeChange("updateParticipantScores for individuals", {
-  ...scores,
-  call: (owner) =>
-    updateParticipantScores(owner, [
-      {
-        id: "10",
-        isTeam: false,
-        metadata: { tennis: { setsWon: 2, sets: [{ gamesWon: 6, tiebreakPoints: null }] } },
-      },
-    ]),
-  input: {
-    individuals: {
-      individuals: [
-        {
-          id: "10",
-          metadata: { tennis: { setsWon: 2, sets: [{ gamesWon: 6, tiebreakPoints: null }] } },
-        },
-      ],
-    },
-  },
-});
-
-describeChange("updateParticipantScores without entries", {
-  ...scores,
-  call: (owner) => updateParticipantScores(owner, []),
-  input: { teamInstances: { teamInstances: [] } },
 });

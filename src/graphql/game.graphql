@@ -45,34 +45,22 @@ fragment GameMetadata on GameMetadata {
   }
 }
 
-fragment ParticipantMetadata on ParticipantMetadata {
+fragment SideScore on SideScore {
   __typename
-  ... on BaseballParticipantMetadata {
-    score
+  ... on PointsScore {
+    points
   }
-  ... on BasketballParticipantMetadata {
-    score
-  }
-  ... on TennisParticipantMetadata {
+  ... on SetsScore {
     setsWon
     sets {
-      gamesWon
+      points
+    }
+  }
+  ... on TennisScore {
+    setsWon
+    sets {
+      games
       tiebreakPoints
-    }
-  }
-  ... on FootballParticipantMetadata {
-    score
-  }
-  ... on PickleballParticipantMetadata {
-    gamesWon
-    games {
-      pointsScored
-    }
-  }
-  ... on VolleyballParticipantMetadata {
-    setsWon
-    sets {
-      pointsScored
     }
   }
 }
@@ -80,8 +68,8 @@ fragment ParticipantMetadata on ParticipantMetadata {
 fragment GameParticipant on GameParticipant {
   __typename
   id
-  metadata {
-    ...ParticipantMetadata
+  score {
+    ...SideScore
   }
   ... on TeamInstance {
     name
@@ -125,7 +113,6 @@ fragment GameLive on Game {
   canJoin: can(action: JOIN)
   canLeave: can(action: LEAVE)
   visibility
-  scoreRecorded
   shareToken
   metadata {
     ...GameMetadata

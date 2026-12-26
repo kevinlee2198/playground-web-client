@@ -6,13 +6,13 @@ import {
   SportType,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
+import { pointsScore } from "../../tests/fixtures/mock-data/games";
 
 export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
   return {
     id: "1",
     startDate: "2026-03-10T19:00:00Z",
     startDay: null,
-    scoreRecorded: true,
     sportType: SportType.BASKETBALL,
     metadata: {
       __typename: "BasketballGameMetadata",
@@ -34,7 +34,7 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
             id: "1",
             name: "Team Alpha",
             roster: [], guests: [],
-            metadata: { __typename: "BasketballParticipantMetadata", score: 45 },
+            score: pointsScore(45),
           },
         },
         {
@@ -43,7 +43,7 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
             id: "2",
             name: "Team Beta",
             roster: [], guests: [],
-            metadata: { __typename: "BasketballParticipantMetadata", score: 38 },
+            score: pointsScore(38),
           },
         },
       ],

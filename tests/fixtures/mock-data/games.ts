@@ -3,6 +3,9 @@ import type {
   GameLiveFragment,
   GameParticipant_IndividualParticipant_Fragment,
   GameUser_User_Fragment,
+  SideScore_PointsScore_Fragment,
+  SideScore_SetsScore_Fragment,
+  SideScore_TennisScore_Fragment,
 } from "@/graphql/game.generated";
 import { buildConnection, emptyConnection } from "./connection";
 
@@ -81,7 +84,6 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     startDate: new Date().toISOString(),
     startDay: null,
     recording: null,
-    scoreRecorded: true,
     shareToken: null,
     sportType: "BASKETBALL",
     metadata: {
@@ -134,7 +136,6 @@ export function liveGameOf(game: MockGame): GameLiveFragment {
     canJoin: game.canJoin,
     canLeave: game.canLeave,
     visibility: game.visibility,
-    scoreRecorded: game.scoreRecorded,
     shareToken: game.shareToken,
     metadata: game.metadata,
     participants: game.participants,
@@ -163,7 +164,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
         profilePicture: null,
       },
     },
-    scoreRecorded: false,
     shareToken: "AbCdEfGhIjKlMnOpQrStUv",
     visibility: "PUBLIC",
     description: null,
@@ -191,12 +191,34 @@ export function mockUserRef(id: string, displayName: string): GameUser_User_Frag
   };
 }
 
+export function pointsScore(points: number): SideScore_PointsScore_Fragment {
+  return { __typename: "PointsScore", points };
+}
+
+export function setsScore(setsWon: number, points: number[]): SideScore_SetsScore_Fragment {
+  return { __typename: "SetsScore", setsWon, sets: points.map((won) => ({ points: won })) };
+}
+
+export function tennisScore(
+  setsWon: number,
+  sets: (number | [games: number, tiebreakPoints: number])[],
+): SideScore_TennisScore_Fragment {
+  return {
+    __typename: "TennisScore",
+    setsWon,
+    sets: sets.map((set) => {
+      const [games, tiebreakPoints = null] = [set].flat();
+      return { games, tiebreakPoints };
+    }),
+  };
+}
+
 export function mockTeam(overrides?: Partial<MockTeam>): MockTeam {
   return {
     __typename: "TeamInstance",
     id: "participant-1",
     name: "Team A",
-    metadata: null,
+    score: null,
     roster: [],
     guests: [],
     canJoin: false,
@@ -211,7 +233,7 @@ export function mockIndividual(
     __typename: "IndividualParticipant",
     id: "participant-1",
     participant: null,
-    metadata: null,
+    score: null,
     ...overrides,
   };
 }

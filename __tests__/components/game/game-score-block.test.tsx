@@ -1,608 +1,236 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => {
-    const map: Record<string, string> = {
-      "game.scoreboard.noParticipants": "Add participants to track scores",
-      "game.scoreboard.edit": "Edit Score",
-      "game.scoreboard.noScoreRecorded": "No score recorded",
-      "profile.games.vs": "vs",
-    };
-    return map[key] ?? key;
-  },
-}));
-
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
-
-vi.mock("@/components/game/score/game-score", () => ({
-  GameScore: ({
-    size,
-    statusPill,
-  }: {
-    size?: string;
-    statusPill?: ReactNode;
-  }) => (
-    <div data-testid="game-score" data-size={size}>
-      {statusPill}
-    </div>
-  ),
-}));
-
-vi.mock("@/components/game/score/participant-utils", () => ({
-  getParticipantName: (
-    p: { __typename: string; name?: string | null },
-    fallback: string,
-  ) =>
-    p.__typename === "TeamInstance" ? (p.name ?? fallback) : "User Name",
-}));
-
-vi.mock("@/components/game/scoreboard/basketball-score-form", () => ({
-  BasketballScoreForm: ({ onCancel }: { onCancel: () => void }) => (
-    <div data-testid="basketball-score-form">
-      <input data-testid="form-input" />
-      <button data-testid="cancel-btn" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock("@/components/game/scoreboard/football-score-form", () => ({
-  FootballScoreForm: ({
-    onSuccess,
-    onCancel,
-  }: {
-    onSuccess: () => void;
-    onCancel: () => void;
-  }) => (
-    <div data-testid="football-score-form">
-      <input data-testid="form-input" />
-      <button data-testid="save-btn" onClick={onSuccess}>
-        Save
-      </button>
-      <button data-testid="cancel-btn" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock("@/components/game/scoreboard/tennis-score-form", () => ({
-  TennisScoreForm: ({
-    bestOf,
-    onSuccess,
-    onCancel,
-  }: {
-    bestOf: number;
-    onSuccess: () => void;
-    onCancel: () => void;
-  }) => (
-    <div data-testid="tennis-score-form" data-best-of={bestOf}>
-      <input data-testid="form-input" />
-      <button data-testid="save-btn" onClick={onSuccess}>
-        Save
-      </button>
-      <button data-testid="cancel-btn" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock("@/components/game/scoreboard/pickleball-score-form", () => ({
-  PickleballScoreForm: ({ bestOf }: { bestOf: number }) => (
-    <div data-testid="pickleball-score-form" data-best-of={bestOf}>
-      <button>Add Game</button>
-    </div>
-  ),
-}));
-
-vi.mock("@/components/game/scoreboard/volleyball-score-form", () => ({
-  VolleyballScoreForm: ({
-    bestOf,
-    onSuccess,
-    onCancel,
-  }: {
-    bestOf: number;
-    onSuccess: () => void;
-    onCancel: () => void;
-  }) => (
-    <div data-testid="volleyball-score-form" data-best-of={bestOf}>
-      <input data-testid="form-input" />
-      <button data-testid="save-btn" onClick={onSuccess}>
-        Save
-      </button>
-      <button data-testid="cancel-btn" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  ),
-}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
 
 import { GameScoreBlock } from "@/components/game/game-score-block";
-import { GameStatus, SportType } from "@/graphql/enums.generated";
-import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import type { ParticipantMetadataFragment } from "@/graphql/game.generated";
-import { mockTeam } from "../../../tests/fixtures/mock-data/games";
+import { toast } from "@/components/ui/toast";
+import { GameStatus, StatEntryMode } from "@/graphql/enums.generated";
+import {
+  mockTeam,
+  pointsScore,
+  setsScore,
+  tennisDoubles,
+} from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+import { teamSides } from "../../helpers/team-sides";
+import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
-function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
-  return basketballGameDetail({
-    canUpdate: true,
-    ...overrides,
-  });
+const aWinner = teamSides(pointsScore(45), pointsScore(38));
+const equalTotals = teamSides(setsScore(1, [25, 25]), setsScore(1, [20, 18]));
+const oneSideWithoutScore = teamSides(pointsScore(45), null);
+const noScore = teamSides(null, null);
+
+function block(overrides: Partial<GameDetailFragment> = {}) {
+  return (
+    <GameScoreBlock
+      game={basketballGameDetail({ canUpdate: true, ...overrides })}
+      statusPill={
+        <span id="game-status" tabIndex={-1}>
+          The status
+        </span>
+      }
+    />
+  );
 }
 
-function makeGameWithFewParticipants(): GameDetailFragment {
-  return makeGame({
-    participants: {
-      edges: [
-        {
-          node: mockTeam({ id: "10", name: "Team Alpha" }),
-        },
-      ],
-    },
-  });
+function editButton() {
+  return screen.queryByRole("button", { name: "Edit Score" });
 }
 
-function individualSides(
-  metadataA: ParticipantMetadataFragment,
-  metadataB: ParticipantMetadataFragment = metadataA,
-): GameDetailFragment["participants"] {
-  return {
-    edges: [
-      {
-        node: {
-          __typename: "IndividualParticipant",
-          id: "20",
-          participant: null,
-          metadata: metadataA,
-        },
-      },
-      {
-        node: {
-          __typename: "IndividualParticipant",
-          id: "21",
-          participant: null,
-          metadata: metadataB,
-        },
-      },
-    ],
-  };
+function addButton() {
+  return screen.queryByRole("button", { name: "Add Score" });
 }
 
-function tennisMetadata(savedSets: number): ParticipantMetadataFragment {
-  return {
-    __typename: "TennisParticipantMetadata",
-    setsWon: 0,
-    sets: Array.from({ length: savedSets }, () => ({
-      gamesWon: 6,
-      tiebreakPoints: null,
-    })),
-  };
+function openForm(overrides?: Partial<GameDetailFragment>) {
+  const view = renderWithMessages(block(overrides));
+  fireEvent.click(screen.getByRole("button", { name: /^(Edit|Add) Score$/ }));
+  return view;
 }
 
-function makeTennisGame(
-  tennisBestOf: number,
-  savedSetsA: number,
-  savedSetsB: number = savedSetsA,
-): GameDetailFragment {
-  return makeGame({
-    sportType: SportType.TENNIS,
-    gameStatus: GameStatus.COMPLETE,
-    metadata: {
-      __typename: "TennisGameMetadata",
-      tennisFormat: SportFormat.SINGLES,
-      tennisBestOf,
-      tiebreakFinalSet: true,
-    },
-    participants: individualSides(tennisMetadata(savedSetsA), tennisMetadata(savedSetsB)),
-  });
-}
-
-function makePickleballGame(
-  pickleballBestOf: number | null,
-  savedGames: number,
-): GameDetailFragment {
-  return makeGame({
-    sportType: SportType.PICKLEBALL,
-    gameStatus: GameStatus.COMPLETE,
-    metadata: {
-      __typename: "PickleballGameMetadata",
-      pickleballFormat: SportFormat.SINGLES,
-      pickleballBestOf,
-      pointsPerGame: null,
-      winByTwo: null,
-      scoringType: null,
-    },
-    participants: individualSides({
-      __typename: "PickleballParticipantMetadata",
-      gamesWon: 0,
-      games: Array.from({ length: savedGames }, () => ({ pointsScored: 11 })),
-    }),
-  });
-}
-
-function makeVolleyballGame(
-  volleyballBestOf: number | null,
-  savedSets: number,
-): GameDetailFragment {
-  return makeGame({
-    sportType: SportType.VOLLEYBALL,
-    gameStatus: GameStatus.COMPLETE,
-    metadata: {
-      __typename: "VolleyballGameMetadata",
-      volleyballFormat: SportFormat.INDOOR,
-      volleyballBestOf,
-      pointsPerSet: null,
-      pointsPerFinalSet: null,
-      winByTwo: null,
-    },
-    participants: individualSides({
-      __typename: "VolleyballParticipantMetadata",
-      setsWon: 0,
-      sets: Array.from({ length: savedSets }, () => ({ pointsScored: 25 })),
-    }),
-  });
-}
-
-function openScoreForm(game: GameDetailFragment, formTestId: string): HTMLElement {
-  render(<GameScoreBlock game={game} statusPill={<span>Final</span>} />);
-  fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-  return screen.getByTestId(formTestId);
-}
+beforeEach(() => {
+  vi.mocked(toast.add).mockReset();
+});
 
 describe("GameScoreBlock", () => {
-  it("renders GameScore with size='lg' when game has >=2 participants with scores", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame()}
-        statusPill={<span data-testid="status-pill">Live</span>}
-      />,
-    );
+  it("shows the score with the status", () => {
+    renderWithMessages(block());
 
-    const gameScore = screen.getByTestId("game-score");
-    expect(gameScore).toBeInTheDocument();
-    expect(gameScore).toHaveAttribute("data-size", "lg");
-    expect(screen.getByTestId("status-pill")).toBeInTheDocument();
+    expect(screen.getByText("45")).toBeInTheDocument();
+    expect(screen.getByText("38")).toBeInTheDocument();
+    expect(screen.getByText("The status")).toBeInTheDocument();
   });
 
-  it('shows "Add participants to track scores" when <2 participants', () => {
-    render(
-      <GameScoreBlock
-        game={makeGameWithFewParticipants()}
-        statusPill={<span>Live</span>}
-      />,
-    );
+  it("asks for participants when there are fewer than two", () => {
+    renderWithMessages(block({ participants: { edges: oneSideWithoutScore.edges.slice(1) } }));
 
-    expect(
-      screen.getByText("Add participants to track scores"),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
-  });
-
-  it("shows the edit-score button when canUpdate", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          canUpdate: true,
-          gameStatus: GameStatus.IN_PROGRESS,
-        })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Edit Score" })).toBeInTheDocument();
-  });
-
-  it("shows the edit-score button on a COMPLETE game", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          canUpdate: true,
-          gameStatus: GameStatus.COMPLETE,
-        })}
-        statusPill={<span>Final</span>}
-      />,
-    );
-
-    expect(screen.getByRole("button", { name: "Edit Score" })).toBeInTheDocument();
-  });
-
-  it("hides it when canUpdate is false", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          canUpdate: false,
-          gameStatus: GameStatus.IN_PROGRESS,
-        })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    expect(
-      screen.queryByRole("button", { name: "Edit Score" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("does NOT show edit button when game is SCHEDULED", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          gameStatus: GameStatus.SCHEDULED,
-        })}
-        statusPill={<span>Upcoming</span>}
-      />,
-    );
-
-    expect(
-      screen.queryByRole("button", { name: "Edit Score" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("toggles to score form when edit pencil is clicked (basketball)", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({ sportType: SportType.BASKETBALL })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    expect(screen.getByTestId("game-score")).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("basketball-score-form"),
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-
-    expect(screen.getByTestId("basketball-score-form")).toBeInTheDocument();
-    expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
-  });
-
-  it("toggles to football score form when edit pencil is clicked", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          sportType: SportType.FOOTBALL,
-          metadata: {
-            __typename: "FootballGameMetadata",
-            footballFormat: SportFormat.FLAG_FOOTBALL,
-            periods: 4,
-          },
-        })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-
-    expect(screen.getByTestId("football-score-form")).toBeInTheDocument();
-  });
-
-  it("toggles to tennis score form when edit pencil is clicked", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          sportType: SportType.TENNIS,
-          metadata: {
-            __typename: "TennisGameMetadata",
-            tennisFormat: SportFormat.SINGLES,
-            tennisBestOf: 3,
-            tiebreakFinalSet: true,
-          },
-        })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-
-    expect(screen.getByTestId("tennis-score-form")).toBeInTheDocument();
-  });
-
-  it("exits editing mode and restores pencil button on cancel", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame()}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-    fireEvent.click(screen.getByTestId("cancel-btn"));
-
-    expect(
-      screen.getByRole("button", { name: "Edit Score" }),
-    ).toBeInTheDocument();
-  });
-
-  it("applies aria-live='polite' and aria-atomic={true} when game is live", () => {
-    const { container } = render(
-      <GameScoreBlock
-        game={makeGame({ gameStatus: GameStatus.IN_PROGRESS })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    const liveRegion = container.querySelector("[aria-live='polite']");
-    expect(liveRegion).toBeInTheDocument();
-    expect(liveRegion).toHaveAttribute("aria-atomic", "true");
-  });
-
-  it("does NOT apply aria-live when game is not live", () => {
-    const { container } = render(
-      <GameScoreBlock
-        game={makeGame({ gameStatus: GameStatus.COMPLETE })}
-        statusPill={<span>Final</span>}
-      />,
-    );
-
-    const liveRegion = container.querySelector("[aria-live='polite']");
-    expect(liveRegion).not.toBeInTheDocument();
-  });
-
-  it("toggles to volleyball score form when edit pencil is clicked", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          sportType: SportType.VOLLEYBALL,
-          metadata: {
-            __typename: "VolleyballGameMetadata",
-            volleyballFormat: SportFormat.INDOOR,
-            volleyballBestOf: 5,
-            pointsPerSet: 25,
-            pointsPerFinalSet: 15,
-            winByTwo: true,
-          },
-          participants: {
-            edges: [
-              {
-                node: mockTeam({
-                  id: "10",
-                  name: "Team Alpha",
-                  metadata: {
-                    __typename: "VolleyballParticipantMetadata",
-                    setsWon: 2,
-                    sets: [{ pointsScored: 25 }, { pointsScored: 25 }],
-                  },
-                }),
-              },
-              {
-                node: mockTeam({
-                  id: "11",
-                  name: "Team Beta",
-                  metadata: {
-                    __typename: "VolleyballParticipantMetadata",
-                    setsWon: 1,
-                    sets: [{ pointsScored: 20 }, { pointsScored: 18 }],
-                  },
-                }),
-              },
-            ],
-          },
-        })}
-        statusPill={<span>Live</span>}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
-
-    expect(screen.getByTestId("volleyball-score-form")).toBeInTheDocument();
-  });
-
-  it("shows the matchup and No score recorded, without a score", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          gameStatus: GameStatus.COMPLETE,
-          scoreRecorded: false,
-          canUpdate: true,
-        })}
-        statusPill={<span>Final</span>}
-      />,
-    );
-
-    expect(screen.getByText("Team Alpha vs Team Beta")).toHaveClass(
-      "max-w-full",
-      "wrap-anywhere",
-    );
-    expect(screen.getByText("No score recorded")).toBeInTheDocument();
-    expect(screen.getByText("Final")).toBeInTheDocument();
-    expect(screen.queryByTestId("game-score")).not.toBeInTheDocument();
-  });
-
-  it("lets someone who may update the game add the missing score", () => {
-    const game = makeGame({ gameStatus: GameStatus.COMPLETE, scoreRecorded: false });
-
-    expect(openScoreForm(game, "basketball-score-form")).toBeInTheDocument();
-  });
-
-  it("focuses the first button of a score form that has no input yet", async () => {
-    openScoreForm(makePickleballGame(3, 0), "pickleball-score-form");
-
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add Game" })).toHaveFocus());
-  });
-
-  it("offers no edit button for a missing score to someone who may not update the game", () => {
-    render(
-      <GameScoreBlock
-        game={makeGame({
-          gameStatus: GameStatus.COMPLETE,
-          scoreRecorded: false,
-          canUpdate: false,
-        })}
-        statusPill={<span>Final</span>}
-      />,
-    );
-
-    expect(screen.queryByRole("button", { name: "Edit Score" })).not.toBeInTheDocument();
-  });
-
-  it("opens the tennis form with best of 3 when the stored best-of reads back as 0", () => {
-    expect(openScoreForm(makeTennisGame(0, 2), "tennis-score-form")).toHaveAttribute(
-      "data-best-of",
-      "3",
-    );
-  });
-
-  it("bounds the tennis form by the saved sets when there are more than best-of", () => {
-    expect(openScoreForm(makeTennisGame(3, 4), "tennis-score-form")).toHaveAttribute(
-      "data-best-of",
-      "4",
-    );
+    expect(screen.getByText("Add participants to track scores")).toBeInTheDocument();
+    expect(editButton()).toBeNull();
   });
 
   it.each([
-    [2, 5],
-    [5, 2],
+    [GameStatus.SCHEDULED, true, false],
+    [GameStatus.IN_PROGRESS, true, true],
+    [GameStatus.COMPLETE, true, true],
+    [GameStatus.FINALIZED, true, false],
+    [GameStatus.CANCELLED, true, false],
+    [GameStatus.FORFEITED, true, false],
+    [GameStatus.IN_PROGRESS, false, false],
+    [GameStatus.COMPLETE, false, false],
+  ])("of a %s game, with canUpdate %s, offers to enter the score: %s", (gameStatus, canUpdate, offers) => {
+    const { rerender } = renderWithMessages(block({ gameStatus, canUpdate }));
+    expect(editButton() !== null).toBe(offers);
+    expect(addButton()).toBeNull();
+
+    for (const participants of [noScore, oneSideWithoutScore]) {
+      rerender(block({ gameStatus, canUpdate, participants }));
+      expect(addButton() !== null).toBe(offers);
+      expect(editButton()).toBeNull();
+    }
+  });
+
+  it("offers to edit the score when only managers enter the statistics", () => {
+    renderWithMessages(block({ statEntryMode: StatEntryMode.MANAGER_ONLY }));
+
+    expect(editButton()).toBeInTheDocument();
+  });
+
+  it.each<[GameStatus, string[], string[], string[]]>([
+    [GameStatus.SCHEDULED, [], [], []],
+    [GameStatus.IN_PROGRESS, [], [], []],
+    [GameStatus.COMPLETE, ["Winner"], ["Tie"], ["No score recorded"]],
+    [GameStatus.FINALIZED, ["Winner"], ["Tie"], ["No score recorded"]],
+    [GameStatus.CANCELLED, [], [], []],
+    [GameStatus.FORFEITED, [], [], []],
   ])(
-    "bounds the tennis form by the side with more saved sets (%i and %i)",
-    (savedSetsA, savedSetsB) => {
-      expect(
-        openScoreForm(makeTennisGame(3, savedSetsA, savedSetsB), "tennis-score-form"),
-      ).toHaveAttribute("data-best-of", "5");
+    "of a %s game says %j with different totals, %j with equal ones and %j without a score",
+    (gameStatus, different, equal, missing) => {
+      const said = (participants: GameDetailFragment["participants"]) => {
+        const { unmount } = renderWithMessages(block({ gameStatus, participants }));
+        const texts = ["Winner", "Tie", "No score recorded"].filter((text) =>
+          screen.queryByText(text),
+        );
+        unmount();
+        return texts;
+      };
+
+      expect(said(aWinner)).toEqual(different);
+      expect(said(equalTotals)).toEqual(equal);
+      expect(said(teamSides(pointsScore(0), pointsScore(0)))).toEqual(equal);
+      expect(said(oneSideWithoutScore)).toEqual(missing);
+      expect(said(noScore)).toEqual(missing);
     },
   );
 
-  it("keeps a tennis best-of of 5", () => {
-    expect(openScoreForm(makeTennisGame(5, 2), "tennis-score-form")).toHaveAttribute(
-      "data-best-of",
-      "5",
+  it("keeps the focus on the button when a first score arrives", () => {
+    const { rerender } = renderWithMessages(block({ participants: noScore }));
+    addButton()?.focus();
+
+    rerender(block());
+
+    expect(editButton()).toHaveFocus();
+  });
+
+  it("moves the focus from the button to the status when the person may no longer edit", () => {
+    const { rerender } = renderWithMessages(block());
+    editButton()?.focus();
+
+    rerender(block({ canUpdate: false }));
+
+    expect(screen.getByText("The status")).toHaveFocus();
+  });
+
+  it.each([
+    ["Edit Score", "45", aWinner],
+    ["Add Score", "Team Alpha vs Team Beta", noScore],
+  ])(
+    "%s opens the form in place of %s, and Cancel brings both back with the focus on the button",
+    async (name, shown, participants) => {
+      openForm({ participants });
+      expect(screen.queryByText(shown)).toBeNull();
+      await waitFor(() => expect(screen.getByLabelText("Team Alpha")).toHaveFocus());
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole("button", { name })).toHaveFocus());
+    },
+  );
+
+  it("keeps typed numbers when an event changes the score, and starts again when it replaces a side", () => {
+    const { rerender } = openForm();
+    fireEvent.change(screen.getByLabelText("Team Alpha"), { target: { value: "51" } });
+
+    rerender(block({ revision: 1, participants: teamSides(pointsScore(47), pointsScore(40)) }));
+    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
+
+    const [, beta] = aWinner.edges;
+    const gamma = { node: mockTeam({ id: "12", name: "Team Gamma" }) };
+    rerender(block({ revision: 2, participants: { edges: [beta, gamma] } }));
+    expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
+    expect(screen.getByLabelText("Team Gamma")).toHaveValue(0);
+  });
+
+  it("focuses the first button of a score form that has no input yet", async () => {
+    openForm({ ...tennisDoubles, participants: noScore });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add Set" })).toHaveFocus());
+  });
+
+  it.each([
+    [GameStatus.IN_PROGRESS, "polite", "true"],
+    [GameStatus.COMPLETE, null, null],
+  ])("of a %s game has aria-live %s", (gameStatus, live, atomic) => {
+    const { container } = renderWithMessages(block({ gameStatus }));
+
+    expect(container.firstElementChild?.getAttribute("aria-live")).toBe(live);
+    expect(container.firstElementChild?.getAttribute("aria-atomic")).toBe(atomic);
+  });
+
+  it("shows the matchup with the status when a side has no score", () => {
+    renderWithMessages(block({ participants: oneSideWithoutScore }));
+
+    expect(screen.getByText("Team Alpha vs Team Beta")).toHaveClass("max-w-full", "wrap-anywhere");
+    expect(screen.getByText("The status")).toBeInTheDocument();
+    expect(screen.queryByText("45")).toBeNull();
+  });
+
+  it("shows the score of a sport it does not know, without the button", () => {
+    renderWithMessages(block(unknownSport));
+
+    expect(screen.getByText("45")).toBeInTheDocument();
+    expect(editButton()).toBeNull();
+  });
+
+  it("shows only the matchup for a score of a kind it does not know", () => {
+    renderWithMessages(
+      block({ gameStatus: GameStatus.COMPLETE, participants: unknownScoreSides }),
     );
+
+    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+    expect(screen.queryByText("No score recorded")).toBeNull();
   });
 
-  it("opens the pickleball form with best of 3 when best-of is 0", () => {
-    expect(
-      openScoreForm(makePickleballGame(0, 2), "pickleball-score-form"),
-    ).toHaveAttribute("data-best-of", "3");
-  });
+  it.each<[string, Partial<GameDetailFragment>]>([
+    ["the person may no longer update the game", { canUpdate: false }],
+    ["the game is forfeited", { gameStatus: GameStatus.FORFEITED }],
+  ])("closes the form for good when %s", async (_case, change) => {
+    const { rerender } = openForm();
 
-  it("opens the pickleball form with best of 3 when best-of is null", () => {
-    expect(
-      openScoreForm(makePickleballGame(null, 2), "pickleball-score-form"),
-    ).toHaveAttribute("data-best-of", "3");
-  });
+    rerender(block(change));
 
-  it("bounds the pickleball form by five saved games when best-of is 3", () => {
-    expect(
-      openScoreForm(makePickleballGame(3, 5), "pickleball-score-form"),
-    ).toHaveAttribute("data-best-of", "5");
-  });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
 
-  it("bounds the volleyball form by five saved sets when best-of is 3", () => {
-    expect(
-      openScoreForm(makeVolleyballGame(3, 5), "volleyball-score-form"),
-    ).toHaveAttribute("data-best-of", "5");
-  });
-
-  it("opens the volleyball form with best of 5 when best-of is null", () => {
-    expect(
-      openScoreForm(makeVolleyballGame(null, 2), "volleyball-score-form"),
-    ).toHaveAttribute("data-best-of", "5");
+    rerender(block());
+    expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull();
+    expect(editButton()).toBeInTheDocument();
   });
 });
