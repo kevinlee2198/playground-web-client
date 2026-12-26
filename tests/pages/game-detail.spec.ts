@@ -863,9 +863,9 @@ test.describe("Game Detail Page", () => {
       });
       await page.goto("/en/game/game-1");
 
-      const rules = page.getByRole("list", { name: "Game rules" });
+      const rules = page.getByRole("list", { name: "Game Rules" });
       await expect(rules).toMatchAriaSnapshot(`
-        - list "Game rules":
+        - list "Game Rules":
           - /children: deep-equal
           - listitem: Best of 5 sets
           - listitem: Sets to 25
@@ -895,7 +895,7 @@ test.describe("Game Detail Page", () => {
       const sent: UpdateGameInput[] = [];
       answerGamePage(next, { sportType: "PICKLEBALL", metadata: pickleball, revision: 1 });
       await page.goto("/en/game/game-1");
-      const said = page.getByRole("list", { name: "Game rules" }).getByRole("listitem");
+      const said = page.getByRole("list", { name: "Game Rules" }).getByRole("listitem");
       await expect(said).toHaveText([/^Best of 3 games/, "Games to 11"]);
       await openGameMenu(page);
       await page.getByRole("menuitem", { name: "Edit Game" }).click();

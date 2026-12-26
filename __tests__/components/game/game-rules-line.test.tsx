@@ -101,7 +101,7 @@ describe("GameRulesLine", () => {
   ])("says %s", (line, sportType, metadata) => {
     renderLine(sportType, metadata);
 
-    const rules = screen.getByRole("list", { name: "Game rules" });
+    const rules = screen.getByRole("list", { name: "Game Rules" });
     expect(Array.from(rules.children, (rule) => rule.textContent).join(" ")).toBe(line);
   });
 

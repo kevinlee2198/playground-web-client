@@ -196,7 +196,7 @@ describe("GameDetailHero", () => {
   it("says the rules between the score and the date", () => {
     renderHero({ gameStatus: GameStatus.COMPLETE });
 
-    const rules = screen.getByRole("list", { name: "Game rules" });
+    const rules = screen.getByRole("list", { name: "Game Rules" });
     expect(screen.getByTestId("game-hero-content").nextElementSibling).toBe(rules);
     expect(rules.nextElementSibling).toContainElement(document.querySelector("time"));
   });

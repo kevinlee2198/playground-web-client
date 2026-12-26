@@ -34,7 +34,7 @@ export function GameRulesSection({ open, onOpenChange, children }: GameRulesSect
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <CollapsibleTrigger render={<Button variant="link" type="button" className="px-0" />}>
-        {t("game.form.rules")}
+        {t("game.rules.label")}
         <ChevronDown className="ml-1 h-4 w-4" />
       </CollapsibleTrigger>
       <CollapsibleContent keepMounted className="space-y-4 pt-2">

@@ -195,7 +195,7 @@ test.describe("Create Game Page", () => {
 
     await expect(page).toHaveURL(/\/game\/game-1$/);
     await expect(
-      page.getByRole("list", { name: "Game rules" }).getByRole("listitem"),
+      page.getByRole("list", { name: "Game Rules" }).getByRole("listitem"),
     ).toHaveText([/^Best of 3 games/, "Win by 2"]);
     expect(sent.map(({ pickleball }) => pickleball?.metadata)).toEqual([
       { format: "DOUBLES", bestOf: 3, winByTwo: true },

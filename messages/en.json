@@ -117,7 +117,6 @@
       "selectSport": "Select a sport",
       "selectFormat": "Select a format",
       "selectDate": "Pick a date",
-      "rules": "Game Rules",
       "periods": "Number of Periods",
       "bestOf": "Best Of",
       "tiebreakFinalSet": "Tiebreak in Final Set",
@@ -258,7 +257,7 @@
       }
     },
     "rules": {
-      "label": "Game rules",
+      "label": "Game Rules",
       "bestOf": "{unit, select, game {{count, plural, one {# game} other {Best of # games}}} other {{count, plural, one {# set} other {Best of # sets}}}}",
       "pointsPerGame": "Games to {points, number}",
       "pointsPerSet": "Sets to {points, number}",
