@@ -25,6 +25,25 @@ const failedSend = () => ({
   errors: [{ message: "Server error", extensions: { classification: "INTERNAL_ERROR" } }],
 });
 
+const firstGroup = { __typename: "GroupChatRoom", id: "room-first", name: "First Group" } as const;
+
+const firstOfTwoPages = () => ({
+  data: {
+    chatRooms: {
+      ...buildConnection([mockChatRoomListNode(firstGroup)]),
+      pageInfo: { hasNextPage: true, endCursor: "cursor-first" },
+    },
+  },
+});
+
+const lastPage = () => ({
+  data: {
+    chatRooms: buildConnection([
+      mockChatRoomListNode({ __typename: "GroupChatRoom", id: "room-second", name: "Second Group" }),
+    ]),
+  },
+});
+
 function minutesAfter(isoDate: string, minutes: number): string {
   return new Date(Date.parse(isoDate) + minutes * 60 * 1000).toISOString();
 }
@@ -278,6 +297,98 @@ test.describe("Chat Page", () => {
       authenticatedPage.getByRole("heading", { level: 1, name: "This page couldn't load." }),
     ).toBeVisible();
     await expect(authenticatedPage.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("asks once when more chats can't load, and loads them after Try again", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let requests = 0;
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, ({ after }) => {
+        if (!after) return firstOfTwoPages();
+        requests += 1;
+        return requests === 1 ? new Response(null, { status: 500 }) : lastPage();
+      }),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await authenticatedPage.waitForTimeout(1000);
+    expect(requests).toBe(1);
+
+    await retry.press("Enter");
+
+    await expect(authenticatedPage.getByRole("button", { name: /Second Group/ })).toBeVisible();
+    await expect(authenticatedPage.locator("#chat-room-first")).toBeFocused();
+    expect(requests).toBe(2);
+  });
+
+  test("scrolling to the end of the chats brings the next ones", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const chat = (place: number) =>
+      mockChatRoomListNode({
+        __typename: "GroupChatRoom",
+        id: `room-${place}`,
+        name: `Chat number ${place}`,
+        lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
+      });
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, ({ after }) => ({
+        data: {
+          chatRooms: after
+            ? buildConnection([chat(21)])
+            : {
+                ...buildConnection(Array.from({ length: 20 }, (_, i) => chat(i + 1))),
+                pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
+              },
+        },
+      })),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const newest = authenticatedPage.getByRole("heading", { name: "Chat number 1", exact: true });
+    await newest.hover();
+    const last = authenticatedPage.getByRole("heading", {
+      name: "Chat number 21",
+      exact: true,
+    });
+    await expect(async () => {
+      await authenticatedPage.mouse.wheel(0, 2000);
+      await expect(last).toBeInViewport({ timeout: 500 });
+    }).toPass();
+  });
+
+  test("sending a message does not wait for more chats", async ({ authenticatedPage, next }) => {
+    const nextPageAsked = Promise.withResolvers<void>();
+    const nextPageGate = Promise.withResolvers<void>();
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, async ({ after }) => {
+        if (!after) return firstOfTwoPages();
+        nextPageAsked.resolve();
+        await nextPageGate.promise;
+        return lastPage();
+      }),
+    );
+    next.onFetch(mockChatConversationHandler({ room: mockChatRoomDetail(firstGroup) }));
+
+    await authenticatedPage.goto(`/en/chat?room=${firstGroup.id}`);
+    await nextPageAsked.promise;
+    await typeAndSend(authenticatedPage, "Not held back");
+
+    await expect(
+      authenticatedPage.getByLabel("Messages").getByText("Not held back"),
+    ).toBeVisible();
+    const secondGroup = authenticatedPage.getByRole("button", { name: /Second Group/ });
+    await expect(secondGroup).toHaveCount(0);
+    nextPageGate.resolve();
+    await expect(secondGroup).toBeVisible();
   });
 
   test("authenticated: empty state when no chat rooms", async ({
