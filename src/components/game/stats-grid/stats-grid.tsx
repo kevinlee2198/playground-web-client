@@ -288,6 +288,10 @@ function GridTable<K extends StatCategoryKey>({
         event.preventDefault();
         enter(focused, intent.value);
         return;
+      case "tap":
+        event.preventDefault();
+        statEntry.tap(category, focused.rowKey, focused.targetId, intent.by);
+        return;
       case "toggle":
         event.preventDefault();
         if (!event.repeat) toggle(focused);
@@ -392,6 +396,7 @@ function GridTable<K extends StatCategoryKey>({
           <StatsEntryBar
             category={category}
             players={players}
+            editableRows={matrix.editableRows}
             targets={targets}
             activeCell={activeCell}
             focusActiveCell={() => focusCell(activeCell.get())}

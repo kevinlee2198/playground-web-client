@@ -71,10 +71,13 @@ async function openGame(
             left -= 1;
             return new Response(null, { status: 500 });
           }
-          const stats = [input.stats].flat().map(({ userId, set }) => {
+          const stats = [input.stats].flat().map(({ userId, set, increments }) => {
             const old = rows.get(userId);
+            const taps = [increments ?? []].flat().filter(({ field }) => field === "ASSISTS");
+            const assists = taps.reduce((sum, { by }) => sum + by, old?.assists ?? 0);
             const row = mockBasketballStatsRow({
               ...old,
+              assists,
               ...set,
               id: `row-${userId}`,
               version: (old?.version ?? 0) + 1,
@@ -271,6 +274,75 @@ test.describe("on a touch screen", () => {
     await expect(saved(page)).toBeVisible();
     expect(valuesOf(saves)).toEqual({ [maya.id]: { assists: 71 } });
   });
+
+  test("two taps add one: the cell, then +1", async ({ authenticatedPage: page, next }) => {
+    const { grid, saves, answerSaves } = await openGame(page, next);
+    answerSaves();
+    await cell(grid, "Maya Lee, Assists, 7").tap();
+    const add = page.getByRole("button", { name: "Add 1 to Assists for Maya Lee" });
+    const place = (await add.boundingBox())!;
+    expect(place.width).toBeGreaterThanOrEqual(44);
+    expect(place.height).toBeGreaterThanOrEqual(44);
+
+    await add.tap();
+
+    const assists = cell(grid, "Maya Lee, Assists, 8");
+    await expect(assists).toBeFocused();
+    await expect(grid.getByRole("textbox")).toHaveCount(0);
+    await expect(saved(page)).toBeVisible();
+    expect(saves.map(({ stats }) => stats)).toEqual([
+      [{ userId: maya.id, set: {}, increments: [{ field: "ASSISTS", by: 1 }] }],
+    ]);
+  });
+
+  test("+1 while typing ends the typing first, then adds to the typed number", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { grid, saves, answerSaves } = await openGame(page, next);
+    answerSaves();
+    const assists = cell(grid, "Maya Lee, Assists, 7");
+    await assists.tap();
+    await assists.tap();
+    await page.keyboard.type("1");
+
+    await page.getByRole("button", { name: "Add 1 to Assists for Maya Lee" }).tap();
+
+    await expect(cell(grid, "Maya Lee, Assists, 72")).toBeFocused();
+    await expect(saved(page)).toBeVisible();
+    expect(saves.map(({ stats }) => stats)).toEqual([
+      [{ userId: maya.id, set: { assists: 71 }, increments: [] }],
+      [{ userId: maya.id, set: {}, increments: [{ field: "ASSISTS", by: 1 }] }],
+    ]);
+  });
+
+  for (const width of [390, 320]) {
+    test(`the number and the buttons stay in place while Try again shows, ${width} px wide`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      await page.setViewportSize({ width, height: 780 });
+      const { grid, answerSaves } = await openGame(page, next);
+      answerSaves({ failures: 1 });
+      await cell(grid, "Maya Lee, Assists, 7").tap();
+      const buttons = ["Take 1 from", "Add 1 to"].map((what) =>
+        page.getByRole("button", { name: `${what} Assists for Maya Lee` }),
+      );
+      const places = () => Promise.all(buttons.map(async (button) => (await button.boundingBox())!.x));
+      const before = await places();
+
+      await buttons[1].tap();
+      const retry = page.getByRole("button", { name: "Try again" });
+      await expect(retry).toBeVisible();
+
+      expect(await places()).toEqual(before);
+      const number = page.locator("[aria-live=off]").getByText("8", { exact: true });
+      const from = (await number.boundingBox())!;
+      const end = (await retry.boundingBox())!;
+      expect(from.x).toBeGreaterThanOrEqual(end.x + end.width);
+      expect(from.x + from.width).toBeLessThanOrEqual(before[0]);
+    });
+  }
 
   test("the header of a pair shows while its first half is typed in", async ({
     authenticatedPage: page,

@@ -26,6 +26,7 @@ export type GridIntent =
   | { kind: "edit"; to: ActiveCell; text: string | null }
   | { kind: "typeOver"; to: ActiveCell }
   | { kind: "set"; value: true | null }
+  | { kind: "tap"; by: 1 | -1 }
   | { kind: "toggle" }
   | { kind: "cancel" }
   | { kind: "release" }
@@ -159,6 +160,8 @@ function resolveEntryKey(
   }
 
   if (key === "Enter" || key === "F2") return { kind: "edit", to: active, text: null };
+  if (key === "+") return { kind: "tap", by: 1 };
+  if (key === "-" && input !== "signedYards") return { kind: "tap", by: -1 };
   const text = key.length === 1 ? allowedText(key, input) : "";
   return text === "" ? null : { kind: "edit", to: active, text };
 }

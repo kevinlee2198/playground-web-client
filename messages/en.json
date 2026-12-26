@@ -346,8 +346,13 @@
     "player": "Player",
     "grid": {
       "sortBy": "Sort by {stat}",
-      "help": "Type to enter a number, press Enter or Tab to go on, and press Escape, then Tab, to leave the grid.",
+      "help": "Type to enter a number, or press + or − to change it by 1. Press Enter or Tab to go on. To leave the grid, press Escape, then Tab; while typing, press Escape twice.",
       "cell": "{player}, {stat}, {value}",
+      "chosen": "<name>{player}, {stat},</name> <number>{value}</number>",
+      "add": "Add 1 to {stat} for {player}",
+      "take": "Take 1 from {stat} for {player}",
+      "addOut": "Add one out to {stat} for {player}",
+      "takeOut": "Take one out from {stat} for {player}",
       "cellState": "{cell}, {state}",
       "noValue": "no value",
       "state": {

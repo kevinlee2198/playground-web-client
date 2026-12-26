@@ -580,6 +580,34 @@ describe("entering", () => {
     expect(assists).toHaveFocus();
   });
 
+  it("counts with + and −, once for every repeat of a held key", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+
+    expect(press("+")).toBe(false);
+    press("+", { repeat: true });
+    press("-");
+
+    expect(cell("Maya Lee, Assists, 8, Saving…")).toHaveFocus();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(enter).not.toHaveBeenCalled();
+  });
+
+  it("a press on +1 leaves the focus on the chosen cell, and ends the typing first", () => {
+    const { enter } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    press("4");
+
+    click(screen.getByRole("button", { name: "Add 1 to Assists for Maya Lee" }));
+
+    expect(enter.mock.calls).toEqual([["BASKETBALL", maya.id, "assists", 4]]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(cell("Maya Lee, Assists, 5, Saving…")).toHaveFocus();
+
+    click(screen.getByRole("button", { name: "Take 1 from Assists for Maya Lee" }));
+    expect(cell("Maya Lee, Assists, 4, Saving…")).toHaveFocus();
+  });
+
   it("ties the cell the person is in to the sentence in the bar", () => {
     const { statEntry } = renderEntry("BASKETBALL", []);
     act(() => statEntry.enter("BASKETBALL", maya.id, "assists", 1000));
@@ -814,7 +842,7 @@ describe("how cells look", () => {
 
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(grid()).toHaveAccessibleDescription(
-      "Type to enter a number, press Enter or Tab to go on, and press Escape, then Tab, to leave the grid.",
+      "Type to enter a number, or press + or − to change it by 1. Press Enter or Tab to go on. To leave the grid, press Escape, then Tab; while typing, press Escape twice.",
     );
   });
 });

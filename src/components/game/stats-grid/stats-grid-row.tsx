@@ -25,6 +25,14 @@ import { useStatsRow } from "./use-stats-store";
 
 export type NamedTarget<T> = GridTarget<T> & { name: string };
 
+export function useSpokenValue() {
+  const t = useTranslations();
+  return ({ kind }: Pick<GridTarget<never>, "kind">, text: string): string => {
+    if (text === "") return t("stats.grid.noValue");
+    return kind === "flag" ? t("common.labels.yes") : text;
+  };
+}
+
 interface StatsGridRowProps<K extends StatCategoryKey> {
   category: K;
   player: UserRef;
@@ -55,11 +63,7 @@ function Row<K extends StatCategoryKey>({
   const bestTargets = best.split(" ");
   const t = useTranslations();
   const format = useFormatter();
-
-  function spoken(target: NamedTarget<StatsFragment<K>>, text: string): string {
-    if (text === "") return t("stats.grid.noValue");
-    return target.kind === "flag" ? t("common.labels.yes") : text;
-  }
+  const spoken = useSpokenValue();
 
   return (
     <tr className="group/row">

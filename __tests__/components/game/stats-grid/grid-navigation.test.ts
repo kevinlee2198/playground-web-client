@@ -77,6 +77,8 @@ function press(key: string, from: string, options: PressOptions = {}): string {
       return `type over ${intent.to.rowKey} ${intent.to.targetId}`;
     case "set":
       return `set ${intent.value}`;
+    case "tap":
+      return `tap ${intent.by}`;
     default:
       return intent.kind;
   }
@@ -176,7 +178,6 @@ describe("resolveKey where stats can be entered", () => {
   it.each([
     ["5", "r1 made", "edit r1 made 5"],
     [".", "r1 made", "none"],
-    ["-", "r1 made", "none"],
     [".", "r1 innings", "edit r1 innings ."],
     [",", "r1 innings", "edit r1 innings ."],
     ["-", "r1 yards", "edit r1 yards -"],
@@ -254,6 +255,26 @@ describe("resolveKey where stats can be entered", () => {
     expect(press("Y", "r1 win", { on: entry, shiftKey: true })).toBe("set true");
   });
 
+  it("+ and − tap, and − begins a negative number in yards", () => {
+    for (const cell of ["r1 made", "r1 attempted", "r1 innings"]) {
+      expect(press("+", cell, { on: entry })).toBe("tap 1");
+      expect(press("-", cell, { on: entry })).toBe("tap -1");
+    }
+    expect(press("+", "r1 yards", { on: entry })).toBe("tap 1");
+    expect(press("-", "r1 yards", { on: entry })).toBe("edit r1 yards -");
+  });
+
+  it("+ with Shift taps", () => {
+    expect(press("+", "r1 made", { on: entry, shiftKey: true })).toBe("tap 1");
+  });
+
+  it.each(["+", "-"])("%s does nothing on a yes/no, a worked-out stat, another row or while typing", (key) => {
+    for (const cell of ["r1 win", "r1 points", "r3 made"]) {
+      expect(press(key, cell, { on: entry })).toBe("none");
+    }
+    expect(press(key, "r1 made", { on: entry, isTyping: true })).toBe("none");
+  });
+
   it.each(["ArrowDown", "ArrowLeft", "PageDown", "Home", "End"])(
     "%s with Shift stays with the browser",
     (key) => {
@@ -263,7 +284,7 @@ describe("resolveKey where stats can be entered", () => {
   );
 
   it.each(["ctrlKey", "metaKey", "altKey"] as const)("never enters with %s", (modifier) => {
-    for (const key of ["5", "Delete", "Enter", "Tab"]) {
+    for (const key of ["5", "+", "-", "Delete", "Enter", "Tab"]) {
       expect(press(key, "r1 made", { on: entry, [modifier]: true })).toBe("none");
     }
     expect(press("y", "r1 win", { on: entry, [modifier]: true })).toBe("none");
