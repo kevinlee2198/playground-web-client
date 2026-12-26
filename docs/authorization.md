@@ -870,7 +870,7 @@ The `gameEvents` subscription performs a Cerbos READ check on the game at subscr
 - **PUBLIC/PROTECTED games:** Any user (including anonymous) can subscribe
 - **PRIVATE games:** Only managers, participants, and invitees can subscribe — uninvolved users receive `AccessDeniedException`
 
-Events: `GameSubscriptionStartedEvent` comes first and has the game with its statistics; `GameChangedEvent` has the game as it is now; `GameStatsChangedEvent` has all current rows of the category that changed. The game is read for each subscriber before every event about it. Someone who may no longer see it is ended with `FORBIDDEN`.
+Events: `GameSubscriptionStartedEvent` comes first and has the game with its statistics; `GameChangedEvent` has the game as it is now; `GameStatsChangedEvent` has all current rows of the category that changed. The people in an event are shown by the subscriber's blocks of that moment, and statistics rows of someone they are in a block with are left out. The game is read for each subscriber before every event about it, with their roles of that moment. Someone who may no longer see it is ended with `FORBIDDEN`.
 
 ### Chat Events
 
