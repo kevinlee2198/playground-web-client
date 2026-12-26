@@ -125,16 +125,16 @@ describe("CreateGameForm", () => {
       "Beach",
       async () => {
         await pickOption("Best Of", "3");
-        type(/points per set/i, "21");
-        type(/points per final set/i, "15");
+        type(/points per set/i, "99");
+        type(/points per final set/i, "1");
         flip("Win by Two");
       },
       {
         volleyball: {
           format: "BEACH",
           bestOf: 3,
-          pointsPerSet: 21,
-          pointsPerFinalSet: 15,
+          pointsPerSet: 99,
+          pointsPerFinalSet: 1,
           winByTwo: true,
         },
       },
@@ -379,6 +379,20 @@ describe("CreateGameForm after the sport was changed", () => {
     expect(mockCreateGame).not.toHaveBeenCalled();
     await choose("Select a format", "Flag Football");
     expect((await createdInput()).football.metadata).toEqual({ format: "FLAG_FOOTBALL" });
+  });
+
+  it("does not complain about a number of the old sport that the new one also has", async () => {
+    renderForm();
+    await choose("Select a sport", "Basketball");
+    await choose("Select a format", "3v3");
+    openRules();
+    type(/periods/i, "0");
+    pressCreate();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await choose("Select a sport", "Football");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText(/periods/i)).not.toHaveAttribute("aria-invalid");
   });
 
   it("leaves out a choice that the new sport does not offer", async () => {
