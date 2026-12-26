@@ -1195,6 +1195,37 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     }
     await expectNoSidewaysScroll(page.locator("html"));
   });
+
+  test("authenticated: the bar and the New Game button never cover the number Tab leads to", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { ...longTennisGame, gameStatus: "COMPLETE" });
+    await page.goto("/en/game/game-1");
+    const editButton = page.getByRole("button", { name: "Edit Score" });
+    await waitUntilLive(editButton);
+    const newGame = (await page.locator("[data-slot=new-game]").boundingBox())!;
+    await editButton.click();
+    await expect(
+      page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 4` }),
+    ).toBeFocused();
+
+    const number = page.getByRole("spinbutton", { name: "Bob Example, Set 2" });
+    await page
+      .getByRole("spinbutton", { name: `${longNamed.displayName}, Set 2` })
+      .evaluate((input) => input.focus({ preventScroll: true }));
+    await number.evaluate((input) =>
+      window.scrollBy({
+        top: input.getBoundingClientRect().bottom - window.innerHeight + 10,
+        behavior: "instant",
+      }),
+    );
+    await page.keyboard.press("Tab");
+
+    await expect(number).toBeFocused();
+    const lowerEdge = () => number.evaluate((input) => input.getBoundingClientRect().bottom);
+    await expect.poll(lowerEdge).toBeLessThanOrEqual(newGame.y + 1);
+  });
 });
 
 test.describe("ending a game", () => {
