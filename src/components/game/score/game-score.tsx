@@ -97,12 +97,12 @@ export function GameScore({
       ) : null}
 
       {sets.length > 0 ? (
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           {sets.map(({ a, b, tiebreakA, tiebreakB }, index) => (
             <span
               key={index}
               className={cn(
-                "rounded-full bg-muted font-medium text-muted-foreground tabular-nums",
+                "rounded-full bg-muted font-medium whitespace-nowrap text-muted-foreground tabular-nums",
                 size === "lg" ? "text-sm px-3 py-1" : "text-xs px-2 py-0.5",
               )}
             >

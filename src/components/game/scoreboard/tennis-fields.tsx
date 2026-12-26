@@ -1,19 +1,21 @@
+import { lostInTiebreak } from "@/components/game/score/side-scores";
 import type { DraftOf } from "@/components/game/scoreboard/score-draft";
-import { ScoreInput } from "@/components/game/scoreboard/score-input";
-import { SetTable } from "@/components/game/scoreboard/set-table";
-import { FieldError } from "@/components/ui/field";
+import type { ScoreIssue, ScoreRow } from "@/components/game/scoreboard/score-rows";
+import { SetCards } from "@/components/game/scoreboard/set-cards";
 import { useTranslations } from "next-intl";
 
-const TIEBREAK_OF = { a: "tiebreakA", b: "tiebreakB" } as const;
+type TennisSet = DraftOf<"tennis">["sets"][number];
 
 interface TennisFieldsProps {
   value: DraftOf<"tennis">;
   onChange: (value: DraftOf<"tennis">) => void;
   nameA: string;
   nameB: string;
+  start: number | null;
   unit: "set" | "game";
-  disabled: boolean;
-  errors: ({ message: string } | undefined)[];
+  limit: number;
+  isSaving: boolean;
+  issues: ScoreIssue[];
 }
 
 export function TennisFields({
@@ -21,43 +23,32 @@ export function TennisFields({
   onChange,
   nameA,
   nameB,
-  unit,
-  disabled,
-  errors,
+  start,
+  ...cards
 }: TennisFieldsProps) {
   const t = useTranslations("game.scoreboard");
 
+  function rowsOf({ a, b, tiebreakA, tiebreakB }: TennisSet) {
+    const rows: ScoreRow<keyof TennisSet>[] = [
+      { entry: "a", label: nameA, value: a },
+      { entry: "b", label: nameB, value: b },
+    ];
+    if (lostInTiebreak(a, b)) {
+      rows.push({ entry: "tiebreakA", label: t("tiebreakOf", { name: nameA }), value: tiebreakA });
+    }
+    if (lostInTiebreak(b, a)) {
+      rows.push({ entry: "tiebreakB", label: t("tiebreakOf", { name: nameB }), value: tiebreakB });
+    }
+    return rows;
+  }
+
   return (
-    <>
-      <SetTable
-        sets={value.sets}
-        onChange={(sets) => onChange({ ...value, sets })}
-        nameA={nameA}
-        nameB={nameB}
-        unit={unit}
-        disabled={disabled}
-      >
-        {(set, side, label, enter) => (
-          <div className="flex items-center gap-1">
-            <ScoreInput
-              className="w-16"
-              aria-label={label}
-              value={set[side]}
-              onChange={(games) => enter({ [side]: games })}
-              disabled={disabled}
-            />
-            <ScoreInput
-              className="w-16"
-              aria-label={`${label} ${t("tiebreakPoints")}`}
-              placeholder={t("tiebreakPoints")}
-              value={set[TIEBREAK_OF[side]]}
-              onChange={(points) => enter({ [TIEBREAK_OF[side]]: points })}
-              disabled={disabled}
-            />
-          </div>
-        )}
-      </SetTable>
-      <FieldError errors={errors} />
-    </>
+    <SetCards
+      {...cards}
+      sets={value.sets}
+      onChange={(sets) => onChange({ ...value, sets })}
+      newSet={{ a: start, b: start, tiebreakA: null, tiebreakB: null }}
+      rowsOf={rowsOf}
+    />
   );
 }

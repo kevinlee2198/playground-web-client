@@ -14,6 +14,7 @@ import {
   pointsScore,
   setsScore,
   tennisDoubles,
+  tennisScore,
 } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -175,10 +176,23 @@ describe("GameScoreBlock", () => {
     expect(screen.getByLabelText("Team Gamma")).toHaveValue(0);
   });
 
-  it("focuses the first button of a score form that has no input yet", async () => {
+  it("opens a score of sets with the focus in its first set", async () => {
     openForm({ ...tennisDoubles, participants: noScore });
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add Set" })).toHaveFocus());
+    await waitFor(() =>
+      expect(screen.getByRole("spinbutton", { name: "Team Alpha, Set 1" })).toHaveFocus(),
+    );
+  });
+
+  it("opens the sets of a score with the focus in the last one", async () => {
+    openForm({
+      ...tennisDoubles,
+      participants: teamSides(tennisScore(1, [6, 3]), tennisScore(1, [4, 6])),
+    });
+
+    await waitFor(() =>
+      expect(screen.getByRole("spinbutton", { name: "Team Alpha, Set 2" })).toHaveFocus(),
+    );
   });
 
   it.each([
@@ -189,6 +203,13 @@ describe("GameScoreBlock", () => {
 
     expect(container.firstElementChild?.getAttribute("aria-live")).toBe(live);
     expect(container.firstElementChild?.getAttribute("aria-atomic")).toBe(atomic);
+  });
+
+  it("is no live region while its form is open", () => {
+    const { container } = openForm({ gameStatus: GameStatus.IN_PROGRESS });
+
+    expect(container.firstElementChild).not.toHaveAttribute("aria-live");
+    expect(container.firstElementChild).not.toHaveAttribute("aria-atomic");
   });
 
   it("shows the matchup with the status when a side has no score", () => {

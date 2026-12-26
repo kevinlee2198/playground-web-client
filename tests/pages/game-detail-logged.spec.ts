@@ -58,7 +58,7 @@ test("owner sees the matchup and No score recorded, and can add the score", asyn
   await waitUntilLive(addButton);
   await addButton.click();
   await expect(
-    authenticatedPage.getByRole("button", { name: "Add Set" }),
+    authenticatedPage.getByRole("spinbutton", { name: "Alice Example, Set 1" }),
   ).toBeFocused();
 });
 

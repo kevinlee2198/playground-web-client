@@ -133,6 +133,12 @@ async function openGameMenu(page: Page) {
   await menuButton.click();
 }
 
+async function openScoreForm(page: Page) {
+  const editButton = page.getByRole("button", { name: "Edit Score" });
+  await waitUntilLive(editButton);
+  await editButton.click();
+}
+
 async function expectNoSidewaysScroll(box: Locator) {
   expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 }
@@ -1140,6 +1146,215 @@ test("authenticated: adding the score of a complete game shows it, with the focu
   await expect(main.getByText("45", { exact: true })).toBeVisible();
   await expect(main.getByText("38", { exact: true })).toBeVisible();
   await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeFocused();
+});
+
+test("authenticated: a click at the edge of a score does not change it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  await page.goto("/en/game/game-1");
+  await openScoreForm(page);
+
+  const teamB = page.getByRole("spinbutton", { name: "Team B" });
+  await teamB.click({ position: { x: 62, y: 14 } });
+
+  await expect(teamB).toBeFocused();
+  await expect(teamB).toHaveValue("38");
+});
+
+test.describe("a long tennis score on a 320px-wide phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  function players(longNamedScore: SideScoreFragment, bobScore: SideScoreFragment) {
+    return buildConnection([
+      mockIndividual({ id: "p1", participant: longNamed, score: longNamedScore }),
+      mockIndividual({
+        id: "p2",
+        participant: mockUserRef("user-bob", "Bob Example"),
+        score: bobScore,
+      }),
+    ]);
+  }
+
+  const longTennisGame = {
+    sportType: "TENNIS",
+    metadata: {
+      __typename: "TennisGameMetadata",
+      tennisFormat: "SINGLES",
+      tennisBestOf: 5,
+      tiebreakFinalSet: true,
+    },
+    participants: players(
+      tennisScore(2, [7, [6, 4], 7, [6, 10]]),
+      tennisScore(2, [[6, 5], 7, [6, 3], 7]),
+    ),
+  } satisfies Partial<MockGame>;
+
+  test("authenticated: every part of its form is in reach", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { ...longTennisGame, gameStatus: "IN_PROGRESS" });
+    await page.goto("/en/game/game-1");
+    await openScoreForm(page);
+
+    const form = page.locator("form", { has: page.getByRole("button", { name: "Save Score" }) });
+    await expect(form.getByRole("spinbutton")).toHaveCount(12);
+    await expect(form.getByRole("button")).toHaveCount(7);
+    const outOfReach = await form.locator("input, button").evaluateAll((controls) =>
+      controls
+        .map((control) => control.getBoundingClientRect())
+        .filter(
+          ({ left, right, width, height }) =>
+            left < 0 || right > window.innerWidth || width < 44 || height < 44,
+        ),
+    );
+    expect(outOfReach).toEqual([]);
+    await expectNoSidewaysScroll(form);
+    for (const card of await form.getByRole("group", { name: /^Set \d$/ }).all()) {
+      await expectNoSidewaysScroll(card);
+    }
+    await expectNoSidewaysScroll(page.locator("html"));
+  });
+
+  async function focusAtLowerEdge(control: Locator, atEdge = control) {
+    await control.evaluate((element) => element.focus({ preventScroll: true }));
+    await atEdge.evaluate((element) =>
+      window.scrollBy({
+        top: element.getBoundingClientRect().bottom - window.innerHeight + 10,
+        behavior: "instant",
+      }),
+    );
+  }
+
+  const waysToANumber = [
+    {
+      way: "Tab",
+      leadsTo: "Bob Example, Set 2",
+      go: async (page: Page, number: Locator) => {
+        const before = page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 2` });
+        await focusAtLowerEdge(before, number);
+        await page.keyboard.press("Tab");
+      },
+    },
+    {
+      way: "a refused Save",
+      leadsTo: "Bob Example, Set 2",
+      go: async (page: Page, number: Locator) => {
+        await number.fill("1000");
+        await focusAtLowerEdge(page.getByRole("spinbutton", { name: "Bob Example, Set 1" }), number);
+        await page.keyboard.press("Enter");
+      },
+    },
+    {
+      way: "Add Set",
+      leadsTo: `${longNamed.displayName}, Set 5`,
+      go: async (page: Page) => {
+        await focusAtLowerEdge(page.getByRole("button", { name: "Add Set" }));
+        await page.keyboard.press("Enter");
+      },
+    },
+  ];
+
+  for (const { way, leadsTo, go } of waysToANumber) {
+    test(`authenticated: the bar and the New Game button never cover the number ${way} leads to`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      answerGamePage(next, { ...longTennisGame, gameStatus: "COMPLETE" });
+      await page.goto("/en/game/game-1");
+      const newGame = (await page.locator("[data-slot=new-game]").boundingBox())!;
+      await openScoreForm(page);
+      await expect(
+        page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 4` }),
+      ).toBeFocused();
+
+      const number = page.getByRole("spinbutton", { name: leadsTo });
+      await go(page, number);
+
+      await expect(number).toBeFocused();
+      const lowerEdge = () => number.evaluate((input) => input.getBoundingClientRect().bottom);
+      await expect.poll(lowerEdge).toBeLessThanOrEqual(newGame.y + 1);
+    });
+  }
+
+  test("authenticated: a number clicked low on the page is replaced by what is typed", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { ...longTennisGame, gameStatus: "COMPLETE" });
+    await page.goto("/en/game/game-1");
+    await openScoreForm(page);
+
+    const number = page.getByRole("spinbutton", { name: "Bob Example, Set 2" });
+    await number.fill("358");
+    await focusAtLowerEdge(page.getByRole("button", { name: "Cancel" }), number);
+    await number.click({ position: { x: 40, y: 4 } });
+    await page.keyboard.type("7");
+
+    await expect(number).toHaveValue("7");
+  });
+
+  test("authenticated: each set stays on one line", async ({ authenticatedPage: page, next }) => {
+    answerGamePage(next, {
+      ...longTennisGame,
+      gameStatus: "IN_PROGRESS",
+      participants: players(
+        tennisScore(3, [7, [6, 4], 7, [6, 10], 7]),
+        tennisScore(2, [[6, 5], 7, [6, 3], 7, [6, 8]]),
+      ),
+    });
+    await page.goto("/en/game/game-1");
+
+    const hero = page.locator("section", { has: page.getByText("7-6(5)", { exact: true }) }).first();
+    for (const textSize of [1, 2]) {
+      await page.addStyleTag({ content: `html { font-size: ${textSize * 100}% }` });
+      const heroBox = (await hero.boundingBox())!;
+      for (const set of ["7-6(5)", "6(4)-7", "7-6(3)", "6(10)-7", "7-6(8)"]) {
+        const box = (await hero.getByText(set, { exact: true }).boundingBox())!;
+        expect(box.height).toBeLessThan(40 * textSize);
+        expect(box.x).toBeGreaterThanOrEqual(heroBox.x);
+        expect(box.x + box.width).toBeLessThanOrEqual(heroBox.x + heroBox.width);
+      }
+    }
+  });
+});
+
+test("authenticated: a typed number replaces the old one, and a failed save keeps it and the keyboard's place", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  next.onFetch(answer(SaveGameScoreDocument, () => new Response(null, { status: 500 })));
+  await page.goto("/en/game/game-1");
+  await openScoreForm(page);
+  const teamA = page.getByRole("spinbutton", { name: "Team A" });
+  await expect(teamA).toBeFocused();
+
+  await page.keyboard.type("51");
+  await expect(teamA).toHaveValue("51");
+  const saveButton = page.getByRole("button", { name: "Save Score" });
+  await saveButton.press("Enter");
+
+  await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
+  await expect(saveButton).toBeFocused();
+  await expect(teamA).toHaveValue("51");
+});
+
+test("authenticated: a clicked number is replaced by what is typed", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  await page.goto("/en/game/game-1");
+  await openScoreForm(page);
+
+  const teamB = page.getByRole("spinbutton", { name: "Team B" });
+  await teamB.click();
+  await page.keyboard.type("51");
+
+  await expect(teamB).toHaveValue("51");
 });
 
 test.describe("ending a game", () => {

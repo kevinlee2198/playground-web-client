@@ -5,7 +5,6 @@ import type { Translator } from "@/i18n/translator";
 import type { SportScoreSettings } from "@/lib/constants";
 import { z } from "zod";
 
-const MAX_SETS = 25;
 const MAX_POINTS = 999;
 const MAX_GAMES = 99;
 const MAX_TIEBREAK_POINTS = 99;
@@ -26,6 +25,7 @@ export function draftOf(
   scoreB: SideScoreFragment | null,
   start: number | null,
 ): ScoreDraft {
+  const first = scoreA || scoreB ? null : start;
   switch (kind) {
     case "points":
       return {
@@ -36,22 +36,26 @@ export function draftOf(
     case "sets": {
       const setsA = scoreA?.__typename === "SetsScore" ? scoreA.sets : [];
       const setsB = scoreB?.__typename === "SetsScore" ? scoreB.sets : [];
+      const count = Math.max(setsA.length, setsB.length);
+      const missing = count === 0 ? first : start;
       return {
         kind,
-        sets: Array.from({ length: Math.max(setsA.length, setsB.length) }, (_, index) => ({
-          a: setsA.at(index)?.points ?? start,
-          b: setsB.at(index)?.points ?? start,
+        sets: Array.from({ length: count || 1 }, (_, index) => ({
+          a: setsA.at(index)?.points ?? missing,
+          b: setsB.at(index)?.points ?? missing,
         })),
       };
     }
     case "tennis": {
       const setsA = scoreA?.__typename === "TennisScore" ? scoreA.sets : [];
       const setsB = scoreB?.__typename === "TennisScore" ? scoreB.sets : [];
+      const count = Math.max(setsA.length, setsB.length);
+      const missing = count === 0 ? first : start;
       return {
         kind,
-        sets: Array.from({ length: Math.max(setsA.length, setsB.length) }, (_, index) => ({
-          a: setsA.at(index)?.games ?? start,
-          b: setsB.at(index)?.games ?? start,
+        sets: Array.from({ length: count || 1 }, (_, index) => ({
+          a: setsA.at(index)?.games ?? missing,
+          b: setsB.at(index)?.games ?? missing,
           tiebreakA: setsA.at(index)?.tiebreakPoints ?? null,
           tiebreakB: setsB.at(index)?.tiebreakPoints ?? null,
         })),
@@ -60,23 +64,8 @@ export function draftOf(
   }
 }
 
-export function withNewSet(draft: ScoreDraft, start: number | null): ScoreDraft {
-  switch (draft.kind) {
-    case "points":
-      return draft;
-    case "sets":
-      return { ...draft, sets: [...draft.sets, { a: start, b: start }] };
-    case "tennis":
-      return {
-        ...draft,
-        sets: [...draft.sets, { a: start, b: start, tiebreakA: null, tiebreakB: null }],
-      };
-  }
-}
-
 export function draftSchema(
-  settings: SportScoreSettings,
-  bestOf: number,
+  { kind }: SportScoreSettings,
   t: Translator,
 ): z.ZodType<ScoreDraft<number>, ScoreDraft> {
   function numberUpTo(max: number) {
@@ -85,38 +74,32 @@ export function draftSchema(
   }
 
   const points = numberUpTo(MAX_POINTS);
-  if (settings.kind === "points") {
-    return z.object({ kind: z.literal("points"), a: points, b: points });
+
+  switch (kind) {
+    case "points":
+      return z.object({ kind: z.literal(kind), a: points, b: points });
+    case "sets":
+      return z.object({ kind: z.literal(kind), sets: z.array(z.object({ a: points, b: points })) });
+    case "tennis": {
+      const games = numberUpTo(MAX_GAMES);
+      const tiebreak = numberUpTo(MAX_TIEBREAK_POINTS).nullable();
+      const typed = z.number().or(z.nan()).nullable();
+      const error = t("common.errors.numberRange", { max: MAX_TIEBREAK_POINTS });
+      const set = z
+        .object({ a: games, b: games, tiebreakA: typed, tiebreakB: typed })
+        .refine(
+          ({ a, b, tiebreakA }) =>
+            !lostInTiebreak(a, b) || tiebreak.safeParse(tiebreakA).success,
+          { error, path: ["tiebreakA"] },
+        )
+        .refine(
+          ({ a, b, tiebreakB }) =>
+            !lostInTiebreak(b, a) || tiebreak.safeParse(tiebreakB).success,
+          { error, path: ["tiebreakB"] },
+        );
+      return z.object({ kind: z.literal(kind), sets: z.array(set) });
+    }
   }
-
-  const { unit } = settings;
-  const max = Math.min(bestOf, MAX_SETS);
-
-  function listOf<SetSchema extends z.ZodType>(set: SetSchema) {
-    return z
-      .array(set)
-      .min(1, t("game.scoreboard.noSets", { unit }))
-      .max(max, t("game.scoreboard.tooManySets", { unit, max }));
-  }
-
-  if (settings.kind === "sets") {
-    return z.object({
-      kind: z.literal("sets"),
-      sets: listOf(z.object({ a: points, b: points })),
-    });
-  }
-
-  const games = numberUpTo(MAX_GAMES);
-  const tiebreak = numberUpTo(MAX_TIEBREAK_POINTS).nullable();
-  const set = z
-    .object({ a: games, b: games, tiebreakA: tiebreak, tiebreakB: tiebreak })
-    .refine(
-      ({ a, b, tiebreakA, tiebreakB }) =>
-        (tiebreakA !== null) === lostInTiebreak(a, b) &&
-        (tiebreakB !== null) === lostInTiebreak(b, a),
-      t("game.scoreboard.tiebreakRule"),
-    );
-  return z.object({ kind: z.literal("tennis"), sets: listOf(set) });
 }
 
 export function toSideScores(draft: ScoreDraft<number>): [SideScoreInput, SideScoreInput] {
@@ -130,8 +113,18 @@ export function toSideScores(draft: ScoreDraft<number>): [SideScoreInput, SideSc
       ];
     case "tennis":
       return [
-        { tennisSets: draft.sets.map((set) => ({ games: set.a, tiebreakPoints: set.tiebreakA })) },
-        { tennisSets: draft.sets.map((set) => ({ games: set.b, tiebreakPoints: set.tiebreakB })) },
+        {
+          tennisSets: draft.sets.map(({ a, b, tiebreakA }) => ({
+            games: a,
+            tiebreakPoints: lostInTiebreak(a, b) ? tiebreakA : null,
+          })),
+        },
+        {
+          tennisSets: draft.sets.map(({ a, b, tiebreakB }) => ({
+            games: b,
+            tiebreakPoints: lostInTiebreak(b, a) ? tiebreakB : null,
+          })),
+        },
       ];
   }
 }

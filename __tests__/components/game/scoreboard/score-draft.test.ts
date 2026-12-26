@@ -5,7 +5,6 @@ import {
   draftSchema,
   type ScoreDraft,
   toSideScores,
-  withNewSet,
 } from "@/components/game/scoreboard/score-draft";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import type { SideScoreInput } from "@/graphql/inputs.generated";
@@ -16,9 +15,8 @@ import { pointsScore, setsScore, tennisScore } from "../../../../tests/fixtures/
 const t = createTranslator({ locale: "en", messages });
 
 const points: SportScoreSettings = { kind: "points" };
-const sets: SportScoreSettings = { kind: "sets", unit: "set", bestOf: 5 };
-const games: SportScoreSettings = { kind: "sets", unit: "game", bestOf: 3 };
-const tennis: SportScoreSettings = { kind: "tennis", unit: "set", bestOf: 3 };
+const sets: SportScoreSettings = { kind: "sets", unit: "set" };
+const tennis: SportScoreSettings = { kind: "tennis", unit: "set" };
 
 type Side = number | null;
 type TennisSet = [a: Side, b: Side, tiebreakA?: Side, tiebreakB?: Side];
@@ -43,9 +41,9 @@ function tennisDraft(...played: TennisSet[]): ScoreDraft {
   };
 }
 
-function problems(settings: SportScoreSettings, draft: ScoreDraft, bestOf = 5): string[] {
-  const { error } = draftSchema(settings, bestOf, t).safeParse(draft);
-  return [...new Set(error?.issues.map(({ message }) => message))];
+function problems(settings: SportScoreSettings, draft: ScoreDraft): [string, string][] {
+  const { error } = draftSchema(settings, t).safeParse(draft);
+  return (error?.issues ?? []).map(({ path, message }) => [path.join("."), message]);
 }
 
 describe("a saved score", () => {
@@ -88,7 +86,7 @@ describe("a saved score", () => {
     ],
   ])("in %s opens as its draft, and is sent as it was", (_kind, settings, [a, b], draft, sent) => {
     expect(draftOf(settings, a, b, null)).toEqual(draft);
-    expect(toSideScores(draftSchema(settings, 5, t).parse(draft))).toEqual(sent);
+    expect(toSideScores(draftSchema(settings, t).parse(draft))).toEqual(sent);
   });
 });
 
@@ -97,8 +95,10 @@ describe.each([0, null])("with the starting value %s", (start) => {
     [string, SportScoreSettings, SideScoreFragment | null, SideScoreFragment | null, ScoreDraft]
   >([
     ["points", points, null, null, pointsDraft(start, start)],
-    ["sets", sets, null, null, setsDraft()],
-    ["tennis", tennis, null, null, tennisDraft()],
+    ["sets", sets, null, null, setsDraft([start, start])],
+    ["tennis", tennis, null, null, tennisDraft([start, start])],
+    ["totals without sets", sets, setsScore(2, []), setsScore(1, []), setsDraft([null, null])],
+    ["tennis totals without sets", tennis, tennisScore(2, []), tennisScore(1, []), tennisDraft([null, null])],
     ["points of side B", points, null, pointsScore(38), pointsDraft(start, 38)],
     ["sets of side A", sets, setsScore(1, [25, 0]), null, setsDraft([25, start], [0, start])],
     [
@@ -111,20 +111,11 @@ describe.each([0, null])("with the starting value %s", (start) => {
   ])("opens %s", (_saved, settings, a, b, draft) => {
     expect(draftOf(settings, a, b, start)).toEqual(draft);
   });
-
-  it.each<[string, ScoreDraft, ScoreDraft]>([
-    ["sets", setsDraft([25, 20]), setsDraft([25, 20], [start, start])],
-    ["tennis", tennisDraft([6, 3]), tennisDraft([6, 3], [start, start])],
-  ])("adds a set in %s", (_kind, draft, longer) => {
-    expect(withNewSet(draft, start)).toEqual(longer);
-  });
 });
 
 describe("the rules", () => {
   const upTo999 = "Enter a whole number from 0 to 999.";
   const upTo99 = "Enter a whole number from 0 to 99.";
-  const tiebreakRule =
-    "Enter tiebreak points for the side that lost a 7–6 set, and for no other side.";
 
   it.each<[string, SportScoreSettings, ScoreDraft]>([
     ["the lowest and the highest points", points, pointsDraft(0, 999)],
@@ -132,34 +123,60 @@ describe("the rules", () => {
     ["the highest games", tennis, tennisDraft([99, 97])],
     ["the highest tiebreak points", tennis, tennisDraft([7, 6, null, 99], [6, 7, 0])],
     ["a set without a winner", tennis, tennisDraft([3, 3])],
-    ["as many sets as best of", sets, setsDraft([1, 0], [1, 0], [1, 0], [1, 0], [1, 0])],
+    ["a 7–6 set without its tiebreak", tennis, tennisDraft([7, 6], [6, 7])],
+    [
+      "tiebreak points that no longer belong to the set",
+      tennis,
+      tennisDraft([7, 5, null, 100], [7, 5, null, NaN]),
+    ],
   ])("take %s", (_case, settings, draft) => {
     expect(problems(settings, draft)).toEqual([]);
   });
 
-  it.each<[string, SportScoreSettings, ScoreDraft, string]>([
-    ["an empty number", points, pointsDraft(null, 3), upTo999],
-    ["part of a point", points, pointsDraft(1.5, 3), upTo999],
-    ["less than no points", points, pointsDraft(3, -1), upTo999],
-    ["too many points", points, pointsDraft(3, 1000), upTo999],
-    ["too many points in a set", sets, setsDraft([1000, 3]), upTo999],
-    ["too many games", tennis, tennisDraft([100, 98]), upTo99],
-    ["too many tiebreak points", tennis, tennisDraft([7, 6, null, 100]), upTo99],
-    ["a 7–6 set without its tiebreak", tennis, tennisDraft([7, 6]), tiebreakRule],
-    ["tiebreak points of the winner", tennis, tennisDraft([6, 7, 4, 7]), tiebreakRule],
-    ["tiebreak points on another set", tennis, tennisDraft([6, 4, null, 3]), tiebreakRule],
-    ["no set", sets, setsDraft(), "Add at least one set."],
-    ["no game", games, setsDraft(), "Add at least one game."],
-  ])("refuse %s", (_case, settings, draft, message) => {
-    expect(problems(settings, draft)).toEqual([message]);
+  it.each<[string, SportScoreSettings, ScoreDraft, [path: string, message: string][]]>([
+    ["an empty number", points, pointsDraft(null, 3), [["a", upTo999]]],
+    ["part of a point", points, pointsDraft(1.5, 3), [["a", upTo999]]],
+    ["less than no points", points, pointsDraft(3, -1), [["b", upTo999]]],
+    ["too many points", points, pointsDraft(3, 1000), [["b", upTo999]]],
+    ["too many points in a set", sets, setsDraft([9, 3], [1000, 3]), [["sets.1.a", upTo999]]],
+    [
+      "too many games",
+      tennis,
+      tennisDraft([100, 98], [6, null]),
+      [["sets.0.a", upTo99], ["sets.1.b", upTo99]],
+    ],
+    [
+      "too many tiebreak points",
+      tennis,
+      tennisDraft([7, 6, null, 100], [6, 7, 100]),
+      [["sets.0.tiebreakB", upTo99], ["sets.1.tiebreakA", upTo99]],
+    ],
+  ])("refuse %s, and say where", (_case, settings, draft, found) => {
+    expect(problems(settings, draft)).toEqual(found);
   });
+});
 
-  it.each<[SportScoreSettings, ScoreDraft, number, string]>([
-    [sets, setsDraft([1, 0], [1, 0]), 1, "Enter at most 1 set."],
-    [games, setsDraft([1, 0], [1, 0], [1, 0], [1, 0]), 3, "Enter at most 3 games."],
-    [tennis, tennisDraft([6, 0], [6, 0], [6, 0], [6, 0]), 3, "Enter at most 3 sets."],
-    [sets, setsDraft(...Array.from({ length: 26 }, (): [Side, Side] => [1, 0])), 99, "Enter at most 25 sets."],
-  ])("refuse more than best of, %#", (settings, draft, bestOf, message) => {
-    expect(problems(settings, draft, bestOf)).toEqual([message]);
-  });
+it("sends tiebreak points only for the side that lost 7–6", () => {
+  const draft: ScoreDraft<number> = {
+    kind: "tennis",
+    sets: [
+      { a: 7, b: 6, tiebreakA: 7, tiebreakB: 4 },
+      { a: 7, b: 5, tiebreakA: null, tiebreakB: 4 },
+    ],
+  };
+
+  expect(toSideScores(draft)).toEqual([
+    {
+      tennisSets: [
+        { games: 7, tiebreakPoints: null },
+        { games: 7, tiebreakPoints: null },
+      ],
+    },
+    {
+      tennisSets: [
+        { games: 6, tiebreakPoints: 4 },
+        { games: 5, tiebreakPoints: null },
+      ],
+    },
+  ]);
 });

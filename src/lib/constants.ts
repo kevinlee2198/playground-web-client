@@ -100,8 +100,8 @@ export const SportFormatConfig = {
 
 export type SportScoreSettings =
   | { kind: "points" }
-  | { kind: "sets"; unit: "set" | "game"; bestOf: number }
-  | { kind: "tennis"; unit: "set"; bestOf: number };
+  | { kind: "sets"; unit: "set" | "game" }
+  | { kind: "tennis"; unit: "set" };
 
 interface SportTypeSettings {
   formats: readonly SportFormat[];
@@ -142,21 +142,21 @@ export const SportTypeConfig = {
     bgClass: "bg-sport-tennis",
     fgClass: "text-sport-tennis-foreground",
     washClass: "bg-linear-150 from-sport-tennis from-0% to-card to-58%",
-    score: { kind: "tennis", unit: "set", bestOf: 3 },
+    score: { kind: "tennis", unit: "set" },
   },
   PICKLEBALL: {
     formats: Object.values(PickleballFormat),
     bgClass: "bg-sport-pickleball",
     fgClass: "text-sport-pickleball-foreground",
     washClass: "bg-linear-150 from-sport-pickleball from-0% to-card to-58%",
-    score: { kind: "sets", unit: "game", bestOf: 3 },
+    score: { kind: "sets", unit: "game" },
   },
   VOLLEYBALL: {
     formats: Object.values(VolleyballFormat),
     bgClass: "bg-sport-volleyball",
     fgClass: "text-sport-volleyball-foreground",
     washClass: "bg-linear-150 from-sport-volleyball from-0% to-card to-58%",
-    score: { kind: "sets", unit: "set", bestOf: 5 },
+    score: { kind: "sets", unit: "set" },
   },
 } as const satisfies Record<SportType, SportTypeSettings>;
 

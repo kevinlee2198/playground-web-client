@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
@@ -57,8 +57,12 @@ function Form({
   );
 }
 
-function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+function number(name: string) {
+  return screen.getByRole("spinbutton", { name });
+}
+
+function type(name: string, value: string) {
+  fireEvent.change(number(name), { target: { value } });
 }
 
 function press(name: string) {
@@ -109,7 +113,9 @@ describe("ScoreForm", () => {
 
     press("Save Score");
     const saving = await screen.findByRole("button", { name: "Saving…" });
-    screen.getAllByRole("button").forEach((button) => expect(button).toBeDisabled());
+    expect(saving).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(number("Team Alpha")).toHaveAttribute("readonly");
     await act(async () => {
       fireEvent.submit(saving);
     });
@@ -140,8 +146,8 @@ describe("ScoreForm", () => {
       }),
     );
     expect(await screen.findByRole("button", { name: "Save Score" })).toBeEnabled();
-    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
-    expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
+    expect(number("Team Alpha")).toHaveValue(51);
+    expect(number("Team Beta")).toHaveValue(38);
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -153,7 +159,7 @@ describe("ScoreForm", () => {
     press("Save Score");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/^Check the score\.$/);
-    expect(screen.getByLabelText("Team Alpha")).toHaveValue(38);
+    expect(number("Team Alpha")).toHaveValue(38);
     expect(toast.add).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
 
@@ -180,12 +186,12 @@ describe("ScoreForm", () => {
 
   it("starts a score at 0 during the game, and leaves it empty after the game", async () => {
     const { rerender } = renderWithMessages(<Form scores={[null, null]} />);
-    expect(screen.getByLabelText("Team Alpha")).toHaveValue(0);
-    expect(screen.getByLabelText("Team Beta")).toHaveValue(0);
+    expect(number("Team Alpha")).toHaveValue(0);
+    expect(number("Team Beta")).toHaveValue(0);
 
     rerender(<Form scores={[null, null]} game={{ gameStatus: GameStatus.COMPLETE }} />);
-    expect(screen.getByLabelText("Team Alpha")).toHaveValue(null);
-    expect(screen.getByLabelText("Team Beta")).toHaveValue(null);
+    expect(number("Team Alpha")).toHaveValue(null);
+    expect(number("Team Beta")).toHaveValue(null);
     press("Save Score");
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
@@ -193,27 +199,29 @@ describe("ScoreForm", () => {
   });
 
   it.each([
-    [GameStatus.IN_PROGRESS, 0],
-    [GameStatus.COMPLETE, null],
-  ])("adds a set to a %s game with the starting value %s", (gameStatus, start) => {
-    renderWithMessages(
-      <Form scores={[null, null]} game={{ ...pickleballGame(3), gameStatus }} />,
-    );
+    ["Game", pickleballGame(3), GameStatus.IN_PROGRESS, 0],
+    ["Game", pickleballGame(3), GameStatus.COMPLETE, null],
+    ["Set", tennisGame(3), GameStatus.IN_PROGRESS, 0],
+    ["Set", tennisGame(3), GameStatus.COMPLETE, null],
+  ])("opens with %s 1 and adds another, %#", (unit, game, gameStatus, start) => {
+    renderWithMessages(<Form scores={[null, null]} game={{ ...game, gameStatus }} />);
 
-    press("Add Game");
+    press(`Add ${unit}`);
 
-    expect(screen.getByLabelText("Team Alpha Game 1")).toHaveValue(start);
-    expect(screen.getByLabelText("Team Beta Game 1")).toHaveValue(start);
+    for (const set of [`${unit} 1`, `${unit} 2`]) {
+      expect(number(`Team Alpha, ${set}`)).toHaveValue(start);
+      expect(number(`Team Beta, ${set}`)).toHaveValue(start);
+    }
   });
 
   it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, string, string]>([
-    ["sets", pickleballGame(3), setsScore(0, [11]), "Team Alpha Game 1", "999"],
-    ["tennis", tennisGame(3), tennisScore(0, [6]), "Team Alpha Set 1", "99"],
+    ["sets", pickleballGame(3), setsScore(0, [11]), "Team Alpha, Game 1", "999"],
+    ["tennis", tennisGame(3), tennisScore(0, [6]), "Team Alpha, Set 1", "99"],
   ])("an emptied number must be filled in %s", async (_kind, game, score, label, max) => {
     renderWithMessages(<Form scores={[score, score]} game={game} />);
 
     type(label, "");
-    expect(screen.getByLabelText(label)).toHaveValue(null);
+    expect(number(label)).toHaveValue(null);
     press("Save Score");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -228,18 +236,18 @@ describe("ScoreForm", () => {
 
     rerender(<Form scores={[pointsScore(47), pointsScore(40)]} />);
 
-    expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
-    expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
+    expect(number("Team Alpha")).toHaveValue(51);
+    expect(number("Team Beta")).toHaveValue(38);
   });
 
   it("a live event brings its score into a form nobody typed in", () => {
     const { rerender } = renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
-    fireEvent.blur(screen.getByLabelText("Team Alpha"));
+    fireEvent.blur(number("Team Alpha"));
 
     rerender(<Form scores={[pointsScore(47), pointsScore(40)]} />);
 
-    expect(screen.getByLabelText("Team Alpha")).toHaveValue(47);
-    expect(screen.getByLabelText("Team Beta")).toHaveValue(40);
+    expect(number("Team Alpha")).toHaveValue(47);
+    expect(number("Team Beta")).toHaveValue(40);
   });
 
   it("adds and removes games, and sends those that are left", async () => {
@@ -250,8 +258,8 @@ describe("ScoreForm", () => {
 
     press("Remove Game 1");
     press("Add Game");
-    type("Team Alpha Game 2", "11");
-    type("Team Beta Game 2", "9");
+    type("Team Alpha, Game 2", "11");
+    type("Team Beta, Game 2", "9");
     press("Save Score");
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -261,17 +269,19 @@ describe("ScoreForm", () => {
     ]);
   });
 
-  it("enters the tiebreak of the side that lost a 7–6 set", async () => {
+  it("asks for the tiebreak of the side that lost a 7–6 set, and of no other", async () => {
     saveScore.mockResolvedValueOnce(worked);
     renderWithMessages(<Form scores={[null, null]} game={tennisGame(3)} />);
+    const tiebreaks = () => screen.queryAllByRole("spinbutton", { name: /tiebreak points/ });
 
-    press("Add Set");
-    type("Team Alpha Set 1", "7");
-    type("Team Beta Set 1", "6");
-    press("Save Score");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/^Enter tiebreak points/);
-
-    type("Team Beta Set 1 TB", "4");
+    type("Team Alpha, Set 1", "6");
+    expect(tiebreaks()).toEqual([]);
+    type("Team Beta, Set 1", "7");
+    expect(tiebreaks()).toEqual([number("Team Alpha, tiebreak points, Set 1")]);
+    type("Team Alpha, Set 1", "7");
+    type("Team Beta, Set 1", "6");
+    expect(tiebreaks()).toEqual([number("Team Beta, tiebreak points, Set 1")]);
+    type("Team Beta, tiebreak points, Set 1", "4");
     press("Save Score");
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -281,26 +291,111 @@ describe("ScoreForm", () => {
     ]);
   });
 
+  it("refuses a tiebreak that the browser cannot read as a number", async () => {
+    renderWithMessages(
+      <Form scores={[tennisScore(1, [7]), tennisScore(0, [[6, 4]])]} game={tennisGame(3)} />,
+    );
+    const tiebreak = number("Team Beta, tiebreak points, Set 1");
+    Object.defineProperty(tiebreak, "validity", { value: { badInput: true } });
+    fireEvent.change(tiebreak, { target: { value: "" } });
+
+    press("Save Score");
+
+    await waitFor(() =>
+      expect(tiebreak).toHaveAccessibleDescription("Enter a whole number from 0 to 99."),
+    );
+    expect(saveScore).not.toHaveBeenCalled();
+  });
+
+  it("marks every wrong number, and says in its own set what to enter", async () => {
+    renderWithMessages(
+      <Form
+        scores={[tennisScore(2, [6, 6, 7]), tennisScore(0, [3, 4, 6])]}
+        game={tennisGame(3)}
+      />,
+    );
+    type("Team Beta, Set 1", "100");
+    type("Team Beta, tiebreak points, Set 3", "100");
+
+    press("Save Score");
+
+    const sentence = "Enter a whole number from 0 to 99.";
+    await waitFor(() =>
+      expect(number("Team Beta, Set 1")).toHaveAccessibleDescription(sentence),
+    );
+    expect(number("Team Beta, tiebreak points, Set 3")).toHaveAccessibleDescription(sentence);
+    const invalid = screen
+      .getAllByRole("spinbutton")
+      .filter((input) => input.getAttribute("aria-invalid") === "true");
+    expect(invalid).toEqual([
+      number("Team Beta, Set 1"),
+      number("Team Beta, tiebreak points, Set 3"),
+    ]);
+    expect(within(screen.getByRole("group", { name: "Set 1" })).getByRole("alert")).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Set 2" })).queryByRole("alert")).toBeNull();
+  });
+
   const sets = (count: number) => setsScore(0, Array<number>(count).fill(9));
   const tennisSets = (count: number) => tennisScore(0, Array<number>(count).fill(3));
 
-  it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, SideScoreFragment, string]>([
-    ["tennis stored as 0", tennisGame(0), tennisSets(2), tennisSets(2), "3 sets"],
-    ["tennis best of 5", tennisGame(5), tennisSets(2), tennisSets(2), "5 sets"],
-    ["more tennis sets of one side saved", tennisGame(3), tennisSets(2), tennisSets(5), "5 sets"],
-    ["pickleball without best of", pickleballGame(null), sets(2), sets(2), "3 games"],
-    ["pickleball best of 5", pickleballGame(5), sets(2), sets(2), "5 games"],
-    ["volleyball without best of", volleyballGame(null), sets(2), sets(2), "5 sets"],
-    ["volleyball best of 3", volleyballGame(3), sets(2), sets(2), "3 sets"],
-  ])("limits the sets: %s", async (_case, game, scoreA, scoreB, limit) => {
+  it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, SideScoreFragment, number]>([
+    ["tennis stored as 0", tennisGame(0), tennisSets(2), tennisSets(2), 25],
+    ["tennis best of 5", tennisGame(5), tennisSets(2), tennisSets(2), 5],
+    ["more tennis sets of one side saved", tennisGame(3), tennisSets(2), tennisSets(5), 5],
+    ["pickleball without best of", pickleballGame(null), sets(2), sets(2), 25],
+    ["pickleball best of 5", pickleballGame(5), sets(2), sets(2), 5],
+    ["volleyball without best of", volleyballGame(null), sets(2), sets(2), 25],
+    ["volleyball best of 3", volleyballGame(3), sets(2), sets(2), 3],
+  ])("offers no more sets than the game can have: %s", (_case, game, scoreA, scoreB, limit) => {
     renderWithMessages(<Form scores={[scoreA, scoreB]} game={game} />);
-    const add = screen.getByRole("button", { name: /^Add/ });
-    const removeButtons = () => screen.getAllByRole("button", { name: /^Remove/ });
+    const add = () => screen.queryByRole("button", { name: /^Add/ });
+    const cards = () => screen.getAllByRole("group", { name: /^(Set|Game) \d+$/ });
 
-    while (removeButtons().length <= parseInt(limit)) fireEvent.click(add);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove/ })[0]);
+    for (let button = add(); button && cards().length < 30; button = add()) fireEvent.click(button);
+
+    expect(cards()).toHaveLength(limit);
+  });
+
+  it("moves the focus to the first wrong number", async () => {
+    renderWithMessages(
+      <Form scores={[setsScore(1, [11, 4]), setsScore(1, [7, 11])]} game={pickleballGame(3)} />,
+    );
+    type("Team Beta, Game 1", "-1");
+    type("Team Alpha, Game 2", "");
+
     press("Save Score");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(`Enter at most ${limit}.`);
+    await waitFor(() => expect(number("Team Beta, Game 1")).toHaveFocus());
     expect(saveScore).not.toHaveBeenCalled();
+  });
+
+  it("the wheel scrolls the page and leaves the number", () => {
+    renderWithMessages(<Form scores={[pointsScore(45), pointsScore(38)]} />);
+    const teamBeta = number("Team Beta");
+    act(() => teamBeta.focus());
+    expect(teamBeta).toHaveFocus();
+
+    fireEvent.wheel(teamBeta);
+
+    expect(teamBeta).not.toHaveFocus();
+  });
+
+  it("moves the focus to the added set, and after removing to the one before it", () => {
+    renderWithMessages(
+      <Form scores={[setsScore(1, [11, 4]), setsScore(1, [7, 11])]} game={pickleballGame(3)} />,
+    );
+
+    press("Add Game");
+    expect(number("Team Alpha, Game 3")).toHaveFocus();
+
+    press("Remove Game 2");
+    expect(number("Team Alpha, Game 1")).toHaveFocus();
+    expect(number("Team Alpha, Game 1")).toHaveValue(11);
+
+    press("Remove Game 1");
+    expect(number("Team Alpha, Game 1")).toHaveFocus();
+    expect(number("Team Alpha, Game 1")).toHaveValue(0);
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 });
