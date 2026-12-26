@@ -69,7 +69,7 @@ For multi-step features, write a design and have it reviewed before implementing
 6. **qa** checks it against the requirements, runs build and lint, and writes `qa-report.md`
 7. **debugger** finds the cause when something fails
 
-For code review, use the plugin agents: `pr-review-toolkit:code-reviewer`, `pr-review-toolkit:code-simplifier`, etc.
+**Review.** In multi-task work, each task is reviewed (`pr-review-toolkit:code-reviewer`) and its findings fixed before the next task starts and before anything is pushed. A task that changes more than about 150 lines outside tests is simplified first (`pr-review-toolkit:code-simplifier`); a deletion, a change to tests only or a small fix is not. A branch of several tasks gets a simplifier and a review of the whole branch before its pull request. A review of UI work runs the touched pages in chromium, firefox and webkit.
 
 For comments, see the `no-comments` skill (`/no-comments`); what may stay is listed in `.claude/agents/comment-sicko.md`.
 
