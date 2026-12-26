@@ -106,7 +106,7 @@ test.describe("Create Game Page", () => {
     const options = authenticatedPage.getByRole("button", { name: "Advanced Options" });
     await options.click();
     const innings = authenticatedPage.getByRole("spinbutton", { name: "Number of Innings" });
-    await innings.fill("0");
+    await innings.pressSequentially("1e");
     await options.click();
     await expect(innings).toHaveCount(0);
     await authenticatedPage.getByRole("button", { name: "Create Game" }).click();

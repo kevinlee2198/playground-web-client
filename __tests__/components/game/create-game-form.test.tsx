@@ -263,6 +263,7 @@ describe("CreateGameForm with something missing or wrong", () => {
     const field = screen.getByRole("spinbutton", { name: "Number of Innings" });
     expect(field).toHaveFocus();
     expect(field).toHaveValue(Number(innings));
+    expect(field).toHaveAccessibleDescription(NUMBER);
     expect(mockCreateGame).not.toHaveBeenCalled();
 
     type(/innings/i, "7");
@@ -312,6 +313,21 @@ describe("CreateGameForm after the sport was changed", () => {
     const { volleyball } = await createdInput();
     expect(volleyball).toMatchObject({ visibility: "PRIVATE", location: place });
     expect(volleyball.metadata).toEqual({ format: "BEACH" });
+  });
+
+  it("asks for the new sport's format and leaves out a number both sports have", async () => {
+    renderWithMessages(<CreateGameForm />);
+    await choose("Select a sport", "Basketball");
+    await choose("Select a format", "3v3");
+    openAdvancedOptions();
+    type(/periods/i, "2");
+    await choose("Select a sport", "Football");
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Select a format");
+    expect(mockCreateGame).not.toHaveBeenCalled();
+    await choose("Select a format", "Flag Football");
+    expect((await createdInput()).football.metadata).toEqual({ format: "FLAG_FOOTBALL" });
   });
 
   it("keeps the settings when the same sport was chosen again", async () => {
