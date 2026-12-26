@@ -1,4 +1,4 @@
-# From the backend at b429abe8a26815050f5df59b63ddfafb7f9e5ef7
+# From the backend at 46c864ea9f78ef90249b7223ec3f67e9ecc07bfb
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1122,52 +1122,6 @@ type TennisSet {
 }
 
 """
-Sport-specific participant result data (scores, set wins, etc.).
-Clients branch on Game.sportType and use inline fragments for sport-specific fields.
-"""
-union ParticipantMetadata = BaseballParticipantMetadata | BasketballParticipantMetadata | TennisParticipantMetadata | FootballParticipantMetadata | PickleballParticipantMetadata | VolleyballParticipantMetadata
-
-type BaseballParticipantMetadata {
-  score: Int!
-}
-
-type BasketballParticipantMetadata {
-  score: Int!
-}
-
-type TennisParticipantMetadata {
-  setsWon: Int!
-  sets: [TennisSetScore!]!
-}
-
-type TennisSetScore {
-  gamesWon: Int!
-  tiebreakPoints: Int
-}
-
-type FootballParticipantMetadata {
-  score: Int!
-}
-
-type PickleballParticipantMetadata {
-  gamesWon: Int!
-  games: [PickleballGameScore!]!
-}
-
-type PickleballGameScore {
-  pointsScored: Int!
-}
-
-type VolleyballParticipantMetadata {
-  setsWon: Int!
-  sets: [VolleyballSetScore!]!
-}
-
-type VolleyballSetScore {
-  pointsScored: Int!
-}
-
-"""
 A guest: a person without an account, named on a game. Only the account that added it can reuse it in logGame
 (CurrentUser.guests); +1s from group sign-ups cannot be reused.
 """
@@ -1215,7 +1169,6 @@ type TeamInstance implements Node & GameParticipant {
   """
   roster: [GameUser!]!
   guests: [GuestParticipant!]!
-  metadata: ParticipantMetadata
   """Null until a score is entered."""
   score: SideScore
 }
@@ -1229,7 +1182,6 @@ type IndividualParticipant implements Node & GameParticipant {
   Use __typename to distinguish; IDs are not globally unique across User and GuestParticipant.
   """
   participant: IndividualParticipantWho
-  metadata: ParticipantMetadata
   """Null until a score is entered."""
   score: SideScore
 }
@@ -1242,7 +1194,6 @@ union IndividualParticipantWho = User | GuestParticipant | HiddenUser
 
 interface GameParticipant implements Node {
   id: ID!
-  metadata: ParticipantMetadata
   """Null until a score is entered."""
   score: SideScore
 }
@@ -1301,8 +1252,6 @@ type Game implements Node & HasLocation {
   startDay: Date
   """Null unless the result was entered after the game was played (logGame)."""
   recording: GameRecording
-  """False only on a game saved without a score and not scored since. Show "No score recorded" then."""
-  scoreRecorded: Boolean!
   """
   Accounts that removed themselves from this recorded game, who cannot be added back. Empty unless the viewer is the
   owner or an editor. Leaves out accounts you are in a block with (either of you blocked the other).
@@ -1544,80 +1493,6 @@ type AddGameParticipantResponse {
 }
 
 """
-Update a team instance.
-Fields not specified will not be updated.
-"""
-input UpdateTeamInstanceInput {
-  id: ID!
-  """
-  Omit to leave the name unchanged. An explicit null is refused.
-  """
-  name: String
-  description: String
-  """
-  Replaces the roster. At most 100 ids; more is rejected with a BAD_REQUEST error.
-  Nobody who is on another team of the game can be added, and nobody beyond the team size.
-  """
-  userIds: [ID!]
-  """
-  Sport-specific participant metadata (e.g. score).
-  If null will not be updated.
-  """
-  metadata: ParticipantMetadataInput
-}
-
-"""
-Update an individual participant.
-"""
-input UpdateIndividualParticipantInput {
-  id: ID!
-  """
-  Sport-specific participant metadata (e.g. score, sets won).
-  If null will not be updated.
-  """
-  metadata: ParticipantMetadataInput
-}
-
-"""
-Update a participant in a game.
-"""
-input UpdateGameParticipantInput @oneOf {
-  teamInstance: UpdateTeamInstanceInput
-  individual: UpdateIndividualParticipantInput
-}
-
-type UpdateGameParticipantResponse {
-  participant: GameParticipant!
-}
-
-"""
-Update multiple team instances. 1 to 20 entries; more is rejected with a BAD_REQUEST error.
-"""
-input UpdateTeamInstancesInput {
-  teamInstances: [UpdateTeamInstanceInput!]!
-}
-
-"""
-Update multiple individual participants.
-"""
-input UpdateIndividualParticipantsInput {
-  individuals: [UpdateIndividualParticipantInput!]!
-}
-
-"""
-Update multiple participants in a game.
-Schema enforces that all participants in a batch are the same type.
-"""
-input UpdateGameParticipantsInput @oneOf {
-  teamInstances: UpdateTeamInstancesInput
-  individuals: UpdateIndividualParticipantsInput
-}
-
-type UpdateGameParticipantsResponse {
-  participants: [GameParticipant!]!
-}
-
-"""
 Remove a team instance from a game.
 """
 input RemoveTeamInstanceInput {
@@ -1780,59 +1655,6 @@ input VolleyballGameMetadataInput {
   pointsPerSet: Int
   pointsPerFinalSet: Int
   winByTwo: Boolean
-}
-
-input BaseballParticipantMetadataInput {
-  score: Int!
-}
-
-input BasketballParticipantMetadataInput {
-  score: Int!
-}
-
-input TennisParticipantMetadataInput {
-  setsWon: Int!
-  sets: [TennisSetScoreInput!]!
-}
-
-input TennisSetScoreInput {
-  gamesWon: Int!
-  tiebreakPoints: Int
-}
-
-input FootballParticipantMetadataInput {
-  score: Int!
-}
-
-input PickleballParticipantMetadataInput {
-  gamesWon: Int!
-  games: [PickleballGameScoreInput!]!
-}
-
-input PickleballGameScoreInput {
-  pointsScored: Int!
-}
-
-input VolleyballParticipantMetadataInput {
-  setsWon: Int!
-  sets: [VolleyballSetScoreInput!]!
-}
-
-input VolleyballSetScoreInput {
-  pointsScored: Int!
-}
-
-"""
-Sport-specific participant metadata. Exactly one must be provided.
-Must match the game's sport type.
-"""
-input ParticipantMetadataInput @oneOf {
-  baseball: BaseballParticipantMetadataInput
-  basketball: BasketballParticipantMetadataInput
-  tennis: TennisParticipantMetadataInput
-  football: FootballParticipantMetadataInput
-  pickleball: PickleballParticipantMetadataInput
-  volleyball: VolleyballParticipantMetadataInput
 }
 
 """
@@ -2004,8 +1826,8 @@ input LogGameSideInput {
   name: String
   """Singles: exactly 1. Doubles: 1 or 2, guests included. Other team sports: 0 to 50."""
   players: [GamePlayerInput!]!
-  """This side's final score, in the sport's usual fields. Give it for both sides or for neither ("Skip, no score")."""
-  score: ParticipantMetadataInput
+  """This side's final score. Give it for both sides or for neither ("Skip, no score")."""
+  score: SideScoreInput
 }
 
 input LogGameInput {
@@ -2133,7 +1955,7 @@ type EndGameResponse {
 }
 
 """
-Finalize game results. Participants can then no longer change scores, statistics or rosters. The Game's owner, its
+Finalize game results. Participants can then no longer change statistics or rosters. The Game's owner, its
 editors and the admins of its League or Group can still change what they could while it was COMPLETE, and can undo this
 with unfinalizeGameResults.
 """
@@ -2146,7 +1968,7 @@ type FinalizeGameResultsResponse {
 }
 
 """
-Reverse finalization, allowing participants to edit scores and statistics again.
+Reverse finalization, allowing participants to edit statistics again.
 """
 input UnfinalizeGameResultsInput {
   id: ID!
@@ -2177,8 +1999,6 @@ union FinalizeGameResultsResult = FinalizeGameResultsResponse | RefusedError
 union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | RefusedError
 union CancelGameResult = CancelGameResponse | RefusedError
 union AddGameParticipantResult = AddGameParticipantResponse | RefusedError | InputError
-union UpdateGameParticipantResult = UpdateGameParticipantResponse | RefusedError | InputError
-union UpdateGameParticipantsResult = UpdateGameParticipantsResponse | RefusedError | InputError
 union RemoveGameParticipantResult = RemoveGameParticipantResponse | RefusedError
 union AddUserToTeamInstanceResult = AddUserToTeamInstanceResponse | RefusedError | InputError
 union AddGuestToTeamInstanceResult = AddGuestToTeamInstanceResponse | RefusedError | InputError
@@ -4481,7 +4301,8 @@ type GameResult implements Node {
   confirmedBy: User
   confirmedAt: DateTime
   """The winning team: the forfeit winner for forfeits, otherwise derived from current team scores.
-  Null when the current scores are tied (a manager edited a FINALIZED game to a tie); such games are excluded from standings."""
+  Null while the current scores are tied or a team's score is missing; such games are excluded from standings.
+  A confirmed result keeps a winner: a score edit that would tie it is not accepted."""
   winnerTeamInstance: TeamInstance
 }
 
@@ -4507,8 +4328,8 @@ extend type Game {
 Coarse state of a Game's result, used by clients to drive UI states such as
 "needs score entered", "awaiting opponent confirmation", or "final".
 CONFIRMED means the result row is confirmed and the game is FINALIZED. Managers
-may still edit scores; the winner is always derived from current scores
-(GameResult.winnerTeamInstance). Unfinalizing returns the outcome to
+may still correct the scores, but not to a tie; the winner is always derived from
+current scores (GameResult.winnerTeamInstance). Unfinalizing returns the outcome to
 REPORTED_AWAITING_CONFIRM.
 """
 enum GameOutcome {
@@ -4523,7 +4344,7 @@ enum GameOutcome {
   """GameResult row exists with confirmedAt = null."""
   REPORTED_AWAITING_CONFIRM
   """
-  Result confirmed; Game.gameStatus is FINALIZED. GameResult.winnerTeamInstance may be null if a manager has since edited the scores to a tie.
+  Result confirmed; Game.gameStatus is FINALIZED. A manager may still correct the scores, but not to a tie.
   """
   CONFIRMED
   """Game.gameStatus = FORFEITED — the winner is GameResult.winnerTeamInstance."""
@@ -4535,8 +4356,8 @@ enum GameOutcome {
 extend type Mutation {
   """
   Records a reported result for the Game. The implied winner is derived
-  from sport-specific score fields via `GameOutcomeService`; when no winner
-  can be determined the call returns `ScoreNotEnteredError`. Re-report
+  from the current scores; when they are tied or one is missing the call
+  returns `ScoreNotEnteredError`. Re-report
   overwrites an unconfirmed result; once confirmed,
   `GameResultAlreadyConfirmedError` is returned.
   Returns LeagueArchivedError once the League is archived.
@@ -4546,12 +4367,12 @@ extend type Mutation {
   """
   Atomic alternative to `reportGameResult` for clients that already have
   the final score at report time. Validates the per-sport `scores` payload
-  against the game's sport and `TeamInstance` membership, writes the
-  aggregate score field on each team's metadata, then performs the same
-  report flow as `reportGameResult` (Cerbos check, winner derivation,
-  re-report-vs-confirmed guard, event publication). The two-step flow
-  (`update*TeamMetadata` then `reportGameResult`) remains available for
-  clients that enter scores incrementally.
+  against the game's sport and `TeamInstance` membership, saves each team's
+  total, then performs the same report flow as `reportGameResult` (Cerbos
+  check, winner derivation, re-report-vs-confirmed guard, event publication).
+  Sets that were already entered stay when the totals are the same, and are
+  removed otherwise. The two-step flow (`saveGameScore` then
+  `reportGameResult`) remains available for clients that enter the sets.
   Returns LeagueArchivedError once the League is archived.
   """
   reportGameResultWithScore(input: ReportGameResultWithScoreInput!): ReportGameResultWithScoreResult!
@@ -4615,7 +4436,7 @@ input TeamScoreEntryInput {
   teamInstanceId: ID!
   """
   Sport-dependent value: basketball / football / baseball points,
-  tennis / volleyball setsWon, pickleball gamesWon. Must be >= 0.
+  0 to 999; tennis / volleyball sets won and pickleball games won, 0 to 25.
   """
   value: Int!
 }
@@ -4652,9 +4473,8 @@ type DisputeGameResultResponse {
 }
 
 """
-The Game has no entered score, so no winner can be derived. Enter sport-
-specific score values via the relevant `update*TeamMetadata` mutation
-before reporting.
+The Game's scores are tied or not entered, so no winner can be derived. Enter
+them with `saveGameScore` before reporting or confirming.
 """
 type ScoreNotEnteredError implements Error {
   message: String!
@@ -4713,8 +4533,8 @@ enum ScoreErrorCode {
   DUPLICATE_TEAM
   """A `teamInstanceId` in the input does not belong to the target game."""
   TEAM_NOT_ON_GAME
-  """A score value was negative."""
-  NEGATIVE_SCORE
+  """Negative, or above the highest total of the sport"""
+  OUT_OF_RANGE
 }
 
 """
@@ -6421,6 +6241,7 @@ type Season implements Node {
   Games scheduled under this Season. Filter by `status` and `sort`.
   Readable without authentication for Games in PUBLIC Leagues; returns
   empty for UNLISTED Leagues when the caller is not a member.
+  Leaves out PRIVATE games you may not open.
   """
   games(
     status: GameStatus
@@ -7094,6 +6915,7 @@ type Mutation {
   Saves the score of both sides at once, and replaces the one before.
   Refused when the game is gone, cancelled or forfeited, the caller may not edit it, one of the sides is not on it, both
   are the same side, the score is of another kind than the sport's, or its League or Group is archived.
+  Not accepted when a number or a set cannot be used, or when it would tie a confirmed league result.
   """
   saveGameScore(input: SaveGameScoreInput!): SaveGameScoreResult!
   """
@@ -7114,24 +6936,6 @@ type Mutation {
   Someone who is in the singles game already counts as added.
   """
   addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
-  """
-  Update a participant in a game: the name, description, roster or score of a team, or the score of an individual.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game, one that
-  takes itself off cannot be added back by others, and each account added by someone else is told with an
-  AddedToGameNotification the first time it is added to that game.
-  Refused when the participant is gone, the caller may not make the change or add one of the accounts, the score is of
-  another sport, or the Game's League or Group is archived.
-  """
-  updateGameParticipant(input: UpdateGameParticipantInput!): UpdateGameParticipantResult!
-  """
-  Update multiple participants in a game. All or nothing.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game, one that
-  takes itself off cannot be added back by others, and each account added by someone else is told with an
-  AddedToGameNotification the first time it is added to that game.
-  Refused when a participant is named twice or is gone, the caller may not make one of the changes or add one of the
-  accounts, a score is of another sport, or the League or Group of one of the Games is archived.
-  """
-  updateGameParticipants(input: UpdateGameParticipantsInput!): UpdateGameParticipantsResult!
   """
   Remove a participant from a game.
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
@@ -7200,7 +7004,7 @@ type Mutation {
   endGame(input: EndGameInput!): EndGameResult!
   """
   Finalize the game. Transitions status from COMPLETE to FINALIZED.
-  Participants can then no longer change scores, statistics or rosters. The Game's owner, its editors and the admins of
+  Participants can then no longer change statistics or rosters. The Game's owner, its editors and the admins of
   its League or Group can still change what they could while it was COMPLETE.
   Refused when the game is not COMPLETE, its result was entered after it was played, the caller may not finalize it, or
   its League or Group is archived.
@@ -7208,7 +7012,7 @@ type Mutation {
   finalizeGameResults(input: FinalizeGameResultsInput!): FinalizeGameResultsResult!
   """
   Reverse finalization. Transitions status from FINALIZED back to COMPLETE,
-  allowing participants to edit scores and statistics again.
+  allowing participants to edit statistics again.
   Refused when the game is not FINALIZED, the caller may not reopen it, or its League or Group is archived.
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
