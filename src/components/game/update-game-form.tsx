@@ -75,7 +75,7 @@ function buildDefaultValues(
 
   let bestOf: number | undefined;
   if (isTennis) {
-    bestOf = metadata.tennisBestOf || undefined;
+    bestOf = metadata.tennisBestOf ?? undefined;
   } else if (isPickleball) {
     bestOf = metadata.pickleballBestOf ?? undefined;
   } else if (isVolleyball) {

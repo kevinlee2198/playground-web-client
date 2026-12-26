@@ -168,6 +168,11 @@ export function getFormats(sport: SportType): readonly SportFormat[] {
   return SportTypeConfig[sport].formats;
 }
 
+export function getSetUnit(sport: SportType): "set" | "game" {
+  const score = knownSportSettings(sport)?.score;
+  return score && score.kind !== "points" ? score.unit : "set";
+}
+
 export function getSportBgClass(sport: SportType): string {
   return knownSportSettings(sport)?.bgClass ?? "bg-card";
 }

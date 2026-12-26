@@ -1,0 +1,55 @@
+import { TypographyMuted } from "@/components/ui/typography";
+import type { SportType } from "@/graphql/enums.generated";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
+import { getSetUnit } from "@/lib/constants";
+import { GAME_RULES, type GameRule, rulesOf } from "@/lib/game-rules";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+interface GameRulesLineProps {
+  sportType: SportType;
+  metadata: GameMetadataFragment;
+}
+
+export function GameRulesLine({ sportType, metadata }: GameRulesLineProps) {
+  const t = useTranslations();
+  const rules = rulesOf(metadata);
+
+  const texts: Record<GameRule, ReactNode> = {
+    bestOf:
+      rules.bestOf &&
+      t("game.rules.bestOf", { unit: getSetUnit(sportType), count: rules.bestOf }),
+    pointsPerGame:
+      rules.pointsPerGame && t("game.rules.pointsPerGame", { points: rules.pointsPerGame }),
+    pointsPerSet:
+      rules.pointsPerSet && t("game.rules.pointsPerSet", { points: rules.pointsPerSet }),
+    pointsPerFinalSet:
+      rules.pointsPerFinalSet &&
+      t("game.rules.pointsPerFinalSet", { points: rules.pointsPerFinalSet }),
+    scoringType:
+      rules.scoringType &&
+      t.has(`game.metadata.scoringType.${rules.scoringType}`) &&
+      t(`game.metadata.scoringType.${rules.scoringType}`),
+    winByTwo: rules.winByTwo && t("game.rules.winByTwo"),
+    tiebreakFinalSet: rules.tiebreakFinalSet && t("game.rules.tiebreakFinalSet"),
+    periods: rules.periods && t("game.rules.periods", { count: rules.periods }),
+    innings: rules.innings && t("game.rules.innings", { count: rules.innings }),
+  };
+  const chosen = GAME_RULES.filter((rule) => texts[rule]);
+  if (chosen.length === 0) return null;
+
+  return (
+    <ul
+      role="list"
+      aria-label={t("game.rules.label")}
+      className="flex flex-wrap justify-center gap-x-1 text-center"
+    >
+      {chosen.map((rule, index) => (
+        <TypographyMuted key={rule} as="li">
+          {texts[rule]}
+          {index < chosen.length - 1 ? <span aria-hidden="true"> ·</span> : null}
+        </TypographyMuted>
+      ))}
+    </ul>
+  );
+}

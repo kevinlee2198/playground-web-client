@@ -197,7 +197,7 @@ describe("UpdateGameForm's advanced options", () => {
       async () => {
         await pickOption("Best Of", "1");
         await pickOption("Points Per Game", "15");
-        await pickOption("Scoring Type", "Rally Scoring");
+        await pickOption("Scoring Type", "Rally scoring");
         flip("Win by Two");
       },
       {
@@ -499,13 +499,10 @@ describe("UpdateGameForm", () => {
 });
 
 describe("UpdateGameForm for a tennis game", () => {
-  it.each<[string, number | null, boolean | null]>([
-    ["0 and false", 0, false],
-    ["null", null, null],
-  ])("saves when nobody chose its settings: %s", async (_name, tennisBestOf, tiebreakFinalSet) => {
+  it("saves when nobody chose its settings", async () => {
     renderForm({
       sportType: SportType.TENNIS,
-      metadata: { ...tennis, tennisBestOf, tiebreakFinalSet } as GameMetadataFragment,
+      metadata: { ...tennis, tennisBestOf: null, tiebreakFinalSet: null } as GameMetadataFragment,
     });
     press("Advanced Options");
     expect(screen.getByText("Default: 3")).toBeInTheDocument();

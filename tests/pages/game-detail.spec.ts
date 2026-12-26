@@ -844,6 +844,39 @@ test.describe("Game Detail Page", () => {
     ).toHaveCount(0);
   });
 
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test("unauthenticated: a public game says the rules it is played by", async ({ page, next }) => {
+      answerVisitedGamePage(next, {
+        sportType: "VOLLEYBALL",
+        gameStatus: "IN_PROGRESS",
+        metadata: {
+          __typename: "VolleyballGameMetadata",
+          volleyballFormat: "INDOOR",
+          volleyballBestOf: 5,
+          pointsPerSet: 25,
+          pointsPerFinalSet: 15,
+          winByTwo: true,
+        },
+        ...nothingAllowed,
+      });
+      await page.goto("/en/game/game-1");
+
+      const rules = page.getByRole("list", { name: "Game rules" });
+      await expect(rules).toMatchAriaSnapshot(`
+        - list "Game rules":
+          - /children: deep-equal
+          - listitem: Best of 5 sets
+          - listitem: Sets to 25
+          - listitem: Final set to 15
+          - listitem: Win by 2
+      `);
+      await expect(rules).toBeInViewport({ ratio: 1 });
+      await expectNoSidewaysScroll(page.locator("html"));
+    });
+  });
+
   test("unauthenticated: a public game shows the stats of its players", async ({
     unauthenticatedPage,
     next,
@@ -1050,7 +1083,7 @@ test.describe("Game Detail Page", () => {
       metadata: {
         __typename: "TennisGameMetadata",
         tennisFormat: "SINGLES",
-        tennisBestOf: 0,
+        tennisBestOf: null,
         tiebreakFinalSet: true,
       },
       participants: buildConnection([

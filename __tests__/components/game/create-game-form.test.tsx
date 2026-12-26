@@ -101,7 +101,7 @@ describe("CreateGameForm", () => {
       async () => {
         await pickOption("Best Of", "1");
         await pickOption("Points Per Game", "15");
-        await pickOption("Scoring Type", "Rally Scoring");
+        await pickOption("Scoring Type", "Rally scoring");
         flip("Win by Two");
       },
       {

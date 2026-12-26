@@ -259,9 +259,20 @@
     },
     "metadata": {
       "scoringType": {
-        "SIDE_OUT": "Side-Out Scoring",
-        "RALLY": "Rally Scoring"
+        "SIDE_OUT": "Side-out scoring",
+        "RALLY": "Rally scoring"
       }
+    },
+    "rules": {
+      "label": "Game rules",
+      "bestOf": "{unit, select, game {{count, plural, one {# game} other {Best of # games}}} other {{count, plural, one {# set} other {Best of # sets}}}}",
+      "pointsPerGame": "Games to {points, number}",
+      "pointsPerSet": "Sets to {points, number}",
+      "pointsPerFinalSet": "Final set to {points, number}",
+      "winByTwo": "Win by 2",
+      "tiebreakFinalSet": "Tiebreak in the final set",
+      "periods": "{count, plural, =2 {2 halves} =4 {4 quarters} one {# period} other {# periods}}",
+      "innings": "{count, plural, one {# inning} other {# innings}}"
     },
     "recorded": {
       "played": "Played <time>{date}</time>",

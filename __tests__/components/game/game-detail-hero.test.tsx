@@ -193,6 +193,14 @@ describe("GameDetailHero", () => {
     expect(section?.className).toContain("from-sport-football");
   });
 
+  it("says the rules between the score and the date", () => {
+    renderHero({ gameStatus: GameStatus.COMPLETE });
+
+    const rules = screen.getByRole("list", { name: "Game rules" });
+    expect(screen.getByTestId("game-hero-content").nextElementSibling).toBe(rules);
+    expect(rules.nextElementSibling).toContainElement(document.querySelector("time"));
+  });
+
   it("renders formatted date in metadata row", () => {
     renderHero({ startDate: "2026-03-10T19:00:00.000Z" });
 
