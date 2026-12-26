@@ -242,6 +242,19 @@ describe("what waits", () => {
     expect(grid.entering().unsaved).toEqual({ ann: { twoPointersMade: typed(6) } });
   });
 
+  it("holds a + back that would pass the limit of its pair, and sends both halves once the limit is raised", () => {
+    const grid = setUp(row("ann", 1, { twoPointersMade: 5, twoPointersAttempted: 5 }));
+
+    grid.tap("twoPointersMade");
+    expect(grid.requests).toHaveLength(0);
+    expect(Object.keys(grid.problems())).toEqual(["twoPointersMade"]);
+
+    grid.tap("twoPointersAttempted");
+    expect(grid.sent()).toEqual([
+      { ann: { twoPointersMade: counted(6, 1), twoPointersAttempted: counted(6, 1) } },
+    ]);
+  });
+
   it("sends a number that was held back once someone else's change makes it right", () => {
     const grid = setUp(row("ann", 1, { twoPointersAttempted: 5 }));
     grid.enter("ann", "twoPointersMade", 6);

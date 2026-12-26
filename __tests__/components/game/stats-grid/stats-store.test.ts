@@ -37,6 +37,18 @@ describe("swap", () => {
     expect(store.pointsOf("alice")).toBe(20);
   });
 
+  it("goes on telling the other listeners of a row when one stops", () => {
+    const { subscribeRow, swap, stopAlice, calls } = storeWith([row("alice", { points: 10 })]);
+    const other = vi.fn();
+    subscribeRow("BASKETBALL", "alice", other);
+
+    stopAlice();
+    swap({ BASKETBALL: [row("alice", { version: 1, points: 12 })] });
+
+    expect(calls()).toEqual([0, 0, 1, 0]);
+    expect(other).toHaveBeenCalledOnce();
+  });
+
   it("drops a player missing from the new rows, and tells only their listeners and the category", () => {
     const store = storeWith([row("alice"), row("bob")]);
 

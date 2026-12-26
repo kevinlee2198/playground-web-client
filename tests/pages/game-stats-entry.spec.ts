@@ -307,6 +307,7 @@ test.describe("on a touch screen", () => {
     const place = (await add.boundingBox())!;
     expect(place.width).toBeGreaterThanOrEqual(44);
     expect(place.height).toBeGreaterThanOrEqual(44);
+    await expect(add.locator("xpath=../../..")).toHaveCSS("touch-action", "manipulation");
 
     await add.tap();
 
@@ -365,6 +366,9 @@ test.describe("on a touch screen", () => {
       const end = (await retry.boundingBox())!;
       expect(from.x).toBeGreaterThanOrEqual(end.x + end.width);
       expect(from.x + from.width).toBeLessThanOrEqual(before[0]);
+      expect(await number.evaluate((span) => span.scrollWidth <= span.clientWidth)).toBe(true);
+      const name = page.locator("[aria-live=off]").getByText("Maya Lee, Assists,");
+      expect((await name.boundingBox())!.x).toBeGreaterThanOrEqual(end.x + end.width);
     });
   }
 
