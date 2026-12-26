@@ -3,11 +3,13 @@
 import { TooltipTrigger } from "@/components/ui/tooltip";
 import { TypographyMuted } from "@/components/ui/typography";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import type { StatCategoryKey } from "@/lib/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { type ActiveCellStore, useTabIndex } from "./active-cell";
-import type { CellState } from "./entering";
+import { type ActiveCellStore, useEditing, useTabIndex } from "./active-cell";
+import { CellEditor } from "./cell-editor";
+import type { CellState, NumberKind } from "./entering";
 import { type GridTarget, PLAYER_COLUMN } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
 
@@ -19,7 +21,7 @@ export const PINNED_CELL =
 const PINNED_CONTENT = "w-[calc(var(--grid-player-width)-1rem)]";
 
 const PRINTED = "cursor-default font-normal text-muted-foreground";
-const WRITABLE = "relative cursor-cell font-medium text-foreground transition-none hover:bg-muted";
+const WRITABLE = "relative min-w-11 cursor-cell font-medium text-foreground transition-none hover:bg-muted";
 const BEST = "font-semibold text-primary";
 
 const MARK = {
@@ -29,12 +31,13 @@ const MARK = {
 
 const PAIR_CELL = {
   made: "pr-0",
-  attempted: "w-px pl-0",
+  attempted: "w-px pl-0 group-data-editable/grid:text-left",
   number: "",
   flag: "",
 } as const satisfies Record<GridTarget<never>["kind"], string>;
 
 interface StatsGridCellProps {
+  category: StatCategoryKey;
   activeCell: ActiveCellStore;
   rowKey: string;
   targetId: string;
@@ -44,11 +47,13 @@ interface StatsGridCellProps {
   label: string;
   best: boolean;
   writable: boolean;
+  fieldKind: NumberKind | null;
   state: CellState;
   problemId: string | null;
 }
 
 export function StatsGridCell({
+  category,
   activeCell,
   rowKey,
   targetId,
@@ -58,10 +63,14 @@ export function StatsGridCell({
   label,
   best,
   writable,
+  fieldKind,
   state,
   problemId,
 }: StatsGridCellProps) {
-  const tabIndex = useTabIndex(activeCell, rowKey, targetId);
+  const activeTabIndex = useTabIndex(activeCell, rowKey, targetId);
+  const editing = useEditing(activeCell, rowKey, targetId);
+  const isOpen = editing !== null && fieldKind !== null;
+  const tabIndex = isOpen ? -1 : activeTabIndex;
   return (
     <td
       role="gridcell"
@@ -87,6 +96,18 @@ export function StatsGridCell({
           className={cn("absolute top-1 right-1 size-1.5 rounded-full border", MARK[state])}
         />
       )}
+      {isOpen ? (
+        <CellEditor
+          activeCell={activeCell}
+          category={category}
+          rowKey={rowKey}
+          targetId={targetId}
+          kind={fieldKind}
+          firstText={editing.text}
+          label={label}
+          problemId={problemId}
+        />
+      ) : null}
     </td>
   );
 }

@@ -83,6 +83,7 @@ function Row<K extends StatCategoryKey>({
         return (
           <StatsGridCell
             key={target.id}
+            category={category}
             activeCell={activeCell}
             rowKey={player.id}
             targetId={target.id}
@@ -96,6 +97,7 @@ function Row<K extends StatCategoryKey>({
             }
             best={bestTargets.includes(target.id)}
             writable={writable}
+            fieldKind={writable && target.input !== "flag" ? target.input : null}
             state={state}
             problemId={problem ? problemId : null}
           />

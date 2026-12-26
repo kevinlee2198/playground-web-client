@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import type { ActiveCell } from "./grid-navigation";
 
 export interface ActiveCellStore {
@@ -7,6 +8,10 @@ export interface ActiveCellStore {
   isActive: (cell: ActiveCell) => boolean;
   subscribe: (cell: ActiveCell, listener: () => void) => () => void;
   subscribeMoves: (listener: () => void) => () => void;
+  edit: (cell: ActiveCell, text: string | null) => void;
+  stopEditing: (cell: ActiveCell) => void;
+  editing: (cell: ActiveCell) => { text: string | null } | null;
+  openCell: () => ActiveCell | null;
 }
 
 function keyOf({ rowKey, targetId }: ActiveCell): string {
@@ -17,6 +22,11 @@ export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
   let active = initial;
   const listeners = new Map<string, Set<() => void>>();
   const moveListeners = new Set<() => void>();
+  const open = new Map<string, { cell: ActiveCell; text: string | null }>();
+
+  function tell(key: string) {
+    listeners.get(key)?.forEach((listener) => listener());
+  }
 
   return {
     get: () => active,
@@ -26,7 +36,8 @@ export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
       const next = keyOf(cell);
       if (previous === next) return;
       active = cell;
-      for (const key of [previous, next]) listeners.get(key)?.forEach((listener) => listener());
+      tell(previous);
+      tell(next);
       moveListeners.forEach((listener) => listener());
     },
     subscribe: (cell, listener) => {
@@ -42,6 +53,18 @@ export function createActiveCellStore(initial: ActiveCell): ActiveCellStore {
       moveListeners.add(listener);
       return () => moveListeners.delete(listener);
     },
+    edit: (cell, text) => {
+      const key = keyOf(cell);
+      open.set(key, { cell, text });
+      flushSync(() => tell(key));
+    },
+    stopEditing: (cell) => {
+      const key = keyOf(cell);
+      open.delete(key);
+      tell(key);
+    },
+    editing: (cell) => open.get(keyOf(cell)) ?? null,
+    openCell: () => [...open.values()].at(-1)?.cell ?? null,
   };
 }
 
@@ -49,11 +72,28 @@ export function useActiveCell({ subscribeMoves, get }: ActiveCellStore): ActiveC
   return useSyncExternalStore(subscribeMoves, get, get);
 }
 
-export function useTabIndex(store: ActiveCellStore, rowKey: string, targetId: string): 0 | -1 {
+function useCell<T>(
+  store: ActiveCellStore,
+  rowKey: string,
+  targetId: string,
+  read: (cell: ActiveCell) => T,
+): T {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe({ rowKey, targetId }, listener),
     [store, rowKey, targetId],
   );
-  const isActive = () => store.isActive({ rowKey, targetId });
-  return useSyncExternalStore(subscribe, isActive, isActive) ? 0 : -1;
+  const get = () => read({ rowKey, targetId });
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+export function useTabIndex(store: ActiveCellStore, rowKey: string, targetId: string): 0 | -1 {
+  return useCell(store, rowKey, targetId, store.isActive) ? 0 : -1;
+}
+
+export function useEditing(
+  store: ActiveCellStore,
+  rowKey: string,
+  targetId: string,
+): { text: string | null } | null {
+  return useCell(store, rowKey, targetId, store.editing);
 }

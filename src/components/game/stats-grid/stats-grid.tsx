@@ -146,6 +146,7 @@ function GridTable<K extends StatCategoryKey>({
     [players],
   );
   const matrix = useMemo(() => gridMatrix(layout, rowIds), [layout, rowIds]);
+  const hasEditableRow = STAT_ENTRY_ENABLED && players.some(({ id }) => canEditRow(viewer, id));
   const [activeCell] = useState(() =>
     createActiveCellStore({ rowKey: rowIds[0], targetId: PLAYER_COLUMN }),
   );
@@ -247,7 +248,8 @@ function GridTable<K extends StatCategoryKey>({
           ref={table}
           role="grid"
           aria-labelledby={labelledBy}
-          className="w-full border-separate border-spacing-0"
+          data-editable={hasEditableRow || undefined}
+          className="group/grid w-full border-separate border-spacing-0"
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
@@ -280,7 +282,7 @@ function GridTable<K extends StatCategoryKey>({
         </table>
       </div>
       <GridTooltip handle={tooltip} />
-      {STAT_ENTRY_ENABLED && players.some(({ id }) => canEditRow(viewer, id)) ? (
+      {hasEditableRow ? (
         <StatsEntryBar
           category={category}
           players={players}
