@@ -867,8 +867,8 @@ A user can be re-invited after:
 
 The `gameEvents` subscription performs a Cerbos READ check on the game at subscription time and again before every event about the game. This means:
 
-- **PUBLIC/PROTECTED games:** Any user (including anonymous) can subscribe
-- **PRIVATE games:** Only managers, participants, and invitees can subscribe — uninvolved users receive `AccessDeniedException`
+- **Planned PUBLIC/PROTECTED games:** Any user (including anonymous) can subscribe
+- **PRIVATE games and all LOGGED games:** Only managers, participants, invitees, members of the game's group and admins of its league can subscribe, and a share token does not help. Everybody else is refused with `FORBIDDEN`, as for a game that does not exist
 
 Events: `GameSubscriptionStartedEvent` comes first and has the game with its statistics; `GameChangedEvent` has the game as it is now; `GameStatsChangedEvent` has all current rows of the category that changed. The people in an event are shown by the subscriber's blocks of that moment, and statistics rows of someone they are in a block with are left out. The game is read for each subscriber before every event about it, with their roles of that moment. Someone who may no longer see it is ended with `FORBIDDEN`.
 
