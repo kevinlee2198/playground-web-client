@@ -198,7 +198,7 @@ games(filter: { organizedByMe: true }) { ... }
 
 - **`OPEN`**: Any game participant can enter or edit statistics for anyone. Suitable for casual, trust-based games.
 - **`SELF_REPORT`**: Participants can only enter their own statistics. Suitable for individual sports or accountability-focused games.
-- **`MANAGER_ONLY`**: Only the game owner and editors can enter statistics. Regular participants cannot modify any stats regardless of other conditions. Suitable for organized games with a dedicated scorekeeper.
+- **`MANAGER_ONLY`**: Only the game owner, an editor, or an admin of the game's league or group can enter statistics. Regular participants cannot modify any stats regardless of other conditions. Suitable for organized games with a dedicated scorekeeper.
 
 The `visibility` and `statEntryMode` properties are orthogonal — visibility controls who can be in the game, while `statEntryMode` controls what participants can do once they're in.
 
@@ -293,7 +293,7 @@ Attempting to finalize a game that is not `COMPLETE` (or unfinalize a game that 
 When results are finalized (`gameStatus == FINALIZED`), the game record is frozen:
 
 - **Scores**: The app offers no change until the results are unfinalized
-- **Statistics**: Only the game owner or editor can modify
+- **Statistics**: Only the game owner, an editor, or an admin of the game's league or group can modify
 - **Rosters**: No adding or removing players from teams
 - **Participants**: No adding or removing teams/individuals
 - **Reads**: Participants and viewers can still read all data
