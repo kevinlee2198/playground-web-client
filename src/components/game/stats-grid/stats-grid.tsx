@@ -134,6 +134,7 @@ function GridTable<K extends StatCategoryKey>({
   const helpId = useId();
   const isTabReleased = useRef(false);
   const opensOnClick = useRef(false);
+  const holdsFocus = useRef(false);
 
   const layout = useMemo(() => gridLayout(definition), [definition]);
   const columns = useMemo(
@@ -172,10 +173,10 @@ function GridTable<K extends StatCategoryKey>({
     if (trigger) tooltip.open(trigger.id);
   });
 
-  const takeFocusFromLostField = useEffectEvent(() => {
+  const takeBackLostFocus = useEffectEvent(() => {
+    if (!holdsFocus.current || document.activeElement !== document.body) return;
     const open = activeCell.openCell();
-    if (!open || document.activeElement !== document.body) return;
-    activeCell.stopEditing(open);
+    if (open) activeCell.stopEditing(open);
     focusCell(activeCell.get());
   });
 
@@ -183,7 +184,7 @@ function GridTable<K extends StatCategoryKey>({
     if (positionOf(matrix, activeCell.get()) === null) {
       activeCell.set({ rowKey: matrix.rowKeys[0], targetId: PLAYER_COLUMN });
     }
-    takeFocusFromLostField();
+    takeBackLostFocus();
   }, [matrix, activeCell]);
 
   useLayoutEffect(() => {
@@ -239,9 +240,14 @@ function GridTable<K extends StatCategoryKey>({
   }
 
   function handleFocus({ target }: FocusEvent<HTMLTableElement>) {
+    holdsFocus.current = true;
     isTabReleased.current = false;
     const focused = cellOf(target);
     if (focused) activeCell.set(focused);
+  }
+
+  function handleBlur({ target }: FocusEvent<HTMLTableElement>) {
+    holdsFocus.current = document.activeElement === target;
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTableElement>) {
@@ -345,6 +351,7 @@ function GridTable<K extends StatCategoryKey>({
           data-editable={hasEditableRow || undefined}
           className="group/grid w-full border-separate border-spacing-0"
           onFocus={handleFocus}
+          onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
           onMouseDown={handleMouseDown}

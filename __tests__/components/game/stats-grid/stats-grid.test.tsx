@@ -545,6 +545,26 @@ describe("entering", () => {
     expect(screen.getByRole("rowheader", { name: "Noor Aziz" })).toHaveFocus();
   });
 
+  it("moves it to the first cell when the player of a chosen cell is gone", () => {
+    const { update } = renderEntry("BASKETBALL", []);
+    focus(cell("Maya Lee, Assists, no value"));
+
+    update({ players: [noor, omar] });
+
+    expect(screen.getByRole("rowheader", { name: "Noor Aziz" })).toHaveFocus();
+  });
+
+  it("takes no focus when a player leaves after the person has left the grid", () => {
+    const { update } = renderEntry("BASKETBALL", []);
+    const assists = cell("Maya Lee, Assists, no value");
+    act(() => assists.focus());
+    act(() => assists.blur());
+
+    update({ players: [noor, omar] });
+
+    expect(document.body).toHaveFocus();
+  });
+
   it("Retry gives the focus back to the cell the person was in", async () => {
     const { statEntry } = renderEntry("BASKETBALL", [], {
       send: async () => ({ kind: "noAnswer" }),
