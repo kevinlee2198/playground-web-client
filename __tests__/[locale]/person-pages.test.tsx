@@ -45,7 +45,7 @@ const searchParams = Promise.resolve({});
 const PAGES: [string, () => Promise<ReactNode>][] = [
   ["games", () => GamesPage({ searchParams })],
   ["game", CreateGamePage],
-  ["chat", () => ChatPage({ searchParams })],
+  ["chat", ChatPage],
   ["settings/display", DisplaySettingsPage],
   ["settings/privacy", PrivacySettingsPage],
 ];
@@ -116,7 +116,7 @@ describe("a person whose token cannot be fetched just now", () => {
 
   it.each<[string, () => Promise<ReactNode>, string]>([
     ["home", () => HomePage({ searchParams }), "Failed to load activity feed"],
-    ["chat", () => ChatPage({ searchParams }), "This page couldn't load."],
+    ["chat", ChatPage, "This page couldn't load."],
     [
       "search",
       () =>
@@ -171,7 +171,7 @@ it.each(["ChatViewer", "ChatRooms"])(
     readToken.mockResolvedValue(SIGNED_IN);
     answerWith({ ...ANSWERS, [operation]: FAILED });
 
-    await open(() => ChatPage({ searchParams }));
+    await open(ChatPage);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "This page couldn't load." }),

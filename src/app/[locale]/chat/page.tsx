@@ -12,17 +12,12 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface PageProps {
-  searchParams: Promise<{ room?: string }>;
+export default function ChatPage() {
+  return pageFor("person", renderChat);
 }
 
-export default function ChatPage({ searchParams }: PageProps) {
-  return pageFor("person", () => renderChat(searchParams));
-}
-
-async function renderChat(searchParams: PageProps["searchParams"]) {
-  const [{ room }, viewer, rooms] = await Promise.all([
-    searchParams,
+async function renderChat() {
+  const [viewer, rooms] = await Promise.all([
     readFor("person", ChatViewerDocument, {}, ({ me }) => me),
     readFor("person", ChatRoomsDocument, {}, ({ chatRooms }) => chatRooms),
   ]);
@@ -31,11 +26,7 @@ async function renderChat(searchParams: PageProps["searchParams"]) {
 
   return (
     <div className="h-[calc(100dvh-8rem)] overflow-hidden lg:h-[calc(100dvh-6.5rem)]">
-      <ChatLayout
-        firstPage={rooms.data}
-        currentUserId={viewer.data.id}
-        initialRoomId={room || null}
-      />
+      <ChatLayout firstPage={rooms.data} currentUserId={viewer.data.id} />
     </div>
   );
 }

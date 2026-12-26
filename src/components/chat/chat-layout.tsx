@@ -13,10 +13,10 @@ import {
 } from "@/components/ui/empty";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
-import { usePathname, useRouter } from "@/i18n/navigation";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { MessageSquarePlus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatRoomList } from "./chat-room-list";
 import type {
@@ -29,7 +29,6 @@ import { CreateChatRoomDialog } from "./create-chat-room-dialog";
 interface ChatLayoutProps {
   firstPage: ChatRoomsPage;
   currentUserId: string;
-  initialRoomId: string | null;
 }
 
 type MobileView = "list" | "conversation";
@@ -64,20 +63,13 @@ function upsertRoom(
     : [...rooms, entry];
 }
 
-export function ChatLayout({
-  firstPage,
-  currentUserId,
-  initialRoomId,
-}: ChatLayoutProps) {
+export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const t = useTranslations("chat");
-  const router = useRouter();
-  const pathname = usePathname();
+  const roomInAddress = useSearchParams().get("room") || null;
 
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(
-    initialRoomId,
-  );
+  const [selectedRoomId, setSelectedRoomId] = useState(roomInAddress);
   const [mobileView, setMobileView] = useState<MobileView>(
-    initialRoomId ? "conversation" : "list",
+    roomInAddress ? "conversation" : "list",
   );
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
@@ -91,16 +83,17 @@ export function ChatLayout({
 
   const selectedRoomIdRef = useRef(selectedRoomId);
   useEffect(() => {
+    // Next shows an empty page after Back when the address was written on mount.
+    if (selectedRoomIdRef.current === selectedRoomId) return;
     selectedRoomIdRef.current = selectedRoomId;
-  }, [selectedRoomId]);
 
-  useEffect(() => {
-    if (selectedRoomId) {
-      router.replace(`${pathname}?room=${selectedRoomId}`, { scroll: false });
-    } else {
-      router.replace(pathname, { scroll: false });
-    }
-  }, [selectedRoomId, router, pathname]);
+    const { pathname } = window.location;
+    window.history.replaceState(
+      null,
+      "",
+      selectedRoomId ? `${pathname}?room=${selectedRoomId}` : pathname,
+    );
+  }, [selectedRoomId]);
 
   const dispatchToConversation = useCallback((event: ChatEvent) => {
     conversationListenersRef.current.forEach((listener) => listener(event));

@@ -53,9 +53,10 @@ vi.mock("@/hooks/use-chat-subscription", () => ({
     mocks.subscription.onReconnect = options.onReconnect;
   },
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  usePathname: () => "/chat",
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
   ),
@@ -356,27 +357,30 @@ class FakeIntersectionObserver {
 function renderLayout({
   rooms = [alpha, bravo, charlie],
   hasMore = false,
-  initialRoomId = null as string | null,
+  roomInAddress = null as string | null,
   wrapper = undefined as typeof StrictMode | undefined,
 } = {}) {
+  if (roomInAddress) window.history.replaceState(null, "", `/en/chat?room=${roomInAddress}`);
+  mocks.readChatRooms.mockResolvedValueOnce(loaded(rooms, hasMore));
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="America/New_York">
-      <ChatLayout
-        firstPage={page(rooms, hasMore)}
-        currentUserId={me.id}
-        initialRoomId={initialRoomId}
-      />
+      <ChatLayout firstPage={page(rooms, hasMore)} currentUserId={me.id} />
     </NextIntlClientProvider>,
     { wrapper },
   );
 }
 
 function openRoom(roomId: string) {
-  renderLayout({ initialRoomId: roomId });
+  renderLayout({ roomInAddress: roomId });
   return screen.findByRole("list", { name: "Thread" });
 }
 
+async function untilTheListWasRead() {
+  await act(async () => {});
+}
+
 async function reachTheEnd() {
+  await untilTheListWasRead();
   await act(async () => intersect!([{ isIntersecting: true }]));
 }
 
@@ -384,7 +388,12 @@ async function reconnect() {
   await act(async () => mocks.subscription.onReconnect!());
 }
 
+function address() {
+  return window.location.pathname + window.location.search;
+}
+
 beforeEach(() => {
+  window.history.replaceState(null, "", "/en/chat");
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
   mocks.readChatRooms.mockReset().mockResolvedValue(loaded([alpha, bravo, charlie]));
   mocks.readChatRoom.mockReset().mockImplementation(async (id: string) =>
@@ -464,8 +473,8 @@ describe("ChatLayout room list", () => {
   });
 
   it("replaces the list on reconnect", async () => {
-    mocks.readChatRooms.mockResolvedValue(loaded([charlie]));
     renderLayout();
+    mocks.readChatRooms.mockResolvedValue(loaded([charlie]));
 
     await reconnect();
 
@@ -488,7 +497,7 @@ describe("ChatLayout room list", () => {
 
     await reachTheEnd();
 
-    expect(mocks.readChatRooms.mock.calls).toEqual([[{ after: "next-cursor" }]]);
+    expect(mocks.readChatRooms.mock.calls).toEqual([[{}], [{ after: "next-cursor" }]]);
     expect(roomNames()).toEqual(["Alpha", "Bravo", "Foxtrot"]);
   });
 });
@@ -557,11 +566,44 @@ describe("ChatLayout reads of the list and live events", () => {
 
   beforeEach(() => {
     answer = Promise.withResolvers();
+  });
+
+  function holdTheNextRead() {
     mocks.readChatRooms.mockReturnValueOnce(answer.promise);
+  }
+
+  it("shows the chats of now when the page was rendered a while ago", async () => {
+    mocks.readChatRooms.mockResolvedValueOnce(loaded([alpha, foxtrot]));
+    renderLayout({ rooms: [alpha] });
+
+    await untilTheListWasRead();
+
+    expect(roomNames()).toEqual(["Alpha", "Foxtrot"]);
+  });
+
+  it("keeps the first page when it cannot be read again on opening", async () => {
+    mocks.readChatRooms.mockResolvedValueOnce({ kind: "failed" });
+    renderLayout();
+
+    await untilTheListWasRead();
+
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+  });
+
+  it("does not read the list again when chats are picked", async () => {
+    renderLayout();
+    fireEvent.click(roomButton("Alpha"));
+    await screen.findByText("alpha hello", { selector: "li" });
+
+    fireEvent.click(roomButton("Bravo"));
+    await screen.findByText("bravo hello", { selector: "li" });
+
+    expect(mocks.readChatRooms.mock.calls).toEqual([[{}]]);
   });
 
   it("does not list a chat twice when an event brings it up while its page is read", async () => {
     renderLayout({ rooms: [alpha], hasMore: true });
+    holdTheNextRead();
     await reachTheEnd();
 
     emit(sent(foxtrot, text("f2", "foxtrot news", 0)));
@@ -573,6 +615,7 @@ describe("ChatLayout reads of the list and live events", () => {
 
   it("keeps out a chat the viewer was removed from while its page is read", async () => {
     renderLayout({ rooms: [alpha], hasMore: true });
+    holdTheNextRead();
     await reachTheEnd();
 
     emit(memberRemoved(foxtrot, me));
@@ -583,6 +626,7 @@ describe("ChatLayout reads of the list and live events", () => {
 
   it("applies a message that arrives while the list is read again", async () => {
     renderLayout();
+    holdTheNextRead();
     await reconnect();
 
     emit(sent(charlie, text("c2", "charlie news", 0)));
@@ -594,6 +638,7 @@ describe("ChatLayout reads of the list and live events", () => {
 
   it("asks again for a page that was asked for before the list was read again", async () => {
     renderLayout({ rooms: [alpha], hasMore: true });
+    holdTheNextRead();
     await reachTheEnd();
     mocks.readChatRooms
       .mockResolvedValueOnce(loaded([alpha], true))
@@ -608,8 +653,9 @@ describe("ChatLayout reads of the list and live events", () => {
   });
 
   it("keeps the newer of two reads of the list when the older one answers last", async () => {
-    mocks.readChatRooms.mockResolvedValueOnce(loaded([charlie]));
     renderLayout();
+    holdTheNextRead();
+    mocks.readChatRooms.mockResolvedValueOnce(loaded([charlie]));
     await reconnect();
     await reconnect();
 
@@ -647,15 +693,15 @@ describe("ChatLayout reads of the list and live events", () => {
 
 describe("ChatLayout reconnect paging", () => {
   it("pages from where the reconnected list ends", async () => {
+    renderLayout({ rooms: [alpha, bravo] });
     mocks.readChatRooms
       .mockResolvedValueOnce(loaded([charlie], true))
       .mockResolvedValueOnce(loaded([foxtrot]));
-    renderLayout({ rooms: [alpha, bravo] });
 
     await reconnect();
     await reachTheEnd();
 
-    expect(mocks.readChatRooms.mock.calls).toEqual([[{}], [{ after: "next-cursor" }]]);
+    expect(mocks.readChatRooms.mock.calls).toEqual([[{}], [{}], [{ after: "next-cursor" }]]);
     expect(roomNames()).toEqual(["Charlie", "Foxtrot"]);
   });
 });
@@ -697,7 +743,7 @@ describe("ChatLayout conversation", () => {
   });
 
   it("shows only the newly picked room's messages after switching rooms", async () => {
-    renderLayout({ initialRoomId: "r-bravo" });
+    renderLayout({ roomInAddress: "r-bravo" });
     await screen.findByText("bravo hello", { selector: "li" });
 
     fireEvent.click(roomButton("Alpha"));
@@ -795,6 +841,49 @@ describe("ChatLayout conversation", () => {
   });
 });
 
+describe("ChatLayout address", () => {
+  it("names the open chat, and no chat once it is closed", async () => {
+    mocks.createdRoom.current = listRoom("r-echo", "Echo");
+    renderLayout();
+
+    fireEvent.click(roomButton("Bravo"));
+    expect(address()).toBe("/en/chat?room=r-bravo");
+
+    fireEvent.click(screen.getByRole("button", { name: "Finish creating" }));
+    expect(address()).toBe("/en/chat?room=r-echo");
+
+    emit(memberRemoved(mocks.createdRoom.current, me));
+    expect(address()).toBe("/en/chat");
+  });
+
+  it("opens the chat of the address when the list does not have it", async () => {
+    const thread = await openRoom("r-fox");
+
+    expect(thread).toBeInTheDocument();
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(address()).toBe("/en/chat?room=r-fox");
+  });
+
+});
+
+describe("ChatLayout picking a chat while an event arrives", () => {
+  it("shows a message for the picked chat once, in the thread and in the list", async () => {
+    const news = text("b2", "bravo news", 0);
+    const answer = Promise.withResolvers<ReturnType<typeof page<ChatMessageFragment>>>();
+    mocks.readMessages.mockReturnValueOnce(answer.promise);
+    renderLayout();
+
+    fireEvent.click(roomButton("Bravo"));
+    emit(sent(bravo, news));
+    await act(async () => answer.resolve(page([text("b1", "bravo hello", 6), news])));
+
+    const thread = screen.getByRole("list", { name: "Thread" });
+    expect(within(thread).getAllByText("bravo news")).toHaveLength(1);
+    expect(roomNames()).toEqual(["Bravo", "Alpha", "Charlie"]);
+    expect(roomButton("Bravo")).toHaveTextContent("bravo news");
+  });
+});
+
 describe("ChatLayout member panel", () => {
   const alice: ChatUser = { id: "3", displayName: "Alice" };
 
@@ -840,7 +929,7 @@ describe("ChatLayout member panel", () => {
   it("shows the picked room's members when the previous room answers last", async () => {
     const alphaAnswer = Promise.withResolvers<ChatRoomDetailNode>();
     serveRooms([alphaAnswer.promise]);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await switchToBravo();
     await act(async () => alphaAnswer.resolve(alphaRoom));
@@ -855,7 +944,7 @@ describe("ChatLayout member panel", () => {
       previousSignal = signal;
       return untilAborted(signal);
     });
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await switchToBravo();
 
@@ -888,6 +977,8 @@ describe("ChatLayout member panel", () => {
 
     expectBravoPanel(openMembers());
   });
+
+
 
   it("applies a member change to the open room's panel", async () => {
     mocks.removeMember.mockResolvedValue({ success: true });
@@ -1046,7 +1137,7 @@ describe("ChatLayout conversation answers out of order", () => {
     mocks.readMessages
       .mockReturnValueOnce(firstLoad.promise)
       .mockResolvedValueOnce(withOlder(page([old, missed])));
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await reconnect();
     await act(async () => firstLoad.resolve(page([old])));
@@ -1061,7 +1152,7 @@ describe("ChatLayout conversation answers out of order", () => {
     mocks.readMessages
       .mockReturnValueOnce(firstLoad.promise)
       .mockResolvedValueOnce(withOlder(page([missed])));
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await reconnect();
     await act(async () => firstLoad.resolve(page([old])));
@@ -1074,7 +1165,7 @@ describe("ChatLayout conversation answers out of order", () => {
     mocks.readMessages
       .mockReturnValueOnce(new Promise(() => {}))
       .mockResolvedValueOnce(page([old, missed]));
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await reconnect();
 
@@ -1084,7 +1175,7 @@ describe("ChatLayout conversation answers out of order", () => {
   it("reports nothing when the first load fails after a reconnect has answered", async () => {
     const firstLoad = Promise.withResolvers<ChatRoomDetailNode | null>();
     mocks.readChatRoom.mockReturnValueOnce(firstLoad.promise).mockResolvedValueOnce(opened);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await reconnect();
     await act(async () => firstLoad.resolve(null));
@@ -1097,7 +1188,7 @@ describe("ChatLayout conversation answers out of order", () => {
     const firstRoom = Promise.withResolvers<ChatRoomDetailNode>();
     mocks.readChatRoom.mockReturnValueOnce(firstRoom.promise).mockResolvedValueOnce(null);
     mocks.readMessages.mockResolvedValueOnce(page([old])).mockResolvedValueOnce(null);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     await reconnect();
     expect(screen.getByText("Loading…")).toBeInTheDocument();
@@ -1226,7 +1317,7 @@ describe("ChatLayout conversation answers out of order", () => {
   it("says nothing when a room that was left turns out not to exist", async () => {
     const leftRoom = Promise.withResolvers<ChatRoomDetailNode | null>();
     mocks.readChatRoom.mockReturnValueOnce(leftRoom.promise);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
     fireEvent.click(roomButton("Bravo"));
     await screen.findByText("bravo hello", { selector: "li" });
 
@@ -1241,7 +1332,7 @@ describe("ChatLayout conversation answers out of order", () => {
     mocks.readChatRoom
       .mockImplementationOnce((_: string, signal: AbortSignal) => untilAborted(signal))
       .mockReturnValueOnce(secondRun.promise);
-    renderLayout({ initialRoomId: "r-alpha", wrapper: StrictMode });
+    renderLayout({ roomInAddress: "r-alpha", wrapper: StrictMode });
     await act(async () => {});
 
     expect(screen.getByText("Loading…")).toBeInTheDocument();
@@ -1361,7 +1452,7 @@ describe("ChatLayout conversation answers out of order", () => {
   it("applies an edit that arrives while the first load is under way", async () => {
     const firstLoad = Promise.withResolvers<MessagesPage>();
     mocks.readMessages.mockReturnValueOnce(firstLoad.promise);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     emit(liveEdit);
     await act(async () => firstLoad.resolve(page([old])));
@@ -1380,7 +1471,7 @@ describe("ChatLayout conversation answers out of order", () => {
   it("keeps a message that arrived before the late first load", async () => {
     const firstLoad = Promise.withResolvers<MessagesPage>();
     mocks.readMessages.mockReturnValueOnce(firstLoad.promise).mockResolvedValueOnce(null);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
     await reconnect();
 
     emit(sent(alpha, missed));
@@ -1408,7 +1499,7 @@ describe("ChatLayout conversation answers out of order", () => {
   it("keeps out a member who leaves while the first load is under way", async () => {
     const firstRoom = Promise.withResolvers<ChatRoomDetailNode>();
     mocks.readChatRoom.mockReturnValueOnce(firstRoom.promise);
-    renderLayout({ initialRoomId: "r-alpha" });
+    renderLayout({ roomInAddress: "r-alpha" });
 
     emit(memberRemoved(alpha, bob));
     await act(async () => firstRoom.resolve(withBob));
