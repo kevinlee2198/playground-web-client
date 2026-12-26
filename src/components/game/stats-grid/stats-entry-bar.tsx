@@ -34,8 +34,9 @@ export function StatsEntryBar({
   const { goOn } = useStatEntry();
   const { state, canRetry, problems } = useGridEntering(category, players);
   const { rowKey, targetId } = useActiveCell(activeCell);
-  const [hasEntered, setHasEntered] = useState(false);
-  if (!hasEntered && state !== "saved") setHasEntered(true);
+  const roster = players.map(({ id }) => id).join(" ");
+  const [enteredIn, setEnteredIn] = useState<string | null>(null);
+  if (state !== "saved" && enteredIn !== roster) setEnteredIn(roster);
 
   const shown =
     problems.find(({ userId, field }) => userId === rowKey && field === targetId) ?? problems[0];
@@ -67,7 +68,7 @@ export function StatsEntryBar({
       <div className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
         {state === "saving" ? <TypographyMuted>{t(STATE_TEXT.saving)}</TypographyMuted> : null}
         <div role="status" className={shown ? "sr-only" : undefined}>
-          {hasEntered && state !== "saving" ? (
+          {enteredIn === roster && state !== "saving" ? (
             <TypographyMuted className={state === "notSaved" ? "text-destructive" : undefined}>
               {t(STATE_TEXT[state])}
             </TypographyMuted>

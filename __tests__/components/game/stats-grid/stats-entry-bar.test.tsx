@@ -61,12 +61,13 @@ function setUp(category: StatCategoryKey = "BASKETBALL") {
       />
     </section>
   );
-  renderWithMessages(
+  const barsWith = (home: UserRef[]) => (
     <StatsProviders store={store} statEntry={statEntry}>
-      {barOf("Home", [maya, noor])}
+      {barOf("Home", home)}
       {barOf("Away", [omar])}
-    </StatsProviders>,
+    </StatsProviders>
   );
+  const { rerender } = renderWithMessages(barsWith([maya, noor]));
   return {
     answers,
     focusActiveCell,
@@ -75,6 +76,10 @@ function setUp(category: StatCategoryKey = "BASKETBALL") {
     answer: (answer: Answer) => act(async () => answers.at(-1)!(answer)),
     event: (user: UserRef, values: Parameters<typeof mockBasketballStatsRow>[0]) =>
       act(() => store.swap({ BASKETBALL: [{ ...mockBasketballStatsRow(values), user }] })),
+    removeNoor: () => {
+      rerender(barsWith([maya]));
+      act(() => void statEntry.keepOnly(new Set([maya.id, omar.id])));
+    },
     activate: (user: UserRef, targetId: string) =>
       act(() => activeCell.set({ rowKey: user.id, targetId })),
   };
@@ -108,6 +113,19 @@ describe("the state", () => {
 
     await answer({ kind: "saved", rows: [] });
     expect(bar()).toHaveTextContent(/^Saved$/);
+    expect(spoken()).toHaveTextContent(/^Saved$/);
+  });
+
+  it("does not say Saved when the player of an unsaved number is removed", async () => {
+    const { enter, answer, removeNoor } = setUp();
+    enter(noor, "assists", 7);
+    await answer(NO_ANSWER);
+
+    removeNoor();
+    expect(bar()).toHaveTextContent(/^$/);
+
+    enter(maya, "assists", 5);
+    await answer({ kind: "saved", rows: [] });
     expect(spoken()).toHaveTextContent(/^Saved$/);
   });
 
