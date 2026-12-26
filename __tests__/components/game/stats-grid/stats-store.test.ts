@@ -136,6 +136,16 @@ describe("saved", () => {
   });
 });
 
+describe("fill", () => {
+  it("keeps the row held when a later read brings another row of the same player", () => {
+    const store = createStatsStore({ BASKETBALL: [row("alice", { id: "2", points: 10 })] });
+
+    store.fill({ BASKETBALL: [row("alice", { id: "1", version: 9, points: 4 })] });
+
+    expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(10);
+  });
+});
+
 describe("a category that could not be read", () => {
   it("has failed until its first rows come, an empty list included", () => {
     const store = storeWith(null);

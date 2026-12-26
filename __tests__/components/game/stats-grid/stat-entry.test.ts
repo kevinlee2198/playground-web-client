@@ -337,6 +337,30 @@ describe("a − that someone else's change has made impossible", () => {
     expect(grid.requests).toHaveLength(1);
   });
 
+  it("stays while the number typed before it is on its way", async () => {
+    const grid = setUp(row("ann", 1, { assists: 0 }));
+    grid.enter("ann", "assists", 5);
+    grid.tap("assists", -1);
+
+    grid.event(row("ann", 2, { assists: 0, steals: 1 }));
+    await grid.answer(saved(row("ann", 3, { assists: 5, steals: 1 })));
+
+    expect(grid.shown()).toBe(4);
+    expect(grid.sent()[1]).toEqual({ ann: { assists: counted(4, -1) } });
+  });
+
+  it("is dropped when only the answer to the save before it brings the true number", async () => {
+    const grid = setUp(row("ann", 1, { assists: 3 }));
+    grid.tap("assists", -1);
+    grid.tap("assists", -1);
+
+    await grid.answer(saved(taken));
+
+    expect(grid.shown()).toBe(0);
+    expect(grid.entering()).toEqual({ unsaved: {}, request: null });
+    expect(grid.requests).toHaveLength(1);
+  });
+
   it("stays in a save without an answer, which may have been stored", async () => {
     const grid = setUp(row("ann", 1, { assists: 1 }));
     grid.tap("assists", -1);
