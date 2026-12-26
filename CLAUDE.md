@@ -30,7 +30,7 @@ Capture test output to a file (`2>&1 | tee /tmp/pw-results.txt`) and read the fi
 
 `dev`, `build`, `test`, `lint` and `typecheck` run `generate` themselves. A direct `npx vitest`, `npx tsc` or `npx playwright` uses the files of the last generation, so a fresh checkout needs `npm run generate` first.
 
-**A chromium run is not the full suite.** CI runs the bare `npx playwright test`: the same tests in chromium, firefox and webkit, because Next's own config adds all three. Use `--project=chromium` while developing. GitHub runs all three on every pull request; land only when they pass.
+**A chromium run is not the full suite.** CI runs the same tests in chromium, firefox and webkit, which Next's own config adds, in one job per engine and shard; the check "Integration Tests" passes only when all of them passed. Use `--project=chromium` while developing. GitHub runs all three on every pull request; land only when they pass.
 
 Engine traps:
 
