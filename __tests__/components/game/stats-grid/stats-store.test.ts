@@ -154,7 +154,7 @@ describe("a category that could not be read", () => {
     expect(createStatsStore(null).isReadFailed("TENNIS")).toBe(true);
   });
 
-  it("is filled by a later read, which elsewhere brings only newer versions of the rows held", () => {
+  it("is filled by a later read, which elsewhere brings newer versions and rows not seen before", () => {
     const store = createStatsStore({
       BASKETBALL: [row("alice", { version: 3, points: 10 }), row("bob", { version: 3, points: 10 })],
       TENNIS: null,
@@ -171,7 +171,16 @@ describe("a category that could not be read", () => {
 
     expect(store.getRow("BASKETBALL", "alice")?.server?.points).toBe(11);
     expect(store.getRow("BASKETBALL", "bob")?.server?.points).toBe(10);
-    expect(store.getRow("BASKETBALL", "carol")).toBeUndefined();
+    expect(store.getRow("BASKETBALL", "carol")?.server?.points).toBe(8);
     expect(store.isReadFailed("TENNIS")).toBe(false);
+  });
+
+  it("does not bring back a row that a live event has removed", () => {
+    const store = createStatsStore({ BASKETBALL: [row("alice"), row("bob", { id: "2" })] });
+    store.swap({ BASKETBALL: [row("alice")] });
+
+    store.fill({ BASKETBALL: [row("alice"), row("bob", { id: "2", version: 9 })] });
+
+    expect(store.getRow("BASKETBALL", "bob")).toBeUndefined();
   });
 });

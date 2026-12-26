@@ -24,13 +24,14 @@ export interface StatsStore {
 
 type RowViews<K extends StatCategoryKey> = ReadonlyMap<string, RowView<K>>;
 
-function rowKey(category: StatCategoryKey, userId: string): string {
-  return `${category} ${userId}`;
+function rowKey(category: StatCategoryKey, id: string): string {
+  return `${category} ${id}`;
 }
 
 export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore {
   const views: { [K in StatCategoryKey]?: RowViews<K> } = {};
   const { subscribe, tell } = createListeners();
+  const removed = new Set<string>();
 
   function viewsOf<K extends StatCategoryKey>(category: K): RowViews<K> | undefined {
     return views[category];
@@ -50,6 +51,9 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     }
     (views as Record<K, RowViews<K>>)[category] = next;
 
+    for (const [userId, { server }] of held ?? []) {
+      if (server && !next.has(userId)) removed.add(rowKey(category, server.id));
+    }
     const userIds = new Set([...(held?.keys() ?? []), ...next.keys()]);
     const changed = [...userIds].filter((userId) => held?.get(userId) !== next.get(userId));
     for (const userId of changed) tell(rowKey(category, userId));
@@ -71,8 +75,10 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     const held = viewsOf(category);
     const rows: readonly StatsFragment<K>[] = stats[category] ?? [];
     const newer = rows.filter((row) => {
-      const known = isUserStatsRow(row) ? held?.get(row.user.id)?.server : null;
-      return known?.id === row.id && row.version > known.version;
+      if (!isUserStatsRow(row)) return false;
+      const known = held?.get(row.user.id)?.server;
+      if (!known) return !removed.has(rowKey(category, row.id));
+      return known.id === row.id && row.version > known.version;
     });
     if (newer.length > 0) putRows(category, newer, held);
   }
