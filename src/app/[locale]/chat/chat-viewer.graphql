@@ -1,0 +1,5 @@
+query ChatViewer {
+  me {
+    id
+  }
+}

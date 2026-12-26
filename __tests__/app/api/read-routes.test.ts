@@ -50,6 +50,7 @@ async function readAs(jar: CookieJar, { path, load, variables }: ReadCall, data:
 
 it.each([
   ["blocked-users", () => import("@/app/api/read/blocked-users/route")],
+  ["chat-rooms", () => import("@/app/api/read/chat-rooms/route")],
   ["current-user", () => import("@/app/api/read/current-user/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
@@ -71,6 +72,10 @@ const blockedUsers = {
   edges: [{ node: { id: "51", displayName: "Blocked 51" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const chatRooms = {
+  edges: [{ node: { __typename: "GroupChatRoom", id: "21", name: "Sunday Group" } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
 const invitations = {
   pending: {
     edges: [{ node: { id: "1", invitee: { __typename: "HiddenUser" }, status: GameInvitationStatus.PENDING } }],
@@ -89,6 +94,14 @@ it.each([
     data: { blockedUsers },
     list: blockedUsers,
     asksFor: "($after:String){blockedUsers(first:50 after:$after){",
+  },
+  {
+    path: "chat-rooms",
+    load: () => import("@/app/api/read/chat-rooms/route"),
+    variables: { after: "cursor-20" },
+    data: { chatRooms },
+    list: chatRooms,
+    asksFor: "($after:String){chatRooms(first:20 after:$after){edges{node{",
   },
   {
     path: "game-invitations",

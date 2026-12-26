@@ -13,7 +13,6 @@ vi.mock("@/lib/graphql-request", () => ({
 }));
 
 import {
-  loadChatRooms,
   loadChatRoom,
   loadMessages,
   loadMutualFollows,
@@ -77,78 +76,6 @@ function mockQueryGraphqlError(message: string) {
 function mockQueryNetworkError() {
   mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-describe("loadChatRooms", () => {
-  it("chatRooms list query does not select viewerCan", async () => {
-    mockQuerySuccess({
-      chatRooms: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
-    });
-
-    await loadChatRooms(10);
-
-    const rendered = jsonToGraphQLQuery({
-      query: mockAuthQuery.mock.calls[0][0],
-    });
-    expect(rendered).not.toContain("viewerCan");
-  });
-
-  const emptyConnection = {
-    edges: [],
-    pageInfo: { hasNextPage: false, endCursor: null },
-  };
-
-  it("returns chat rooms connection on success", async () => {
-    const mockRooms = {
-      edges: [{ cursor: "c1", node: { id: "r1", __typename: "DirectMessageChatRoom" } }],
-      pageInfo: { hasNextPage: false, endCursor: "c1" },
-    };
-    mockQuerySuccess({ chatRooms: mockRooms });
-
-    const result = await loadChatRooms(10);
-
-    expect(result).toEqual(mockRooms);
-  });
-
-  it("passes after cursor when provided", async () => {
-    mockQuerySuccess({ chatRooms: emptyConnection });
-
-    await loadChatRooms(10, "cursor123");
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const chatRoomsArgs = (
-      callArg.chatRooms as { __args: Record<string, unknown> }
-    ).__args;
-    expect(chatRoomsArgs).toHaveProperty("after", "cursor123");
-  });
-
-  it("omits after from args when not provided", async () => {
-    mockQuerySuccess({ chatRooms: emptyConnection });
-
-    await loadChatRooms(10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const chatRoomsArgs = (
-      callArg.chatRooms as { __args: Record<string, unknown> }
-    ).__args;
-    expect(chatRoomsArgs).not.toHaveProperty("after");
-  });
-
-  it("returns null on GraphQL errors", async () => {
-    mockQueryGraphqlError("Unauthorized");
-
-    const result = await loadChatRooms(10);
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    mockQueryNetworkError();
-
-    const result = await loadChatRooms(10);
-
-    expect(result).toBeNull();
-  });
-});
 
 describe("loadChatRoom", () => {
   it("returns chat room on success", async () => {

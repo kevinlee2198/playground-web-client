@@ -1,18 +1,18 @@
 "use client";
 
+import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import {
   formatRelativeTime,
   getChatRoomDisplayName,
 } from "@/components/chat/chat-utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import type { ChatRoomListNode } from "@/lib/types/chat";
 import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 
 interface ChatRoomListItemProps {
-  room: ChatRoomListNode;
+  room: ChatRoomNode;
   isSelected: boolean;
   currentUserId: string;
   onClick: () => void;
@@ -41,7 +41,7 @@ export function ChatRoomListItem({
 
   const avatarFallback = displayName.charAt(0).toUpperCase();
 
-  const lastMessage = room.chatMessages?.edges[0]?.node;
+  const lastMessage = room.chatMessages.edges[0]?.node;
 
   let lastMessagePreview = "";
   let lastMessageTime = "";

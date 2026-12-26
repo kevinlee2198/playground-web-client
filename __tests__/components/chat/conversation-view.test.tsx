@@ -67,7 +67,7 @@ async function pressSend() {
   const { container } = renderWithMessages(
     <ConversationView
       roomId="1"
-      currentUser={{ id: "7" }}
+      currentUserId="7"
       onBack={vi.fn()}
       onLastMessageUpdate={vi.fn()}
       subscribeToEvents={() => () => {}}

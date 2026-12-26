@@ -1,11 +1,10 @@
 import { answerGraphQL, type FetchHandler } from "./graphql-mock";
 import { mockMeResponse } from "./mock-data/me";
-import { mockChatRoomsResponse, mockSendChatMessageResponse } from "./mock-data/chat";
+import { mockSendChatMessageResponse } from "./mock-data/chat";
 import { mockUserResponse } from "./mock-data/user";
 
 const defaultResponses: Record<string, unknown> = {
   me: mockMeResponse(),
-  chatRooms: mockChatRoomsResponse(),
   user: mockUserResponse(),
 };
 

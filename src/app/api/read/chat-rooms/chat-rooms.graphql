@@ -1,0 +1,20 @@
+query ChatRooms($after: String) {
+  chatRooms(first: 20, after: $after) {
+    edges {
+      node {
+        ...ChatRoomEntry
+        chatMessages(last: 1) {
+          edges {
+            node {
+              ...ChatMessagePreview
+            }
+          }
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

@@ -1,5 +1,6 @@
 "use server";
 
+import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole, UploadRejectionReason } from "@/graphql/enums.generated";
@@ -15,7 +16,7 @@ import {
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
-import type { ChatRoomDetailNode, ChatRoomListNode } from "@/lib/types/chat";
+import type { ChatRoomDetailNode } from "@/lib/types/chat";
 import { z } from "zod";
 
 const sendMessageSchema = z.object({
@@ -66,39 +67,6 @@ const chatRoomListNodeSelection = {
     },
   },
 };
-
-export async function loadChatRooms(
-  first: number,
-  after?: string,
-): Promise<{ edges: Edge<ChatRoomListNode>[]; pageInfo: PageInfo } | null> {
-  try {
-    const response = await authQuery({
-      chatRooms: {
-        __args: {
-          first,
-          ...(after ? { after } : {}),
-        },
-        edges: {
-          cursor: true,
-          node: chatRoomListNodeSelection,
-        },
-        pageInfo: {
-          hasNextPage: true,
-          endCursor: true,
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    return response.data?.chatRooms || null;
-  } catch (error) {
-    console.error("Failed to load chat rooms:", error);
-    return null;
-  }
-}
 
 export async function loadChatRoom(
   id: string,
@@ -226,7 +194,7 @@ export async function loadMutualFollows(first: number, after?: string) {
  */
 export async function createDirectMessage(userId: string): Promise<{
   success: boolean;
-  chatRoom?: ChatRoomListNode;
+  chatRoom?: ChatRoomNode;
   errorType?: string;
   message?: string;
 }> {
@@ -268,7 +236,7 @@ export async function createGroupChat(
   userIds: string[],
 ): Promise<{
   success: boolean;
-  chatRoom?: ChatRoomListNode;
+  chatRoom?: ChatRoomNode;
   errorType?: string;
   message?: string;
 }> {

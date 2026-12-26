@@ -1,13 +1,5 @@
-import type {
-  ChatMessagePreviewFragment,
-  ChatRoomEntryFragment,
-} from "@/components/chat/chat-room-list-item.generated";
 import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
 import type { PageInfo } from "@/lib/graphql-connection";
-
-export type ChatRoomListNode = ChatRoomEntryFragment & {
-  chatMessages?: { edges: { node: ChatMessagePreviewFragment }[] };
-};
 
 export interface ChatRoomViewerCan {
   sendMessage: boolean;

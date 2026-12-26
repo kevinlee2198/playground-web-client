@@ -1,7 +1,7 @@
+import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
 import { answerGraphQL } from "../graphql-mock";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
-import { mockMeResponse } from "./me";
-import { buildConnection, emptyConnection } from "./connection";
 
 export const CHAT_CURRENT_USER = {
   id: TEST_BACKEND_USER_ID,
@@ -17,7 +17,9 @@ export const CHAT_OTHER_USER = {
   displayName: "Other Person",
 };
 
-export function mockTextMessage(overrides?: Record<string, unknown>) {
+export function mockTextMessage(
+  overrides?: Partial<ChatMessage_TextChatMessage_Fragment>,
+): ChatMessage_TextChatMessage_Fragment {
   return {
     __typename: "TextChatMessage",
     id: "msg-1",
@@ -72,11 +74,15 @@ export function mockMediaMessage(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockChatRoomListNode(overrides?: Record<string, unknown>) {
+type DirectRoom = Extract<ChatRoomNode, { __typename: "DirectMessageChatRoom" }>;
+type GroupRoom = Extract<ChatRoomNode, { __typename: "GroupChatRoom" }>;
+
+export function mockChatRoomListNode(
+  overrides?: Partial<DirectRoom> | (Partial<GroupRoom> & Pick<GroupRoom, "__typename" | "name">),
+): ChatRoomNode {
   return {
     __typename: "DirectMessageChatRoom",
     id: "room-1",
-    createdDate: new Date().toISOString(),
     lastModifiedDate: new Date().toISOString(),
     members: {
       edges: [{ node: { user: CHAT_CURRENT_USER } }, { node: { user: CHAT_OTHER_USER } }],
@@ -86,18 +92,6 @@ export function mockChatRoomListNode(overrides?: Record<string, unknown>) {
     },
     ...overrides,
   };
-}
-
-export function mockChatRoomsResponse(rooms?: Record<string, unknown>[]) {
-  return {
-    data: {
-      chatRooms: buildConnection(rooms ?? [mockChatRoomListNode()]),
-    },
-  };
-}
-
-export function mockEmptyChatRoomsResponse() {
-  return { data: { chatRooms: emptyConnection() } };
 }
 
 export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
@@ -148,7 +142,7 @@ export function mockSendChatMessageResponse(queryString: string) {
   const replyTo = replyToId
     ? {
         replyTo: {
-          __typename: "TextChatMessage",
+          __typename: "TextChatMessage" as const,
           id: replyToId,
           deletedDate: null,
           user: CHAT_OTHER_USER,
@@ -184,21 +178,17 @@ export function mockSendChatMessageResponse(queryString: string) {
 }
 
 interface ChatConversationHandlerOptions {
-  roomListEntry: Record<string, unknown>;
   room: Record<string, unknown>;
   olderMessages?: { cursor: string; chatMessages: Record<string, unknown> };
   sendChatMessage?: Record<string, unknown>;
 }
 
 export function mockChatConversationHandler({
-  roomListEntry,
   room,
   olderMessages,
   sendChatMessage,
 }: ChatConversationHandlerOptions) {
   return answerGraphQL(({ field, query }) => {
-    if (field === "me") return mockMeResponse();
-    if (field === "chatRooms") return mockChatRoomsResponse([roomListEntry]);
     if (field === "chatRoom") {
       if (olderMessages && query.includes(`before: "${olderMessages.cursor}"`)) {
         return { data: { chatRoom: { ...room, chatMessages: olderMessages.chatMessages } } };

@@ -39,7 +39,7 @@ import type { MessagesPage } from "./message-thread";
 
 interface ConversationViewProps {
   roomId: string;
-  currentUser: { id: string };
+  currentUserId: string;
   onBack: () => void;
   onLastMessageUpdate: (roomId: string, message: ChatMessageFragment) => void;
   subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
@@ -60,7 +60,7 @@ function didUserMessageChange(
 
 export function ConversationView({
   roomId,
-  currentUser,
+  currentUserId,
   onBack,
   onLastMessageUpdate,
   subscribeToEvents,
@@ -384,7 +384,7 @@ export function ConversationView({
   };
 
   const currentUserMember = room?.members.edges.find(
-    (edge) => edge.node.user.id === currentUser.id,
+    (edge) => edge.node.user.id === currentUserId,
   );
   const currentUserRole: ChatRoomRole | null =
     currentUserMember?.node.role || null;
@@ -409,7 +409,7 @@ export function ConversationView({
     <div className="flex flex-1 flex-col overflow-hidden">
       <ConversationHeader
         room={room}
-        currentUserId={currentUser.id}
+        currentUserId={currentUserId}
         onToggleMembers={() => setMembersOpen((open) => !open)}
         onBack={onBack}
       />
@@ -417,7 +417,7 @@ export function ConversationView({
       <MessageList
         ref={messageListRef}
         messages={messages}
-        currentUserId={currentUser.id}
+        currentUserId={currentUserId}
         currentUserRole={currentUserRole}
         deletedMessageIds={deletedMessageIds}
         onReply={(message) => setReplyTo(message)}
@@ -460,7 +460,7 @@ export function ConversationView({
         onOpenChange={setMembersOpen}
         roomId={roomId}
         members={room.members.edges}
-        currentUserId={currentUser.id}
+        currentUserId={currentUserId}
         isDirectMessage={room.__typename === "DirectMessageChatRoom"}
         onMembersChange={handleMembersChange}
         viewerCan={room.viewerCan}
