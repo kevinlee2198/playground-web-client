@@ -467,5 +467,5 @@ it("is drawn once and keeps the keyboard's place when the minute changes before 
 
   expect(onRecoverableError).not.toHaveBeenCalled();
   expect(radio).toHaveFocus();
-  expect(screen.getByRole("button", { name: /Start Date/ })).toHaveTextContent("07:21 PM");
+  expect(screen.getByRole("button", { name: /Start Date/ })).toHaveTextContent(/:21 [AP]M$/);
 });

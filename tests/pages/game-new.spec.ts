@@ -117,6 +117,24 @@ test.describe("Create Game Page", () => {
     await expect(complaint).toBeInViewport({ ratio: 1 });
   });
 
+  test.describe("in another time zone than the server's", () => {
+    test.use({ timezoneId: "Pacific/Kiritimati" });
+
+    test("authenticated: the start time is shown as it was typed", async ({
+      authenticatedPage: page,
+    }) => {
+      await page.goto("/en/game");
+      const start = page.getByRole("button", { name: /Start Date/ });
+      await start.click();
+      await page.getByLabel("Start Time").fill("18:00");
+
+      const today = await page.evaluate(() =>
+        new Date().toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" }),
+      );
+      await expect(start).toContainText(`${today} at 06:00 PM`);
+    });
+  });
+
   test("authenticated: rules chosen with the keyboard on a phone are said on the game's page", async ({
     authenticatedPage: page,
     next,

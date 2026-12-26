@@ -29,8 +29,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
-import { useFormatter } from "next-intl";
-import type { ReactNode } from "react";
+import { useFormatter, useTimeZone } from "next-intl";
+import { type ReactNode, useSyncExternalStore } from "react";
 
 export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   return errors.map((e) => {
@@ -295,6 +295,15 @@ export function FormSwitchField({
   );
 }
 
+function useBrowserTimeZone() {
+  const serverTimeZone = useTimeZone();
+  return useSyncExternalStore(
+    () => () => {},
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    () => serverTimeZone,
+  );
+}
+
 interface FormDateTimeFieldProps {
   field: AnyFieldApi;
   label: string;
@@ -313,6 +322,7 @@ export function FormDateTimeField({
   placeholder,
 }: FormDateTimeFieldProps) {
   const format = useFormatter();
+  const timeZone = useBrowserTimeZone();
   const value: Date | undefined = field.state.value;
 
   const timeValue = value
@@ -355,6 +365,7 @@ export function FormDateTimeField({
                   day: "numeric",
                   hour: "2-digit",
                   minute: "2-digit",
+                  timeZone,
                 })
               : placeholder}
           </span>
