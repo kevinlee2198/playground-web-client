@@ -88,7 +88,6 @@ test.describe("logged game page on a 320px-wide phone", () => {
       next,
       mockLoggedGame({
         recording: {
-          recordedAt: "2026-11-23T02:00:00Z",
           recordedBy: {
             id: "user-dev",
             username,

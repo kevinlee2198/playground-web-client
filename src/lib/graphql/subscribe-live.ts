@@ -5,7 +5,7 @@ import { subscribe } from "./subscribe";
 import { operationNameOf, type TypedDocument } from "./typed-document";
 import { isConnected, needsSignIn } from "./ws-client";
 
-type StopReason = "signIn" | "other";
+type StopReason = "signIn" | "refused" | "other";
 
 export type LiveState =
   | { status: "connecting" | "live" | "retrying" }
@@ -20,9 +20,8 @@ function stopReasonOf(error: unknown): StopReason | null {
   if (!Array.isArray(error)) return null;
   const classifications = error.map((each) => parseClassification(each?.extensions?.classification));
   if (classifications.includes("UNAUTHORIZED")) return "signIn";
-  return classifications.includes("FORBIDDEN") || classifications.includes("BAD_REQUEST")
-    ? "other"
-    : null;
+  if (classifications.includes("FORBIDDEN")) return "refused";
+  return classifications.includes("BAD_REQUEST") ? "other" : null;
 }
 
 export function subscribeLive<TResult, TVariables extends Record<string, unknown>>(

@@ -1,6 +1,6 @@
 import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated";
+import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import type {
-  GameLiveFragment,
   GameParticipant_IndividualParticipant_Fragment,
   GameUser_User_Fragment,
   SideScore_PointsScore_Fragment,
@@ -9,7 +9,7 @@ import type {
 } from "@/graphql/game.generated";
 import { buildConnection, emptyConnection } from "./connection";
 
-export type MockGame = NonNullable<GamePageQuery["game"]>;
+export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
 
 type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${string}`>>;
 
@@ -84,7 +84,6 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     startDate: new Date().toISOString(),
     startDay: null,
     recording: null,
-    shareToken: null,
     sportType: "BASKETBALL",
     metadata: {
       __typename: "BasketballGameMetadata",
@@ -115,31 +114,9 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
   return { ...ownerCan(game), ...game };
 }
 
-export function liveGameOf(game: MockGame): GameLiveFragment {
-  return {
-    id: game.id,
-    revision: game.revision,
-    gameStatus: game.gameStatus,
-    canUpdate: game.canUpdate,
-    canDelete: game.canDelete,
-    canStart: game.canStart,
-    canEnd: game.canEnd,
-    canFinalizeResults: game.canFinalizeResults,
-    canUnfinalizeResults: game.canUnfinalizeResults,
-    canManageEditors: game.canManageEditors,
-    canInvite: game.canInvite,
-    canAddParticipants: game.canAddParticipants,
-    canEnterStats: game.canEnterStats,
-    canEnterOwnStats: game.canEnterOwnStats,
-    canAddMedia: game.canAddMedia,
-    canModerateMedia: game.canModerateMedia,
-    canJoin: game.canJoin,
-    canLeave: game.canLeave,
-    visibility: game.visibility,
-    shareToken: game.shareToken,
-    metadata: game.metadata,
-    participants: game.participants,
-  };
+export function eventGameOf(game: MockGame): GameDetailFragment {
+  const { media: _media, ...eventGame } = game;
+  return eventGame;
 }
 
 export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
@@ -156,7 +133,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
     startDate: "2026-11-22T06:00:00Z",
     startDay: "2026-11-22",
     recording: {
-      recordedAt: "2026-11-23T02:00:00Z",
       recordedBy: {
         id: "user-dev",
         username: "dev",
@@ -164,7 +140,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
         profilePicture: null,
       },
     },
-    shareToken: "AbCdEfGhIjKlMnOpQrStUv",
     visibility: "PUBLIC",
     description: null,
     participants: buildConnection([

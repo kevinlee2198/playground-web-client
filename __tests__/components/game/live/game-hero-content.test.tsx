@@ -1,9 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
 vi.mock("@/components/game/game-score-block", () => ({
   GameScoreBlock: ({ statusPill }: { statusPill: React.ReactNode }) => statusPill,
 }));

@@ -13,7 +13,6 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: vi.fn() }));
 vi.mock("@/components/game/live/game-detail-client", () => ({ GameDetailClient: () => null }));
-vi.mock("@/components/game/game-detail-hero", () => ({ GameDetailHero: () => null }));
 vi.mock("@/components/game/back-button", () => ({ BackButton: () => null }));
 vi.mock("next-intl/server", () => import("../../helpers/server-translations"));
 

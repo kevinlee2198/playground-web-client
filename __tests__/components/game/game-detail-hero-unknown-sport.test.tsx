@@ -1,22 +1,7 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next-intl/server", async () => {
-  const { createFormatter, createTranslator } = await import("next-intl");
-  const { getMessageFallback } = await import("@/i18n/message-fallback");
-  const { default: messages } = await import("../../../messages/en.json");
-  return {
-    getTranslations: () =>
-      Promise.resolve(createTranslator({ locale: "en", messages, getMessageFallback })),
-    getFormatter: () =>
-      Promise.resolve(createFormatter({ locale: "en", timeZone: "UTC" })),
-  };
-});
-
 vi.mock("@/i18n/navigation", () => ({ Link: "a" }));
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
 vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
@@ -26,16 +11,15 @@ import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
-async function renderHero(overrides: Partial<GameDetailFragment>) {
+function renderHero(overrides: Partial<GameDetailFragment>) {
   return renderWithMessages(
-    await GameDetailHero({
-      game: basketballGameDetail({
+    <GameDetailHero
+      game={basketballGameDetail({
         ...unknownSport,
         participants: unknownScoreSides,
         ...overrides,
-      }),
-      locationText: null,
-    }),
+      })}
+    />,
   );
 }
 
@@ -48,8 +32,8 @@ describe("GameDetailHero with a sport it does not know", () => {
     [GameStatus.SCHEDULED, "Upcoming"],
     [GameStatus.IN_PROGRESS, "Live"],
     [GameStatus.COMPLETE, "Final"],
-  ])("shows a %s game's matchup and status on the neutral surface", async (gameStatus, status) => {
-    const { container } = await renderHero({ gameStatus });
+  ])("shows a %s game's matchup and status on the neutral surface", (gameStatus, status) => {
+    const { container } = renderHero({ gameStatus });
 
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.getByText(status)).toBeInTheDocument();

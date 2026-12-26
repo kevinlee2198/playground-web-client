@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   CATEGORY_KEYS,
   columnFieldsOf,
-  selectedPaths,
+  GAME_PAGE_PATHS,
   statFieldsOf,
 } from "../../helpers/stat-fields";
 
-describe.each(CATEGORY_KEYS)("the read document of %s", (category) => {
+describe.each(CATEGORY_KEYS)("what the game page reads of %s", (category) => {
   const { definition, typeName } = STAT_CATEGORIES[category];
 
   it("selects every field its definition uses", () => {
@@ -16,27 +16,15 @@ describe.each(CATEGORY_KEYS)("the read document of %s", (category) => {
     expect(statFieldsOf(category)).toEqual(expect.arrayContaining(used));
   });
 
-  it("selects the id, the version and the user of a row, and where the next page starts", () => {
-    const paths = selectedPaths(category);
-
+  it("selects the id, the version and the user of a row", () => {
     for (const end of [
-      `.node/${typeName}.id`,
-      `.node/${typeName}.version`,
+      `/${typeName}.id`,
+      `/${typeName}.version`,
       `/${typeName}.user/User.__typename`,
       `/${typeName}.user/User.id`,
-      `/${typeName}.user/User.displayName`,
       `/${typeName}.user/HiddenUser.__typename`,
-      "/PageInfo.hasNextPage",
-      "/PageInfo.endCursor",
     ]) {
-      expect(paths).toContainEqual(expect.stringMatching(new RegExp(`${RegExp.escape(end)}$`)));
+      expect(GAME_PAGE_PATHS).toContainEqual(expect.stringMatching(new RegExp(`${RegExp.escape(end)}$`)));
     }
-  });
-
-  it("takes the page as variables", () => {
-    const paths = selectedPaths(category);
-
-    expect(paths).toContainEqual(expect.stringMatching(/\(first: \$first\)$/));
-    expect(paths).toContainEqual(expect.stringMatching(/\(after: \$after\)$/));
   });
 });

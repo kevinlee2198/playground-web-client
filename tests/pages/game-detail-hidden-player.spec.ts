@@ -102,7 +102,7 @@ test.describe("what the browser receives", () => {
 
   test("nor does a later refresh of the page", async ({ authenticatedPage, next }) => {
     const flights = collectFlights(authenticatedPage);
-    answerGamePage(next, game, { BASKETBALL: null });
+    answerGamePage(next, game, null);
     await authenticatedPage.goto("/en/game/game-hidden-payload");
     const retry = authenticatedPage.getByRole("button", { name: "Try again" });
     await expect(retry).toBeVisible();

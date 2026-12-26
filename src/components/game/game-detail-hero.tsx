@@ -1,3 +1,5 @@
+"use client";
+
 import { GameDescription } from "@/components/game/game-description";
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
 import { getParticipantName } from "@/components/game/score/participant-utils";
@@ -14,21 +16,18 @@ import {
 } from "@/lib/constants";
 import { formatGameDate, gameDateTimeAttr } from "@/lib/game-date";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { formatAddress } from "@/lib/location-utils";
 import { cn } from "@/lib/utils";
 import { Calendar, Lock, MapPin } from "lucide-react";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { useFormatter, useTranslations } from "next-intl";
 
 interface GameDetailHeroProps {
   game: GameDetailFragment;
-  locationText: string | null;
 }
 
-export async function GameDetailHero({
-  game,
-  locationText,
-}: GameDetailHeroProps) {
-  const t = await getTranslations();
-  const format = await getFormatter();
+export function GameDetailHero({ game }: GameDetailHeroProps) {
+  const t = useTranslations();
+  const format = useFormatter();
 
   const sportFormat = getFormatFromMetadata(game.metadata);
 
@@ -41,6 +40,7 @@ export async function GameDetailHero({
   const formattedDate = formatGameDate(format, game, "hero");
   const dateTimeAttr = gameDateTimeAttr(game);
   const recordedBy = game.recording?.recordedBy ?? null;
+  const locationText = game.location ? formatAddress(game.location.address) : null;
 
   return (
     <section

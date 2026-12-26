@@ -224,7 +224,7 @@ test.describe("Game Detail Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerGamePage(next, rosteredGame, { BASKETBALL: null });
+    answerGamePage(next, rosteredGame, null);
     await authenticatedPage.goto("/en/game/game-1");
 
     const main = authenticatedPage.getByRole("main");
@@ -234,12 +234,20 @@ test.describe("Game Detail Page", () => {
 
     const retry = stats.getByRole("button", { name: "Try again" });
     await waitUntilLive(retry);
+    const alerts = await stats.evaluateHandle((section) => {
+      const seen: (string | null | undefined)[] = [];
+      new MutationObserver(() => {
+        seen.push(section.querySelector("[role='alert']")?.textContent);
+      }).observe(section, { subtree: true, childList: true });
+      return seen;
+    });
     answerGamePage(next, rosteredGame);
     await retry.click();
 
     await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
     await expect(stats.getByRole("alert")).toHaveCount(0);
     await expect(stats).toBeFocused();
+    expect(await alerts.jsonValue()).not.toContain("Something went wrong");
   });
 
   for (const { read, address, answerAfter } of HEADER_READS) {
@@ -248,7 +256,7 @@ test.describe("Game Detail Page", () => {
       next.onFetch(answerAfter(release.promise));
       const request = authenticatedPage.waitForRequest(address);
       const response = authenticatedPage.waitForResponse(address);
-      answerGamePage(next, rosteredGame, { BASKETBALL: null });
+      answerGamePage(next, rosteredGame, null);
       await authenticatedPage.goto("/en/game/game-1");
       const stats = authenticatedPage
         .getByRole("main")
@@ -276,7 +284,7 @@ test.describe("Game Detail Page", () => {
       participants: scoredTeams,
       ...nothingAllowed,
     };
-    answerGamePage(next, game, { BASKETBALL: null });
+    answerGamePage(next, game, null);
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
     const retry = main.getByRole("button", { name: "Try again" });
@@ -396,28 +404,6 @@ test.describe("Game Detail Page", () => {
       expect(isShortened).toBe(true);
     });
   }
-
-  test("authenticated: stats that take more than one page all show", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    const players = Array.from({ length: 101 }, (_, i) =>
-      mockUserRef(`user-${i + 1}`, `Player ${i + 1}`),
-    );
-    answerGamePage(
-      next,
-      {
-        gameStatus: "COMPLETE",
-        participants: buildConnection([mockTeam({ roster: players })]),
-      },
-      { BASKETBALL: players.map((user) => mockBasketballStatsRow({ id: user.id, user, points: 1 })) },
-    );
-    await authenticatedPage.goto("/en/game/game-1");
-
-    const grid = authenticatedPage.getByRole("grid", { name: "Team A" });
-    await expect(grid.getByRole("rowheader")).toHaveCount(101);
-    await expect(grid.getByRole("rowheader", { name: "Player 101" })).toBeVisible();
-  });
 
   test("authenticated: a status and visibility the app does not know show no message key", async ({
     authenticatedPage,

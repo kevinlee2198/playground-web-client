@@ -1,22 +1,19 @@
+import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import { STAT_CATEGORIES, type StatCategoryKey } from "@/lib/stats/categories";
 import type { ComputedColumn } from "@/lib/stats/definition";
-import { STATS_QUERIES } from "@/lib/stats/queries";
 import { compareSelections } from "./selection-comparison";
 
 export const CATEGORY_KEYS = Object.keys(STAT_CATEGORIES) as StatCategoryKey[];
 
 const SHARED_FIELDS = new Set(["id", "version"]);
 
-export function selectedPaths(category: StatCategoryKey): string[] {
-  const query = STATS_QUERIES[category];
-  return compareSelections(query, query).same;
-}
+export const GAME_PAGE_PATHS = compareSelections(GamePageDocument, GamePageDocument).same;
 
 export function statFieldsOf(category: StatCategoryKey): string[] {
-  const ofRow = new RegExp(`\\.node/${STAT_CATEGORIES[category].typeName}\\.(\\w+)$`);
-  return selectedPaths(category)
-    .flatMap((path) => ofRow.exec(path)?.[1] ?? [])
-    .filter((field) => !SHARED_FIELDS.has(field));
+  const ofRow = new RegExp(`/${STAT_CATEGORIES[category].typeName}\\.(\\w+)$`);
+  return GAME_PAGE_PATHS.flatMap((path) => ofRow.exec(path)?.[1] ?? []).filter(
+    (field) => !SHARED_FIELDS.has(field),
+  );
 }
 
 function fieldsReadBy(value: ComputedColumn<never, string>["value"]): string[] {

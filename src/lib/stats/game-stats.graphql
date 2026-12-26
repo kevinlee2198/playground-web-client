@@ -1,139 +1,32 @@
-query GameBasketballStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: basketballStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...BasketballStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+fragment GameStats on GameStats {
+  BASKETBALL: basketball {
+    ...BasketballStatsRow
   }
-}
-
-query GamePickleballStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: pickleballStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...PickleballStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  PICKLEBALL: pickleball {
+    ...PickleballStatsRow
   }
-}
-
-query GameTennisStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: tennisStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...TennisStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  TENNIS: tennis {
+    ...TennisStatsRow
   }
-}
-
-query GameVolleyballStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: volleyballStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...VolleyballStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  VOLLEYBALL: volleyball {
+    ...VolleyballStatsRow
   }
-}
-
-query GameBaseballBattingStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: baseballBattingStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...BaseballBattingStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  BASEBALL_BATTING: baseballBatting {
+    ...BaseballBattingStatsRow
   }
-}
-
-query GameBaseballPitchingStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: baseballPitchingStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...BaseballPitchingStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  BASEBALL_PITCHING: baseballPitching {
+    ...BaseballPitchingStatsRow
   }
-}
-
-query GameBaseballFieldingStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: baseballFieldingStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...BaseballFieldingStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  BASEBALL_FIELDING: baseballFielding {
+    ...BaseballFieldingStatsRow
   }
-}
-
-query GameFootballOffensiveStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: footballOffensiveStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...FootballOffensiveStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  FOOTBALL_OFFENSIVE: footballOffensive {
+    ...FootballOffensiveStatsRow
   }
-}
-
-query GameFootballDefensiveStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: footballDefensiveStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...FootballDefensiveStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  FOOTBALL_DEFENSIVE: footballDefensive {
+    ...FootballDefensiveStatsRow
   }
-}
-
-query GameFootballSpecialTeamsStats($gameId: ID!, $first: Int!, $after: String) {
-  stats: footballSpecialTeamsStats(input: { gameIds: [$gameId] }, first: $first, after: $after) {
-    edges {
-      node {
-        ...FootballSpecialTeamsStatsRow
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
+  FOOTBALL_SPECIAL_TEAMS: footballSpecialTeams {
+    ...FootballSpecialTeamsStatsRow
   }
 }

@@ -1,7 +1,11 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { GameEventsDocument, type GameEventsSubscription } from "@/hooks/game-events.generated";
 import { operationNameOf } from "@/lib/graphql/typed-document";
+import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
+import { withStats } from "./game-answers";
 import { eventPayload } from "./graphql-mock";
+import { mockGameStats } from "./mock-data/game-stats";
+import { eventGameOf, type MockGame } from "./mock-data/games";
 
 type GameEvent = GameEventsSubscription["gameEvents"];
 
@@ -14,12 +18,18 @@ interface ClientMessage {
 function gameSubscription(socket: WebSocketRoute, id: string | undefined) {
   const send = (type: string, payload: unknown) =>
     socket.send(JSON.stringify({ id, type, payload }));
+  const sendEvent = (event: GameEvent) =>
+    send("next", eventPayload(GameEventsDocument, { gameEvents: event }));
   return {
-    send: (event: GameEvent) =>
-      send("next", eventPayload(GameEventsDocument, { gameEvents: event })),
-    start() {
-      this.send({ __typename: "GameSubscriptionStartedEvent" });
-    },
+    start: (game: MockGame, stats: Partial<GameStatsFragment>) =>
+      sendEvent({
+        __typename: "GameSubscriptionStartedEvent",
+        game: withStats(eventGameOf(game), stats),
+      }),
+    change: (game: MockGame) =>
+      sendEvent({ __typename: "GameChangedEvent", game: eventGameOf(game) }),
+    stats: (stats: Partial<GameStatsFragment>) =>
+      sendEvent({ __typename: "GameStatsChangedEvent", stats: mockGameStats(stats) }),
     fail: (classification: string) =>
       send("error", [{ message: classification, extensions: { classification } }]),
   };

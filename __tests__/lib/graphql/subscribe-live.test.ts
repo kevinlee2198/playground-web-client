@@ -323,7 +323,7 @@ describe("a connection without a token", () => {
 
 describe("an error that ends the subscription", () => {
   it.each([
-    ["FORBIDDEN", "stopped: other"],
+    ["FORBIDDEN", "stopped: refused"],
     ["BAD_REQUEST", "stopped: other"],
     ["UNAUTHORIZED", "stopped: signIn"],
   ])("stops for good when it is %s", async (classification, expected) => {

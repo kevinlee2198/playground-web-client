@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { mockGameStats } from "../../../tests/fixtures/mock-data/game-stats";
 import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -24,6 +25,7 @@ vi.mock("@/lib/who-is-here", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
+  useRouter: () => ({ refresh: () => {} }),
   Link: () => null,
 }));
 vi.mock("@/app/api/read/notifications/read-notifications", () => ({
@@ -38,12 +40,12 @@ vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverla
 import { PagePerson } from "@/components/auth/page-person";
 import { Navbar } from "@/components/playground/navbar";
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
-import { useGameSubscription } from "@/hooks/use-game-subscription";
+import { useGameEvents } from "@/hooks/use-game-events";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };
 const GAME_EVENT = {
-  data: { gameEvents: { __typename: "BasketballStatsSavedEvent", basketballStats: [] } },
+  data: { gameEvents: { __typename: "GameStatsChangedEvent", stats: mockGameStats() } },
 };
 
 let server: ReturnType<typeof createFakeSocketServer>["server"];
@@ -62,12 +64,8 @@ function Chat() {
 }
 
 function Game() {
-  const { state } = useGameSubscription("42", {
-    onGame: () => true,
-    onBasketballStats: () => {},
-    onCatchUpStart: () => () => true,
-  });
-  return <output>{state.status}</output>;
+  const { status } = useGameEvents("42", { onGame: () => {}, onStats: () => {} });
+  return <output>{status}</output>;
 }
 
 async function settle() {

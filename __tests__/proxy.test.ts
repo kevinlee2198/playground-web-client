@@ -780,7 +780,6 @@ describe("the pages that go through the proxy", () => {
     "/_next/static/chunks/app.js",
     "/_next/image",
     "/api/health",
-    "/api/games/7/live",
     "/api/auth/get-session",
   ])("%s does not", (path) => {
     expect(matches(path)).toBe(false);

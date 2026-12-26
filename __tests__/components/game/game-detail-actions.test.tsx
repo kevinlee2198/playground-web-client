@@ -23,10 +23,6 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
-
 vi.mock("@/app/[locale]/game/actions", () => ({
   startGame: vi.fn(),
   endGame: vi.fn(),
@@ -316,7 +312,7 @@ describe("GameDetailActions", () => {
     ["editable for a planned game", null, "Start editable"],
     [
       "fixed for a game recorded after it was played",
-      { recordedAt: "2026-03-11T02:00:00Z", recordedBy: null },
+      { recordedBy: null },
       "Start fixed",
     ],
   ])("keeps the start date %s", (_what, recording, shown) => {

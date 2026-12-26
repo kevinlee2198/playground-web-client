@@ -50,7 +50,7 @@ export type StatsFragment<K extends StatCategoryKey> = StatsRowFragments[K];
 export type StatsRows<K extends StatCategoryKey> = UserStatsRow<StatsFragment<K>>[];
 
 export type GameStatsSnapshot = {
-  [K in StatCategoryKey]?: StatsRows<K> | null;
+  [K in StatCategoryKey]?: readonly StatsFragment<K>[] | null;
 };
 
 type SectionKey =

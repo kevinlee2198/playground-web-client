@@ -1,13 +1,11 @@
 import { BackButton } from "@/components/game/back-button";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
-import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { pageFor } from "@/components/playground/page-for";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
-import { formatAddress } from "@/lib/location-utils";
-import { loadGameStats } from "@/lib/stats/load-game-stats";
+import { userStatsOf } from "@/lib/stats/user-stats";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound, unstable_rethrow } from "next/navigation";
@@ -64,12 +62,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
     notFound();
   }
 
-  const { media, ...game } = loadedGame;
-  const stats = await loadGameStats(game);
-
-  const locationText = game.location
-    ? formatAddress(game.location.address)
-    : null;
+  const { media, stats, ...game } = loadedGame;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
@@ -81,11 +74,9 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
         game={game}
         initialMedia={media.edges}
         initialMediaPageInfo={media.pageInfo}
-        initialStats={stats}
+        initialStats={stats && userStatsOf(stats)}
         currentUserId={currentUserId}
-      >
-        <GameDetailHero game={game} locationText={locationText} />
-      </GameDetailClient>
+      />
     </div>
   );
 }

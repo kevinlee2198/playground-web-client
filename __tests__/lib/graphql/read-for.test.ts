@@ -6,13 +6,13 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken: async () => ({ kind: "noSession" }) }));
 
-import { GameCatchUpDocument } from "@/app/api/games/[id]/live/game-catch-up.generated";
+import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import { readFor } from "@/lib/graphql/read-for";
 
 const game = { id: "7" };
 
 function readGame(needs: "person" | "anyone") {
-  return readFor(needs, GameCatchUpDocument, { id: "7" }, (data) => data.game);
+  return readFor(needs, GamePageDocument, { id: "7" }, (data) => data.game);
 }
 
 function errorsOf(...classifications: string[]) {
