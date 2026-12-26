@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { assertEnumType, buildSchema } from "graphql";
+import { assertEnumType, assertInputObjectType, buildSchema } from "graphql";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../../helpers/accepted-token"));
@@ -33,6 +33,18 @@ describe("what is sent of the entries", () => {
       },
       { userId: "8", set: {}, increments: [{ field: "HITS_ALLOWED", by: -1 }] },
     ]);
+  });
+
+  it.each(CATEGORY_KEYS)("names every field a person can enter as the schema does: %s", (category) => {
+    const { definition, typeName } = STAT_CATEGORIES[category];
+    const row = Object.fromEntries(
+      Object.keys(definition.inputs).map((field) => [field, { shown: null, send: { set: null } }]),
+    );
+    const fields = assertInputObjectType(schema.getType(`${typeName}Values`)).getFields();
+
+    const [{ set }] = changesOf({ "7": row });
+
+    expect(Object.keys(set).sort()).toEqual(Object.keys(fields).sort());
   });
 
   it.each(CATEGORY_KEYS)("names every field a person can tap as the schema does: %s", (category) => {
