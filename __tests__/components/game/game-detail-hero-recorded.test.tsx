@@ -59,7 +59,6 @@ import type { GameDetailFragment } from "@/components/game/live/game-detail-clie
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
 const recording: NonNullable<GameDetailFragment["recording"]> = {
-  recordedAt: "2026-11-23T02:00:00Z",
   recordedBy: {
     id: "9",
     username: "dev",

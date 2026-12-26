@@ -35,7 +35,6 @@ fragment GameDetail on Game {
   startDate
   startDay
   recording {
-    recordedAt
     recordedBy {
       ...UserRef
     }

@@ -133,7 +133,6 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
     startDate: "2026-11-22T06:00:00Z",
     startDay: "2026-11-22",
     recording: {
-      recordedAt: "2026-11-23T02:00:00Z",
       recordedBy: {
         id: "user-dev",
         username: "dev",
