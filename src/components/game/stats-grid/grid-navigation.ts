@@ -122,10 +122,11 @@ function resolveEntryKey(
       case "Escape":
         return { kind: "cancel" };
       case "/": {
-        const next = cellAt(matrix, { row: from.row, index: from.index + 1 });
-        const isMadeHalf =
-          matrix.body[from.index].columnId === matrix.body[from.index + 1]?.columnId;
-        return next && isMadeHalf ? { kind: "typeOver", to: next } : NONE;
+        const { columnId } = matrix.body[from.index];
+        const next = matrix.body.at(from.index + 1);
+        return next?.columnId === columnId
+          ? { kind: "typeOver", to: { rowKey: active.rowKey, targetId: next.id } }
+          : NONE;
       }
       case "ArrowUp":
       case "ArrowDown":

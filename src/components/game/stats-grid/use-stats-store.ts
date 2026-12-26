@@ -123,7 +123,7 @@ export function useSteadyOrder(
     ...shown.filter((id) => liveIds.includes(id)),
     ...liveIds.filter((id) => !shown.includes(id)),
   ];
-  if (kept?.sort === sort && kept.ids.join(" ") === ids.join(" ")) return kept.ids;
+  if (shown.join(" ") === ids.join(" ")) return shown;
   setKept({ ids, sort });
   return ids;
 }
