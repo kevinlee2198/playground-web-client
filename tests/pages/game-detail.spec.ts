@@ -1108,6 +1108,85 @@ test.describe("Game Detail Page", () => {
   });
 });
 
+test.describe("saving a score", () => {
+  async function saveScore(page: Page, button: string, scoreA: number, scoreB: number) {
+    const openButton = page.getByRole("button", { name: button });
+    await waitUntilLive(openButton);
+    await openButton.click();
+    await page.getByRole("spinbutton", { name: "Team A" }).fill(String(scoreA));
+    await page.getByRole("spinbutton", { name: "Team B" }).fill(String(scoreB));
+    await page.getByRole("button", { name: "Save Score" }).click();
+  }
+
+  function answerSave(next: NextFixture) {
+    next.onFetch(
+      answer(SaveGameScoreDocument, () => ({
+        data: { saveGameScore: { __typename: "SaveGameScoreResponse" as const } },
+      })),
+    );
+  }
+
+  async function expectSaved(page: Page) {
+    const main = page.getByRole("main");
+    await expect(main.getByText("45", { exact: true })).toBeVisible();
+    await expect(main.getByText("38", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit Score" })).toBeFocused();
+  }
+
+  test("authenticated: adding the score of a complete game shows it, with the focus on the pencil", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const complete: Partial<MockGame> = { gameStatus: "COMPLETE", revision: 1 };
+    answerGamePage(next, {
+      ...complete,
+      participants: buildConnection([
+        mockTeam({ id: "p1", name: "Team A" }),
+        mockTeam({ id: "p2", name: "Team B" }),
+      ]),
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+
+    answerGamePage(next, { ...complete, revision: 2, participants: scoredTeams });
+    answerSave(next);
+    await saveScore(authenticatedPage, "Add Score", 45, 38);
+
+    await expectSaved(authenticatedPage);
+  });
+
+  test("authenticated: an admin of the league edits the score of a game with statistics for managers only", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const seenByAdmin: Partial<MockGame> = {
+      ...nothingAllowed,
+      canUpdate: true,
+      canFinalizeResults: true,
+      canAddParticipants: true,
+      canEnterStats: true,
+      gameStatus: "COMPLETE",
+      statEntryMode: "MANAGER_ONLY",
+    };
+    answerGamePage(next, {
+      ...seenByAdmin,
+      revision: 1,
+      participants: buildConnection([
+        mockTeam({ id: "p1", name: "Team A", score: pointsScore(44) }),
+        mockTeam({ id: "p2", name: "Team B", score: pointsScore(37) }),
+      ]),
+    });
+    await authenticatedPage.goto("/en/game/game-1");
+    await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeVisible();
+
+    answerGamePage(next, { ...seenByAdmin, revision: 2, participants: scoredTeams });
+    answerSave(next);
+    await saveScore(authenticatedPage, "Edit Score", 45, 38);
+
+    await expectSaved(authenticatedPage);
+  });
+});
+
 test.describe("ending a game", () => {
   async function confirmEnd(page: Page) {
     const endButton = page.getByRole("button", { name: "End Game" });
