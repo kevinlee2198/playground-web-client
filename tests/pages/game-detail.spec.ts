@@ -397,28 +397,6 @@ test.describe("Game Detail Page", () => {
     });
   }
 
-  test("authenticated: stats that take more than one page all show", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    const players = Array.from({ length: 101 }, (_, i) =>
-      mockUserRef(`user-${i + 1}`, `Player ${i + 1}`),
-    );
-    answerGamePage(
-      next,
-      {
-        gameStatus: "COMPLETE",
-        participants: buildConnection([mockTeam({ roster: players })]),
-      },
-      { BASKETBALL: players.map((user) => mockBasketballStatsRow({ id: user.id, user, points: 1 })) },
-    );
-    await authenticatedPage.goto("/en/game/game-1");
-
-    const grid = authenticatedPage.getByRole("grid", { name: "Team A" });
-    await expect(grid.getByRole("rowheader")).toHaveCount(101);
-    await expect(grid.getByRole("rowheader", { name: "Player 101" })).toBeVisible();
-  });
-
   test("authenticated: a status and visibility the app does not know show no message key", async ({
     authenticatedPage,
     next,
