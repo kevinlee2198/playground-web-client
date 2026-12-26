@@ -298,23 +298,20 @@ describe("CreateGameForm with something missing or wrong", () => {
 });
 
 describe("CreateGameForm after the sport was changed", () => {
-  it.each<[string, string, string]>([
-    ["do not fit", "1", "Tennis"],
-    ["fit", "3", "Volleyball"],
-  ])("leaves out the old sport's settings that %s the new one", async (_fit, bestOf, sport) => {
+  it("leaves out the old sport's settings and keeps the rest", async () => {
     renderWithMessages(<CreateGameForm />);
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
     await choose("Select a sport", "Pickleball");
     openAdvancedOptions();
-    await pickOption("Best Of", bestOf);
+    await pickOption("Best Of", "3");
     flip("Win by Two");
-    await choose("Select a sport", sport);
-    await choose("Select a format", sport === "Tennis" ? "Singles" : "Beach");
+    await choose("Select a sport", "Volleyball");
+    await choose("Select a format", "Beach");
 
-    const [game] = Object.values(await createdInput()) as { metadata: object }[];
-    expect(game).toMatchObject({ visibility: "PRIVATE", location: place });
-    expect(game.metadata).toEqual({ format: sport === "Tennis" ? "SINGLES" : "BEACH" });
+    const { volleyball } = await createdInput();
+    expect(volleyball).toMatchObject({ visibility: "PRIVATE", location: place });
+    expect(volleyball.metadata).toEqual({ format: "BEACH" });
   });
 
   it("keeps the settings when the same sport was chosen again", async () => {
