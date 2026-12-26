@@ -1,0 +1,139 @@
+mutation SaveBasketballStats($input: SaveBasketballStatsInput!) {
+  saveBasketballStats(input: $input) {
+    __typename
+    ... on SaveBasketballStatsResponse {
+      stats {
+        ...BasketballStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SavePickleballStats($input: SavePickleballStatsInput!) {
+  savePickleballStats(input: $input) {
+    __typename
+    ... on SavePickleballStatsResponse {
+      stats {
+        ...PickleballStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveTennisStats($input: SaveTennisStatsInput!) {
+  saveTennisStats(input: $input) {
+    __typename
+    ... on SaveTennisStatsResponse {
+      stats {
+        ...TennisStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveVolleyballStats($input: SaveVolleyballStatsInput!) {
+  saveVolleyballStats(input: $input) {
+    __typename
+    ... on SaveVolleyballStatsResponse {
+      stats {
+        ...VolleyballStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveBaseballBattingStats($input: SaveBaseballBattingStatsInput!) {
+  saveBaseballBattingStats(input: $input) {
+    __typename
+    ... on SaveBaseballBattingStatsResponse {
+      stats {
+        ...BaseballBattingStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveBaseballPitchingStats($input: SaveBaseballPitchingStatsInput!) {
+  saveBaseballPitchingStats(input: $input) {
+    __typename
+    ... on SaveBaseballPitchingStatsResponse {
+      stats {
+        ...BaseballPitchingStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveBaseballFieldingStats($input: SaveBaseballFieldingStatsInput!) {
+  saveBaseballFieldingStats(input: $input) {
+    __typename
+    ... on SaveBaseballFieldingStatsResponse {
+      stats {
+        ...BaseballFieldingStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveFootballOffensiveStats($input: SaveFootballOffensiveStatsInput!) {
+  saveFootballOffensiveStats(input: $input) {
+    __typename
+    ... on SaveFootballOffensiveStatsResponse {
+      stats {
+        ...FootballOffensiveStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveFootballDefensiveStats($input: SaveFootballDefensiveStatsInput!) {
+  saveFootballDefensiveStats(input: $input) {
+    __typename
+    ... on SaveFootballDefensiveStatsResponse {
+      stats {
+        ...FootballDefensiveStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SaveFootballSpecialTeamsStats($input: SaveFootballSpecialTeamsStatsInput!) {
+  saveFootballSpecialTeamsStats(input: $input) {
+    __typename
+    ... on SaveFootballSpecialTeamsStatsResponse {
+      stats {
+        ...FootballSpecialTeamsStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}

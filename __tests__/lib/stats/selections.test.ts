@@ -4,8 +4,10 @@ import {
   CATEGORY_KEYS,
   columnFieldsOf,
   GAME_PAGE_PATHS,
+  saveDocumentOf,
   statFieldsOf,
 } from "../../helpers/stat-fields";
+import { compareSelections } from "../../helpers/selection-comparison";
 
 describe.each(CATEGORY_KEYS)("what the game page reads of %s", (category) => {
   const { definition, typeName } = STAT_CATEGORIES[category];
@@ -26,5 +28,14 @@ describe.each(CATEGORY_KEYS)("what the game page reads of %s", (category) => {
     ]) {
       expect(GAME_PAGE_PATHS).toContainEqual(expect.stringMatching(new RegExp(`${RegExp.escape(end)}$`)));
     }
+  });
+
+  it("reads the same fields of a saved row as the game page", () => {
+    const ofRow = (paths: string[]) =>
+      paths.flatMap((path) => path.split(`/${typeName}.`)[1] ?? []).sort();
+    const saveDocument = saveDocumentOf(category);
+    const saved = ofRow(compareSelections(saveDocument, saveDocument).same);
+
+    expect(saved).toEqual(ofRow(GAME_PAGE_PATHS));
   });
 });

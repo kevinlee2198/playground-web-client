@@ -1,4 +1,6 @@
 import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import * as saveStatsDocuments from "@/app/[locale]/game/save-stats.generated";
+import type { TypedDocument } from "@/lib/graphql/typed-document";
 import { STAT_CATEGORIES, type StatCategoryKey } from "@/lib/stats/categories";
 import type { ComputedColumn } from "@/lib/stats/definition";
 import { compareSelections } from "./selection-comparison";
@@ -14,6 +16,11 @@ export function statFieldsOf(category: StatCategoryKey): string[] {
   return GAME_PAGE_PATHS.flatMap((path) => ofRow.exec(path)?.[1] ?? []).filter(
     (field) => !SHARED_FIELDS.has(field),
   );
+}
+
+export function saveDocumentOf(category: StatCategoryKey): TypedDocument<object, unknown> {
+  const documents: Readonly<Record<string, string>> = saveStatsDocuments;
+  return documents[`Save${STAT_CATEGORIES[category].typeName}Document`] as TypedDocument<object, unknown>;
 }
 
 function fieldsReadBy(value: ComputedColumn<never, string>["value"]): string[] {
