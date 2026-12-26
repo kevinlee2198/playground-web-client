@@ -1218,33 +1218,82 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     await expectNoSidewaysScroll(page.locator("html"));
   });
 
-  test("authenticated: the bar and the New Game button never cover the number Tab leads to", async ({
+  async function focusAtLowerEdge(control: Locator, atEdge = control) {
+    await control.evaluate((element) => element.focus({ preventScroll: true }));
+    await atEdge.evaluate((element) =>
+      window.scrollBy({
+        top: element.getBoundingClientRect().bottom - window.innerHeight + 10,
+        behavior: "instant",
+      }),
+    );
+  }
+
+  const waysToANumber = [
+    {
+      way: "Tab",
+      leadsTo: "Bob Example, Set 2",
+      go: async (page: Page, number: Locator) => {
+        const before = page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 2` });
+        await focusAtLowerEdge(before, number);
+        await page.keyboard.press("Tab");
+      },
+    },
+    {
+      way: "a refused Save",
+      leadsTo: "Bob Example, Set 2",
+      go: async (page: Page, number: Locator) => {
+        await number.fill("1000");
+        await focusAtLowerEdge(page.getByRole("spinbutton", { name: "Bob Example, Set 1" }), number);
+        await page.keyboard.press("Enter");
+      },
+    },
+    {
+      way: "Add Set",
+      leadsTo: `${longNamed.displayName}, Set 5`,
+      go: async (page: Page) => {
+        await focusAtLowerEdge(page.getByRole("button", { name: "Add Set" }));
+        await page.keyboard.press("Enter");
+      },
+    },
+  ];
+
+  for (const { way, leadsTo, go } of waysToANumber) {
+    test(`authenticated: the bar and the New Game button never cover the number ${way} leads to`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      answerGamePage(next, { ...longTennisGame, gameStatus: "COMPLETE" });
+      await page.goto("/en/game/game-1");
+      const newGame = (await page.locator("[data-slot=new-game]").boundingBox())!;
+      await openScoreForm(page);
+      await expect(
+        page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 4` }),
+      ).toBeFocused();
+
+      const number = page.getByRole("spinbutton", { name: leadsTo });
+      await go(page, number);
+
+      await expect(number).toBeFocused();
+      const lowerEdge = () => number.evaluate((input) => input.getBoundingClientRect().bottom);
+      await expect.poll(lowerEdge).toBeLessThanOrEqual(newGame.y + 1);
+    });
+  }
+
+  test("authenticated: a number clicked low on the page is replaced by what is typed", async ({
     authenticatedPage: page,
     next,
   }) => {
     answerGamePage(next, { ...longTennisGame, gameStatus: "COMPLETE" });
     await page.goto("/en/game/game-1");
-    const newGame = (await page.locator("[data-slot=new-game]").boundingBox())!;
     await openScoreForm(page);
-    await expect(
-      page.getByRole("spinbutton", { name: `${longNamed.displayName}, Set 4` }),
-    ).toBeFocused();
 
     const number = page.getByRole("spinbutton", { name: "Bob Example, Set 2" });
-    await page
-      .getByRole("spinbutton", { name: `${longNamed.displayName}, Set 2` })
-      .evaluate((input) => input.focus({ preventScroll: true }));
-    await number.evaluate((input) =>
-      window.scrollBy({
-        top: input.getBoundingClientRect().bottom - window.innerHeight + 10,
-        behavior: "instant",
-      }),
-    );
-    await page.keyboard.press("Tab");
+    await number.fill("358");
+    await focusAtLowerEdge(page.getByRole("button", { name: "Cancel" }), number);
+    await number.click({ position: { x: 40, y: 4 } });
+    await page.keyboard.type("7");
 
-    await expect(number).toBeFocused();
-    const lowerEdge = () => number.evaluate((input) => input.getBoundingClientRect().bottom);
-    await expect.poll(lowerEdge).toBeLessThanOrEqual(newGame.y + 1);
+    await expect(number).toHaveValue("7");
   });
 
   test("authenticated: each set stays on one line", async ({ authenticatedPage: page, next }) => {

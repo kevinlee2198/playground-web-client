@@ -18,3 +18,7 @@ if (typeof window !== "undefined" && !Element.prototype.checkVisibility) {
     return this.isConnected;
   };
 }
+
+if (typeof window !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}

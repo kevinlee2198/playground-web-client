@@ -54,7 +54,10 @@ export function ScoreRows<Entry extends string>({
               onChange={({ target }) =>
                 onEnter(entry, target.value === "" ? null : Number(target.value))
               }
-              onFocus={({ target }) => target.select()}
+              onFocus={({ target }) => {
+                target.select();
+                if (!target.matches(":active")) target.scrollIntoView({ block: "nearest" });
+              }}
               onMouseUp={(event) => event.preventDefault()}
               onWheel={({ currentTarget }) => currentTarget.blur()}
               readOnly={isSaving}
