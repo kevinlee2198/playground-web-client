@@ -1,7 +1,7 @@
 import { createStatEntry, type SaveAnswer } from "@/components/game/stats-grid/stat-entry";
 import type { Entries } from "@/components/game/stats-grid/entering";
 import { createStatsStore } from "@/components/game/stats-grid/stats-store";
-import type { StatsFragment } from "@/lib/stats/categories";
+import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
 import { describe, expect, it, vi } from "vitest";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
 
@@ -87,15 +87,15 @@ describe("two people, one cell that starts at 3", () => {
     expect(grid.shown()).toBe(5);
   });
 
-  it("keeps my number when no answer came, whatever arrives", async () => {
+  it.each([NO_ANSWER, REFUSED])("keeps my number when it was not saved, whatever arrives, and does not send it by itself: $kind", async (answer) => {
     const grid = setUp(row("ann", 1, { assists: 3 }));
     grid.enter("ann", "assists", 7);
-    await grid.answer(NO_ANSWER);
+    await grid.answer(answer);
 
     grid.event(row("ann", 2, { assists: 5 }));
 
     expect(grid.shown()).toBe(7);
-    expect(grid.state()).toBe("noAnswer");
+    expect(grid.state()).toBe(answer.kind);
     expect(grid.requests).toHaveLength(1);
   });
 
@@ -135,6 +135,19 @@ it("adds up three quick taps while someone adds one", async () => {
     { ann: { assists: counted(6, 1) } },
     { ann: { assists: counted(8, 2) } },
   ]);
+});
+
+it("saves two categories side by side", () => {
+  const sent: StatCategoryKey[] = [];
+  const entry = createStatEntry(createStatsStore(null), (category) => {
+    sent.push(category);
+    return new Promise(() => {});
+  });
+
+  entry.enter("BASEBALL_BATTING", "ann", "hits", 1);
+  entry.enter("BASEBALL_FIELDING", "ann", "errors", 1);
+
+  expect(sent).toEqual(["BASEBALL_BATTING", "BASEBALL_FIELDING"]);
 });
 
 describe("an answer", () => {

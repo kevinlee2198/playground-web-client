@@ -37,6 +37,7 @@ vi.mock("@/components/game/game-stats", async () => {
           <p>{`entry: ${cellState(entering, "7", "aces", undefined)}`}</p>
           <button onClick={() => enter("TENNIS", "7", "aces", 4)}>Enter aces</button>
           <button onClick={() => enter("TENNIS", "7", "winners", 2)}>Enter winners</button>
+          <button onClick={() => enter("PICKLEBALL", "7", "dinks", 2)}>Enter dinks</button>
         </>
       );
     },
@@ -308,7 +309,7 @@ describe("GameDetailClient entries", () => {
   const mayEnter = { ...singlesGame(alice), canEnterStats: true };
   const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
   const entry = () => screen.getByText(/^entry/).textContent;
-  const enter = (what: "aces" | "winners") =>
+  const enter = (what: "aces" | "winners" | "dinks") =>
     act(async () => fireEvent.click(screen.getByRole("button", { name: `Enter ${what}` })));
   const showGame = (game: GameDetailFragment) => act(async () => live().onGame(game));
   const told = () => addToast.mock.calls.map(([{ title }]) => title);
@@ -394,7 +395,33 @@ describe("GameDetailClient entries", () => {
     expect(told()).toEqual(["common.outcomes.signIn"]);
   });
 
-  it('says "not saved" when no answer comes for 40 seconds, and ignores a later one', async () => {
+  it("asks to sign in once for each category that waits, also when they take turns", async () => {
+    saveStats.mockResolvedValue({ kind: "signIn" });
+    render(client(mayEnter));
+
+    await enter("aces");
+    await enter("dinks");
+    await enter("winners");
+
+    expect(saveStats).toHaveBeenCalledTimes(3);
+    expect(told()).toEqual(["common.outcomes.signIn", "common.outcomes.signIn"]);
+  });
+
+  it("says nothing when another person is here, because the page loads anew", async () => {
+    saveStats.mockResolvedValue({ kind: "differentPerson" });
+    render(client(mayEnter));
+
+    await enter("aces");
+
+    expect(entry()).toBe("entry: notSaved");
+    expect(told()).toEqual([]);
+  });
+
+  const storedLate = {
+    kind: "worked",
+    data: { stats: [mockTennisStatsRow({ aces: 4, version: 1, user: alice })] },
+  };
+  it.each([refused, storedLate])('says "not saved" when no answer comes for 40 seconds, and ignores a later one: $kind', async (late) => {
     vi.useFakeTimers();
     try {
       const { promise, resolve } = Promise.withResolvers();
@@ -408,8 +435,9 @@ describe("GameDetailClient entries", () => {
       await act(() => vi.advanceTimersByTimeAsync(1));
       expect(entry()).toBe("entry: notSaved");
 
-      await act(async () => resolve(refused));
+      await act(async () => resolve(late));
       expect(entry()).toBe("entry: notSaved");
+      expect(screen.getByText(/Alice's aces: undefined$/)).toBeInTheDocument();
       expect(told()).toEqual([]);
     } finally {
       vi.useRealTimers();
