@@ -115,7 +115,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             },
           },
         };
-      } else {
+      } else if (sportType === SportType.TENNIS) {
         input = {
           tennis: {
             ...common,
@@ -125,6 +125,9 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             },
           },
         };
+      } else {
+        sportType satisfies never;
+        return;
       }
 
       send((owner) => createGame(owner, input), {
