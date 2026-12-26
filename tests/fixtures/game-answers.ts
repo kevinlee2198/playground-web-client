@@ -35,7 +35,7 @@ export function answerMissingGamePage(next: NextFixture) {
   answerViewer(next);
 }
 
-export type MockStats = Partial<GameStatsFragment> | null;
+type MockStats = Partial<GameStatsFragment> | null;
 
 export function withStats<TGame extends GameDetailFragment>(
   game: TGame,

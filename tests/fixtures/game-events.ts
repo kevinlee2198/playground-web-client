@@ -2,7 +2,7 @@ import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { GameEventsDocument, type GameEventsSubscription } from "@/hooks/game-events.generated";
 import { operationNameOf } from "@/lib/graphql/typed-document";
 import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
-import { type MockStats, withStats } from "./game-answers";
+import { withStats } from "./game-answers";
 import { eventPayload } from "./graphql-mock";
 import { mockGameStats } from "./mock-data/game-stats";
 import { eventGameOf, type MockGame } from "./mock-data/games";
@@ -21,7 +21,7 @@ function gameSubscription(socket: WebSocketRoute, id: string | undefined) {
   const sendEvent = (event: GameEvent) =>
     send("next", eventPayload(GameEventsDocument, { gameEvents: event }));
   return {
-    start: (game: MockGame, stats: MockStats = {}) =>
+    start: (game: MockGame, stats: Partial<GameStatsFragment>) =>
       sendEvent({
         __typename: "GameSubscriptionStartedEvent",
         game: withStats(eventGameOf(game), stats),
