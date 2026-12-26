@@ -428,7 +428,10 @@ describe("UpdateGameForm", () => {
     [SportType.BASEBALL, { __typename: "BaseballGameMetadata", innings: null }],
     [SportType.BASKETBALL, { ...basketball, periods: null } as GameMetadataFragment],
     [SportType.FOOTBALL, { ...football, periods: null } as GameMetadataFragment],
-    [SportType.TENNIS, tennis],
+    [
+      SportType.TENNIS,
+      { ...tennis, tennisBestOf: null, tiebreakFinalSet: null } as GameMetadataFragment,
+    ],
     [
       SportType.PICKLEBALL,
       {
@@ -533,20 +536,6 @@ describe("UpdateGameForm", () => {
     expect(await savedInput(2)).toEqual({ id: "1", startDate });
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
     expect(screen.queryByText(CHECK)).toBeNull();
-  });
-});
-
-describe("UpdateGameForm for a tennis game", () => {
-  it("saves when nobody chose its settings", async () => {
-    renderForm({
-      sportType: SportType.TENNIS,
-      metadata: { ...tennis, tennisBestOf: null, tiebreakFinalSet: null } as GameMetadataFragment,
-    });
-    press("Game Rules");
-    expect(screen.getByRole("combobox", { name: "Best Of" })).toHaveTextContent("Not set");
-    choose("Private");
-
-    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
 });
 
