@@ -2,8 +2,8 @@ import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/lib
 import { createListeners } from "./listeners";
 import type { StatsStore } from "./stats-store";
 import {
-  type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type RowRules, type StatValues,
-  nextRequest, NOTHING_ENTERED, onlyOf, problemsOf, shownOf, tapped, unsent, withEntry,
+  type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type RowRules, type SaveRequest, type StatValues,
+  nextRequest, NOTHING_ENTERED, onlyOf, possibleOf, problemsOf, shownOf, tapped, unsent, withEntry,
 } from "./entering";
 
 export type SaveAnswer<K extends StatCategoryKey> =
@@ -49,13 +49,35 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     return (stats.getRow(category, userId)?.server ?? null) as StatValues | null;
   }
 
+  function rowUnder(category: StatCategoryKey, userId: string, request: SaveRequest | null) {
+    return { ...serverRow(category, userId), ...shownOf(request?.entries[userId] ?? {}) };
+  }
+
   function problemsIn(category: StatCategoryKey, userId: string, unsaved: RowEntries) {
     const { definition } = STAT_CATEGORIES[category];
-    const row = {
-      ...serverRow(category, userId),
-      ...shownOf(get(category).request?.entries[userId] ?? {}),
+    return problemsOf(definition, rowUnder(category, userId, get(category).request), unsaved);
+  }
+
+  function possible(category: StatCategoryKey, { unsaved, request }: Entering): Entering {
+    const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
+    const settled =
+      request?.state === "refused"
+        ? {
+            ...request,
+            entries: possibleOf(request.entries, (userId) => serverRow(category, userId), inputs),
+          }
+        : request;
+    return {
+      unsaved: possibleOf(unsaved, (userId) => rowUnder(category, userId, settled), inputs),
+      request: settled,
     };
-    return problemsOf(definition, row, unsaved);
+  }
+
+  function putPossible(category: StatCategoryKey, entering: Entering) {
+    const { unsaved, request } = possible(category, entering);
+    const isOver = request !== null && request.state !== "sending" && isEmpty(request.entries);
+    put(category, { unsaved, request: isOver ? null : request });
+    if (isOver) goOn(category);
   }
 
   function goOn(category: StatCategoryKey) {
@@ -65,7 +87,7 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     if (request?.state === "noAnswer") {
       put(category, { ...entering, request: { ...request, state: "sending" } });
     } else {
-      if (request) put(category, unsent(entering));
+      put(category, possible(category, request ? unsent(entering) : entering));
       put(
         category,
         nextRequest(get(category), crypto.randomUUID(), (userId, unsaved) =>
@@ -90,12 +112,10 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     }
     const entering = get(category);
     const entries = entering.request?.entries ?? {};
-    const isOver = isEmpty(entries);
-    put(category, {
+    putPossible(category, {
       ...entering,
-      request: isOver ? null : { id: request.id, entries, state: answer.kind },
+      request: { id: request.id, entries, state: answer.kind },
     });
-    if (isOver) goOn(category);
   }
 
   function shown(category: StatCategoryKey, userId: string, field: string): CellValue {
@@ -112,7 +132,9 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
 
   for (const category of CATEGORIES) {
     stats.subscribeCategory(category, () => {
-      if (!get(category).request) goOn(category);
+      const entering = get(category);
+      if (entering.request) putPossible(category, entering);
+      else goOn(category);
     });
   }
 
@@ -135,14 +157,11 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
       mayEnter = userIds;
       const lost = CATEGORIES.flatMap((category) => {
         const { unsaved, request } = get(category);
-        const entries = onlyOf(request?.entries ?? {}, userIds);
-        const isOver = request !== null && request.state !== "sending" && isEmpty(entries);
         const waiting = request?.state === "noAnswer" ? Object.keys(request.entries) : [];
-        put(category, {
+        putPossible(category, {
           unsaved: onlyOf(unsaved, userIds),
-          request: request && !isOver ? { ...request, entries } : null,
+          request: request && { ...request, entries: onlyOf(request.entries, userIds) },
         });
-        if (isOver) goOn(category);
         return request?.state === "refused" ? [] : [...Object.keys(unsaved), ...waiting];
       });
       return new Set(lost.filter((userId) => !userIds.has(userId)));

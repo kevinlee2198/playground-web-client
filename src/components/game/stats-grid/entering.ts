@@ -106,6 +106,22 @@ export function applied(
   return { ...row, ...Object.fromEntries(values) };
 }
 
+export function possibleOf(
+  entries: Entries,
+  rowOf: (userId: string) => StatValues | null,
+  inputs: RowRules["inputs"],
+): Entries {
+  const rows = Object.entries(entries).map(([userId, row]) => {
+    const values = applied(rowOf(userId), row, inputs);
+    const possible = Object.entries(row).filter(
+      ([field, { send }]) =>
+        "set" in send || isInRange(Number(values[field]), inputs[field] as NumberKind),
+    );
+    return [userId, Object.fromEntries(possible)] as const;
+  });
+  return Object.fromEntries(rows.filter(([, row]) => Object.keys(row).length > 0));
+}
+
 export function shownOf(entries: RowEntries): StatValues {
   return Object.fromEntries(Object.entries(entries).map(([field, { shown }]) => [field, shown]));
 }

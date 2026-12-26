@@ -47,7 +47,7 @@ function setUp(...rows: Row[]) {
     event: (...next: Row[]) => stats.swap({ BASKETBALL: next }),
     enter: (userId: string, field: string, value: number | null) =>
       entry.enter("BASKETBALL", userId, field, value),
-    tap: (field: string) => entry.tap("BASKETBALL", "ann", field, 1),
+    tap: (field: string, by: 1 | -1 = 1) => entry.tap("BASKETBALL", "ann", field, by),
     retry: () => entry.goOn("BASKETBALL"),
     keepOnly: (...userIds: string[]) => [...entry.keepOnly(new Set(userIds))],
     shown: (field = "assists") => entry.shown("BASKETBALL", "ann", field),
@@ -271,6 +271,70 @@ describe("what waits", () => {
       expect(grid.sent().at(-1)).toEqual({ ann: { twoPointersAttempted: typed(5) } });
     },
   );
+});
+
+describe("a − that someone else's change has made impossible", () => {
+  const taken = row("ann", 2, { assists: 0 });
+
+  it.each(["before", "after"])("is dropped when it is refused, the true number coming %s the answer", async (when) => {
+    const grid = setUp(row("ann", 1, { assists: 3 }));
+    grid.tap("assists", -1);
+    grid.tap("assists", -1);
+    if (when === "before") grid.event(taken);
+    await grid.answer(REFUSED);
+    if (when === "after") {
+      expect(grid.state()).toBe("refused");
+      grid.event(taken);
+    }
+
+    expect(grid.shown()).toBe(0);
+    expect(grid.entering()).toEqual({ unsaved: {}, request: null });
+    expect(grid.requests).toHaveLength(1);
+  });
+
+  it("takes nothing else of the refused save with it, and sends nothing by itself", async () => {
+    const grid = setUp(row("ann", 1, { assists: 1, steals: 4 }), row("ben", 1));
+    grid.enter("ben", "steals", 9);
+    grid.tap("assists", -1);
+    grid.tap("steals");
+    grid.enter("ben", "assists", 2);
+    await grid.answer(saved(row("ben", 2, { steals: 9 })));
+    await grid.answer(REFUSED);
+
+    grid.event(row("ann", 2, { assists: 0, steals: 4 }), row("ben", 2, { steals: 9 }));
+
+    expect(grid.entering().request?.entries).toEqual({
+      ann: { steals: counted(5, 1) },
+      ben: { assists: typed(2) },
+    });
+    expect(grid.state()).toBe("refused");
+    expect(grid.requests).toHaveLength(2);
+  });
+
+  it("is dropped while it waits behind another save", async () => {
+    const grid = setUp(row("ann", 1, { assists: 1 }));
+    grid.enter("ben", "steals", 9);
+    grid.tap("assists", -1);
+
+    grid.event(taken);
+    expect(grid.problems()).toEqual({});
+    expect(grid.shown()).toBe(0);
+
+    await grid.answer(saved(row("ben", 1, { steals: 9 })));
+    expect(grid.requests).toHaveLength(1);
+  });
+
+  it("stays in a save without an answer, which may have been stored", async () => {
+    const grid = setUp(row("ann", 1, { assists: 1 }));
+    grid.tap("assists", -1);
+    await grid.answer(NO_ANSWER);
+
+    grid.event(taken);
+    grid.retry();
+
+    expect(grid.requests[1].id).toBe(grid.requests[0].id);
+    expect(grid.sent()[1]).toEqual(grid.sent()[0]);
+  });
 });
 
 describe("a player who may no longer be entered for", () => {

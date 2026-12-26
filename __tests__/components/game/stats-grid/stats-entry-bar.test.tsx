@@ -299,23 +299,18 @@ describe("+ and −", () => {
     expect(sent).toEqual([]);
   });
 
-  it("does not send a refused − again by itself, nor on Retry once the number is 0", async () => {
+  it("gives a refused − up once the true number is 0", async () => {
     const { event, activate, tap, answer, sent } = setUp();
-    event(maya, { version: 1, assists: 1 });
+    event(maya, { version: 1, assists: 3 });
     activate(maya, "assists");
     tap(TAKE);
-
-    event(maya, { version: 2, assists: 0 });
     await answer({ kind: "refused" });
     expect(spoken()).toHaveTextContent(/^Not saved$/);
-    expect(sent).toHaveLength(1);
 
-    fireEvent.click(retry()!);
-    expect(bar()).toHaveTextContent("Maya Lee, Assists: Enter a number from 0 to 999.");
-    expect(sent).toHaveLength(1);
+    event(maya, { version: 2, assists: 0 });
 
-    tap(ADD);
     expect(chosen()).toHaveTextContent("Maya Lee, Assists, 0");
+    expect(retry()).toBeNull();
     expect(document.getElementById("problem of Home")).toBeNull();
     expect(sent).toHaveLength(1);
   });
