@@ -42,6 +42,16 @@ it.each([
   expect(readPage.mock.calls).toEqual([["a"], ["a"]]);
 });
 
+it("keeps Try again in its place while the page is asked for again", async () => {
+  readPage.mockResolvedValueOnce({ kind: "failed" }).mockReturnValueOnce(new Promise(() => {}));
+  renderWithMessages(<ListEnd endCursor="a" />);
+  await observer.intersect();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  expect(retry()).toHaveAttribute("aria-busy", "true");
+});
+
 it("forgets the request of an end the list no longer has, and asks for the new end", async () => {
   const late = Promise.withResolvers<ReadResult<unknown>>();
   readPage.mockReturnValueOnce(late.promise).mockReturnValueOnce(new Promise(() => {}));

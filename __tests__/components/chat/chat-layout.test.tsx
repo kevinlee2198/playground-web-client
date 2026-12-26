@@ -607,6 +607,28 @@ describe("ChatLayout reads of the list and live events", () => {
     expect(roomNames()).toEqual(["Alpha", "Charlie"]);
   });
 
+  it("keeps the newer of two reads of the list when the older one answers last", async () => {
+    mocks.readChatRooms.mockResolvedValueOnce(loaded([charlie]));
+    renderLayout();
+    await reconnect();
+    await reconnect();
+
+    await act(async () => answer.resolve(loaded([alpha, bravo, charlie])));
+
+    expect(roomNames()).toEqual(["Charlie"]);
+  });
+
+  it("keeps the message an event brought when the new chat's answer comes after it", () => {
+    renderLayout();
+
+    emit(sent(foxtrot, text("f2", "foxtrot news", 0)));
+    mocks.createdRoom.current = foxtrot;
+    fireEvent.click(screen.getByRole("button", { name: "Finish creating" }));
+
+    expect(roomNames()).toEqual(["Foxtrot", "Alpha", "Bravo", "Charlie"]);
+    expect(roomButton("Foxtrot")).toHaveTextContent("foxtrot news");
+  });
+
   it("catches the open chat up without waiting for the list", async () => {
     await openRoom("r-alpha");
     mocks.readMessages.mockResolvedValue(page([text("a1", "alpha hello"), text("a2", "missed", 0)]));
