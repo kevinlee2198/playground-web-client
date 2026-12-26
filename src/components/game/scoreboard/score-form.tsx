@@ -119,6 +119,8 @@ export function ScoreForm({
               return <SetsFields value={draft} unit={unit} {...shared} />;
             case "tennis":
               return <TennisFields value={draft} unit={unit} {...shared} />;
+            default:
+              draft satisfies never;
           }
         }}
       </form.Field>
