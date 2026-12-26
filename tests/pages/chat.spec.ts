@@ -1,11 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
+import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { answerChatPage, answerChatViewer } from "../fixtures/chat-answers";
+import { answerFeed } from "../fixtures/game-list-answers";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import {
@@ -55,6 +57,44 @@ function chatNumber(place: number) {
     name: `Chat number ${place}`,
     lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
   });
+}
+
+function answerConversations(next: NextFixture, rooms: { id: string; name: string }[]) {
+  next.onFetch(
+    answerGraphQL(({ query }) => {
+      const room = rooms.find(({ id }) => query.includes(`"${id}"`));
+      if (!room) return undefined;
+      const messages = [mockTextMessage({ content: `Hello from ${room.name}` })];
+      return {
+        data: {
+          chatRoom: mockChatRoomDetail({
+            __typename: "GroupChatRoom",
+            id: room.id,
+            name: room.name,
+            chatMessages: {
+              edges: messages.map((node) => ({ node })),
+              pageInfo: { hasPreviousPage: false, startCursor: null },
+            },
+          }),
+        },
+      };
+    }),
+  );
+}
+
+function messageIn(page: Page, roomName: string) {
+  return page.getByLabel("Messages").getByText(`Hello from ${roomName}`, { exact: true });
+}
+
+function roomInList(page: Page, roomName: string) {
+  return page
+    .getByRole("button")
+    .filter({ has: page.getByRole("heading", { level: 3, name: roomName, exact: true }) });
+}
+
+async function goToTheFeed(page: Page) {
+  await page.getByRole("link", { name: "Feed", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
 }
 
 function serveRoomWithOlderHistory(
@@ -394,6 +434,124 @@ test.describe("Chat Page", () => {
     await expect(authenticatedPage.getByText("Up to the top")).toHaveCount(1);
     await waitForAnimationFrames(list, 2);
     expect(await distanceFromTop(list)).toBe(before);
+  });
+
+  test("picking a chat does not read the page again and leaves the list where it is", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let pageReads = 0;
+    const rooms = Array.from({ length: 20 }, (_, i) => ({
+      id: `room-${i + 1}`,
+      name: `Chat number ${i + 1}`,
+    }));
+    next.onFetch(
+      answer(ChatRoomsDocument, () => ({
+        data: { chatRooms: buildConnection(rooms.map((_, i) => chatNumber(i + 1))) },
+      })),
+    );
+    next.onFetch(
+      answer(ChatViewerDocument, () => {
+        pageReads += 1;
+        return { data: { me: { id: CHAT_CURRENT_USER.id } } };
+      }),
+    );
+    answerConversations(next, rooms);
+
+    await authenticatedPage.goto("/en/chat");
+    const first = roomInList(authenticatedPage, "Chat number 19");
+    const second = roomInList(authenticatedPage, "Chat number 20");
+    await waitUntilLive(first);
+    const list = authenticatedPage.locator('[data-slot="scroll-area-viewport"]');
+    await list.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const before = await distanceFromTop(list);
+    expect(before).toBeGreaterThan(0);
+
+    await first.press("Enter");
+    await expect(messageIn(authenticatedPage, "Chat number 19")).toBeVisible();
+    await second.press("Enter");
+    await expect(messageIn(authenticatedPage, "Chat number 20")).toBeVisible();
+
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-20$/);
+    await expect(second).toBeFocused();
+    expect(await distanceFromTop(list)).toBe(before);
+    expect(pageReads).toBe(1);
+  });
+
+  test("Back and Forward return to the chat that was open", async ({ authenticatedPage, next }) => {
+    const rooms = [
+      { id: "room-1", name: "Chat number 1" },
+      { id: "room-2", name: "Chat number 2" },
+    ];
+    answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+    answerConversations(next, rooms);
+    answerFeed(next, []);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    await roomInList(authenticatedPage, "Chat number 2").click();
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+    await goToTheFeed(authenticatedPage);
+
+    await authenticatedPage.goBack();
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-2$/);
+
+    await authenticatedPage.goForward();
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Activity Feed" }),
+    ).toBeVisible();
+    await authenticatedPage.goBack();
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+  });
+
+  test("Back returns to a chat opened by its address, with the chats that came since", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const rooms = [chatNumber(1)];
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, () => ({ data: { chatRooms: buildConnection(rooms) } })),
+    );
+    answerConversations(next, [{ id: "room-elsewhere", name: "Not in the list" }]);
+    answerFeed(next, []);
+
+    await authenticatedPage.goto("/en/chat?room=room-elsewhere");
+    await expect(messageIn(authenticatedPage, "Not in the list")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 1")).toBeVisible();
+    await goToTheFeed(authenticatedPage);
+    rooms.push(chatNumber(2));
+
+    await authenticatedPage.goBack();
+
+    await expect(messageIn(authenticatedPage, "Not in the list")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-elsewhere$/);
+  });
+
+  test("on a phone Back closes the chat and shows the list, and a chat opens again", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [{ id: "room-1", name: "Chat number 1" }]);
+    const row = roomInList(authenticatedPage, "Chat number 1");
+    const message = messageIn(authenticatedPage, "Chat number 1");
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(row);
+    await row.click();
+    await expect(message).toBeVisible();
+    await expect(row).toBeHidden();
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(row).toBeVisible();
+    await expect(message).toBeHidden();
+
+    await row.click();
+    await expect(message).toBeVisible();
   });
 
   test("sending a message does not wait for more chats", async ({ authenticatedPage, next }) => {
