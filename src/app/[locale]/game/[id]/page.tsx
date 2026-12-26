@@ -1,6 +1,5 @@
 import { BackButton } from "@/components/game/back-button";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
-import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { pageFor } from "@/components/playground/page-for";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
@@ -77,9 +76,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
         initialMediaPageInfo={media.pageInfo}
         initialStats={stats && userStatsOf(stats)}
         currentUserId={currentUserId}
-      >
-        <GameDetailHero game={game} />
-      </GameDetailClient>
+      />
     </div>
   );
 }

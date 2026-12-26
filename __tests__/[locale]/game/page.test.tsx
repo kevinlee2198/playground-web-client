@@ -28,7 +28,6 @@ vi.mock("@/components/game/live/game-detail-client", () => ({
     return <p>the game</p>;
   },
 }));
-vi.mock("@/components/game/game-detail-hero", () => ({ GameDetailHero: () => null }));
 vi.mock("@/components/game/back-button", () => ({ BackButton: () => null }));
 
 import {

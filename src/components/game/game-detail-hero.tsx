@@ -1,7 +1,6 @@
 "use client";
 
 import { GameDescription } from "@/components/game/game-description";
-import { useGameLiveContext } from "@/components/game/live/game-detail-client";
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { SportBadge } from "@/components/game/sport-badge";
@@ -26,10 +25,9 @@ interface GameDetailHeroProps {
   game: GameDetailFragment;
 }
 
-export function GameDetailHero({ game: pageGame }: GameDetailHeroProps) {
+export function GameDetailHero({ game }: GameDetailHeroProps) {
   const t = useTranslations();
   const format = useFormatter();
-  const game = useGameLiveContext() ?? pageGame;
 
   const sportFormat = getFormatFromMetadata(game.metadata);
 

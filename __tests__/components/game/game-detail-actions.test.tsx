@@ -23,10 +23,6 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
-
 vi.mock("@/app/[locale]/game/actions", () => ({
   startGame: vi.fn(),
   endGame: vi.fn(),

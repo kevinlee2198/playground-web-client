@@ -2,6 +2,7 @@
 
 import { GameStats } from "@/components/game/game-stats";
 import { GameDetailActions } from "@/components/game/game-detail-actions";
+import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameMediaSection } from "@/components/game/game-media-section";
 import { GameParticipants } from "@/components/game/game-participants";
 import { InvitationActionCard } from "@/components/game/invitation-action-card";
@@ -20,21 +21,8 @@ import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
 import { useTranslations } from "next-intl";
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GameDetailFragment } from "./game-detail-client.generated";
-
-const GameLiveContext = createContext<GameDetailFragment | null>(null);
-
-export function useGameLiveContext(): GameDetailFragment | null {
-  return useContext(GameLiveContext);
-}
 
 interface GameDetailClientProps {
   game: GameDetailFragment;
@@ -42,7 +30,6 @@ interface GameDetailClientProps {
   initialMediaPageInfo: ForwardPageInfo;
   initialStats: GameStatsSnapshot | null;
   currentUserId: string | null;
-  children: ReactNode;
 }
 
 export function GameDetailClient({
@@ -51,7 +38,6 @@ export function GameDetailClient({
   initialMediaPageInfo,
   initialStats,
   currentUserId,
-  children,
 }: GameDetailClientProps) {
   const t = useTranslations();
   const [game, setGame] = useState(pageGame);
@@ -154,10 +140,10 @@ export function GameDetailClient({
     : null;
 
   return (
-    <GameLiveContext.Provider value={game}>
+    <>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
-      {children}
+      <GameDetailHero game={game} />
 
       {game.viewerInvitation && (
         <InvitationActionCard
@@ -192,6 +178,6 @@ export function GameDetailClient({
       </StatsStoreProvider>
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
-    </GameLiveContext.Provider>
+    </>
   );
 }

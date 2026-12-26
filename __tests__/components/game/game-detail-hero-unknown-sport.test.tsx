@@ -1,11 +1,7 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-
 vi.mock("@/i18n/navigation", () => ({ Link: "a" }));
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
 vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";

@@ -29,6 +29,9 @@ vi.mock("@/components/game/game-stats", async () => {
 vi.mock("@/components/game/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
+vi.mock("@/components/game/game-detail-hero", () => ({
+  GameDetailHero: () => null,
+}));
 vi.mock("@/components/game/game-media-section", () => ({
   GameMediaSection: ({
     canContribute,
@@ -119,9 +122,7 @@ function client(
       initialMediaPageInfo={{ hasNextPage: false, endCursor: null }}
       initialStats={stats}
       currentUserId={currentUserId}
-    >
-      {null}
-    </GameDetailClient>
+    />
   );
 }
 

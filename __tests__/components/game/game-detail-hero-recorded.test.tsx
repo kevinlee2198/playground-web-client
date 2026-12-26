@@ -15,10 +15,6 @@ vi.mock("next-intl", async (original) => {
   };
 });
 
-vi.mock("@/components/game/live/game-detail-client", () => ({
-  useGameLiveContext: () => null,
-}));
-
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
     children,
