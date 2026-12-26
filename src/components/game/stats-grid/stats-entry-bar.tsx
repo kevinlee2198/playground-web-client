@@ -2,11 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
-import {
-  STAT_CATEGORIES,
-  type StatCategoryKey,
-  type StatsFragment,
-} from "@/lib/stats/categories";
+import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
 import { formatStat } from "@/lib/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
@@ -14,11 +10,10 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { type ActiveCellStore, useActiveCell } from "./active-cell";
 import { type CellProblem, isNumberKind, LIMITS, type NumberKind } from "./entering";
-import { enteredRow, type GridMatrix, STATE_TEXT, targetText } from "./grid-layout";
+import { type GridMatrix, STATE_TEXT, targetText } from "./grid-layout";
 import { inputAt } from "./grid-navigation";
-import { type NamedTarget, useSpokenValue } from "./stats-grid-row";
-import { useGridEntering, useRowEntering, useStatEntry } from "./use-stat-entry";
-import { useStatsRow } from "./use-stats-store";
+import { type NamedTarget, useShownStats, useSpokenValue } from "./stats-grid-row";
+import { useGridEntering, useStatEntry } from "./use-stat-entry";
 
 const COUNT_BUTTONS = [
   { by: -1, text: "−1", label: "stats.grid.take", outLabel: "stats.grid.takeOut" },
@@ -41,16 +36,11 @@ function ChosenCell<K extends StatCategoryKey>({
   const t = useTranslations("stats.grid");
   const format = useFormatter();
   const spoken = useSpokenValue();
-  const server: StatsFragment<K> | null = useStatsRow(category, player.id)?.server ?? null;
-  const entering = useRowEntering(category, player.id);
-  const stats =
-    target.input === null
-      ? server
-      : enteredRow(STAT_CATEGORIES[category].definition, server, entering);
+  const { statsFor } = useShownStats(category, player.id);
   return t.rich("chosen", {
     player: player.displayName,
     stat: target.name,
-    value: spoken(target, targetText(target, stats, format, isEditable)),
+    value: spoken(target, targetText(target, statsFor(target), format, isEditable)),
     name: (chunks) => (
       <TypographyMuted as="span" className="truncate">
         {chunks}

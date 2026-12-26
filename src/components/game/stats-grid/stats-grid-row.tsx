@@ -32,6 +32,16 @@ export function useSpokenValue() {
   };
 }
 
+export function useShownStats<K extends StatCategoryKey>(category: K, playerId: string) {
+  const server: StatsFragment<K> | null = useStatsRow(category, playerId)?.server ?? null;
+  const entering = useRowEntering(category, playerId);
+  const entered = enteredRow(STAT_CATEGORIES[category].definition, server, entering);
+  return {
+    entering,
+    statsFor: ({ input }: Pick<GridTarget<never>, "input">) => (input === null ? server : entered),
+  };
+}
+
 interface StatsGridRowProps<K extends StatCategoryKey> {
   category: K;
   player: UserRef;
@@ -55,10 +65,8 @@ function Row<K extends StatCategoryKey>({
   tooltip,
   problemId,
 }: StatsGridRowProps<K>) {
-  const server: StatsFragment<K> | null = useStatsRow(category, player.id)?.server ?? null;
-  const entering = useRowEntering(category, player.id);
+  const { entering, statsFor } = useShownStats(category, player.id);
   const problems = useStatEntry().problems(category, player.id);
-  const entered = enteredRow(STAT_CATEGORIES[category].definition, server, entering);
   const bestTargets = best.split(" ");
   const t = useTranslations();
   const format = useFormatter();
@@ -73,7 +81,7 @@ function Row<K extends StatCategoryKey>({
         isYou={isYou}
       />
       {targets.map((target) => {
-        const stats = target.input === null ? server : entered;
+        const stats = statsFor(target);
         const input = canEdit ? target.input : null;
         const text = targetText(target, stats, format, input !== null);
         const problem = problems[target.id];
