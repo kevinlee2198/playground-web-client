@@ -87,7 +87,7 @@ export function FormTextField({
         aria-invalid={isInvalid}
         aria-describedby={isInvalid && errorId}
       />
-      {field.state.meta.isTouched && (
+      {isInvalid && (
         <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
       )}
     </Field>
@@ -262,7 +262,7 @@ export function FormComboboxField({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {field.state.meta.isTouched && (
+      {isInvalid && (
         <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
       )}
     </Field>

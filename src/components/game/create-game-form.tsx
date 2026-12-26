@@ -8,13 +8,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import {
   FormComboboxField,
   FormDateTimeField,
   FormSwitchField,
   FormTextField,
-  toFieldErrors,
 } from "@/components/ui/form-field";
 import {
   Select,
@@ -50,6 +49,7 @@ import { VisibilityRadioGroup } from "./visibility-radio-group";
 const sportTypeOptions = Object.values(SportType);
 
 const sportSettings = [
+  "format",
   "periods",
   "bestOf",
   "tiebreakFinalSet",
@@ -72,7 +72,7 @@ export function CreateGameForm() {
   const form = useForm({
     defaultValues: {
       sportType: undefined as unknown as SportType,
-      format: undefined as unknown as SportFormat,
+      format: undefined as SportFormat | undefined,
       startDate: new Date(),
       periods: undefined as number | undefined,
       bestOf: undefined as number | undefined,
@@ -194,7 +194,6 @@ export function CreateGameForm() {
         name="sportType"
         listeners={{
           onChange: () => {
-            form.setFieldValue("format", undefined as unknown as SportFormat);
             for (const setting of sportSettings) form.setFieldValue(setting, undefined);
           },
         }}
@@ -311,23 +310,13 @@ export function CreateGameForm() {
               <>
                 <form.Field name="bestOf">
                   {(field) => (
-                    <Field
-                      data-invalid={
-                        field.state.meta.isTouched &&
-                        field.state.meta.errors.length > 0
-                          ? true
-                          : undefined
-                      }
-                    >
+                    <Field>
                       <FieldLabel htmlFor={field.name}>
                         {t("game.form.bestOf")}
                       </FieldLabel>
                       <Select
                         value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => {
-                          field.handleChange(Number(v));
-                          field.handleBlur();
-                        }}
+                        onValueChange={(v) => field.handleChange(Number(v))}
                         disabled={isPending}
                       >
                         <SelectTrigger className="w-full">
@@ -340,11 +329,6 @@ export function CreateGameForm() {
                           <SelectItem value="5">5</SelectItem>
                         </SelectContent>
                       </Select>
-                      {field.state.meta.isTouched && (
-                        <FieldError
-                          errors={toFieldErrors(field.state.meta.errors)}
-                        />
-                      )}
                     </Field>
                   )}
                 </form.Field>
@@ -364,23 +348,13 @@ export function CreateGameForm() {
               <>
                 <form.Field name="bestOf">
                   {(field) => (
-                    <Field
-                      data-invalid={
-                        field.state.meta.isTouched &&
-                        field.state.meta.errors.length > 0
-                          ? true
-                          : undefined
-                      }
-                    >
+                    <Field>
                       <FieldLabel htmlFor={field.name}>
                         {t("game.form.bestOf")}
                       </FieldLabel>
                       <Select
                         value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => {
-                          field.handleChange(Number(v));
-                          field.handleBlur();
-                        }}
+                        onValueChange={(v) => field.handleChange(Number(v))}
                         disabled={isPending}
                       >
                         <SelectTrigger className="w-full">
@@ -394,33 +368,18 @@ export function CreateGameForm() {
                           <SelectItem value="5">5</SelectItem>
                         </SelectContent>
                       </Select>
-                      {field.state.meta.isTouched && (
-                        <FieldError
-                          errors={toFieldErrors(field.state.meta.errors)}
-                        />
-                      )}
                     </Field>
                   )}
                 </form.Field>
                 <form.Field name="pointsPerGame">
                   {(field) => (
-                    <Field
-                      data-invalid={
-                        field.state.meta.isTouched &&
-                        field.state.meta.errors.length > 0
-                          ? true
-                          : undefined
-                      }
-                    >
+                    <Field>
                       <FieldLabel htmlFor={field.name}>
                         {t("game.form.pointsPerGame")}
                       </FieldLabel>
                       <Select
                         value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => {
-                          field.handleChange(Number(v));
-                          field.handleBlur();
-                        }}
+                        onValueChange={(v) => field.handleChange(Number(v))}
                         disabled={isPending}
                       >
                         <SelectTrigger className="w-full">
@@ -434,33 +393,18 @@ export function CreateGameForm() {
                           <SelectItem value="21">21</SelectItem>
                         </SelectContent>
                       </Select>
-                      {field.state.meta.isTouched && (
-                        <FieldError
-                          errors={toFieldErrors(field.state.meta.errors)}
-                        />
-                      )}
                     </Field>
                   )}
                 </form.Field>
                 <form.Field name="scoringType">
                   {(field) => (
-                    <Field
-                      data-invalid={
-                        field.state.meta.isTouched &&
-                        field.state.meta.errors.length > 0
-                          ? true
-                          : undefined
-                      }
-                    >
+                    <Field>
                       <FieldLabel htmlFor={field.name}>
                         {t("game.form.scoringType")}
                       </FieldLabel>
                       <Select
                         value={field.state.value ?? null}
-                        onValueChange={(v) => {
-                          field.handleChange(v as PickleballScoringType);
-                          field.handleBlur();
-                        }}
+                        onValueChange={(v) => field.handleChange(v as PickleballScoringType)}
                         disabled={isPending}
                         items={[
                           { value: PickleballScoringType.RALLY, label: t("game.metadata.scoringType.RALLY") },
@@ -481,11 +425,6 @@ export function CreateGameForm() {
                           </SelectItem>
                         </SelectContent>
                       </Select>
-                      {field.state.meta.isTouched && (
-                        <FieldError
-                          errors={toFieldErrors(field.state.meta.errors)}
-                        />
-                      )}
                     </Field>
                   )}
                 </form.Field>
@@ -505,23 +444,13 @@ export function CreateGameForm() {
               <>
                 <form.Field name="bestOf">
                   {(field) => (
-                    <Field
-                      data-invalid={
-                        field.state.meta.isTouched &&
-                        field.state.meta.errors.length > 0
-                          ? true
-                          : undefined
-                      }
-                    >
+                    <Field>
                       <FieldLabel htmlFor={field.name}>
                         {t("game.form.bestOf")}
                       </FieldLabel>
                       <Select
                         value={field.state.value?.toString() ?? null}
-                        onValueChange={(v) => {
-                          field.handleChange(Number(v));
-                          field.handleBlur();
-                        }}
+                        onValueChange={(v) => field.handleChange(Number(v))}
                         disabled={isPending}
                       >
                         <SelectTrigger className="w-full">
@@ -534,11 +463,6 @@ export function CreateGameForm() {
                           <SelectItem value="5">5</SelectItem>
                         </SelectContent>
                       </Select>
-                      {field.state.meta.isTouched && (
-                        <FieldError
-                          errors={toFieldErrors(field.state.meta.errors)}
-                        />
-                      )}
                     </Field>
                   )}
                 </form.Field>

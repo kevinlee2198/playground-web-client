@@ -1,5 +1,5 @@
 import { SportType } from "@/graphql/enums.generated";
-import { getFormats, type SportFormat } from "@/lib/constants";
+import { getFormats, SportFormat } from "@/lib/constants";
 import type { Translator } from "@/i18n/translator";
 import { flushSync } from "react-dom";
 import { z } from "zod";
@@ -24,13 +24,10 @@ export function createGameFormSchema(t: Translator) {
     .object({
       ...numberFields(t),
       sportType: z.enum(SportType, t("game.form.selectSport")),
-      format: z.custom<SportFormat>(),
+      format: z.enum(SportFormat).nullish(),
     })
     .refine(
-      ({ sportType, format }) => {
-        const formats = getFormats(sportType);
-        return formats.length === 0 || formats.includes(format);
-      },
+      ({ sportType, format }) => !!format || getFormats(sportType).length === 0,
       { error: t("game.form.selectFormat"), path: ["format"] },
     );
   return z.any().pipe(schema);
