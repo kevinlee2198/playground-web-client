@@ -66,7 +66,8 @@ export interface GridLayout<T> {
 export interface GridMatrix {
   rowKeys: readonly string[];
   header: readonly { id: string; sortable: boolean }[];
-  body: readonly { id: string; columnId: string }[];
+  body: readonly { id: string; columnId: string; input: InputKind | null }[];
+  editableRows: ReadonlySet<string>;
 }
 
 function targetsOf<T>(
@@ -136,16 +137,18 @@ export function gridLayout<T>(definition: StatsDefinition<T>): GridLayout<T> {
 export function gridMatrix<T>(
   { columns, targets }: GridLayout<T>,
   rowKeys: readonly string[],
+  editableRows: ReadonlySet<string>,
 ): GridMatrix {
   return {
     rowKeys,
+    editableRows,
     header: [
       { id: PLAYER_COLUMN, sortable: false },
       ...columns.map(({ id, sortKey }) => ({ id, sortable: sortKey !== null })),
     ],
     body: [
-      { id: PLAYER_COLUMN, columnId: PLAYER_COLUMN },
-      ...targets.map(({ id, columnId }) => ({ id, columnId })),
+      { id: PLAYER_COLUMN, columnId: PLAYER_COLUMN, input: null },
+      ...targets.map(({ id, columnId, input }) => ({ id, columnId, input })),
     ],
   };
 }

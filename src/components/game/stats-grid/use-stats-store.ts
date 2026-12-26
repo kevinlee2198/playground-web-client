@@ -9,7 +9,14 @@ import {
 import type { NumberStatKey } from "@/lib/stats/definition";
 import type { StatSort } from "@/lib/stats/sort";
 import type { UserRef } from "@/lib/types/game";
-import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { bestStats, type GridRow, gridRows, orderRows, type StatsViewer } from "./rows";
 import type { RowView, StatsStore } from "./stats-store";
 
@@ -98,6 +105,27 @@ export function useCategoryRowIds<K extends StatCategoryKey>(
   return useDerivedFromGridRows(category, options, (rows) =>
     orderRows(rows, sort).map(({ player }) => player.id),
   );
+}
+
+export function useSteadyOrder(
+  liveIds: readonly string[],
+  sort: object | null,
+  isSteady: boolean,
+): readonly string[] {
+  const [kept, setKept] = useState<{ ids: readonly string[]; sort: object | null } | null>(null);
+  if (!isSteady) {
+    if (kept) setKept(null);
+    return liveIds;
+  }
+
+  const shown = kept?.sort === sort ? kept.ids : [];
+  const ids = [
+    ...shown.filter((id) => liveIds.includes(id)),
+    ...liveIds.filter((id) => !shown.includes(id)),
+  ];
+  if (kept?.sort === sort && kept.ids.join(" ") === ids.join(" ")) return kept.ids;
+  setKept({ ids, sort });
+  return ids;
 }
 
 export function useBestStats<K extends StatCategoryKey>(

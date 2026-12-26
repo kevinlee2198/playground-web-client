@@ -56,7 +56,7 @@ type StatsGridProps<K extends StatCategoryKey> = Omit<
   "sort" | "onSort"
 >;
 
-function SortableGrid<K extends StatCategoryKey>(props: StatsGridProps<K>) {
+export function SortableGrid<K extends StatCategoryKey>(props: StatsGridProps<K>) {
   const [sort, setSort] = useState(() => initialSort(STAT_CATEGORIES[props.category].definition));
   return (
     <StatsGrid

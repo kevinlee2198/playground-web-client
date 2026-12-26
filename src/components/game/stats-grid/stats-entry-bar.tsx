@@ -85,6 +85,7 @@ export function StatsEntryBar({
             variant="outline"
             size="sm"
             className="ml-auto pointer-coarse:h-11"
+            onMouseDown={(event) => event.preventDefault()}
             onClick={retry}
           >
             {t("common.actions.retry")}

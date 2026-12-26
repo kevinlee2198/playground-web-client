@@ -70,14 +70,16 @@ describe("gridLayout", () => {
 
   it("puts the player first in the header and in every row", () => {
     const layout = basketball();
-    const matrix = gridMatrix(layout, ["1", "2"]);
+    const matrix = gridMatrix(layout, ["1", "2"], new Set(["2"]));
 
     expect(matrix.rowKeys).toEqual(["1", "2"]);
     expect(matrix.header.slice(0, 2)).toEqual([
       { id: "player", sortable: false },
       { id: "points", sortable: true },
     ]);
-    expect(matrix.body[0]).toEqual({ id: "player", columnId: "player" });
+    expect(matrix.body[0]).toEqual({ id: "player", columnId: "player", input: null });
+    expect(matrix.body).toContainEqual({ id: "assists", columnId: "assists", input: "count" });
+    expect(matrix.editableRows).toEqual(new Set(["2"]));
     expect(matrix.header).toHaveLength(layout.columns.length + 1);
     expect(matrix.body).toHaveLength(layout.targets.length + 1);
   });

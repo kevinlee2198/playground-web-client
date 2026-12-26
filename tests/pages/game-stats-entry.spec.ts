@@ -1,0 +1,293 @@
+import type { Locator, Page } from "@playwright/test";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import { GamePageDocument, GamePageViewerDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import {
+  SaveBasketballStatsDocument,
+  type SaveBasketballStatsMutationVariables,
+} from "@/app/[locale]/game/save-stats.generated";
+import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+import { withStats } from "../fixtures/game-answers";
+import { answer } from "../fixtures/graphql-mock";
+import { buildConnection } from "../fixtures/mock-data/connection";
+import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
+import {
+  type MockGame,
+  mockGame,
+  mockTeam,
+  mockUserRef,
+  nothingAllowed,
+} from "../fixtures/mock-data/games";
+import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
+import { expect, test } from "../fixtures/test-fixtures";
+
+type Save = SaveBasketballStatsMutationVariables["input"];
+
+const maya = mockUserRef("user-maya", "Maya Lee");
+const noor = mockUserRef("user-noor", "Noor Aziz");
+const omar = mockUserRef("user-omar", "Omar Diaz");
+const nina = mockUserRef("user-nina", "Nina Novak");
+const me = mockUserRef(TEST_BACKEND_USER_ID, "Sam Reed");
+
+async function openGame(
+  page: Page,
+  next: NextFixture,
+  rights: Partial<MockGame> = { canEnterStats: true },
+) {
+  const roster = [maya, noor, omar, nina, me];
+  const rows = new Map<string, BasketballStatsRowFragment>([
+    [maya.id, mockBasketballStatsRow({ id: "row-maya", user: maya, assists: 7 })],
+  ]);
+  const game = mockGame({
+    id: "game-entry",
+    gameStatus: "COMPLETE",
+    ...nothingAllowed,
+    ...rights,
+    participants: buildConnection([mockTeam({ name: "Home", roster })]),
+  });
+  const saves: Save[] = [];
+  let pageReads = 0;
+  next.onFetch(
+    answer(GamePageDocument, () => {
+      pageReads += 1;
+      return { data: { game: withStats(game, { BASKETBALL: [...rows.values()] }) } };
+    }),
+  );
+  next.onFetch(
+    answer(GamePageViewerDocument, () => ({ data: { me: { id: TEST_BACKEND_USER_ID } } })),
+  );
+  await page.goto("/en/game/game-entry");
+  const grid = page.getByRole("grid", { name: "Home" });
+
+  return {
+    grid,
+    saves,
+    pageReads: () => pageReads,
+    answerSaves: ({ failures = 0 } = {}) => {
+      let left = failures;
+      next.onFetch(
+        answer(SaveBasketballStatsDocument, ({ input }) => {
+          saves.push(input);
+          if (left > 0) {
+            left -= 1;
+            return new Response(null, { status: 500 });
+          }
+          const stats = [input.stats].flat().map(({ userId, set }) => {
+            const old = rows.get(userId);
+            const row = mockBasketballStatsRow({
+              ...old,
+              ...set,
+              id: `row-${userId}`,
+              version: (old?.version ?? 0) + 1,
+              user: { __typename: "User", id: userId },
+            });
+            rows.set(userId, row);
+            return row;
+          });
+          return {
+            data: {
+              saveBasketballStats: { __typename: "SaveBasketballStatsResponse" as const, stats },
+            },
+          };
+        }),
+      );
+    },
+  };
+}
+
+function cell(grid: Locator, name: string) {
+  return grid.getByRole("gridcell", { name, exact: true });
+}
+
+function field(grid: Locator, name: string) {
+  return grid.getByRole("textbox", { name, exact: true });
+}
+
+function saved(page: Page) {
+  return page.getByRole("status").getByText("Saved", { exact: true });
+}
+
+function valuesOf(saves: Save[]) {
+  return Object.assign(
+    {},
+    ...saves.flatMap(({ stats }) => [stats].flat().map(({ userId, set }) => ({ [userId]: set }))),
+  );
+}
+
+test("someone types down a column with the keyboard only, and each number is saved", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const { grid, saves, answerSaves } = await openGame(page, next);
+  answerSaves();
+
+  await page.getByRole("button", { name: /^Home/ }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(cell(grid, "Maya Lee, Assists, 7")).toBeFocused();
+  for (const number of ["11", "12", "13", "14", "15"]) {
+    await page.keyboard.type(number);
+    await page.keyboard.press("Enter");
+  }
+
+  await expect(cell(grid, "Sam Reed, Assists, 15")).toBeFocused();
+  await expect(cell(grid, "Maya Lee, Assists, 11")).toBeVisible();
+  await expect(saved(page)).toBeVisible();
+  expect(valuesOf(saves)).toEqual({
+    [maya.id]: { assists: 11 },
+    [noor.id]: { assists: 12 },
+    [omar.id]: { assists: 13 },
+    [nina.id]: { assists: 14 },
+    [me.id]: { assists: 15 },
+  });
+});
+
+test("a number stays when no answer comes, and Retry sends it again", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const { grid, saves, answerSaves } = await openGame(page, next);
+  answerSaves({ failures: 1 });
+
+  await cell(grid, "Maya Lee, Assists, 7").click();
+  await page.keyboard.type("8");
+  await page.keyboard.press("Enter");
+  await expect(cell(grid, "Maya Lee, Assists, 8, Not saved")).toBeVisible();
+
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  await expect(saved(page)).toBeVisible();
+  await expect(cell(grid, "Maya Lee, Assists, 8")).toBeVisible();
+  await expect(cell(grid, "Noor Aziz, Assists, no value")).toBeFocused();
+  expect(saves).toHaveLength(2);
+  expect(saves[1]).toEqual(saves[0]);
+});
+
+for (const leave of ["a press on Retry", "Tab"] as const) {
+  test(`${leave} from a changed number sends both, and the focus is not lost`, async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { grid, saves, answerSaves } = await openGame(page, next);
+    answerSaves({ failures: 1 });
+    await cell(grid, "Maya Lee, Assists, 7").click();
+    await page.keyboard.type("8");
+    await page.keyboard.press("Enter");
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await cell(grid, "Sam Reed, Free throws attempted, no value").click();
+    await page.keyboard.type("4");
+
+    if (leave === "Tab") await page.keyboard.press("Tab");
+    else await retry.click();
+
+    await expect(saved(page)).toBeVisible();
+    const last = cell(grid, "Sam Reed, Free throws attempted, 4");
+    await expect(last).toBeVisible();
+    await expect(page.locator("body")).not.toBeFocused();
+    if (leave === "Tab") await expect(last).not.toBeFocused();
+    else await expect(last).toBeFocused();
+    expect(saves).toHaveLength(3);
+    expect(saves[1]).toEqual(saves[0]);
+    expect(valuesOf(saves)).toEqual({
+      [maya.id]: { assists: 8 },
+      [me.id]: { freeThrowsAttempted: 4 },
+    });
+  });
+}
+
+test("a save does not read the page again", async ({ authenticatedPage: page, next }) => {
+  const { grid, answerSaves, pageReads } = await openGame(page, next);
+  answerSaves();
+  const reads = pageReads();
+
+  await cell(grid, "Maya Lee, Assists, 7").click();
+  await page.keyboard.type("8");
+  await page.keyboard.press("Enter");
+
+  await expect(saved(page)).toBeVisible();
+  await expect(cell(grid, "Maya Lee, Assists, 8")).toBeVisible();
+  expect(reads).toBe(1);
+  expect(pageReads()).toBe(1);
+});
+
+test("someone who enters their own stats can type only in their own row", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const { grid, saves, answerSaves } = await openGame(page, next, { canEnterOwnStats: true });
+  answerSaves();
+  await page.getByRole("button", { name: /^Home/ }).click();
+
+  await cell(grid, "Maya Lee, Assists, 7").click();
+  await page.keyboard.type("9");
+  await expect(grid.getByRole("textbox")).toHaveCount(0);
+
+  await cell(grid, "Sam Reed, Assists, no value").click();
+  await page.keyboard.type("3");
+  await page.keyboard.press("Enter");
+
+  await expect(saved(page)).toBeVisible();
+  await expect(cell(grid, "Sam Reed, Assists, 3")).toBeFocused();
+  expect(valuesOf(saves)).toEqual({ [me.id]: { assists: 3 } });
+});
+
+test.describe("on a touch screen", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Only chromium emulates a phone");
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
+
+  test("Next goes on typing in the cell below", async ({ authenticatedPage: page, next }) => {
+    const { grid, saves, answerSaves } = await openGame(page, next);
+    answerSaves();
+    const assists = cell(grid, "Maya Lee, Assists, 7");
+    await assists.tap();
+    await expect(assists).toBeFocused();
+    await assists.tap();
+    await expect(field(grid, "Maya Lee, Assists, 7")).toBeFocused();
+
+    await page.keyboard.type("1");
+    await page.keyboard.press("Enter");
+    await expect(field(grid, "Noor Aziz, Assists, no value")).toBeFocused();
+    await page.keyboard.type("2");
+    await page.keyboard.press("Enter");
+
+    await expect(field(grid, "Omar Diaz, Assists, no value")).toBeFocused();
+    await expect(saved(page)).toBeVisible();
+    expect(valuesOf(saves)).toEqual({ [maya.id]: { assists: 71 }, [noor.id]: { assists: 2 } });
+  });
+
+  test("a tap on another cell goes on typing there", async ({ authenticatedPage: page, next }) => {
+    const { grid, saves, answerSaves } = await openGame(page, next);
+    answerSaves();
+    const assists = cell(grid, "Maya Lee, Assists, 7");
+    expect((await assists.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await expect(grid.locator("xpath=..")).toHaveCSS("touch-action", "manipulation");
+    await assists.tap();
+    await assists.tap();
+    await page.keyboard.type("1");
+
+    await cell(grid, "Omar Diaz, Assists, no value").tap();
+
+    await expect(field(grid, "Omar Diaz, Assists, no value")).toBeFocused();
+    await expect(saved(page)).toBeVisible();
+    expect(valuesOf(saves)).toEqual({ [maya.id]: { assists: 71 } });
+  });
+
+  test("the header of a pair shows while its first half is typed in", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { grid } = await openGame(page, next);
+    const made = cell(grid, "Maya Lee, Free throws made, no value");
+    await cell(grid, "Maya Lee, Assists, 7").tap();
+    while (!(await made.evaluate((element) => element === document.activeElement))) {
+      await page.keyboard.press("ArrowRight");
+    }
+
+    await page.keyboard.press("Enter");
+
+    await expect(field(grid, "Maya Lee, Free throws made, no value")).toBeFocused();
+    await expect(grid.getByRole("columnheader", { name: "Free throws", exact: true })).toBeInViewport({
+      ratio: 0.95,
+    });
+  });
+});

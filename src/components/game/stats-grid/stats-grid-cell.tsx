@@ -30,7 +30,7 @@ const MARK = {
 } as const satisfies Record<Exclude<CellState, "saved">, string>;
 
 const PAIR_CELL = {
-  made: "pr-0",
+  made: "scroll-mr-11 pr-0",
   attempted: "w-px pl-0 group-data-editable/grid:text-left",
   number: "",
   flag: "",

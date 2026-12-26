@@ -2,6 +2,7 @@
 
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { TypographyMuted } from "@/components/ui/typography";
 import {
   STAT_CATEGORIES,
   type StatCategoryKey,
@@ -16,6 +17,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -28,6 +30,7 @@ import {
   type ActiveCell,
   cellAt,
   type GridKey,
+  inputAt,
   positionOf,
   resolveKey,
 } from "./grid-navigation";
@@ -36,10 +39,9 @@ import { canEditRow, isOwnRow, type StatsViewer } from "./rows";
 import { StatsEntryBar } from "./stats-entry-bar";
 import { StatsGridHeader } from "./stats-grid-header";
 import { StatsGridRow } from "./stats-grid-row";
-import { useBestStats, useCategoryRowIds } from "./use-stats-store";
+import { useStatEntry } from "./use-stat-entry";
+import { useBestStats, useCategoryRowIds, useSteadyOrder } from "./use-stats-store";
 import { useLongPress } from "./use-long-press";
-
-const STAT_ENTRY_ENABLED: boolean = false;
 
 interface StatsGridProps<K extends StatCategoryKey> {
   category: K;
@@ -60,7 +62,9 @@ export function StatsGrid<K extends StatCategoryKey>({
   sort,
   onSort,
 }: StatsGridProps<K>) {
-  const rowIds = useCategoryRowIds(category, sort, { players, viewer });
+  const liveRowIds = useCategoryRowIds(category, sort, { players, viewer });
+  const canEnter = players.some(({ id }) => canEditRow(viewer, id));
+  const rowIds = useSteadyOrder(liveRowIds, sort, canEnter);
   return (
     <Card className="gap-0 py-0">
       {rowIds.length === 0 ? (
@@ -104,6 +108,10 @@ function isPlainSpace({ key, ctrlKey, metaKey, shiftKey, altKey }: GridKey): boo
   return key === " " && !(ctrlKey || metaKey || shiftKey || altKey);
 }
 
+function isTouchScreen(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 function GridTable<K extends StatCategoryKey>({
   category,
   labelledBy,
@@ -116,11 +124,16 @@ function GridTable<K extends StatCategoryKey>({
   const { definition } = STAT_CATEGORIES[category];
   const labelOf = useTranslations(`stats.${definition.namespace}`);
   const nameOf = useTranslations(`stats.names.${definition.namespace}`);
+  const t = useTranslations("stats.grid");
+  const statEntry = useStatEntry();
   const container = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);
   const tooltip = useGridTooltip();
   const problemId = useId();
+  const helpId = useId();
+  const isTabReleased = useRef(false);
+  const opensOnClick = useRef(false);
 
   const layout = useMemo(() => gridLayout(definition), [definition]);
   const columns = useMemo(
@@ -145,8 +158,11 @@ function GridTable<K extends StatCategoryKey>({
     () => new Map(players.map((player) => [player.id, player])),
     [players],
   );
-  const matrix = useMemo(() => gridMatrix(layout, rowIds), [layout, rowIds]);
-  const hasEditableRow = STAT_ENTRY_ENABLED && players.some(({ id }) => canEditRow(viewer, id));
+  const matrix = useMemo(() => {
+    const editableRows = new Set(rowIds.filter((id) => canEditRow(viewer, id)));
+    return gridMatrix(layout, rowIds, editableRows);
+  }, [layout, rowIds, viewer]);
+  const hasEditableRow = matrix.editableRows.size > 0;
   const [activeCell] = useState(() =>
     createActiveCellStore({ rowKey: rowIds[0], targetId: PLAYER_COLUMN }),
   );
@@ -156,10 +172,18 @@ function GridTable<K extends StatCategoryKey>({
     if (trigger) tooltip.open(trigger.id);
   });
 
+  const takeFocusFromLostField = useEffectEvent(() => {
+    const open = activeCell.openCell();
+    if (!open || document.activeElement !== document.body) return;
+    activeCell.stopEditing(open);
+    focusCell(activeCell.get());
+  });
+
   useLayoutEffect(() => {
     if (positionOf(matrix, activeCell.get()) === null) {
       activeCell.set({ rowKey: matrix.rowKeys[0], targetId: PLAYER_COLUMN });
     }
+    takeFocusFromLostField();
   }, [matrix, activeCell]);
 
   useLayoutEffect(() => {
@@ -199,7 +223,23 @@ function GridTable<K extends StatCategoryKey>({
     return cell && row ? cellAt(matrix, { row: row.rowIndex, index: cell.cellIndex }) : null;
   }
 
+  function enter({ rowKey, targetId }: ActiveCell, value: true | null) {
+    if (statEntry.shown(category, rowKey, targetId) === value) return;
+    statEntry.enter(category, rowKey, targetId, value);
+  }
+
+  function toggle(cell: ActiveCell) {
+    const isYes = statEntry.shown(category, cell.rowKey, cell.targetId) === true;
+    enter(cell, isYes ? null : true);
+  }
+
+  function isNumberCell(cell: ActiveCell | null): cell is ActiveCell {
+    const input = cell && inputAt(matrix, cell);
+    return input !== null && input !== "flag";
+  }
+
   function handleFocus({ target }: FocusEvent<HTMLTableElement>) {
+    isTabReleased.current = false;
     const focused = cellOf(target);
     if (focused) activeCell.set(focused);
   }
@@ -211,7 +251,12 @@ function GridTable<K extends StatCategoryKey>({
       event,
       focused,
       matrix,
-      visibleRows(container.current, table.current),
+      {
+        visibleRows: visibleRows(container.current, table.current),
+        isTyping: activeCell.editing(focused) !== null,
+        isTabReleased: isTabReleased.current,
+        isTouch: isTouchScreen(),
+      },
     );
     switch (intent.kind) {
       case "move":
@@ -221,6 +266,36 @@ function GridTable<K extends StatCategoryKey>({
       case "sort":
         event.preventDefault();
         if (!event.repeat) sortBy(intent.columnId);
+        return;
+      case "edit":
+        event.preventDefault();
+        activeCell.edit(intent.to, intent.text);
+        return;
+      case "typeOver": {
+        event.preventDefault();
+        activeCell.edit(intent.to, null);
+        const field = document.activeElement;
+        if (field instanceof HTMLInputElement) field.select();
+        return;
+      }
+      case "set":
+        event.preventDefault();
+        enter(focused, intent.value);
+        return;
+      case "toggle":
+        event.preventDefault();
+        if (!event.repeat) toggle(focused);
+        return;
+      case "cancel":
+        event.preventDefault();
+        activeCell.stopEditing(focused);
+        focusCell(focused);
+        return;
+      case "release":
+        isTabReleased.current = true;
+        return;
+      case "leave":
+        focusCell(focused);
         return;
       case "none":
         if (isPlainSpace(event)) event.preventDefault();
@@ -232,9 +307,27 @@ function GridTable<K extends StatCategoryKey>({
     if (event.key === " ") event.preventDefault();
   }
 
-  function keepFocusOnPlayer(event: MouseEvent<HTMLTableElement>) {
-    const isSort = event.target instanceof Element && event.target.closest("button") !== null;
-    if (isSort && body.current?.contains(document.activeElement)) event.preventDefault();
+  function handleMouseDown(event: MouseEvent<HTMLTableElement>) {
+    if (!(event.target instanceof Element)) return;
+    const isSort = event.target.closest("button") !== null;
+    const pressed = cellOf(event.target);
+    const goesOnTyping =
+      activeCell.openCell() !== null &&
+      isTouchScreen() &&
+      isNumberCell(pressed) &&
+      !activeCell.editing(pressed);
+    if (goesOnTyping || (isSort && body.current?.contains(document.activeElement))) {
+      event.preventDefault();
+    }
+    opensOnClick.current =
+      goesOnTyping || event.target.closest("td") === document.activeElement;
+  }
+
+  function handleClick({ target }: MouseEvent<HTMLTableElement>) {
+    const pressed = cellOf(target);
+    if (!pressed || activeCell.editing(pressed)) return;
+    if (inputAt(matrix, pressed) === "flag") toggle(pressed);
+    else if (opensOnClick.current && isNumberCell(pressed)) activeCell.edit(pressed, null);
   }
 
   return (
@@ -248,12 +341,14 @@ function GridTable<K extends StatCategoryKey>({
           ref={table}
           role="grid"
           aria-labelledby={labelledBy}
+          aria-describedby={hasEditableRow ? helpId : undefined}
           data-editable={hasEditableRow || undefined}
           className="group/grid w-full border-separate border-spacing-0"
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
-          onMouseDown={keepFocusOnPlayer}
+          onMouseDown={handleMouseDown}
+          onClick={handleClick}
           {...longPress}
         >
           <StatsGridHeader
@@ -270,7 +365,7 @@ function GridTable<K extends StatCategoryKey>({
                 category={category}
                 player={player}
                 isYou={isOwnRow(viewer, player.id)}
-                canEdit={STAT_ENTRY_ENABLED && canEditRow(viewer, player.id)}
+                canEdit={matrix.editableRows.has(player.id)}
                 targets={targets}
                 best={best[player.id] ?? ""}
                 activeCell={activeCell}
@@ -283,14 +378,19 @@ function GridTable<K extends StatCategoryKey>({
       </div>
       <GridTooltip handle={tooltip} />
       {hasEditableRow ? (
-        <StatsEntryBar
-          category={category}
-          players={players}
-          targets={targets}
-          activeCell={activeCell}
-          focusActiveCell={() => focusCell(activeCell.get())}
-          problemId={problemId}
-        />
+        <>
+          <TypographyMuted id={helpId} className="hidden">
+            {t("help")}
+          </TypographyMuted>
+          <StatsEntryBar
+            category={category}
+            players={players}
+            targets={targets}
+            activeCell={activeCell}
+            focusActiveCell={() => focusCell(activeCell.get())}
+            problemId={problemId}
+          />
+        </>
       ) : null}
     </>
   );

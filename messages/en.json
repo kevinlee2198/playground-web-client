@@ -346,6 +346,7 @@
     "player": "Player",
     "grid": {
       "sortBy": "Sort by {stat}",
+      "help": "Type to enter a number, press Enter or Tab to go on, and press Escape, then Tab, to leave the grid.",
       "cell": "{player}, {stat}, {value}",
       "cellState": "{cell}, {state}",
       "noValue": "no value",
