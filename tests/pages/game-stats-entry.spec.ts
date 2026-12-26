@@ -232,7 +232,7 @@ test("someone who enters their own stats can type only in their own row", async 
 });
 
 test.describe("on a touch screen", () => {
-  test.skip(({ browserName }) => browserName !== "chromium", "Only chromium emulates a phone");
+  test.skip(({ browserName }) => browserName === "firefox", "Playwright's Firefox has no isMobile");
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
 
   test("Next goes on typing in the cell below", async ({ authenticatedPage: page, next }) => {

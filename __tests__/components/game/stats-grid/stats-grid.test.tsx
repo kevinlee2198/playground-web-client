@@ -625,6 +625,17 @@ describe("the order of the rows for someone who may enter", () => {
 
     expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
   });
+
+  it("is not remembered while they may not enter", () => {
+    const { event, update } = renderEntry("BASKETBALL", STATS);
+    expect(order()).toEqual(["Noor Aziz", "Omar Diaz", "Maya Lee"]);
+
+    update({ viewer: WATCHER });
+    event([{ ...statsOf(maya, { points: 50 }), version: 1 }, ...STATS.slice(1)]);
+    update({ viewer: STAFF });
+
+    expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
+  });
 });
 
 describe("sorting", () => {
