@@ -95,6 +95,35 @@ describe("swap", () => {
   });
 });
 
+describe("saved", () => {
+  it("puts the rows in and keeps the other players'", () => {
+    const store = storeWith([row("alice", { points: 10 }), row("bob", { points: 4 })]);
+
+    store.saved("BASKETBALL", [row("alice", { version: 1, points: 20 }), row("carol")]);
+
+    expect(store.userIds()).toEqual(["alice", "bob", "carol"]);
+    expect(store.pointsOf("alice")).toBe(20);
+    expect(store.pointsOf("bob")).toBe(4);
+  });
+
+  it("keeps a row of the same id with a higher version", () => {
+    const store = storeWith([row("alice", { version: 2, points: 10 })]);
+
+    store.saved("BASKETBALL", [row("alice", { version: 1, points: 20 })]);
+
+    expect(store.pointsOf("alice")).toBe(10);
+    expect(store.calls()).toEqual([0, 0, 0, 0]);
+  });
+
+  it("tells only the listeners of the rows that changed", () => {
+    const store = storeWith([row("alice"), row("bob")]);
+
+    store.saved("BASKETBALL", [row("alice", { version: 1 })]);
+
+    expect(store.calls()).toEqual([1, 0, 1, 0]);
+  });
+});
+
 describe("a category that could not be read", () => {
   it("has failed until its first rows come, an empty list included", () => {
     const store = storeWith(null);

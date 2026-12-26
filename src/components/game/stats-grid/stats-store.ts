@@ -16,6 +16,7 @@ export interface StatsStore {
   isReadFailed: (category: StatCategoryKey) => boolean;
   subscribeRow: (category: StatCategoryKey, userId: string, listener: () => void) => () => void;
   subscribeCategory: (category: StatCategoryKey, listener: () => void) => () => void;
+  saved: <K extends StatCategoryKey>(category: K, rows: readonly StatsFragment<K>[]) => void;
   swap: (stats: GameStatsSnapshot) => void;
   fill: (stats: GameStatsSnapshot) => void;
 }
@@ -47,12 +48,13 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     return views[category];
   }
 
-  function swapCategory<K extends StatCategoryKey>(
+  function putRows<K extends StatCategoryKey>(
     category: K,
     rows: readonly StatsFragment<K>[],
+    others?: RowViews<K>,
   ) {
     const held = viewsOf(category);
-    const next = new Map<string, RowView<K>>();
+    const next = new Map(others);
     for (const row of rows.filter(isUserStatsRow)) {
       const known = held?.get(row.user.id);
       const isKnown = known?.server?.id === row.id && row.version <= known.server.version;
@@ -73,7 +75,7 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
   function swapWhere(stats: GameStatsSnapshot, isWanted: (category: StatCategoryKey) => boolean) {
     for (const category of Object.keys(stats) as StatCategoryKey[]) {
       const rows = stats[category];
-      if (rows && isWanted(category)) swapCategory(category, rows);
+      if (rows && isWanted(category)) putRows(category, rows);
     }
   }
 
@@ -84,6 +86,7 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     isReadFailed,
     subscribeRow: (category, userId, listener) => subscribe(rowKey(category, userId), listener),
     subscribeCategory: subscribe,
+    saved: (category, rows) => putRows(category, rows, viewsOf(category)),
     swap: (stats) => swapWhere(stats, () => true),
     fill: (stats) => swapWhere(stats, isReadFailed),
   };
