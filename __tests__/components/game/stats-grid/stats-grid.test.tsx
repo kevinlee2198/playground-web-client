@@ -554,6 +554,17 @@ describe("entering", () => {
     expect(screen.getByRole("rowheader", { name: "Noor Aziz" })).toHaveFocus();
   });
 
+  it("moves it to the chosen cell when the right ends while the focus is on +1", () => {
+    const { update } = renderEntry("BASKETBALL", [statsOf(maya, { assists: 7 })]);
+    focus(cell("Maya Lee, Assists, 7"));
+    focus(screen.getByRole("button", { name: "Add 1 to Assists for Maya Lee" }));
+
+    update({ viewer: { ...STAFF, enterStats: false } });
+
+    expect(screen.queryByRole("button", { name: /^Add 1/ })).toBeNull();
+    expect(cell("Maya Lee, Assists, 7")).toHaveFocus();
+  });
+
   it("takes no focus when a player leaves after the person has left the grid", () => {
     const { update } = renderEntry("BASKETBALL", []);
     const assists = cell("Maya Lee, Assists, no value");

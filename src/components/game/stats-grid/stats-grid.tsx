@@ -240,13 +240,12 @@ function GridTable<K extends StatCategoryKey>({
   }
 
   function handleFocus({ target }: FocusEvent<HTMLTableElement>) {
-    holdsFocus.current = true;
     isTabReleased.current = false;
     const focused = cellOf(target);
     if (focused) activeCell.set(focused);
   }
 
-  function handleBlur({ target }: FocusEvent<HTMLTableElement>) {
+  function handleBlur({ target }: FocusEvent<HTMLDivElement>) {
     holdsFocus.current = document.activeElement === target;
   }
 
@@ -341,7 +340,12 @@ function GridTable<K extends StatCategoryKey>({
   }
 
   return (
-    <>
+    <div
+      onFocus={() => {
+        holdsFocus.current = true;
+      }}
+      onBlur={handleBlur}
+    >
       <div
         ref={container}
         tabIndex={-1}
@@ -355,7 +359,6 @@ function GridTable<K extends StatCategoryKey>({
           data-editable={hasEditableRow || undefined}
           className="group/grid w-full border-separate border-spacing-0"
           onFocus={handleFocus}
-          onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}
           onMouseDown={handleMouseDown}
@@ -404,6 +407,6 @@ function GridTable<K extends StatCategoryKey>({
           />
         </>
       ) : null}
-    </>
+    </div>
   );
 }
