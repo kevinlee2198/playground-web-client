@@ -357,7 +357,7 @@
       "problems": {
         "number": "Enter a number from {min, number} to {max, number}.",
         "innings": "Write outs as .1 or .2.",
-        "notMore": "{stats} can't be more than {limit}.",
+        "notMore": "{count, plural, one {{stats} can't be more than {limit}.} other {{stats} together can't be more than {limit}.}}",
         "atMostOne": "Only one of {stats} can be marked."
       },
       "empty": {

@@ -242,6 +242,18 @@ describe("a broken rule", () => {
     expect(bar()).toHaveTextContent(`Maya Lee, ${nameOf(category, field)}: ${text}`);
   });
 
+  it.each<[StatCategoryKey, string, string, string]>([
+    ["BASEBALL_BATTING", "hits", "doubles", "Doubles, Triples, and Home runs together can't be more than Hits."],
+    ["BASKETBALL", "freeThrowsAttempted", "freeThrowsMade", "Free throws made can't be more than Free throws attempted."],
+  ])("says of %s together only what is added up", (category, limit, part, text) => {
+    const { enter } = setUp(category);
+
+    enter(maya, limit, 1);
+    enter(maya, part, 2);
+
+    expect(bar()).toHaveTextContent(text);
+  });
+
   const RULES = CATEGORY_KEYS.flatMap((category) => {
     const rules: readonly AnyStatRule[] = STAT_CATEGORIES[category].definition.rules;
     return rules.map((rule) => {

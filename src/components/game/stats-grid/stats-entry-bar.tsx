@@ -52,6 +52,7 @@ export function StatsEntryBar({
     }
     return problem.kind === "notMore"
       ? t("stats.grid.problems.notMore", {
+          count: problem.parts.length,
           stats: namesOf(problem.parts),
           limit: targetOf(problem.limit).name,
         })
