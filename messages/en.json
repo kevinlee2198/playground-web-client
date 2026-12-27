@@ -1087,7 +1087,8 @@
     "searchPlaceholder": "Search for an address\u2026",
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
-    "clear": "Clear location"
+    "clear": "Clear location",
+    "credit": "Addresses: © OpenStreetMap contributors"
   },
   "pages": {
     "home": {
