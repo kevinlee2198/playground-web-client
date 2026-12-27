@@ -94,7 +94,7 @@ test.describe("Create Game Page", () => {
 
     await expect(authenticatedPage).toHaveURL(/\/game\/game-1$/);
     await expect(authenticatedPage.getByRole("button", { name: "Start Game" })).toBeVisible();
-    expect(sent.map(({ volleyball }) => volleyball?.metadata)).toEqual([{ format: "BEACH" }]);
+    expect(sent.map(({ sport }) => sport)).toEqual([{ volleyball: { format: "BEACH" } }]);
   });
 
   test("authenticated: a wrong number in the folded options is shown where it was typed", async ({
@@ -153,10 +153,11 @@ test.describe("Create Game Page", () => {
 
       await expect(page).toHaveURL(/\/game\/game-1$/);
       await expect(page.getByRole("button", { name: "Start Game" })).toBeVisible();
-      expect(sent.map(({ baseball }) => baseball)).toEqual([
+      expect(sent).toEqual([
         expect.objectContaining({
           localStart: `${sentDay}T18:00`,
           timeZone: "Pacific/Kiritimati",
+          sport: { baseball: {} },
         }),
       ]);
     });
@@ -224,8 +225,8 @@ test.describe("Create Game Page", () => {
     await expect(
       page.getByRole("list", { name: "Game Rules" }).getByRole("listitem"),
     ).toHaveText([/^Best of 3 games/, "Win by 2"]);
-    expect(sent.map(({ pickleball }) => pickleball?.metadata)).toEqual([
-      { format: "DOUBLES", bestOf: 3, winByTwo: true },
+    expect(sent.map(({ sport }) => sport)).toEqual([
+      { pickleball: { format: "DOUBLES", bestOf: 3, winByTwo: true } },
     ]);
   });
 });

@@ -1,12 +1,7 @@
 import {
-  BasketballFormat,
-  FootballFormat,
   GameVisibility,
-  PickleballFormat,
   PickleballScoringType,
   StatEntryMode,
-  TennisFormat,
-  VolleyballFormat,
 } from "@/graphql/enums.generated";
 import type {
   GameMetadataInput,
@@ -37,26 +32,22 @@ const METADATA_SCHEMAS = {
   }),
   basketball: z.strictObject({
     basketball: z.strictObject({
-      format: z.enum(BasketballFormat).nullish(),
       periods: z.int().nullish(),
     }),
   }),
   tennis: z.strictObject({
     tennis: z.strictObject({
-      format: z.enum(TennisFormat).nullish(),
       bestOf: z.int().nullish(),
       tiebreakFinalSet: z.boolean().nullish(),
     }),
   }),
   football: z.strictObject({
     football: z.strictObject({
-      format: z.enum(FootballFormat).nullish(),
       periods: z.int().nullish(),
     }),
   }),
   pickleball: z.strictObject({
     pickleball: z.strictObject({
-      format: z.enum(PickleballFormat).nullish(),
       bestOf: z.int().nullish(),
       pointsPerGame: z.int().nullish(),
       winByTwo: z.boolean().nullish(),
@@ -65,7 +56,6 @@ const METADATA_SCHEMAS = {
   }),
   volleyball: z.strictObject({
     volleyball: z.strictObject({
-      format: z.enum(VolleyballFormat).nullish(),
       bestOf: z.int().nullish(),
       pointsPerSet: z.int().nullish(),
       pointsPerFinalSet: z.int().nullish(),
