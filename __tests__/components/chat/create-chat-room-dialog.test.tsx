@@ -111,7 +111,7 @@ it("offers and keeps only who is still a mutual follow when a group chat is refu
   expect(screen.getByRole("textbox", { name: "Group Name" })).toHaveValue("Sunday");
 
   createGroupChat.mockResolvedValue({ success: true, chatRoom: { id: "room" } });
-  expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Create" })).toBeEnabled());
   create();
 
   await waitFor(() => expect(createGroupChat).toHaveBeenLastCalledWith("Sunday", ["anna", "cy"]));
