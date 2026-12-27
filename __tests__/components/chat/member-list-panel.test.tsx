@@ -251,7 +251,7 @@ describe("a change that worked shows on the screen, without a message", () => {
       id: "2",
       role: "ADMIN",
       badge: "Admin",
-      buttonThen: "Demote to Member",
+      buttonsThen: ["Demote to Member", "Transfer Ownership", "Remove"],
     },
     {
       name: "User 3",
@@ -259,9 +259,9 @@ describe("a change that worked shows on the screen, without a message", () => {
       id: "3",
       role: "MEMBER",
       badge: "Member",
-      buttonThen: "Promote to Admin",
+      buttonsThen: ["Promote to Admin", "Remove"],
     },
-  ])("$button", async ({ name, button, id, role, badge, buttonThen }) => {
+  ])("$button", async ({ name, button, id, role, badge, buttonsThen }) => {
     const answer = Promise.withResolvers<typeof worked>();
     mocks.changeMemberRole.mockReturnValueOnce(answer.promise);
     renderPanel(allTrue, ChatRoomRole.OWNER);
@@ -275,16 +275,18 @@ describe("a change that worked shows on the screen, without a message", () => {
     await act(async () => answer.resolve(worked));
 
     expect(within(rowOf(name)).getByText(badge)).toBeInTheDocument();
-    expect(buttonOf(name, buttonThen)).toHaveFocus();
+    expect(buttonsOf(name)).toEqual(buttonsThen);
+    expect(buttonOf(name, buttonsThen[0])).toHaveFocus();
     expect(mocks.changeMemberRole).toHaveBeenCalledExactlyOnceWith(null, {
       chatRoomId: "room1",
       userId: id,
       role,
     });
     expect(mocks.addToast).not.toHaveBeenCalled();
+    expect(mocks.readChatAgain).not.toHaveBeenCalled();
   });
 
-  it("Transfer Ownership, which takes the former owner's buttons away", async () => {
+  it("Transfer Ownership, which takes the former owner's buttons away and reads the chat again", async () => {
     mocks.changeMemberRole.mockResolvedValueOnce(worked);
     renderPanel(allTrue, ChatRoomRole.OWNER);
 
@@ -302,6 +304,7 @@ describe("a change that worked shows on the screen, without a message", () => {
     expect(buttonsOf("User 3")).toEqual([]);
     await waitFor(() => expect(screen.getByRole("group", { name: "User 3" })).toHaveFocus());
     expect(mocks.addToast).not.toHaveBeenCalled();
+    expect(mocks.readChatAgain).toHaveBeenCalledOnce();
   });
 
   it("Leave Chat", async () => {
@@ -335,6 +338,7 @@ describe("a change that worked shows on the screen, without a message", () => {
     await removeUser("User 2");
     await waitFor(() => expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus());
     expect(mocks.addToast).not.toHaveBeenCalled();
+    expect(mocks.readChatAgain).not.toHaveBeenCalled();
   });
 
   it("Remove, whose live event took the row away before the answer came", async () => {
@@ -514,6 +518,7 @@ describe("adding people", () => {
     expect(buttonsOf("User 9")).toEqual(["Promote to Admin", "Remove"]);
     expect(buttonsOf("User 10")).toEqual(["Promote to Admin", "Remove"]);
     expect(mocks.addToast).not.toHaveBeenCalled();
+    expect(mocks.readChatAgain).not.toHaveBeenCalled();
     await openAddDialog();
     expect(choose("9")).toHaveAttribute("aria-pressed", "false");
     expect(choose("10")).toHaveAttribute("aria-pressed", "false");

@@ -23,7 +23,7 @@ import {
   type MembersChange,
   type OpenChatRoom,
   removeMemberOf,
-  setRole,
+  transferOwnershipTo,
 } from "@/components/chat/chat-members";
 
 type ChatUser = ChatRoomMemberFragment["user"];
@@ -131,7 +131,10 @@ vi.mock("@/components/chat/member-list-panel", () => ({
               </button>
               <button
                 type="button"
-                onClick={() => onMembersChange(setRole(edge.node.user.id, ChatRoomRole.OWNER))}
+                onClick={() => {
+                  onMembersChange(transferOwnershipTo(edge.node.user.id));
+                  onReadAgain();
+                }}
               >
                 Make {edge.node.user.displayName} owner
               </button>
@@ -1650,16 +1653,19 @@ describe("ChatLayout member panel", () => {
     expectBravoPanel(openMembers());
   });
 
-  it("applies a member change to the open room's panel", async () => {
+  it("applies a member change to the open room's panel without reading anything again", async () => {
     mocks.removeMember.mockResolvedValue({ success: true });
     await openRoom("r-bravo");
     const panel = openMembers();
-    mocks.readChatRoom.mockReturnValue(new Promise(() => {}));
+    const reads = [mocks.readChatRoom, mocks.readChatMessages, mocks.readChatRooms];
+    for (const read of reads) read.mockClear();
 
     fireEvent.click(within(panel).getByRole("button", { name: "Remove Bob" }));
 
     await waitFor(() => expect(within(panel).queryByText("Bob")).not.toBeInTheDocument());
     expect(within(panel).getByText("Me")).toBeInTheDocument();
+    await untilEffectsRan();
+    for (const read of reads) expect(read).not.toHaveBeenCalled();
   });
 
   it("asks the server, not the viewer's role, who may delete the others' messages", async () => {
@@ -1762,17 +1768,18 @@ describe("ChatLayout member panel", () => {
   });
 
   it.each([
-    ["a member change", "Make Me owner"],
-    ["a refused one", "Be refused"],
-  ])("reads the room again after %s", async (_, button) => {
+    ["a transfer", "Make Me owner"],
+    ["a refused change", "Be refused"],
+  ])("reads the room again once after %s", async (_, button) => {
     await openRoom("r-bravo");
     const panel = openMembers();
-    mocks.readChatRoom.mockResolvedValue(answered(withGuest(bravoRoom, alice)));
+    mocks.readChatRoom.mockClear().mockResolvedValue(answered(withGuest(bravoRoom, alice)));
 
     fireEvent.click(within(panel).getByRole("button", { name: button }));
 
     expect(await within(panel).findByText("Alice")).toBeInTheDocument();
     expect(within(panel).getByText("Bob")).toBeInTheDocument();
+    expect(mocks.readChatRoom).toHaveBeenCalledTimes(1);
   });
 
   it("adds and removes other members of the open room as their events arrive", async () => {
@@ -1953,8 +1960,7 @@ describe("ChatLayout conversation answers out of order", () => {
     const refresh = Promise.withResolvers<RoomAnswer>();
     mocks.readChatRoom
       .mockResolvedValueOnce(answered(withBob))
-      .mockReturnValueOnce(refresh.promise)
-      .mockReturnValueOnce(new Promise(() => {}));
+      .mockReturnValueOnce(refresh.promise);
     await openRoom("r-alpha");
     click("Members");
     click("Make Me owner");
@@ -1969,8 +1975,7 @@ describe("ChatLayout conversation answers out of order", () => {
     const reconnected = Promise.withResolvers<RoomAnswer>();
     mocks.readChatRoom
       .mockResolvedValueOnce(answered(withBob))
-      .mockReturnValueOnce(reconnected.promise)
-      .mockReturnValueOnce(new Promise(() => {}));
+      .mockReturnValueOnce(reconnected.promise);
     await openRoom("r-alpha");
     click("Members");
     await goLive();
@@ -2380,19 +2385,18 @@ describe("ChatLayout conversation answers out of order", () => {
     expect(within(thread()).getByText("alpha missed")).toBeInTheDocument();
   });
 
-  it("keeps a member who joins while the room is read again after a removal", async () => {
+  it("keeps a member who joins while the room is read again after a transfer", async () => {
     const carol: ChatUser = { id: "5", displayName: "Carol" };
     const refresh = Promise.withResolvers<RoomAnswer>();
     mocks.readChatRoom.mockResolvedValueOnce(answered(withBob)).mockReturnValueOnce(refresh.promise);
     await openRoom("r-alpha");
     click("Members");
-    await act(async () => click("Remove Bob"));
+    await act(async () => click("Make Bob owner"));
 
     emit(memberAdded(alpha, carol));
-    await act(async () => refresh.resolve(answered(opened)));
+    await act(async () => refresh.resolve(answered(withBob)));
 
     expect(screen.getByText("Carol")).toBeInTheDocument();
-    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
   });
 
   it("keeps out a member who leaves while the first load is under way", async () => {
@@ -2487,7 +2491,7 @@ describe("ChatLayout conversation answers out of order", () => {
       expect(screen.queryByRole("list", { name: "Thread" })).not.toBeInTheDocument();
     });
 
-    it("says not found when the room is gone after a member change", async () => {
+    it("says not found when the room is gone after a transfer", async () => {
       await openRoom("r-alpha");
       click("Members");
       mocks.readChatRoom.mockResolvedValueOnce({ kind: "notFound" });
@@ -2512,7 +2516,7 @@ describe("ChatLayout conversation answers out of order", () => {
     it.each([
       ["the first event of a subscription", goLive],
       [
-        "a member change",
+        "a transfer",
         async () => {
           click("Members");
           await act(async () => click("Make Me owner"));
@@ -2586,7 +2590,7 @@ describe("ChatLayout conversation answers out of order", () => {
     it.each([
       ["stays open", [memberAdded(alpha, me)]],
       ["stays on the list", [memberRemoved(alpha, me), memberAdded(alpha, me)]],
-    ])("added back before a member change learns that it is gone, the chat %s", async (_what, events) => {
+    ])("added back before a transfer learns that it is gone, the chat %s", async (_what, events) => {
       await openRoom("r-alpha");
       click("Members");
       const late = Promise.withResolvers<RoomAnswer>();

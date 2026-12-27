@@ -32,7 +32,7 @@ import {
   useState,
 } from "react";
 import { deleteMessage, editMessage, markChatRoomRead, sendMessage } from "./actions";
-import { addMembers, hasAnswers, type MembersChange, removeMemberOf } from "./chat-members";
+import { addMembers, hasAnswers, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
@@ -363,11 +363,6 @@ export function ConversationView({
     setOlderFailure(signal.aborted ? null : failureOf(result));
   };
 
-  const handleMembersChange = (change: MembersChange) => {
-    changeMembers(change);
-    onReadAgain();
-  };
-
   const openDeleteDialog = (messageId: string) => {
     setMessageToDelete(messageId);
     setDeleteDialogOpen(true);
@@ -476,7 +471,7 @@ export function ConversationView({
           readMoreMembers={(after) => readMoreMembers(roomId, after)}
           currentUserId={currentUserId}
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
-          onMembersChange={handleMembersChange}
+          onMembersChange={changeMembers}
           onLeft={onLeft}
           onReadAgain={onReadAgain}
           canAddMember={room.canAddMember}

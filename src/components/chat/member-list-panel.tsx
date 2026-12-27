@@ -215,6 +215,7 @@ export function MemberListPanel({
     send((owner) => changeMemberRole(owner, input), {
       worked: () => {
         onMembersChange(transferOwnershipTo(transferTarget));
+        onReadAgain();
         setTransferTarget(null);
       },
       readAgain: closeQuestionAndReadAgain,
