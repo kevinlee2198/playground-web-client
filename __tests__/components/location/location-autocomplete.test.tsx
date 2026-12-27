@@ -39,6 +39,34 @@ it("offers no suggestion while it is disabled", () => {
   expect(screen.queryByRole("option")).not.toBeInTheDocument();
 });
 
+it.each([
+  { how: "a click", choose: () => fireEvent.mouseDown(screen.getByRole("option")) },
+  {
+    how: "the keyboard",
+    choose: () => {
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
+      fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    },
+  },
+])("hands over the chosen address after $how", ({ choose }) => {
+  const onSelect = vi.fn();
+  renderWithMessages(<LocationAutocomplete value={null} onSelect={onSelect} onClear={vi.fn()} />);
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
+
+  choose();
+
+  expect(onSelect.mock.calls).toEqual([
+    [
+      {
+        displayName: "Boston, USA",
+        address: { city: "Boston", country: "USA" },
+        coordinates: { latitude: 42.36, longitude: -71.06 },
+      },
+    ],
+  ]);
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+});
+
 it("credits OpenStreetMap and Geoapify under the results, outside the list of options", () => {
   renderWithMessages(field(false));
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
