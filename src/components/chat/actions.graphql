@@ -1,3 +1,112 @@
+mutation CreateDirectMessage($input: CreateDirectMessageInput!) {
+  createDirectMessage(input: $input) {
+    __typename
+    ... on CreateDirectMessageResponse {
+      chatRoom {
+        ...ChatRoomEntry
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation CreateGroupChat($input: CreateGroupChatInput!) {
+  createGroupChat(input: $input) {
+    __typename
+    ... on CreateGroupChatResponse {
+      chatRoom {
+        ...ChatRoomEntry
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation SendChatMessage($input: SendChatMessageInput!) {
+  sendChatMessage(input: $input) {
+    __typename
+    ... on SendChatMessageResponse {
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation UpdateChatMessage($input: UpdateChatMessageInput!) {
+  updateChatMessage(input: $input) {
+    __typename
+    ... on UpdateChatMessageResponse {
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DeleteChatMessage($input: DeleteChatMessageInput!) {
+  deleteChatMessage(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation AddChatRoomMembers($input: AddChatRoomMembersInput!) {
+  addChatRoomMembers(input: $input) {
+    __typename
+    ... on AddChatRoomMembersResponse {
+      members {
+        ...ChatRoomMemberRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation RemoveChatRoomMember($input: RemoveChatRoomMemberInput!) {
+  removeChatRoomMember(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation UpdateChatRoomMemberRole($input: UpdateChatRoomMemberRoleInput!) {
+  updateChatRoomMemberRole(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation LeaveChatRoom($input: LeaveChatRoomInput!) {
+  leaveChatRoom(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation ReadChatRoom($input: ReadChatRoomInput!) {
   readChatRoom(input: $input) {
     __typename

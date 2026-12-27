@@ -1,8 +1,8 @@
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import {
   isSystemChatMessage,
   isUserChatMessage,
 } from "@/lib/types/chat-guards";
+import type { OpenChatRoom } from "./chat-members";
 import type { ChatRoomEntryFragment } from "./chat-room-list-item.generated";
 import type { ChatMessageFragment } from "./message-list.generated";
 
@@ -107,7 +107,7 @@ export function formatRelativeTime(
 }
 
 export function getChatRoomDisplayName(
-  room: ChatRoomEntryFragment | ChatRoom,
+  room: ChatRoomEntryFragment | OpenChatRoom,
   currentUserId: string,
 ): string {
   if (room.__typename === "GroupChatRoom") return room.name;

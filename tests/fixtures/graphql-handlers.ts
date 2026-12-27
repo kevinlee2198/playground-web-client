@@ -1,6 +1,5 @@
 import { answerGraphQL, type FetchHandler } from "./graphql-mock";
 import { mockMeResponse } from "./mock-data/me";
-import { mockSendChatMessageResponse } from "./mock-data/chat";
 import { mockUserResponse } from "./mock-data/user";
 
 const defaultResponses: Record<string, unknown> = {
@@ -8,8 +7,7 @@ const defaultResponses: Record<string, unknown> = {
   user: mockUserResponse(),
 };
 
-const answerDefaultGraphQL = answerGraphQL(({ field, query }) => {
-  if (field === "sendChatMessage") return mockSendChatMessageResponse(query);
+const answerDefaultGraphQL = answerGraphQL(({ field }) => {
   if (field && field in defaultResponses) return defaultResponses[field];
   return { data: {} };
 });

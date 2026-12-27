@@ -55,8 +55,14 @@ function mutualFollows(people: UserRefFragment[], endCursor: string | null = nul
   } satisfies MutualFollowsAnswer;
 }
 
-function Selector({ memberUserIds }: { memberUserIds?: string[] }) {
-  const [chosen, setChosen] = useState<ChosenPerson[]>([]);
+function Selector({
+  memberUserIds,
+  chosenBefore = [],
+}: {
+  memberUserIds?: string[];
+  chosenBefore?: ChosenPerson[];
+}) {
+  const [chosen, setChosen] = useState(chosenBefore);
   return (
     <MutualFollowSelector
       chosen={chosen}
@@ -203,6 +209,27 @@ it("keeps naming who was found and chosen, and lets them be taken out again", as
 
   expect(screen.queryByRole("button", { name: "Remove Anna Banks" })).not.toBeInTheDocument();
   expect(screen.getByText("0 people selected")).toBeInTheDocument();
+});
+
+it("takes no more than 100 people, says so, and lets one be swapped for another", async () => {
+  const ninetyNine = Array.from({ length: 99 }, (_, i) => person(`p${i}`, `Person ${i}`));
+  renderWithMessages(<Selector chosenBefore={ninetyNine} />);
+  const offered = (name: string) => screen.getByRole("checkbox", { name: new RegExp(name) });
+  await screen.findByText("Anna Banks");
+  expect(screen.queryByText(/up to/)).not.toBeInTheDocument();
+
+  fireEvent.click(offered("Anna Banks"));
+
+  expect(screen.getByText("You can choose up to 100 people at once.")).toBeInTheDocument();
+  expect(offered("Ben Cole")).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(offered("Ben Cole"));
+  expect(screen.getByText("100 people selected")).toBeInTheDocument();
+
+  fireEvent.click(offered("Anna Banks"));
+  fireEvent.click(offered("Ben Cole"));
+
+  expect(offered("Anna Banks")).not.toBeChecked();
+  expect(offered("Ben Cole")).toBeChecked();
 });
 
 it("shows people already in the chat as members", async () => {

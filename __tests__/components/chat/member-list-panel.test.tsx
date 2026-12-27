@@ -1,42 +1,37 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { type ComponentProps, type ReactNode, useImperativeHandle } from "react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { type ComponentProps, type ReactNode, useImperativeHandle, useState } from "react";
 import { stubEndOfListInView } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
-import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 
-const {
-  mockAddMember,
-  mockAddToast,
-  mockReadAgain,
-  mockUpdateMemberRole,
-  mockLeaveChat,
-  mockOnLeft,
-} = vi.hoisted(() => ({
-  mockAddMember: vi.fn(),
-  mockAddToast: vi.fn(),
-  mockReadAgain: vi.fn(),
-  mockUpdateMemberRole: vi.fn(),
-  mockLeaveChat: vi.fn(),
-  mockOnLeft: vi.fn(),
+const mocks = vi.hoisted(() => ({
+  addChatMembers: vi.fn(),
+  removeMember: vi.fn(),
+  changeMemberRole: vi.fn(),
+  leaveChat: vi.fn(),
+  addToast: vi.fn(),
+  readPeopleAgain: vi.fn(),
+  readChatAgain: vi.fn(),
+  onLeft: vi.fn(),
 }));
 
-vi.mock("@/app/[locale]/chat/actions", () => ({
-  addMember: mockAddMember,
-  removeMember: vi.fn(),
-  updateMemberRole: mockUpdateMemberRole,
-  leaveChat: mockLeaveChat,
+vi.mock("@/components/chat/actions", () => ({
+  addChatMembers: mocks.addChatMembers,
+  removeMember: mocks.removeMember,
+  changeMemberRole: mocks.changeMemberRole,
+  leaveChat: mocks.leaveChat,
 }));
-vi.mock("@/components/ui/toast", () => ({ toast: { add: mockAddToast } }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: mocks.addToast } }));
 vi.mock("@/components/ui/scroll-area", () => ({
   ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("next/dynamic", () => ({
   default: () =>
     function Selector({ handleRef, chosen, onChosenChange }: ComponentProps<typeof MutualFollowSelector>) {
-      useImperativeHandle(handleRef, () => ({ readAgain: mockReadAgain }));
+      useImperativeHandle(handleRef, () => ({ readAgain: mocks.readPeopleAgain }));
       return ["9", "10", "11"].map((id) => (
         <button
           key={id}
@@ -49,70 +44,124 @@ vi.mock("next/dynamic", () => ({
     },
 }));
 
-import type { MembersChange } from "@/components/chat/chat-members";
+import {
+  type ListedMember,
+  type OpenChatRoom,
+  removeMemberOf,
+} from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
 import type { MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
-const allTrue: ChatRoom["viewerCan"] = {
-  sendMessage: true,
-  addMember: true,
-  removeMember: true,
-  leave: true,
-  updateMemberRole: true,
-};
-const allFalse: ChatRoom["viewerCan"] = {
-  sendMessage: false,
-  addMember: false,
-  removeMember: false,
-  leave: false,
-  updateMemberRole: false,
-};
+type ChatAnswers = Pick<ChatRoom, "canAddMember" | "canLeave">;
+type RowAnswers = Pick<ChatRoomMemberRowFragment, "canRemove" | "canChangeRole">;
 
-function member(id: string, role: ChatRoomRole) {
+const allTrue: ChatAnswers = { canAddMember: true, canLeave: true };
+const allFalse: ChatAnswers = { canAddMember: false, canLeave: false };
+const rowTrue: RowAnswers = { canRemove: true, canChangeRole: true };
+const rowFalse: RowAnswers = { canRemove: false, canChangeRole: false };
+
+const worked = { kind: "worked", data: {} };
+const refused = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+};
+const NO_LONGER_POSSIBLE = {
+  title: "That's no longer possible. This page now shows the latest.",
+  type: "error",
+};
+const SOMETHING_WENT_WRONG = { title: "Something went wrong. Try again.", type: "error" };
+
+function member(id: string, role: ChatRoomRole, answers?: RowAnswers): { node: ListedMember } {
   return {
     node: {
       id: `m${id}`,
       role,
       joinedDate: "2025-01-01T00:00:00Z",
       user: { id, displayName: `User ${id}` },
-    } satisfies ChatRoomMemberFragment,
+      ...answers,
+    },
   };
 }
 
-function renderPanel(
-  viewerCan: ChatRoom["viewerCan"],
-  currentUserRole: ChatRoomRole,
-  members = [member("1", currentUserRole), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)],
-  onMembersChange = vi.fn<(change: MembersChange) => void>(),
-) {
-  renderWithMessages(
-    <MemberListPanel
-      open
-      onOpenChange={vi.fn()}
-      roomId="room1"
-      members={{ edges: members, pageInfo: { hasNextPage: false, endCursor: null } }}
-      readMoreMembers={vi.fn()}
-      currentUserId="1"
-      isDirectMessage={false}
-      currentUserRole={currentUserRole}
-      viewerCan={viewerCan}
-      onMembersChange={onMembersChange}
-      onLeft={mockOnLeft}
-    />,
-  );
-  return onMembersChange;
+function rowOf(name: string) {
+  return screen.getByText(name).closest<HTMLElement>("[id*='-m']")!;
 }
 
-function rolesAfter(onMembersChange: ReturnType<typeof renderPanel>) {
-  const [change] = onMembersChange.mock.calls[0];
-  const before = [member("1", ChatRoomRole.OWNER), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)];
-  return change(before).map(({ node }) => node.role);
+function buttonsOf(name: string) {
+  return within(rowOf(name)).queryAllByRole("button").map((button) => button.textContent);
+}
+
+function buttonOf(name: string, button: string) {
+  return within(rowOf(name)).getByRole("button", { name: button });
+}
+
+function Panel({ first, ...answers }: ChatAnswers & { first: { node: ListedMember }[] }) {
+  const [members, setMembers] = useState(first);
+  return (
+    <>
+      <button onClick={() => setMembers(removeMemberOf("3"))}>User 3 is gone</button>
+      <MemberListPanel
+        open
+        onOpenChange={vi.fn()}
+        roomId="room1"
+        members={{ edges: members, pageInfo: { hasNextPage: false, endCursor: null } }}
+        readMoreMembers={vi.fn()}
+        currentUserId="1"
+        isDirectMessage={false}
+        {...answers}
+        onMembersChange={setMembers}
+        onLeft={mocks.onLeft}
+        onReadAgain={mocks.readChatAgain}
+      />
+    </>
+  );
+}
+
+function renderPanel(
+  answers: ChatAnswers,
+  viewerRole: ChatRoomRole,
+  members = [
+    member("1", viewerRole, rowFalse),
+    member("2", ChatRoomRole.MEMBER, rowTrue),
+    member("3", ChatRoomRole.ADMIN, rowTrue),
+  ],
+) {
+  renderWithMessages(<Panel first={members} {...answers} />);
+}
+
+function press(button: HTMLElement) {
+  button.focus();
+  fireEvent.click(button);
+}
+
+async function answerQuestion(answer: string) {
+  const question = await screen.findByRole("alertdialog");
+  fireEvent.click(within(question).getByRole("button", { name: answer }));
+}
+
+async function removeUser(name: string) {
+  press(buttonOf(name, "Remove"));
+  await answerQuestion("Remove");
+}
+
+async function transferTo(name: string) {
+  press(buttonOf(name, "Transfer Ownership"));
+  await answerQuestion("Transfer Ownership");
+}
+
+async function leave() {
+  press(screen.getByRole("button", { name: "Leave Chat" }));
+  await answerQuestion("Leave Chat");
+}
+
+function questionClosed() {
+  return waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 }
 
 afterEach(() => {
   cleanup();
-  mockOnLeft.mockClear();
+  vi.resetAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -123,7 +172,7 @@ it("says on which of the reader's days a member joined", () => {
   expect(screen.getByText("Joined Dec 31, 2024")).toBeInTheDocument();
 });
 
-describe("MemberListPanel viewerCan gating", () => {
+describe("MemberListPanel buttons", () => {
   it("names each member's role", () => {
     renderPanel(allFalse, ChatRoomRole.OWNER);
     expect(screen.getByText("Owner")).toBeInTheDocument();
@@ -131,11 +180,14 @@ describe("MemberListPanel viewerCan gating", () => {
     expect(screen.getByText("Member")).toBeInTheDocument();
   });
 
-  it("shows no role badge for a role it does not know", () => {
-    renderPanel(allFalse, ChatRoomRole.OWNER, [member("1", ChatRoomRole.OWNER), member("2", "GUEST" as ChatRoomRole)]);
-    expect(screen.getByText("User 2")).toBeInTheDocument();
+  it("shows no role badge and no change of role for a role it does not know", () => {
+    renderPanel(allFalse, ChatRoomRole.OWNER, [
+      member("1", ChatRoomRole.OWNER),
+      member("2", "GUEST" as ChatRoomRole, rowTrue),
+    ]);
     expect(screen.queryByText(/GUEST/)).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+    expect(buttonsOf("User 2")).toEqual(["Remove"]);
   });
 
   it("hides Leave and Add for a managed room", () => {
@@ -150,72 +202,236 @@ describe("MemberListPanel viewerCan gating", () => {
     expect(screen.getByText("Add Member")).toBeTruthy();
   });
 
-  it("hides role controls when updateMemberRole is false even for the owner", () => {
-    renderPanel({ ...allTrue, updateMemberRole: false }, ChatRoomRole.OWNER);
-    expect(screen.queryByText("Promote to Admin")).toBeNull();
-    expect(screen.queryByText("Demote to Member")).toBeNull();
-    expect(screen.queryByText("Transfer Ownership")).toBeNull();
+  it("hides role controls when the server says no even for the owner", () => {
+    const answers = { ...rowTrue, canChangeRole: false };
+    renderPanel(allTrue, ChatRoomRole.OWNER, [
+      member("1", ChatRoomRole.OWNER, rowFalse),
+      member("2", ChatRoomRole.MEMBER, answers),
+      member("3", ChatRoomRole.ADMIN, answers),
+    ]);
+    expect(buttonsOf("User 2")).toEqual(["Remove"]);
+    expect(buttonsOf("User 3")).toEqual(["Remove"]);
   });
 
-  it("hides remove buttons when removeMember is false even for the owner", () => {
-    renderPanel({ ...allTrue, removeMember: false }, ChatRoomRole.OWNER);
-    expect(screen.queryByText("Remove")).toBeNull();
+  it("hides the remove button when the server says no even for the owner", () => {
+    renderPanel(allTrue, ChatRoomRole.OWNER, [
+      member("1", ChatRoomRole.OWNER, rowFalse),
+      member("2", ChatRoomRole.MEMBER, { ...rowTrue, canRemove: false }),
+    ]);
+    expect(buttonsOf("User 2")).toEqual(["Promote to Admin"]);
   });
 
-  it("offers to remove each other member", () => {
+  it("shows an admin who is not among the loaded members the buttons of each row", () => {
+    renderPanel(allTrue, ChatRoomRole.ADMIN, [
+      member("2", ChatRoomRole.MEMBER, { canRemove: true, canChangeRole: false }),
+      member("3", ChatRoomRole.ADMIN, rowFalse),
+    ]);
+    expect(screen.getByRole("button", { name: "Add Member" })).toBeInTheDocument();
+    expect(buttonsOf("User 2")).toEqual(["Remove"]);
+    expect(buttonsOf("User 3")).toEqual([]);
+  });
+
+  it("goes by the member's role only for which change is offered", () => {
     renderPanel(allTrue, ChatRoomRole.OWNER);
-    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
+    expect(buttonsOf("User 2")).toEqual(["Promote to Admin", "Remove"]);
+    expect(buttonsOf("User 3")).toEqual(["Demote to Member", "Transfer Ownership", "Remove"]);
   });
 
-  it("reports the changed members after transferring ownership", async () => {
-    mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
-    const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
-    fireEvent.click(screen.getByText("Transfer Ownership"));
-    const buttons = await screen.findAllByText("Transfer Ownership");
-    fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() => expect(onMembersChange).toHaveBeenCalledTimes(1));
-    expect(rolesAfter(onMembersChange)).toEqual(["MEMBER", "MEMBER", "OWNER"]);
+  it("shows a member the server has not been asked about without buttons", () => {
+    renderPanel(allTrue, ChatRoomRole.OWNER, [member("2", ChatRoomRole.MEMBER)]);
+    expect(buttonsOf("User 2")).toEqual([]);
   });
+});
 
-  it("reports the changed members after a promote", async () => {
-    mockUpdateMemberRole.mockResolvedValueOnce({ success: true });
-    const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
-    fireEvent.click(screen.getByText("Promote to Admin"));
-    await waitFor(() => expect(onMembersChange).toHaveBeenCalledTimes(1));
-    expect(rolesAfter(onMembersChange)).toEqual(["OWNER", "ADMIN", "ADMIN"]);
-  });
+describe("a change that worked shows on the screen, without a message", () => {
+  it.each([
+    {
+      name: "User 2",
+      button: "Promote to Admin",
+      id: "2",
+      role: "ADMIN",
+      badge: "Admin",
+      buttonThen: "Demote to Member",
+    },
+    {
+      name: "User 3",
+      button: "Demote to Member",
+      id: "3",
+      role: "MEMBER",
+      badge: "Member",
+      buttonThen: "Promote to Admin",
+    },
+  ])("$button", async ({ name, button, id, role, badge, buttonThen }) => {
+    const answer = Promise.withResolvers<typeof worked>();
+    mocks.changeMemberRole.mockReturnValueOnce(answer.promise);
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Leave Chat" })).toHaveFocus());
+    const pressed = buttonOf(name, button);
 
-  it("tells the page when the viewer has left the chat", async () => {
-    mockLeaveChat.mockResolvedValueOnce({ success: true });
-    renderPanel(allTrue, ChatRoomRole.MEMBER);
-    fireEvent.click(screen.getByText("Leave Chat"));
-    const buttons = await screen.findAllByText("Leave Chat");
-    fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() => expect(mockOnLeft).toHaveBeenCalledTimes(1));
-  });
+    press(pressed);
 
-  it("shows the managed-room message on ManagedChatRoomError", async () => {
-    mockLeaveChat.mockResolvedValueOnce({
-      success: false,
-      errorType: "ManagedChatRoomError",
-      message: "x",
+    expect(pressed).toHaveAttribute("aria-disabled", "true");
+    expect(pressed).toHaveFocus();
+    await act(async () => answer.resolve(worked));
+
+    expect(within(rowOf(name)).getByText(badge)).toBeInTheDocument();
+    expect(buttonOf(name, buttonThen)).toHaveFocus();
+    expect(mocks.changeMemberRole).toHaveBeenCalledExactlyOnceWith(null, {
+      chatRoomId: "room1",
+      userId: id,
+      role,
     });
-    renderPanel(allTrue, ChatRoomRole.MEMBER);
-    fireEvent.click(screen.getByText("Leave Chat"));
-    const buttons = await screen.findAllByText("Leave Chat");
-    fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() =>
-      expect(mockAddToast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Members of this chat are managed by its league or group.", type: "error" }),
-      ),
-    );
-    expect(mockOnLeft).not.toHaveBeenCalled();
+    expect(mocks.addToast).not.toHaveBeenCalled();
   });
+
+  it("Transfer Ownership, which takes the former owner's buttons away", async () => {
+    mocks.changeMemberRole.mockResolvedValueOnce(worked);
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+
+    await transferTo("User 3");
+    await questionClosed();
+
+    expect(mocks.changeMemberRole).toHaveBeenCalledExactlyOnceWith(null, {
+      chatRoomId: "room1",
+      userId: "3",
+      role: "OWNER",
+    });
+    expect(within(rowOf("User 3")).getByText("Owner")).toBeInTheDocument();
+    expect(within(rowOf("User 1 (You)")).getByText("Member")).toBeInTheDocument();
+    expect(buttonsOf("User 2")).toEqual([]);
+    expect(buttonsOf("User 3")).toEqual([]);
+    await waitFor(() => expect(screen.getByRole("group", { name: "User 3" })).toHaveFocus());
+    expect(mocks.addToast).not.toHaveBeenCalled();
+  });
+
+  it("Leave Chat", async () => {
+    mocks.leaveChat.mockResolvedValueOnce(worked);
+    renderPanel(allTrue, ChatRoomRole.MEMBER);
+
+    await leave();
+
+    await waitFor(() => expect(mocks.onLeft).toHaveBeenCalledOnce());
+    expect(mocks.leaveChat).toHaveBeenCalledExactlyOnceWith(null, "room1");
+    expect(mocks.addToast).not.toHaveBeenCalled();
+  });
+
+  it("Remove, with the focus on the next row, else the one before, else the title", async () => {
+    mocks.removeMember.mockResolvedValue(worked);
+    renderPanel(allTrue, ChatRoomRole.OWNER, [
+      member("1", ChatRoomRole.OWNER, rowFalse),
+      member("2", ChatRoomRole.MEMBER, rowTrue),
+      member("3", ChatRoomRole.MEMBER, rowTrue),
+      member("4", ChatRoomRole.MEMBER, rowTrue),
+    ]);
+
+    await removeUser("User 3");
+    await waitFor(() => expect(buttonOf("User 4", "Promote to Admin")).toHaveFocus());
+    expect(screen.queryByText("User 3")).not.toBeInTheDocument();
+    expect(mocks.removeMember).toHaveBeenCalledExactlyOnceWith(null, "room1", "3");
+
+    await removeUser("User 4");
+    await waitFor(() => expect(buttonOf("User 2", "Promote to Admin")).toHaveFocus());
+
+    await removeUser("User 2");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus());
+    expect(mocks.addToast).not.toHaveBeenCalled();
+  });
+
+  it("Remove, whose live event took the row away before the answer came", async () => {
+    const answer = Promise.withResolvers<typeof worked>();
+    mocks.removeMember.mockReturnValueOnce(answer.promise);
+    renderPanel(allTrue, ChatRoomRole.OWNER, [
+      member("2", ChatRoomRole.MEMBER, rowTrue),
+      member("3", ChatRoomRole.MEMBER, rowTrue),
+      member("4", ChatRoomRole.MEMBER, rowTrue),
+    ]);
+
+    await removeUser("User 3");
+    fireEvent.click(screen.getByText("User 3 is gone"));
+    await act(async () => answer.resolve(worked));
+
+    await waitFor(() => expect(buttonOf("User 4", "Promote to Admin")).toHaveFocus());
+  });
+});
+
+const changes = [
+  { change: "a removal", action: mocks.removeMember, send: () => removeUser("User 3") },
+  { change: "a transfer", action: mocks.changeMemberRole, send: () => transferTo("User 3") },
+  { change: "leaving", action: mocks.leaveChat, send: leave },
+];
+
+describe("a change that did not work", () => {
+  it.each(changes)("$change that is refused closes the question and reads the chat again", async ({ action, send }) => {
+    action.mockResolvedValueOnce(refused);
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+
+    await send();
+
+    await questionClosed();
+    expect(mocks.addToast).toHaveBeenCalledExactlyOnceWith(NO_LONGER_POSSIBLE);
+    expect(mocks.readChatAgain).toHaveBeenCalledOnce();
+    expect(mocks.onLeft).not.toHaveBeenCalled();
+    expect(within(rowOf("User 3")).getByText("Admin")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus());
+  });
+
+  it.each(changes)("$change without an answer keeps the question, which works again", async ({ action, send }) => {
+    const answer = Promise.withResolvers<never>();
+    action.mockReturnValueOnce(answer.promise).mockResolvedValueOnce(worked);
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+
+    await send();
+    const question = screen.getByRole("alertdialog");
+    const [, confirm] = within(question).getAllByRole("button");
+    confirm.focus();
+    expect(confirm).toHaveFocus();
+    fireEvent.keyDown(question, { key: "Escape" });
+    await act(async () => answer.reject(new Error("offline")));
+
+    expect(question).toBeInTheDocument();
+    expect(mocks.addToast).toHaveBeenCalledExactlyOnceWith(SOMETHING_WENT_WRONG);
+    expect(mocks.readChatAgain).not.toHaveBeenCalled();
+
+    fireEvent.click(confirm);
+    await questionClosed();
+    expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it("a promotion that is refused reads the chat again", async () => {
+    mocks.changeMemberRole.mockResolvedValueOnce(refused);
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+
+    await act(async () => press(buttonOf("User 2", "Promote to Admin")));
+
+    expect(mocks.addToast).toHaveBeenCalledExactlyOnceWith(NO_LONGER_POSSIBLE);
+    expect(mocks.readChatAgain).toHaveBeenCalledOnce();
+    expect(within(rowOf("User 2")).getByText("Member")).toBeInTheDocument();
+  });
+
+  it("a removal that is cancelled gives the focus back to its button", async () => {
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+    press(buttonOf("User 2", "Remove"));
+
+    await answerQuestion("Cancel");
+
+    await waitFor(() => expect(buttonOf("User 2", "Remove")).toHaveFocus());
+    expect(mocks.removeMember).not.toHaveBeenCalled();
+  });
+});
+
+it("puts the focus on the title when the row that had it leaves the list", async () => {
+  renderPanel(allTrue, ChatRoomRole.OWNER);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Leave Chat" })).toHaveFocus());
+  buttonOf("User 3", "Demote to Member").focus();
+
+  fireEvent.click(screen.getByText("User 3 is gone"));
+
+  expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus();
 });
 
 it("keeps the keyboard where the next members begin when Try again goes away", async () => {
   stubEndOfListInView();
-  const panel = (open: boolean, members: ChatRoom["members"]) => (
+  const panel = (open: boolean, members: OpenChatRoom["members"]) => (
     <MemberListPanel
       open={open}
       onOpenChange={vi.fn()}
@@ -224,10 +440,10 @@ it("keeps the keyboard where the next members begin when Try again goes away", a
       readMoreMembers={async () => ({ kind: "failed" })}
       currentUserId="1"
       isDirectMessage={false}
-      currentUserRole={ChatRoomRole.MEMBER}
-      viewerCan={allFalse}
+      {...allFalse}
       onMembersChange={vi.fn()}
-      onLeft={mockOnLeft}
+      onLeft={mocks.onLeft}
+      onReadAgain={mocks.readChatAgain}
     />
   );
   const firstPage = {
@@ -249,93 +465,131 @@ it("keeps the keyboard where the next members begin when Try again goes away", a
   expect(document.activeElement).toHaveTextContent(/^User 2/);
 });
 
-it.each(["Close", "Cancel"])(
-  "forgets who was chosen when Add Member is closed with %s",
-  async (closeButton) => {
-    renderPanel(allTrue, ChatRoomRole.OWNER);
+describe("adding people", () => {
+  async function openAddDialog() {
     fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add Member" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Choose User 9" }));
-    expect(within(dialog).getByRole("button", { name: "Add Member" })).toBeEnabled();
+    return screen.findByRole("dialog", { name: "Add Member" });
+  }
+
+  function choose(id: string) {
+    return screen.getByRole("button", { name: `Choose User ${id}` });
+  }
+
+  async function chooseTwo() {
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+    const dialog = await openAddDialog();
+    fireEvent.click(choose("9"));
+    fireEvent.click(choose("10"));
+    return { dialog, add: within(dialog).getByRole("button", { name: "Add Member" }) };
+  }
+
+  const bothAdded = {
+    kind: "worked",
+    data: {
+      members: [
+        member("9", ChatRoomRole.MEMBER, rowTrue).node,
+        member("10", ChatRoomRole.MEMBER, rowTrue).node,
+      ],
+    },
+  };
+
+  it.each(["Close", "Cancel"])("forgets who was chosen when it is closed with %s", async (closeButton) => {
+    const { dialog } = await chooseTwo();
 
     fireEvent.click(within(dialog).getByRole("button", { name: closeButton }));
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
 
-    const reopened = await screen.findByRole("dialog", { name: "Add Member" });
-    expect(within(reopened).getByRole("button", { name: "Add Member" })).toBeDisabled();
-  },
-);
+    await openAddDialog();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "false");
+  });
 
-describe("when somebody could not be added", () => {
-  const refusal = {
-    success: false,
-    errorType: "MutualFollowRequiredError",
-    message: "The server's text",
-  };
+  it("sends one request for everybody and lists them with their buttons, without a message", async () => {
+    mocks.addChatMembers.mockResolvedValueOnce(bothAdded);
+    const { dialog, add } = await chooseTwo();
 
-  async function addBoth(answerFor10: object, answerFor9: () => Promise<object> = async () => refusal) {
-    mockAddToast.mockClear();
-    mockReadAgain.mockClear();
-    mockAddMember.mockImplementation(async (_roomId: string, userId: string) =>
-      userId === "10" ? answerFor10 : answerFor9(),
-    );
-    const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
-    fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add Member" });
-    const choose = (id: string) => within(dialog).getByRole("button", { name: `Choose User ${id}` });
-    fireEvent.click(choose("9"));
-    fireEvent.click(choose("10"));
-    const add = within(dialog).getByRole("button", { name: "Add Member" });
     fireEvent.click(add);
-    await waitFor(() => expect(mockAddToast).toHaveBeenCalledOnce());
-    await waitFor(() => expect(add).toBeEnabled());
-    return { onMembersChange, choose };
-  }
 
-  it("gives the shared sentence and reads the people again when nobody was", async () => {
-    const { onMembersChange } = await addBoth(refusal);
-
-    expect(mockAddToast).toHaveBeenCalledWith({
-      title: "That's no longer possible. This page now shows the latest.",
-      type: "error",
-    });
-    expect(mockReadAgain).toHaveBeenCalledOnce();
-    expect(onMembersChange).not.toHaveBeenCalled();
-  });
-
-  it("names who was left out, and shows and unticks who was added", async () => {
-    const added = member("10", ChatRoomRole.MEMBER).node;
-    const { onMembersChange, choose } = await addBoth({ success: true, member: added });
-
-    expect(mockAddToast).toHaveBeenCalledWith({ title: "Not added: User 9", type: "error" });
-    expect(mockReadAgain).toHaveBeenCalledOnce();
-    expect(onMembersChange.mock.calls[0][0]([])).toEqual([{ node: added }]);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(mocks.addChatMembers).toHaveBeenCalledExactlyOnceWith(null, "room1", ["9", "10"]);
+    expect(buttonsOf("User 9")).toEqual(["Promote to Admin", "Remove"]);
+    expect(buttonsOf("User 10")).toEqual(["Promote to Admin", "Remove"]);
+    expect(mocks.addToast).not.toHaveBeenCalled();
+    await openAddDialog();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "false");
     expect(choose("10")).toHaveAttribute("aria-pressed", "false");
-    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("shows who was added when no answer came for somebody else", async () => {
-    const added = member("10", ChatRoomRole.MEMBER).node;
-    const { onMembersChange, choose } = await addBoth({ success: true, member: added }, () =>
-      Promise.reject(new Error("offline")),
-    );
-
-    expect(mockAddToast).toHaveBeenCalledWith({ title: "Not added: User 9", type: "error" });
-    expect(mockReadAgain).not.toHaveBeenCalled();
-    expect(onMembersChange.mock.calls[0][0]([])).toEqual([{ node: added }]);
-    expect(choose("10")).toHaveAttribute("aria-pressed", "false");
-    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("keeps somebody who was ticked while the others were being added", async () => {
-    const added = member("10", ChatRoomRole.MEMBER).node;
-    const { choose } = await addBoth({ success: true, member: added }, async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Choose User 11" }));
-      return refusal;
-    });
+    const answer = Promise.withResolvers<typeof bothAdded>();
+    mocks.addChatMembers.mockReturnValueOnce(answer.promise);
+    const { dialog, add } = await chooseTwo();
+    fireEvent.click(add);
 
+    fireEvent.click(choose("11"));
+    await act(async () => answer.resolve(bothAdded));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await openAddDialog();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "false");
     expect(choose("11")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("stays open until the answer is there", async () => {
+    const answer = Promise.withResolvers<typeof bothAdded>();
+    mocks.addChatMembers.mockReturnValueOnce(answer.promise);
+    const { dialog, add } = await chooseTwo();
+    fireEvent.click(add);
+    await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "true"));
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+
+    await act(async () => answer.resolve(bothAdded));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it("reads the people and the chat again when it is refused, and lists nobody", async () => {
+    mocks.addChatMembers.mockResolvedValueOnce(refused);
+    const { add } = await chooseTwo();
+
+    await act(async () => fireEvent.click(add));
+
+    expect(mocks.addToast).toHaveBeenCalledExactlyOnceWith(NO_LONGER_POSSIBLE);
+    expect(mocks.readPeopleAgain).toHaveBeenCalledOnce();
+    expect(mocks.readChatAgain).toHaveBeenCalledOnce();
+    expect(screen.queryByText("User 9")).not.toBeInTheDocument();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("closes for good when the viewer may no longer add anybody", async () => {
+    const members = [member("1", ChatRoomRole.ADMIN, rowFalse)];
+    const { rerender } = renderWithMessages(<Panel first={members} {...allTrue} />);
+    const dialog = await openAddDialog();
+    fireEvent.click(choose("9"));
+
+    rerender(<Panel first={members} {...allTrue} canAddMember={false} />);
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus());
+    rerender(<Panel first={members} {...allTrue} />);
+    expect(screen.queryByRole("dialog", { name: "Add Member" })).not.toBeInTheDocument();
+    await openAddDialog();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("keeps who was chosen when no answer came, and can be tried again", async () => {
+    mocks.addChatMembers.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(bothAdded);
+    const { dialog, add } = await chooseTwo();
+
+    await act(async () => fireEvent.click(add));
+
+    expect(mocks.addToast).toHaveBeenCalledExactlyOnceWith(SOMETHING_WENT_WRONG);
+    expect(mocks.readPeopleAgain).not.toHaveBeenCalled();
+    expect(mocks.readChatAgain).not.toHaveBeenCalled();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(add);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 });
 
@@ -348,6 +602,7 @@ it("RemoveMemberDialog confirms with the same word as the button that opened it"
       memberName="Ada"
       onConfirm={onConfirm}
       isRemoving={false}
+      finalFocus={() => null}
     />,
   );
 

@@ -1,4 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MessageList } from "@/components/chat/message-list";
 import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
@@ -32,15 +33,14 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("goes on with an edit that was left, in its own message, and tells what is typed and saved", () => {
-  const onEditChange = vi.fn();
-  const onSaveEdit = vi.fn();
+function showList(props: Partial<ComponentProps<typeof MessageList>>) {
   renderWithMessages(
     <MessageList
       headingId="conversation"
       messages={[mine("m1", "First"), mine("m2", "Second")]}
       currentUserId="1"
-      currentUserRole={null}
+      canSendMessage
+      canModerateMessages={false}
       deletedMessageIds={new Set()}
       onReply={vi.fn()}
       onDelete={vi.fn()}
@@ -48,13 +48,41 @@ it("goes on with an edit that was left, in its own message, and tells what is ty
       hasOlderMessages={false}
       isLoadingOlder={false}
       olderFailure={null}
-      editingMessageId="m2"
-      keptEdit={{ messageId: "m2", content: "Better wo" }}
-      onEditChange={onEditChange}
-      onSaveEdit={onSaveEdit}
+      editingMessageId={null}
+      isSavingEdit={false}
+      keptEdit={null}
+      onEditChange={vi.fn()}
+      onSaveEdit={vi.fn()}
       onCancelEdit={vi.fn()}
+      {...props}
     />,
   );
+}
+
+it("offers to delete somebody else's message when the server lets the viewer", () => {
+  const onDelete = vi.fn();
+  showList({
+    messages: [mine("m1", "First")],
+    currentUserId: "2",
+    canModerateMessages: true,
+    onDelete,
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith("m1");
+});
+
+it("goes on with an edit that was left, in its own message, and tells what is typed and saved", () => {
+  const onEditChange = vi.fn();
+  const onSaveEdit = vi.fn();
+  showList({
+    editingMessageId: "m2",
+    keptEdit: { messageId: "m2", content: "Better wo" },
+    onEditChange,
+    onSaveEdit,
+  });
   expect(screen.getByText("First")).toBeInTheDocument();
   expect(screen.queryByText("Second")).not.toBeInTheDocument();
   const field = screen.getByDisplayValue("Better wo");
@@ -64,4 +92,10 @@ it("goes on with an edit that was left, in its own message, and tells what is ty
 
   expect(onEditChange).toHaveBeenCalledExactlyOnceWith("m2", "Better words");
   expect(onSaveEdit).toHaveBeenCalledExactlyOnceWith("m2", "Better words");
+});
+
+it("tells the message being edited that an edit is being saved", () => {
+  showList({ editingMessageId: "m2", isSavingEdit: true });
+
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });

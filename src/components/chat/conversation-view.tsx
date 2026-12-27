@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  deleteMessage,
-  sendMediaMessage,
-  sendMessage,
-  updateMessage,
-} from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import {
   type ChatMessagesPage,
@@ -17,19 +11,18 @@ import { LoadError } from "@/components/playground/load-error";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { ChatRoomRole } from "@/graphql/enums.generated";
-import { outcomeOf } from "@/hooks/use-change";
+import { outcomeOf, useChange } from "@/hooks/use-change";
 import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import type { ListRead } from "@/hooks/use-chat-rooms";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { useConversationThread } from "@/hooks/use-conversation-thread";
 import { useIsPageVisible } from "@/hooks/use-is-page-visible";
 import { useMarkRead } from "@/hooks/use-mark-read";
+import type { ChangeError, Outcome } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { failureOf } from "@/lib/read-from";
-import { uploadToS3 } from "@/lib/s3-upload";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
-import { uploadFailureMessage } from "@/lib/upload-file";
+import { uploadFailureMessage, uploadFile } from "@/lib/upload-file";
 import { useTranslations } from "next-intl";
 import {
   useEffect,
@@ -38,13 +31,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { markChatRoomRead } from "./actions";
-import { addMembers, type MembersChange, removeMemberOf } from "./chat-members";
+import { deleteMessage, editMessage, markChatRoomRead, sendMessage } from "./actions";
+import { addMembers, hasAnswers, type MembersChange, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
 import { MemberListPanel } from "./member-list-panel";
-import { MessageInput } from "./message-input";
+import { MessageInput, type OutgoingMessage } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
 import type { ChatMessageFragment } from "./message-list.generated";
 import { laterMessage } from "./message-thread";
@@ -103,8 +96,7 @@ export function ConversationView({
   const tRoot = useTranslations();
   const owner = usePageSubject();
 
-  const { room, changeMembers, readMoreMembers, closeSending, startRoomRead, reopen } =
-    useConversationRoom();
+  const { room, changeMembers, readMoreMembers, startRoomRead, reopen } = useConversationRoom();
   const {
     thread,
     addArrived,
@@ -125,7 +117,8 @@ export function ConversationView({
   const [olderFailure, setOlderFailure] = useState<"signIn" | "failed" | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isSavingEdit, sendEdit] = useChange();
+  const [isDeleting, sendDelete] = useChange();
   const [membersOpen, setMembersOpen] = useState(false);
 
   const [newestToMark, setNewestToMark] = useState<ChatMessageFragment | null>(null);
@@ -169,6 +162,15 @@ export function ConversationView({
   useEffect(() => {
     if (canMark && newestToMark) markShown(newestToMark.id);
   }, [canMark, newestToMark]);
+
+  const lacksAnswers = room?.members.edges.some(({ node }) => !hasAnswers(node));
+  const mustReadAnswers =
+    membersOpen && room?.canAddMember && lacksAnswers && !isReading && !failure;
+
+  const readAnswers = useEffectEvent(onReadAgain);
+  useEffect(() => {
+    if (mustReadAnswers) readAnswers();
+  }, [mustReadAnswers]);
 
   const showRoom = (read: ReturnType<typeof startRoomRead>, result: ReadResult<ChatRoom>) => {
     if (read.show(result) !== null) return;
@@ -275,121 +277,76 @@ export function ConversationView({
     [subscribeToEvents],
   );
 
-  function handleSendError(
-    result: { errorType?: string; message?: string },
-    attempted: { text?: string },
-  ) {
-    if (result.errorType === "MutualFollowRequiredError") {
-      closeSending();
-      toast.add({
-        title: attempted.text
-          ? t("errors.sendDisabledRecover", { content: attempted.text })
-          : t("errors.sendDisabledMedia"),
-        type: "error",
-      });
-      return;
-    }
-    toast.add({ title: result.message || t("errors.sendMessage"), type: "error" });
+  function sendTextOrFile({
+    requestId,
+    text,
+    file,
+    replyToId,
+  }: OutgoingMessage): Promise<Outcome<{ chatMessage: ChatMessageFragment }, ChangeError>> {
+    const message = { requestId, chatRoomId: roomId, replyToId };
+    if (!file) return sendMessage(owner, { textMessage: { ...message, content: text } });
+
+    return uploadFile(
+      file,
+      () =>
+        requestChatMediaUpload(
+          owner,
+          { filename: file.name, mimeType: file.type, size: file.size },
+          roomId,
+        ),
+      (resourceId) =>
+        sendMessage(owner, {
+          mediaMessage: { ...message, resourceId, caption: text || undefined },
+        }),
+    );
   }
 
-  const handleSendText = async (content: string, replyToId?: string) => {
+  const handleSend = async (message: OutgoingMessage) => {
     messageListRef.current?.scrollToNewest();
-    const result = await sendMessage(roomId, content, replyToId);
-
-    if (!result.success || !result.chatMessage) {
-      handleSendError(result, { text: content });
-      throw new Error("Failed to send message");
+    const outcome = await outcomeOf(() => sendTextOrFile(message));
+    if (outcome.kind === "worked") {
+      addSent(outcome.data.chatMessage);
+      return true;
     }
 
-    addSent(result.chatMessage);
+    const sentence = uploadFailureMessage(outcome);
+    if (sentence) toast.add({ title: tRoot(sentence), type: "error" });
+    if (outcome.kind === "refused" && outcome.error.__typename === "RefusedError") onReadAgain();
+    return false;
   };
 
-  const handleSendMedia = async (
-    file: File,
-    caption?: string,
-    replyToId?: string,
-  ) => {
-    messageListRef.current?.scrollToNewest();
-    const requested = await outcomeOf(() =>
-      requestChatMediaUpload(
-        owner,
-        { filename: file.name, mimeType: file.type, size: file.size },
-        roomId,
-      ),
-    );
-    if (requested.kind !== "worked") {
-      const message = uploadFailureMessage(requested);
-      if (message) toast.add({ title: tRoot(message), type: "error" });
-      if (requested.kind === "refused" && requested.error.__typename === "RefusedError") {
-        onReadAgain();
-      }
-      throw new Error("Request upload failed");
-    }
-
-    const { uploadUrl, uploadHeaders, resourceId } = requested.data;
-    const s3Result = await uploadToS3(file, uploadUrl, uploadHeaders);
-    if (!s3Result.success) {
-      toast.add({ title: t("errors.sendMessage"), type: "error" });
-      throw new Error("S3 upload failed");
-    }
-
-    // Auto-confirms the resource -- do NOT call confirmUpload.
-    const sendResult = await sendMediaMessage(
-      roomId,
-      resourceId,
-      caption,
-      replyToId,
-    );
-    if (!sendResult.success || !sendResult.chatMessage) {
-      const { rejectionReason } = sendResult;
-      if (rejectionReason && t.has(`media.rejection.${rejectionReason}`)) {
-        toast.add({ title: t(`media.rejection.${rejectionReason}`), type: "error" });
-      } else {
-        handleSendError(sendResult, { text: caption });
-      }
-      throw new Error("Send message failed");
-    }
-
-    addSent(sendResult.chatMessage);
+  const handleEdit = (messageId: string, content: string) => {
+    sendEdit((owner) => editMessage(owner, messageId, content), {
+      worked: ({ chatMessage }) => {
+        applyLiveChange(chatMessage);
+        if (unsent.of(roomId).edit?.messageId === messageId) closeEdit();
+      },
+      readAgain: onReadAgain,
+    });
   };
 
-  const handleEdit = async (messageId: string, content: string) => {
-    const result = await updateMessage(messageId, content);
-
-    if (!result.success) {
-      toast.add({ title: result.message || t("errors.editMessage"), type: "error" });
-      return;
-    }
-
-    const { updatedDate } = result;
-    changeMessage(messageId, (message) =>
-      message.__typename === "TextChatMessage" ? { ...message, content, updatedDate } : message,
-    );
-
-    if (unsent.of(roomId).edit?.messageId === messageId) closeEdit();
-  };
-
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!messageToDelete) return;
 
-    setIsDeleting(true);
-    const result = await deleteMessage(messageToDelete);
-
-    if (!result.success) {
-      toast.add({ title: result.message || t("errors.deleteMessage"), type: "error" });
-      setIsDeleting(false);
-      return;
-    }
-
-    const deletedDate = new Date().toISOString();
-    changeMessage(messageToDelete, (message) =>
-      isUserChatMessage(message) ? { ...message, deletedDate } : message,
-    );
-
-    setDeleteDialogOpen(false);
-    setMessageToDelete(null);
-    setIsDeleting(false);
+    sendDelete((owner) => deleteMessage(owner, messageToDelete), {
+      worked: () => {
+        const deletedDate = new Date().toISOString();
+        changeMessage(messageToDelete, (message) =>
+          isUserChatMessage(message) ? { ...message, deletedDate } : message,
+        );
+        setDeleteDialogOpen(false);
+      },
+      readAgain: () => {
+        setDeleteDialogOpen(false);
+        onReadAgain();
+      },
+    });
   };
+
+  const focusAfterDeleting = () =>
+    messageToDelete && deletedMessageIds.has(messageToDelete)
+      ? document.getElementById(`message-${messageToDelete}`)
+      : null;
 
   const handleLoadOlder = async () => {
     if (!messagesPageInfo?.hasPreviousPage || isLoadingOlder) return;
@@ -415,12 +372,6 @@ export function ConversationView({
     setMessageToDelete(messageId);
     setDeleteDialogOpen(true);
   };
-
-  const currentUserMember = room?.members.edges.find(
-    (edge) => edge.node.user.id === currentUserId,
-  );
-  const currentUserRole: ChatRoomRole | null =
-    currentUserMember?.node.role || null;
 
   return (
     <div
@@ -452,8 +403,9 @@ export function ConversationView({
             headingId={id}
             messages={messages}
             currentUserId={currentUserId}
-            currentUserRole={currentUserRole}
+            canModerateMessages={room.canModerateMessages}
             deletedMessageIds={deletedMessageIds}
+            canSendMessage={room.canSendMessage}
             onReply={(replyTo) => unsent.change(roomId, { replyTo })}
             onDelete={openDeleteDialog}
             onLoadOlder={handleLoadOlder}
@@ -461,6 +413,7 @@ export function ConversationView({
             isLoadingOlder={isLoadingOlder}
             olderFailure={olderFailure}
             editingMessageId={editingMessageId}
+            isSavingEdit={isSavingEdit}
             keptEdit={keptEdit}
             onEditChange={(messageId, content) =>
               unsent.change(roomId, { edit: { messageId, content } })
@@ -469,20 +422,19 @@ export function ConversationView({
             onCancelEdit={closeEdit}
           />
 
-          {!room.viewerCan.sendMessage ? (
+          <MessageInput
+            roomId={roomId}
+            unsent={unsent}
+            onSend={handleSend}
+            readOnly={!room.canSendMessage}
+          />
+          {room.canSendMessage ? null : (
             <DmDisabledBanner
               message={
                 room.__typename === "DirectMessageChatRoom"
                   ? undefined
                   : t("sendDisabled")
               }
-            />
-          ) : (
-            <MessageInput
-              roomId={roomId}
-              unsent={unsent}
-              onSendText={handleSendText}
-              onSendMedia={handleSendMedia}
             />
           )}
 
@@ -491,6 +443,7 @@ export function ConversationView({
             onOpenChange={setDeleteDialogOpen}
             onConfirm={handleDelete}
             isDeleting={isDeleting}
+            finalFocus={focusAfterDeleting}
           />
         </>
       ) : (
@@ -525,8 +478,9 @@ export function ConversationView({
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
           onMembersChange={handleMembersChange}
           onLeft={onLeft}
-          viewerCan={room.viewerCan}
-          currentUserRole={currentUserRole}
+          onReadAgain={onReadAgain}
+          canAddMember={room.canAddMember}
+          canLeave={room.canLeave}
         />
       ) : null}
     </div>

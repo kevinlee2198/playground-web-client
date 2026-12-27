@@ -1,11 +1,6 @@
 export enum MutationErrorType {
   GRAPHQL_ERROR = "GRAPHQL_ERROR",
   UNEXPECTED_ERROR = "UNEXPECTED_ERROR",
-  VALIDATION_ERROR = "VALIDATION_ERROR",
-}
-
-export function sentenceOfError(errorType: string | undefined): "refused" | "failed" {
-  return errorType && !(errorType in MutationErrorType) ? "refused" : "failed";
 }
 
 export type MutationSuccess<T> = { success: true; data: T };

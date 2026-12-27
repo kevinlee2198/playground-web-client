@@ -9,6 +9,14 @@ import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import {
+  CreateDirectMessageDocument,
+  DeleteChatMessageDocument,
+  LeaveChatRoomDocument,
+  RemoveChatRoomMemberDocument,
+  SendChatMessageDocument,
+  UpdateChatRoomMemberRoleDocument,
+} from "@/components/chat/actions.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -20,25 +28,26 @@ import {
   answerChatViewer,
   answerConversations,
   answerMarkingAsRead,
+  answerSending,
   messagesPage,
 } from "../fixtures/chat-answers";
 import { answerFeed } from "../fixtures/game-list-answers";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import {
   CHAT_CURRENT_USER,
   CHAT_OTHER_USER,
   mockChatRoomDetail,
   mockChatRoomListNode,
+  mockChatRoomMember,
   mockTextMessage,
 } from "../fixtures/mock-data/chat";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
-const failedSend = () => ({
-  data: null,
-  errors: [{ message: "Server error", extensions: { classification: "INTERNAL_ERROR" } }],
-});
+function failSending(next: NextFixture) {
+  next.onFetch(answer(SendChatMessageDocument, () => new Response(null, { status: 500 })));
+}
 
 const firstGroup = { __typename: "GroupChatRoom", id: "room-first", name: "First Group" } as const;
 
@@ -117,16 +126,7 @@ async function goToTheFeed(page: Page) {
   await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
 }
 
-function serveRoomWithOlderHistory(
-  next: NextFixture,
-  {
-    sendChatMessage,
-    sendResponseGate,
-  }: {
-    sendChatMessage?: Record<string, unknown>;
-    sendResponseGate?: Promise<void>;
-  } = {},
-) {
+function serveRoomWithOlderHistory(next: NextFixture) {
   const initialMessages = Array.from({ length: 40 }, (_, i) =>
     mockTextMessage({
       id: `msg-${i}`,
@@ -154,13 +154,6 @@ function serveRoomWithOlderHistory(
       older: olderPageGate.promise.then(() => olderMessages),
     },
   ]);
-  next.onFetch(
-    answerGraphQL(async ({ field }) => {
-      if (field !== "sendChatMessage") return undefined;
-      await sendResponseGate;
-      return sendChatMessage;
-    }),
-  );
   return olderPageGate;
 }
 
@@ -621,7 +614,6 @@ test.describe("Chat Page", () => {
       authenticatedPage,
       next,
     }) => {
-      const { viewerCan } = mockChatRoomDetail();
       await authenticatedPage.setViewportSize(size);
       answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
       answerConversations(next, [
@@ -630,16 +622,14 @@ test.describe("Chat Page", () => {
             __typename: "GroupChatRoom",
             id: "room-2",
             name: "Chat number 2",
-            viewerCan: { ...viewerCan, leave: true },
+            canLeave: true,
           }),
         },
       ]);
       next.onFetch(
-        answerGraphQL(({ field }) =>
-          field === "leaveChatRoom"
-            ? { data: { leaveChatRoom: { __typename: "LeaveChatRoomResponse", chatRoomId: "room-2" } } }
-            : undefined,
-        ),
+        answer(LeaveChatRoomDocument, () => ({
+          data: { leaveChatRoom: { __typename: "LeaveChatRoomResponse" as const } },
+        })),
       );
 
       await authenticatedPage.goto("/en/chat?room=room-2");
@@ -730,6 +720,7 @@ test.describe("Chat Page", () => {
       }),
     );
     answerConversations(next, [{ room: mockChatRoomDetail(firstGroup) }]);
+    answerSending(next);
 
     await authenticatedPage.goto(`/en/chat?room=${firstGroup.id}`);
     await nextPageAsked.promise;
@@ -796,6 +787,7 @@ test.describe("Chat Page", () => {
         messages: [olderMessage, todayMessage],
       },
     ]);
+    answerSending(next);
 
     await authenticatedPage.goto("/en/chat?room=room-day-boundary");
 
@@ -840,6 +832,7 @@ test.describe("Chat Page", () => {
     answerChatPage(next, { rooms: [roomListEntry] });
     answerConversations(next, [{ room }]);
     acceptUpload(next);
+    answerSending(next);
 
     let putCalled = false;
     let putMethod: string | undefined;
@@ -882,15 +875,9 @@ test.describe("Chat Page", () => {
     answerChatPage(next, { rooms: [roomListEntry] });
     answerConversations(next, [{ room }]);
     next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "sendChatMessage"
-          ? {
-              data: {
-                sendChatMessage: { __typename: "UploadRejectedError", reason: "CONTENT_MISMATCH" },
-              },
-            }
-          : undefined,
-      ),
+      answer(SendChatMessageDocument, () => ({
+        data: { sendChatMessage: { __typename: "InputError" as const, reference: "ref-1" } },
+      })),
     );
     acceptUpload(next);
     await authenticatedPage.route("**/test-s3-put/*", (route) =>
@@ -906,7 +893,7 @@ test.describe("Chat Page", () => {
     await authenticatedPage.getByRole("button", { name: "Send" }).click();
 
     await expect(
-      authenticatedPage.getByText("This file isn't a valid image or video."),
+      authenticatedPage.getByText("This file can't be used. Choose another one."),
     ).toBeVisible();
     await expect(caption).toHaveValue("Keep this caption");
     await expect(authenticatedPage.getByText("photo.png")).toBeVisible();
@@ -1233,6 +1220,7 @@ test.describe("Chat Page", () => {
       next,
     }) => {
       serveRoomWithOlderHistory(next);
+      answerSending(next);
       const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
       await scrollUpWithTheWheel(viewport, scrolledUp);
@@ -1273,7 +1261,8 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     const sendResponseGate = Promise.withResolvers<void>();
-    serveRoomWithOlderHistory(next, { sendResponseGate: sendResponseGate.promise });
+    serveRoomWithOlderHistory(next);
+    answerSending(next, sendResponseGate.promise);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await typeAndSend(authenticatedPage, "A slow send");
@@ -1293,8 +1282,9 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     const sendResponseGate = Promise.withResolvers<void>();
-    serveRoomWithOlderHistory(next, { sendResponseGate: sendResponseGate.promise });
-    await openRoomWithOlderHistory(authenticatedPage);
+    serveRoomWithOlderHistory(next);
+    answerSending(next, sendResponseGate.promise);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
     const sendButton = authenticatedPage.getByRole("button", { name: "Send" });
     const glyphSize = (glyph: Locator) =>
       glyph.evaluate((el) => {
@@ -1310,19 +1300,21 @@ test.describe("Chat Page", () => {
     expect(await glyphSize(spinner)).toBe(iconSize);
     expect(iconSize).toBe("16px x 16px");
     sendResponseGate.resolve();
+    await expect(viewport.getByText("A slow send")).toBeVisible();
   });
 
   test("a failed send brings the reader to the newest message without adding one", async ({
     authenticatedPage,
     next,
   }) => {
-    serveRoomWithOlderHistory(next, { sendChatMessage: failedSend() });
+    serveRoomWithOlderHistory(next);
+    failSending(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 1000);
     await typeAndSend(authenticatedPage, "This send fails");
 
-    await expect(authenticatedPage.getByText("Server error")).toBeVisible();
+    await expect(authenticatedPage.getByText("Something went wrong. Try again.")).toBeVisible();
     await expect(viewport.getByText("This send fails")).toHaveCount(0);
     await waitForAnimationFrames(viewport, 3);
     await expectReaderAtTheEnd(viewport);
@@ -1332,7 +1324,8 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    serveRoomWithOlderHistory(next, { sendChatMessage: failedSend() });
+    serveRoomWithOlderHistory(next);
+    failSending(next);
     await authenticatedPage.setViewportSize({ width: 375, height: 667 });
     await openRoomWithOlderHistory(authenticatedPage);
     const field = authenticatedPage.getByPlaceholder("Type a message…");
@@ -1356,6 +1349,7 @@ test.describe("Chat Page", () => {
   }) => {
     serveRoomWithOlderHistory(next);
     acceptUpload(next);
+    answerSending(next);
     await authenticatedPage.route("**/test-s3-put/*", (route) =>
       route.fulfill({ status: 200 }),
     );
@@ -1371,27 +1365,15 @@ test.describe("Chat Page", () => {
     await expectReaderAtTheEnd(viewport);
   });
 
-  const groupMembers = (viewerRole: ChatRoomRole, otherRole: ChatRoomRole): ChatRoom["members"] => ({
-    edges: [
-      {
-        node: {
-          id: "member-1",
-          user: CHAT_CURRENT_USER,
-          role: viewerRole,
-          joinedDate: new Date().toISOString(),
-        },
-      },
-      {
-        node: {
-          id: "member-2",
-          user: CHAT_OTHER_USER,
-          role: otherRole,
-          joinedDate: new Date().toISOString(),
-        },
-      },
-    ],
-    pageInfo: { hasNextPage: false, endCursor: null },
-  });
+  const groupMembers = (
+    viewerRole: ChatRoomRole,
+    otherRole: ChatRoomRole,
+    other: { canRemove?: boolean; canChangeRole?: boolean } = {},
+  ): ChatRoom["members"] =>
+    buildConnection([
+      mockChatRoomMember({ id: "member-1", user: CHAT_CURRENT_USER, role: viewerRole }),
+      mockChatRoomMember({ id: "member-2", user: CHAT_OTHER_USER, role: otherRole, ...other }),
+    ]);
 
   test("the Jump to Latest button sits in the middle of the thread", async ({
     authenticatedPage,
@@ -1431,6 +1413,68 @@ test.describe("Chat Page", () => {
     });
 
     expect(scrollbarColor).toBe(`${borderColor} rgba(0, 0, 0, 0)`);
+  });
+
+  test("whoever started a direct chat can delete only their own message", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerChatPage(next);
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({ members: groupMembers("OWNER", "MEMBER") }),
+        messages: [
+          mockTextMessage({ id: "theirs", content: "Theirs" }),
+          mockTextMessage({ id: "own", content: "Own", user: CHAT_CURRENT_USER }),
+        ],
+      },
+    ]);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    const optionsOf = (messageId: string) =>
+      authenticatedPage
+        .locator(`#message-${messageId}`)
+        .getByRole("button", { name: "More options" });
+    await waitUntilLive(optionsOf("theirs"));
+
+    await optionsOf("theirs").press("Enter");
+    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply"]);
+    await authenticatedPage.keyboard.press("Escape");
+    await expect(authenticatedPage.getByRole("menu")).toHaveCount(0);
+
+    await optionsOf("own").press("Enter");
+    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply", "Edit", "Delete"]);
+  });
+
+  test("the keyboard stays at a message that was just deleted", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerChatPage(next);
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail(),
+        messages: [mockTextMessage({ id: "own", content: "Own", user: CHAT_CURRENT_USER })],
+      },
+    ]);
+    next.onFetch(
+      answer(DeleteChatMessageDocument, () => ({
+        data: { deleteChatMessage: { __typename: "DeleteChatMessageResponse" as const } },
+      })),
+    );
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    const message = authenticatedPage.locator("#message-own");
+    const options = message.getByRole("button", { name: "More options" });
+    await waitUntilLive(options);
+
+    await options.press("Enter");
+    await authenticatedPage.getByRole("menuitem", { name: "Delete" }).press("Enter");
+    const question = authenticatedPage.getByRole("alertdialog");
+    await question.getByRole("button", { name: "Delete" }).press("Enter");
+
+    await expect(question).toHaveCount(0);
+    await expect(message).toHaveText(/This message was deleted/);
+    await expect(message).toBeFocused();
   });
 
   test("group room with no membership flags hides Leave and Add", async ({
@@ -1486,22 +1530,19 @@ test.describe("Chat Page", () => {
       const group = { __typename: "GroupChatRoom", id: "room-long-names", name: "Long Names" } as const;
       const room = mockChatRoomDetail({
         ...group,
-        viewerCan: {
-          sendMessage: true,
-          addMember: true,
-          removeMember: true,
-          leave: false,
-          updateMemberRole: true,
-        },
+        canAddMember: true,
         members: buildConnection([
           groupMembers("OWNER", "ADMIN").edges[0].node,
           ...(["ADMIN", "MEMBER"] as const).flatMap((role) =>
-            names.map((displayName, i) => ({
-              id: `${role}-${i}`,
-              user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
-              role,
-              joinedDate: new Date().toISOString(),
-            })),
+            names.map((displayName, i) =>
+              mockChatRoomMember({
+                id: `${role}-${i}`,
+                user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
+                role,
+                canRemove: true,
+                canChangeRole: true,
+              }),
+            ),
           ),
         ]),
       });
@@ -1555,22 +1596,16 @@ test.describe("Chat Page", () => {
 
   test("the member panel goes on past fifty", async ({ authenticatedPage, next }) => {
     const group = { __typename: "GroupChatRoom", id: "room-league", name: "League" } as const;
-    const others = Array.from({ length: 52 }, (_, i) => ({
-      id: `member-${i + 2}`,
-      user: { ...CHAT_OTHER_USER, id: `other-${i + 2}`, displayName: `Player ${i + 2}` },
-      role: "MEMBER" as const,
-      joinedDate: new Date().toISOString(),
-    }));
+    const others = Array.from({ length: 52 }, (_, i) =>
+      mockChatRoomMember({
+        id: `member-${i + 2}`,
+        user: { ...CHAT_OTHER_USER, id: `other-${i + 2}`, displayName: `Player ${i + 2}` },
+        canRemove: true,
+      }),
+    );
     const [viewer] = groupMembers("OWNER", "MEMBER").edges;
     const room = mockChatRoomDetail({
       ...group,
-      viewerCan: {
-        sendMessage: true,
-        addMember: false,
-        removeMember: true,
-        leave: false,
-        updateMemberRole: false,
-      },
       members: {
         edges: [viewer, ...others.slice(0, 49).map((node) => ({ node }))],
         pageInfo: { hasNextPage: true, endCursor: "cursor-50" },
@@ -1646,12 +1681,14 @@ test.describe("Chat Page", () => {
       })),
     );
     next.onFetch(
-      answerGraphQL(({ field, query }) => {
-        if (field !== "createDirectMessage") return undefined;
-        createdWith.push(query);
+      answer(CreateDirectMessageDocument, ({ input }) => {
+        createdWith.push(input.userId);
         return {
           data: {
-            createDirectMessage: { __typename: "CreateDirectMessageResponse", chatRoom: created },
+            createDirectMessage: {
+              __typename: "CreateDirectMessageResponse" as const,
+              chatRoom: created,
+            },
           },
         };
       }),
@@ -1674,7 +1711,7 @@ test.describe("Chat Page", () => {
 
     await expect(authenticatedPage.getByLabel("Messages").getByText("The new chat")).toBeVisible();
     await expect(dialog).toHaveCount(0);
-    expect(createdWith).toEqual([expect.stringContaining(`"${past.id}"`)]);
+    expect(createdWith).toEqual([past.id]);
   });
 
   test("the keyboard alone goes on past the first fifty people to choose", async ({
@@ -1807,13 +1844,7 @@ test.describe("Chat Page", () => {
   }) => {
     const room = mockChatRoomDetail({
       id: "room-dm-disabled",
-      viewerCan: {
-        sendMessage: false,
-        addMember: false,
-        removeMember: false,
-        leave: false,
-        updateMemberRole: false,
-      },
+      canSendMessage: false,
     });
     const roomListEntry = mockChatRoomListNode({ id: "room-dm-disabled" });
 
@@ -1840,13 +1871,8 @@ test.describe("Chat Page", () => {
       __typename: "GroupChatRoom",
       id: "room-group-disabled",
       name: "Muted Group",
-      viewerCan: {
-        sendMessage: false,
-        addMember: false,
-        removeMember: false,
-        leave: true,
-        updateMemberRole: false,
-      },
+      canSendMessage: false,
+      canLeave: true,
     });
     const roomListEntry = mockChatRoomListNode({
       __typename: "GroupChatRoom",
@@ -1894,15 +1920,10 @@ test.describe("Chat Page", () => {
       __typename: "GroupChatRoom",
       id: "room-fast",
       name: "Fast Group",
-      members: {
-        edges: [
-          groupMembers("MEMBER", "MEMBER").edges[0],
-          {
-            node: { id: "member-3", user: fastFriend, role: "OWNER", joinedDate: new Date().toISOString() },
-          },
-        ],
-        pageInfo: { hasNextPage: false, endCursor: null },
-      },
+      members: buildConnection([
+        groupMembers("MEMBER", "MEMBER").edges[0].node,
+        mockChatRoomMember({ id: "member-3", user: fastFriend, role: "OWNER" }),
+      ]),
     });
     const slowRoomAsked = Promise.withResolvers<void>();
     const slowRoomGate = Promise.withResolvers<void>();
@@ -1952,33 +1973,21 @@ test.describe("Chat Page", () => {
         __typename: "GroupChatRoom",
         id: "room-transfer",
         name: "Transfer Group",
-        viewerCan: {
-          sendMessage: true,
-          addMember: false,
-          removeMember: false,
-          leave: transferred,
-          updateMemberRole: !transferred,
-        },
+        canLeave: transferred,
         members: transferred
           ? groupMembers("MEMBER", "OWNER")
-          : groupMembers("OWNER", "ADMIN"),
+          : groupMembers("OWNER", "ADMIN", { canChangeRole: true }),
       });
 
     answerChatPage(next, { rooms: [roomListEntry] });
     next.onFetch(
-      answerGraphQL(({ query }) => {
-        if (query.includes("updateChatRoomMemberRole")) {
-          transferred = true;
-          return {
-            data: {
-              updateChatRoomMemberRole: {
-                __typename: "UpdateChatRoomMemberRoleResponse",
-                member: { id: "member-2", role: "OWNER" },
-              },
-            },
-          };
-        }
-        return undefined;
+      answer(UpdateChatRoomMemberRoleDocument, () => {
+        transferred = true;
+        return {
+          data: {
+            updateChatRoomMemberRole: { __typename: "UpdateChatRoomMemberRoleResponse" as const },
+          },
+        };
       }),
     );
     next.onFetch(answer(ChatRoomDocument, () => ({ data: { chatRoom: groupRoom() } })));
@@ -2000,10 +2009,68 @@ test.describe("Chat Page", () => {
       .click();
 
     await expect(
-      authenticatedPage.getByText("Ownership transferred successfully"),
-    ).toBeVisible();
-    await expect(
       authenticatedPage.getByRole("button", { name: "Leave Chat" }),
     ).toBeVisible();
+  });
+
+  test("removing a member with the keyboard alone goes on at the next row", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const group = { __typename: "GroupChatRoom", id: "room-keyboard", name: "Keyboard" } as const;
+    const [viewer] = groupMembers("OWNER", "MEMBER").edges;
+    const others = ["Ada", "Bob", "Cy"].map((displayName) =>
+      mockChatRoomMember({
+        id: `member-${displayName}`,
+        user: { ...CHAT_OTHER_USER, id: displayName, displayName },
+        canRemove: true,
+      }),
+    );
+    let removed: string | null = null;
+    answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
+    next.onFetch(
+      answer(RemoveChatRoomMemberDocument, ({ input }) => {
+        removed = input.userId;
+        return {
+          data: {
+            removeChatRoomMember: { __typename: "RemoveChatRoomMemberResponse" as const },
+          },
+        };
+      }),
+    );
+    next.onFetch(answer(ChatMessagesDocument, () => messagesPage([])));
+    next.onFetch(
+      answer(ChatRoomDocument, () => ({
+        data: {
+          chatRoom: mockChatRoomDetail({
+            ...group,
+            canLeave: removed !== null,
+            members: buildConnection([
+              viewer.node,
+              ...others.filter(({ user }) => user.id !== removed),
+            ]),
+          }),
+        },
+      })),
+    );
+
+    await authenticatedPage.goto("/en/chat?room=room-keyboard");
+    const openMembers = authenticatedPage.getByRole("button", { name: "Members" });
+    await waitUntilLive(openMembers);
+    await openMembers.press("Enter");
+    const panel = authenticatedPage.getByRole("dialog", { name: "Members" });
+    const removeButtonOf = (name: string) =>
+      panel.getByRole("group", { name }).getByRole("button", { name: "Remove" });
+    await removeButtonOf("Bob").press("Enter");
+    const question = authenticatedPage.getByRole("alertdialog");
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await authenticatedPage.keyboard.press("Tab");
+    await authenticatedPage.keyboard.press("Enter");
+
+    await expect(question).toHaveCount(0);
+    await expect(panel.getByText("Bob", { exact: true })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Leave Chat" })).toBeVisible();
+    await expect(removeButtonOf("Cy")).toBeFocused();
+    expect(removed).toBe("Bob");
   });
 });

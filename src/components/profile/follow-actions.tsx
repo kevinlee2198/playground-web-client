@@ -22,16 +22,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { TypographyP } from "@/components/ui/typography";
 import { useRouter } from "@/i18n/navigation";
 import type { FollowStateChange } from "@/lib/types/follow";
-import { Ban, MessageCircle, MoreVertical, ShieldOff } from "lucide-react";
+import { Ban, MoreVertical, ShieldOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
@@ -113,39 +106,10 @@ export function FollowActions({
     );
   }
 
-  const isMutualFollow = localViewerFollowsUser && userFollowsViewer;
-
-  function renderMessageButton() {
-    if (isMutualFollow) {
-      return <MessageButton userId={userId} />;
-    }
-
-    const tooltip = localViewerFollowsUser
-      ? tProfile("messageDisabled.needsToFollowYou")
-      : tProfile("messageDisabled.followEachOther");
-
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="outline"
-                aria-disabled="true"
-                onClick={() => {
-                }}
-              >
-                <MessageCircle className="mr-2 h-4 w-4" />
-                {tProfile("message")}
-              </Button>
-            }
-          />
-          <TooltipContent>
-            <TypographyP>{tooltip}</TypographyP>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
+  function whyNoMessage() {
+    if (!localViewerFollowsUser) return tProfile("messageDisabled.followEachOther");
+    if (!userFollowsViewer) return tProfile("messageDisabled.needsToFollowYou");
+    return undefined;
   }
 
   const blockMenu = (
@@ -205,7 +169,7 @@ export function FollowActions({
       {userFollowsViewer && !localViewerFollowsUser ? (
         <FollowsYouBadge />
       ) : null}
-      {renderMessageButton()}
+      <MessageButton userId={userId} whyNot={whyNoMessage()} />
       {blockMenu}
     </>
   );

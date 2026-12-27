@@ -1,7 +1,12 @@
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
+import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
+import type {
+  ChatMessage_MediaChatMessage_Fragment,
+  ChatMessage_TextChatMessage_Fragment,
+} from "@/components/chat/message-list.generated";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
+import { buildConnection } from "./connection";
 
 export const CHAT_CURRENT_USER = {
   id: TEST_BACKEND_USER_ID,
@@ -45,7 +50,7 @@ export const PNG_1X1_DATA_URI = `data:image/png;base64,${PNG_1X1_BASE64}`;
 
 export function mockImageResource(overrides?: Record<string, unknown>) {
   return {
-    __typename: "ImageResource",
+    __typename: "ImageResource" as const,
     id: "resource-1",
     filename: "photo.png",
     size: 2048,
@@ -59,7 +64,9 @@ export function mockImageResource(overrides?: Record<string, unknown>) {
   };
 }
 
-export function mockMediaMessage(overrides?: Record<string, unknown>) {
+export function mockMediaMessage(
+  overrides?: Partial<ChatMessage_MediaChatMessage_Fragment>,
+): ChatMessage_MediaChatMessage_Fragment {
   return {
     __typename: "MediaChatMessage",
     id: "msg-media-1",
@@ -96,6 +103,18 @@ export function mockChatRoomListNode(
 type DirectRoomDetail = Extract<ChatRoom, { __typename: "DirectMessageChatRoom" }>;
 type GroupRoomDetail = Extract<ChatRoom, { __typename: "GroupChatRoom" }>;
 
+export function mockChatRoomMember(
+  member: Partial<ChatRoomMemberRowFragment> & Pick<ChatRoomMemberRowFragment, "id" | "user">,
+): ChatRoomMemberRowFragment {
+  return {
+    role: "MEMBER",
+    joinedDate: new Date().toISOString(),
+    canRemove: false,
+    canChangeRole: false,
+    ...member,
+  };
+}
+
 export function mockChatRoomDetail(
   overrides?:
     | Partial<DirectRoomDetail>
@@ -104,74 +123,14 @@ export function mockChatRoomDetail(
   return {
     __typename: "DirectMessageChatRoom",
     id: "room-1",
-    viewerCan: {
-      sendMessage: true,
-      addMember: false,
-      removeMember: false,
-      leave: false,
-      updateMemberRole: false,
-    },
-    members: {
-      edges: [
-        {
-          node: {
-            id: "member-1",
-            user: CHAT_CURRENT_USER,
-            role: "MEMBER",
-            joinedDate: new Date().toISOString(),
-          },
-        },
-        {
-          node: {
-            id: "member-2",
-            user: CHAT_OTHER_USER,
-            role: "MEMBER",
-            joinedDate: new Date().toISOString(),
-          },
-        },
-      ],
-      pageInfo: { hasNextPage: false, endCursor: null },
-    },
+    canSendMessage: true,
+    canAddMember: false,
+    canModerateMessages: false,
+    canLeave: false,
+    members: buildConnection([
+      mockChatRoomMember({ id: "member-1", user: CHAT_CURRENT_USER }),
+      mockChatRoomMember({ id: "member-2", user: CHAT_OTHER_USER }),
+    ]),
     ...overrides,
-  };
-}
-
-export function mockSendChatMessageResponse(queryString: string) {
-  const replyToId = queryString.match(/replyToId\s*:\s*"([^"]*)"/)?.[1];
-  const replyTo = replyToId
-    ? {
-        replyTo: {
-          __typename: "TextChatMessage" as const,
-          id: replyToId,
-          deletedDate: null,
-          user: CHAT_OTHER_USER,
-          content: "Original message",
-        },
-      }
-    : {};
-
-  const chatMessage = /mediaMessage\s*:/.test(queryString)
-    ? mockMediaMessage({
-        id: "msg-echo-media",
-        caption: queryString.match(/caption\s*:\s*"([^"]*)"/)?.[1] ?? null,
-        resource: mockImageResource({
-          id: queryString.match(/resourceId\s*:\s*"([^"]*)"/)?.[1] ?? "resource-1",
-        }),
-        ...replyTo,
-      })
-    : mockTextMessage({
-        id: "msg-echo-text",
-        content: queryString.match(/content\s*:\s*"([^"]*)"/)?.[1] ?? "",
-        user: CHAT_CURRENT_USER,
-        ...replyTo,
-      });
-
-  return {
-    data: {
-      sendChatMessage: {
-        __typename: "SendChatMessageResponse",
-        chatMessage,
-      },
-    },
   };
 }

@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/message-scroller";
 import { TypographyMuted } from "@/components/ui/typography";
 import { toast } from "@/components/ui/toast";
-import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,8 @@ interface MessageListProps {
   headingId: string;
   messages: { node: ChatMessageFragment }[];
   currentUserId: string;
-  currentUserRole: ChatRoomRole | null;
+  canSendMessage: boolean;
+  canModerateMessages: boolean;
   deletedMessageIds: ReadonlySet<string>;
   onReply: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
@@ -50,6 +50,7 @@ interface MessageListProps {
   isLoadingOlder: boolean;
   olderFailure: "signIn" | "failed" | null;
   editingMessageId: string | null;
+  isSavingEdit: boolean;
   keptEdit: MessageEdit | null;
   onEditChange: (messageId: string, content: string) => void;
   onSaveEdit: (messageId: string, content: string) => void;
@@ -142,7 +143,8 @@ interface MessageListInnerProps extends MessageListProps {
 function MessageListInner({
   messages,
   currentUserId,
-  currentUserRole,
+  canSendMessage,
+  canModerateMessages,
   deletedMessageIds,
   onReply,
   onDelete,
@@ -150,6 +152,7 @@ function MessageListInner({
   hasOlderMessages,
   isLoadingOlder,
   editingMessageId,
+  isSavingEdit,
   keptEdit,
   onEditChange,
   onSaveEdit,
@@ -248,8 +251,10 @@ function MessageListInner({
               message={message}
               isOwn={message.user.id === currentUserId}
               isGroupStart={item.isGroupStart}
-              currentUserRole={currentUserRole}
+              canSendMessage={canSendMessage}
+              canModerateMessages={canModerateMessages}
               isEditing={editingMessageId === message.id}
+              isSavingEdit={isSavingEdit}
               keptEdit={keptEdit?.messageId === message.id ? keptEdit.content : undefined}
               deletedMessageIds={deletedMessageIds}
               onReply={() => onReply(message)}

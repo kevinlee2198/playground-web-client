@@ -16,7 +16,6 @@ vi.mock("@/components/playground/page-for", () => ({
     render({ subject: "subject", session: "session", name: "Bob" }),
 }));
 
-import * as chat from "@/app/[locale]/chat/actions";
 import * as user from "@/app/[locale]/user/[username]/actions";
 import UserProfilePage, { generateMetadata } from "@/app/[locale]/user/[username]/page";
 
@@ -45,15 +44,6 @@ describe("requests without a typed document match the schema", () => {
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ["createDirectMessage", () => chat.createDirectMessage("1")],
-    ["createGroupChat", () => chat.createGroupChat("Friends", ["1"])],
-    ["sendMessage", () => chat.sendMessage("1", "Hello", "2")],
-    ["updateMessage", () => chat.updateMessage("1", "Hello")],
-    ["deleteMessage", () => chat.deleteMessage("1")],
-    ["addMember", () => chat.addMember("1", "2")],
-    ["updateMemberRole", () => chat.updateMemberRole("1", "2", "ADMIN")],
-    ["leaveChat", () => chat.leaveChat("1")],
-    ["removeMember", () => chat.removeMember("1", "2")],
     ["followUser", () => user.followUser("1")],
     ["unfollowUser", () => user.unfollowUser("1")],
     ["removeFollower", () => user.removeFollower("1")],

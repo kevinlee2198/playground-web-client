@@ -839,6 +839,7 @@
     "groupNameRequired": "Group name is required",
     "searchPeople": "Search people\u2026",
     "selectedCount": "{count, plural, one {# person} other {# people}} selected",
+    "mostPeopleAtOnce": "You can choose up to {limit} people at once.",
     "dmDisabled": "You can no longer send messages to this person",
     "sendDisabled": "You can't send messages in this conversation.",
     "noMutualFollows": "No mutual follows yet",
@@ -862,7 +863,8 @@
       "captionPlaceholder": "Add a caption…",
       "captionTooLong": "Caption is too long. Keep it under {limit} characters.",
       "messageTooLong": "Message is too long. Keep it under {limit} characters.",
-      "removeReply": "Remove reply"
+      "removeReply": "Remove reply",
+      "unsent": "Unsent message"
     },
     "notices": {
       "originalNotAvailable": "That message isn't loaded yet. Scroll up to find it.",
@@ -871,7 +873,6 @@
     "members": {
       "title": "Members",
       "add": "Add Member",
-      "notAdded": "Not added: {names}",
       "removeConfirm": "Are you sure you want to remove {name} from this chat?",
       "role": {
         "ADMIN": "Admin",
@@ -883,10 +884,6 @@
       "leaveChat": "Leave Chat",
       "transferConfirmDescription": "Are you sure? You will become a regular member.",
       "leaveConfirmDescription": "Are you sure you want to leave this chat?",
-      "cannotLeaveAsOwner": "Transfer ownership before leaving",
-      "promoteSuccess": "{name} promoted to admin",
-      "demoteSuccess": "{name} demoted to member",
-      "leaveSuccess": "You have left the chat",
       "removeConfirmTitle": "Remove from Chat"
     },
     "deleteConfirm": {
@@ -895,27 +892,14 @@
     },
     "media": {
       "attachFile": "Attach file",
-      "removeAttachment": "Remove attachment",
-      "rejection": {
-        "NOT_UPLOADED": "The file didn't finish uploading. Try again.",
-        "CONTENT_MISMATCH": "This file isn't a valid image or video."
-      }
+      "removeAttachment": "Remove attachment"
     },
     "systemMessage": {
       "MemberJoinedChatMessage": "{name} joined the chat",
       "MemberLeftChatMessage": "{name} left the chat"
     },
     "errors": {
-      "sendMessage": "Failed to send message",
-      "editMessage": "Failed to edit message",
-      "deleteMessage": "Failed to delete message",
-      "removeMember": "Failed to remove member",
-      "roomNotFound": "Conversation not found",
-      "updateRole": "Failed to update role",
-      "leaveChat": "Failed to leave chat",
-      "managedRoom": "Members of this chat are managed by its league or group.",
-      "sendDisabledRecover": "You can no longer message this person. Your unsent message: \"{content}\"",
-      "sendDisabledMedia": "You can no longer message this person, so your photo or video wasn't sent."
+      "roomNotFound": "Conversation not found"
     },
     "time": {
       "justNow": "Just now",

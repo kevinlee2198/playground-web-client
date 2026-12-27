@@ -1,17 +1,8 @@
 "use client";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
+import { ChatQuestion } from "./chat-question";
 
 interface RemoveMemberDialogProps {
   open: boolean;
@@ -19,6 +10,7 @@ interface RemoveMemberDialogProps {
   memberName: string;
   onConfirm: () => void;
   isRemoving: boolean;
+  finalFocus: () => HTMLElement | null;
 }
 
 export function RemoveMemberDialog({
@@ -27,33 +19,27 @@ export function RemoveMemberDialog({
   memberName,
   onConfirm,
   isRemoving,
+  finalFocus,
 }: RemoveMemberDialogProps) {
   const t = useTranslations("chat.members");
   const tCommon = useTranslations("common");
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("removeConfirmTitle")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("removeConfirm", { name: memberName })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isRemoving}>
-            {tCommon("actions.cancel")}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={onConfirm}
-            disabled={isRemoving}
-            variant="destructive"
-          >
-            {isRemoving && <Spinner data-icon="inline-start" />}
-            {tCommon("actions.remove")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ChatQuestion
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("removeConfirmTitle")}
+      description={t("removeConfirm", { name: memberName })}
+      confirmLabel={
+        <>
+          {isRemoving && <Spinner data-icon="inline-start" />}
+          {tCommon("actions.remove")}
+        </>
+      }
+      confirmVariant="destructive"
+      onConfirm={onConfirm}
+      isSending={isRemoving}
+      finalFocus={finalFocus}
+    />
   );
 }

@@ -1,19 +1,23 @@
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { readChatRoomMembers } from "@/app/api/read/chat-room-members/read-chat-room-members";
 import { createAnswerOrder } from "@/components/chat/answer-order";
-import type { MembersChange } from "@/components/chat/chat-members";
+import { addMembers, type MembersChange, type OpenChatRoom } from "@/components/chat/chat-members";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { type Dispatch, type SetStateAction, useState } from "react";
-import { withNextPage } from "./use-more-of-live-list";
 
-type Room = ChatRoom | null | undefined;
-type Members = ChatRoom["members"];
+type Room = OpenChatRoom | null | undefined;
+type Members = OpenChatRoom["members"];
+
+function withMembersPage(shown: Members, after: string, { edges, pageInfo }: Members): Members {
+  if (shown.pageInfo.endCursor !== after) return shown;
+  return { edges: addMembers(edges.map(({ node }) => node))(shown.edges), pageInfo };
+}
 
 function createRoomWriters(setRoom: Dispatch<SetStateAction<Room>>) {
   const order = createAnswerOrder<Room>();
   const pages = createAnswerOrder<Members>();
 
-  function changeRoom(change: (room: ChatRoom) => ChatRoom) {
+  function changeRoom(change: (room: OpenChatRoom) => OpenChatRoom) {
     const changeShown = (room: Room) => room && change(room);
     order.recordChange(changeShown);
     setRoom(changeShown);
@@ -31,12 +35,9 @@ function createRoomWriters(setRoom: Dispatch<SetStateAction<Room>>) {
       const page = result.kind === "loaded" ? settle(result.data) : undefined;
       end();
       if (page) {
-        changeRoom((room) => ({ ...room, members: withNextPage(room.members, after, page) }));
+        changeRoom((room) => ({ ...room, members: withMembersPage(room.members, after, page) }));
       }
       return result;
-    },
-    closeSending() {
-      changeRoom((room) => ({ ...room, viewerCan: { ...room.viewerCan, sendMessage: false } }));
     },
     startRoomRead() {
       const { settle, end } = order.start();

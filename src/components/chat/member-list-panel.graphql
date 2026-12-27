@@ -7,3 +7,9 @@ fragment ChatRoomMember on ChatRoomMember {
     displayName
   }
 }
+
+fragment ChatRoomMemberRow on ChatRoomMember {
+  ...ChatRoomMember
+  canRemove: can(action: REMOVE)
+  canChangeRole: can(action: CHANGE_ROLE)
+}

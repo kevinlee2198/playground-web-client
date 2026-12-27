@@ -20,7 +20,8 @@ import {
   MessageHeader,
 } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
-import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { TypographyMuted } from "@/components/ui/typography";
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import type { UserChatMessage } from "@/lib/types/chat-guards";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
 import { cn, getInitials } from "@/lib/utils";
@@ -97,8 +98,10 @@ interface MessageBubbleProps {
   message: UserChatMessage;
   isOwn: boolean;
   isGroupStart: boolean;
-  currentUserRole: ChatRoomRole | null;
+  canSendMessage: boolean;
+  canModerateMessages: boolean;
   isEditing: boolean;
+  isSavingEdit: boolean;
   keptEdit?: string;
   deletedMessageIds: ReadonlySet<string>;
   onReply: () => void;
@@ -113,8 +116,10 @@ export function MessageBubble({
   message,
   isOwn,
   isGroupStart,
-  currentUserRole,
+  canSendMessage,
+  canModerateMessages,
   isEditing,
+  isSavingEdit,
   keptEdit,
   deletedMessageIds,
   onReply,
@@ -136,13 +141,16 @@ export function MessageBubble({
   );
 
   const isDeleted = message.deletedDate !== null;
-  const canDelete = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
   const isTextMessage = message.__typename === "TextChatMessage";
   const displayName = message.user.displayName;
   const initials = getInitials(message.user);
   const time = formatMessageTime(message.createdDate, locale, timeLabels);
 
+  const isOverLimit = editContent.length > CHAT_MESSAGE_MAX_LENGTH;
+  const canSaveEdit = canSendMessage && !isSavingEdit && !isOverLimit;
+
   const handleSaveEdit = () => {
+    if (!canSaveEdit) return;
     const trimmedContent = editContent.trim();
     if (
       trimmedContent &&
@@ -183,8 +191,13 @@ export function MessageBubble({
               className="min-h-[60px] w-full resize-none"
               autoFocus
             />
+            {isOverLimit && (
+              <TypographyMuted className="text-destructive">
+                {t("messageTooLong", { limit: String(CHAT_MESSAGE_MAX_LENGTH) })}
+              </TypographyMuted>
+            )}
             <div className="flex gap-2">
-              <Button size="sm" onClick={handleSaveEdit}>
+              <Button size="sm" onClick={handleSaveEdit} disabled={!canSaveEdit}>
                 {tCommon("actions.save")}
               </Button>
               <Button size="sm" variant="outline" onClick={onCancelEdit}>
@@ -224,7 +237,11 @@ export function MessageBubble({
   }
 
   return (
-    <Message align={isOwn ? "end" : "start"} id={`message-${message.id}`}>
+    <Message
+      align={isOwn ? "end" : "start"}
+      id={`message-${message.id}`}
+      tabIndex={isDeleted ? -1 : undefined}
+    >
       {!isOwn &&
         (isGroupStart ? (
           <MessageAvatar>
@@ -270,11 +287,13 @@ export function MessageBubble({
 
           {!isDeleted && !isEditing && (
             <MessageActionsMenu
-              isOwn={isOwn}
-              canDelete={canDelete}
-              onReply={onReply}
-              onEdit={isOwn && isTextMessage ? () => onEditChange(editContent) : undefined}
-              onDelete={onDelete}
+              onReply={canSendMessage ? onReply : undefined}
+              onEdit={
+                canSendMessage && isOwn && isTextMessage
+                  ? () => onEditChange(editContent)
+                  : undefined
+              }
+              onDelete={isOwn || canModerateMessages ? onDelete : undefined}
               className={cn(
                 "absolute top-0 -translate-y-1/2",
                 "group-data-[align=end]/bubble:left-0 group-data-[align=end]/bubble:-translate-x-1/2",
