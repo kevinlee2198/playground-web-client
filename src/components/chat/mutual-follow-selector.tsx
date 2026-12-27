@@ -50,34 +50,30 @@ export function MutualFollowSelector({
     onChosenChange(chosen.filter(({ id }) => id !== userId));
   }
 
-  function renderMember(user: Person) {
-    return (
-      <div className="flex items-center gap-3 rounded-md p-2">
-        <PersonName user={user} />
-        <Badge variant="secondary">{t("members.role.MEMBER")}</Badge>
-      </div>
-    );
-  }
+  function renderPerson(user: Person) {
+    if (memberUserIds.includes(user.id)) {
+      return (
+        <div className="flex items-center gap-3 rounded-md p-2">
+          <PersonName user={user} />
+          <Badge variant="secondary">{t("members.role.MEMBER")}</Badge>
+        </div>
+      );
+    }
 
-  function renderMutualFollow(user: Person) {
-    if (memberUserIds.includes(user.id)) return renderMember(user);
-
-    return (
-      <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
-        <Checkbox
-          checked={chosen.some(({ id }) => id === user.id)}
-          onCheckedChange={(checked) =>
-            checked ? onChosenChange([...chosen, user]) : remove(user.id)
-          }
-        />
-        <PersonName user={user} />
-      </label>
-    );
-  }
-
-  function renderFoundPerson(user: UserSearchResultFragment) {
-    if (memberUserIds.includes(user.id)) return renderMember(user);
-    if (user.viewerFollowsUser && user.userFollowsViewer) return renderMutualFollow(user);
+    const isFromMutualFollows = !("viewerFollowsUser" in user);
+    if (isFromMutualFollows || (user.viewerFollowsUser && user.userFollowsViewer)) {
+      return (
+        <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
+          <Checkbox
+            checked={chosen.some(({ id }) => id === user.id)}
+            onCheckedChange={(checked) =>
+              checked ? onChosenChange([...chosen, user]) : remove(user.id)
+            }
+          />
+          <PersonName user={user} />
+        </label>
+      );
+    }
 
     return (
       <div className="flex items-center gap-3 rounded-md p-2 opacity-60">
@@ -110,7 +106,7 @@ export function MutualFollowSelector({
           focusSearchBox();
         }}
       />
-      <PeopleSearch text={text} search={search} renderPerson={renderFoundPerson}>
+      <PeopleSearch text={text} search={search} renderPerson={renderPerson}>
         <div className="space-y-3">
           <Input
             ref={searchBoxRef}
@@ -122,7 +118,7 @@ export function MutualFollowSelector({
           <TypographyMuted>{t("selectedCount", { count: chosen.length })}</TypographyMuted>
         </div>
       </PeopleSearch>
-      {text.trim() ? null : <MutualFollows renderPerson={renderMutualFollow} />}
+      {text.trim() ? null : <MutualFollows renderPerson={renderPerson} />}
     </div>
   );
 }
