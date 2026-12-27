@@ -1,25 +1,15 @@
 import type { Page } from "@playwright/test";
-import { ChatEventsDocument } from "@/hooks/chat-events.generated";
 import { UnreadChatsDocument } from "@/hooks/unread-chats.generated";
 import { answerChatPage, answerConversations } from "../fixtures/chat-answers";
+import { serveChatEvents } from "../fixtures/chat-events";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
-import { firstEvent, serveLiveEvents } from "../fixtures/live-events";
 import { mockChatRoomDetail, mockChatRoomListNode, mockTextMessage } from "../fixtures/mock-data/chat";
 
 function messagesTab(page: Page) {
   return page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name: "Messages" });
-}
-
-function serveUnreadChats(page: Page, unreadChatRoomCount: number) {
-  return serveLiveEvents(page, [
-    firstEvent(ChatEventsDocument, { chatEvents: { __typename: "ChatEventsStartedEvent" } }),
-    firstEvent(UnreadChatsDocument, {
-      chatEvents: { __typename: "ChatEventsStartedEvent", unreadChatRoomCount },
-    }),
-  ]);
 }
 
 test.describe("Tab Bar", () => {
@@ -89,7 +79,7 @@ test.describe("Tab Bar", () => {
     authenticatedPage,
     next,
   }) => {
-    const live = await serveUnreadChats(authenticatedPage, 12);
+    const live = await serveChatEvents(authenticatedPage, 12);
     answerFeed(next);
     await authenticatedPage.goto("/en");
     const messages = messagesTab(authenticatedPage);
@@ -110,7 +100,7 @@ test.describe("Tab Bar", () => {
     authenticatedPage,
     next,
   }) => {
-    const live = await serveUnreadChats(authenticatedPage, 0);
+    const live = await serveChatEvents(authenticatedPage);
     const room = mockChatRoomListNode({ id: "room-open" });
     const arrived = mockTextMessage({ id: "msg-arrived", content: "Are you coming?" });
     answerChatPage(next, { rooms: [room] });
@@ -118,7 +108,6 @@ test.describe("Tab Bar", () => {
     await authenticatedPage.goto("/en/chat?room=room-open");
     const messages = messagesTab(authenticatedPage);
     const tab = await live.subscription(UnreadChatsDocument);
-    const chat = await live.subscription(ChatEventsDocument);
 
     const markedAsRead = authenticatedPage.waitForResponse((response) =>
       Boolean(response.request().postData()?.includes(arrived.id)),
@@ -130,14 +119,7 @@ test.describe("Tab Bar", () => {
         unreadChatRoomCount: 1,
       },
     });
-    chat.event({
-      chatEvents: {
-        __typename: "ChatMessageSentEvent",
-        chatRoomId: room.id,
-        chatRoom: { ...room, lastMessage: arrived },
-        chatMessage: arrived,
-      },
-    });
+    await live.messageSent(room, arrived);
     await expect(
       authenticatedPage.getByLabel("Messages").getByText("Are you coming?"),
     ).toBeVisible();

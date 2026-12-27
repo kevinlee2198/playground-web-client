@@ -6,11 +6,9 @@ import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { useEffect, useState } from "react";
 import { UnreadChatsDocument, type UnreadChatsSubscription } from "./unread-chats.generated";
 
-type ChatEvent = UnreadChatsSubscription["chatEvents"];
-
 const READ_WITHIN_MS = 5_000;
 
-function isInChatOnScreen(event: ChatEvent): boolean {
+function isInChatOnScreen(event: UnreadChatsSubscription["chatEvents"]): boolean {
   return (
     event.__typename === "ChatMessageSentEvent" &&
     document.visibilityState === "visible" &&
