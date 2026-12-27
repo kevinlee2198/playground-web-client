@@ -110,6 +110,7 @@ jobs:
       - name: Check that the backend works
         run: .backend/e2e/check.sh
       - name: Run the journeys
+        timeout-minutes: 15
         run: npx playwright test -c playwright.e2e.config.ts --reporter=list,html ${ENGINE:+--project=$ENGINE}
       - name: Save the log of each service
         if: failure()

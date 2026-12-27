@@ -17,6 +17,7 @@ export default defineConfig({
   reporter: "html",
   use: {
     baseURL: appUrl,
+    actionTimeout: 10_000,
     timezoneId: "America/Los_Angeles",
     trace: "retain-on-failure",
   },
