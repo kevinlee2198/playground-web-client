@@ -971,7 +971,7 @@ describe("ChatLayout conversation", () => {
     expect(roomButton("Alpha")).toHaveTextContent("my reply");
   });
 
-  it("forgets a reply picked in one room after switching to another", async () => {
+  it("does not take a reply picked in one room to another", async () => {
     mocks.sendMessage.mockResolvedValue({
       success: true,
       chatMessage: { ...text("a2", "hi alpha", 0), user: me },
@@ -1150,6 +1150,21 @@ describe("ChatLayout what was not sent", () => {
     await backAndOpen("Alpha");
 
     expect(screen.getByLabelText("Edited text")).toHaveValue("better words");
+  });
+
+  it("keeps an edit when the chat could not be loaded until the connection came back", async () => {
+    await openRoom("r-alpha");
+    press("Edit a1");
+    fireEvent.change(screen.getByLabelText("Edited text"), { target: { value: "better words" } });
+    press("Back");
+    mocks.readChatMessages.mockResolvedValueOnce({ kind: "failed" });
+    await pick("Alpha");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+
+    await reconnect();
+
+    expect(screen.getByLabelText("Edited text")).toHaveValue("better words");
+    expect(mocks.toastAdd).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1911,6 +1926,20 @@ describe("ChatLayout conversation answers out of order", () => {
       expect(within(thread()).queryByText("alpha hello")).not.toBeInTheDocument();
       expect(within(thread()).getByText(/my news.*\(editing\)/)).toBeInTheDocument();
       expect(mocks.toastAdd).not.toHaveBeenCalled();
+    });
+
+    it("ends the editing of a message that was changed meanwhile", async () => {
+      await openAndReconnect();
+      click("Edit a1");
+
+      await act(async () =>
+        messagesAnswer.resolve(
+          loaded([{ ...old, content: "changed", updatedDate: "2026-01-02T00:00:00Z" }]),
+        ),
+      );
+
+      expect(within(thread()).getByText("changed")).toBeInTheDocument();
+      expect(within(thread()).queryByText(/\(editing\)/)).not.toBeInTheDocument();
     });
 
     it("ends the editing of a message that the gap removes", async () => {

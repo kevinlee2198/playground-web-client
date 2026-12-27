@@ -59,11 +59,7 @@ interface ConversationViewProps {
   reconnectCounter: number;
 }
 
-function didUserMessageChange(
-  prev: ChatMessageFragment | undefined,
-  next: ChatMessageFragment,
-): boolean {
-  if (!prev) return true;
+function didUserMessageChange(prev: ChatMessageFragment, next: ChatMessageFragment): boolean {
   if (!isUserChatMessage(prev) || !isUserChatMessage(next)) return true;
   return (
     prev.updatedDate !== next.updatedDate ||
@@ -228,7 +224,7 @@ export function ConversationView({
     if (!next || !editingMessageId) return;
     const shown = messages.find(({ node }) => node.id === editingMessageId)?.node;
     const kept = next.edges.find(({ node }) => node.id === editingMessageId)?.node;
-    if (kept ? didUserMessageChange(shown, kept) : shown) abandonEdit();
+    if (shown && (!kept || didUserMessageChange(shown, kept))) abandonEdit();
   });
 
   useEffect(() => {
