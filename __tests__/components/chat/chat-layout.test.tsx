@@ -148,6 +148,7 @@ vi.mock("@/components/chat/message-list", () => ({
     onSaveEdit,
     onDelete,
     hasOlderMessages,
+    olderFailure,
     onLoadOlder,
   }: {
     messages: { node: ChatMessageFragment }[];
@@ -158,14 +159,16 @@ vi.mock("@/components/chat/message-list", () => ({
     onSaveEdit: (messageId: string, content: string) => void;
     onDelete: (messageId: string) => void;
     hasOlderMessages: boolean;
-    onLoadOlder: () => Promise<boolean>;
+    olderFailure: "signIn" | "failed" | null;
+    onLoadOlder: () => void;
   }) => (
     <ul aria-label="Thread" data-role={currentUserRole}>
       {hasOlderMessages ? (
-        <button type="button" onClick={() => void onLoadOlder()}>
+        <button type="button" onClick={onLoadOlder}>
           Load older
         </button>
       ) : null}
+      {olderFailure ? <li>older: {olderFailure}</li> : null}
       {messages.map((edge) => (
         <li key={edge.node.id}>
           {edge.node.__typename === "TextChatMessage" ? edge.node.content : edge.node.id}
@@ -1370,6 +1373,56 @@ describe("ChatLayout conversation answers out of order", () => {
 
     expect(within(thread()).getByText("alpha oldest")).toBeInTheDocument();
     expect(within(thread()).getByText("alpha missed")).toBeInTheDocument();
+  });
+
+  it.each(["failed", "signIn"] as const)(
+    "keeps the failure of an older page (%s) until one has loaded",
+    async (kind) => {
+      const retried = Promise.withResolvers<MessagesAnswer>();
+      mocks.readChatMessages
+        .mockResolvedValueOnce(withOlder([old]))
+        .mockResolvedValueOnce({ kind })
+        .mockReturnValueOnce(retried.promise);
+      await openRoom("r-alpha");
+
+      await act(async () => click("Load older"));
+      expect(screen.getByText(`older: ${kind}`)).toBeInTheDocument();
+
+      click("Load older");
+      expect(screen.getByText(`older: ${kind}`)).toBeInTheDocument();
+
+      await act(async () => retried.resolve(loaded([text("a0", "alpha oldest", 90)])));
+      expect(within(thread()).getByText("alpha oldest")).toBeInTheDocument();
+      expect(screen.queryByText(`older: ${kind}`)).not.toBeInTheDocument();
+    },
+  );
+
+  it("asks for one older page at a time", async () => {
+    mocks.readChatMessages
+      .mockResolvedValueOnce(withOlder([old]))
+      .mockReturnValueOnce(new Promise(() => {}));
+    await openRoom("r-alpha");
+
+    click("Load older");
+    click("Load older");
+
+    expect(mocks.readChatMessages).toHaveBeenCalledTimes(2);
+  });
+
+  it("forgets the failure of an older page when a reconnect leaves a gap", async () => {
+    mocks.readChatMessages
+      .mockResolvedValueOnce(withOlder([old]))
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockImplementationOnce((_: object, signal: AbortSignal) => untilAborted(signal))
+      .mockResolvedValueOnce(withOlder([missed]));
+    await openRoom("r-alpha");
+    await act(async () => click("Load older"));
+    click("Load older");
+
+    await reconnect();
+
+    expect(within(thread()).getByText("alpha missed")).toBeInTheDocument();
+    expect(screen.queryByText("older: failed")).not.toBeInTheDocument();
   });
 
   it("cancels the reads of a reconnect when the room is left", async () => {

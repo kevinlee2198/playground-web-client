@@ -920,6 +920,56 @@ test.describe("Chat Page", () => {
     );
   });
 
+  test("older messages that couldn't load come after Try again, and the place is kept", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const olderPageGate = serveRoomWithOlderHistory(next);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await authenticatedPage.route(
+      /\/api\/read\/chat-messages\?.*before/,
+      (route) => route.fulfill({ status: 500 }),
+      { times: 2 },
+    );
+    const threadHeight = () => viewport.evaluate((el) => el.scrollHeight);
+    const heightBefore = await threadHeight();
+
+    await viewport.focus();
+    await authenticatedPage.keyboard.press("Home");
+    await expect(retry).toBeVisible();
+    await expect(viewport).toBeFocused();
+    expect(await threadHeight()).toBe(heightBefore);
+    await viewport.getByText("Message number 0", { exact: true }).click({ trial: true });
+
+    await viewport.evaluate((el) => {
+      el.scrollTop = 400;
+    });
+    await expect(viewport).toHaveAttribute("data-scrollable", /start/);
+    await expect(retry).toHaveCount(0);
+
+    await viewport.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await expect(retry).toBeEnabled();
+    await authenticatedPage.keyboard.press("Shift+Tab");
+    await expect(retry).toBeFocused();
+
+    await retry.click();
+    await expect(retry).toHaveAttribute("aria-busy", "true");
+    await expect(retry).toBeFocused();
+
+    await expectPlaceKeptWhenOlderHistoryLoads(
+      authenticatedPage,
+      viewport,
+      olderPageGate,
+    );
+    await expect(retry).toHaveCount(0);
+    await expect(
+      authenticatedPage.getByRole("region", { name: "Conversation", exact: true }),
+    ).toBeFocused();
+  });
+
   test("pressing Home near the newest message stops following new messages", async ({
     authenticatedPage,
     next,
