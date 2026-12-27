@@ -66,11 +66,18 @@ function shownPicture() {
   return screen.queryByRole("img", { name: "Ada", hidden: true })?.dataset.src ?? null;
 }
 
-async function chooseAndUpload(container: HTMLElement) {
+async function choose(container: HTMLElement) {
   const file = new File(["data"], "new.png", { type: "image/png" });
   screen.getByRole("button", { name: "Upload photo" }).focus();
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
-  fireEvent.click(await screen.findByRole("button", { name: "Upload" }));
+  const picture = (await screen.findByRole("dialog")).querySelector("img")!;
+  return { file, picture };
+}
+
+async function chooseAndUpload(container: HTMLElement) {
+  const { file, picture } = await choose(container);
+  fireEvent.load(picture);
+  fireEvent.click(screen.getByRole("button", { name: "Upload" }));
   return file;
 }
 
@@ -123,6 +130,31 @@ describe("a new profile photo", () => {
     rerender(avatar(image("new")));
 
     expect(shownPicture()).toBe("https://s3.example.com/new.png");
+  });
+
+  it("refuses a damaged picture at once and keeps the photo from before", async () => {
+    const { container } = renderWithMessages(avatar(image("old")));
+
+    const { picture } = await choose(container);
+    fireEvent.error(picture);
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "This file can't be used. Choose another one.",
+      type: "error",
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upload photo" })).toHaveFocus());
+    expect(requestProfilePictureUpload).not.toHaveBeenCalled();
+    expect(shownPicture()).toBe("https://s3.example.com/old.png");
+  });
+
+  it("sends nothing before the preview shows the picture", async () => {
+    const { container } = renderWithMessages(avatar(image("old")));
+
+    await choose(container);
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+    expect(requestProfilePictureUpload).not.toHaveBeenCalled();
   });
 
   it.each<{ name: string; answer: Confirmed; title: string }>([
