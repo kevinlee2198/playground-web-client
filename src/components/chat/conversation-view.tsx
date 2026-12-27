@@ -471,6 +471,7 @@ export function ConversationView({
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
           onMembersChange={handleMembersChange}
           onLeft={onLeft}
+          onReadAgain={onReadAgain}
           canAddMember={room.canAddMember}
           canLeave={room.canLeave}
         />

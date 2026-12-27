@@ -19,6 +19,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import type { UserRefFragment } from "@/graphql/user.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useSearchResults } from "@/hooks/use-search-results";
+import { CHAT_PEOPLE_AT_ONCE_MAX } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 import {
   type Dispatch,
@@ -71,6 +72,7 @@ export function MutualFollowSelector({
   const search = useSearchResults(text, 20);
   const searchBoxRef = useRef<HTMLInputElement>(null);
   const [listReading, setListReading] = useState(0);
+  const isFull = chosen.length >= CHAT_PEOPLE_AT_ONCE_MAX;
 
   useImperativeHandle(handleRef, () => ({
     readAgain() {
@@ -102,10 +104,12 @@ export function MutualFollowSelector({
 
     const isFromMutualFollows = !("viewerFollowsUser" in user);
     if (isFromMutualFollows || (user.viewerFollowsUser && user.userFollowsViewer)) {
+      const isChosen = chosen.some(({ id }) => id === user.id);
       return (
         <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
           <Checkbox
-            checked={chosen.some(({ id }) => id === user.id)}
+            checked={isChosen}
+            disabled={isFull && !isChosen}
             onCheckedChange={(checked) =>
               checked ? onChosenChange([...chosen, user]) : remove(user.id)
             }
@@ -155,7 +159,16 @@ export function MutualFollowSelector({
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <TypographyMuted>{t("selectedCount", { count: chosen.length })}</TypographyMuted>
+          <div>
+            <TypographyMuted>{t("selectedCount", { count: chosen.length })}</TypographyMuted>
+            <div role="status">
+              {isFull ? (
+                <TypographyMuted>
+                  {t("mostPeopleAtOnce", { limit: String(CHAT_PEOPLE_AT_ONCE_MAX) })}
+                </TypographyMuted>
+              ) : null}
+            </div>
+          </div>
         </div>
       </PeopleSearch>
       {text.trim() ? null : <MutualFollows key={listReading} renderPerson={renderPerson} />}

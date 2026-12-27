@@ -38,6 +38,47 @@ mutation DeleteChatMessage($input: DeleteChatMessageInput!) {
   }
 }
 
+mutation AddChatRoomMembers($input: AddChatRoomMembersInput!) {
+  addChatRoomMembers(input: $input) {
+    __typename
+    ... on AddChatRoomMembersResponse {
+      members {
+        ...ChatRoomMemberRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation RemoveChatRoomMember($input: RemoveChatRoomMemberInput!) {
+  removeChatRoomMember(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation UpdateChatRoomMemberRole($input: UpdateChatRoomMemberRoleInput!) {
+  updateChatRoomMemberRole(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation LeaveChatRoom($input: LeaveChatRoomInput!) {
+  leaveChatRoom(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation ReadChatRoom($input: ReadChatRoomInput!) {
   readChatRoom(input: $input) {
     __typename

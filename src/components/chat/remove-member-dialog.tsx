@@ -19,6 +19,7 @@ interface RemoveMemberDialogProps {
   memberName: string;
   onConfirm: () => void;
   isRemoving: boolean;
+  finalFocus: () => HTMLElement | null;
 }
 
 export function RemoveMemberDialog({
@@ -27,13 +28,14 @@ export function RemoveMemberDialog({
   memberName,
   onConfirm,
   isRemoving,
+  finalFocus,
 }: RemoveMemberDialogProps) {
   const t = useTranslations("chat.members");
   const tCommon = useTranslations("common");
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={isRemoving ? undefined : onOpenChange}>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("removeConfirmTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -47,6 +49,7 @@ export function RemoveMemberDialog({
           <AlertDialogAction
             onClick={onConfirm}
             disabled={isRemoving}
+            focusableWhenDisabled
             variant="destructive"
           >
             {isRemoving && <Spinner data-icon="inline-start" />}

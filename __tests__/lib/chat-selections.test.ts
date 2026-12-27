@@ -10,7 +10,7 @@ vi.mock("@/lib/graphql-request", () => ({ authMutate }));
 
 import * as chat from "@/app/[locale]/chat/actions";
 
-const fragments = ["chat-room-list-item", "message-list", "message-bubble", "member-list-panel"]
+const fragments = ["chat-room-list-item", "message-list", "message-bubble"]
   .map((name) => readFileSync(`src/components/chat/${name}.graphql`, "utf8"))
   .join("\n");
 
@@ -22,7 +22,6 @@ async function mutated(send: () => Promise<unknown>) {
 it.each<[string, () => Promise<string>, string, string]>([
   ["a new direct chat", () => mutated(() => chat.createDirectMessage("1")), ".createDirectMessage<CreateDirectMessageResponse>.chatRoom", "ChatRoomEntry"],
   ["a new group chat", () => mutated(() => chat.createGroupChat("Friends", ["1"])), ".createGroupChat<CreateGroupChatResponse>.chatRoom", "ChatRoomEntry"],
-  ["an added member", () => mutated(() => chat.addMember("1", "2")), ".addChatRoomMember<AddChatRoomMemberResponse>.member", "ChatRoomMember"],
 ])("%s asks for every field of its fragment", async (_name, sent, path, fragment) => {
   const asked = fieldsOf(await sent());
 

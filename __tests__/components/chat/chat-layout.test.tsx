@@ -23,7 +23,7 @@ import {
   type MembersChange,
   type OpenChatRoom,
   removeMemberOf,
-  setRoles,
+  setRole,
 } from "@/components/chat/chat-members";
 
 type ChatUser = ChatRoomMemberFragment["user"];
@@ -87,6 +87,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
     canAddMember,
     onMembersChange,
     onLeft,
+    onReadAgain,
   }: {
     open: boolean;
     roomId: string;
@@ -95,9 +96,13 @@ vi.mock("@/components/chat/member-list-panel", () => ({
     canAddMember: boolean;
     onMembersChange: (change: MembersChange) => void;
     onLeft: () => void;
+    onReadAgain: () => void;
   }) =>
     open ? (
       <section aria-label="Member panel">
+        <button type="button" onClick={onReadAgain}>
+          Be refused
+        </button>
         <button
           type="button"
           onClick={async () => {
@@ -126,9 +131,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  onMembersChange(setRoles({ [edge.node.user.id]: ChatRoomRole.OWNER }))
-                }
+                onClick={() => onMembersChange(setRole(edge.node.user.id, ChatRoomRole.OWNER))}
               >
                 Make {edge.node.user.displayName} owner
               </button>
@@ -1717,12 +1720,15 @@ describe("ChatLayout member panel", () => {
     });
   });
 
-  it("reads the room again after a member change", async () => {
+  it.each([
+    ["a member change", "Make Me owner"],
+    ["a refused one", "Be refused"],
+  ])("reads the room again after %s", async (_, button) => {
     await openRoom("r-bravo");
     const panel = openMembers();
     mocks.readChatRoom.mockResolvedValue(answered(withGuest(bravoRoom, alice)));
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Make Me owner" }));
+    fireEvent.click(within(panel).getByRole("button", { name: button }));
 
     expect(await within(panel).findByText("Alice")).toBeInTheDocument();
     expect(within(panel).getByText("Bob")).toBeInTheDocument();

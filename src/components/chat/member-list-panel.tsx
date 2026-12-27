@@ -1,6 +1,5 @@
 "use client";
 
-import { addMember, leaveChat, removeMember, updateMemberRole } from "@/app/[locale]/chat/actions";
 import { EndOfList } from "@/components/playground/end-of-list";
 import {
   AlertDialog,
@@ -30,22 +29,24 @@ import {
 } from "@/components/ui/sheet";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import type { ReadResult } from "@/lib/graphql/read-for";
-import { sentenceOfError } from "@/lib/graphql-result";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useFormatter, useTranslations } from "next-intl";
-import { useId, useRef, useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useTranslations } from "next-intl";
+import { useId, useRef, useState } from "react";
+import { addChatMembers, changeMemberRole, leaveChat, removeMember } from "./actions";
 import {
   addMembers,
+  type ListedMember,
   type MembersChange,
   type OpenChatRoom,
   removeMemberOf,
-  setRoles,
+  setRole,
+  transferOwnershipTo,
 } from "./chat-members";
 import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
@@ -55,6 +56,25 @@ const MutualFollowSelector = dynamic(
     import("./mutual-follow-selector").then((m) => m.MutualFollowSelector),
   { ssr: false },
 );
+
+const OfferedRoleChange: Partial<
+  Record<ChatRoomRole, { role: ChatRoomRole; label: "promoteToAdmin" | "demoteToMember" }>
+> = {
+  MEMBER: { role: ChatRoomRole.ADMIN, label: "promoteToAdmin" },
+  ADMIN: { role: ChatRoomRole.MEMBER, label: "demoteToMember" },
+};
+
+function rowAround(button: HTMLElement) {
+  return button.closest<HTMLElement>("[role=group]")!;
+}
+
+function firstButtonsOfOtherRows(button: HTMLElement) {
+  const row = rowAround(button);
+  const rows = [...row.parentElement!.querySelectorAll("[role=group]")];
+  const index = rows.indexOf(row);
+  const nearestFirst = [...rows.slice(index + 1), ...rows.slice(0, index).toReversed()];
+  return nearestFirst.flatMap((other) => other.querySelector("button") ?? []);
+}
 
 interface MembersToRead {
   members: OpenChatRoom["members"];
@@ -75,6 +95,7 @@ interface MemberListPanelProps extends MembersToRead {
   isDirectMessage: boolean;
   onMembersChange: (change: MembersChange) => void;
   onLeft: () => void;
+  onReadAgain: () => void;
   canAddMember: boolean;
   canLeave: boolean;
 }
@@ -89,29 +110,25 @@ export function MemberListPanel({
   isDirectMessage,
   onMembersChange,
   onLeft,
+  onReadAgain,
   canAddMember,
   canLeave,
 }: MemberListPanelProps) {
   const t = useTranslations("chat.members");
-  const tChat = useTranslations("chat");
   const tCommon = useTranslations("common");
-  const format = useFormatter();
   const formatForViewer = useFormatForViewer();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const selectorRef = useRef<MutualFollowSelectorHandle>(null);
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
-  const [memberToRemove, setMemberToRemove] = useState<{
-    userId: string;
-    name: string;
-  } | null>(null);
-  const [isRemoving, setIsRemoving] = useState(false);
-
-  const [transferTarget, setTransferTarget] = useState<{ userId: string; name: string } | null>(null);
+  const [memberToRemove, setMemberToRemove] = useState<ListedMember["user"] | null>(null);
+  const [transferTarget, setTransferTarget] = useState<string | null>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  const focusAfterQuestionRef = useRef<HTMLElement[]>([]);
 
+  const titleId = useId();
   const listId = useId();
   const memberRowId = (memberId: string) => `${listId}-${memberId}`;
   const lastMember = members.edges.at(-1)?.node;
@@ -124,131 +141,87 @@ export function MemberListPanel({
   };
 
   const handleAddMembers = () => {
-    if (chosen.length === 0) {
-      return;
-    }
-
-    startTransition(async () => {
-      const results = await Promise.all(
-        chosen.map(async (person) => {
-          try {
-            return { person, ...(await addMember(roomId, person.id)) };
-          } catch (error) {
-            console.error("Error adding a member:", error);
-            return { person, success: false, member: undefined, errorType: undefined };
-          }
-        }),
-      );
-      const added = results.flatMap(({ member }) => member ?? []);
-      const leftOut = results.filter(({ success }) => !success);
-      if (added.length > 0) onMembersChange(addMembers(added));
-
-      if (leftOut.length === 0) {
-        toast.add({ title: t("add") + " successful", type: "success" });
+    const userIds = chosen.map(({ id }) => id);
+    send((owner) => addChatMembers(owner, roomId, userIds), {
+      worked: ({ members: added }) => {
+        onMembersChange(addMembers(added));
+        setChosen((people) => people.filter(({ id }) => !userIds.includes(id)));
         setAddDialogOpen(false);
-        setChosen([]);
-        return;
-      }
-
-      const isRefused = leftOut.some(({ errorType }) => sentenceOfError(errorType) === "refused");
-      const names = format.list(leftOut.map(({ person }) => person.displayName));
-      toast.add({
-        title:
-          added.length > 0
-            ? t("notAdded", { names })
-            : tCommon(`outcomes.${isRefused ? "refused" : "failed"}`),
-        type: "error",
-      });
-      setChosen((people) => people.filter(({ id }) => !added.some(({ user }) => user.id === id)));
-      if (isRefused) selectorRef.current?.readAgain();
+      },
+      readAgain: () => {
+        selectorRef.current?.readAgain();
+        onReadAgain();
+      },
     });
   };
 
-  const handleRemoveClick = (userId: string, name: string) => {
-    setMemberToRemove({ userId, name });
+  const readAgainAfterRefusal = () => {
+    focusAfterQuestionRef.current = [];
+    setRemoveDialogOpen(false);
+    setTransferTarget(null);
+    setLeaveDialogOpen(false);
+    onReadAgain();
+  };
+
+  const focusAfterQuestion = () =>
+    focusAfterQuestionRef.current.find((element) => element.isConnected) ??
+    document.getElementById(titleId);
+
+  const askToRemove = (removeButton: HTMLElement, user: ListedMember["user"]) => {
+    focusAfterQuestionRef.current = [removeButton, ...firstButtonsOfOtherRows(removeButton)];
+    setMemberToRemove(user);
     setRemoveDialogOpen(true);
   };
 
-  const handleConfirmRemove = async () => {
-    if (!memberToRemove) return;
-
-    setIsRemoving(true);
-    try {
-      const result = await removeMember(roomId, memberToRemove.userId);
-
-      if (result.success) {
-        onMembersChange(removeMemberOf(memberToRemove.userId));
-        toast.add({ title: tCommon("actions.remove") + " successful", type: "success" });
-        setRemoveDialogOpen(false);
-        setMemberToRemove(null);
-      } else {
-        toast.add({
-          title: managedRoomErrorTitle(result, "removeMember"),
-          type: "error",
-        });
-      }
-    } catch (error) {
-      console.error("Error removing member:", error);
-      toast.add({ title: tChat("errors.removeMember"), type: "error" });
-    } finally {
-      setIsRemoving(false);
-    }
+  const askToTransfer = (transferButton: HTMLElement, userId: string) => {
+    focusAfterQuestionRef.current = [transferButton, rowAround(transferButton)];
+    setTransferTarget(userId);
   };
 
-  const managedRoomErrorTitle = (
-    result: { errorType?: string; message?: string },
-    fallbackKey: "removeMember" | "updateRole" | "leaveChat",
-  ) =>
-    result.errorType === "ManagedChatRoomError"
-      ? tChat("errors.managedRoom")
-      : result.message || tChat(`errors.${fallbackKey}`);
+  const askToLeave = (leaveButton: HTMLElement) => {
+    focusAfterQuestionRef.current = [leaveButton];
+    setLeaveDialogOpen(true);
+  };
 
-  const handleRoleChange = (userId: string, name: string, newRole: ChatRoomRole, successKey: "promoteSuccess" | "demoteSuccess") => {
-    startTransition(async () => {
-      const result = await updateMemberRole(roomId, userId, newRole);
-      if (result.success) {
-        onMembersChange(setRoles({ [userId]: newRole }));
-        toast.add({ title: t(successKey, { name }), type: "success" });
-      } else {
-        toast.add({ title: managedRoomErrorTitle(result, "updateRole"), type: "error" });
-      }
+  const handleConfirmRemove = () => {
+    if (!memberToRemove) return;
+    const userId = memberToRemove.id;
+    send((owner) => removeMember(owner, roomId, userId), {
+      worked: () => {
+        onMembersChange(removeMemberOf(userId));
+        setRemoveDialogOpen(false);
+      },
+      readAgain: readAgainAfterRefusal,
+    });
+  };
+
+  const handleRoleChange = (userId: string, role: ChatRoomRole) => {
+    send((owner) => changeMemberRole(owner, { chatRoomId: roomId, userId, role }), {
+      worked: () => onMembersChange(setRole(userId, role)),
+      readAgain: onReadAgain,
     });
   };
 
   const handleConfirmTransfer = () => {
     if (!transferTarget) return;
-    startTransition(async () => {
-      const result = await updateMemberRole(roomId, transferTarget.userId, ChatRoomRole.OWNER);
-      if (result.success) {
-        onMembersChange(
-          setRoles({
-            [transferTarget.userId]: ChatRoomRole.OWNER,
-            [currentUserId]: ChatRoomRole.MEMBER,
-          }),
-        );
-        toast.add({ title: tCommon("success.ownershipTransferred"), type: "success" });
+    const input = { chatRoomId: roomId, userId: transferTarget, role: ChatRoomRole.OWNER };
+    send((owner) => changeMemberRole(owner, input), {
+      worked: () => {
+        onMembersChange(transferOwnershipTo(transferTarget));
         setTransferTarget(null);
-      } else {
-        toast.add({ title: managedRoomErrorTitle(result, "updateRole"), type: "error" });
-      }
+      },
+      readAgain: readAgainAfterRefusal,
     });
   };
 
   const handleLeaveChat = () => {
-    startTransition(async () => {
-      const result = await leaveChat(roomId);
-      if (result.success) {
-        toast.add({ title: t("leaveSuccess"), type: "success" });
+    send((owner) => leaveChat(owner, roomId), {
+      worked: () => {
         setLeaveDialogOpen(false);
         onOpenChange(false);
         onLeft();
-        return;
-      }
-
-      const errorMessage = result.errorType === "OwnerCannotLeaveError"
-        ? t("cannotLeaveAsOwner")
-        : managedRoomErrorTitle(result, "leaveChat");
-      toast.add({ title: errorMessage, type: "error" });
+      },
+      readAgain: readAgainAfterRefusal,
     });
   };
 
@@ -257,12 +230,14 @@ export function MemberListPanel({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="right">
           <SheetHeader>
-            <SheetTitle>{t("title")}</SheetTitle>
+            <SheetTitle id={titleId} tabIndex={-1}>
+              {t("title")}
+            </SheetTitle>
             {canLeave && (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setLeaveDialogOpen(true)}
+                onClick={(event) => askToLeave(event.currentTarget)}
                 disabled={isPending}
               >
                 <LogOut className="mr-2 h-4 w-4" />
@@ -289,6 +264,7 @@ export function MemberListPanel({
                   const member = edge.node;
                   const isCurrentUser = member.user.id === currentUserId;
                   const memberName = member.user.displayName;
+                  const roleChange = member.canChangeRole ? OfferedRoleChange[member.role] : null;
                   let roleLabel: string | null = null;
                   if (!isDirectMessage) {
                     roleLabel =
@@ -301,6 +277,9 @@ export function MemberListPanel({
                     <div
                       key={member.id}
                       id={memberRowId(member.id)}
+                      role="group"
+                      aria-label={memberName}
+                      tabIndex={-1}
                       className="flex flex-wrap items-center justify-between rounded-md border p-3"
                     >
                       <div>
@@ -327,41 +306,32 @@ export function MemberListPanel({
                       </div>
 
                       <div className="flex flex-wrap gap-1">
-                        {member.canChangeRole && member.role === ChatRoomRole.MEMBER && (
+                        {roleChange ? (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleRoleChange(member.user.id, memberName, ChatRoomRole.ADMIN, "promoteSuccess")}
+                            onClick={() => handleRoleChange(member.user.id, roleChange.role)}
+                            disabled={isPending}
+                            focusableWhenDisabled
+                          >
+                            {t(roleChange.label)}
+                          </Button>
+                        ) : null}
+                        {member.canChangeRole && member.role === ChatRoomRole.ADMIN && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(event) => askToTransfer(event.currentTarget, member.user.id)}
                             disabled={isPending}
                           >
-                            {t("promoteToAdmin")}
+                            {tCommon("actions.transferOwnership")}
                           </Button>
-                        )}
-                        {member.canChangeRole && member.role === ChatRoomRole.ADMIN && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRoleChange(member.user.id, memberName, ChatRoomRole.MEMBER, "demoteSuccess")}
-                              disabled={isPending}
-                            >
-                              {t("demoteToMember")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setTransferTarget({ userId: member.user.id, name: memberName })}
-                              disabled={isPending}
-                            >
-                              {tCommon("actions.transferOwnership")}
-                            </Button>
-                          </>
                         )}
                         {member.canRemove && (
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleRemoveClick(member.user.id, memberName)}
+                            onClick={(event) => askToRemove(event.currentTarget, member.user)}
                             disabled={isPending}
                           >
                             {tCommon("actions.remove")}
@@ -406,6 +376,7 @@ export function MemberListPanel({
             <Button
               onClick={handleAddMembers}
               disabled={chosen.length === 0 || isPending}
+              focusableWhenDisabled
             >
               {t("add")}
             </Button>
@@ -417,14 +388,18 @@ export function MemberListPanel({
         <RemoveMemberDialog
           open={removeDialogOpen}
           onOpenChange={setRemoveDialogOpen}
-          memberName={memberToRemove.name}
+          memberName={memberToRemove.displayName}
           onConfirm={handleConfirmRemove}
-          isRemoving={isRemoving}
+          isRemoving={isPending}
+          finalFocus={focusAfterQuestion}
         />
       )}
 
-      <AlertDialog open={!!transferTarget} onOpenChange={(open) => !open && setTransferTarget(null)}>
-        <AlertDialogContent>
+      <AlertDialog
+        open={!!transferTarget}
+        onOpenChange={isPending ? undefined : () => setTransferTarget(null)}
+      >
+        <AlertDialogContent finalFocus={focusAfterQuestion}>
           <AlertDialogHeader>
             <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -433,15 +408,22 @@ export function MemberListPanel({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>{tCommon("actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmTransfer} disabled={isPending}>
+            <AlertDialogAction
+              onClick={handleConfirmTransfer}
+              disabled={isPending}
+              focusableWhenDisabled
+            >
               {tCommon("actions.transferOwnership")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={leaveDialogOpen} onOpenChange={setLeaveDialogOpen}>
-        <AlertDialogContent>
+      <AlertDialog
+        open={leaveDialogOpen}
+        onOpenChange={isPending ? undefined : setLeaveDialogOpen}
+      >
+        <AlertDialogContent finalFocus={focusAfterQuestion}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("leaveChat")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -450,7 +432,7 @@ export function MemberListPanel({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isPending}>{tCommon("actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleLeaveChat} disabled={isPending}>
+            <AlertDialogAction onClick={handleLeaveChat} disabled={isPending} focusableWhenDisabled>
               {t("leaveChat")}
             </AlertDialogAction>
           </AlertDialogFooter>

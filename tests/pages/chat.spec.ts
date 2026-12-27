@@ -9,7 +9,12 @@ import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
-import { SendChatMessageDocument } from "@/components/chat/actions.generated";
+import {
+  LeaveChatRoomDocument,
+  RemoveChatRoomMemberDocument,
+  SendChatMessageDocument,
+  UpdateChatRoomMemberRoleDocument,
+} from "@/components/chat/actions.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -620,11 +625,9 @@ test.describe("Chat Page", () => {
         },
       ]);
       next.onFetch(
-        answerGraphQL(({ field }) =>
-          field === "leaveChatRoom"
-            ? { data: { leaveChatRoom: { __typename: "LeaveChatRoomResponse", chatRoomId: "room-2" } } }
-            : undefined,
-        ),
+        answer(LeaveChatRoomDocument, () => ({
+          data: { leaveChatRoom: { __typename: "LeaveChatRoomResponse" as const } },
+        })),
       );
 
       await authenticatedPage.goto("/en/chat?room=room-2");
@@ -1943,19 +1946,13 @@ test.describe("Chat Page", () => {
 
     answerChatPage(next, { rooms: [roomListEntry] });
     next.onFetch(
-      answerGraphQL(({ query }) => {
-        if (query.includes("updateChatRoomMemberRole")) {
-          transferred = true;
-          return {
-            data: {
-              updateChatRoomMemberRole: {
-                __typename: "UpdateChatRoomMemberRoleResponse",
-                member: { id: "member-2", role: "OWNER" },
-              },
-            },
-          };
-        }
-        return undefined;
+      answer(UpdateChatRoomMemberRoleDocument, () => {
+        transferred = true;
+        return {
+          data: {
+            updateChatRoomMemberRole: { __typename: "UpdateChatRoomMemberRoleResponse" as const },
+          },
+        };
       }),
     );
     next.onFetch(answer(ChatRoomDocument, () => ({ data: { chatRoom: groupRoom() } })));
@@ -1977,10 +1974,68 @@ test.describe("Chat Page", () => {
       .click();
 
     await expect(
-      authenticatedPage.getByText("Ownership transferred successfully"),
-    ).toBeVisible();
-    await expect(
       authenticatedPage.getByRole("button", { name: "Leave Chat" }),
     ).toBeVisible();
+  });
+
+  test("removing a member with the keyboard alone goes on at the next row", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const group = { __typename: "GroupChatRoom", id: "room-keyboard", name: "Keyboard" } as const;
+    const [viewer] = groupMembers("OWNER", "MEMBER").edges;
+    const others = ["Ada", "Bob", "Cy"].map((displayName) =>
+      mockChatRoomMember({
+        id: `member-${displayName}`,
+        user: { ...CHAT_OTHER_USER, id: displayName, displayName },
+        canRemove: true,
+      }),
+    );
+    let removed: string | null = null;
+    answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
+    next.onFetch(
+      answer(RemoveChatRoomMemberDocument, ({ input }) => {
+        removed = input.userId;
+        return {
+          data: {
+            removeChatRoomMember: { __typename: "RemoveChatRoomMemberResponse" as const },
+          },
+        };
+      }),
+    );
+    next.onFetch(answer(ChatMessagesDocument, () => messagesPage([])));
+    next.onFetch(
+      answer(ChatRoomDocument, () => ({
+        data: {
+          chatRoom: mockChatRoomDetail({
+            ...group,
+            canLeave: removed !== null,
+            members: buildConnection([
+              viewer.node,
+              ...others.filter(({ user }) => user.id !== removed),
+            ]),
+          }),
+        },
+      })),
+    );
+
+    await authenticatedPage.goto("/en/chat?room=room-keyboard");
+    const openMembers = authenticatedPage.getByRole("button", { name: "Members" });
+    await waitUntilLive(openMembers);
+    await openMembers.press("Enter");
+    const panel = authenticatedPage.getByRole("dialog", { name: "Members" });
+    const removeButtonOf = (name: string) =>
+      panel.getByRole("group", { name }).getByRole("button", { name: "Remove" });
+    await removeButtonOf("Bob").press("Enter");
+    const question = authenticatedPage.getByRole("alertdialog");
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await authenticatedPage.keyboard.press("Tab");
+    await authenticatedPage.keyboard.press("Enter");
+
+    await expect(question).toHaveCount(0);
+    await expect(panel.getByText("Bob", { exact: true })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Leave Chat" })).toBeVisible();
+    await expect(removeButtonOf("Cy")).toBeFocused();
+    expect(removed).toBe("Bob");
   });
 });
