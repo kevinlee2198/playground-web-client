@@ -7,6 +7,7 @@ import type {
   SideScore_SetsScore_Fragment,
   SideScore_TennisScore_Fragment,
 } from "@/graphql/game.generated";
+import { localDateTimeIn } from "@/lib/game-date";
 import { buildConnection, emptyConnection } from "./connection";
 
 export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
@@ -78,10 +79,12 @@ export const tennisDoubles = {
 } satisfies Partial<MockGame>;
 
 export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
+  const { startDate = new Date().toISOString() } = overrides;
   const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",
     revision: 0,
-    startDate: new Date().toISOString(),
+    startDate,
+    localStart: localDateTimeIn(new Date(startDate), "America/New_York"),
     startDay: null,
     recording: null,
     sportType: "BASKETBALL",

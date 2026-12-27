@@ -106,7 +106,7 @@ function form(overrides: Partial<FormProps> = {}) {
     <Form
       gameId="1"
       isStartEditable
-      currentStartDate="2026-03-10T19:00:00.000Z"
+      currentLocalStart="2026-07-04T19:00"
       metadata={basketball}
       sportType={SportType.BASKETBALL}
       currentVisibility={GameVisibility.PUBLIC}
@@ -152,9 +152,7 @@ async function savedInput(call = 1) {
 async function changeStartTime() {
   fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
   fireEvent.change(await screen.findByLabelText("Start Time"), { target: { value: "05:30" } });
-  const changed = new Date("2026-03-10T19:00:00.000Z");
-  changed.setHours(5, 30);
-  return changed.toISOString();
+  return "2026-07-04T05:30";
 }
 
 beforeEach(() => {
@@ -384,11 +382,19 @@ describe("UpdateGameForm with a current value the app does not know", () => {
 });
 
 describe("UpdateGameForm's start date", () => {
+  it("opens with the clock time at the place", () => {
+    renderForm();
+
+    expect(
+      screen.getByRole("button", { name: /July 4, 2026 at 7:00 PM/ }),
+    ).toBeInTheDocument();
+  });
+
   it("is sent when it changed", async () => {
     renderForm();
-    const startDate = await changeStartTime();
+    const localStart = await changeStartTime();
 
-    expect(await savedInput()).toEqual({ id: "1", startDate });
+    expect(await savedInput()).toEqual({ id: "1", localStart });
   });
 
   it("is not offered for a game recorded after it was played", async () => {
@@ -468,7 +474,7 @@ describe("UpdateGameForm", () => {
     const { rerender } = renderForm();
     rerender(
       form({
-        currentStartDate: "2026-04-01T10:00:00.000Z",
+        currentLocalStart: "2026-08-01T10:00",
         currentStatEntryMode: StatEntryMode.MANAGER_ONLY,
         metadata: { ...basketball, periods: 2 } as GameMetadataFragment,
       }),
@@ -529,14 +535,14 @@ describe("UpdateGameForm", () => {
     mockUpdateGame.mockResolvedValueOnce(refusedInput);
     const onSuccess = vi.fn();
     renderForm({ onSuccess });
-    const startDate = await changeStartTime();
+    const localStart = await changeStartTime();
     await savedInput();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(CHECK);
     expect(toast.add).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
 
-    expect(await savedInput(2)).toEqual({ id: "1", startDate });
+    expect(await savedInput(2)).toEqual({ id: "1", localStart });
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
     expect(screen.queryByText(CHECK)).toBeNull();
   });

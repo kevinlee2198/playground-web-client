@@ -210,6 +210,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
     ...game(5, 9),
     ...answers,
     startDate: "2026-12-01T12:00:00Z",
+    localStart: "2026-12-01T07:00",
     viewerInvitation: {
       id: "invitation-1",
       status: "PENDING",
@@ -227,6 +228,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
     ...game(6, 11),
     ...answers,
     startDate: "2027-01-15T12:00:00Z",
+    localStart: "2027-01-15T07:00",
     statEntryMode: "MANAGER_ONLY",
     viewerInvitation: null,
     location: {

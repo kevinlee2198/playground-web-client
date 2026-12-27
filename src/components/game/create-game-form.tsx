@@ -20,8 +20,10 @@ import {
 } from "@/graphql/enums.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
+import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
+import { localDateTimeIn } from "@/lib/game-date";
 import { type GameRules, getRules } from "@/lib/game-rules";
 import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -50,7 +52,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
     defaultValues: {
       sportType: undefined as unknown as SportType,
       format: undefined as SportFormat | undefined,
-      startDate,
+      localStart: localDateTimeIn(startDate, deviceTimeZone()),
       rules: {} as Partial<GameRules>,
       location: undefined as LocationValue | undefined,
       visibility: GameVisibility.PUBLIC as GameVisibility,
@@ -62,7 +64,8 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
 
       const common = {
         requestId,
-        startDate: value.startDate.toISOString(),
+        localStart: value.localStart,
+        timeZone: deviceTimeZone(),
         visibility: value.visibility,
         statEntryMode: value.statEntryMode,
         location: value.location && {
@@ -200,7 +203,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         </form.Field>
       )}
 
-      <form.Field name="startDate">
+      <form.Field name="localStart">
         {(field) => (
           <FormDateTimeField
             field={field}
@@ -208,7 +211,6 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             timeLabel={t("game.form.startTime")}
             required
             disabled={isPending}
-            placeholder={t("game.form.selectDate")}
           />
         )}
       </form.Field>

@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   calendarDayToDate,
   formatGameDate,
+  formatLocalDateTime,
   gameDateTimeAttr,
   isDateOnly,
+  localDateTimeIn,
   type GameDateSource,
   type GameDateStyle,
 } from "@/lib/game-date";
@@ -62,4 +64,25 @@ describe("game-date", () => {
       notification: "Nov 22, 2026",
     });
   });
+
+  it.each([
+    ["America/New_York", "2026-07-04T23:00:00Z", "2026-07-04T19:00"],
+    ["America/New_York", "2026-12-05T00:00:00Z", "2026-12-04T19:00"],
+    ["America/New_York", "2026-07-04T04:00:00Z", "2026-07-04T00:00"],
+    ["Asia/Tokyo", "2026-07-04T23:00:00Z", "2026-07-05T08:00"],
+  ])("localDateTimeIn is the clock time in %s at %s", (timeZone, moment, expected) => {
+    expect(localDateTimeIn(new Date(moment), timeZone)).toBe(expected);
+  });
+
+  it.each(["2026-07-04T19:00", "2026-07-04T19:00:30"])(
+    "formatLocalDateTime prints %s as it is in every zone",
+    (local) => {
+      for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
+        const format = createFormatter({ locale: "en", timeZone });
+        expect(formatLocalDateTime(format, local).replace(/\s+/g, " ")).toBe(
+          "July 4, 2026 at 7:00 PM",
+        );
+      }
+    },
+  );
 });

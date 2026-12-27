@@ -50,10 +50,14 @@ vi.mock("@/components/game/manage-editors-dialog", () => ({
 vi.mock("@/components/game/update-game-form", () => ({
   UpdateGameForm: ({
     isStartEditable,
+    currentLocalStart,
     change: [, send],
-  }: Pick<Parameters<typeof UpdateGameForm>[0], "isStartEditable" | "change">) => (
+  }: Pick<
+    Parameters<typeof UpdateGameForm>[0],
+    "isStartEditable" | "currentLocalStart" | "change"
+  >) => (
     <div data-testid="update-form">
-      {isStartEditable ? "Start editable" : "Start fixed"}
+      {isStartEditable ? "Start editable" : "Start fixed"} {currentLocalStart}
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
@@ -321,6 +325,16 @@ describe("GameDetailActions", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 
     expect(screen.getByTestId("update-form")).toHaveTextContent(shown);
+  });
+
+  it("opens the form with the clock time at the place", () => {
+    render(
+      <GameDetailActions game={makeGame({ localStart: "2026-07-04T19:00", canUpdate: true })} />,
+    );
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+
+    expect(screen.getByTestId("update-form")).toHaveTextContent("2026-07-04T19:00");
   });
 
   describe("start, confirm and reopen", () => {

@@ -122,16 +122,43 @@ test.describe("Create Game Page", () => {
 
     test("authenticated: the start time is shown as it was typed", async ({
       authenticatedPage: page,
+      next,
     }) => {
+      const sent: CreateGameInput[] = [];
+      answerGamePage(next);
+      next.onFetch(
+        answer(CreateGameDocument, ({ input }) => {
+          sent.push(input);
+          return {
+            data: { createGame: { __typename: "CreateGameResponse" as const, game: { id: "game-1" } } },
+          };
+        }),
+      );
       await page.goto("/en/game");
+      await choose(page, "Select a sport", "Baseball");
       const start = page.getByRole("button", { name: /Start Date/ });
       await start.click();
       await page.getByLabel("Start Time").fill("18:00");
 
-      const today = await page.evaluate(() =>
-        new Date().toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" }),
-      );
-      await expect(start).toContainText(`${today} at 06:00 PM`);
+      const { shown, sentDay } = await page.evaluate(() => {
+        const now = new Date();
+        return {
+          shown: now.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" }),
+          sentDay: now.toLocaleDateString("sv"),
+        };
+      });
+      await expect(start).toContainText(`${shown} at 6:00 PM`);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Create Game" }).click();
+
+      await expect(page).toHaveURL(/\/game\/game-1$/);
+      await expect(page.getByRole("button", { name: "Start Game" })).toBeVisible();
+      expect(sent.map(({ baseball }) => baseball)).toEqual([
+        expect.objectContaining({
+          localStart: `${sentDay}T18:00`,
+          timeZone: "Pacific/Kiritimati",
+        }),
+      ]);
     });
   });
 

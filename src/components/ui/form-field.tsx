@@ -26,11 +26,12 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { deviceTimeZone, useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
+import { formatLocalDateTime, localDateTimeIn } from "@/lib/game-date";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
-import { useFormatter, useTimeZone } from "next-intl";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { useFormatter } from "next-intl";
+import type { ReactNode } from "react";
 
 export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   return errors.map((e) => {
@@ -296,22 +297,12 @@ export function FormSwitchField({
   );
 }
 
-function useBrowserTimeZone() {
-  const serverTimeZone = useTimeZone();
-  return useSyncExternalStore(
-    () => () => {},
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-    () => serverTimeZone,
-  );
-}
-
 interface FormDateTimeFieldProps {
   field: AnyFieldApi;
   label: string;
   timeLabel: string;
   required?: boolean;
   disabled?: boolean;
-  placeholder?: string;
 }
 
 export function FormDateTimeField({
@@ -320,15 +311,11 @@ export function FormDateTimeField({
   timeLabel,
   required,
   disabled,
-  placeholder,
 }: FormDateTimeFieldProps) {
   const format = useFormatter();
-  const timeZone = useBrowserTimeZone();
-  const value: Date | undefined = field.state.value;
-
-  const timeValue = value
-    ? `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`
-    : "";
+  const isInBrowser = useViewerTimeZone() !== null;
+  const value: string = field.state.value;
+  const day = value.slice(0, 10);
 
   return (
     <Field
@@ -350,36 +337,23 @@ export function FormDateTimeField({
               aria-labelledby={`${field.name}-label ${field.name}-value`}
               variant="outline"
               disabled={disabled}
-              className={cn(
-                "w-full justify-start text-left font-normal",
-                !value && "text-muted-foreground",
-              )}
+              className="w-full justify-start text-left font-normal"
             />
           }
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
           <span id={`${field.name}-value`}>
-            {value
-              ? format.dateTime(value, {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  timeZone,
-                })
-              : placeholder}
+            {isInBrowser ? formatLocalDateTime(format, value) : null}
           </span>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
             mode="single"
-            selected={value}
+            selected={new Date(`${day}T12:00`)}
             onSelect={(date) => {
               if (!date) return;
-              const current = value ?? new Date();
-              date.setHours(current.getHours(), current.getMinutes());
-              field.handleChange(date);
+              const pickedDay = localDateTimeIn(date, deviceTimeZone()).slice(0, 10);
+              field.handleChange(`${pickedDay}${value.slice(10)}`);
             }}
             disabled={disabled}
           />
@@ -388,13 +362,10 @@ export function FormDateTimeField({
               type="time"
               aria-label={timeLabel}
               disabled={disabled}
-              value={timeValue}
+              value={value.slice(11, 16)}
               onChange={(e) => {
                 if (!e.target.value) return;
-                const [hours, minutes] = e.target.value.split(":").map(Number);
-                const updated = new Date(value ?? new Date());
-                updated.setHours(hours, minutes);
-                field.handleChange(updated);
+                field.handleChange(`${day}T${e.target.value}`);
               }}
             />
           </div>
