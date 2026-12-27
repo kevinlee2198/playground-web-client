@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { SportType } from "@/graphql/enums.generated";
+import type { GameSportInput } from "@/graphql/inputs.generated";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
@@ -78,39 +80,46 @@ beforeEach(() => {
 });
 
 describe("CreateGameForm", () => {
-  it.each<[string, string | null, () => void | Promise<void>, object]>([
-    ["Baseball", null, () => type(/innings/i, "7"), { baseball: { innings: 7 } }],
-    [
-      "Basketball",
-      "3v3",
-      () => type(/periods/i, "2"),
-      { basketball: { format: "THREE_ON_THREE", periods: 2 } },
-    ],
-    [
-      "Football",
-      "Flag Football",
-      () => type(/periods/i, "4"),
-      { football: { format: "FLAG_FOOTBALL", periods: 4 } },
-    ],
-    [
-      "Tennis",
-      "Doubles",
-      async () => {
+  const GAMES: Record<
+    SportType,
+    { name: string; format?: string; fill: () => void | Promise<void>; sport: GameSportInput }
+  > = {
+    BASEBALL: {
+      name: "Baseball",
+      fill: () => type(/innings/i, "7"),
+      sport: { baseball: { innings: 7 } },
+    },
+    BASKETBALL: {
+      name: "Basketball",
+      format: "3v3",
+      fill: () => type(/periods/i, "2"),
+      sport: { basketball: { format: "THREE_ON_THREE", periods: 2 } },
+    },
+    FOOTBALL: {
+      name: "Football",
+      format: "Flag Football",
+      fill: () => type(/periods/i, "4"),
+      sport: { football: { format: "FLAG_FOOTBALL", periods: 4 } },
+    },
+    TENNIS: {
+      name: "Tennis",
+      format: "Doubles",
+      fill: async () => {
         await pickOption("Best Of", "5");
         flip("Tiebreak in Final Set");
       },
-      { tennis: { format: "DOUBLES", bestOf: 5, tiebreakFinalSet: true } },
-    ],
-    [
-      "Pickleball",
-      "Singles",
-      async () => {
+      sport: { tennis: { format: "DOUBLES", bestOf: 5, tiebreakFinalSet: true } },
+    },
+    PICKLEBALL: {
+      name: "Pickleball",
+      format: "Singles",
+      fill: async () => {
         await pickOption("Best Of", "1");
         await pickOption("Points Per Game", "15");
         await pickOption("Scoring Type", "Rally scoring");
         flip("Win by Two");
       },
-      {
+      sport: {
         pickleball: {
           format: "SINGLES",
           bestOf: 1,
@@ -119,17 +128,17 @@ describe("CreateGameForm", () => {
           scoringType: "RALLY",
         },
       },
-    ],
-    [
-      "Volleyball",
-      "Beach",
-      async () => {
+    },
+    VOLLEYBALL: {
+      name: "Volleyball",
+      format: "Beach",
+      fill: async () => {
         await pickOption("Best Of", "3");
         type(/points per set/i, "99");
         type(/points per final set/i, "1");
         flip("Win by Two");
       },
-      {
+      sport: {
         volleyball: {
           format: "BEACH",
           bestOf: 3,
@@ -138,24 +147,24 @@ describe("CreateGameForm", () => {
           winByTwo: true,
         },
       },
-    ],
-  ])("sends every value of a %s game under its own key", async (sport, format, fill, expected) => {
+    },
+  };
+
+  it.each(Object.values(SportType))("sends every value of a %s game", async (sportType) => {
+    const { name, format, fill, sport } = GAMES[sportType];
     renderForm();
-    await choose("Select a sport", sport);
+    await choose("Select a sport", name);
     if (format) await choose("Select a format", format);
     openRules();
     await fill();
 
-    const [[key, metadata]] = Object.entries(expected);
     expect(await createdInput()).toEqual({
-      [key]: {
-        requestId: expect.any(String),
-        localStart: expect.any(String),
-        timeZone: "America/New_York",
-        visibility: "PUBLIC",
-        statEntryMode: "OPEN",
-        metadata,
-      },
+      requestId: expect.any(String),
+      localStart: expect.any(String),
+      timeZone: "America/New_York",
+      visibility: "PUBLIC",
+      statEntryMode: "OPEN",
+      sport,
     });
   });
 
@@ -185,8 +194,8 @@ describe("CreateGameForm", () => {
       expect(field).toHaveTextContent("Not set");
     }
 
-    const [{ metadata }] = Object.values(await createdInput()) as [{ metadata: object }];
-    expect(metadata).toEqual({ format: expect.any(String) });
+    const { sport: sent } = await createdInput();
+    expect(Object.values(sent)).toEqual([{ format: expect.any(String) }]);
   });
 
   it.each([
@@ -209,7 +218,7 @@ describe("CreateGameForm", () => {
     await choose("Select a sport", "Baseball");
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
 
-    expect((await createdInput()).baseball.location).toStrictEqual(place);
+    expect((await createdInput()).location).toStrictEqual(place);
   });
 
   it("sends the start as it was typed, with the device's zone", async () => {
@@ -218,7 +227,7 @@ describe("CreateGameForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /July 4, 2026 at 12:20 PM/ }));
     type(/Start Time/, "19:00");
 
-    expect((await createdInput()).baseball).toMatchObject({
+    expect(await createdInput()).toMatchObject({
       localStart: "2026-07-04T19:00",
       timeZone: "America/New_York",
     });
@@ -234,7 +243,7 @@ describe("CreateGameForm", () => {
     renderWithMessages(<CreateGameForm startDate={new Date("2026-07-04T16:20:00Z")} />);
     await choose("Select a sport", "Baseball");
 
-    expect((await createdInput()).baseball).toMatchObject({
+    expect(await createdInput()).toMatchObject({
       localStart: "2026-07-04T16:20",
       timeZone: "UTC",
     });
@@ -268,7 +277,7 @@ describe("CreateGameForm", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Create Game" }));
 
     await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
-    expect(first.baseball.requestId).toEqual(expect.any(String));
+    expect(first.requestId).toEqual(expect.any(String));
     expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
   });
 
@@ -277,7 +286,7 @@ describe("CreateGameForm", () => {
       mockCreateGame.mockClear();
       const { unmount } = renderForm();
       await choose("Select a sport", "Baseball");
-      const { requestId } = (await createdInput()).baseball;
+      const { requestId } = await createdInput();
       unmount();
       return requestId;
     }
@@ -322,9 +331,9 @@ describe("CreateGameForm with something missing or wrong", () => {
 
     await choose("Select a format", "Beach");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect((await createdInput()).volleyball).toMatchObject({
+    expect(await createdInput()).toMatchObject({
       visibility: "PRIVATE",
-      metadata: { format: "BEACH" },
+      sport: { volleyball: { format: "BEACH" } },
     });
   });
 
@@ -348,7 +357,7 @@ describe("CreateGameForm with something missing or wrong", () => {
 
     type(/innings/i, "7");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect((await createdInput()).baseball.metadata).toEqual({ innings: 7 });
+    expect((await createdInput()).sport).toEqual({ baseball: { innings: 7 } });
   });
 
   it("says both when the format is missing and a number is wrong", async () => {
@@ -390,9 +399,9 @@ describe("CreateGameForm after the sport was changed", () => {
     await choose("Select a sport", "Volleyball");
     await choose("Select a format", "Beach");
 
-    const { volleyball } = await createdInput();
-    expect(volleyball).toMatchObject({ visibility: "PRIVATE", location: place });
-    expect(volleyball.metadata).toEqual({ format: "BEACH" });
+    const input = await createdInput();
+    expect(input).toMatchObject({ visibility: "PRIVATE", location: place });
+    expect(input.sport).toEqual({ volleyball: { format: "BEACH" } });
   });
 
   it("asks for the new sport's format and leaves out a number both sports have", async () => {
@@ -407,7 +416,7 @@ describe("CreateGameForm after the sport was changed", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Select a format");
     expect(mockCreateGame).not.toHaveBeenCalled();
     await choose("Select a format", "Flag Football");
-    expect((await createdInput()).football.metadata).toEqual({ format: "FLAG_FOOTBALL" });
+    expect((await createdInput()).sport).toEqual({ football: { format: "FLAG_FOOTBALL" } });
   });
 
   it("does not complain about a number of the old sport that the new one also has", async () => {
@@ -433,7 +442,7 @@ describe("CreateGameForm after the sport was changed", () => {
     await choose("Select a format", "Singles");
     expect(screen.getByRole("combobox", { name: "Best Of" })).toHaveTextContent("Not set");
 
-    expect((await createdInput()).tennis.metadata).toEqual({ format: "SINGLES" });
+    expect((await createdInput()).sport).toEqual({ tennis: { format: "SINGLES" } });
   });
 
   it("empties a number, also for when the old sport is chosen again", async () => {
@@ -445,7 +454,7 @@ describe("CreateGameForm after the sport was changed", () => {
     await choose("Select a sport", "Baseball");
 
     expect(screen.getByLabelText(/innings/i)).toHaveValue(null);
-    expect((await createdInput()).baseball.metadata).toEqual({});
+    expect((await createdInput()).sport).toEqual({ baseball: {} });
   });
 
   it("keeps the settings when the same sport was chosen again", async () => {
@@ -455,7 +464,7 @@ describe("CreateGameForm after the sport was changed", () => {
     type(/innings/i, "7");
     await choose("Select a sport", "Baseball");
 
-    expect((await createdInput()).baseball.metadata).toEqual({ innings: 7 });
+    expect((await createdInput()).sport).toEqual({ baseball: { innings: 7 } });
   });
 
   it("is not stopped by a wrong number of the old sport", async () => {
@@ -468,7 +477,7 @@ describe("CreateGameForm after the sport was changed", () => {
     await choose("Select a sport", "Basketball");
     await choose("Select a format", "3v3");
 
-    expect((await createdInput()).basketball.metadata).toEqual({ format: "THREE_ON_THREE" });
+    expect((await createdInput()).sport).toEqual({ basketball: { format: "THREE_ON_THREE" } });
   });
 });
 

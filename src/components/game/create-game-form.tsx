@@ -9,16 +9,16 @@ import {
   FormDateTimeField,
 } from "@/components/ui/form-field";
 import {
-  type BasketballFormat,
-  type FootballFormat,
+  BasketballFormat,
+  FootballFormat,
   GameVisibility,
-  type PickleballFormat,
+  PickleballFormat,
   SportType,
   StatEntryMode,
-  type TennisFormat,
-  type VolleyballFormat,
+  TennisFormat,
+  VolleyballFormat,
 } from "@/graphql/enums.generated";
-import type { CreateGameInput } from "@/graphql/inputs.generated";
+import type { CreateGameInput, GameSportInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
@@ -29,6 +29,7 @@ import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { z } from "zod";
 import { createGameFormSchema, showFirstComplaint } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
@@ -38,6 +39,27 @@ const sportTypeOptions = Object.values(SportType);
 
 interface CreateGameFormProps {
   startDate: Date;
+}
+
+function sportInput(
+  sportType: SportType,
+  format: SportFormat | undefined,
+  rules: Partial<GameRules>,
+): GameSportInput {
+  switch (sportType) {
+    case SportType.BASEBALL:
+      return { baseball: rules };
+    case SportType.BASKETBALL:
+      return { basketball: { format: z.enum(BasketballFormat).parse(format), ...rules } };
+    case SportType.FOOTBALL:
+      return { football: { format: z.enum(FootballFormat).parse(format), ...rules } };
+    case SportType.PICKLEBALL:
+      return { pickleball: { format: z.enum(PickleballFormat).parse(format), ...rules } };
+    case SportType.TENNIS:
+      return { tennis: { format: z.enum(TennisFormat).parse(format), ...rules } };
+    case SportType.VOLLEYBALL:
+      return { volleyball: { format: z.enum(VolleyballFormat).parse(format), ...rules } };
+  }
 }
 
 export function CreateGameForm({ startDate }: CreateGameFormProps) {
@@ -60,9 +82,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
     },
     validators: { onSubmit: createGameFormSchema(t) },
     onSubmit: ({ value }) => {
-      const sportType = value.sportType;
-
-      const common = {
+      const input: CreateGameInput = {
         requestId,
         localStart: value.localStart,
         timeZone: deviceTimeZone(),
@@ -72,66 +92,8 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
           address: value.location.address,
           coordinates: value.location.coordinates,
         },
+        sport: sportInput(value.sportType, value.format, value.rules),
       };
-
-      let input: CreateGameInput;
-
-      if (sportType === SportType.BASEBALL) {
-        input = { baseball: { ...common, metadata: value.rules } };
-      } else if (sportType === SportType.BASKETBALL) {
-        input = {
-          basketball: {
-            ...common,
-            metadata: {
-              format: value.format as BasketballFormat,
-              ...value.rules,
-            },
-          },
-        };
-      } else if (sportType === SportType.FOOTBALL) {
-        input = {
-          football: {
-            ...common,
-            metadata: {
-              format: value.format as FootballFormat,
-              ...value.rules,
-            },
-          },
-        };
-      } else if (sportType === SportType.PICKLEBALL) {
-        input = {
-          pickleball: {
-            ...common,
-            metadata: {
-              format: value.format as PickleballFormat,
-              ...value.rules,
-            },
-          },
-        };
-      } else if (sportType === SportType.VOLLEYBALL) {
-        input = {
-          volleyball: {
-            ...common,
-            metadata: {
-              format: value.format as VolleyballFormat,
-              ...value.rules,
-            },
-          },
-        };
-      } else if (sportType === SportType.TENNIS) {
-        input = {
-          tennis: {
-            ...common,
-            metadata: {
-              format: value.format as TennisFormat,
-              ...value.rules,
-            },
-          },
-        };
-      } else {
-        sportType satisfies never;
-        return;
-      }
 
       send((owner) => createGame(owner, input), {
         worked: ({ game }) => router.push(`/game/${game.id}`),

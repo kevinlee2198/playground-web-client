@@ -1,4 +1,4 @@
-# From the backend at 06f54b7428600d53b51392627e3023e863ec49ec
+# From the backend at c89c2786d596b3a62a62777d3c5e801410ebba64
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1626,23 +1626,19 @@ input CreatePickleballGameMetadataInput {
 }
 
 input BasketballGameMetadataInput {
-  format: BasketballFormat
   periods: Int
 }
 
 input TennisGameMetadataInput {
-  format: TennisFormat
   bestOf: Int
   tiebreakFinalSet: Boolean
 }
 
 input FootballGameMetadataInput {
-  format: FootballFormat
   periods: Int
 }
 
 input PickleballGameMetadataInput {
-  format: PickleballFormat
   bestOf: Int
   pointsPerGame: Int
   winByTwo: Boolean
@@ -1658,151 +1654,32 @@ input CreateVolleyballGameMetadataInput {
 }
 
 input VolleyballGameMetadataInput {
-  format: VolleyballFormat
   bestOf: Int
   pointsPerSet: Int
   pointsPerFinalSet: Int
   winByTwo: Boolean
 }
 
-"""
-Sport-specific game configuration. Exactly one must be provided.
-The main SportType is derived from the sport config chosen.
-"""
-input CreateGameInput @oneOf {
-  baseball: CreateBaseballGameInput
-  basketball: CreateBasketballGameInput
-  football: CreateFootballGameInput
-  tennis: CreateTennisGameInput
-  pickleball: CreatePickleballGameInput
-  volleyball: CreateVolleyballGameInput
+"""A sport with its format and the rules it is played by. Exactly one sport."""
+input GameSportInput @oneOf {
+  baseball: CreateBaseballGameMetadataInput
+  basketball: CreateBasketballGameMetadataInput
+  football: CreateFootballGameMetadataInput
+  tennis: CreateTennisGameMetadataInput
+  pickleball: CreatePickleballGameMetadataInput
+  volleyball: CreateVolleyballGameMetadataInput
 }
 
-"""
-Create a baseball game
-"""
-input CreateBaseballGameInput {
+input CreateGameInput {
   """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
   requestId: ID!
+  sport: GameSportInput!
   """The day and clock time at the place, as typed."""
   localStart: LocalDateTime!
   """IANA time zone of the device. Used only when the location has no coordinates."""
   timeZone: String!
   description: String
   location: LocationInput
-  metadata: CreateBaseballGameMetadataInput!
-  """
-  Defaults to PUBLIC if not provided.
-  """
-  visibility: GameVisibility
-  """
-  Defaults to OPEN if not provided.
-  """
-  statEntryMode: StatEntryMode
-}
-
-"""
-Create a basketball game
-"""
-input CreateBasketballGameInput {
-  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
-  requestId: ID!
-  """The day and clock time at the place, as typed."""
-  localStart: LocalDateTime!
-  """IANA time zone of the device. Used only when the location has no coordinates."""
-  timeZone: String!
-  description: String
-  location: LocationInput
-  metadata: CreateBasketballGameMetadataInput!
-  """
-  Defaults to PUBLIC if not provided.
-  """
-  visibility: GameVisibility
-  """
-  Defaults to OPEN if not provided.
-  """
-  statEntryMode: StatEntryMode
-}
-
-"""
-Create a football game
-"""
-input CreateFootballGameInput {
-  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
-  requestId: ID!
-  """The day and clock time at the place, as typed."""
-  localStart: LocalDateTime!
-  """IANA time zone of the device. Used only when the location has no coordinates."""
-  timeZone: String!
-  description: String
-  location: LocationInput
-  metadata: CreateFootballGameMetadataInput!
-  """
-  Defaults to PUBLIC if not provided.
-  """
-  visibility: GameVisibility
-  """
-  Defaults to OPEN if not provided.
-  """
-  statEntryMode: StatEntryMode
-}
-
-"""
-Create a tennis game
-"""
-input CreateTennisGameInput {
-  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
-  requestId: ID!
-  """The day and clock time at the place, as typed."""
-  localStart: LocalDateTime!
-  """IANA time zone of the device. Used only when the location has no coordinates."""
-  timeZone: String!
-  description: String
-  location: LocationInput
-  metadata: CreateTennisGameMetadataInput!
-  """
-  Defaults to PUBLIC if not provided.
-  """
-  visibility: GameVisibility
-  """
-  Defaults to OPEN if not provided.
-  """
-  statEntryMode: StatEntryMode
-}
-
-"""
-Create a pickleball game
-"""
-input CreatePickleballGameInput {
-  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
-  requestId: ID!
-  """The day and clock time at the place, as typed."""
-  localStart: LocalDateTime!
-  """IANA time zone of the device. Used only when the location has no coordinates."""
-  timeZone: String!
-  description: String
-  location: LocationInput
-  metadata: CreatePickleballGameMetadataInput!
-  """
-  Defaults to PUBLIC if not provided.
-  """
-  visibility: GameVisibility
-  """
-  Defaults to OPEN if not provided.
-  """
-  statEntryMode: StatEntryMode
-}
-
-input CreateVolleyballGameInput {
-  """Made by the app when the form opens. Sending it again returns the game that was created the first time."""
-  requestId: ID!
-  """The day and clock time at the place, as typed."""
-  localStart: LocalDateTime!
-  """IANA time zone of the device. Used only when the location has no coordinates."""
-  timeZone: String!
-  description: String
-  location: LocationInput
-  metadata: CreateVolleyballGameMetadataInput!
   """
   Defaults to PUBLIC if not provided.
   """
@@ -1833,16 +1710,6 @@ input GamePlayerInput @oneOf {
   newGuestName: String
 }
 
-"""The sport and its format: the same options as createGame's metadata."""
-input LogGameSportInput @oneOf {
-  baseball: CreateBaseballGameMetadataInput
-  basketball: CreateBasketballGameMetadataInput
-  football: CreateFootballGameMetadataInput
-  tennis: CreateTennisGameMetadataInput
-  pickleball: CreatePickleballGameMetadataInput
-  volleyball: CreateVolleyballGameMetadataInput
-}
-
 """One side of a logged game."""
 input LogGameSideInput {
   """
@@ -1859,7 +1726,7 @@ input LogGameSideInput {
 input LogGameInput {
   """A UUID the client generates and keeps for the life of the form. A retry with the same value returns the game the first call saved."""
   requestId: ID!
-  sport: LogGameSportInput!
+  sport: GameSportInput!
   start: GameStartInput!
   """Exactly 2, in the order in which Game.participants returns them."""
   sides: [LogGameSideInput!]!
@@ -1898,9 +1765,8 @@ input UpdateGameInput {
 
 """
 Sport-specific game configuration for updates. Exactly one must be provided.
-Must match the game's sport type.
-In `updateGame` an omitted setting is unchanged and null clears it.
-`updateGame` never changes the format: one that is sent is ignored.
+Must match the game's sport type. The format of a game cannot be changed.
+An omitted setting is unchanged and null clears it.
 """
 input GameMetadataInput @oneOf {
   baseball: BaseballGameMetadataInput
@@ -2320,13 +2186,12 @@ input CreateGameSeriesInput {
   durationMinutes: Int!
   locationName: String
   locationCoordinates: CoordinatesInput
-  sportType: SportType!
-  """Required; the chosen branch must match `sportType` and specify a format."""
-  gameDefaults: GameMetadataInput!
+  """The series' sport, and the defaults of its games. The sport cannot be changed later."""
+  gameDefaults: GameSportInput!
   maxParticipants: Int
 }
 
-"""Partial update — omitted fields are unchanged. `sportType` is immutable."""
+"""Partial update — omitted fields are unchanged."""
 input UpdateGameSeriesInput {
   seriesId: ID!
   expectedVersion: Long
@@ -2349,9 +2214,9 @@ input UpdateGameSeriesInput {
   locationCoordinates: CoordinatesInput
   """
   Omitted = unchanged. Supplied = replaces all of them: an omitted setting is
-  one nobody chose, and the format is required.
+  one nobody chose. Refused for another sport than the series has.
   """
-  gameDefaults: GameMetadataInput
+  gameDefaults: GameSportInput
   maxParticipants: Int
 }
 
@@ -2465,8 +2330,6 @@ union CreateGameSeriesResult =
   | InsufficientGroupRoleError
   | GroupArchivedError
   | RecurrenceInvalidError
-  | GameDefaultsRequiredError
-  | GameDefaultsSportMismatchError
 
 union UpdateGameSeriesResult =
     UpdateGameSeriesResponse
@@ -2475,7 +2338,7 @@ union UpdateGameSeriesResult =
   | GroupArchivedError
   | GameSeriesEndedError
   | RecurrenceInvalidError
-  | GameDefaultsSportMismatchError
+  | RefusedError
   | StaleWriteError
 
 union EndGameSeriesResult =
@@ -4072,30 +3935,6 @@ type InvalidTimezoneError implements Error {
 }
 
 """
-`sportType` has no game-defaults support at all, so no league or series can
-be created for it. Shared by `createLeague` and `createGameSeries`.
-`supportedSports` lists the sports that can carry
-defaults, so clients can render an "enter rules for sport X" form without
-hardcoding the list.
-"""
-type GameDefaultsRequiredError implements Error {
-  message: String!
-  sportType: SportType!
-  supportedSports: [SportType!]!
-}
-
-"""
-The gameDefaults branch chosen does not match the target's `sportType`. Clients
-should re-render the input with the matching sport branch selected. Shared by
-`createLeague` and `createGameSeries`.
-"""
-type GameDefaultsSportMismatchError implements Error {
-  message: String!
-  expectedSport: SportType!
-  providedSport: SportType!
-}
-
-"""
 A LeaguePlayer placeholder cannot be hard-deleted because one or more
 `LeagueTeamRoster` rows still reference it. Remove the player from all
 teams first, then retry.
@@ -4217,10 +4056,10 @@ extend type League {
 
 extend input CreateLeagueInput {
   """
-  Sport-format defaults applied to every Game scheduled in this league. Required
-  for every league; the set branch must match the chosen `sportType`.
+  The league's sport, and the defaults applied to every Game scheduled in it. The
+  sport cannot be changed later.
   """
-  gameDefaults: GameMetadataInput!
+  gameDefaults: GameSportInput!
 }
 
 """What a game issue report is about."""
@@ -5087,7 +4926,6 @@ input LeagueFilterInput {
 input CreateLeagueInput {
   organizationId: ID!
   name: String!
-  sportType: SportType!
   sportSubtype: String
   description: String
   visibility: LeagueVisibility = PUBLIC
@@ -5185,8 +5023,6 @@ union CreateLeagueResult =
   | SlugUnavailableError
   | InvalidTimezoneError
   | InsufficientOrganizationRoleError
-  | GameDefaultsRequiredError
-  | GameDefaultsSportMismatchError
 
 union UpdateLeagueResult =
     UpdateLeagueResponse

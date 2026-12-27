@@ -7,6 +7,7 @@ import {
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
+import type { GameMetadataInput } from "@/graphql/inputs.generated";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
@@ -161,44 +162,42 @@ beforeEach(() => {
 });
 
 describe("UpdateGameForm's game rules", () => {
-  it.each<[SportType, GameMetadataFragment, () => void | Promise<void>, object]>([
-    [
-      SportType.BASEBALL,
-      baseball,
-      () => changeNumber(/innings/i, "7"),
-      { baseball: { innings: 7 } },
-    ],
-    [
-      SportType.BASKETBALL,
-      basketball,
-      () => changeNumber(/periods/i, "2"),
-      { basketball: { periods: 2 } },
-    ],
-    [
-      SportType.FOOTBALL,
-      football,
-      () => changeNumber(/periods/i, "2"),
-      { football: { periods: 2 } },
-    ],
-    [
-      SportType.TENNIS,
-      tennis,
-      async () => {
+  const CHANGES: Record<
+    SportType,
+    { metadata: GameMetadataFragment; change: () => void | Promise<void>; sent: GameMetadataInput }
+  > = {
+    BASEBALL: {
+      metadata: baseball,
+      change: () => changeNumber(/innings/i, "7"),
+      sent: { baseball: { innings: 7 } },
+    },
+    BASKETBALL: {
+      metadata: basketball,
+      change: () => changeNumber(/periods/i, "2"),
+      sent: { basketball: { periods: 2 } },
+    },
+    FOOTBALL: {
+      metadata: football,
+      change: () => changeNumber(/periods/i, "2"),
+      sent: { football: { periods: 2 } },
+    },
+    TENNIS: {
+      metadata: tennis,
+      change: async () => {
         await pickOption("Best Of", "5");
         flip("Tiebreak in Final Set");
       },
-      { tennis: { bestOf: 5, tiebreakFinalSet: false } },
-    ],
-    [
-      SportType.PICKLEBALL,
-      pickleball("SIDE_OUT"),
-      async () => {
+      sent: { tennis: { bestOf: 5, tiebreakFinalSet: false } },
+    },
+    PICKLEBALL: {
+      metadata: pickleball("SIDE_OUT"),
+      change: async () => {
         await pickOption("Best Of", "1");
         await pickOption("Points Per Game", "15");
         await pickOption("Scoring Type", "Rally scoring");
         flip("Win by Two");
       },
-      {
+      sent: {
         pickleball: {
           bestOf: 1,
           pointsPerGame: 15,
@@ -206,17 +205,16 @@ describe("UpdateGameForm's game rules", () => {
           scoringType: "RALLY",
         },
       },
-    ],
-    [
-      SportType.VOLLEYBALL,
-      volleyball,
-      async () => {
+    },
+    VOLLEYBALL: {
+      metadata: volleyball,
+      change: async () => {
         await pickOption("Best Of", "5");
         changeNumber(/points per set/i, "21");
         changeNumber(/points per final set/i, "11");
         flip("Win by Two");
       },
-      {
+      sent: {
         volleyball: {
           bestOf: 5,
           pointsPerSet: 21,
@@ -224,13 +222,16 @@ describe("UpdateGameForm's game rules", () => {
           winByTwo: false,
         },
       },
-    ],
-  ])("send every changed value of a %s game", async (sportType, metadata, change, expected) => {
+    },
+  };
+
+  it.each(Object.values(SportType))("send every changed value of a %s game", async (sportType) => {
+    const { metadata, change, sent } = CHANGES[sportType];
     renderForm({ sportType, metadata });
     fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
     await change();
 
-    expect((await savedInput()).metadata).toEqual(expected);
+    expect((await savedInput()).metadata).toEqual(sent);
   });
 });
 
