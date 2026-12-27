@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 interface ProfilePicturePreviewDialogProps {
   onClose: () => void;
@@ -28,6 +29,7 @@ export function ProfilePicturePreviewDialog({
 }: ProfilePicturePreviewDialogProps) {
   const t = useTranslations("profile.picture");
   const tCommon = useTranslations("common");
+  const [isLoaded, setIsLoaded] = useState(false);
 
   return (
     <Dialog open onOpenChange={isUploading ? undefined : onClose}>
@@ -41,6 +43,7 @@ export function ProfilePicturePreviewDialog({
           <img
             src={previewUrl}
             alt=""
+            onLoad={() => setIsLoaded(true)}
             onError={onPreviewError}
             className="h-48 w-48 rounded-full object-cover"
           />
@@ -58,7 +61,7 @@ export function ProfilePicturePreviewDialog({
           >
             {tCommon("actions.cancel")}
           </Button>
-          <Button onClick={onConfirm} disabled={isUploading} focusableWhenDisabled>
+          <Button onClick={onConfirm} disabled={!isLoaded || isUploading} focusableWhenDisabled>
             {isUploading && <Spinner data-icon="inline-start" />}
             {t("preview.confirm")}
           </Button>
