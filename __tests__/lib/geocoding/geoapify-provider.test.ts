@@ -108,6 +108,23 @@ it("answers with an empty list when nothing is found", async () => {
   expect(await search()).toEqual([]);
 });
 
+it("gives up when no answer comes", async () => {
+  const limit = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+  fetchMock.mockImplementationOnce(
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+
+  const answer = new GeoapifyProvider().search("tacoma", 5);
+  limit.abort(new Error("too slow"));
+
+  await expect(answer).rejects.toThrow("too slow");
+  timeout.mockRestore();
+});
+
 it("asks for as many results as it is told, without preferring the server's country", async () => {
   await search();
 

@@ -68,6 +68,14 @@ it("answers with the suggestions and nothing else of Geoapify's answer", async (
   });
 });
 
+it("asks nobody about a text too long to be an address", async () => {
+  expect(await search("a".repeat(201))).toEqual({
+    status: 200,
+    text: JSON.stringify({ suggestions: [] }),
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it("without a key asks nobody and names the variable in the log", async () => {
   vi.stubEnv("GEOAPIFY_API_KEY", "");
 

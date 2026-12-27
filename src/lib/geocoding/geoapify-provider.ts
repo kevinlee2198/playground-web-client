@@ -15,6 +15,7 @@ interface GeoapifyResult {
 }
 
 const AUTOCOMPLETE_URL = "https://api.geoapify.com/v1/geocode/autocomplete";
+const TIME_LIMIT_MS = 10_000;
 
 function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
   const { housenumber, street, city, state, postcode, country } = result;
@@ -54,7 +55,9 @@ export class GeoapifyProvider implements GeocodingProvider {
       apiKey,
     });
 
-    const response = await fetch(`${AUTOCOMPLETE_URL}?${params}`);
+    const response = await fetch(`${AUTOCOMPLETE_URL}?${params}`, {
+      signal: AbortSignal.timeout(TIME_LIMIT_MS),
+    });
 
     if (!response.ok) {
       throw new Error(`Geoapify answered with status ${response.status}`);

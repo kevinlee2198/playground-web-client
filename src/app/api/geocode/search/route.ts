@@ -5,11 +5,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 const provider = new GeoapifyProvider();
 const limiter = new InProcessTokenBucketRateLimiter(5, 200);
+const MAX_QUERY_LENGTH = 200;
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const q = request.nextUrl.searchParams.get("q");
 
-  if (!q || q.trim().length < 2) {
+  if (!q || q.trim().length < 2 || q.length > MAX_QUERY_LENGTH) {
     return NextResponse.json({
       suggestions: [],
     } satisfies GeocodeSearchResponse);
