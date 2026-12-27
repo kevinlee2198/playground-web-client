@@ -1,14 +1,12 @@
 "use client";
 
-import { createClient, CloseCode, type Client } from "graphql-ws";
+import { createClient, type Client } from "graphql-ws";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
 import { retryWait, SILENCE_LIMIT_MS } from "./live-timing";
 import { readLiveToken } from "./live-token";
 
 let client: Client | null = null;
 let clientPerson: string | null = null;
-
-const BUFFER_MS = 30_000;
 
 const connectedClients = new WeakSet<Client>();
 const clientsNeedingSignIn = new WeakSet<Client>();
@@ -31,7 +29,6 @@ function getWsUrl(): string {
 
 export function getGraphQLWsClient(person: string | null): Client {
   if (client && clientPerson === person) return client;
-  let lastExpiresAt: number | null = null;
   let silenceTimer: ReturnType<typeof setTimeout> | undefined;
   let openedSocket: WebSocket;
 
@@ -49,7 +46,6 @@ export function getGraphQLWsClient(person: string | null): Client {
         const live = await readLiveToken();
         if (!isOpen()) return {};
         const ownToken = live?.subject === person ? live : null;
-        lastExpiresAt = ownToken?.expiresAt ?? null;
         if (person !== null && !ownToken) clientsNeedingSignIn.add(created);
         else clientsNeedingSignIn.delete(created);
         return ownToken ? { Authorization: `Bearer ${ownToken.token}` } : {};
@@ -71,20 +67,9 @@ export function getGraphQLWsClient(person: string | null): Client {
         restartSilenceTimer();
       },
       message: restartSilenceTimer,
-      connected: (socket) => {
+      connected: () => {
         console.debug("[graphql-ws] Connected");
         connectedClients.add(created);
-        const ws = socket as WebSocket;
-        if (lastExpiresAt !== null) {
-          const timeUntilClose = lastExpiresAt - Date.now() - BUFFER_MS;
-          if (timeUntilClose > 0) {
-            setTimeout(() => {
-              if (ws.readyState === WebSocket.OPEN) {
-                ws.close(CloseCode.Forbidden, "Forbidden");
-              }
-            }, timeUntilClose);
-          }
-        }
       },
       closed: (event) => {
         console.debug("[graphql-ws] Closed:", event);

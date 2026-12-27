@@ -182,7 +182,7 @@ it("shows the number again when the same person has signed in again elsewhere", 
   expect(screen.getByRole("button", { name: "Notifications, 7 new" })).toBeInTheDocument();
 });
 
-it("ends the next person's connection before their token runs out, also when the one before closed late", async () => {
+it("keeps the next person's connection until their token runs out, and then opens one more, also when the one before closed late", async () => {
   server.closesAfterMs = 1000;
   const { rerender } = renderWithMessages(<Navbar />);
   await settle();
@@ -193,6 +193,14 @@ it("ends the next person's connection before their token runs out, also when the
   await settle();
   expect(connections().map(({ isClosed }) => isClosed)).toEqual([true, false]);
 
-  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 - 30_000));
-  expect(connections()[1].isClosed).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 - 1_000));
+  expect(connections().map(({ isClosed }) => isClosed)).toEqual([true, false]);
+
+  server.last().drop(4403);
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(connections().map(({ of }) => of)).toEqual([
+    "Bearer first",
+    "Bearer second",
+    "Bearer second",
+  ]);
 });

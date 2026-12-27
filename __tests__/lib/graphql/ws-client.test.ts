@@ -173,6 +173,34 @@ describe("the connection", () => {
     expect(server.last().closedByClient).toBeNull();
   });
 
+  it("live updates pause once in each token's life, and come back with a new token", async () => {
+    const tokenLife = 5 * 60_000;
+    const renewedInItsLast = 5_000;
+    let issued = 0;
+    let expiresAt = 0;
+    vi.mocked(readLiveToken).mockImplementation(async () => {
+      if (expiresAt - Date.now() < renewedInItsLast) {
+        issued += 1;
+        expiresAt = Date.now() + tokenLife;
+      }
+      return { token: `token ${issued}`, expiresAt, subject: "person" };
+    });
+    server.onSubscribe = () => {
+      const { drop } = server.last();
+      setTimeout(() => drop(4403), expiresAt - Date.now());
+    };
+    const error = connect();
+
+    await vi.advanceTimersByTimeAsync(2.5 * tokenLife);
+
+    expect(server.connections.map(({ authorization }) => authorization)).toEqual([
+      "Bearer token 1",
+      "Bearer token 2",
+      "Bearer token 3",
+    ]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it("pings keep the connection open", async () => {
     connect();
 
