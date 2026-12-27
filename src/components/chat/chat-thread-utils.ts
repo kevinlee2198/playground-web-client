@@ -69,23 +69,3 @@ export function classifyDayLabel(timestamp: string, now: Date): DayLabelKind {
 
   return { kind: "date", withYear: date.getFullYear() !== now.getFullYear() };
 }
-
-/**
- * Pure. True when the newest window does NOT overlap the retained tail (a
- * gap of more than a page of messages arrived while offline). Strict
- * inequality: no overlap means a middle gap exists that cannot be silently
- * stitched.
- */
-export function hasReconnectGap(
-  prev: { node: ChatMessageFragment }[],
-  incoming: { node: ChatMessageFragment }[],
-): boolean {
-  if (prev.length === 0 || incoming.length === 0) return false;
-  const retainedNewest = Math.max(
-    ...prev.map((e) => new Date(e.node.createdDate).getTime()),
-  );
-  const incomingOldest = Math.min(
-    ...incoming.map((e) => new Date(e.node.createdDate).getTime()),
-  );
-  return incomingOldest > retainedNewest;
-}

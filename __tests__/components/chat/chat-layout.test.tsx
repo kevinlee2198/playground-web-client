@@ -2003,6 +2003,51 @@ describe("ChatLayout conversation answers out of order", () => {
     expect(screen.getByRole("button", { name: "Load older" })).toBeInTheDocument();
   });
 
+  it("sees the gap in a chat that was empty when it was opened", async () => {
+    mocks.readChatMessages
+      .mockResolvedValueOnce(loaded([]))
+      .mockResolvedValueOnce(withOlder([missed]));
+    await openRoom("r-alpha");
+
+    await goLive();
+
+    expect(within(thread()).getByText("alpha missed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load older" })).toBeInTheDocument();
+  });
+
+  it("sees the gap after the first message of a chat, sent while the connection was lost", async () => {
+    const mine = text("a0", "my news", 90);
+    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: mine });
+    mocks.readChatMessages
+      .mockResolvedValueOnce(loaded([]))
+      .mockResolvedValueOnce(withOlder([missed]));
+    await openRoom("r-alpha");
+    typeMessage("my news");
+    await act(async () => click("Send"));
+
+    await goLive();
+
+    expect(within(thread()).queryByText("my news")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load older" })).toBeInTheDocument();
+  });
+
+  it("keeps the thread when the newest page is all one's own messages and nothing was missed", async () => {
+    const mine = text("a9", "my news", 0);
+    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: mine });
+    mocks.readChatMessages
+      .mockResolvedValueOnce(loaded([old]))
+      .mockResolvedValueOnce(withOlder([mine]));
+    await openRoom("r-alpha");
+    typeMessage("my news");
+    emit(sent(alpha, mine));
+    await act(async () => click("Send"));
+
+    await goLive();
+
+    expect(within(thread()).getByText("alpha hello")).toBeInTheDocument();
+    expect(within(thread()).getByText("my news")).toBeInTheDocument();
+  });
+
   it("sees the gap behind a message that arrived between two reads that overlap", async () => {
     const first = Promise.withResolvers<MessagesAnswer>();
     const second = Promise.withResolvers<MessagesAnswer>();
@@ -2017,6 +2062,7 @@ describe("ChatLayout conversation answers out of order", () => {
     await goLive();
 
     await act(async () => first.resolve(loaded([old])));
+    emit(sent(alpha, text("a10", "more news", 0)));
     await act(async () => second.resolve(withOlder([missed, news])));
 
     expect(within(thread()).queryByText("alpha hello")).not.toBeInTheDocument();

@@ -1,6 +1,5 @@
 import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
 import { createAnswerOrder } from "@/components/chat/answer-order";
-import { hasReconnectGap } from "@/components/chat/chat-thread-utils";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import {
   changeShown,
@@ -14,20 +13,21 @@ import {
 } from "@/components/chat/message-thread";
 import { type Dispatch, type SetStateAction, useState } from "react";
 
+const dateOf = ({ createdDate }: ChatMessageFragment) => Date.parse(createdDate);
+
 function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>) {
   const order = createAnswerOrder<ChatMessagesPage>();
   let newestRead = 0;
   let isReadDue = false;
-  let mayFollowAGap = new Set<string>();
+  let completeUpTo = -Infinity;
   let olderRead: AbortController | null = null;
 
   return {
     addArrived(message: ChatMessageFragment) {
-      if (isReadDue) mayFollowAGap.add(message.id);
+      if (!isReadDue) completeUpTo = Math.max(completeUpTo, dateOf(message));
       setThread((prev) => mergeMessages(prev, [{ node: message }]));
     },
     addSent(message: ChatMessageFragment) {
-      mayFollowAGap.add(message.id);
       setThread((prev) => mergeMessages(prev, [{ node: message }]));
     },
     applyLiveChange(message: ChatMessageFragment) {
@@ -49,14 +49,11 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
         show(answer: ChatMessagesPage, shown: MessageThread): MessageThread | undefined {
           const page = settle(answer);
           if (!page) return undefined;
-          const gap = hasReconnectGap(
-            shown.edges.filter(({ node }) => !mayFollowAGap.has(node.id)),
-            page.edges,
-          );
-          if (thisRead === newestRead) {
-            isReadDue = false;
-            mayFollowAGap = new Set();
-          }
+          if (thisRead === newestRead) isReadDue = false;
+          const oldest = page.edges.at(0)?.node;
+          const newest = page.edges.at(-1)?.node;
+          const gap = oldest !== undefined && dateOf(oldest) > completeUpTo;
+          if (newest) completeUpTo = Math.max(completeUpTo, dateOf(newest));
           if (gap) olderRead?.abort();
           const mergePage = gap ? restartFromPage : mergeNewestPage;
           setThread((prev) => mergePage(prev, page));
