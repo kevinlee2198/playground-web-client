@@ -7,7 +7,6 @@ import { ChoiceCardRadioGroup } from "./choice-card-radio-group";
 interface VisibilityRadioGroupProps {
   value: GameVisibility;
   onChange: (value: GameVisibility) => void;
-  onBlur: () => void;
   disabled?: boolean;
 }
 

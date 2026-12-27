@@ -1,4 +1,4 @@
-# From the backend at e032a0997eaae7ca029c7b818a0322e70c70b9e9
+# From the backend at 5fff7cdba1de4846ffe9258d60b174ff46c122c3
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1027,6 +1027,7 @@ enum PickleballScoringType {
 """
 Sport-specific game configuration and rules.
 Clients branch on Game.sportType and use inline fragments for sport-specific fields.
+A setting is null when nobody chose it.
 """
 union GameMetadata = BaseballGameMetadata | BasketballGameMetadata | TennisGameMetadata | FootballGameMetadata | PickleballGameMetadata | VolleyballGameMetadata
 
@@ -1048,13 +1049,13 @@ type BasketballGameMetadata {
 type TennisGameMetadata {
   format: TennisFormat!
   """
-  Number of sets to win the match (3 or 5)
+  The most sets the match can have (3 or 5)
   """
-  bestOf: Int!
+  bestOf: Int
   """
   Whether a tiebreak is played in the final set
   """
-  tiebreakFinalSet: Boolean!
+  tiebreakFinalSet: Boolean
 }
 
 type FootballGameMetadata {
@@ -1872,7 +1873,7 @@ input UpdateGameInput {
 """
 Sport-specific game configuration for updates. Exactly one must be provided.
 Must match the game's sport type.
-In `updateGame` an omitted setting is unchanged and null clears it, except in tennis, where null is refused.
+In `updateGame` an omitted setting is unchanged and null clears it.
 `updateGame` never changes the format: one that is sent is ignored.
 """
 input GameMetadataInput @oneOf {
@@ -2316,6 +2317,10 @@ input UpdateGameSeriesInput {
   durationMinutes: Int
   locationName: String
   locationCoordinates: CoordinatesInput
+  """
+  Omitted = unchanged. Supplied = replaces all of them: an omitted setting is
+  one nobody chose, and the format is required.
+  """
   gameDefaults: GameMetadataInput
   maxParticipants: Int
 }
@@ -6515,7 +6520,7 @@ type Query {
   ): UserConnection!
   """
   Activity feed: games the current user plays in, and games played by people they follow whose Show game history is on.
-  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, including games they play in.
+  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, except games they play in.
   Ordered by start date DESC (most recent first).
   User must be authenticated.
   """

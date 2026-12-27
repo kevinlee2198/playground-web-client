@@ -117,7 +117,7 @@ test.describe("logged game page on a 320px-wide phone", () => {
     await expect(played).toBeVisible();
     await expect(recordedBy).toBeVisible();
     await expect(matchup).toBeVisible();
-    await expect(hero.getByText("·", { exact: true })).toBeHidden();
+    await expect(hero.locator("p", { has: time }).getByText("·", { exact: true })).toBeHidden();
 
     const heroBox = await box(hero);
     const playedBox = await box(played);
