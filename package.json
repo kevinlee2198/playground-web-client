@@ -17,6 +17,10 @@
     "pretest": "npm run generate",
     "test": "vitest",
     "typecheck": "npm run generate && next typegen && tsc --noEmit",
+    "e2e:up": "docker compose -f ${BACKEND_PATH:-../playground-backend}/compose-e2e.yaml up -d --wait --build",
+    "e2e:build": "npm run generate && env -u PLAYWRIGHT node --env-file=e2e/stack.env node_modules/next/dist/bin/next build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/",
+    "e2e": "npm run e2e:build && playwright test -c playwright.e2e.config.ts",
+    "e2e:down": "docker compose -f ${BACKEND_PATH:-../playground-backend}/compose-e2e.yaml down -v",
     "schema:sync": "node codegen/schema.mts sync",
     "schema:check": "node codegen/schema.mts check",
     "postinstall": "patch-package --error-on-fail --error-on-warn"

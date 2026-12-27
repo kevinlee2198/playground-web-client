@@ -1,0 +1,30 @@
+import { defineConfig, devices } from "@playwright/test";
+
+process.loadEnvFile("e2e/stack.env");
+
+export default defineConfig({
+  testDir: "./e2e/journeys",
+  fullyParallel: true,
+  workers: 2,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: true,
+  forbidOnly: !!process.env.CI,
+  reporter: "html",
+  use: {
+    baseURL: "http://localhost:13000",
+    timezoneId: "America/Los_Angeles",
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] }, grep: /@engines/ },
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@engines/ },
+  ],
+  webServer: {
+    command: "node .next/standalone/server.js",
+    url: "http://localhost:13000/api/health",
+    reuseExistingServer: false,
+  },
+});
