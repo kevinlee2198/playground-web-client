@@ -20,7 +20,7 @@ const inTacoma = {
   state: "Washington",
   state_code: "WA",
   postcode: "98402",
-  country: "United States of America",
+  country: "United States",
   country_code: "us",
   lat: 47.25,
   lon: -122.44,
@@ -31,7 +31,7 @@ const savedInTacoma = {
   city: "Tacoma",
   state: "Washington",
   postalCode: "98402",
-  country: "United States of America",
+  country: "United States",
 };
 
 async function search(...results: object[]) {
