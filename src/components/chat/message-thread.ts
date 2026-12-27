@@ -22,10 +22,10 @@ function versionOf(message: ChatMessageFragment): number {
   return message.updatedDate ? Date.parse(message.updatedDate) : 0;
 }
 
-function newerMessage(
-  held: ChatMessageFragment | undefined,
-  incoming: ChatMessageFragment,
-): ChatMessageFragment {
+export function newerMessage<TMessage extends ChatMessageFragment>(
+  held: TMessage | undefined,
+  incoming: TMessage,
+): TMessage {
   return held && versionOf(held) > versionOf(incoming) ? held : incoming;
 }
 

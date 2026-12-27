@@ -39,7 +39,7 @@ vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverla
 
 import { PagePerson } from "@/components/auth/page-person";
 import { Navbar } from "@/components/playground/navbar";
-import { useChatSubscription } from "@/hooks/use-chat-subscription";
+import { useChatEvents } from "@/hooks/use-chat-events";
 import { useGameEvents } from "@/hooks/use-game-events";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
@@ -60,7 +60,7 @@ function connections() {
 }
 
 function Chat() {
-  useChatSubscription({ enabled: true, onEvent: () => {} });
+  useChatEvents({ onStart: () => {}, onRoomEvent: () => {} });
   return null;
 }
 

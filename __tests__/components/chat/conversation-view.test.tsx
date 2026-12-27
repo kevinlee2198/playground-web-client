@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -29,7 +30,7 @@ import type { ChatMessageFragment } from "@/components/chat/message-list.generat
 import { createUnsentByRoom } from "@/components/chat/unsent";
 import { toast } from "@/components/ui/toast";
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
-import type { ChatRoomEvent } from "@/hooks/use-chat-subscription";
+import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import { uploadToS3 } from "@/lib/s3-upload";
 
 type Requested = Awaited<ReturnType<typeof requestChatMediaUpload>>;
@@ -59,19 +60,36 @@ async function sendRejectedPhoto(rejection: {
   await sendPhoto();
 }
 
-async function pressSend() {
-  const { container } = renderWithMessages(
+let readAgain: () => void;
+
+function Conversation({ subscribeToEvents = () => () => {} }: {
+  subscribeToEvents?: (listener: (event: ChatRoomEvent) => void) => () => void;
+}) {
+  const [unsent] = useState(createUnsentByRoom);
+  const [reading, setReading] = useState(0);
+  const startReading = () => setReading((count) => count + 1);
+  useEffect(() => {
+    readAgain = startReading;
+  });
+  return (
     <ConversationView
       id="conversation"
       roomId="1"
       currentUserId="7"
-      unsent={createUnsentByRoom()}
+      unsent={unsent}
       onBack={vi.fn()}
       onLeft={vi.fn()}
-      subscribeToEvents={() => () => {}}
-      reconnectCounter={0}
-    />,
+      onGone={vi.fn()}
+      onReadAgain={startReading}
+      subscribeToEvents={subscribeToEvents}
+      reading={reading}
+      listRead={{ isReading: false, failure: null }}
+    />
   );
+}
+
+async function pressSend() {
+  const { container } = renderWithMessages(<Conversation />);
   const caption = await screen.findByPlaceholderText("Type a message…");
   await act(async () => {});
   fireEvent.change(container.querySelector('input[type="file"]')!, {
@@ -80,6 +98,21 @@ async function pressSend() {
   fireEvent.change(caption, { target: { value: "Keep this caption" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   return caption;
+}
+
+function acceptPhotos() {
+  URL.createObjectURL = vi.fn(() => "blob:photo");
+  URL.revokeObjectURL = vi.fn();
+  vi.mocked(requestChatMediaUpload).mockResolvedValue({
+    kind: "worked",
+    data: {
+      __typename: "RequestUploadResponse",
+      uploadUrl: "https://s3.example.com/put",
+      resourceId: "res-1",
+      uploadHeaders: [],
+    },
+  });
+  vi.mocked(uploadToS3).mockResolvedValue({ success: true });
 }
 
 async function sendPhoto() {
@@ -91,23 +124,12 @@ async function sendPhoto() {
 describe("ConversationView refused media", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    URL.createObjectURL = vi.fn(() => "blob:photo");
-    URL.revokeObjectURL = vi.fn();
+    acceptPhotos();
     vi.mocked(readChatRoom).mockResolvedValue({ kind: "loaded", data: room });
     vi.mocked(readChatMessages).mockResolvedValue({
       kind: "loaded",
       data: { edges: [], pageInfo: { hasPreviousPage: false, startCursor: null } },
     });
-    vi.mocked(requestChatMediaUpload).mockResolvedValue({
-      kind: "worked",
-      data: {
-        __typename: "RequestUploadResponse",
-        uploadUrl: "https://s3.example.com/put",
-        resourceId: "res-1",
-        uploadHeaders: [],
-      },
-    });
-    vi.mocked(uploadToS3).mockResolvedValue({ success: true });
   });
 
   it("shows the text of a known reason", async () => {
@@ -241,8 +263,12 @@ describe("ConversationView marking as read", () => {
   const missed = text("5", 5);
   const mine = text("6", 6);
 
-  const unsent = createUnsentByRoom();
   let emit: (event: ChatRoomEvent) => void;
+
+  function listen(listener: typeof emit) {
+    emit = listener;
+    return () => {};
+  }
 
   function text(id: string, minute: number): ChatMessageFragment {
     return {
@@ -276,29 +302,32 @@ describe("ConversationView marking as read", () => {
     };
   }
 
-  function conversation(reconnectCounter = 0) {
-    return (
-      <ConversationView
-        id="conversation"
-        roomId="1"
-        currentUserId="7"
-        unsent={unsent}
-        onBack={vi.fn()}
-        onLeft={vi.fn()}
-        subscribeToEvents={(listener) => {
-          emit = listener;
-          return () => {};
-        }}
-        reconnectCounter={reconnectCounter}
-      />
-    );
+  function renderConversation() {
+    return renderWithMessages(<Conversation subscribeToEvents={listen} />);
   }
 
   async function open(...messages: ChatMessageFragment[]) {
     vi.mocked(readChatMessages).mockResolvedValue(thread(...messages));
-    const view = renderWithMessages(conversation());
+    const view = renderConversation();
     await act(async () => {});
     return view;
+  }
+
+  function holdTheNextRead() {
+    const answer = Promise.withResolvers<ReturnType<typeof thread>>();
+    vi.mocked(readChatMessages).mockReturnValueOnce(answer.promise);
+    return answer;
+  }
+
+  async function catchUp() {
+    await act(async () => readAgain());
+  }
+
+  async function send(content: string) {
+    const input = screen.getByPlaceholderText("Type a message…");
+    fireEvent.change(input, { target: { value: content } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+    expect(input).toHaveValue("");
   }
 
   async function arrive(chatMessage: ChatMessageFragment) {
@@ -356,9 +385,8 @@ describe("ConversationView marking as read", () => {
   });
 
   it("marks what an event brought while the chat was loading, once it is shown", async () => {
-    const answer = Promise.withResolvers<ReturnType<typeof thread>>();
-    vi.mocked(readChatMessages).mockReturnValue(answer.promise);
-    renderWithMessages(conversation());
+    const answer = holdTheNextRead();
+    renderConversation();
     await arrive(missed);
     expect(markChatRoomRead).not.toHaveBeenCalled();
 
@@ -373,7 +401,7 @@ describe("ConversationView marking as read", () => {
   ])("marks nothing when the %s could not be loaded", async (_what, fail) => {
     vi.mocked(readChatMessages).mockResolvedValue(thread(hello));
     fail();
-    renderWithMessages(conversation());
+    renderConversation();
     await screen.findByRole("button", { name: "Try again" });
 
     await arrive(missed);
@@ -382,22 +410,68 @@ describe("ConversationView marking as read", () => {
   });
 
   it("marks what a reading after a lost connection brings", async () => {
-    const { rerender } = await open(hello);
+    await open(hello);
     vi.mocked(readChatMessages).mockResolvedValue(thread(hello, missed));
 
-    rerender(conversation(1));
-    await act(async () => {});
+    await catchUp();
 
     expect(marked()).toEqual(["1", "5"]);
   });
 
+  it("an event during the reading marks nothing until the reading worked", async () => {
+    await open(hello);
+    const answer = holdTheNextRead();
+    await catchUp();
+
+    await arrive(mine);
+    expect(marked()).toEqual(["1"]);
+
+    await act(async () => answer.resolve(thread(hello, missed)));
+    expect(marked()).toEqual(["1", "6"]);
+  });
+
+  it("after a failed reading, one's own sent event marks nothing", async () => {
+    vi.mocked(sendMessage).mockResolvedValue({ success: true, chatMessage: mine });
+    await open(hello);
+    vi.mocked(readChatMessages).mockResolvedValueOnce({ kind: "failed" });
+    await catchUp();
+
+    await send("message 6");
+    await arrive(mine);
+
+    expect(marked()).toEqual(["1"]);
+  });
+
+  it("a dropped answer marks nothing", async () => {
+    const dropped = holdTheNextRead();
+    vi.mocked(readChatMessages).mockResolvedValueOnce(thread(hello));
+    renderConversation();
+    await catchUp();
+    expect(marked()).toEqual(["1"]);
+
+    await act(async () => dropped.resolve(thread(hello, missed)));
+
+    expect(marked()).toEqual(["1"]);
+  });
+
+  it("an answer from before the reading that failed marks nothing", async () => {
+    const early = holdTheNextRead();
+    vi.mocked(readChatMessages).mockResolvedValueOnce({ kind: "failed" });
+    renderConversation();
+    await catchUp();
+
+    await act(async () => early.resolve(thread(hello)));
+
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(markChatRoomRead).not.toHaveBeenCalled();
+  });
+
   it("marks again after a lost connection, also when nothing is new", async () => {
     vi.mocked(markChatRoomRead).mockResolvedValueOnce({ kind: "failed" });
-    const { rerender } = await open(hello);
+    await open(hello);
     vi.mocked(readChatMessages).mockResolvedValue(thread(text("1", 1)));
 
-    rerender(conversation(1));
-    await act(async () => {});
+    await catchUp();
 
     expect(marked()).toEqual(["1", "1"]);
   });
@@ -406,14 +480,22 @@ describe("ConversationView marking as read", () => {
     vi.mocked(sendMessage).mockResolvedValue({ success: true, chatMessage: mine });
     await open(hello);
 
-    const input = screen.getByPlaceholderText("Type a message…");
-    fireEvent.change(input, { target: { value: "message 6" } });
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
-    expect(input).toHaveValue("");
+    await send("message 6");
     expect(marked()).toEqual(["1"]);
 
     await arrive(mine);
     expect(marked()).toEqual(["1", "6"]);
+  });
+
+  it("a sent photo's answer marks nothing", async () => {
+    acceptPhotos();
+    vi.mocked(sendMediaMessage).mockResolvedValue({ success: true, chatMessage: mine });
+    vi.mocked(readChatMessages).mockResolvedValue(thread(hello));
+
+    const caption = await sendPhoto();
+
+    expect(caption).toHaveValue("");
+    expect(marked()).toEqual(["1"]);
   });
 
   it("a hidden tab does not mark; coming back does, also when nothing is new", async () => {

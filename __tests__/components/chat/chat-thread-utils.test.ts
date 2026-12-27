@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   buildThreadItems,
   classifyDayLabel,
-  hasReconnectGap,
   localDayKey,
 } from "@/components/chat/chat-thread-utils";
 import type {
@@ -44,10 +43,6 @@ function memberJoined(
     createdDate,
     member: user(userId),
   };
-}
-
-function edge(node: ChatMessageFragment) {
-  return { node };
 }
 
 describe("localDayKey", () => {
@@ -194,30 +189,5 @@ describe("buildThreadItems", () => {
 
     expect(itemsAfter[0].isDayStart).toBe(true);
     expect(itemsAfter[2].isDayStart).toBe(true);
-  });
-});
-
-describe("hasReconnectGap", () => {
-  it("is false when there is no prior or no incoming history", () => {
-    const someEdge = edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"));
-    expect(hasReconnectGap([], [someEdge])).toBe(false);
-    expect(hasReconnectGap([someEdge], [])).toBe(false);
-  });
-
-  it("is false when the incoming window overlaps the retained tail", () => {
-    const prev = [edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"))];
-    const incoming = [
-      edge(textMessage("m1", "2025-06-15T14:00:00Z", "1")),
-      edge(textMessage("m2", "2025-06-15T14:05:00Z", "1")),
-    ];
-
-    expect(hasReconnectGap(prev, incoming)).toBe(false);
-  });
-
-  it("is true when the incoming window's oldest message is strictly newer than the retained tail's newest", () => {
-    const prev = [edge(textMessage("m1", "2025-06-15T14:00:00Z", "1"))];
-    const incoming = [edge(textMessage("m2", "2025-06-15T15:00:00Z", "1"))];
-
-    expect(hasReconnectGap(prev, incoming)).toBe(true);
   });
 });

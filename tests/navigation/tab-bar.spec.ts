@@ -1,5 +1,16 @@
+import type { Page } from "@playwright/test";
+import { UnreadChatsDocument } from "@/hooks/unread-chats.generated";
+import { answerChatPage, answerConversations } from "../fixtures/chat-answers";
+import { serveChatEvents } from "../fixtures/chat-events";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
+import { mockChatRoomDetail, mockChatRoomListNode, mockTextMessage } from "../fixtures/mock-data/chat";
+
+function messagesTab(page: Page) {
+  return page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Messages" });
+}
 
 test.describe("Tab Bar", () => {
   test("[CRITICAL] unauthenticated: tab bar NOT visible", async ({
@@ -62,6 +73,68 @@ test.describe("Tab Bar", () => {
     const feedTab = authenticatedPage.getByRole("link", { name: "Feed" });
     await expect(feedTab).toBeVisible();
     await expect(feedTab).toHaveAttribute("aria-current", "page");
+  });
+
+  test("the number of unread chats shows on every page and goes when they are read elsewhere", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const live = await serveChatEvents(authenticatedPage, 12);
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    const messages = messagesTab(authenticatedPage);
+    await expect(messages).toHaveAccessibleName("Messages, 9+ new");
+    await expect(messages.getByText("9+", { exact: true })).toBeVisible();
+
+    await authenticatedPage.getByRole("link", { name: "About", exact: true }).click();
+    await expect(authenticatedPage).toHaveURL(/\/en\/resource\/about$/);
+    await expect(messages).toHaveAccessibleName("Messages, 9+ new");
+
+    const { event } = await live.subscription(UnreadChatsDocument);
+    event({ chatEvents: { __typename: "ChatRoomReadEvent", unreadChatRoomCount: 0 } });
+    await expect(messages).toHaveAccessibleName("Messages");
+    await expect(messages).toHaveText("Messages");
+  });
+
+  test("the number does not flash for a message in the chat on the screen", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const live = await serveChatEvents(authenticatedPage);
+    const room = mockChatRoomListNode({ id: "room-open" });
+    const arrived = mockTextMessage({ id: "msg-arrived", content: "Are you coming?" });
+    answerChatPage(next, { rooms: [room] });
+    answerConversations(next, [{ room: mockChatRoomDetail({ id: "room-open" }) }]);
+    await authenticatedPage.goto("/en/chat?room=room-open");
+    const messages = messagesTab(authenticatedPage);
+    const tab = await live.subscription(UnreadChatsDocument);
+
+    const markedAsRead = authenticatedPage.waitForResponse((response) =>
+      Boolean(response.request().postData()?.includes(arrived.id)),
+    );
+    tab.event({
+      chatEvents: {
+        __typename: "ChatMessageSentEvent",
+        chatRoomId: room.id,
+        unreadChatRoomCount: 1,
+      },
+    });
+    await live.messageSent(room, arrived);
+    await expect(
+      authenticatedPage.getByLabel("Messages").getByText("Are you coming?"),
+    ).toBeVisible();
+    await expect(messages).toHaveAccessibleName("Messages");
+
+    await markedAsRead;
+    tab.event({ chatEvents: { __typename: "ChatRoomReadEvent", unreadChatRoomCount: 0 } });
+    tab.event({
+      chatEvents: {
+        __typename: "ChatMessageSentEvent",
+        chatRoomId: "room-other",
+        unreadChatRoomCount: 1,
+      },
+    });
+    await expect(messages).toHaveAccessibleName("Messages, 1 new");
   });
 
   test("authenticated: shows before the session arrives and does not move the page", async ({

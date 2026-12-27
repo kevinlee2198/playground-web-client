@@ -5,6 +5,11 @@ type AnswerOf<TRoute> = TRoute extends ReadRoute<never, infer TAnswer> ? TAnswer
 
 const TIME_LIMIT_MS = 40_000;
 
+export function failureOf(...results: ReadResult<unknown>[]) {
+  if (results.some(({ kind }) => kind === "signIn")) return "signIn";
+  return results.every(({ kind }) => kind === "loaded") ? null : "failed";
+}
+
 export function readFrom<TRoute>(
   path: string,
 ): (

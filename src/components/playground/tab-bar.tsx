@@ -2,6 +2,7 @@
 
 import { useCurrentUser } from "@/components/auth/current-user";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
+import { useUnreadChats } from "@/hooks/use-unread-chats";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { Gamepad2, Home, MessageCircle, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { TypographySmall } from "../ui/typography";
+import { NewCount, newCountText } from "./new-count";
 import { useScrollDirectionContext } from "./scroll-direction-provider";
 
 function matchesRoute(pathname: string, route: string): boolean {
@@ -38,6 +40,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
   const t = useTranslations();
   const direction = useScrollDirectionContext();
   const username = useCurrentUser()?.user?.username ?? null;
+  const unreadChats = useUnreadChats();
   const [isSignedIn, setIsSignedIn] = useState(signedInOnServer);
   if (!isPending && isSignedIn !== !!session?.user) {
     setIsSignedIn(!isSignedIn);
@@ -71,6 +74,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
         {tabs.map((tab) => {
           const isUnknownProfile = tab.labelKey === "nav.profile" && username == null;
           const isActive = !isUnknownProfile && matchesRoute(pathname, tab.href);
+          const newChats = tab.labelKey === "nav.messages" ? unreadChats : 0;
           const Icon = tab.icon;
 
           return (
@@ -78,6 +82,11 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
               key={tab.labelKey}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
+              aria-label={
+                newChats > 0
+                  ? t("nav.messagesWithNew", { number: newCountText(newChats) })
+                  : undefined
+              }
               onClick={(e) => {
                 if (isActive) {
                   e.preventDefault();
@@ -88,7 +97,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
                 }
               }}
               className={cn(
-                "flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-1.5",
+                "relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 py-1.5",
                 "touch-manipulation transition-colors duration-150",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 "active:scale-95 active:transition-transform active:duration-100",
@@ -118,6 +127,12 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
               >
                 {t(tab.labelKey)}
               </TypographySmall>
+              {newChats > 0 && (
+                <NewCount
+                  count={newChats}
+                  className="left-1/2 top-0.5 ml-1 lg:left-full lg:top-1 lg:-ml-4"
+                />
+              )}
             </Link>
           );
         })}

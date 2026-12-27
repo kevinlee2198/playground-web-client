@@ -5,21 +5,17 @@ import type {
   ChatRoomNode,
   ChatRoomsPage,
 } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import { NotLive } from "@/components/playground/not-live";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
 } from "@/components/ui/empty";
+import { type ChatRoomEvent, useChatEvents } from "@/hooks/use-chat-events";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
-import {
-  type ChatEvent,
-  type ChatRoomEvent,
-  useChatSubscription,
-} from "@/hooks/use-chat-subscription";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
-import { isUserChatMessage } from "@/lib/types/chat-guards";
 import { MessageSquarePlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -27,6 +23,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { ChatRoomList, chatRowId } from "./chat-room-list";
 import { ConversationView } from "./conversation-view";
 import { CreateChatRoomDialog } from "./create-chat-room-dialog";
+import { NotUpToDate } from "./not-up-to-date";
 import { createUnsentByRoom } from "./unsent";
 
 interface ChatLayoutProps {
@@ -50,12 +47,12 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const [unsent] = useState(createUnsentByRoom);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  const { rooms, more, changeRooms, readAgain } = useChatRooms(firstPage);
+  const { rooms, more, listRead, changeRooms, readAgain: readListAgain } = useChatRooms(firstPage);
+  const [reading, setReading] = useState(0);
 
   const conversationListenersRef = useRef(
     new Set<(event: ChatRoomEvent) => void>(),
   );
-  const [reconnectCounter, setReconnectCounter] = useState(0);
 
   const selectedRoomIdRef = useRef(selectedRoomId);
   useEffect(() => {
@@ -90,10 +87,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     }
   }, [selectedRoomId, listId, conversationId]);
 
-  const dispatchToConversation = useCallback((event: ChatRoomEvent) => {
-    conversationListenersRef.current.forEach((listener) => listener(event));
-  }, []);
-
   const subscribeToConversationEvents = useCallback(
     (listener: (event: ChatRoomEvent) => void) => {
       const listeners = conversationListenersRef.current;
@@ -105,46 +98,39 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     [],
   );
 
-  const removeRoom = useCallback(
-    (roomId: string) => {
-      changeRooms((prev) => prev.filter((e) => e.node.id !== roomId));
-      if (roomId === selectedRoomIdRef.current) setSelectedRoomId(null);
-      unsent.forget(roomId);
-    },
-    [changeRooms, unsent],
-  );
+  const readAgain = () => {
+    setReading((count) => count + 1);
+    void readListAgain();
+  };
 
-  const handleChatEvent = useCallback(
-    (event: ChatEvent) => {
-      if (!("chatRoomId" in event)) return;
-      const { chatRoom, chatRoomId } = event;
-      if (!chatRoom) {
-        removeRoom(chatRoomId);
-        return;
-      }
-      changeRooms((prev) => withRoom(prev, chatRoom));
+  const takeOffTheList = (roomId: string) => {
+    changeRooms((prev) => prev.filter((e) => e.node.id !== roomId));
+    unsent.forget(roomId);
+  };
 
-      const message = "chatMessage" in event ? event.chatMessage : null;
-      const { replyTo } = unsent.of(chatRoomId);
-      if (message && isUserChatMessage(message) && message.id === replyTo?.id) {
-        unsent.change(chatRoomId, { replyTo: message });
-      }
+  const removeRoom = (roomId: string) => {
+    takeOffTheList(roomId);
+    if (roomId === selectedRoomIdRef.current) setSelectedRoomId(null);
+  };
 
-      if (chatRoomId === selectedRoomIdRef.current) dispatchToConversation(event);
-    },
-    [changeRooms, removeRoom, dispatchToConversation, unsent],
-  );
+  const handleRoomEvent = (event: ChatRoomEvent) => {
+    const { chatRoom, chatRoomId } = event;
+    if (!chatRoom) {
+      removeRoom(chatRoomId);
+      return;
+    }
+    changeRooms((prev) => withRoom(prev, chatRoom));
 
-  const handleReconnect = useCallback(() => {
-    setReconnectCounter((c) => c + 1);
-    void readAgain();
-  }, [readAgain]);
+    if ("chatMessage" in event && event.chatMessage) {
+      unsent.updateReply(chatRoomId, event.chatMessage);
+    }
 
-  useChatSubscription({
-    enabled: true,
-    onEvent: handleChatEvent,
-    onReconnect: handleReconnect,
-  });
+    if (chatRoomId === selectedRoomIdRef.current) {
+      conversationListenersRef.current.forEach((listener) => listener(event));
+    }
+  };
+
+  const liveState = useChatEvents({ onStart: readAgain, onRoomEvent: handleRoomEvent });
 
   const handleNewRoomCreated = (room: ChatRoomNode) => {
     changeRooms((prev) =>
@@ -157,52 +143,69 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   };
 
   return (
-    <div className="flex h-full">
-      <div
-        id={listId}
-        role="region"
-        aria-label={t("conversations")}
-        className={`w-full shrink-0 border-r outline-none md:w-80 ${
-          selectedRoomId ? "hidden md:flex" : "flex"
-        } flex-col`}
-      >
-        <ChatRoomList
-          rooms={rooms}
-          more={more}
-          selectedRoomId={selectedRoomId}
-          currentUserId={currentUserId}
-          onSelectRoom={setSelectedRoomId}
-          onNewChatClick={() => setCreateDialogOpen(true)}
-        />
-      </div>
+    <div className="flex h-full flex-col">
+      <NotLive state={liveState} isSignedIn />
 
-      <div
-        className={`flex-1 ${
-          selectedRoomId ? "flex" : "hidden md:flex"
-        } flex-col`}
-      >
-        {selectedRoomId ? (
-          <ConversationView
-            key={selectedRoomId}
-            id={conversationId}
-            roomId={selectedRoomId}
-            currentUserId={currentUserId}
-            unsent={unsent}
-            onBack={() => setSelectedRoomId(null)}
-            onLeft={() => removeRoom(selectedRoomId)}
-            subscribeToEvents={subscribeToConversationEvents}
-            reconnectCounter={reconnectCounter}
-          />
-        ) : (
-          <Empty className="border-none">
-            <EmptyHeader>
-              <EmptyMedia>
-                <MessageSquarePlus className="h-12 w-12 text-muted-foreground/50" />
-              </EmptyMedia>
-              <EmptyDescription>{t("noConversation")}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
+      <div className="flex min-h-0 flex-1">
+        <div
+          id={listId}
+          role="region"
+          aria-label={t("conversations")}
+          className={`w-full shrink-0 border-r outline-none md:w-80 ${
+            selectedRoomId ? "hidden md:flex" : "flex"
+          } flex-col`}
+        >
+          {listRead.failure && !selectedRoomId ? (
+            <NotUpToDate
+              headingId={listId}
+              onRetry={readAgain}
+              isLoading={listRead.isReading}
+              failure={listRead.failure}
+            />
+          ) : null}
+          <div className="min-h-0 flex-1">
+            <ChatRoomList
+              rooms={rooms}
+              more={more}
+              selectedRoomId={selectedRoomId}
+              currentUserId={currentUserId}
+              onSelectRoom={setSelectedRoomId}
+              onNewChatClick={() => setCreateDialogOpen(true)}
+            />
+          </div>
+        </div>
+
+        <div
+          className={`flex-1 ${
+            selectedRoomId ? "flex" : "hidden md:flex"
+          } flex-col`}
+        >
+          {selectedRoomId ? (
+            <ConversationView
+              key={selectedRoomId}
+              id={conversationId}
+              roomId={selectedRoomId}
+              currentUserId={currentUserId}
+              unsent={unsent}
+              onBack={() => setSelectedRoomId(null)}
+              onLeft={() => removeRoom(selectedRoomId)}
+              onGone={() => takeOffTheList(selectedRoomId)}
+              onReadAgain={readAgain}
+              subscribeToEvents={subscribeToConversationEvents}
+              reading={reading}
+              listRead={listRead}
+            />
+          ) : (
+            <Empty className="border-none">
+              <EmptyHeader>
+                <EmptyMedia>
+                  <MessageSquarePlus className="h-12 w-12 text-muted-foreground/50" />
+                </EmptyMedia>
+                <EmptyDescription>{t("noConversation")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </div>
       </div>
 
       <CreateChatRoomDialog

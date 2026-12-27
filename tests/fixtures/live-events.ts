@@ -13,6 +13,13 @@ interface Subscription {
   send: (type: string, payload: unknown) => void;
 }
 
+interface FirstEvent {
+  operationName: string;
+  payload: unknown;
+}
+
+const SERVICE_RESTART = 1012;
+
 function subscriptionOn(socket: WebSocketRoute, { id, payload }: ClientMessage): Subscription {
   return {
     operationName: payload?.operationName,
@@ -20,20 +27,37 @@ function subscriptionOn(socket: WebSocketRoute, { id, payload }: ClientMessage):
   };
 }
 
-export async function serveLiveEvents(page: Page) {
+export function firstEvent<TResult, TVariables>(
+  document: TypedDocument<TResult, TVariables>,
+  data: NoInfer<TResult>,
+): FirstEvent {
+  return { operationName: operationNameOf(document), payload: eventPayload(document, data) };
+}
+
+export async function serveLiveEvents(page: Page, firstEvents: FirstEvent[] = []) {
   const subscriptions: Subscription[] = [];
+  let connected: WebSocketRoute | undefined;
   await page.routeWebSocket(/\/graphql$/, (socket) => {
+    connected = socket;
     socket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as ClientMessage;
       if (message.type === "connection_init") {
         socket.send(JSON.stringify({ type: "connection_ack" }));
       } else if (message.type === "subscribe") {
-        subscriptions.push(subscriptionOn(socket, message));
+        const subscription = subscriptionOn(socket, message);
+        subscriptions.push(subscription);
+        const first = firstEvents.find(
+          ({ operationName }) => operationName === subscription.operationName,
+        );
+        if (first) subscription.send("next", first.payload);
       }
     });
   });
 
   return {
+    async loseConnection() {
+      await connected?.close({ code: SERVICE_RESTART });
+    },
     async subscription<TResult, TVariables>(
       document: TypedDocument<TResult, TVariables>,
       number = 1,
