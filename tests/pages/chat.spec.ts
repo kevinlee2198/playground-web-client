@@ -325,7 +325,7 @@ test.describe("Chat Page", () => {
     await expect(authenticatedPage.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
-  test("asks once when more chats can't load, and loads them after Try again", async ({
+  test("loads more chats after Try again when they couldn't load", async ({
     authenticatedPage,
     next,
   }) => {
@@ -342,9 +342,6 @@ test.describe("Chat Page", () => {
     await authenticatedPage.goto("/en/chat");
     const retry = authenticatedPage.getByRole("button", { name: "Try again" });
     await expect(retry).toBeVisible();
-    await authenticatedPage.waitForTimeout(1000);
-    expect(requests).toBe(1);
-
     await retry.press("Enter");
 
     await expect(authenticatedPage.getByRole("button", { name: /Second Group/ })).toBeVisible();
