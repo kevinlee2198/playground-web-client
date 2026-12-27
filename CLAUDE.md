@@ -32,13 +32,12 @@ Capture test output to a file (`2>&1 | tee /tmp/pw-results.txt`) and read the fi
 
 **A chromium run is not the full suite.** CI runs the same tests in chromium, firefox and webkit, which Next's own config adds, in one job per engine and shard; the check "Integration Tests" passes only when all of them passed. Use `--project=chromium` while developing. GitHub runs all three on every pull request; land only when they pass.
 
-### Unit Tests (Vitest)
+### Tests
 
-`__tests__/**/*.test.ts(x)`, with `@testing-library/react` and jsdom. Do not add test packages; use what is there (`fireEvent`, not `@testing-library/user-event`).
+- **Unit tests** (Vitest): `__tests__/**/*.test.ts(x)`, in jsdom
+- **Browser specs** (Playwright): `tests/**/*.spec.ts`, the real app without a real backend
 
-### Integration Tests (Playwright)
-
-`tests/**/*.spec.ts`, in a real browser and without a real backend. Read the `integration-tests` skill before you write, change or debug one.
+Read the `client-tests` skill before you write, change, review or debug either.
 
 ## Spec-Driven Development
 
@@ -60,7 +59,7 @@ For comments, see the `no-comments` skill (`/no-comments`); what may stay is lis
 
 - **/vercel-react-best-practices** before writing or reviewing React/Next.js code
 - **/web-design-guidelines** when writing or reviewing UI components
-- **/integration-tests** when writing, changing or reviewing a Playwright spec under `tests/`
+- **/client-tests** when writing, changing or reviewing a test
 - **/frontend-design:frontend-design** (a plugin, enabled in `.claude/settings.json`) when designing a new screen or component, or reshaping how an existing one looks. Apply it inside this app's design system (shadcn `base-vega`, the Typography components, the Tailwind theme variables); it does not license a new look per feature
 
 The `implementation` and `qa` agents have no Skill tool: give them the paths of the `SKILL.md` files in the brief. `frontend-design` is not a file in this repo, so the session that dispatches the work invokes it and writes the direction into the design document or the brief.
