@@ -137,7 +137,7 @@
       "CANCELLED": "Cancelled",
       "FORFEITED": "Forfeited"
     },
-    "notYetStarted": "Game not yet started, {date}",
+    "yourTime": "{time} your time",
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
@@ -269,7 +269,7 @@
       "innings": "{count, plural, one {# inning} other {# innings}}"
     },
     "recorded": {
-      "played": "Played <time>{date}</time>",
+      "played": "Played <time></time>",
       "recordedBy": "Recorded by <link>@{username}</link>"
     },
     "scoreboard": {

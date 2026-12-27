@@ -33,10 +33,7 @@ import { NotificationItem } from "@/components/notification/notification-item";
 import { SportType } from "@/graphql/enums.generated";
 import type { NotificationEntry_AddedToGameNotification_Fragment as AddedToGameNotification } from "@/components/notification/notification-item.generated";
 
-function renderItem(
-  overrides: Partial<AddedToGameNotification> = {},
-  timeZone = "UTC",
-) {
+function renderItem(overrides: Partial<AddedToGameNotification> = {}) {
   const notification: AddedToGameNotification = {
     __typename: "AddedToGameNotification",
     id: "notif-1",
@@ -46,13 +43,15 @@ function renderItem(
       id: "42",
       sportType: SportType.TENNIS,
       startDate: "2026-11-21T11:00:00Z",
+      localStart: "2026-11-22T00:00",
       startDay: "2026-11-22",
+      timeZone: "Pacific/Auckland",
     },
     addedBy: { displayName: "Alice" },
     ...overrides,
   };
   return render(
-    <NextIntlClientProvider locale="en" messages={messages} timeZone={timeZone}>
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <NotificationItem notification={notification} isNew={false} />
     </NextIntlClientProvider>,
   );
@@ -69,24 +68,19 @@ describe("AddedToGameNotification", () => {
     expect(screen.getByText("Alice").tagName).toBe("STRONG");
   });
 
-  it("shows a date-only game's calendar day in every zone", () => {
-    renderItem({}, "Pacific/Pago_Pago");
-
-    expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22, 2026");
-  });
-
-  it("shows a timed game's day in the formatter's zone", () => {
-    renderItem(
-      {
-        game: {
-          id: "42",
-          sportType: SportType.TENNIS,
-          startDate: "2026-11-23T05:00:00Z",
-          startDay: null,
-        },
+  it("shows a timed game's day at the place to a reader a day ahead", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    renderItem({
+      game: {
+        id: "42",
+        sportType: SportType.TENNIS,
+        startDate: "2026-11-23T03:00:00Z",
+        localStart: "2026-11-22T22:00",
+        startDay: null,
+        timeZone: "America/New_York",
       },
-      "America/Chicago",
-    );
+    });
+    vi.unstubAllEnvs();
 
     expect(screen.getByRole("link")).toHaveTextContent("game on Nov 22, 2026");
   });

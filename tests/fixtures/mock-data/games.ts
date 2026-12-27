@@ -78,13 +78,17 @@ export const tennisDoubles = {
   },
 } satisfies Partial<MockGame>;
 
+export function startInNewYork(startDate: string) {
+  const timeZone = "America/New_York";
+  return { startDate, localStart: localDateTimeIn(new Date(startDate), timeZone), timeZone };
+}
+
 export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
   const { startDate = new Date().toISOString() } = overrides;
   const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",
     revision: 0,
-    startDate,
-    localStart: localDateTimeIn(new Date(startDate), "America/New_York"),
+    ...startInNewYork(startDate),
     startDay: null,
     recording: null,
     sportType: "BASKETBALL",

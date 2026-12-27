@@ -51,6 +51,36 @@ const NO_OWN_LIST_OBSERVER = {
     "Load more with useNextPages from @/hooks/use-next-pages, or useMoreOfLiveList from @/hooks/use-more-of-live-list when live events change the list, and end the list with EndOfList from @/components/playground/end-of-list.",
 };
 
+const USE_GAME_TIME =
+  "Print a game's time with <GameTime> (src/components/game/game-time.tsx), or with formatGameDate (src/lib/game-date.ts) where only text fits. Print any other date with useFormatForViewer (src/hooks/use-format-for-viewer.ts), in the reader's own time. A number: format.number. A file joins MAY_PRINT_DATES only if other files print through it.";
+
+const NO_OTHER_DATES = [
+  { property: "dateTime" },
+  { property: "dateTimeRange" },
+  { property: "toDateString" },
+  { property: "toTimeString" },
+  { property: "toLocaleDateString" },
+  { property: "toLocaleTimeString" },
+  { property: "toLocaleString" },
+  { object: "Intl", property: "DateTimeFormat" },
+].map((restricted) => ({ ...restricted, message: USE_GAME_TIME }));
+
+const NO_DATE_LIBRARY = { group: ["date-fns", "date-fns/*"], message: USE_GAME_TIME };
+
+const MAY_PRINT_DATES = [
+  "src/lib/game-date.ts",
+  "src/hooks/use-viewer-time-zone.ts",
+  "src/hooks/use-format-for-viewer.ts",
+  "src/components/ui/calendar.tsx",
+  "src/components/chat/chat-utils.ts",
+];
+
+const PRINT_DATES_UNTIL_CONVERTED = [
+  "src/components/chat/day-separator.tsx",
+  "src/components/chat/member-list-panel.tsx",
+  "src/components/game/game-list-filters.tsx",
+];
+
 const NO_GET_SESSION = {
   property: "getSession",
   message:
@@ -70,6 +100,15 @@ const NO_SUBSCRIPTION_WITHOUT_RETRY = {
   group: ["**/graphql/subscribe", "./subscribe"],
   message: USE_SUBSCRIBE_LIVE,
 };
+
+function refuseImports(...patterns) {
+  return {
+    "@typescript-eslint/no-restricted-imports": [
+      "error",
+      { paths: NAVIGATE_IN_THE_LANGUAGE, patterns },
+    ],
+  };
+}
 
 const SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD = "src/components/chat/conversation-view.tsx";
 const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
@@ -140,18 +179,12 @@ const eslintConfig = defineConfig([
   {
     files: ["src/**/*.{ts,tsx}"],
     rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        {
-          paths: NAVIGATE_IN_THE_LANGUAGE,
-          patterns: [NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY],
-        },
-      ],
+      ...refuseImports(NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
       "no-restricted-globals": [
         "error",
         { globals: [NO_OWN_LIST_OBSERVER], checkGlobalObject: true },
       ],
-      "no-restricted-properties": ["error", NO_GET_SESSION],
+      "no-restricted-properties": ["error", NO_GET_SESSION, ...NO_OTHER_DATES],
     },
   },
   {
@@ -168,21 +201,11 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/lib/upload-file.ts", SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD],
-    rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_SUBSCRIPTION_WITHOUT_RETRY] },
-      ],
-    },
+    rules: refuseImports(NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
   },
   {
     files: ["src/lib/graphql/subscribe-live.ts"],
-    rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_OWN_UPLOAD] },
-      ],
-    },
+    rules: refuseImports(NO_OWN_UPLOAD, NO_DATE_LIBRARY),
   },
   {
     files: [
@@ -194,7 +217,15 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/lib/auth-client.ts"],
-    rules: { "no-restricted-properties": "off" },
+    rules: { "no-restricted-properties": ["error", ...NO_OTHER_DATES] },
+  },
+  {
+    files: [...MAY_PRINT_DATES, ...PRINT_DATES_UNTIL_CONVERTED],
+    rules: { "no-restricted-properties": ["error", NO_GET_SESSION] },
+  },
+  {
+    files: ["src/components/game/game-list-filters.tsx"],
+    rules: refuseImports(NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY),
   },
   {
     files: ["src/**/*.graphql"],

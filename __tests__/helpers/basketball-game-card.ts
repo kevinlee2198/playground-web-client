@@ -12,7 +12,9 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
   return {
     id: "1",
     startDate: "2026-03-10T19:00:00Z",
+    localStart: "2026-03-10T15:00",
     startDay: null,
+    timeZone: "America/New_York",
     sportType: SportType.BASKETBALL,
     metadata: {
       __typename: "BasketballGameMetadata",

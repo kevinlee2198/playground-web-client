@@ -12,7 +12,7 @@ import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 function renderStatus(gameStatus: GameStatus) {
   const { container } = renderWithMessages(
-    <GameHeroContent game={basketballGameDetail({ gameStatus })} formattedDate="Mar 10" />,
+    <GameHeroContent game={basketballGameDetail({ gameStatus })} />,
   );
   return container.querySelector('[data-slot="badge"]');
 }

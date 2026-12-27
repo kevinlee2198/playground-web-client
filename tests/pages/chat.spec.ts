@@ -32,8 +32,6 @@ import {
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
-test.use({ timezoneId: "America/New_York" });
-
 const failedSend = () => ({
   data: null,
   errors: [{ message: "Server error", extensions: { classification: "INTERNAL_ERROR" } }],

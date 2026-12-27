@@ -2,6 +2,7 @@
 
 import { BreathingDot } from "@/components/game/breathing-dot";
 import { GameScoreBlock } from "@/components/game/game-score-block";
+import { GameTime } from "@/components/game/game-time";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
@@ -12,10 +13,9 @@ import { useTranslations } from "next-intl";
 
 interface GameHeroContentProps {
   game: GameDetailFragment;
-  formattedDate: string;
 }
 
-export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
+export function GameHeroContent({ game }: GameHeroContentProps) {
   const t = useTranslations();
 
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
@@ -41,7 +41,7 @@ export function GameHeroContent({ game, formattedDate }: GameHeroContentProps) {
       <div className="flex flex-col items-center gap-2 py-4 text-center">
         <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
         <TypographyLarge className="text-2xl font-bold font-heading">
-          {formattedDate}
+          <GameTime game={game} style="hero" />
         </TypographyLarge>
         {statusPill}
       </div>

@@ -1,0 +1,6 @@
+fragment GameTime on Game {
+  startDate
+  localStart
+  startDay
+  timeZone
+}

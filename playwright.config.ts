@@ -23,6 +23,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: {
     baseURL: "http://localhost:3000",
+    timezoneId: "America/New_York",
     trace: "on-first-retry",
   },
   projects: [
@@ -43,6 +44,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       env: {
         PLAYWRIGHT: "1",
+        TZ: "UTC",
         BETTER_AUTH_SECRET: "test-secret-for-playwright-integ-tests-32chars!!",
         BETTER_AUTH_URL: "http://localhost:3000",
         KEYCLOAK_CLIENT_ID: KEYCLOAK_STUB_CLIENT_ID,
