@@ -30,7 +30,7 @@ concurrency:
 jobs:
   journeys:
     name: Journeys
-    timeout-minutes: 30
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     env:
       # Empty at night and by hand, which means every engine
