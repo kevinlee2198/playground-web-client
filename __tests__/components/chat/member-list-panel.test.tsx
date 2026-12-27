@@ -37,7 +37,7 @@ vi.mock("next/dynamic", () => ({
   default: () =>
     function Selector({ handleRef, chosen, onChosenChange }: ComponentProps<typeof MutualFollowSelector>) {
       useImperativeHandle(handleRef, () => ({ readAgain: mockReadAgain }));
-      return ["9", "10"].map((id) => (
+      return ["9", "10", "11"].map((id) => (
         <button
           key={id}
           aria-pressed={chosen.some((person) => person.id === id)}
@@ -274,11 +274,11 @@ describe("when somebody could not be added", () => {
     message: "The server's text",
   };
 
-  async function addBoth(answerFor10: object) {
+  async function addBoth(answerFor10: object, answerFor9: () => Promise<object> = async () => refusal) {
     mockAddToast.mockClear();
     mockReadAgain.mockClear();
     mockAddMember.mockImplementation(async (_roomId: string, userId: string) =>
-      userId === "10" ? answerFor10 : refusal,
+      userId === "10" ? answerFor10 : answerFor9(),
     );
     const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
     fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
@@ -313,6 +313,29 @@ describe("when somebody could not be added", () => {
     expect(onMembersChange.mock.calls[0][0]([])).toEqual([{ node: added }]);
     expect(choose("10")).toHaveAttribute("aria-pressed", "false");
     expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows who was added when no answer came for somebody else", async () => {
+    const added = member("10", ChatRoomRole.MEMBER).node;
+    const { onMembersChange, choose } = await addBoth({ success: true, member: added }, () =>
+      Promise.reject(new Error("offline")),
+    );
+
+    expect(mockAddToast).toHaveBeenCalledWith({ title: "Not added: User 9", type: "error" });
+    expect(mockReadAgain).not.toHaveBeenCalled();
+    expect(onMembersChange.mock.calls[0][0]([])).toEqual([{ node: added }]);
+    expect(choose("10")).toHaveAttribute("aria-pressed", "false");
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps somebody who was ticked while the others were being added", async () => {
+    const added = member("10", ChatRoomRole.MEMBER).node;
+    const { choose } = await addBoth({ success: true, member: added }, async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Choose User 11" }));
+      return refusal;
+    });
+
+    expect(choose("11")).toHaveAttribute("aria-pressed", "true");
   });
 });
 

@@ -130,36 +130,38 @@ export function MemberListPanel({
     }
 
     startTransition(async () => {
-      try {
-        const results = await Promise.all(
-          chosen.map(async (person) => ({ person, ...(await addMember(roomId, person.id)) })),
-        );
-        const added = results.flatMap(({ member }) => member ?? []);
-        const leftOut = results.filter(({ success }) => !success);
-        if (added.length > 0) onMembersChange(addMembers(added));
+      const results = await Promise.all(
+        chosen.map(async (person) => {
+          try {
+            return { person, ...(await addMember(roomId, person.id)) };
+          } catch (error) {
+            console.error("Error adding a member:", error);
+            return { person, success: false, member: undefined, errorType: undefined };
+          }
+        }),
+      );
+      const added = results.flatMap(({ member }) => member ?? []);
+      const leftOut = results.filter(({ success }) => !success);
+      if (added.length > 0) onMembersChange(addMembers(added));
 
-        if (leftOut.length === 0) {
-          toast.add({ title: t("add") + " successful", type: "success" });
-          setAddDialogOpen(false);
-          setChosen([]);
-          return;
-        }
-
-        const isRefused = leftOut.some(({ errorType }) => sentenceOfError(errorType) === "refused");
-        const names = format.list(leftOut.map(({ person }) => person.displayName));
-        toast.add({
-          title:
-            added.length > 0
-              ? t("notAdded", { names })
-              : tCommon(`outcomes.${isRefused ? "refused" : "failed"}`),
-          type: "error",
-        });
-        setChosen(leftOut.map(({ person }) => person));
-        if (isRefused) selectorRef.current?.readAgain();
-      } catch (error) {
-        console.error("Error adding members:", error);
-        toast.add({ title: tCommon("outcomes.failed"), type: "error" });
+      if (leftOut.length === 0) {
+        toast.add({ title: t("add") + " successful", type: "success" });
+        setAddDialogOpen(false);
+        setChosen([]);
+        return;
       }
+
+      const isRefused = leftOut.some(({ errorType }) => sentenceOfError(errorType) === "refused");
+      const names = format.list(leftOut.map(({ person }) => person.displayName));
+      toast.add({
+        title:
+          added.length > 0
+            ? t("notAdded", { names })
+            : tCommon(`outcomes.${isRefused ? "refused" : "failed"}`),
+        type: "error",
+      });
+      setChosen((people) => people.filter(({ id }) => !added.some(({ user }) => user.id === id)));
+      if (isRefused) selectorRef.current?.readAgain();
     });
   };
 
