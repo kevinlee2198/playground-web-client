@@ -105,6 +105,7 @@ export function ConversationView({
   const { edges: messages, pageInfo: messagesPageInfo } = thread;
   const [replyTo, setReplyTo] = useState<UserChatMessage | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [reconnectsAtOpening] = useState(reconnectCounter);
   const [attempt, setAttempt] = useState(0);
   const [isReading, setIsReading] = useState(true);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
@@ -200,7 +201,7 @@ export function ConversationView({
   });
 
   useEffect(() => {
-    if (reconnectCounter === 0) return;
+    if (reconnectCounter === reconnectsAtOpening) return;
 
     const reading = new AbortController();
     const { signal } = reading;
@@ -219,7 +220,7 @@ export function ConversationView({
 
     void catchUp();
     return () => reading.abort();
-  }, [reconnectCounter, roomId, startRoomRead, startReconnectRead]);
+  }, [reconnectCounter, reconnectsAtOpening, roomId, startRoomRead, startReconnectRead]);
 
   function handleSendError(
     result: { errorType?: string; message?: string },

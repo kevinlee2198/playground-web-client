@@ -708,6 +708,16 @@ describe("ChatLayout reads of the list and live events", () => {
     expect(await screen.findByText("missed", { selector: "li" })).toBeInTheDocument();
   });
 
+  it("reads a chat once when it is opened after a reconnect", async () => {
+    renderLayout();
+    await reconnect();
+
+    await act(async () => fireEvent.click(roomButton("Bravo")));
+
+    expect(mocks.readChatRoom).toHaveBeenCalledTimes(1);
+    expect(mocks.readChatMessages).toHaveBeenCalledTimes(1);
+  });
+
   it("does not say that there are no chats while there are more", () => {
     renderLayout({ rooms: [], hasMore: true });
 
