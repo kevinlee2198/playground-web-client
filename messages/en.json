@@ -33,7 +33,8 @@
       "owner": "Owner",
       "you": "You",
       "yes": "Yes",
-      "notSet": "Not set"
+      "notSet": "Not set",
+      "new": "New"
     },
     "success": {
       "ownershipTransferred": "Ownership transferred successfully"
@@ -1037,7 +1038,6 @@
     "title": "Notifications",
     "titleWithNew": "Notifications, {number} new",
     "empty": "All caught up.",
-    "markAllRead": "Mark all read",
     "templates": {
       "title": {
         "NewFollowerNotification": "New Follower",

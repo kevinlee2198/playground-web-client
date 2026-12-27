@@ -1,0 +1,8 @@
+mutation ReadNotifications($input: ReadNotificationsInput!) {
+  readNotifications(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

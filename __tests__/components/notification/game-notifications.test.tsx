@@ -1,6 +1,6 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/i18n/navigation", () => ({
@@ -36,12 +36,8 @@ import type {
   NotificationEntryFragment,
 } from "@/components/notification/notification-item.generated";
 
-const onMarkAsRead = vi.fn();
-
 function renderItem(notification: NotificationEntryFragment) {
-  return renderWithMessages(
-    <NotificationItem notification={notification} onMarkAsRead={onMarkAsRead} />,
-  );
+  return renderWithMessages(<NotificationItem notification={notification} isNew />);
 }
 
 function gameStarted(
@@ -70,10 +66,6 @@ function invitationReceived(
     ...overrides,
   };
 }
-
-beforeEach(() => {
-  onMarkAsRead.mockReset();
-});
 
 describe("GameStartedNotification", () => {
   it("names the sport and links to the game", () => {
@@ -129,22 +121,8 @@ it("says only that there is a new notification for a kind it has no sentence for
   expect(screen.getByText("You have a new notification")).toBeInTheDocument();
 });
 
-describe("a notification without a link", () => {
-  it("is a button named by its text that marks it as read", () => {
-    renderItem(gameStarted({ game: null }));
+it("has nothing to press when the game is gone", () => {
+  renderItem(gameStarted({ game: null }));
 
-    fireEvent.click(screen.getByRole("button", { name: /Game Started.*A game has started/ }));
-
-    expect(onMarkAsRead.mock.calls).toEqual([["notif-1"]]);
-  });
-
-  it("stays in place when it is read, so that the keyboard keeps its place, and does nothing more", () => {
-    renderItem(gameStarted({ game: null, isRead: true }));
-    const entry = screen.getByRole("button", { name: /A game has started/ });
-
-    fireEvent.click(entry);
-
-    expect(entry).toHaveAttribute("aria-disabled", "true");
-    expect(onMarkAsRead).not.toHaveBeenCalled();
-  });
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

@@ -68,7 +68,7 @@ const notification = (
       requester: alice,
       followRequest: { id: "request" },
     }}
-    onMarkAsRead={vi.fn()}
+    isNew
   />
 );
 

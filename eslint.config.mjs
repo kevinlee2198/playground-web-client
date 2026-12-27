@@ -21,14 +21,12 @@ const NO_READ_IN_A_TRANSITION = {
 
 const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/[locale]/user/[username]/actions.test.ts",
-  "__tests__/components/notification/actions.test.ts",
   "__tests__/helpers/schema-contract.ts",
   "__tests__/lib/graphql-fragments.test.ts",
   "__tests__/lib/graphql-request.test.ts",
   "src/app/[locale]/chat/actions.ts",
   "src/app/[locale]/user/[username]/actions.ts",
   "src/app/[locale]/user/[username]/page.tsx",
-  "src/components/notification/actions.ts",
   "src/components/profile/follow-request-actions.ts",
   "src/hooks/use-chat-subscription.ts",
   "src/lib/graphql-request.ts",

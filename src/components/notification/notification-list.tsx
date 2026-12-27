@@ -21,24 +21,24 @@ function notificationEntryId(notificationId: string): string {
 interface NotificationListProps {
   headingId: string;
   notifications: NotificationEntryFragment[];
+  newIds: ReadonlySet<string>;
   isLoading: boolean;
   isLoadingMore: boolean;
   failed: "list" | "more" | null;
   hasNextPage: boolean;
   onLoadMore: () => void;
-  onMarkAsRead: (id: string) => Promise<void>;
   onRetry: () => void;
 }
 
 export function NotificationList({
   headingId,
   notifications,
+  newIds,
   isLoading,
   isLoadingMore,
   failed,
   hasNextPage,
   onLoadMore,
-  onMarkAsRead,
   onRetry,
 }: NotificationListProps) {
   const t = useTranslations("notifications");
@@ -83,7 +83,7 @@ export function NotificationList({
     <div className="divide-y">
       {notifications.map((notification) => (
         <div key={notification.id} id={notificationEntryId(notification.id)}>
-          <NotificationItem notification={notification} onMarkAsRead={onMarkAsRead} />
+          <NotificationItem notification={notification} isNew={newIds.has(notification.id)} />
         </div>
       ))}
 

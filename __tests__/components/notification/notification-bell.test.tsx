@@ -4,18 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationsQuery } from "@/app/api/read/notifications/notifications.generated";
 import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
 import type { useNotificationEvents as UseNotificationEvents } from "@/hooks/use-notification-events";
+import type { Outcome, Owner } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { ErrorPage } from "../../helpers/error-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Read = ReadResult<NotificationsQuery["notifications"]>;
+type Marked = Outcome<unknown, never>;
 
 const {
   session,
   useSession,
   readCurrentUser,
   readNotifications,
-  markNotificationsAsRead,
+  markNotificationsRead,
   useNotificationEvents,
   approveFollowRequest,
   toast,
@@ -24,7 +26,7 @@ const {
   useSession: vi.fn(),
   readCurrentUser: vi.fn(),
   readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
-  markNotificationsAsRead: vi.fn(),
+  markNotificationsRead: vi.fn<(owner: Owner, upTo: string) => Promise<Marked>>(),
   useNotificationEvents: vi.fn<typeof UseNotificationEvents>(),
   approveFollowRequest: vi.fn(),
   toast: { add: vi.fn() },
@@ -39,7 +41,7 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 vi.mock("@/app/api/read/notifications/read-notifications", () => ({ readNotifications }));
-vi.mock("@/components/notification/actions", () => ({ markNotificationsAsRead }));
+vi.mock("@/components/notification/actions", () => ({ markNotificationsRead }));
 vi.mock("@/components/profile/follow-request-actions", () => ({
   approveFollowRequest,
   declineFollowRequest: vi.fn(),
@@ -55,20 +57,30 @@ import { Navbar } from "@/components/playground/navbar";
 
 const TEN_MINUTES = 10 * 60_000;
 
-function followRequest(id: string, displayName: string): NotificationEntryFragment {
+function followRequest(
+  id: string,
+  displayName: string,
+  createdDate = "2026-12-26T09:00:00.123456Z",
+): NotificationEntryFragment {
   return {
     __typename: "FollowRequestReceivedNotification",
     id,
     isRead: false,
-    createdDate: new Date().toISOString(),
+    createdDate,
     requester: { username: id, displayName },
     followRequest: { id: `request-${id}` },
   };
 }
 
 const alice = followRequest("alice", "Alice");
-const bob = followRequest("bob", "Bob");
+const bob = followRequest("bob", "Bob", "2026-12-26T09:00:00.123789Z");
+const carol = followRequest("carol", "Carol", "2026-12-26T10:00:00.000001Z");
 const FAILED: Read = { kind: "failed" };
+const WORKED: Marked = { kind: "worked", data: {} };
+
+function read(notification: NotificationEntryFragment): NotificationEntryFragment {
+  return { ...notification, isRead: true };
+}
 
 function loaded(
   nodes: NotificationEntryFragment[],
@@ -134,8 +146,22 @@ async function arrive(notification: NotificationEntryFragment) {
   await settle();
 }
 
-function markAllRead() {
-  return screen.queryByRole("button", { name: "Mark all read" });
+function shownEntries() {
+  return screen
+    .getAllByRole("link")
+    .map((entry) => [
+      entry.querySelector("strong")?.textContent,
+      within(entry).queryByText("New") ? "new" : "seen",
+    ]);
+}
+
+function marked() {
+  return markNotificationsRead.mock.calls.map(([, upTo]) => upTo);
+}
+
+function lookAtTab(visibility: DocumentVisibilityState) {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(visibility);
+  fireEvent(document, new Event("visibilitychange"));
 }
 
 function expectPageKept() {
@@ -148,6 +174,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   Object.assign(session, { subject: "a", user: { name: "Test User" }, session: { id: "1" } });
   useSession.mockReturnValue({ data: session });
+  markNotificationsRead.mockResolvedValue(WORKED);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -236,31 +263,198 @@ describe("when the list is read", () => {
   });
 });
 
-describe("a notification that arrives while the list is open", () => {
-  it("is shown on top, without reading the list again", async () => {
+describe("opening the bell is reading", () => {
+  it("marks everything up to the first entry once, with its date as the server sent it", async () => {
+    readNotifications.mockResolvedValue(loaded([bob, alice], "cursor-1"));
+    await renderPage();
+    count(12);
+
+    await pressBell();
+
+    expect(markNotificationsRead).toHaveBeenCalledExactlyOnceWith(
+      "a",
+      "2026-12-26T09:00:00.123789Z",
+    );
+  });
+
+  it("keeps what was new marked while the list is open, also when it is read again, but not the next time", async () => {
+    readNotifications.mockResolvedValueOnce(loaded([bob, read(alice)]));
+    await renderPage();
+    await pressBell();
+    expect(shownEntries()).toEqual([["Bob", "new"], ["Alice", "seen"]]);
+    readNotifications.mockResolvedValue(loaded([read(bob), read(alice)]));
+
+    await start();
+    expect(shownEntries()).toEqual([["Bob", "new"], ["Alice", "seen"]]);
+
+    await pressBell();
+    await pressBell();
+    expect(shownEntries()).toEqual([["Bob", "seen"], ["Alice", "seen"]]);
+  });
+
+  it.each<[string, Read]>([
+    ["failed", FAILED],
+    ["asks to sign in", { kind: "signIn" }],
+  ])("marks nothing while the list %s, and the number is back after closing", async (_how, answer) => {
+    readNotifications.mockResolvedValue(answer);
+    await renderPage();
+    count(3);
+
+    await pressBell();
+    await arrive(carol);
+    await pressBell();
+
+    expect(markNotificationsRead).not.toHaveBeenCalled();
+    expect(bell()).toHaveAccessibleName("Notifications, 3 new");
+  });
+
+  it("marks nothing when the bell is closed before the list is there", async () => {
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    await renderPage();
+    count(1);
+    await pressBell();
+    await pressBell();
+
+    answer.resolve(loaded([alice]));
+    await settle();
+
+    expect(markNotificationsRead).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["nothing when all is read", 0, read(alice), []],
+    ["what is behind Load More", 1, read(alice), [alice.createdDate]],
+    ["a new entry although the last number known is 0", 0, alice, [alice.createdDate]],
+  ])("marks %s", async (_what, unread, entry, dates) => {
+    readNotifications.mockResolvedValue(loaded([entry]));
+    await renderPage();
+    count(unread);
+
+    await pressBell();
+
+    expect(marked()).toEqual(dates);
+  });
+
+  it("waits while nobody looks at the tab", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    lookAtTab("hidden");
+
+    await arrive(bob);
+    readNotifications.mockResolvedValue(loaded([bob, read(alice)]));
+    await start();
+    expect(marked()).toEqual([alice.createdDate]);
+
+    lookAtTab("visible");
+    await settle();
+    expect(marked()).toEqual([alice.createdDate, bob.createdDate]);
+  });
+
+  it("sends one request at a time, and then only the newest date", async () => {
+    const first = Promise.withResolvers<Marked>();
+    markNotificationsRead.mockReturnValueOnce(first.promise);
     readNotifications.mockResolvedValue(loaded([alice]));
     await renderPage();
     await pressBell();
 
     await arrive(bob);
+    await arrive(carol);
+    expect(marked()).toEqual([alice.createdDate]);
 
-    const [first, second] = screen.getAllByRole("button", { name: /^Approve/ });
-    expect(first).toHaveAccessibleName("Approve Bob");
-    expect(second).toHaveAccessibleName("Approve Alice");
+    first.resolve(WORKED);
+    await settle();
+    expect(marked()).toEqual([alice.createdDate, carol.createdDate]);
+  });
+
+  it.each<[string, () => Promise<Marked>]>([
+    ["gets no answer", noAnswer],
+    ["fails", async () => ({ kind: "failed" })],
+  ])("says nothing when marking %s, and tries again when the list is read again", async (_how, answer) => {
+    readNotifications.mockImplementation(async () => loaded([alice]));
+    markNotificationsRead.mockImplementationOnce(answer);
+    await renderPage();
+
+    await pressBell();
+    expectPageKept();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(toast.add).not.toHaveBeenCalled();
+
+    await start();
+    expect(marked()).toEqual([alice.createdDate, alice.createdDate]);
+  });
+});
+
+describe("a notification that arrives while the list is open", () => {
+  it("is on top as new and is marked, without reading the list again", async () => {
+    readNotifications.mockResolvedValue(loaded([read(alice)]));
+    await renderPage();
+    await pressBell();
+
+    await arrive(bob);
+
+    expect(shownEntries()).toEqual([["Bob", "new"], ["Alice", "seen"]]);
+    expect(marked()).toEqual([bob.createdDate]);
     expect(readNotifications).toHaveBeenCalledOnce();
   });
 
-  it("is shown once, and stays read, when the list already has it", async () => {
+  it("is shown once when the list already has it", async () => {
     readNotifications.mockResolvedValue(loaded([alice]));
-    markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
     await renderPage();
     await pressBell();
-    await press("Mark all read");
 
     await arrive(alice);
 
-    expect(screen.getAllByRole("button", { name: "Approve Alice" })).toHaveLength(1);
-    expect(markAllRead()).not.toBeInTheDocument();
+    expect(shownEntries()).toEqual([["Alice", "new"]]);
+  });
+
+  it.each([
+    ["without it", [alice]],
+    ["with it", [bob, alice]],
+  ])("waits for the list while that loads, and is there once when the answer comes %s", async (_how, entries) => {
+    const answer = Promise.withResolvers<Read>();
+    readNotifications.mockReturnValueOnce(answer.promise);
+    await renderPage();
+    await pressBell();
+    await arrive(bob);
+    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
+    expect(screen.queryByText("All caught up.")).not.toBeInTheDocument();
+    expect(marked()).toEqual([]);
+
+    answer.resolve(loaded(entries));
+    await settle();
+
+    expect(shownEntries()).toEqual([["Bob", "new"], ["Alice", "new"]]);
+    expect(marked()).toEqual([bob.createdDate]);
+    expect(readNotifications).toHaveBeenCalledOnce();
+  });
+
+  it("stays on top when Load More adds older ones, and a new one of those is marked as new too", async () => {
+    const dave = followRequest("dave", "Dave", "2026-12-25T09:00:00.000001Z");
+    readNotifications.mockResolvedValueOnce(loaded([read(alice)], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    await arrive(bob);
+    readNotifications.mockResolvedValueOnce(loaded([dave]));
+
+    await press("Load More");
+
+    expect(shownEntries()).toEqual([["Bob", "new"], ["Alice", "seen"], ["Dave", "new"]]);
+    expect(marked().at(-1)).toBe(bob.createdDate);
+  });
+
+  it("goes when it was withdrawn before the list is read again, and what is newer is marked", async () => {
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    await arrive(bob);
+    readNotifications.mockResolvedValueOnce(loaded([carol, read(alice)]));
+
+    await start();
+
+    expect(shownEntries()).toEqual([["Carol", "new"], ["Alice", "new"]]);
+    expect(marked().at(-1)).toBe(carol.createdDate);
   });
 });
 
@@ -490,30 +684,6 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
   });
 
-  it("shows an entry as unread again when marking it read gets no answer, and can mark it later", async () => {
-    readNotifications.mockResolvedValue(loaded([alice]));
-    markNotificationsAsRead.mockImplementation(noAnswer);
-    await renderPage();
-    await pressBell();
-
-    await press("Mark all read");
-
-    expectPageKept();
-    expect(markAllRead()).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Follow Request"));
-    await settle();
-
-    expect(markNotificationsAsRead).toHaveBeenCalledTimes(2);
-    expect(markAllRead()).toBeInTheDocument();
-
-    markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
-    await press("Mark all read");
-
-    expect(markNotificationsAsRead).toHaveBeenCalledTimes(3);
-    expect(markAllRead()).not.toBeInTheDocument();
-  });
-
   it("keeps the page and the buttons when approving a follow request gets no answer", async () => {
     readNotifications.mockResolvedValue(loaded([alice]));
     approveFollowRequest.mockImplementation(noAnswer);
@@ -584,56 +754,6 @@ describe("NotificationBell when answers overlap", () => {
     await press("Load More");
 
     expect(readNotifications).toHaveBeenLastCalledWith({ first: 10, after: "cursor-3" });
-  });
-
-  it.each([
-    ["one entry was", "Follow Request"],
-    ["all entries were", "Mark all read"],
-  ])("reads again when %s marked as read while the list was read", async (_which, pressed) => {
-    const older = Promise.withResolvers<Read>();
-    readNotifications.mockResolvedValueOnce(loaded([alice]));
-    markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
-    await renderPage();
-    await pressBell();
-    readNotifications.mockReturnValueOnce(older.promise);
-    await start();
-    fireEvent.click(screen.getByText(pressed));
-    await settle();
-    readNotifications.mockReturnValueOnce(new Promise(() => {}));
-
-    older.resolve(loaded([alice]));
-    await settle();
-
-    expect(readNotifications).toHaveBeenCalledTimes(3);
-    expect(markAllRead()).not.toBeInTheDocument();
-  });
-
-  it("keeps an entry as read when the list is read while it is being marked", async () => {
-    readNotifications.mockResolvedValue(loaded([alice]));
-    markNotificationsAsRead.mockReturnValueOnce(new Promise(() => {}));
-    await renderPage();
-    await pressBell();
-    await press("Mark all read");
-
-    await start();
-
-    expect(readNotifications).toHaveBeenCalledTimes(2);
-    expect(markAllRead()).not.toBeInTheDocument();
-  });
-
-  it("reads again when an entry arrived while the list was read", async () => {
-    const older = Promise.withResolvers<Read>();
-    readNotifications.mockReturnValueOnce(older.promise);
-    await renderPage();
-    await pressBell();
-    await arrive(bob);
-    readNotifications.mockResolvedValueOnce(loaded([bob, alice]));
-
-    older.resolve(loaded([alice]));
-    await settle();
-
-    expect(readNotifications).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("Bob")).toBeInTheDocument();
   });
 });
 

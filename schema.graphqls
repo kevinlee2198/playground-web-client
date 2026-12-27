@@ -1,4 +1,4 @@
-# From the backend at fc94a00aa3ecf6d4e87f4ab912d3f95ecd1dcbf2
+# From the backend at 03711de57d6c2b9b7fd9ec27f27e7145242c4c58
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -623,10 +623,6 @@ type OwnerCannotLeaveError implements Error {
 }
 
 type MessageNotEditableError implements Error {
-  message: String!
-}
-
-type NotificationNotFoundError implements Error {
   message: String!
 }
 
@@ -4284,8 +4280,9 @@ extend type Mutation {
   reportGameResult(input: ReportGameResultInput!): ReportGameResultResult!
 
   """
-  Confirms a previously reported result, a win or a tie. Captains of either team or league admins.
-  Captains may not confirm their own report (`SelfConfirmBlockedError`); league admins bypass that rule.
+  Confirms a previously reported result, a win or a tie. Only the captain of the team that did not report it, or a league admin, may.
+  The reporter gets `SelfConfirmBlockedError`; anyone else who may not, the captain of the team that reported included,
+  gets `InsufficientLeagueRoleError`.
   The result is read from the current scores, so a missing score returns `ScoreNotEnteredError`.
   Moves the game to FINALIZED.
   Returns LeagueArchivedError once the League is archived.
@@ -4387,7 +4384,7 @@ type GameResultAlreadyConfirmedError implements Error {
 
 """
 The viewer reported the result and is not a league admin, so they cannot
-confirm it. Another captain of either team, or a league admin, must confirm.
+confirm it. The captain of the other team, or a league admin, must confirm.
 """
 type SelfConfirmBlockedError implements Error {
   message: String!
@@ -6900,7 +6897,7 @@ type Mutation {
   """
   cancelFollowRequest(input: CancelFollowRequestInput!): CancelFollowRequestResult!
   """
-  Read notifications for the current user
+  Marks your notifications as read, up to the newest one you show. Those already read stay so.
   """
   readNotifications(input: ReadNotificationsInput!): ReadNotificationsResult!
   """
@@ -7106,10 +7103,11 @@ type Subscription {
   parts.
   Do not replace a game with one of a lower Game.revision. Of two versions of the same statistics row, keep the higher.
   No change after the first event is left out. A subscriber that falls too far behind is ended with an error; subscribe
-  again. Someone who may no longer see the game is ended with FORBIDDEN.
-  Nothing is sent when the game is deleted, when its league or group is archived without cancelling the game, when a
-  block, a league or group role, a person's name or picture, or the name of a league or season changes, or for an RSVP
-  of sourceOccurrence that does not change who plays in the game.
+  again. Someone who may no longer see the game is ended with FORBIDDEN. Someone who loses a role in a league, a group
+  or an organization is sent the game again, alone and with the same revision, if they may still see it.
+  Nothing is sent when the game is deleted, when its league or group is archived without cancelling the game, when you
+  are given a role in a league, a group or an organization, when a block, a person's name or picture, or the name of a
+  league or season changes, or for an RSVP of sourceOccurrence that does not change who plays in the game.
   Does not require the subscriber to be a participant: anyone viewing the game can subscribe.
   Someone not in a LOGGED game cannot subscribe to it, even with its token.
   """
@@ -8732,11 +8730,13 @@ type NotificationConnection implements Connection {
 }
 
 input ReadNotificationsInput {
-    ids: [ID!]!
+    """The createdDate of the newest one you show, unchanged: a shortened date can leave that one unread."""
+    upTo: DateTime!
 }
 
 type ReadNotificationsResponse {
-    notifications: [Notification!]!
+    """How many you have not read, now."""
+    unreadCount: Int!
 }
 
 type NotificationEvent {
@@ -8782,7 +8782,7 @@ union RemoveFollowerResult = RemoveFollowerResponse | SelfActionError
 union BlockUserResult = BlockUserResponse | SelfActionError | UserNotFoundError
 union UnblockUserResult = UnblockUserResponse | BlockNotFoundError
 
-union ReadNotificationsResult = ReadNotificationsResponse | NotificationNotFoundError
+union ReadNotificationsResult = ReadNotificationsResponse | RefusedError
 
 """
 Controls who can see a user's athletic profile fields (birthDate, age, height, weight).
