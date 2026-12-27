@@ -89,6 +89,7 @@ function rolesAfter(onMembersChange: ReturnType<typeof renderPanel>) {
 afterEach(() => {
   cleanup();
   mockOnLeft.mockClear();
+  vi.unstubAllGlobals();
 });
 
 describe("MemberListPanel viewerCan gating", () => {
@@ -215,7 +216,6 @@ it("keeps the keyboard where the next members begin when Try again goes away", a
 
   expect(retry).not.toBeInTheDocument();
   expect(document.activeElement).toHaveTextContent(/^User 2/);
-  vi.unstubAllGlobals();
 });
 
 it("RemoveMemberDialog confirms with the same word as the button that opened it", () => {
