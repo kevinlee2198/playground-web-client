@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { defineConfig, devices } from "@playwright/test";
 
-process.loadEnvFile("e2e/stack.env");
+Object.assign(process.env, parseEnv(readFileSync("e2e/stack.env", "utf8")));
 const appUrl = process.env.BETTER_AUTH_URL;
 
 export default defineConfig({
