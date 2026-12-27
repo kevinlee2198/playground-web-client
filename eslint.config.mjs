@@ -61,19 +61,23 @@ const NO_GET_SESSION = {
   message: "Ask who is signed in with currentSession from @/lib/graphql/access-token.",
 };
 
+const USE_SUBSCRIBE_LIVE =
+  "Subscribe with subscribeLive from @/lib/graphql/subscribe-live.";
+
 const NO_OWN_SUBSCRIPTION = {
-  object: "client",
-  property: "subscribe",
-  message: "Subscribe with subscribeLive from @/lib/graphql/subscribe-live.",
+  selector:
+    'CallExpression[callee.property.name="subscribe"] > ObjectExpression.arguments:first-child > Property[key.name="query"]',
+  message: USE_SUBSCRIBE_LIVE,
+};
+
+const NO_SUBSCRIPTION_WITHOUT_RETRY = {
+  group: ["**/graphql/subscribe", "./subscribe"],
+  message: USE_SUBSCRIBE_LIVE,
 };
 
 const SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD = "src/components/chat/conversation-view.tsx";
 const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
 const LIST_OBSERVERS_TO_CONVERT = ["src/components/chat/chat-room-list.tsx"];
-const SUBSCRIPTIONS_TO_CONVERT = [
-  "src/hooks/use-chat-subscription.ts",
-  "src/hooks/use-notification-subscription.ts",
-];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -143,19 +147,46 @@ const eslintConfig = defineConfig([
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
-        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_OWN_UPLOAD] },
+        {
+          paths: NAVIGATE_IN_THE_LANGUAGE,
+          patterns: [NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY],
+        },
       ],
       "no-restricted-globals": [
         "error",
         { globals: [NO_OWN_LIST_OBSERVER], checkGlobalObject: true },
       ],
-      "no-restricted-properties": ["error", NO_GET_SESSION, NO_OWN_SUBSCRIPTION],
+      "no-restricted-properties": ["error", NO_GET_SESSION],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [...STILL_ON_THE_OLD_REQUESTS, "src/lib/graphql/subscribe.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        NO_OLD_REQUESTS,
+        NO_READ_IN_A_TRANSITION,
+        NO_OWN_SUBSCRIPTION,
+      ],
     },
   },
   {
     files: ["src/lib/upload-file.ts", SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD],
     rules: {
-      "@typescript-eslint/no-restricted-imports": ["error", { paths: NAVIGATE_IN_THE_LANGUAGE }],
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_SUBSCRIPTION_WITHOUT_RETRY] },
+      ],
+    },
+  },
+  {
+    files: ["src/lib/graphql/subscribe-live.ts"],
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_OWN_UPLOAD] },
+      ],
     },
   },
   {
@@ -168,11 +199,7 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/lib/auth-client.ts"],
-    rules: { "no-restricted-properties": ["error", NO_OWN_SUBSCRIPTION] },
-  },
-  {
-    files: ["src/lib/graphql/subscribe.ts", ...SUBSCRIPTIONS_TO_CONVERT],
-    rules: { "no-restricted-properties": ["error", NO_GET_SESSION] },
+    rules: { "no-restricted-properties": "off" },
   },
   {
     files: ["src/**/*.graphql"],
