@@ -31,12 +31,13 @@ import {
 } from "@/components/ui/sheet";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
+import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useId, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
@@ -94,7 +95,7 @@ export function MemberListPanel({
   const t = useTranslations("chat.members");
   const tChat = useTranslations("chat");
   const tCommon = useTranslations("common");
-  const format = useFormatter();
+  const formatForViewer = useFormatForViewer();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const [isPending, startTransition] = useTransition();
@@ -315,10 +316,9 @@ export function MemberListPanel({
                         </div>
                         <TypographyMuted className="text-xs">
                           {t("joined", {
-                            date: format.dateTime(
-                              new Date(member.joinedDate),
-                              { dateStyle: "medium" },
-                            ),
+                            date: formatForViewer(new Date(member.joinedDate), {
+                              dateStyle: "medium",
+                            }),
                           })}
                         </TypographyMuted>
                       </div>

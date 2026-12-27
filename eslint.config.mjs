@@ -75,12 +75,6 @@ const MAY_PRINT_DATES = [
   "src/components/chat/chat-utils.ts",
 ];
 
-const PRINT_DATES_UNTIL_CONVERTED = [
-  "src/components/chat/day-separator.tsx",
-  "src/components/chat/member-list-panel.tsx",
-  "src/components/game/game-list-filters.tsx",
-];
-
 const NO_GET_SESSION = {
   property: "getSession",
   message:
@@ -220,12 +214,8 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-properties": ["error", ...NO_OTHER_DATES] },
   },
   {
-    files: [...MAY_PRINT_DATES, ...PRINT_DATES_UNTIL_CONVERTED],
+    files: MAY_PRINT_DATES,
     rules: { "no-restricted-properties": ["error", NO_GET_SESSION] },
-  },
-  {
-    files: ["src/components/game/game-list-filters.tsx"],
-    rules: refuseImports(NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY),
   },
   {
     files: ["src/**/*.graphql"],

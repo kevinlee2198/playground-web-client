@@ -100,6 +100,13 @@ afterEach(() => {
   cleanup();
   mockOnLeft.mockClear();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it("says on which of the reader's days a member joined", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  renderPanel(allFalse, ChatRoomRole.OWNER, [member("1", ChatRoomRole.OWNER)]);
+  expect(screen.getByText("Joined Dec 31, 2024")).toBeInTheDocument();
 });
 
 describe("MemberListPanel viewerCan gating", () => {

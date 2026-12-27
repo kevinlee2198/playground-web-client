@@ -7,6 +7,7 @@ import {
 } from "@/components/chat/chat-utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
+import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
 import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
@@ -29,6 +30,7 @@ export function ChatRoomListItem({
   const t = useTranslations("chat");
   const tTime = useTranslations("chat.time");
   const locale = useLocale();
+  const isInBrowser = useViewerTimeZone() !== null;
   const timeLabels = {
     yesterday: tTime("yesterday"),
     yesterdayWithTime: (time: string) => tTime("yesterdayWithTime", { time }),
@@ -94,7 +96,7 @@ export function ChatRoomListItem({
             {displayName}
           </TypographySmall>
           <div className="flex items-center gap-1.5 shrink-0">
-            {lastMessageTime && (
+            {isInBrowser && lastMessageTime && (
               <span className="text-xs text-muted-foreground">
                 {lastMessageTime}
               </span>
