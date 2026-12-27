@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { GameEventsDocument } from "@/hooks/game-events.generated";
 import { as } from "../helpers/data";
-import { openLiveGame } from "../helpers/live";
+import { openLive } from "../helpers/live";
 import { makePerson } from "../helpers/people";
 import { signIn } from "../helpers/sign-in";
 
@@ -15,11 +16,11 @@ test(
 
     await annsPage.goto("/en/games");
     await signIn(annsPage, ann);
-    await openLiveGame(annsPage, gameId);
+    await openLive(annsPage, `/en/game/${gameId}`, GameEventsDocument);
 
     await bensPage.goto("/en/games");
     await signIn(bensPage, ben);
-    const starts = await openLiveGame(bensPage, gameId);
+    const { starts } = await openLive(bensPage, `/en/game/${gameId}`, GameEventsDocument);
     await expect(bensGame.getByText(`${sides[0].name} vs ${sides[1].name}`)).toBeVisible();
 
     await annsPage.getByRole("button", { name: "Add Score" }).click();

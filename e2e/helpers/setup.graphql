@@ -1,3 +1,9 @@
+mutation SetupFollow($input: FollowUserInput!) {
+  followUser(input: $input) {
+    __typename
+  }
+}
+
 mutation SetupAddTeam($input: AddTeamInstanceInput!) {
   addGameParticipant(input: { teamInstance: $input }) {
     __typename

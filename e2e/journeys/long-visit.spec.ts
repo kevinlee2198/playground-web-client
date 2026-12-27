@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { GameEventsDocument } from "@/hooks/game-events.generated";
 import { as } from "../helpers/data";
-import { openLiveGame } from "../helpers/live";
+import { openLive } from "../helpers/live";
 import { makePerson } from "../helpers/people";
 import { signIn } from "../helpers/sign-in";
 
@@ -12,7 +13,7 @@ test("a page stays signed in and live after its first token has run out", async 
 
   await page.goto("/en/games");
   await signIn(page, ann);
-  const starts = await openLiveGame(page, game.gameId);
+  const { starts } = await openLive(page, `/en/game/${game.gameId}`, GameEventsDocument);
 
   const firstExpiresAt = await page.evaluate(async (): Promise<number> => {
     const response = await fetch("/api/live-token", { method: "POST" });

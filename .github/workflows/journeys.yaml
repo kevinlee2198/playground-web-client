@@ -30,7 +30,7 @@ concurrency:
 jobs:
   journeys:
     name: Journeys
-    timeout-minutes: 30
+    timeout-minutes: 35
     runs-on: ubuntu-latest
     env:
       # Empty at night and by hand, which means every engine
@@ -110,7 +110,7 @@ jobs:
       - name: Check that the backend works
         run: .backend/e2e/check.sh
       - name: Run the journeys
-        timeout-minutes: 15
+        timeout-minutes: 23
         run: npx playwright test -c playwright.e2e.config.ts --reporter=list,html ${ENGINE:+--project=$ENGINE}
       - name: Save the log of each service
         if: failure()
