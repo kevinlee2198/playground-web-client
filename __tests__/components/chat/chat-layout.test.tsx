@@ -1611,6 +1611,10 @@ describe("ChatLayout conversation answers out of order", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
       expect(screen.queryByRole("list", { name: "Thread" })).not.toBeInTheDocument();
       expect(screen.queryByPlaceholderText("Type a message…")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: "alpha" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      click("Members");
+      expect(screen.getByRole("region", { name: "Member panel" })).toBeInTheDocument();
 
       await act(async () => fireEvent.click(retry));
 
