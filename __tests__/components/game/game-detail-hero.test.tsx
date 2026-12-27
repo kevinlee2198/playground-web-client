@@ -66,7 +66,7 @@ describe("GameDetailHero", () => {
     const { container } = renderHero({
       metadata: {
         __typename: "BasketballGameMetadata",
-        basketballFormat: "SEVEN_ON_SEVEN" as never,
+        basketballFormat: "NINE_ON_NINE" as never,
         periods: 4,
       },
     });

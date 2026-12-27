@@ -1,0 +1,17 @@
+fragment SoccerStatsRow on SoccerStats {
+  id
+  version
+  user {
+    __typename
+    ... on User {
+      id
+    }
+  }
+  goals
+  assists
+  shots
+  shotsOnTarget
+  saves
+  yellowCards
+  redCards
+}

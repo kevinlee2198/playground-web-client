@@ -5,7 +5,12 @@ import type {
   GameParticipant_IndividualParticipant_Fragment,
   GuestParticipantFragment,
 } from "@/graphql/game.generated";
-import type { GameStatsSnapshot, StatCategoryKey, StatsRows } from "@/lib/stats/categories";
+import {
+  type GameStatsSnapshot,
+  SPORT_CATEGORIES,
+  type StatCategoryKey,
+  type StatsRows,
+} from "@/lib/stats/categories";
 import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";
@@ -370,12 +375,12 @@ describe("the sections of baseball and football", () => {
 });
 
 describe("headings", () => {
-  it.each([
-    [SportType.BASKETBALL, "BASKETBALL"],
-    [SportType.PICKLEBALL, "PICKLEBALL"],
-    [SportType.TENNIS, "TENNIS"],
-    [SportType.VOLLEYBALL, "VOLLEYBALL"],
-  ] as const)("puts the teams of a %s game right under Stats", (sportType, category) => {
+  const ONE_TABLE = Object.values(SportType).filter(
+    (sportType) => SPORT_CATEGORIES[sportType].length === 1,
+  );
+
+  it.each(ONE_TABLE)("puts the teams of a %s game right under Stats", (sportType) => {
+    const [category] = SPORT_CATEGORIES[sportType];
     renderStats(teamGame({ sportType }), { [category]: [rowOf(alice)] });
 
     expect(headings()).toEqual(["H2 Stats", "H3 Home2 members", "H3 Away1 member"]);

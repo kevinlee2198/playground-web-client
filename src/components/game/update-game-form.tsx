@@ -112,6 +112,8 @@ function metadataInput(
       return { tennis: rules };
     case SportType.VOLLEYBALL:
       return { volleyball: rules };
+    case SportType.SOCCER:
+      return { soccer: rules };
     default:
       sportType satisfies never;
   }

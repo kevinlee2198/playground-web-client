@@ -54,6 +54,20 @@ mutation SaveVolleyballStats($input: SaveVolleyballStatsInput!) {
   }
 }
 
+mutation SaveSoccerStats($input: SaveSoccerStatsInput!) {
+  saveSoccerStats(input: $input) {
+    __typename
+    ... on SaveSoccerStatsResponse {
+      stats {
+        ...SoccerStatsRow
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation SaveBaseballBattingStats($input: SaveBaseballBattingStatsInput!) {
   saveBaseballBattingStats(input: $input) {
     __typename

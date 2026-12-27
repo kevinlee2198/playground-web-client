@@ -42,6 +42,8 @@
   --color-sport-baseball-foreground: var(--sport-baseball-foreground);
   --color-sport-volleyball: var(--sport-volleyball);
   --color-sport-volleyball-foreground: var(--sport-volleyball-foreground);
+  --color-sport-soccer: var(--sport-soccer);
+  --color-sport-soccer-foreground: var(--sport-soccer-foreground);
   --color-live: var(--live);
   --color-live-foreground: var(--live-foreground);
   --color-celebrate: var(--celebrate);
@@ -115,6 +117,8 @@
   --sport-baseball-foreground: oklch(0.51 0.12 20);
   --sport-volleyball: oklch(0.92 0.04 185);
   --sport-volleyball-foreground: oklch(0.49 0.10 185);
+  --sport-soccer: oklch(0.92 0.04 290);
+  --sport-soccer-foreground: oklch(0.50 0.12 290);
 
   --live: oklch(0.60 0.14 45);
   --live-foreground: oklch(0.99 0.006 85);
@@ -180,6 +184,8 @@
   --sport-baseball-foreground: oklch(0.73 0.10 20);
   --sport-volleyball: oklch(0.35 0.04 185);
   --sport-volleyball-foreground: oklch(0.72 0.10 185);
+  --sport-soccer: oklch(0.35 0.04 290);
+  --sport-soccer-foreground: oklch(0.75 0.10 290);
 
   --live: oklch(0.70 0.14 45);
   --live-foreground: oklch(0.20 0.02 55);

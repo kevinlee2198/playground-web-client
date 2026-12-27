@@ -43,6 +43,11 @@ fragment GameMetadata on GameMetadata {
     pointsPerFinalSet
     winByTwo
   }
+  ... on SoccerGameMetadata {
+    soccerFormat: format
+    periods
+    minutesPerPeriod
+  }
 }
 
 fragment SideScore on SideScore {

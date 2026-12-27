@@ -2,26 +2,27 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { GameRulesLine } from "@/components/game/game-rules-line";
-import type { SportType } from "@/graphql/enums.generated";
+import { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
+import { withoutRules } from "../../helpers/without-rules";
 
 type Metadata<Name extends GameMetadataFragment["__typename"]> = Extract<
   GameMetadataFragment,
   { __typename: Name }
 >;
 
-const baseball = (innings: number | null): Metadata<"BaseballGameMetadata"> => ({
+const baseball = (innings: number): Metadata<"BaseballGameMetadata"> => ({
   __typename: "BaseballGameMetadata",
   innings,
 });
-const basketball = (periods: number | null): Metadata<"BasketballGameMetadata"> => ({
+const basketball = (periods: number): Metadata<"BasketballGameMetadata"> => ({
   __typename: "BasketballGameMetadata",
   basketballFormat: "FIVE_ON_FIVE",
   periods,
 });
-const football = (periods: number | null): Metadata<"FootballGameMetadata"> => ({
+const football = (periods: number): Metadata<"FootballGameMetadata"> => ({
   __typename: "FootballGameMetadata",
   footballFormat: "FLAG_FOOTBALL",
   periods,
@@ -58,37 +59,46 @@ const volleyball = (
   ...rules,
 });
 
-function renderLine(sportType: SportType, metadata: GameMetadataFragment) {
-  return renderWithMessages(<GameRulesLine sportType={sportType} metadata={metadata} />);
-}
+const soccer = (
+  periods: number | null,
+  minutesPerPeriod: number | null,
+): Metadata<"SoccerGameMetadata"> => ({
+  __typename: "SoccerGameMetadata",
+  soccerFormat: "SEVEN_ON_SEVEN",
+  periods,
+  minutesPerPeriod,
+});
 
-describe("GameRulesLine", () => {
-  it.each<[string, SportType, GameMetadataFragment]>([
-    ["9 innings", "BASEBALL", baseball(9)],
-    ["1 inning", "BASEBALL", baseball(1)],
-    ["1 period", "BASKETBALL", basketball(1)],
-    ["2 halves", "BASKETBALL", basketball(2)],
-    ["3 periods", "FOOTBALL", football(3)],
-    ["4 quarters", "FOOTBALL", football(4)],
+const LINES: Record<SportType, [string, GameMetadataFragment][]> = {
+  BASEBALL: [
+    ["9 innings", baseball(9)],
+    ["1 inning", baseball(1)],
+  ],
+  BASKETBALL: [
+    ["1 period", basketball(1)],
+    ["2 halves", basketball(2)],
+  ],
+  FOOTBALL: [
+    ["3 periods", football(3)],
+    ["4 quarters", football(4)],
+  ],
+  TENNIS: [
     [
       "Best of 3 sets · Tiebreak in the final set",
-      "TENNIS",
       tennis({ tennisBestOf: 3, tiebreakFinalSet: true }),
     ],
-    ["Tiebreak in the final set", "TENNIS", tennis({ tiebreakFinalSet: true })],
+    ["Tiebreak in the final set", tennis({ tiebreakFinalSet: true })],
+  ],
+  PICKLEBALL: [
     [
       "Best of 3 games · Games to 11 · Rally scoring · Win by 2",
-      "PICKLEBALL",
       pickleball({ pickleballBestOf: 3, pointsPerGame: 11, winByTwo: true, scoringType: "RALLY" }),
     ],
-    [
-      "1 game · Side-out scoring",
-      "PICKLEBALL",
-      pickleball({ pickleballBestOf: 1, scoringType: "SIDE_OUT" }),
-    ],
+    ["1 game · Side-out scoring", pickleball({ pickleballBestOf: 1, scoringType: "SIDE_OUT" })],
+  ],
+  VOLLEYBALL: [
     [
       "Best of 5 sets · Sets to 25 · Final set to 15 · Win by 2",
-      "VOLLEYBALL",
       volleyball({
         volleyballBestOf: 5,
         pointsPerSet: 25,
@@ -96,9 +106,26 @@ describe("GameRulesLine", () => {
         winByTwo: true,
       }),
     ],
-    ["Sets to 21", "VOLLEYBALL", volleyball({ pointsPerSet: 21 })],
-    ["1 set", "VOLLEYBALL", volleyball({ volleyballBestOf: 1 })],
-  ])("says %s", (line, sportType, metadata) => {
+    ["Sets to 21", volleyball({ pointsPerSet: 21 })],
+    ["1 set", volleyball({ volleyballBestOf: 1 })],
+  ],
+  SOCCER: [
+    ["2 halves · 25-minute periods", soccer(2, 25)],
+    ["2 halves", soccer(2, null)],
+    ["25-minute periods", soccer(null, 25)],
+  ],
+};
+
+function renderLine(sportType: SportType, metadata: GameMetadataFragment) {
+  return renderWithMessages(<GameRulesLine sportType={sportType} metadata={metadata} />);
+}
+
+describe("GameRulesLine", () => {
+  it.each(
+    Object.values(SportType).flatMap((sportType) =>
+      LINES[sportType].map(([line, metadata]) => [sportType, line, metadata] as const),
+    ),
+  )("says of a %s game: %s", (sportType, line, metadata) => {
     renderLine(sportType, metadata);
 
     const rules = screen.getByRole("list", { name: "Game Rules" });
@@ -106,18 +133,16 @@ describe("GameRulesLine", () => {
   });
 
   it.each<[string, SportType, GameMetadataFragment]>([
-    ["baseball", "BASEBALL", baseball(null)],
-    ["basketball", "BASKETBALL", basketball(null)],
-    ["football", "FOOTBALL", football(null)],
-    ["tennis", "TENNIS", tennis()],
+    ...Object.values(SportType).map((sportType): [string, SportType, GameMetadataFragment] => {
+      const [[, metadata]] = LINES[sportType];
+      return [sportType, sportType, withoutRules(metadata)];
+    }),
     ["tennis with its switch off", "TENNIS", tennis({ tiebreakFinalSet: false })],
-    ["pickleball", "PICKLEBALL", pickleball()],
     [
       "pickleball with its switch off and a scoring type the app does not know",
       "PICKLEBALL",
       pickleball({ winByTwo: false, scoringType: "FREESTYLE" as never }),
     ],
-    ["volleyball", "VOLLEYBALL", volleyball()],
     ["a sport the app does not know", unknownSport.sportType, unknownSport.metadata],
   ])("adds nothing to the page when nobody chose a rule: %s", (_case, sportType, metadata) => {
     const reported = vi.spyOn(console, "error").mockImplementation(() => {});

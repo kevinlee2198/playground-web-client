@@ -33,6 +33,9 @@ export function GameRulesLine({ sportType, metadata }: GameRulesLineProps) {
     winByTwo: rules.winByTwo && t("game.rules.winByTwo"),
     tiebreakFinalSet: rules.tiebreakFinalSet && t("game.rules.tiebreakFinalSet"),
     periods: rules.periods && t("game.rules.periods", { count: rules.periods }),
+    minutesPerPeriod:
+      rules.minutesPerPeriod &&
+      t("game.rules.minutesPerPeriod", { minutes: rules.minutesPerPeriod }),
     innings: rules.innings && t("game.rules.innings", { count: rules.innings }),
   };
   const chosen = getRules(sportType).filter(({ name }) => texts[name]);

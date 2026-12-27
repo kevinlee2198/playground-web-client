@@ -8,9 +8,12 @@ import {
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameMetadataInput } from "@/graphql/inputs.generated";
+import { getRules } from "@/lib/game-rules";
+import messages from "../../../messages/en.json";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
+import { withoutRules } from "../../helpers/without-rules";
 
 const { mockUpdateGame } = vi.hoisted(() => ({ mockUpdateGame: vi.fn() }));
 
@@ -83,6 +86,13 @@ const volleyball: GameMetadataFragment = {
   pointsPerSet: 25,
   pointsPerFinalSet: 15,
   winByTwo: true,
+};
+
+const soccer: GameMetadataFragment = {
+  __typename: "SoccerGameMetadata",
+  soccerFormat: "SEVEN_ON_SEVEN",
+  periods: 2,
+  minutesPerPeriod: 25,
 };
 
 function pickleball(scoringType: string): GameMetadataFragment {
@@ -161,28 +171,34 @@ beforeEach(() => {
   vi.mocked(toast.add).mockReset();
 });
 
+const OPENED: Record<SportType, GameMetadataFragment> = {
+  BASEBALL: baseball,
+  BASKETBALL: basketball,
+  FOOTBALL: football,
+  TENNIS: tennis,
+  PICKLEBALL: pickleball("SIDE_OUT"),
+  VOLLEYBALL: volleyball,
+  SOCCER: soccer,
+};
+
 describe("UpdateGameForm's game rules", () => {
   const CHANGES: Record<
     SportType,
-    { metadata: GameMetadataFragment; change: () => void | Promise<void>; sent: GameMetadataInput }
+    { change: () => void | Promise<void>; sent: GameMetadataInput }
   > = {
     BASEBALL: {
-      metadata: baseball,
       change: () => changeNumber(/innings/i, "7"),
       sent: { baseball: { innings: 7 } },
     },
     BASKETBALL: {
-      metadata: basketball,
       change: () => changeNumber(/periods/i, "2"),
       sent: { basketball: { periods: 2 } },
     },
     FOOTBALL: {
-      metadata: football,
       change: () => changeNumber(/periods/i, "2"),
       sent: { football: { periods: 2 } },
     },
     TENNIS: {
-      metadata: tennis,
       change: async () => {
         await pickOption("Best Of", "5");
         flip("Tiebreak in Final Set");
@@ -190,7 +206,6 @@ describe("UpdateGameForm's game rules", () => {
       sent: { tennis: { bestOf: 5, tiebreakFinalSet: false } },
     },
     PICKLEBALL: {
-      metadata: pickleball("SIDE_OUT"),
       change: async () => {
         await pickOption("Best Of", "1");
         await pickOption("Points Per Game", "15");
@@ -207,7 +222,6 @@ describe("UpdateGameForm's game rules", () => {
       },
     },
     VOLLEYBALL: {
-      metadata: volleyball,
       change: async () => {
         await pickOption("Best Of", "5");
         changeNumber(/points per set/i, "21");
@@ -223,11 +237,18 @@ describe("UpdateGameForm's game rules", () => {
         },
       },
     },
+    SOCCER: {
+      change: () => {
+        changeNumber(/number of periods/i, "3");
+        changeNumber(/minutes per period/i, "20");
+      },
+      sent: { soccer: { periods: 3, minutesPerPeriod: 20 } },
+    },
   };
 
   it.each(Object.values(SportType))("send every changed value of a %s game", async (sportType) => {
-    const { metadata, change, sent } = CHANGES[sportType];
-    renderForm({ sportType, metadata });
+    const { change, sent } = CHANGES[sportType];
+    renderForm({ sportType, metadata: OPENED[sportType] });
     fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
     await change();
 
@@ -279,28 +300,22 @@ describe("UpdateGameForm's numbers", () => {
     press("Game Rules");
   }
 
-  it.each<[string, SportType, GameMetadataFragment, RegExp, object]>([
-    ["innings", SportType.BASEBALL, baseball, /innings/i, { baseball: { innings: null } }],
-    ["periods", SportType.BASKETBALL, basketball, /periods/i, { basketball: { periods: null } }],
-    [
-      "points per set",
-      SportType.VOLLEYBALL,
-      volleyball,
-      /points per set/i,
-      { volleyball: { pointsPerSet: null } },
-    ],
-    [
-      "points per final set",
-      SportType.VOLLEYBALL,
-      volleyball,
-      /points per final set/i,
-      { volleyball: { pointsPerFinalSet: null } },
-    ],
-  ])("an emptied number is sent as null: %s", async (_name, sportType, metadata, label, expected) => {
-    openWith(sportType, metadata);
-    changeNumber(label, "");
+  it.each(
+    Object.values(SportType).flatMap((sportType) =>
+      getRules(sportType)
+        .filter(({ kind }) => kind === "number")
+        .map(({ name }) => [sportType, name] as const),
+    ),
+  )("an emptied number of a %s game is sent as null: %s", async (sportType, rule) => {
+    openWith(sportType, OPENED[sportType]);
+    const number = screen.getByRole("spinbutton", { name: messages.game.form[rule] });
+    expect(number).not.toHaveValue(null);
+    fireEvent.change(number, { target: { value: "" } });
 
-    expect(await savedInput()).toEqual({ id: "1", metadata: expected });
+    expect(await savedInput()).toEqual({
+      id: "1",
+      metadata: { [sportType.toLowerCase()]: { [rule]: null } },
+    });
   });
 
   it("a number that was already empty is not sent", async () => {
@@ -431,38 +446,8 @@ describe("UpdateGameForm's location", () => {
 });
 
 describe("UpdateGameForm", () => {
-  it.each<[SportType, GameMetadataFragment]>([
-    [SportType.BASEBALL, { __typename: "BaseballGameMetadata", innings: null }],
-    [SportType.BASKETBALL, { ...basketball, periods: null } as GameMetadataFragment],
-    [SportType.FOOTBALL, { ...football, periods: null } as GameMetadataFragment],
-    [
-      SportType.TENNIS,
-      { ...tennis, tennisBestOf: null, tiebreakFinalSet: null } as GameMetadataFragment,
-    ],
-    [
-      SportType.PICKLEBALL,
-      {
-        __typename: "PickleballGameMetadata",
-        pickleballFormat: "SINGLES",
-        pickleballBestOf: null,
-        pointsPerGame: null,
-        winByTwo: null,
-        scoringType: null,
-      },
-    ],
-    [
-      SportType.VOLLEYBALL,
-      {
-        __typename: "VolleyballGameMetadata",
-        volleyballFormat: "INDOOR",
-        volleyballBestOf: null,
-        pointsPerSet: null,
-        pointsPerFinalSet: null,
-        winByTwo: null,
-      },
-    ],
-  ])("shows what nobody chose for a %s game as not set, and sends only what was changed", async (sportType, metadata) => {
-    renderForm({ sportType, metadata });
+  it.each(Object.values(SportType))("shows what nobody chose for a %s game as not set, and sends only what was changed", async (sportType) => {
+    renderForm({ sportType, metadata: withoutRules(OPENED[sportType]) });
     press("Game Rules");
     for (const list of screen.queryAllByRole("combobox")) expect(list).toHaveTextContent("Not set");
     for (const number of screen.queryAllByRole("spinbutton")) expect(number).toHaveValue(null);

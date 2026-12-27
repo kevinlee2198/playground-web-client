@@ -157,7 +157,8 @@ it("keeps tennis break points won on return apart from those saved on serve", ()
   ]);
 });
 
-it("uses each category in exactly one sport", () => {
+it("uses each category in exactly one sport, and gives every sport one", () => {
   expect(Object.keys(SPORT_CATEGORIES).toSorted()).toEqual(Object.keys(SportType).toSorted());
+  expect(Object.values(SPORT_CATEGORIES)).not.toContainEqual([]);
   expect(Object.values(SPORT_CATEGORIES).flat().toSorted()).toEqual(CATEGORY_KEYS.toSorted());
 });

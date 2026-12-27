@@ -11,6 +11,9 @@ fragment GameStats on GameStats {
   VOLLEYBALL: volleyball {
     ...VolleyballStatsRow
   }
+  SOCCER: soccer {
+    ...SoccerStatsRow
+  }
   BASEBALL_BATTING: baseballBatting {
     ...BaseballBattingStatsRow
   }
