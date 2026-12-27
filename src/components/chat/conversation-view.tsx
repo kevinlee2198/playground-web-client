@@ -66,6 +66,13 @@ function didUserMessageChange(
   );
 }
 
+function readRoomAndMessages(roomId: string, signal: AbortSignal) {
+  return Promise.all([
+    readChatRoom({ id: roomId }, signal),
+    readChatMessages({ chatRoomId: roomId }, signal),
+  ]);
+}
+
 function failureOf(...results: ReadResult<unknown>[]) {
   if (results.some(({ kind }) => kind === "signIn")) return "signIn";
   return results.every(({ kind }) => kind === "loaded") ? null : "failed";
@@ -100,7 +107,7 @@ export function ConversationView({
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [isReading, setIsReading] = useState(true);
-  const [failure, setFailure] = useState<ReturnType<typeof failureOf>>(null);
+  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
@@ -131,10 +138,7 @@ export function ConversationView({
     const messagesRead = startFirstRead();
 
     const readConversation = async () => {
-      const [roomResult, messagesResult] = await Promise.all([
-        readChatRoom({ id: roomId }, signal),
-        readChatMessages({ chatRoomId: roomId }, signal),
-      ]);
+      const [roomResult, messagesResult] = await readRoomAndMessages(roomId, signal);
       if (!signal.aborted) {
         roomRead.show(roomResult);
         if (messagesResult.kind === "loaded") messagesRead.show(messagesResult.data);
@@ -204,10 +208,7 @@ export function ConversationView({
     const messagesRead = startReconnectRead();
 
     const catchUp = async () => {
-      const [roomResult, messagesResult] = await Promise.all([
-        readChatRoom({ id: roomId }, signal),
-        readChatMessages({ chatRoomId: roomId }, signal),
-      ]);
+      const [roomResult, messagesResult] = await readRoomAndMessages(roomId, signal);
       if (!signal.aborted) {
         roomRead.show(roomResult);
         if (messagesResult.kind === "loaded") showReconnectPage(messagesRead, messagesResult.data);

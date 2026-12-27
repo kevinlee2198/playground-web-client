@@ -112,8 +112,8 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     if (mobileView === "conversation") {
       focusHeading(conversationId);
     } else {
-      const rowId = chatRowId(selectedRoomId ?? "");
-      focusHeading(document.getElementById(rowId) ? rowId : listId);
+      const row = document.getElementById(chatRowId(selectedRoomId ?? ""));
+      focusHeading(row?.id ?? listId);
     }
   }, [mobileView, selectedRoomId, listId, conversationId]);
 
