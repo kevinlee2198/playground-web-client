@@ -43,11 +43,15 @@ function createRoomWriters(setRoom: Dispatch<SetStateAction<Room>>) {
       return {
         end,
         show(result: ReadResult<ChatRoom>) {
-          if (result.kind !== "loaded" && result.kind !== "notFound") return;
+          if (result.kind !== "loaded" && result.kind !== "notFound") return undefined;
           const room = settle(result.kind === "loaded" ? result.data : null);
           if (room !== undefined) setRoom(room);
+          return room;
         },
       };
+    },
+    reopen() {
+      setRoom(undefined);
     },
   };
 }

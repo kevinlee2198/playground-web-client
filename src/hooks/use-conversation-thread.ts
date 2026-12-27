@@ -16,12 +16,13 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 
 function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>) {
   const order = createAnswerOrder<ChatMessagesPage>();
-  let arrivedSinceReconnect: Set<string> | null = null;
+  let newestRead = 0;
+  let arrivedSinceRead: Set<string> | null = null;
   let olderRead: AbortController | null = null;
 
   return {
     addArrived(message: ChatMessageFragment) {
-      arrivedSinceReconnect?.add(message.id);
+      arrivedSinceRead?.add(message.id);
       setThread((prev) => mergeMessages(prev, [{ node: message }]));
     },
     applyLiveChange(message: ChatMessageFragment) {
@@ -30,26 +31,21 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
     changeMessage(messageId: string, change: (message: ChatMessageFragment) => ChatMessageFragment) {
       setThread((prev) => changeShown(prev, messageId, change));
     },
-    startFirstRead() {
-      const { settle, end } = order.start();
-      return {
-        end,
-        show(answer: ChatMessagesPage) {
-          const page = settle(answer);
-          if (page) setThread((prev) => mergeNewestPage(prev, page));
-        },
-      };
+    emptyThread() {
+      olderRead?.abort();
+      setThread(EMPTY_THREAD);
     },
-    startReconnectRead() {
-      arrivedSinceReconnect ??= new Set();
+    startNewestRead() {
+      const thisRead = ++newestRead;
+      arrivedSinceRead ??= new Set();
       const { settle, end } = order.start();
       return {
         end,
         show(answer: ChatMessagesPage, shown: MessageThread): MessageThread | undefined {
           const page = settle(answer);
           if (!page) return undefined;
-          const arrived = arrivedSinceReconnect;
-          arrivedSinceReconnect = null;
+          const arrived = arrivedSinceRead;
+          if (thisRead === newestRead) arrivedSinceRead = null;
           const gap = hasReconnectGap(
             shown.edges.filter(({ node }) => !arrived?.has(node.id)),
             page.edges,
@@ -74,10 +70,6 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
     },
   };
 }
-
-export type ReconnectRead = ReturnType<
-  ReturnType<typeof createThreadWriters>["startReconnectRead"]
->;
 
 export function useConversationThread() {
   const [thread, setThread] = useState(EMPTY_THREAD);
