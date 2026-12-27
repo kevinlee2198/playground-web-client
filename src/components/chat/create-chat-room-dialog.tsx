@@ -12,6 +12,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import type { CreateGroupChatInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { CHAT_ROOM_NAME_MAX_LENGTH } from "@/lib/constants";
 import { useTranslations } from "next-intl";
@@ -32,6 +33,16 @@ interface CreateChatRoomDialogProps {
   onRoomCreated: (room: ChatRoomNode) => void;
 }
 
+type Group = Pick<CreateGroupChatInput, "name" | "userIds">;
+
+function isSameGroup(a: Group, b: Group) {
+  return (
+    a.name === b.name &&
+    a.userIds.length === b.userIds.length &&
+    a.userIds.every((id) => b.userIds.includes(id))
+  );
+}
+
 export function CreateChatRoomDialog({
   open,
   onOpenChange,
@@ -39,16 +50,16 @@ export function CreateChatRoomDialog({
 }: CreateChatRoomDialogProps) {
   const t = useTranslations("chat");
   const tCommon = useTranslations("common");
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const [groupName, setGroupName] = useState("");
   const [isNameMissing, setIsNameMissing] = useState(false);
   const [isPending, send] = useChange();
   const selectorRef = useRef<MutualFollowSelectorHandle>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const lastSentRef = useRef<CreateGroupChatInput>(null);
 
   const close = () => {
-    setRequestId(crypto.randomUUID());
+    lastSentRef.current = null;
     setChosen([]);
     setGroupName("");
     setIsNameMissing(false);
@@ -76,7 +87,14 @@ export function CreateChatRoomDialog({
       nameInputRef.current?.focus();
       return;
     }
-    send((owner) => createGroupChat(owner, { requestId, name, userIds }), handlers);
+    const lastSent = lastSentRef.current;
+    const requestId =
+      lastSent && isSameGroup(lastSent, { name, userIds })
+        ? lastSent.requestId
+        : crypto.randomUUID();
+    const input = { requestId, name, userIds };
+    lastSentRef.current = input;
+    send((owner) => createGroupChat(owner, input), handlers);
   };
 
   const handleOpenChange = (newOpen: boolean) => {

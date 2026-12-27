@@ -231,19 +231,24 @@ it("reads the people found by the search again when a direct chat is refused", a
   await expectSaidOnce(REFUSED);
 });
 
-it("stays open and usable without an answer, and sends the same id until the chat is there", async () => {
+async function createUnanswered() {
   answerPages([anna, ben, cy]);
   createGroupChat.mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(worked);
   renderOpenDialog();
   await choose("Anna Banks", "Ben Cole");
   nameGroup("Sunday");
   await create();
-
   await expectSaidOnce(FAILED);
+}
+
+it("stays open and usable without an answer, and sends the unchanged group with the same id", async () => {
+  await createUnanswered();
   expect(readMutualFollows).toHaveBeenCalledOnce();
   expect(groupName()).toHaveValue("Sunday");
-  await choose("Cy Dunn");
-  nameGroup(" Monday ");
+  await choose("Anna Banks");
+  await waitFor(() => expect(chosenPerson("Anna Banks")).not.toBeInTheDocument());
+  await choose("Anna Banks");
+  nameGroup(" Sunday ");
   await create();
 
   await expectClosed();
@@ -253,13 +258,27 @@ it("stays open and usable without an answer, and sends the same id until the cha
     name: "Sunday",
     userIds: ["anna", "ben"],
   });
-  expect(second).toEqual({
-    requestId: first.requestId,
-    name: "Monday",
-    userIds: ["anna", "ben", "cy"],
-  });
+  expect(second).toEqual({ ...first, userIds: ["ben", "anna"] });
   expect(onRoomCreated).toHaveBeenCalledExactlyOnceWith(room);
   expect(addToast).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { what: "name", change: async () => nameGroup("Monday"), sent: { name: "Monday" } },
+  {
+    what: "people",
+    change: () => choose("Cy Dunn"),
+    sent: { userIds: ["anna", "ben", "cy"] },
+  },
+])("sends a group with another id once its $what changed", async ({ change, sent }) => {
+  await createUnanswered();
+  await change();
+  await create();
+
+  await expectClosed();
+  const [first, second] = sentGroups();
+  expect(second).toEqual({ ...first, ...sent, requestId: expect.any(String) });
+  expect(second.requestId).not.toBe(first.requestId);
 });
 
 it("sends another id after it was cancelled without an answer and opened again", async () => {
