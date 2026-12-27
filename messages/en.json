@@ -813,7 +813,6 @@
     "groupName": "Group Name",
     "groupNameRequired": "Group name is required",
     "searchPeople": "Search people\u2026",
-    "noPeopleFound": "No people found",
     "selectedCount": "{count, plural, one {# person} other {# people}} selected",
     "dmDisabled": "You can no longer send messages to this person",
     "sendDisabled": "You can't send messages in this conversation.",

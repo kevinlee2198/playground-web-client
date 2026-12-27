@@ -8,7 +8,7 @@ const { authMutate, subscribe } = vi.hoisted(() => ({
   subscribe: vi.fn((_payload: { query: string }) => () => {}),
 }));
 
-vi.mock("@/lib/graphql-request", () => ({ authQuery: vi.fn(), authMutate }));
+vi.mock("@/lib/graphql-request", () => ({ authMutate }));
 vi.mock("@/lib/graphql/ws-client", () => ({
   isConnected: () => false,
   getGraphQLWsClient: () => ({ subscribe, on: () => () => {} }),

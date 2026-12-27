@@ -40,6 +40,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
+import type { ChosenPerson } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const MutualFollowSelector = dynamic(
@@ -95,7 +96,7 @@ export function MemberListPanel({
   const tCommon = useTranslations("common");
   const format = useFormatter();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const [isPending, startTransition] = useTransition();
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
@@ -114,14 +115,14 @@ export function MemberListPanel({
   const memberUserIds = members.edges.map((edge) => edge.node.user.id);
 
   const handleAddMembers = () => {
-    if (selectedMemberIds.length === 0) {
+    if (chosen.length === 0) {
       return;
     }
 
     startTransition(async () => {
       try {
         const results = await Promise.all(
-          selectedMemberIds.map((userId) => addMember(roomId, userId)),
+          chosen.map(({ id }) => addMember(roomId, id)),
         );
 
         const failedAdds = results.filter((r) => !r.success);
@@ -145,7 +146,7 @@ export function MemberListPanel({
           onMembersChange(addMembers(results.flatMap(({ member }) => member ?? [])));
           toast.add({ title: t("add") + " successful", type: "success" });
           setAddDialogOpen(false);
-          setSelectedMemberIds([]);
+          setChosen([]);
         }
       } catch (error) {
         console.error("Error adding members:", error);
@@ -382,10 +383,9 @@ export function MemberListPanel({
           </DialogHeader>
 
           <MutualFollowSelector
-            selectedIds={selectedMemberIds}
-            onSelectionChange={setSelectedMemberIds}
-            excludeUserIds={memberUserIds}
-            currentUserId={currentUserId}
+            chosen={chosen}
+            onChosenChange={setChosen}
+            memberUserIds={memberUserIds}
           />
 
           <DialogFooter>
@@ -393,7 +393,7 @@ export function MemberListPanel({
               variant="outline"
               onClick={() => {
                 setAddDialogOpen(false);
-                setSelectedMemberIds([]);
+                setChosen([]);
               }}
               disabled={isPending}
             >
@@ -401,7 +401,7 @@ export function MemberListPanel({
             </Button>
             <Button
               onClick={handleAddMembers}
-              disabled={selectedMemberIds.length === 0 || isPending}
+              disabled={chosen.length === 0 || isPending}
             >
               {t("add")}
             </Button>

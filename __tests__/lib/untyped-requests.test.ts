@@ -45,15 +45,6 @@ describe("requests without a typed document match the schema", () => {
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ["loadMutualFollows", () => chat.loadMutualFollows(20, "cursor")],
-  ])("the query of %s", async (_name, send) => {
-    await send();
-
-    expect(authQuery).toHaveBeenCalledTimes(1);
-    expect(validateOperation("query", authQuery.mock.calls[0][0])).toEqual([]);
-  });
-
-  it.each<[string, () => Promise<unknown>]>([
     ["createDirectMessage", () => chat.createDirectMessage("1")],
     ["createGroupChat", () => chat.createGroupChat("Friends", ["1"])],
     ["sendMessage", () => chat.sendMessage("1", "Hello", "2")],

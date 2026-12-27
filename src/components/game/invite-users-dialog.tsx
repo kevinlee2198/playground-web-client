@@ -6,6 +6,7 @@ import {
 } from "@/app/[locale]/game/invitation-actions";
 import { readGameInvitations } from "@/app/api/read/game-invitations/read-game-invitations";
 import { LoadError } from "@/components/playground/load-error";
+import { ChosenPeople } from "@/components/search/chosen-people";
 import { PeopleSearch } from "@/components/search/people-search";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { Badge } from "@/components/ui/badge";
@@ -227,30 +228,10 @@ function InviteUsersPanel({
   function renderForm(sentInvitations: GameInvitationFragment[]): React.ReactNode {
     return (
       <div className="space-y-4">
-        {stagedUsers.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {stagedUsers.map((user) => {
-              const name = getFullName(user);
-              return (
-                <Badge
-                  key={user.id}
-                  variant="secondary"
-                  className="flex max-w-full items-center gap-1 pr-1"
-                >
-                  <span className="truncate">{name}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveStaged(user.id)}
-                    className="ml-1 rounded-full p-0.5 hover:bg-muted-foreground/20"
-                    aria-label={tCommon("actions.removePerson", { name })}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
-              );
-            })}
-          </div>
-        )}
+        <ChosenPeople
+          people={stagedUsers.map((user) => ({ id: user.id, name: getFullName(user) }))}
+          onRemove={handleRemoveStaged}
+        />
 
         <PeopleSearch text={searchQuery} search={search} renderPerson={renderFoundPerson}>
           <Input

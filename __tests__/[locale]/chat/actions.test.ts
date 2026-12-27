@@ -2,18 +2,11 @@ import { describe, it, expect, vi } from "vitest";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import { MutationErrorType } from "@/lib/graphql-result";
 
-const { mockAuthMutate, mockAuthQuery } = vi.hoisted(() => ({
-  mockAuthMutate: vi.fn(),
-  mockAuthQuery: vi.fn(),
-}));
+const { mockAuthMutate } = vi.hoisted(() => ({ mockAuthMutate: vi.fn() }));
 
-vi.mock("@/lib/graphql-request", () => ({
-  authMutate: mockAuthMutate,
-  authQuery: mockAuthQuery,
-}));
+vi.mock("@/lib/graphql-request", () => ({ authMutate: mockAuthMutate }));
 
 import {
-  loadMutualFollows,
   createDirectMessage,
   createGroupChat,
   sendMessage,
@@ -58,85 +51,6 @@ function mockMutateUnionError(
 function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-function mockQuerySuccess(data: Record<string, unknown>) {
-  mockAuthQuery.mockResolvedValueOnce({ data });
-}
-
-function mockQueryGraphqlError(message: string) {
-  mockAuthQuery.mockResolvedValueOnce({
-    data: {},
-    errors: [{ message }],
-  });
-}
-
-function mockQueryNetworkError() {
-  mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
-}
-
-describe("loadMutualFollows", () => {
-  it("returns mutual follows on success", async () => {
-    const mockMutualFollows = {
-      edges: [
-        {
-          cursor: "c1",
-          node: {
-            id: "1",
-            displayName: "Alice",
-            username: "alice",
-            profilePicture: null,
-          },
-        },
-      ],
-      pageInfo: { hasNextPage: false, endCursor: "c1" },
-    };
-    mockQuerySuccess({ mutualFollows: mockMutualFollows });
-
-    const result = await loadMutualFollows(10);
-
-    expect(result).toEqual(mockMutualFollows);
-  });
-
-  it("passes after cursor when provided", async () => {
-    mockQuerySuccess({ mutualFollows: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } });
-
-    await loadMutualFollows(10, "cursor456");
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const mutualFollowsArgs = (
-      callArg.mutualFollows as { __args: Record<string, unknown> }
-    ).__args;
-    expect(mutualFollowsArgs).toHaveProperty("after", "cursor456");
-  });
-
-  it("omits after from args when not provided", async () => {
-    mockQuerySuccess({ mutualFollows: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } });
-
-    await loadMutualFollows(10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const mutualFollowsArgs = (
-      callArg.mutualFollows as { __args: Record<string, unknown> }
-    ).__args;
-    expect(mutualFollowsArgs).not.toHaveProperty("after");
-  });
-
-  it("returns null on GraphQL errors", async () => {
-    mockQueryGraphqlError("Unauthorized");
-
-    const result = await loadMutualFollows(10);
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    mockQueryNetworkError();
-
-    const result = await loadMutualFollows(10);
-
-    expect(result).toBeNull();
-  });
-});
 
 describe("createDirectMessage", () => {
   const mockChatRoom = {

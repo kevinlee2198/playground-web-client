@@ -82,7 +82,7 @@ export function useNextPages<TEdge>(
       (entries) => {
         if (entries.at(-1)?.isIntersecting) onEndInView();
       },
-      { rootMargin: "100px" },
+      { rootMargin: "100px", scrollMargin: "100px" },
     );
     observer.observe(endOfListRef.current);
 
