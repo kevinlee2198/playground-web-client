@@ -3,12 +3,11 @@ import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/components/chat/actions", () => ({ markChatRoomRead: vi.fn() }));
-vi.mock("@/app/[locale]/chat/actions", () => ({
+vi.mock("@/components/chat/actions", () => ({
   deleteMessage: vi.fn(),
-  sendMediaMessage: vi.fn(),
+  editMessage: vi.fn(),
+  markChatRoomRead: vi.fn(),
   sendMessage: vi.fn(),
-  updateMessage: vi.fn(),
 }));
 vi.mock("@/app/api/read/chat-room/read-chat-room", () => ({ readChatRoom: vi.fn() }));
 vi.mock("@/app/api/read/chat-messages/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
@@ -20,20 +19,32 @@ vi.mock("@/components/chat/member-list-panel", () => ({ MemberListPanel: () => n
 vi.mock("@/components/chat/message-list", () => ({ MessageList: () => null }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
-import { sendMediaMessage, sendMessage } from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import { readChatMessages } from "@/app/api/read/chat-messages/read-chat-messages";
 import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { markChatRoomRead } from "@/components/chat/actions";
+import { markChatRoomRead, sendMessage } from "@/components/chat/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { createUnsentByRoom } from "@/components/chat/unsent";
 import { toast } from "@/components/ui/toast";
-import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import { uploadToS3 } from "@/lib/s3-upload";
 
-type Requested = Awaited<ReturnType<typeof requestChatMediaUpload>>;
+type Sent = Awaited<ReturnType<typeof sendMessage>>;
+
+function workedWith(chatMessage: ChatMessageFragment): Sent {
+  return { kind: "worked", data: { __typename: "SendChatMessageResponse", chatMessage } };
+}
+
+const refused = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+} as const;
+
+const unusableFile = {
+  kind: "refused",
+  error: { __typename: "InputError", reference: "reference-1" },
+} as const;
 
 const room: ChatRoom = {
   __typename: "DirectMessageChatRoom",
@@ -44,18 +55,6 @@ const room: ChatRoom = {
   canLeave: false,
   members: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
 };
-
-async function sendRejectedPhoto(rejection: {
-  rejectionReason: UploadRejectionReason;
-  message?: string;
-}) {
-  vi.mocked(sendMediaMessage).mockResolvedValue({
-    success: false,
-    errorType: "UploadRejectedError",
-    ...rejection,
-  });
-  await sendPhoto();
-}
 
 let readAgain: () => void;
 
@@ -129,33 +128,44 @@ describe("ConversationView refused media", () => {
     });
   });
 
-  it("shows the text of a known reason", async () => {
-    await sendRejectedPhoto({ rejectionReason: "CONTENT_MISMATCH", message: "raw server wording" });
+  it("sends the photo with its caption", async () => {
+    vi.mocked(sendMessage).mockResolvedValue(unusableFile);
 
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-      title: "This file isn't a valid image or video.",
-      type: "error",
+    await sendPhoto();
+
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("alice", {
+      mediaMessage: {
+        chatRoomId: "1",
+        resourceId: "res-1",
+        caption: "Keep this caption",
+        requestId: expect.any(String),
+      },
     });
   });
 
-  it.each([
-    { message: "raw server wording", title: "raw server wording" },
-    { message: undefined, title: "Failed to send message" },
-  ])("shows the general failure for a reason it does not know: $title", async ({ message, title }) => {
-    await sendRejectedPhoto({ rejectionReason: "VIRUS_FOUND" as UploadRejectionReason, message });
+  it("keeps the photo and its caption when the server finds that the file can't be used", async () => {
+    vi.mocked(sendMessage).mockResolvedValue(unusableFile);
 
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
+    const caption = await sendPhoto();
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "This file can't be used. Choose another one.",
+      type: "error",
+    });
+    expect(caption).toHaveValue("Keep this caption");
+    expect(screen.getByText("photo.jpg")).toBeInTheDocument();
+    expect(readChatRoom).toHaveBeenCalledOnce();
   });
 
-  it.each<{ name: string; answer: Requested; title: string }>([
+  it.each([
     {
       name: "the upload is refused",
-      answer: { kind: "refused", error: { __typename: "RefusedError", reference: "reference-1" } },
+      answer: refused,
       title: "That's no longer possible. This page now shows the latest.",
     },
     {
       name: "the file can't be used",
-      answer: { kind: "refused", error: { __typename: "InputError", reference: "reference-1" } },
+      answer: unusableFile,
       title: "This file can't be used. Choose another one.",
     },
   ])("keeps the caption when $name", async ({ answer, title }) => {
@@ -174,23 +184,32 @@ describe("ConversationView refused media", () => {
     expect(uploadToS3).not.toHaveBeenCalled();
   });
 
-  it("shows that nothing can be sent any more after a refused upload", async () => {
+  it.each([
+    { what: "the upload", refuse: () => vi.mocked(requestChatMediaUpload).mockResolvedValue(refused) },
+    { what: "the message", refuse: () => vi.mocked(sendMessage).mockResolvedValue(refused) },
+  ])("shows that nothing can be sent any more, and what was not sent, when $what is refused", async ({ refuse }) => {
     vi.mocked(readChatRoom)
       .mockResolvedValueOnce({ kind: "loaded", data: room })
       .mockResolvedValue({
         kind: "loaded",
         data: { ...room, canSendMessage: false },
       });
-    vi.mocked(requestChatMediaUpload).mockResolvedValue({
-      kind: "refused",
-      error: { __typename: "RefusedError", reference: "reference-1" },
-    });
+    refuse();
 
     await pressSend();
 
     expect(
       await screen.findByText("You can no longer send messages to this person"),
     ).toBeInTheDocument();
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
+    const notSent = screen.getByRole("textbox", { name: "Unsent message" });
+    expect(notSent).toHaveValue("Keep this caption");
+    expect(notSent).toBeEnabled();
+    expect(notSent).toHaveAttribute("readonly");
+    expect(screen.getByText("photo.jpg")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
   });
 
@@ -198,10 +217,7 @@ describe("ConversationView refused media", () => {
     vi.mocked(readChatRoom)
       .mockResolvedValueOnce({ kind: "loaded", data: room })
       .mockReturnValueOnce(new Promise(() => {}));
-    vi.mocked(requestChatMediaUpload).mockResolvedValue({
-      kind: "refused",
-      error: { __typename: "RefusedError", reference: "reference-1" },
-    });
+    vi.mocked(requestChatMediaUpload).mockResolvedValue(refused);
 
     const caption = await sendPhoto();
 
@@ -233,9 +249,8 @@ describe("ConversationView refused media", () => {
   });
 
   it("holds neither the photo nor its caption once they were sent", async () => {
-    vi.mocked(sendMediaMessage).mockResolvedValue({
-      success: true,
-      chatMessage: {
+    vi.mocked(sendMessage).mockResolvedValue(
+      workedWith({
         __typename: "MediaChatMessage",
         id: "1",
         createdDate: "2026-07-04T02:00:00Z",
@@ -245,8 +260,8 @@ describe("ConversationView refused media", () => {
         replyTo: null,
         caption: "Keep this caption",
         resource: null,
-      },
-    });
+      }),
+    );
 
     const caption = await sendPhoto();
 
@@ -428,7 +443,7 @@ describe("ConversationView marking as read", () => {
   });
 
   it("after a failed reading, one's own sent event marks nothing", async () => {
-    vi.mocked(sendMessage).mockResolvedValue({ success: true, chatMessage: mine });
+    vi.mocked(sendMessage).mockResolvedValue(workedWith(mine));
     await open(hello);
     vi.mocked(readChatMessages).mockResolvedValueOnce({ kind: "failed" });
     await catchUp();
@@ -474,7 +489,7 @@ describe("ConversationView marking as read", () => {
   });
 
   it("sending while a message was missed does not mark it", async () => {
-    vi.mocked(sendMessage).mockResolvedValue({ success: true, chatMessage: mine });
+    vi.mocked(sendMessage).mockResolvedValue(workedWith(mine));
     await open(hello);
 
     await send("message 6");
@@ -486,7 +501,7 @@ describe("ConversationView marking as read", () => {
 
   it("a sent photo's answer marks nothing", async () => {
     acceptPhotos();
-    vi.mocked(sendMediaMessage).mockResolvedValue({ success: true, chatMessage: mine });
+    vi.mocked(sendMessage).mockResolvedValue(workedWith(mine));
     vi.mocked(readChatMessages).mockResolvedValue(thread(hello));
 
     const caption = await sendPhoto();

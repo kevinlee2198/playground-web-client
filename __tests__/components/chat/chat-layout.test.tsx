@@ -33,24 +33,25 @@ const mocks = vi.hoisted(() => ({
   readChatRooms: vi.fn(),
   readChatMessages: vi.fn(),
   sendMessage: vi.fn(),
-  updateMessage: vi.fn(),
+  editMessage: vi.fn(),
   deleteMessage: vi.fn(),
   removeMember: vi.fn(),
   leaveChat: vi.fn(),
   markChatRoomRead: vi.fn(),
   requestChatMediaUpload: vi.fn(),
+  uploadToS3: vi.fn(),
   subscribeLive: vi.fn(),
   createdRoom: { current: null as ChatRoomNode | null },
   toastAdd: vi.fn(),
 }));
 
-vi.mock("@/app/[locale]/chat/actions", () => ({
+vi.mock("@/components/chat/actions", () => ({
   sendMessage: mocks.sendMessage,
-  sendMediaMessage: vi.fn(),
-  updateMessage: mocks.updateMessage,
+  editMessage: mocks.editMessage,
   deleteMessage: mocks.deleteMessage,
+  markChatRoomRead: mocks.markChatRoomRead,
 }));
-vi.mock("@/components/chat/actions", () => ({ markChatRoomRead: mocks.markChatRoomRead }));
+vi.mock("@/lib/s3-upload", () => ({ uploadToS3: mocks.uploadToS3 }));
 vi.mock("@/app/api/read/chat-rooms/read-chat-rooms", () => ({
   readChatRooms: mocks.readChatRooms,
 }));
@@ -63,7 +64,8 @@ vi.mock("@/app/[locale]/upload/actions", () => ({
 }));
 vi.mock("@/lib/graphql/ws-client", () => ({ getGraphQLWsClient: () => ({}) }));
 vi.mock("@/lib/graphql/subscribe-live", () => ({ subscribeLive: mocks.subscribeLive }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/i18n/navigation", () => ({
@@ -309,6 +311,21 @@ function answered<T>(data: T) {
 function loaded<T>(nodes: T[], hasMore = false) {
   return answered(page(nodes, hasMore));
 }
+
+function workedWith(chatMessage: ChatMessageFragment) {
+  return { kind: "worked" as const, data: { chatMessage } };
+}
+
+const refused = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+} as const;
+
+function unreachable() {
+  return Promise.reject(new Error("offline"));
+}
+
+const somethingWentWrong = { title: "Something went wrong. Try again.", type: "error" };
 
 type RoomsAnswer = ReadResult<ReturnType<typeof page<ChatRoomNode>>>;
 type RoomAnswer = ReadResult<ChatRoom>;
@@ -971,7 +988,7 @@ describe("ChatLayout conversation", () => {
       ...text("a2", "my reply", 0),
       user: { ...me, firstName: null, lastName: null },
     };
-    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: reply });
+    mocks.sendMessage.mockResolvedValue(workedWith(reply));
     const thread = await openRoom("r-alpha");
 
     typeMessage("my reply");
@@ -985,10 +1002,7 @@ describe("ChatLayout conversation", () => {
   });
 
   it("does not take a reply picked in one room to another", async () => {
-    mocks.sendMessage.mockResolvedValue({
-      success: true,
-      chatMessage: { ...text("a2", "hi alpha", 0), user: me },
-    });
+    mocks.sendMessage.mockReset().mockResolvedValue(workedWith(text("a2", "hi alpha", 0)));
     const thread = await openRoom("r-bravo");
     fireEvent.click(within(thread).getByRole("button", { name: "Reply b1" }));
 
@@ -999,7 +1013,9 @@ describe("ChatLayout conversation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledTimes(1));
-    expect(mocks.sendMessage).toHaveBeenCalledWith("r-alpha", "hi alpha", undefined);
+    expect(mocks.sendMessage.mock.lastCall![1]).toEqual({
+      textMessage: { chatRoomId: "r-alpha", content: "hi alpha", requestId: expect.any(String) },
+    });
   });
 
   it("closes the open room when the viewer is removed from it", async () => {
@@ -1070,8 +1086,6 @@ describe("ChatLayout conversation", () => {
 });
 
 describe("ChatLayout what was not sent", () => {
-  type Sent = { success: boolean; message?: string; chatMessage?: ChatMessageFragment };
-
   function field() {
     return screen.getByRole("textbox", { name: "" });
   }
@@ -1096,13 +1110,33 @@ describe("ChatLayout what was not sent", () => {
   }
 
   function holdSending() {
-    const answer = Promise.withResolvers<Sent>();
-    mocks.sendMessage.mockReset().mockReturnValue(answer.promise);
+    const answer = Promise.withResolvers<ReturnType<typeof workedWith>>();
+    mocks.sendMessage.mockReturnValue(answer.promise);
     return answer;
+  }
+
+  function holdUpload() {
+    const upload = Promise.withResolvers<{ success: boolean }>();
+    mocks.requestChatMediaUpload.mockResolvedValue({
+      kind: "worked",
+      data: { uploadUrl: "https://s3.example.com/put", uploadHeaders: [], resourceId: "res-1" },
+    });
+    mocks.uploadToS3.mockReturnValue(upload.promise);
+    return upload;
+  }
+
+  async function confirmDelete() {
+    const question = await screen.findByRole("alertdialog");
+    await act(async () =>
+      fireEvent.click(within(question).getByRole("button", { name: "Delete" })),
+    );
   }
 
   beforeEach(() => {
     mocks.toastAdd.mockReset();
+    mocks.sendMessage.mockReset();
+    mocks.editMessage.mockReset();
+    mocks.deleteMessage.mockReset();
     URL.createObjectURL = vi.fn(() => "blob:photo");
     URL.revokeObjectURL = vi.fn();
   });
@@ -1184,11 +1218,11 @@ describe("ChatLayout what was not sent", () => {
   });
 
   it.each([
-    { answer: { success: true, updatedDate: "2026-01-02T00:00:00Z" }, isKept: false },
-    { answer: { success: false, message: "Server error" }, isKept: true },
+    { answer: workedWith(text("a1", "my edit")), isKept: false },
+    { answer: { kind: "failed" }, isKept: true },
   ])("after leaving while an edit is saved, keeps it only if that fails: $isKept", async (saving) => {
     const answer = Promise.withResolvers<typeof saving.answer>();
-    mocks.updateMessage.mockReturnValue(answer.promise);
+    mocks.editMessage.mockReturnValue(answer.promise);
     await openRoom("r-alpha");
     press("Edit a1");
     press("Save a1");
@@ -1201,8 +1235,8 @@ describe("ChatLayout what was not sent", () => {
   });
 
   it("goes on with an edit begun while another was being saved", async () => {
-    const saved = Promise.withResolvers<{ success: true; updatedDate: string }>();
-    mocks.updateMessage.mockReturnValue(saved.promise);
+    const saved = Promise.withResolvers<ReturnType<typeof workedWith>>();
+    mocks.editMessage.mockReturnValue(saved.promise);
     mocks.readChatMessages.mockResolvedValueOnce(
       loaded([text("a1", "alpha hello"), text("a2", "alpha again")]),
     );
@@ -1211,30 +1245,122 @@ describe("ChatLayout what was not sent", () => {
     press("Save a1");
     press("Edit a2");
 
-    await act(async () => saved.resolve({ success: true, updatedDate: "2026-01-02T00:00:00Z" }));
+    await act(async () => saved.resolve(workedWith(text("a1", "my edit"))));
 
     expect(within(thread).getByText(/alpha again.*\(editing\)/)).toBeInTheDocument();
   });
 
-  it("gives back what was being sent when sending fails after the chat was left", async () => {
+  it("gives back what was being sent when no answer comes after the chat was left, and sends it as the same message", async () => {
     const answer = holdSending();
     await openRoom("r-alpha");
     press("Reply a1");
     typeMessage("see you at six");
     press("Send");
     press("Back");
-    await act(async () => answer.resolve({ success: false, message: "Server error" }));
-    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith({ title: "Server error", type: "error" });
+    await act(async () => answer.reject(new Error("offline")));
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(somethingWentWrong);
 
     await pick("Alpha");
     expect(field()).toHaveValue("see you at six");
     expect(field()).toBeEnabled();
 
     await act(async () => press("Send"));
-    expect(mocks.sendMessage.mock.calls).toEqual([
-      ["r-alpha", "see you at six", "a1"],
-      ["r-alpha", "see you at six", "a1"],
-    ]);
+    const [first, second] = mocks.sendMessage.mock.calls.map(([, input]) => input);
+    expect(first).toEqual({
+      textMessage: {
+        chatRoomId: "r-alpha",
+        content: "see you at six",
+        replyToId: "a1",
+        requestId: expect.any(String),
+      },
+    });
+    expect(second).toEqual(first);
+  });
+
+  it("goes on sending a photo while another chat is open, and says when that fails", async () => {
+    const upload = holdUpload();
+    mocks.sendMessage.mockImplementation(unreachable);
+    await openRoom("r-alpha");
+    choosePhoto();
+    await act(async () => press("Send"));
+
+    await pick("Bravo");
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+    await act(async () => upload.resolve({ success: true }));
+
+    expect(mocks.sendMessage).toHaveBeenCalledOnce();
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(somethingWentWrong);
+    await pick("Alpha");
+    expect(screen.getByText("photo.jpg")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+
+  it("deletes a message while a photo is still being uploaded", async () => {
+    holdUpload();
+    mocks.deleteMessage.mockResolvedValue({ kind: "worked", data: {} });
+    await openRoom("r-alpha");
+    choosePhoto();
+    await act(async () => press("Send"));
+
+    press("Delete a1");
+    await confirmDelete();
+
+    expect(within(thread()).getByText(/\(deleted\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps an edit open and working when no answer comes to saving it", async () => {
+    mocks.editMessage
+      .mockImplementationOnce(unreachable)
+      .mockResolvedValueOnce(workedWith(text("a1", "my edit")));
+    await openRoom("r-alpha");
+    press("Edit a1");
+
+    await act(async () => press("Save a1"));
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(somethingWentWrong);
+    expect(screen.getByLabelText("Edited text")).toBeInTheDocument();
+
+    await act(async () => press("Save a1"));
+    expect(within(thread()).getByText("my edit")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Edited text")).not.toBeInTheDocument();
+  });
+
+  it("keeps the question open and working when no answer comes to deleting", async () => {
+    mocks.deleteMessage
+      .mockImplementationOnce(unreachable)
+      .mockResolvedValueOnce({ kind: "worked", data: {} });
+    await openRoom("r-alpha");
+    press("Delete a1");
+
+    await confirmDelete();
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(somethingWentWrong);
+
+    await confirmDelete();
+    expect(within(thread()).getByText(/\(deleted\)/)).toBeInTheDocument();
+  });
+
+  it.each([
+    { what: "saving an edit", answer: mocks.editMessage, act: async () => press("Save a1") },
+    {
+      what: "deleting",
+      answer: mocks.deleteMessage,
+      act: async () => {
+        press("Delete a1");
+        await confirmDelete();
+      },
+    },
+  ])("reads the chat again when $what is refused", async ({ answer, act: send }) => {
+    answer.mockResolvedValue(refused);
+    await openRoom("r-alpha");
+    mocks.readChatMessages.mockResolvedValueOnce(loaded([text("a1", "alpha now")]));
+
+    await act(send);
+
+    expect(screen.getByText(/alpha now/, { selector: "li" })).toBeInTheDocument();
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
   });
 
   it("a sending that worked leaves nothing behind", async () => {
@@ -1244,7 +1370,7 @@ describe("ChatLayout what was not sent", () => {
     typeMessage("see you at six");
     press("Send");
     press("Back");
-    await act(async () => answer.resolve({ success: true, chatMessage: text("a2", "see you at six") }));
+    await act(async () => answer.resolve(workedWith(text("a2", "see you at six"))));
 
     await pick("Alpha");
 
@@ -1263,7 +1389,7 @@ describe("ChatLayout what was not sent", () => {
     expect(field()).toBeDisabled();
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
 
-    await act(async () => answer.resolve({ success: true, chatMessage: text("a2", "see you at six") }));
+    await act(async () => answer.resolve(workedWith(text("a2", "see you at six"))));
     expect(field()).toHaveValue("");
     expect(field()).toBeEnabled();
   });
@@ -1972,10 +2098,9 @@ describe("ChatLayout conversation answers out of order", () => {
     }
 
     it("keeps an edit that was just saved", async () => {
-      mocks.updateMessage.mockResolvedValue({
-        success: true,
-        updatedDate: "2020-01-01T00:00:00Z",
-      });
+      mocks.editMessage.mockResolvedValue(
+        workedWith({ ...old, content: "my edit", updatedDate: "2020-01-01T00:00:00Z" }),
+      );
       await openAndReconnect();
 
       await act(async () => click("Save a1"));
@@ -1985,7 +2110,7 @@ describe("ChatLayout conversation answers out of order", () => {
     });
 
     it("keeps a delete that was just made", async () => {
-      mocks.deleteMessage.mockResolvedValue({ success: true });
+      mocks.deleteMessage.mockResolvedValue({ kind: "worked", data: {} });
       await openAndReconnect();
       click("Delete a1");
 
@@ -2062,10 +2187,7 @@ describe("ChatLayout conversation answers out of order", () => {
     });
 
     it("sees the gap behind a message sent meanwhile", async () => {
-      mocks.sendMessage.mockResolvedValue({
-        success: true,
-        chatMessage: text("a9", "my news", 0),
-      });
+      mocks.sendMessage.mockResolvedValue(workedWith(text("a9", "my news", 0)));
       await openAndReconnect();
 
       typeMessage("my news");
@@ -2081,7 +2203,7 @@ describe("ChatLayout conversation answers out of order", () => {
 
   it("sees the gap behind a message sent while the connection was lost", async () => {
     const mine = text("a9", "my news", 0);
-    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: mine });
+    mocks.sendMessage.mockResolvedValue(workedWith(mine));
     mocks.readChatMessages
       .mockResolvedValueOnce(loaded([old]))
       .mockResolvedValueOnce(withOlder([missed, mine]));
@@ -2110,7 +2232,7 @@ describe("ChatLayout conversation answers out of order", () => {
 
   it("sees the gap after the first message of a chat, sent while the connection was lost", async () => {
     const mine = text("a0", "my news", 90);
-    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: mine });
+    mocks.sendMessage.mockResolvedValue(workedWith(mine));
     mocks.readChatMessages
       .mockResolvedValueOnce(loaded([]))
       .mockResolvedValueOnce(withOlder([missed]));
@@ -2126,7 +2248,7 @@ describe("ChatLayout conversation answers out of order", () => {
 
   it("keeps the thread when the newest page is all one's own messages and nothing was missed", async () => {
     const mine = text("a9", "my news", 0);
-    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: mine });
+    mocks.sendMessage.mockResolvedValue(workedWith(mine));
     mocks.readChatMessages
       .mockResolvedValueOnce(loaded([old]))
       .mockResolvedValueOnce(withOlder([mine]));
@@ -2219,23 +2341,6 @@ describe("ChatLayout conversation answers out of order", () => {
     click("Members");
 
     expect(screen.queryByText("Bob")).not.toBeInTheDocument();
-  });
-
-  it("keeps sending closed when a room read before the refusal answers after it", async () => {
-    const reconnected = Promise.withResolvers<RoomAnswer>();
-    mocks.readChatRoom.mockResolvedValueOnce(answered(opened)).mockReturnValueOnce(reconnected.promise);
-    mocks.sendMessage.mockResolvedValue({
-      success: false,
-      errorType: "MutualFollowRequiredError",
-    });
-    await openRoom("r-alpha");
-    await goLive();
-    typeMessage("hi");
-    await act(async () => click("Send"));
-
-    await act(async () => reconnected.resolve(answered(opened)));
-
-    expect(screen.queryByPlaceholderText("Type a message…")).not.toBeInTheDocument();
   });
 
   describe("a read of the conversation that is not loaded", () => {
@@ -2582,7 +2687,7 @@ describe("ChatLayout when live updates start", () => {
       },
     ],
   ])("says nothing when %s brings one's own edit before the answer to saving it", async (_what, bring) => {
-    mocks.updateMessage.mockReturnValue(new Promise(() => {}));
+    mocks.editMessage.mockReturnValue(new Promise(() => {}));
     await openRoom("r-alpha");
     fireEvent.click(screen.getByRole("button", { name: "Edit a1" }));
     fireEvent.change(screen.getByLabelText("Edited text"), { target: { value: "my edit " } });

@@ -5,10 +5,15 @@ import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import { ReadChatRoomDocument } from "@/components/chat/actions.generated";
+import { ReadChatRoomDocument, SendChatMessageDocument } from "@/components/chat/actions.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { answer } from "./graphql-mock";
-import { mockChatRoomListNode } from "./mock-data/chat";
+import {
+  CHAT_CURRENT_USER,
+  mockChatRoomListNode,
+  mockMediaMessage,
+  mockTextMessage,
+} from "./mock-data/chat";
 import { buildConnection } from "./mock-data/connection";
 import { TEST_BACKEND_USER_ID } from "./test-ids";
 
@@ -50,6 +55,26 @@ export function answerMarkingAsRead(next: NextFixture) {
       () => ({ data: { readChatRoom: { __typename: "ReadChatRoomResponse" as const } } }),
       { optional: true },
     ),
+  );
+}
+
+export function answerSending(next: NextFixture, gate?: Promise<void>) {
+  next.onFetch(
+    answer(SendChatMessageDocument, async ({ input: { textMessage, mediaMessage } }) => {
+      await gate;
+      const chatMessage = mediaMessage
+        ? mockMediaMessage({ id: "msg-sent", caption: mediaMessage.caption ?? null })
+        : mockTextMessage({
+            id: "msg-sent",
+            content: textMessage?.content,
+            user: CHAT_CURRENT_USER,
+          });
+      return {
+        data: {
+          sendChatMessage: { __typename: "SendChatMessageResponse" as const, chatMessage },
+        },
+      };
+    }),
   );
 }
 

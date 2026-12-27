@@ -1,4 +1,4 @@
-# From the backend at 67dceefb57d347fdf9e8011c73f1be8f4677623d
+# From the backend at 2adf6fd3dbb5801b6f6018b4d0b5d8997f0571bb
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -359,7 +359,11 @@ type CreateDirectMessageResponse {
 }
 
 input CreateGroupChatInput {
+    """Made by the app when the form opens. Sending it again returns the chat that was created the first time."""
+    requestId: ID
+    """At most 100 characters; more is rejected with a BAD_REQUEST error."""
     name: String!
+    """At most 100 ids; more is rejected with a BAD_REQUEST error."""
     userIds: [ID!]!
 }
 
@@ -374,6 +378,17 @@ input AddChatRoomMemberInput {
 
 type AddChatRoomMemberResponse {
     member: ChatRoomMember!
+}
+
+input AddChatRoomMembersInput {
+    chatRoomId: ID!
+    """At most 100 ids; more is rejected with a BAD_REQUEST error."""
+    userIds: [ID!]!
+}
+
+type AddChatRoomMembersResponse {
+    """Everybody in userIds, also those who were in the chat before."""
+    members: [ChatRoomMember!]!
 }
 
 input RemoveChatRoomMemberInput {
@@ -391,8 +406,12 @@ type SendChatMessageResponse {
 }
 
 input SendTextChatMessageInput {
+    """Made by the app for one message. Sending it again returns the message that was sent the first time."""
+    requestId: ID
     chatRoomId: ID!
+    """At most 5000 characters; more is rejected with a BAD_REQUEST error."""
     content: String!
+    """A message that a person sent in the same chat."""
     replyToId: ID
 }
 
@@ -403,12 +422,19 @@ Sending the message also confirms the resource (transitions it to PERMANENT) —
 do NOT call confirmUpload separately for chat media.
 """
 input SendMediaChatMessageInput {
+    """
+    Made by the app for one message. Sending it again returns the message that was sent the first time, also with
+    another resourceId.
+    """
+    requestId: ID
     chatRoomId: ID!
     """
     The resource ID returned from requestUpload.
     """
     resourceId: ID!
+    """At most 5000 characters; more is rejected with a BAD_REQUEST error."""
     caption: String
+    """A message that a person sent in the same chat."""
     replyToId: ID
 }
 
@@ -423,6 +449,7 @@ input SendChatMessageInput @oneOf {
 
 input UpdateTextChatMessageInput {
     id: ID!
+    """At most 5000 characters; more is rejected with a BAD_REQUEST error."""
     content: String!
 }
 
@@ -596,6 +623,7 @@ type ChatRoomMemberRemovedEvent implements ChatRoomEvent & ChatEvent {
 
 input RenameChatRoomInput {
     chatRoomId: ID!
+    """At most 100 characters; more is rejected with a BAD_REQUEST error."""
     name: String!
 }
 
@@ -627,6 +655,7 @@ type UpdateChatRoomMemberRoleResponse {
 union CreateDirectMessageResult = CreateDirectMessageResponse | RefusedError
 union CreateGroupChatResult = CreateGroupChatResponse | RefusedError
 union AddChatRoomMemberResult = AddChatRoomMemberResponse | RefusedError
+union AddChatRoomMembersResult = AddChatRoomMembersResponse | RefusedError
 union RemoveChatRoomMemberResult = RemoveChatRoomMemberResponse | RefusedError
 union RenameChatRoomResult = RenameChatRoomResponse | RefusedError
 union UpdateChatRoomMemberRoleResult = UpdateChatRoomMemberRoleResponse | RefusedError
@@ -6906,6 +6935,11 @@ type Mutation {
   """
   addChatRoomMember(input: AddChatRoomMemberInput!): AddChatRoomMemberResult!
   """
+  Add people to a group chat: all of them, or nobody. Each must follow you and you them; if one does not, nobody is
+  added. Somebody who is in the chat already stays in it.
+  """
+  addChatRoomMembers(input: AddChatRoomMembersInput!): AddChatRoomMembersResult!
+  """
   Remove a user from the chat room
   """
   removeChatRoomMember(input: RemoveChatRoomMemberInput!): RemoveChatRoomMemberResult!
@@ -6926,7 +6960,8 @@ type Mutation {
   leaveChatRoom(input: LeaveChatRoomInput!): LeaveChatRoomResult!
   """
   Send a chat message. Refused when you are not in the room, it is closed, or, in a direct chat, you no longer follow
-  each other. A media message verifies its upload first, as confirmUpload does.
+  each other, or replyToId is not a message that a person sent in this chat. A media message verifies its upload first,
+  as confirmUpload does.
   """
   sendChatMessage(input: SendChatMessageInput!): SendChatMessageResult!
   """

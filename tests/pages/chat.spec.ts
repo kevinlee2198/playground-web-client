@@ -9,6 +9,7 @@ import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { SendChatMessageDocument } from "@/components/chat/actions.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -20,6 +21,7 @@ import {
   answerChatViewer,
   answerConversations,
   answerMarkingAsRead,
+  answerSending,
   messagesPage,
 } from "../fixtures/chat-answers";
 import { answerFeed } from "../fixtures/game-list-answers";
@@ -36,10 +38,9 @@ import {
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
-const failedSend = () => ({
-  data: null,
-  errors: [{ message: "Server error", extensions: { classification: "INTERNAL_ERROR" } }],
-});
+function failSending(next: NextFixture) {
+  next.onFetch(answer(SendChatMessageDocument, () => new Response(null, { status: 500 })));
+}
 
 const firstGroup = { __typename: "GroupChatRoom", id: "room-first", name: "First Group" } as const;
 
@@ -118,16 +119,7 @@ async function goToTheFeed(page: Page) {
   await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
 }
 
-function serveRoomWithOlderHistory(
-  next: NextFixture,
-  {
-    sendChatMessage,
-    sendResponseGate,
-  }: {
-    sendChatMessage?: Record<string, unknown>;
-    sendResponseGate?: Promise<void>;
-  } = {},
-) {
+function serveRoomWithOlderHistory(next: NextFixture) {
   const initialMessages = Array.from({ length: 40 }, (_, i) =>
     mockTextMessage({
       id: `msg-${i}`,
@@ -155,13 +147,6 @@ function serveRoomWithOlderHistory(
       older: olderPageGate.promise.then(() => olderMessages),
     },
   ]);
-  next.onFetch(
-    answerGraphQL(async ({ field }) => {
-      if (field !== "sendChatMessage") return undefined;
-      await sendResponseGate;
-      return sendChatMessage;
-    }),
-  );
   return olderPageGate;
 }
 
@@ -730,6 +715,7 @@ test.describe("Chat Page", () => {
       }),
     );
     answerConversations(next, [{ room: mockChatRoomDetail(firstGroup) }]);
+    answerSending(next);
 
     await authenticatedPage.goto(`/en/chat?room=${firstGroup.id}`);
     await nextPageAsked.promise;
@@ -796,6 +782,7 @@ test.describe("Chat Page", () => {
         messages: [olderMessage, todayMessage],
       },
     ]);
+    answerSending(next);
 
     await authenticatedPage.goto("/en/chat?room=room-day-boundary");
 
@@ -840,6 +827,7 @@ test.describe("Chat Page", () => {
     answerChatPage(next, { rooms: [roomListEntry] });
     answerConversations(next, [{ room }]);
     acceptUpload(next);
+    answerSending(next);
 
     let putCalled = false;
     let putMethod: string | undefined;
@@ -882,15 +870,9 @@ test.describe("Chat Page", () => {
     answerChatPage(next, { rooms: [roomListEntry] });
     answerConversations(next, [{ room }]);
     next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "sendChatMessage"
-          ? {
-              data: {
-                sendChatMessage: { __typename: "UploadRejectedError", reason: "CONTENT_MISMATCH" },
-              },
-            }
-          : undefined,
-      ),
+      answer(SendChatMessageDocument, () => ({
+        data: { sendChatMessage: { __typename: "InputError" as const, reference: "ref-1" } },
+      })),
     );
     acceptUpload(next);
     await authenticatedPage.route("**/test-s3-put/*", (route) =>
@@ -906,7 +888,7 @@ test.describe("Chat Page", () => {
     await authenticatedPage.getByRole("button", { name: "Send" }).click();
 
     await expect(
-      authenticatedPage.getByText("This file isn't a valid image or video."),
+      authenticatedPage.getByText("This file can't be used. Choose another one."),
     ).toBeVisible();
     await expect(caption).toHaveValue("Keep this caption");
     await expect(authenticatedPage.getByText("photo.png")).toBeVisible();
@@ -1233,6 +1215,7 @@ test.describe("Chat Page", () => {
       next,
     }) => {
       serveRoomWithOlderHistory(next);
+      answerSending(next);
       const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
       await scrollUpWithTheWheel(viewport, scrolledUp);
@@ -1273,7 +1256,8 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     const sendResponseGate = Promise.withResolvers<void>();
-    serveRoomWithOlderHistory(next, { sendResponseGate: sendResponseGate.promise });
+    serveRoomWithOlderHistory(next);
+    answerSending(next, sendResponseGate.promise);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await typeAndSend(authenticatedPage, "A slow send");
@@ -1293,8 +1277,9 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     const sendResponseGate = Promise.withResolvers<void>();
-    serveRoomWithOlderHistory(next, { sendResponseGate: sendResponseGate.promise });
-    await openRoomWithOlderHistory(authenticatedPage);
+    serveRoomWithOlderHistory(next);
+    answerSending(next, sendResponseGate.promise);
+    const viewport = await openRoomWithOlderHistory(authenticatedPage);
     const sendButton = authenticatedPage.getByRole("button", { name: "Send" });
     const glyphSize = (glyph: Locator) =>
       glyph.evaluate((el) => {
@@ -1310,19 +1295,21 @@ test.describe("Chat Page", () => {
     expect(await glyphSize(spinner)).toBe(iconSize);
     expect(iconSize).toBe("16px x 16px");
     sendResponseGate.resolve();
+    await expect(viewport.getByText("A slow send")).toBeVisible();
   });
 
   test("a failed send brings the reader to the newest message without adding one", async ({
     authenticatedPage,
     next,
   }) => {
-    serveRoomWithOlderHistory(next, { sendChatMessage: failedSend() });
+    serveRoomWithOlderHistory(next);
+    failSending(next);
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 1000);
     await typeAndSend(authenticatedPage, "This send fails");
 
-    await expect(authenticatedPage.getByText("Server error")).toBeVisible();
+    await expect(authenticatedPage.getByText("Something went wrong. Try again.")).toBeVisible();
     await expect(viewport.getByText("This send fails")).toHaveCount(0);
     await waitForAnimationFrames(viewport, 3);
     await expectReaderAtTheEnd(viewport);
@@ -1332,7 +1319,8 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    serveRoomWithOlderHistory(next, { sendChatMessage: failedSend() });
+    serveRoomWithOlderHistory(next);
+    failSending(next);
     await authenticatedPage.setViewportSize({ width: 375, height: 667 });
     await openRoomWithOlderHistory(authenticatedPage);
     const field = authenticatedPage.getByPlaceholder("Type a message…");
@@ -1356,6 +1344,7 @@ test.describe("Chat Page", () => {
   }) => {
     serveRoomWithOlderHistory(next);
     acceptUpload(next);
+    answerSending(next);
     await authenticatedPage.route("**/test-s3-put/*", (route) =>
       route.fulfill({ status: 200 }),
     );

@@ -39,9 +39,6 @@ function createRoomWriters(setRoom: Dispatch<SetStateAction<Room>>) {
       }
       return result;
     },
-    closeSending() {
-      changeRoom((room) => ({ ...room, canSendMessage: false }));
-    },
     startRoomRead() {
       const { settle, end } = order.start();
       return {

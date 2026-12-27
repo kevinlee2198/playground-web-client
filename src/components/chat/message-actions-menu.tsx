@@ -12,17 +12,13 @@ import { Edit, MoreHorizontal, Reply, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface MessageActionsMenuProps {
-  isOwn: boolean;
-  canDelete: boolean;
-  onReply: () => void;
+  onReply?: () => void;
   onEdit?: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   className?: string;
 }
 
 export function MessageActionsMenu({
-  isOwn,
-  canDelete,
   onReply,
   onEdit,
   onDelete,
@@ -30,6 +26,8 @@ export function MessageActionsMenu({
 }: MessageActionsMenuProps) {
   const t = useTranslations("chat.message");
   const tCommon = useTranslations("common");
+
+  if (!onReply && !onEdit && !onDelete) return null;
 
   return (
     <DropdownMenu>
@@ -49,17 +47,19 @@ export function MessageActionsMenu({
         <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={onReply}>
-          <Reply className="mr-2 h-4 w-4" />
-          {t("reply")}
-        </DropdownMenuItem>
-        {isOwn && onEdit && (
+        {onReply && (
+          <DropdownMenuItem onClick={onReply}>
+            <Reply className="mr-2 h-4 w-4" />
+            {t("reply")}
+          </DropdownMenuItem>
+        )}
+        {onEdit && (
           <DropdownMenuItem onClick={onEdit}>
             <Edit className="mr-2 h-4 w-4" />
             {tCommon("actions.edit")}
           </DropdownMenuItem>
         )}
-        {(isOwn || canDelete) && (
+        {onDelete && (
           <DropdownMenuItem onClick={onDelete} variant="destructive">
             <Trash2 className="mr-2 h-4 w-4" />
             {tCommon("actions.delete")}

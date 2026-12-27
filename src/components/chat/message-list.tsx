@@ -42,13 +42,14 @@ interface MessageListProps {
   currentUserId: string;
   canModerateMessages: boolean;
   deletedMessageIds: ReadonlySet<string>;
-  onReply: (message: UserChatMessage) => void;
+  onReply?: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
   onLoadOlder: () => void;
   hasOlderMessages: boolean;
   isLoadingOlder: boolean;
   olderFailure: "signIn" | "failed" | null;
   editingMessageId: string | null;
+  isSavingEdit: boolean;
   keptEdit: MessageEdit | null;
   onEditChange: (messageId: string, content: string) => void;
   onSaveEdit: (messageId: string, content: string) => void;
@@ -149,6 +150,7 @@ function MessageListInner({
   hasOlderMessages,
   isLoadingOlder,
   editingMessageId,
+  isSavingEdit,
   keptEdit,
   onEditChange,
   onSaveEdit,
@@ -249,9 +251,10 @@ function MessageListInner({
               isGroupStart={item.isGroupStart}
               canModerateMessages={canModerateMessages}
               isEditing={editingMessageId === message.id}
+              isSavingEdit={isSavingEdit}
               keptEdit={keptEdit?.messageId === message.id ? keptEdit.content : undefined}
               deletedMessageIds={deletedMessageIds}
-              onReply={() => onReply(message)}
+              onReply={onReply && (() => onReply(message))}
               onEditChange={(content) => onEditChange(message.id, content)}
               onSaveEdit={(content) => onSaveEdit(message.id, content)}
               onCancelEdit={onCancelEdit}

@@ -1,7 +1,9 @@
 import { fireEvent, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { expect, it, vi } from "vitest";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
@@ -17,16 +19,17 @@ const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
 };
 
 function show(
-  message: ChatMessage_MediaChatMessage_Fragment,
-  { isOwn = false, canModerateMessages = false } = {},
+  message: ComponentProps<typeof MessageBubble>["message"],
+  props: Partial<ComponentProps<typeof MessageBubble>> = {},
 ) {
   renderWithMessages(
     <MessageBubble
       message={message}
-      isOwn={isOwn}
+      isOwn={false}
       isGroupStart
-      canModerateMessages={canModerateMessages}
+      canModerateMessages={false}
       isEditing={false}
+      isSavingEdit={false}
       deletedMessageIds={new Set()}
       onReply={vi.fn()}
       onEditChange={vi.fn()}
@@ -34,8 +37,20 @@ function show(
       onCancelEdit={vi.fn()}
       onDelete={vi.fn()}
       onScrollToReply={vi.fn()}
+      {...props}
     />,
   );
+}
+
+function edit(content: string, props: Partial<ComponentProps<typeof MessageBubble>> = {}) {
+  const onSaveEdit = vi.fn();
+  const { resource: _resource, caption: _caption, ...message } = photoWithoutFile;
+  show(
+    { ...message, __typename: "TextChatMessage", content: "Hello" },
+    { isOwn: true, isEditing: true, keptEdit: content, onSaveEdit, ...props },
+  );
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  return onSaveEdit;
 }
 
 it("says that a photo's file is missing, and keeps its caption", () => {
@@ -57,9 +72,40 @@ it.each([
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(offered);
 });
 
+it("offers only what is left where nothing can be sent", () => {
+  show(photoWithoutFile, { isOwn: true, onReply: undefined });
+
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
+
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
+});
+
+it("has no menu when there is nothing to offer", () => {
+  show(photoWithoutFile, { onReply: undefined });
+
+  expect(screen.queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
+});
+
 it("says only that a photo was deleted when it was", () => {
   show({ ...photoWithoutFile, deletedDate: "2026-07-05T02:00:00Z" });
 
   expect(screen.getByText("This message was deleted")).toBeInTheDocument();
   expect(screen.queryByText("This file is no longer available.")).not.toBeInTheDocument();
+});
+
+it("does not save an edit that is longer than the server takes, and says so", () => {
+  const onSaveEdit = edit("x".repeat(CHAT_MESSAGE_MAX_LENGTH + 1));
+
+  expect(onSaveEdit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(
+    screen.getByText("Message is too long. Keep it under 5000 characters."),
+  ).toBeInTheDocument();
+});
+
+it("does not save while an edit is being saved", () => {
+  const onSaveEdit = edit("Hello there", { isSavingEdit: true });
+
+  expect(onSaveEdit).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });

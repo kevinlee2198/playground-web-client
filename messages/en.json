@@ -862,7 +862,8 @@
       "captionPlaceholder": "Add a caption…",
       "captionTooLong": "Caption is too long. Keep it under {limit} characters.",
       "messageTooLong": "Message is too long. Keep it under {limit} characters.",
-      "removeReply": "Remove reply"
+      "removeReply": "Remove reply",
+      "unsent": "Unsent message"
     },
     "notices": {
       "originalNotAvailable": "That message isn't loaded yet. Scroll up to find it.",
@@ -895,27 +896,18 @@
     },
     "media": {
       "attachFile": "Attach file",
-      "removeAttachment": "Remove attachment",
-      "rejection": {
-        "NOT_UPLOADED": "The file didn't finish uploading. Try again.",
-        "CONTENT_MISMATCH": "This file isn't a valid image or video."
-      }
+      "removeAttachment": "Remove attachment"
     },
     "systemMessage": {
       "MemberJoinedChatMessage": "{name} joined the chat",
       "MemberLeftChatMessage": "{name} left the chat"
     },
     "errors": {
-      "sendMessage": "Failed to send message",
-      "editMessage": "Failed to edit message",
-      "deleteMessage": "Failed to delete message",
       "removeMember": "Failed to remove member",
       "roomNotFound": "Conversation not found",
       "updateRole": "Failed to update role",
       "leaveChat": "Failed to leave chat",
-      "managedRoom": "Members of this chat are managed by its league or group.",
-      "sendDisabledRecover": "You can no longer message this person. Your unsent message: \"{content}\"",
-      "sendDisabledMedia": "You can no longer message this person, so your photo or video wasn't sent."
+      "managedRoom": "Members of this chat are managed by its league or group."
     },
     "time": {
       "justNow": "Just now",

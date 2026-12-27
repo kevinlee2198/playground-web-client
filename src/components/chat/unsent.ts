@@ -12,6 +12,7 @@ export interface Unsent {
   text: string;
   file: File | null;
   replyTo: UserChatMessage | null;
+  requestId: string | null;
   isSending: boolean;
   edit: MessageEdit | null;
 }
@@ -20,9 +21,16 @@ const NOTHING: Unsent = {
   text: "",
   file: null,
   replyTo: null,
+  requestId: null,
   isSending: false,
   edit: null,
 };
+
+function isSameMessage(a: Unsent, b: Unsent) {
+  return (
+    a.text.trim() === b.text.trim() && a.file === b.file && a.replyTo?.id === b.replyTo?.id
+  );
+}
 
 export function createUnsentByRoom() {
   const byRoom = new Map<string, Unsent>();
@@ -30,7 +38,9 @@ export function createUnsentByRoom() {
   const tellAll = () => listeners.forEach((listener) => listener());
   const of = (roomId: string) => byRoom.get(roomId) ?? NOTHING;
   const change = (roomId: string, changed: Partial<Unsent>) => {
-    byRoom.set(roomId, { ...of(roomId), ...changed });
+    const before = of(roomId);
+    const after = { ...before, ...changed };
+    byRoom.set(roomId, isSameMessage(before, after) ? after : { ...after, requestId: null });
     tellAll();
   };
 

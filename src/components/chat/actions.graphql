@@ -1,3 +1,43 @@
+mutation SendChatMessage($input: SendChatMessageInput!) {
+  sendChatMessage(input: $input) {
+    __typename
+    ... on SendChatMessageResponse {
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation UpdateChatMessage($input: UpdateChatMessageInput!) {
+  updateChatMessage(input: $input) {
+    __typename
+    ... on UpdateChatMessageResponse {
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DeleteChatMessage($input: DeleteChatMessageInput!) {
+  deleteChatMessage(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation ReadChatRoom($input: ReadChatRoomInput!) {
   readChatRoom(input: $input) {
     __typename

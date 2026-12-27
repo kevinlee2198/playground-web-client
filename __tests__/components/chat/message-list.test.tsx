@@ -48,6 +48,7 @@ function showList(props: Partial<ComponentProps<typeof MessageList>>) {
       isLoadingOlder={false}
       olderFailure={null}
       editingMessageId={null}
+      isSavingEdit={false}
       keptEdit={null}
       onEditChange={vi.fn()}
       onSaveEdit={vi.fn()}

@@ -103,7 +103,6 @@ function refuseImports(...patterns) {
   };
 }
 
-const SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD = "src/components/chat/conversation-view.tsx";
 const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
 
 const eslintConfig = defineConfig([
@@ -193,7 +192,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["src/lib/upload-file.ts", SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD],
+    files: ["src/lib/upload-file.ts"],
     rules: refuseImports(NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
   },
   {
