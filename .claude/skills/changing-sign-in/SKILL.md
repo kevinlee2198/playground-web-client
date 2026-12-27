@@ -1,5 +1,5 @@
 ---
-name: better-auth-best-practices
+name: changing-sign-in
 description: Use when changing how sign-in, sign-out, sessions or token renewal work, in `auth.ts`, `proxy.ts` or the token code. Not needed for a page or action that only asks who is signed in.
 ---
 
