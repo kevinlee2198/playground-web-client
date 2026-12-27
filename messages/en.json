@@ -66,6 +66,7 @@
     "feed": "Feed",
     "games": "Games",
     "messages": "Messages",
+    "messagesWithNew": "Messages, {number} new",
     "profile": "Profile",
     "newGame": "New Game",
     "footer": {

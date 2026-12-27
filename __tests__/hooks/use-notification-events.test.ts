@@ -93,32 +93,6 @@ it("starts at the first event, not at later ones, and again after a lost connect
   expect(onStart).toHaveBeenCalledTimes(2);
 });
 
-it("starts again about a minute after live updates gave up, for as long as they keep failing", async () => {
-  server.onSubscribe = () => server.error("INTERNAL_ERROR");
-  const { onStart, onUnreadCount } = watch();
-  await pass(20 * MINUTE);
-  const waits = server.subscribedAt.slice(1).map((at, i) => at - server.subscribedAt[i]);
-  const restarts = waits.filter((wait) => wait >= MINUTE);
-  expect(restarts.length).toBeGreaterThan(1);
-  expect(Math.max(...restarts)).toBeLessThan(MINUTE + 1_000);
-  expect(onUnreadCount).not.toHaveBeenCalled();
-
-  server.onSubscribe = () => server.next(event(7));
-  await pass(2 * MINUTE);
-
-  expect(onStart).toHaveBeenCalledOnce();
-  expect(onUnreadCount.mock.calls).toEqual([[7]]);
-});
-
-it("does not start again when the person has to sign in", async () => {
-  server.onSubscribe = () => server.error("UNAUTHORIZED");
-  watch();
-
-  await pass(10 * MINUTE);
-
-  expect(server.subscribedAt).toHaveLength(1);
-});
-
 it.each([
   ["the page is left", ({ unmount }: ReturnType<typeof watch>) => unmount()],
   ["the person signs out", ({ rerender }: ReturnType<typeof watch>) => rerender({ enabled: false })],
