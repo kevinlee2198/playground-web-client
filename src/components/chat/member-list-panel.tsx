@@ -39,7 +39,7 @@ import {
   setRole,
   transferOwnershipTo,
 } from "./chat-members";
-import { MemberQuestion } from "./member-question";
+import { ChatQuestion } from "./chat-question";
 import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
@@ -402,7 +402,7 @@ export function MemberListPanel({
         />
       )}
 
-      <MemberQuestion
+      <ChatQuestion
         open={!!transferTarget}
         onOpenChange={() => setTransferTarget(null)}
         title={tCommon("actions.transferOwnership")}
@@ -413,7 +413,7 @@ export function MemberListPanel({
         finalFocus={focusAfterDialog}
       />
 
-      <MemberQuestion
+      <ChatQuestion
         open={leaveDialogOpen}
         onOpenChange={setLeaveDialogOpen}
         title={t("leaveChat")}

@@ -1,22 +1,14 @@
 "use client";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useTranslations } from "next-intl";
+import { ChatQuestion } from "./chat-question";
 
 interface DeleteMessageDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   isDeleting: boolean;
+  finalFocus: () => HTMLElement | null;
 }
 
 export function DeleteMessageDialog({
@@ -24,30 +16,22 @@ export function DeleteMessageDialog({
   onOpenChange,
   onConfirm,
   isDeleting,
+  finalFocus,
 }: DeleteMessageDialogProps) {
   const t = useTranslations("chat.deleteConfirm");
   const tCommon = useTranslations("common");
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("title")}</AlertDialogTitle>
-          <AlertDialogDescription>{t("description")}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>
-            {tCommon("actions.cancel")}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={onConfirm}
-            disabled={isDeleting}
-          >
-            {tCommon("actions.delete")}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ChatQuestion
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("title")}
+      description={t("description")}
+      confirmLabel={tCommon("actions.delete")}
+      confirmVariant="destructive"
+      onConfirm={onConfirm}
+      isSending={isDeleting}
+      finalFocus={finalFocus}
+    />
   );
 }

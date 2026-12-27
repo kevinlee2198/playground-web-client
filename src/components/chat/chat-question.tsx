@@ -13,7 +13,7 @@ import {
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode } from "react";
 
-interface MemberQuestionProps {
+interface ChatQuestionProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -25,7 +25,7 @@ interface MemberQuestionProps {
   finalFocus: () => HTMLElement | null;
 }
 
-export function MemberQuestion({
+export function ChatQuestion({
   open,
   onOpenChange,
   title,
@@ -35,7 +35,7 @@ export function MemberQuestion({
   onConfirm,
   isSending,
   finalFocus,
-}: MemberQuestionProps) {
+}: ChatQuestionProps) {
   const t = useTranslations("common");
 
   return (

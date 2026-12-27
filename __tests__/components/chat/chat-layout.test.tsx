@@ -1354,6 +1354,35 @@ describe("ChatLayout what was not sent", () => {
     expect(within(thread()).getByText(/\(deleted\)/)).toBeInTheDocument();
   });
 
+  it("keeps the question open, with the focus in it, while a message is being deleted", async () => {
+    const answer = Promise.withResolvers<{ kind: "worked"; data: object }>();
+    mocks.deleteMessage.mockReturnValue(answer.promise);
+    await openRoom("r-alpha");
+    press("Delete a1");
+    const question = await screen.findByRole("alertdialog");
+    const confirm = within(question).getByRole("button", { name: "Delete" });
+    confirm.focus();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).toHaveAttribute("aria-disabled", "true"));
+
+    expect(confirm).toHaveFocus();
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    expect(question).toBeInTheDocument();
+
+    await act(async () => answer.resolve({ kind: "worked", data: {} }));
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+  });
+
+  it("closes the question when deleting is refused", async () => {
+    mocks.deleteMessage.mockResolvedValue(refused);
+    await openRoom("r-alpha");
+    press("Delete a1");
+
+    await confirmDelete();
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
   it.each([
     { what: "saving an edit", answer: mocks.editMessage, act: async () => press("Save a1") },
     {

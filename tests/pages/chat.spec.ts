@@ -11,6 +11,7 @@ import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-foll
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import {
   CreateDirectMessageDocument,
+  DeleteChatMessageDocument,
   LeaveChatRoomDocument,
   RemoveChatRoomMemberDocument,
   SendChatMessageDocument,
@@ -1443,6 +1444,37 @@ test.describe("Chat Page", () => {
 
     await optionsOf("own").press("Enter");
     await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply", "Edit", "Delete"]);
+  });
+
+  test("the keyboard stays at a message that was just deleted", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerChatPage(next);
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail(),
+        messages: [mockTextMessage({ id: "own", content: "Own", user: CHAT_CURRENT_USER })],
+      },
+    ]);
+    next.onFetch(
+      answer(DeleteChatMessageDocument, () => ({
+        data: { deleteChatMessage: { __typename: "DeleteChatMessageResponse" as const } },
+      })),
+    );
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    const message = authenticatedPage.locator("#message-own");
+    const options = message.getByRole("button", { name: "More options" });
+    await waitUntilLive(options);
+
+    await options.press("Enter");
+    await authenticatedPage.getByRole("menuitem", { name: "Delete" }).press("Enter");
+    const question = authenticatedPage.getByRole("alertdialog");
+    await question.getByRole("button", { name: "Delete" }).press("Enter");
+
+    await expect(question).toHaveCount(0);
+    await expect(message).toHaveText(/This message was deleted/);
+    await expect(message).toBeFocused();
   });
 
   test("group room with no membership flags hides Leave and Add", async ({

@@ -2,7 +2,7 @@
 
 import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
-import { MemberQuestion } from "./member-question";
+import { ChatQuestion } from "./chat-question";
 
 interface RemoveMemberDialogProps {
   open: boolean;
@@ -25,7 +25,7 @@ export function RemoveMemberDialog({
   const tCommon = useTranslations("common");
 
   return (
-    <MemberQuestion
+    <ChatQuestion
       open={open}
       onOpenChange={onOpenChange}
       title={t("removeConfirmTitle")}

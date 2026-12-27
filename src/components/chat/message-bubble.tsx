@@ -235,7 +235,11 @@ export function MessageBubble({
   }
 
   return (
-    <Message align={isOwn ? "end" : "start"} id={`message-${message.id}`}>
+    <Message
+      align={isOwn ? "end" : "start"}
+      id={`message-${message.id}`}
+      tabIndex={isDeleted ? -1 : undefined}
+    >
       {!isOwn &&
         (isGroupStart ? (
           <MessageAvatar>

@@ -335,11 +335,18 @@ export function ConversationView({
           isUserChatMessage(message) ? { ...message, deletedDate } : message,
         );
         setDeleteDialogOpen(false);
-        setMessageToDelete(null);
       },
-      readAgain: onReadAgain,
+      readAgain: () => {
+        setDeleteDialogOpen(false);
+        onReadAgain();
+      },
     });
   };
+
+  const focusAfterDeleting = () =>
+    messageToDelete && deletedMessageIds.has(messageToDelete)
+      ? document.getElementById(`message-${messageToDelete}`)
+      : null;
 
   const handleLoadOlder = async () => {
     if (!messagesPageInfo?.hasPreviousPage || isLoadingOlder) return;
@@ -437,6 +444,7 @@ export function ConversationView({
             onOpenChange={setDeleteDialogOpen}
             onConfirm={handleDelete}
             isDeleting={isDeleting}
+            finalFocus={focusAfterDeleting}
           />
         </>
       ) : (
