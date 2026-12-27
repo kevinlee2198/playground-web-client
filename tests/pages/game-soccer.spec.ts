@@ -100,6 +100,9 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
     "YC",
     "RC",
   ]);
+  await expect(cell("Maya Lee, Assists, 2")).toBeVisible();
+  await expect(cell("Maya Lee, Saves, 3")).toBeVisible();
+  await expect(cell("Maya Lee, Yellow cards, 5")).toBeVisible();
 
   await cell("Maya Lee, Goals, 1").click();
   await add("Goals").click();

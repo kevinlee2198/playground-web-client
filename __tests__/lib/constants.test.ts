@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { assertEnumType, assertInputObjectType, buildSchema, getNamedType } from "graphql";
 import { describe, it, expect } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
@@ -28,6 +29,30 @@ describe("the status filter", () => {
 });
 
 describe("a sport's format", () => {
+  const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));
+  const sports = assertInputObjectType(schema.getType("GameSportInput")).getFields();
+
+  it.each(Object.values(SportType))("is offered with every other the backend has for %s", (sport) => {
+    const { format } = assertInputObjectType(sports[sport.toLowerCase()].type).getFields();
+    const formats = format ? assertEnumType(getNamedType(format.type)).getValues() : [];
+
+    expect(getFormats(sport).toSorted()).toEqual(formats.map(({ name }) => name).toSorted());
+  });
+
+  it("is played by two teams, or by two people in singles", () => {
+    const sides = Object.values(SportType).flatMap((sport) =>
+      getFormats(sport).map((format) => [
+        format,
+        getSportParticipationType(sport, format),
+        getSportMaxParticipants(sport, format),
+      ]),
+    );
+
+    expect(sides).toEqual(
+      sides.map(([format]) => [format, format === "SINGLES" ? "INDIVIDUAL" : "TEAM", 2]),
+    );
+  });
+
   it.each(Object.values(SportType).flatMap((sport) => getFormats(sport).map((format) => [sport, format])))(
     "is read from the settings of a %s game: %s",
     (sport, format) => {
