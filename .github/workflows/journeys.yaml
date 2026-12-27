@@ -45,7 +45,10 @@ jobs:
           OTHER_REPOSITORY: ${{ inputs.backend-commit && 'playground-web-client' || 'playground-backend' }}
           GIT_TERMINAL_PROMPT: "0"
         run: |
-          refs="$(git ls-remote "https://github.com/kevinlee2198/$OTHER_REPOSITORY" "refs/heads/$BRANCH" refs/heads/main)"
+          refs="$(git ls-remote "https://github.com/kevinlee2198/$OTHER_REPOSITORY" "refs/heads/$BRANCH" refs/heads/main)" || {
+            echo "Could not read $OTHER_REPOSITORY. If it is private now, this step needs its read token too, not only the checkout"
+            exit 1
+          }
           other="$(awk '
             $2 == "refs/heads/" ENVIRON["BRANCH"] { same = $1 }
             $2 == "refs/heads/main" { main = $1 }
