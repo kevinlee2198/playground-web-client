@@ -80,7 +80,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
   }: {
     open: boolean;
     roomId: string;
-    members: { node: ChatRoomMemberFragment }[];
+    members: ChatRoom["members"];
     isDirectMessage: boolean;
     viewerCan: ChatRoom["viewerCan"];
     onMembersChange: (change: MembersChange) => void;
@@ -101,7 +101,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
         <p>{isDirectMessage ? "direct message" : "group"}</p>
         <p>{viewerCan.removeMember ? "can remove" : "cannot remove"}</p>
         <ul>
-          {members.map((edge) => (
+          {members.edges.map((edge) => (
             <li key={edge.node.id}>
               {edge.node.user.displayName}
               <button
@@ -246,6 +246,7 @@ function detailRoom(id: string, name: string): ChatRoom {
     },
     members: {
       edges: [{ node: { id: "m1", user: me, role: ChatRoomRole.MEMBER, joinedDate: "" } }],
+      pageInfo: { hasNextPage: false, endCursor: null },
     },
   };
 }

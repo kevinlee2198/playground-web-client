@@ -4,6 +4,7 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
 import { ChatMessagesDocument } from "@/app/api/read/chat-messages/chat-messages.generated";
 import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
+import { ChatRoomMembersDocument } from "@/app/api/read/chat-room-members/chat-room-members.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
@@ -1356,6 +1357,7 @@ test.describe("Chat Page", () => {
         },
       },
     ],
+    pageInfo: { hasNextPage: false, endCursor: null },
   });
 
   test("the Jump to Latest button sits in the middle of the thread", async ({
@@ -1518,6 +1520,67 @@ test.describe("Chat Page", () => {
     });
   }
 
+  test("the member panel goes on past fifty", async ({ authenticatedPage, next }) => {
+    const group = { __typename: "GroupChatRoom", id: "room-league", name: "League" } as const;
+    const others = Array.from({ length: 52 }, (_, i) => ({
+      id: `member-${i + 2}`,
+      user: { ...CHAT_OTHER_USER, id: `other-${i + 2}`, displayName: `Player ${i + 2}` },
+      role: "MEMBER" as const,
+      joinedDate: new Date().toISOString(),
+    }));
+    const [viewer] = groupMembers("OWNER", "MEMBER").edges;
+    const room = mockChatRoomDetail({
+      ...group,
+      viewerCan: {
+        sendMessage: true,
+        addMember: false,
+        removeMember: true,
+        leave: false,
+        updateMemberRole: false,
+      },
+      members: {
+        edges: [viewer, ...others.slice(0, 49).map((node) => ({ node }))],
+        pageInfo: { hasNextPage: true, endCursor: "cursor-50" },
+      },
+    });
+    const nextPageGate = Promise.withResolvers<void>();
+    const askedAfter: unknown[] = [];
+    answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
+    answerConversations(next, [{ room }]);
+    next.onFetch(
+      answer(ChatRoomMembersDocument, async ({ after }) => {
+        askedAfter.push(after);
+        await nextPageGate.promise;
+        return { data: { chatRoom: { members: buildConnection(others.slice(49)) } } };
+      }),
+    );
+
+    await authenticatedPage.goto("/en/chat?room=room-league");
+    const openMembers = authenticatedPage.getByRole("button", { name: "Members" });
+    await waitUntilLive(openMembers);
+    await openMembers.click();
+    const panel = authenticatedPage.getByRole("dialog", { name: "Members" });
+    const remove = panel.getByRole("button", { name: "Remove" });
+    await expect(remove).toHaveCount(49);
+    expect(askedAfter).toEqual([]);
+
+    const removeFiftieth = remove.nth(48);
+    await removeFiftieth.evaluate((button) => button.scrollIntoView({ block: "end" }));
+    await remove.nth(47).focus();
+    await authenticatedPage.keyboard.press("Tab");
+    await expect(removeFiftieth).toBeFocused();
+    await expect(panel.getByText("Loading…")).toBeVisible();
+
+    nextPageGate.resolve();
+    await expect(remove).toHaveCount(52);
+    await expect(removeFiftieth).toBeFocused();
+    await expect(panel.getByText("Loading…")).toHaveCount(0);
+    await authenticatedPage.keyboard.press("Tab");
+    await expect(remove.nth(49)).toBeFocused();
+    await expect(panel.getByText("Player 51", { exact: true })).toBeInViewport();
+    expect(askedAfter).toEqual(["cursor-50"]);
+  });
+
   test("being removed from the open room takes it off the list and closes it", async ({
     authenticatedPage,
     next,
@@ -1666,6 +1729,7 @@ test.describe("Chat Page", () => {
             node: { id: "member-3", user: fastFriend, role: "OWNER", joinedDate: new Date().toISOString() },
           },
         ],
+        pageInfo: { hasNextPage: false, endCursor: null },
       },
     });
     const slowRoomAsked = Promise.withResolvers<void>();

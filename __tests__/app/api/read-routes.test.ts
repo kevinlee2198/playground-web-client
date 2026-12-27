@@ -3,7 +3,7 @@ import "next/dist/server/node-environment-baseline";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
-import { GameInvitationStatus, GameRole, GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
+import { ChatRoomRole, GameInvitationStatus, GameRole, GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
@@ -57,6 +57,7 @@ it.each([
   ["blocked-users", () => import("@/app/api/read/blocked-users/route")],
   ["chat-messages", () => import("@/app/api/read/chat-messages/route")],
   ["chat-room", () => import("@/app/api/read/chat-room/route")],
+  ["chat-room-members", () => import("@/app/api/read/chat-room-members/route")],
   ["chat-rooms", () => import("@/app/api/read/chat-rooms/route")],
   ["current-user", () => import("@/app/api/read/current-user/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
@@ -84,6 +85,10 @@ const chatMessages = {
   pageInfo: { hasPreviousPage: false, startCursor: null },
 };
 const chatRoom = { __typename: "GroupChatRoom", id: "21", name: "Sunday Group" };
+const chatRoomMembers = {
+  edges: [{ node: { id: "51", role: ChatRoomRole.MEMBER, user: { id: "11", displayName: "Ada" } } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
 const chatRooms = {
   edges: [{ node: { __typename: "GroupChatRoom", id: "21", name: "Sunday Group" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -123,6 +128,15 @@ it.each([
     data: { chatRoom },
     list: chatRoom,
     asksFor: "($id:ID!){chatRoom(id:$id){",
+  },
+  {
+    path: "chat-room-members",
+    load: () => import("@/app/api/read/chat-room-members/route"),
+    variables: { chatRoomId: "21", after: "cursor-50" },
+    data: { chatRoom: { members: chatRoomMembers } },
+    list: chatRoomMembers,
+    asksFor:
+      "($chatRoomId:ID!$after:String){chatRoom(id:$chatRoomId){members(first:50 after:$after){",
   },
   {
     path: "chat-rooms",
@@ -240,6 +254,7 @@ it.each([
 describe.each([
   ["chat-room", () => import("@/app/api/read/chat-room/route"), { id: "21" }],
   ["chat-messages", () => import("@/app/api/read/chat-messages/route"), { chatRoomId: "21" }],
+  ["chat-room-members", () => import("@/app/api/read/chat-room-members/route"), { chatRoomId: "21" }],
 ])("%s", (path, load, variables) => {
   it.each([
     ["not found", "FORBIDDEN", "notFound"],

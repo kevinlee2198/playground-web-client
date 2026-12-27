@@ -92,7 +92,8 @@ export function ConversationView({
   const tRoot = useTranslations();
   const owner = usePageSubject();
 
-  const { room, changeMembers, closeSending, startRoomRead } = useConversationRoom();
+  const { room, changeMembers, readMoreMembers, closeSending, startRoomRead } =
+    useConversationRoom();
   const {
     thread,
     addArrived,
@@ -473,7 +474,8 @@ export function ConversationView({
           open={membersOpen}
           onOpenChange={setMembersOpen}
           roomId={roomId}
-          members={room.members.edges}
+          members={room.members}
+          readMoreMembers={(after) => readMoreMembers(roomId, after)}
           currentUserId={currentUserId}
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
           onMembersChange={handleMembersChange}

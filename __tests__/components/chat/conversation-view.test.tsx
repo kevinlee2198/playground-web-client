@@ -39,7 +39,7 @@ const room: ChatRoom = {
     leave: false,
     updateMemberRole: false,
   },
-  members: { edges: [] },
+  members: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
 };
 
 async function sendRejectedPhoto(rejection: {

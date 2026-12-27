@@ -18,6 +18,10 @@ query ChatRoom($id: ID!) {
           ...ChatRoomMember
         }
       }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
     }
   }
 }
