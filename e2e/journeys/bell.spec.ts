@@ -14,7 +14,7 @@ test(
 
     await bensPage.goto("/en/games");
     await signIn(bensPage, ben);
-    const starts = await openLive(bensPage, "/en/games", NotificationEventsDocument);
+    const { starts } = await openLive(bensPage, "/en/games", NotificationEventsDocument);
     await expect(bensPage.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
 
     await annsPage.goto("/en/games");

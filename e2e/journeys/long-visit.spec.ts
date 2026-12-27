@@ -13,7 +13,7 @@ test("a page stays signed in and live after its first token has run out", async 
 
   await page.goto("/en/games");
   await signIn(page, ann);
-  const starts = await openLive(page, `/en/game/${game.gameId}`, GameEventsDocument);
+  const { starts } = await openLive(page, `/en/game/${game.gameId}`, GameEventsDocument);
 
   const firstExpiresAt = await page.evaluate(async (): Promise<number> => {
     const response = await fetch("/api/live-token", { method: "POST" });

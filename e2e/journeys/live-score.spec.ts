@@ -20,7 +20,7 @@ test(
 
     await bensPage.goto("/en/games");
     await signIn(bensPage, ben);
-    const starts = await openLive(bensPage, `/en/game/${gameId}`, GameEventsDocument);
+    const { starts } = await openLive(bensPage, `/en/game/${gameId}`, GameEventsDocument);
     await expect(bensGame.getByText(`${sides[0].name} vs ${sides[1].name}`)).toBeVisible();
 
     await annsPage.getByRole("button", { name: "Add Score" }).click();

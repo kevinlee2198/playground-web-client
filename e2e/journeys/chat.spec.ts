@@ -21,7 +21,7 @@ test(
 
     await bensPage.goto("/en/games");
     await signIn(bensPage, ben);
-    const starts = await openLive(bensPage, chat, ChatEventsDocument);
+    const { starts, received } = await openLive(bensPage, chat, ChatEventsDocument);
     await expect(bensMessages).toBeVisible();
 
     await annsPage.goto("/en/games");
@@ -34,5 +34,8 @@ test(
 
     await expect(bensMessages.getByText(text)).toBeVisible();
     expect(starts(), "the message should come as an event, not with a new start").toBe(1);
+    expect(received(), "the message should come as an event, not by reading again").toContain(
+      "ChatMessageSentEvent",
+    );
   },
 );
