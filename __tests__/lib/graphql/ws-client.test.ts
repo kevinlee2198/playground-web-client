@@ -198,6 +198,11 @@ describe("the connection", () => {
       "Bearer token 2",
       "Bearer token 3",
     ]);
+    expect(server.connections.map(({ closedByClient }) => closedByClient)).toEqual([
+      null,
+      null,
+      null,
+    ]);
     expect(error).not.toHaveBeenCalled();
   });
 
