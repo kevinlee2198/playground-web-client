@@ -35,11 +35,10 @@ export function useNotificationEvents({
   );
 
   useEffect(() => {
-    if (!enabled) disposeGraphQLWsClient();
-  }, [enabled]);
-
-  useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      disposeGraphQLWsClient();
+      return;
+    }
 
     const client = getGraphQLWsClient(person);
     let restartTimer: ReturnType<typeof setTimeout> | undefined;

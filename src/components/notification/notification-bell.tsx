@@ -66,6 +66,7 @@ export function NotificationBell() {
   function readList() {
     const request = { isOutdated: false };
     newestRequestRef.current = request;
+    setShown((prev) => ({ ...prev, loading: "list" }));
 
     const first = Math.max(PAGE_SIZE, shownCountRef.current);
     void readNotifications({ first }).then((result) => {
@@ -90,11 +91,6 @@ export function NotificationBell() {
     });
   }
 
-  function loadNotifications() {
-    setShown((prev) => ({ ...prev, loading: "list" }));
-    readList();
-  }
-
   const changeNotifications = useCallback(
     (change: (notifications: NotificationEntryFragment[]) => NotificationEntryFragment[]) =>
       setShown((prev) => ({ ...prev, notifications: change(prev.notifications) })),
@@ -105,7 +101,7 @@ export function NotificationBell() {
     enabled: !!session?.user,
     person: session?.subject ?? null,
     onStart: () => {
-      if (isOpen) loadNotifications();
+      if (isOpen) readList();
     },
     onUnreadCount: setUnreadCount,
     onArrived: (notification) => {
@@ -250,7 +246,7 @@ export function NotificationBell() {
             hasNextPage={pageInfo?.hasNextPage ?? false}
             onLoadMore={handleLoadMore}
             onMarkAsRead={handleMarkAsRead}
-            onRetry={loadNotifications}
+            onRetry={readList}
           />
         </ScrollArea>
       </PopoverContent>
