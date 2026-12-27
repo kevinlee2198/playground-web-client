@@ -3,25 +3,16 @@ import { describe, expect, it } from "vitest";
 
 import { SportBadge } from "@/components/game/sport-badge";
 import { SportType } from "@/graphql/enums.generated";
+import messages from "../../../messages/en.json";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
-
-const NAMES: Record<SportType, string> = {
-  BASKETBALL: "Basketball",
-  TENNIS: "Tennis",
-  FOOTBALL: "Football",
-  PICKLEBALL: "Pickleball",
-  BASEBALL: "Baseball",
-  VOLLEYBALL: "Volleyball",
-  SOCCER: "Soccer",
-};
 
 describe("SportBadge", () => {
   it.each(Object.values(SportType))("names %s and wears its own colours", (sport) => {
     renderWithMessages(<SportBadge sportType={sport} />);
 
     const colour = `sport-${sport.toLowerCase()}`;
-    expect(screen.getByRole("img", { name: NAMES[sport] })).toHaveClass(
+    expect(screen.getByRole("img", { name: messages.sports[sport] })).toHaveClass(
       `bg-${colour}`,
       `text-${colour}-foreground`,
     );

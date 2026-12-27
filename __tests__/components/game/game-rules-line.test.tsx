@@ -6,22 +6,23 @@ import { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
+import { withoutRules } from "../../helpers/without-rules";
 
 type Metadata<Name extends GameMetadataFragment["__typename"]> = Extract<
   GameMetadataFragment,
   { __typename: Name }
 >;
 
-const baseball = (innings: number | null): Metadata<"BaseballGameMetadata"> => ({
+const baseball = (innings: number): Metadata<"BaseballGameMetadata"> => ({
   __typename: "BaseballGameMetadata",
   innings,
 });
-const basketball = (periods: number | null): Metadata<"BasketballGameMetadata"> => ({
+const basketball = (periods: number): Metadata<"BasketballGameMetadata"> => ({
   __typename: "BasketballGameMetadata",
   basketballFormat: "FIVE_ON_FIVE",
   periods,
 });
-const football = (periods: number | null): Metadata<"FootballGameMetadata"> => ({
+const football = (periods: number): Metadata<"FootballGameMetadata"> => ({
   __typename: "FootballGameMetadata",
   footballFormat: "FLAG_FOOTBALL",
   periods,
@@ -115,16 +116,6 @@ const LINES: Record<SportType, [string, GameMetadataFragment][]> = {
   ],
 };
 
-const NOTHING_CHOSEN: Record<SportType, GameMetadataFragment> = {
-  BASEBALL: baseball(null),
-  BASKETBALL: basketball(null),
-  FOOTBALL: football(null),
-  TENNIS: tennis(),
-  PICKLEBALL: pickleball(),
-  VOLLEYBALL: volleyball(),
-  SOCCER: soccer(null, null),
-};
-
 function renderLine(sportType: SportType, metadata: GameMetadataFragment) {
   return renderWithMessages(<GameRulesLine sportType={sportType} metadata={metadata} />);
 }
@@ -142,14 +133,10 @@ describe("GameRulesLine", () => {
   });
 
   it.each<[string, SportType, GameMetadataFragment]>([
-    ...Object.values(SportType).map(
-      (sportType) =>
-        [sportType, sportType, NOTHING_CHOSEN[sportType]] satisfies [
-          string,
-          SportType,
-          GameMetadataFragment,
-        ],
-    ),
+    ...Object.values(SportType).map((sportType): [string, SportType, GameMetadataFragment] => {
+      const [[, metadata]] = LINES[sportType];
+      return [sportType, sportType, withoutRules(metadata)];
+    }),
     ["tennis with its switch off", "TENNIS", tennis({ tiebreakFinalSet: false })],
     [
       "pickleball with its switch off and a scoring type the app does not know",

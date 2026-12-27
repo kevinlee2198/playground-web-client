@@ -10,6 +10,7 @@ import {
   TennisFormat,
   VolleyballFormat,
 } from "@/graphql/enums.generated";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
 
 function isValueOf<T extends string>(
   values: Record<string, T>,
@@ -248,17 +249,10 @@ function knownFormat(value: string): SportFormat | null {
  * Due to GraphQL field conflict resolution, each metadata type uses
  * an aliased format field (basketballFormat, tennisFormat, etc.).
  */
-export function getFormatFromMetadata(
-  metadata:
-    | { __typename: "BaseballGameMetadata" }
-    | { __typename: "BasketballGameMetadata"; basketballFormat: string }
-    | { __typename: "TennisGameMetadata"; tennisFormat: string }
-    | { __typename: "FootballGameMetadata"; footballFormat: string }
-    | { __typename: "PickleballGameMetadata"; pickleballFormat: string }
-    | { __typename: "VolleyballGameMetadata"; volleyballFormat: string }
-    | { __typename: "SoccerGameMetadata"; soccerFormat: string },
-): SportFormat | null {
+export function getFormatFromMetadata(metadata: GameMetadataFragment): SportFormat | null {
   switch (metadata.__typename) {
+    case "BaseballGameMetadata":
+      return null;
     case "BasketballGameMetadata":
       return knownFormat(metadata.basketballFormat);
     case "TennisGameMetadata":
@@ -272,6 +266,7 @@ export function getFormatFromMetadata(
     case "SoccerGameMetadata":
       return knownFormat(metadata.soccerFormat);
     default:
+      metadata satisfies never;
       return null;
   }
 }

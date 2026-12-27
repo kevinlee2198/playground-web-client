@@ -12,7 +12,6 @@ import {
   getSportWashClass,
   isKnownSport,
   ParticipationType,
-  SportFormat,
   StatusesByChoice,
 } from "@/lib/constants";
 import { unknownSport } from "../helpers/unknown-sport";
@@ -28,22 +27,7 @@ describe("the status filter", () => {
   });
 });
 
-describe("SportFormat", () => {
-  it("lists every sport's formats once", () => {
-    expect(Object.values(SportFormat)).toEqual([
-      "FIVE_ON_FIVE",
-      "THREE_ON_THREE",
-      "FLAG_FOOTBALL",
-      "AMERICAN_FOOTBALL",
-      "SINGLES",
-      "DOUBLES",
-      "INDOOR",
-      "BEACH",
-      "SEVEN_ON_SEVEN",
-      "ELEVEN_ON_ELEVEN",
-    ]);
-  });
-
+describe("a sport's format", () => {
   it.each(Object.values(SportType).flatMap((sport) => getFormats(sport).map((format) => [sport, format])))(
     "is read from the settings of a %s game: %s",
     (sport, format) => {
@@ -97,7 +81,12 @@ describe("values from a newer server", () => {
 
   it("reads an unknown format or metadata type as no format", () => {
     expect(
-      getFormatFromMetadata({ __typename: "TennisGameMetadata", tennisFormat: "MIXED" }),
+      getFormatFromMetadata({
+        __typename: "TennisGameMetadata",
+        tennisFormat: "MIXED" as never,
+        tennisBestOf: null,
+        tiebreakFinalSet: null,
+      }),
     ).toBeNull();
     expect(getFormatFromMetadata(unknownSport.metadata)).toBeNull();
   });

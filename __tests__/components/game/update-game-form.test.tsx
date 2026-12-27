@@ -13,6 +13,7 @@ import messages from "../../../messages/en.json";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
+import { withoutRules } from "../../helpers/without-rules";
 
 const { mockUpdateGame } = vi.hoisted(() => ({ mockUpdateGame: vi.fn() }));
 
@@ -301,9 +302,9 @@ describe("UpdateGameForm's numbers", () => {
 
   it.each(
     Object.values(SportType).flatMap((sportType) =>
-      getRules(sportType).flatMap(({ kind, name }) =>
-        kind === "number" ? [[sportType, name] as const] : [],
-      ),
+      getRules(sportType)
+        .filter(({ kind }) => kind === "number")
+        .map(({ name }) => [sportType, name] as const),
     ),
   )("an emptied number of a %s game is sent as null: %s", async (sportType, rule) => {
     openWith(sportType, OPENED[sportType]);
@@ -446,13 +447,7 @@ describe("UpdateGameForm's location", () => {
 
 describe("UpdateGameForm", () => {
   it.each(Object.values(SportType))("shows what nobody chose for a %s game as not set, and sends only what was changed", async (sportType) => {
-    const metadata = Object.fromEntries(
-      Object.entries(OPENED[sportType]).map(([name, value]) => [
-        name,
-        name === "__typename" || name.endsWith("Format") ? value : null,
-      ]),
-    ) as GameMetadataFragment;
-    renderForm({ sportType, metadata });
+    renderForm({ sportType, metadata: withoutRules(OPENED[sportType]) });
     press("Game Rules");
     for (const list of screen.queryAllByRole("combobox")) expect(list).toHaveTextContent("Not set");
     for (const number of screen.queryAllByRole("spinbutton")) expect(number).toHaveValue(null);
