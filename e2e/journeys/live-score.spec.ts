@@ -19,7 +19,7 @@ test(
 
     await bensPage.goto("/en/games");
     await signIn(bensPage, ben);
-    await openLiveGame(bensPage, gameId);
+    const starts = await openLiveGame(bensPage, gameId);
     await expect(bensGame.getByText(`${sides[0].name} vs ${sides[1].name}`)).toBeVisible();
 
     await annsPage.getByRole("button", { name: "Add Score" }).click();
@@ -29,5 +29,6 @@ test(
 
     await expect(bensGame.getByText("21", { exact: true })).toBeVisible();
     await expect(bensGame.getByText("17", { exact: true })).toBeVisible();
+    expect(starts(), "the score should come as an event, not with a new start").toBe(1);
   },
 );

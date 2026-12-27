@@ -14,15 +14,17 @@ test("a page stays signed in and live after its first token has run out", async 
   await signIn(page, ann);
   const starts = await openLiveGame(page, game.gameId);
 
-  let firstExpiresAt: number | undefined;
+  const firstExpiresAt = await page.evaluate(async (): Promise<number> => {
+    const response = await fetch("/api/live-token", { method: "POST" });
+    return (await response.json()).expiresAt;
+  });
+
   let startsBeforeRenewal = 0;
   await page.waitForResponse(
     async (response) => {
       if (!response.url().endsWith("/api/live-token") || !response.ok()) return false;
       startsBeforeRenewal = starts();
-      const expiresAt: number | undefined = (await response.json())?.expiresAt;
-      firstExpiresAt ??= expiresAt;
-      return expiresAt! > firstExpiresAt!;
+      return (await response.json())?.expiresAt > firstExpiresAt;
     },
     { timeout: 150_000 },
   );
