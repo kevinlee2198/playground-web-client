@@ -20,27 +20,67 @@ import type { UserRefFragment } from "@/graphql/user.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useSearchResults } from "@/hooks/use-search-results";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type Ref,
+  type SetStateAction,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
 export type ChosenPerson = Pick<UserRefFragment, "id" | "displayName">;
 
 type Person = UserRefFragment | UserSearchResultFragment;
 
+export interface MutualFollowSelectorHandle {
+  readAgain: () => void;
+}
+
 interface MutualFollowSelectorProps {
   chosen: ChosenPerson[];
-  onChosenChange: (people: ChosenPerson[]) => void;
+  onChosenChange: Dispatch<SetStateAction<ChosenPerson[]>>;
   memberUserIds?: string[];
+  handleRef?: Ref<MutualFollowSelectorHandle>;
+}
+
+async function noLongerMutual(people: ChosenPerson[]): Promise<Set<string>> {
+  const missing = new Set(people.map(({ id }) => id));
+  let after: string | null = null;
+  do {
+    const result = await readMutualFollows({ after });
+    if (result.kind !== "loaded") return new Set();
+    const { edges, pageInfo }: MutualFollowsPage = result.data;
+    edges.forEach(({ node }) => missing.delete(node.id));
+    after = pageInfo.hasNextPage ? pageInfo.endCursor : null;
+  } while (after && missing.size > 0);
+  return missing;
 }
 
 export function MutualFollowSelector({
   chosen,
   onChosenChange,
   memberUserIds = [],
+  handleRef,
 }: MutualFollowSelectorProps) {
   const t = useTranslations("chat");
   const [text, setText] = useState("");
   const search = useSearchResults(text, 20);
   const searchBoxRef = useRef<HTMLInputElement>(null);
+  const [listReading, setListReading] = useState(0);
+
+  useImperativeHandle(handleRef, () => ({
+    readAgain() {
+      search.searchAgain();
+      setListReading((count) => count + 1);
+      void noLongerMutual(chosen).then((gone) =>
+        onChosenChange((people) => people.filter(({ id }) => !gone.has(id))),
+      );
+    },
+  }));
 
   function focusSearchBox() {
     searchBoxRef.current?.focus();
@@ -118,7 +158,7 @@ export function MutualFollowSelector({
           <TypographyMuted>{t("selectedCount", { count: chosen.length })}</TypographyMuted>
         </div>
       </PeopleSearch>
-      {text.trim() ? null : <MutualFollows renderPerson={renderPerson} />}
+      {text.trim() ? null : <MutualFollows key={listReading} renderPerson={renderPerson} />}
     </div>
   );
 }

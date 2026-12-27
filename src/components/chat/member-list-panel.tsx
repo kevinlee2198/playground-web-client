@@ -35,13 +35,14 @@ import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import type { ReadResult } from "@/lib/graphql/read-for";
+import { sentenceOfError } from "@/lib/graphql-result";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
-import { useId, useState, useTransition } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+import { useId, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
-import type { ChosenPerson } from "./mutual-follow-selector";
+import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const MutualFollowSelector = dynamic(
@@ -95,9 +96,11 @@ export function MemberListPanel({
   const t = useTranslations("chat.members");
   const tChat = useTranslations("chat");
   const tCommon = useTranslations("common");
+  const format = useFormatter();
   const formatForViewer = useFormatForViewer();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
+  const selectorRef = useRef<MutualFollowSelectorHandle>(null);
   const [isPending, startTransition] = useTransition();
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
@@ -116,7 +119,8 @@ export function MemberListPanel({
   const memberUserIds = members.edges.map((edge) => edge.node.user.id);
 
   const handleAddDialogOpenChange = (newOpen: boolean) => {
-    if (!newOpen && !isPending) setChosen([]);
+    if (isPending) return;
+    if (!newOpen) setChosen([]);
     setAddDialogOpen(newOpen);
   };
 
@@ -128,35 +132,33 @@ export function MemberListPanel({
     startTransition(async () => {
       try {
         const results = await Promise.all(
-          chosen.map(({ id }) => addMember(roomId, id)),
+          chosen.map(async (person) => ({ person, ...(await addMember(roomId, person.id)) })),
         );
+        const added = results.flatMap(({ member }) => member ?? []);
+        const leftOut = results.filter(({ success }) => !success);
+        if (added.length > 0) onMembersChange(addMembers(added));
 
-        const failedAdds = results.filter((r) => !r.success);
-
-        if (failedAdds.length > 0) {
-          const hasMutualFollowError = failedAdds.some(
-            (r) => r.errorType === "MutualFollowRequiredError",
-          );
-          const hasManagedRoomError = failedAdds.some(
-            (r) => r.errorType === "ManagedChatRoomError",
-          );
-          toast.add({
-            title: hasMutualFollowError
-              ? tChat("mutualFollowRequired")
-              : hasManagedRoomError
-                ? tChat("errors.managedRoom")
-                : tChat("errors.addMember"),
-            type: "error",
-          });
-        } else {
-          onMembersChange(addMembers(results.flatMap(({ member }) => member ?? [])));
+        if (leftOut.length === 0) {
           toast.add({ title: t("add") + " successful", type: "success" });
           setAddDialogOpen(false);
           setChosen([]);
+          return;
         }
+
+        const isRefused = leftOut.some(({ errorType }) => sentenceOfError(errorType) === "refused");
+        const names = format.list(leftOut.map(({ person }) => person.displayName));
+        toast.add({
+          title:
+            added.length > 0
+              ? t("notAdded", { names })
+              : tCommon(`outcomes.${isRefused ? "refused" : "failed"}`),
+          type: "error",
+        });
+        setChosen(leftOut.map(({ person }) => person));
+        if (isRefused) selectorRef.current?.readAgain();
       } catch (error) {
         console.error("Error adding members:", error);
-        toast.add({ title: tChat("errors.addMember"), type: "error" });
+        toast.add({ title: tCommon("outcomes.failed"), type: "error" });
       }
     });
   };
@@ -388,6 +390,7 @@ export function MemberListPanel({
           </DialogHeader>
 
           <MutualFollowSelector
+            handleRef={selectorRef}
             chosen={chosen}
             onChosenChange={setChosen}
             memberUserIds={memberUserIds}

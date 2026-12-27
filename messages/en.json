@@ -845,6 +845,7 @@
     "members": {
       "title": "Members",
       "add": "Add Member",
+      "notAdded": "Not added: {names}",
       "removeConfirm": "Are you sure you want to remove {name} from this chat?",
       "role": {
         "ADMIN": "Admin",
@@ -882,8 +883,6 @@
       "sendMessage": "Failed to send message",
       "editMessage": "Failed to edit message",
       "deleteMessage": "Failed to delete message",
-      "createRoom": "Failed to create conversation",
-      "addMember": "Failed to add member",
       "removeMember": "Failed to remove member",
       "roomNotFound": "Conversation not found",
       "updateRole": "Failed to update role",
@@ -915,7 +914,6 @@
       "characterCount": "{count} / {max} characters"
     },
     "message": "Message",
-    "cannotMessageBlocked": "Cannot message this user",
     "games": {
       "title": "Game History",
       "emptyTitle": "No games yet.",

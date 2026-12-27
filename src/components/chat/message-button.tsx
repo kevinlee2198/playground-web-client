@@ -4,6 +4,7 @@ import { createDirectMessage } from "@/app/[locale]/chat/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useRouter } from "@/i18n/navigation";
+import { sentenceOfError } from "@/lib/graphql-result";
 import { MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -15,6 +16,7 @@ interface MessageButtonProps {
 
 export function MessageButton({ userId }: MessageButtonProps) {
   const t = useTranslations("profile");
+  const tOutcomes = useTranslations("common.outcomes");
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -27,14 +29,14 @@ export function MessageButton({ userId }: MessageButtonProps) {
 
       if (result.success && result.chatRoom) {
         router.push(`/chat?room=${result.chatRoom.id}`);
-      } else if (result.errorType === "UserBlockedError") {
-        toast.add({ title: t("cannotMessageBlocked"), type: "error" });
       } else {
-        toast.add({ title: result.message || "Failed to create conversation", type: "error" });
+        const sentence = sentenceOfError(result.errorType);
+        toast.add({ title: tOutcomes(sentence), type: "error" });
+        if (sentence === "refused") router.refresh();
       }
     } catch (error) {
       console.error("Error creating/finding DM:", error);
-      toast.add({ title: "Failed to start conversation", type: "error" });
+      toast.add({ title: tOutcomes("failed"), type: "error" });
     } finally {
       setIsLoading(false);
     }

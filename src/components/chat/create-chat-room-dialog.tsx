@@ -17,9 +17,11 @@ import {
 import { Input } from "@/components/ui/input";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
-import type { ChosenPerson } from "./mutual-follow-selector";
+import { CHAT_ROOM_NAME_MAX_LENGTH } from "@/lib/constants";
+import { sentenceOfError } from "@/lib/graphql-result";
+import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 
 const MutualFollowSelector = dynamic(
   () =>
@@ -43,58 +45,40 @@ export function CreateChatRoomDialog({
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const [groupName, setGroupName] = useState("");
   const [isPending, startTransition] = useTransition();
+  const selectorRef = useRef<MutualFollowSelectorHandle>(null);
 
   const handleCreate = () => {
-    if (chosen.length === 0) {
+    const isGroup = chosen.length > 1;
+    const name = groupName.trim();
+    if (isGroup && !name) {
+      toast.add({ title: t("groupNameRequired"), type: "error" });
       return;
     }
 
-    if (chosen.length === 1) {
-      // DM: idempotent mutation handles existing room check
-      startTransition(async () => {
-        try {
-          const result = await createDirectMessage(chosen[0].id);
+    startTransition(async () => {
+      try {
+        const result = isGroup
+          ? await createGroupChat(
+              name,
+              chosen.map(({ id }) => id),
+            )
+          : await createDirectMessage(chosen[0].id);
 
-          if (result.success && result.chatRoom) {
-            onRoomCreated(result.chatRoom);
-            onOpenChange(false);
-            resetForm();
-          } else if (result.errorType === "MutualFollowRequiredError") {
-            toast.add({ title: t("mutualFollowRequired"), type: "error" });
-          } else {
-            toast.add({ title: result.message || t("errors.createRoom"), type: "error" });
-          }
-        } catch (error) {
-          console.error("Error in DM creation:", error);
-          toast.add({ title: t("errors.createRoom"), type: "error" });
+        if (result.success && result.chatRoom) {
+          onRoomCreated(result.chatRoom);
+          onOpenChange(false);
+          resetForm();
+          return;
         }
-      });
-    } else {
-      if (!groupName.trim()) {
-        toast.add({ title: t("groupNameRequired"), type: "error" });
-        return;
+
+        const sentence = sentenceOfError(result.errorType);
+        toast.add({ title: tCommon(`outcomes.${sentence}`), type: "error" });
+        if (sentence === "refused") selectorRef.current?.readAgain();
+      } catch (error) {
+        console.error("Error in chat creation:", error);
+        toast.add({ title: tCommon("outcomes.failed"), type: "error" });
       }
-
-      startTransition(async () => {
-        try {
-          const result = await createGroupChat(
-            groupName.trim(),
-            chosen.map(({ id }) => id),
-          );
-
-          if (result.success && result.chatRoom) {
-            onRoomCreated(result.chatRoom);
-            onOpenChange(false);
-            resetForm();
-          } else {
-            toast.add({ title: result.message || t("errors.createRoom"), type: "error" });
-          }
-        } catch (error) {
-          console.error("Error in group creation:", error);
-          toast.add({ title: t("errors.createRoom"), type: "error" });
-        }
-      });
-    }
+    });
   };
 
   const resetForm = () => {
@@ -103,9 +87,8 @@ export function CreateChatRoomDialog({
   };
 
   const handleOpenChange = (newOpen: boolean) => {
-    if (!newOpen && !isPending) {
-      resetForm();
-    }
+    if (isPending) return;
+    if (!newOpen) resetForm();
     onOpenChange(newOpen);
   };
 
@@ -118,6 +101,7 @@ export function CreateChatRoomDialog({
 
         <div className="space-y-4">
           <MutualFollowSelector
+            handleRef={selectorRef}
             chosen={chosen}
             onChosenChange={setChosen}
           />
@@ -132,6 +116,7 @@ export function CreateChatRoomDialog({
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder={t("groupName")}
+                maxLength={CHAT_ROOM_NAME_MAX_LENGTH}
                 disabled={isPending}
               />
             </div>
