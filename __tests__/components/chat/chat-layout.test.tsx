@@ -1351,6 +1351,10 @@ describe("ChatLayout conversation answers out of order", () => {
       .mockResolvedValueOnce(withOlder([old, missed]));
     await openRoom("r-alpha");
     click("Load older");
+    expect(mocks.readChatMessages).toHaveBeenLastCalledWith(
+      { chatRoomId: "r-alpha", before: "older" },
+      expect.anything(),
+    );
 
     await reconnect();
     await act(async () => older.resolve(loaded([text("a0", "alpha oldest", 90)])));
