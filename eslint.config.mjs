@@ -51,7 +51,7 @@ const NO_OWN_UPLOAD = {
 const NO_OWN_LIST_OBSERVER = {
   name: "IntersectionObserver",
   message:
-    "Load more with useNextPages from @/hooks/use-next-pages and end the list with EndOfList from @/components/playground/end-of-list.",
+    "Load more with useNextPages from @/hooks/use-next-pages, or useMoreOfLiveList from @/hooks/use-more-of-live-list when live events change the list, and end the list with EndOfList from @/components/playground/end-of-list.",
 };
 
 const NO_GET_SESSION = {
@@ -76,7 +76,6 @@ const NO_SUBSCRIPTION_WITHOUT_RETRY = {
 
 const SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD = "src/components/chat/conversation-view.tsx";
 const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
-const LIST_OBSERVERS_TO_CONVERT = ["src/components/chat/chat-room-list.tsx"];
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -191,8 +190,8 @@ const eslintConfig = defineConfig([
   {
     files: [
       "src/hooks/use-next-pages.ts",
+      "src/hooks/use-more-of-live-list.ts",
       FIRST_PAGE_IS_READ_IN_THE_BROWSER,
-      ...LIST_OBSERVERS_TO_CONVERT,
     ],
     rules: { "no-restricted-globals": "off" },
   },
