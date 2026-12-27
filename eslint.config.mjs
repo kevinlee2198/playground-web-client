@@ -33,7 +33,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "src/components/notification/actions.ts",
   "src/components/profile/follow-request-actions.ts",
   "src/hooks/use-chat-subscription.ts",
-  "src/hooks/use-notification-subscription.ts",
   "src/lib/graphql-request.ts",
 ].map((file) => file.replace(/[[\]]/g, "\\$&"));
 

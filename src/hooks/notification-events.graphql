@@ -1,0 +1,8 @@
+subscription NotificationEvents {
+  notificationEvents {
+    unreadCount
+    notification {
+      ...NotificationEntry
+    }
+  }
+}

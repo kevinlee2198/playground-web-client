@@ -2,8 +2,9 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NotificationsQuery } from "@/app/api/read/notifications/notifications.generated";
+import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
+import type { useNotificationEvents as UseNotificationEvents } from "@/hooks/use-notification-events";
 import type { ReadResult } from "@/lib/graphql/read-for";
-import type { FollowRequestReceivedNotification, Notification } from "@/lib/types/notification";
 import { ErrorPage } from "../../helpers/error-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -15,17 +16,16 @@ const {
   readCurrentUser,
   readNotifications,
   markNotificationsAsRead,
-  useNotificationSubscription,
+  useNotificationEvents,
   approveFollowRequest,
   toast,
 } = vi.hoisted(() => ({
-  session: { subject: "a", user: { name: "Test User" } },
+  session: { subject: "a", user: { name: "Test User" }, session: { id: "1" } },
   useSession: vi.fn(),
   readCurrentUser: vi.fn(),
   readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
   markNotificationsAsRead: vi.fn(),
-  useNotificationSubscription:
-    vi.fn<(options: { onNotification: (notification: Notification) => void }) => void>(),
+  useNotificationEvents: vi.fn<typeof UseNotificationEvents>(),
   approveFollowRequest: vi.fn(),
   toast: { add: vi.fn() },
 }));
@@ -33,7 +33,7 @@ const {
 vi.mock("@/lib/auth-client", () => ({ useSession }));
 vi.mock("@/lib/who-is-here", () => ({ recheck: vi.fn() }));
 vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
-vi.mock("@/hooks/use-notification-subscription", () => ({ useNotificationSubscription }));
+vi.mock("@/hooks/use-notification-events", () => ({ useNotificationEvents }));
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
   Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
@@ -53,15 +53,15 @@ import { CurrentUserProvider } from "@/components/auth/current-user";
 import { NotificationBell } from "@/components/notification/notification-bell";
 import { Navbar } from "@/components/playground/navbar";
 
-const POLL_INTERVAL = 5 * 60 * 1000;
+const TEN_MINUTES = 10 * 60_000;
 
-function followRequest(id: string, displayName: string): FollowRequestReceivedNotification {
+function followRequest(id: string, displayName: string): NotificationEntryFragment {
   return {
     __typename: "FollowRequestReceivedNotification",
     id,
     isRead: false,
     createdDate: new Date().toISOString(),
-    requester: { id: `user-${id}`, username: id, displayName },
+    requester: { username: id, displayName },
     followRequest: { id: `request-${id}` },
   };
 }
@@ -71,7 +71,7 @@ const bob = followRequest("bob", "Bob");
 const FAILED: Read = { kind: "failed" };
 
 function loaded(
-  nodes: FollowRequestReceivedNotification[],
+  nodes: NotificationEntryFragment[],
   endCursor: string | null = null,
 ): Read {
   return {
@@ -116,9 +116,26 @@ async function press(name: string) {
   await settle();
 }
 
-async function arrive(notification: Notification) {
-  act(() => useNotificationSubscription.mock.lastCall?.[0].onNotification(notification));
+function events() {
+  return useNotificationEvents.mock.lastCall![0];
+}
+
+async function start() {
+  act(() => events().onStart());
   await settle();
+}
+
+function count(unreadCount: number) {
+  act(() => events().onUnreadCount(unreadCount));
+}
+
+async function arrive(notification: NotificationEntryFragment) {
+  act(() => events().onArrived(notification));
+  await settle();
+}
+
+function markAllRead() {
+  return screen.queryByRole("button", { name: "Mark all read" });
 }
 
 function expectPageKept() {
@@ -129,7 +146,7 @@ function expectPageKept() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
-  Object.assign(session, { subject: "a", user: { name: "Test User" } });
+  Object.assign(session, { subject: "a", user: { name: "Test User" }, session: { id: "1" } });
   useSession.mockReturnValue({ data: session });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -139,41 +156,120 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("NotificationBell when no answer comes", () => {
-  it("keeps the page when the first load gets no answer", async () => {
-    readNotifications.mockResolvedValue(FAILED);
-
+describe("the number on the bell", () => {
+  it.each([
+    [0, "", "Notifications"],
+    [1, "1", "Notifications, 1 new"],
+    [9, "9", "Notifications, 9 new"],
+    [10, "9+", "Notifications, 9+ new"],
+  ])("for %i unread it shows %j and is called %j", async (unread, shown, name) => {
     await renderPage();
 
-    expectPageKept();
-    expect(bell()).toHaveTextContent(/^Notifications$/);
-    expect(toast.add).not.toHaveBeenCalled();
+    count(unread);
+
+    expect(bell()).toHaveAccessibleName(name);
+    expect(bell().querySelector("[aria-hidden]:not(svg)")?.textContent ?? "").toBe(shown);
   });
 
-  it("keeps the page and the count when the five-minute load gets no answer, and loads again after five more", async () => {
-    readNotifications.mockResolvedValueOnce(loaded([alice]));
+  it("is the last event's, whatever the list holds, and is not there while the list is open", async () => {
+    readNotifications.mockResolvedValue(loaded([alice, bob]));
     await renderPage();
-    readNotifications.mockResolvedValueOnce(FAILED);
+    count(5);
 
-    await settle(POLL_INTERVAL);
+    await pressBell();
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(bell()).toHaveAccessibleName("Notifications");
+
+    await pressBell();
+    expect(bell()).toHaveAccessibleName("Notifications, 5 new");
+
+    count(4);
+    expect(bell()).toHaveAccessibleName("Notifications, 4 new");
+  });
+});
+
+describe("when the list is read", () => {
+  it("is not read before the bell is opened, whatever arrives", async () => {
+    await renderPage();
+
+    await start();
+    count(1);
+    await arrive(alice);
+    await settle(TEN_MINUTES);
+
+    expect(readNotifications).not.toHaveBeenCalled();
+  });
+
+  it("is read on opening, and again on a new start while it is open, but not for a new number or as time passes", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    count(3);
+    await settle(TEN_MINUTES);
+    expect(readNotifications).toHaveBeenCalledExactlyOnceWith({ first: 10 });
+    readNotifications.mockResolvedValue(loaded([bob]));
+
+    await start();
 
     expect(readNotifications).toHaveBeenCalledTimes(2);
-    expectPageKept();
-    expect(bell()).toHaveTextContent("1");
-    expect(toast.add).not.toHaveBeenCalled();
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(screen.queryByText("Alice")).not.toBeInTheDocument();
 
-    readNotifications.mockResolvedValueOnce(loaded([bob, alice]));
-    await settle(POLL_INTERVAL);
-
-    expect(bell()).toHaveTextContent("2");
+    await pressBell();
+    await start();
+    expect(readNotifications).toHaveBeenCalledTimes(2);
   });
 
+  it("shows only what the new answer brings when the bell is opened again", async () => {
+    readNotifications.mockResolvedValueOnce(loaded([alice]));
+    await renderPage();
+    await pressBell();
+    await pressBell();
+    await arrive(bob);
+    readNotifications.mockReturnValueOnce(new Promise(() => {}));
+
+    await pressBell();
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByText("Alice")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bob")).not.toBeInTheDocument();
+  });
+});
+
+describe("a notification that arrives while the list is open", () => {
+  it("is shown on top, without reading the list again", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+
+    await arrive(bob);
+
+    const [first, second] = screen.getAllByRole("button", { name: /^Approve/ });
+    expect(first).toHaveAccessibleName("Approve Bob");
+    expect(second).toHaveAccessibleName("Approve Alice");
+    expect(readNotifications).toHaveBeenCalledOnce();
+  });
+
+  it("is shown once, and stays read, when the list already has it", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
+    await renderPage();
+    await pressBell();
+    await press("Mark all read");
+
+    await arrive(alice);
+
+    expect(screen.getAllByRole("button", { name: "Approve Alice" })).toHaveLength(1);
+    expect(markAllRead()).not.toBeInTheDocument();
+  });
+});
+
+describe("NotificationBell when no answer comes", () => {
   it.each<Read>([FAILED, { kind: "signIn" }])(
     "offers Try again in the list when the load after a press ends in $kind",
     async (answer) => {
-      readNotifications.mockResolvedValueOnce(loaded([]));
-      await renderPage();
       readNotifications.mockResolvedValueOnce(answer);
+      await renderPage();
 
       await pressBell();
 
@@ -189,12 +285,13 @@ describe("NotificationBell when no answer comes", () => {
     },
   );
 
-  it("keeps the entries when the load after a press gets no answer, and Try again reads the list again", async () => {
+  it("keeps the entries when the read after a new start gets no answer, and Try again reads the list again", async () => {
     readNotifications.mockResolvedValueOnce(loaded([alice]));
     await renderPage();
+    await pressBell();
     readNotifications.mockResolvedValueOnce(FAILED);
 
-    await pressBell();
+    await start();
 
     expectPageKept();
     expect(screen.getByText("Alice")).toBeInTheDocument();
@@ -207,12 +304,13 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
   });
 
-  it("shows no failure when the load after a press succeeds and only the one before it failed", async () => {
+  it("shows no failure when the read after a new start succeeds and only the one before it failed", async () => {
     const first = Promise.withResolvers<Read>();
     const second = Promise.withResolvers<Read>();
     readNotifications.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     await renderPage();
     await pressBell();
+    await start();
 
     first.resolve(FAILED);
     await settle();
@@ -271,8 +369,9 @@ describe("NotificationBell when no answer comes", () => {
   it("keeps the entries and Try again in place while the list is read again after a failure", async () => {
     readNotifications.mockResolvedValueOnce(loaded([alice]));
     await renderPage();
-    readNotifications.mockResolvedValueOnce(FAILED);
     await pressBell();
+    readNotifications.mockResolvedValueOnce(FAILED);
+    await start();
     readNotifications.mockReturnValueOnce(new Promise(() => {}));
 
     await press("Try again");
@@ -302,13 +401,13 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
 
-  it("leaves the focus alone when a five-minute load fails", async () => {
+  it("leaves the focus alone when the read after a new start fails", async () => {
     readNotifications.mockResolvedValue(loaded([alice]));
     await renderPage();
     await pressBell();
     const answer = Promise.withResolvers<Read>();
     readNotifications.mockReturnValueOnce(answer.promise);
-    await settle(POLL_INTERVAL);
+    await start();
     act(() => (document.activeElement as HTMLElement).blur());
     expect(document.body).toHaveFocus();
 
@@ -318,7 +417,7 @@ describe("NotificationBell when no answer comes", () => {
     expect(screen.getByRole("button", { name: "Try again" })).not.toHaveFocus();
   });
 
-  it("keeps the focus on Try again when a five-minute load fails after Load More did", async () => {
+  it("keeps the focus on Try again when the read after a new start fails after Load More did", async () => {
     readNotifications.mockResolvedValue(loaded([alice], "cursor-1"));
     await renderPage();
     await pressBell();
@@ -326,7 +425,7 @@ describe("NotificationBell when no answer comes", () => {
     screen.getByRole("button", { name: "Load More" }).focus();
     await press("Load More");
 
-    await settle(POLL_INTERVAL);
+    await start();
 
     expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
   });
@@ -361,7 +460,7 @@ describe("NotificationBell when no answer comes", () => {
     expect(document.activeElement).not.toContainElement(screen.getByText("Bob"));
   });
 
-  it("keeps the entries and the focus on one of them while and after the five-minute load reads the open list again", async () => {
+  it("keeps the entries and the focus on one of them while and after a new start reads the open list again", async () => {
     readNotifications.mockResolvedValue(loaded([alice]));
     await renderPage();
     await pressBell();
@@ -370,8 +469,8 @@ describe("NotificationBell when no answer comes", () => {
     const approve = screen.getByRole("button", { name: "Approve Alice" });
     approve.focus();
 
-    await settle(POLL_INTERVAL);
-    expect(readNotifications).toHaveBeenCalledTimes(3);
+    await start();
+    expect(readNotifications).toHaveBeenCalledTimes(2);
     expect(approve).toHaveFocus();
 
     answer.resolve(loaded([bob, alice]));
@@ -380,13 +479,13 @@ describe("NotificationBell when no answer comes", () => {
     expect(approve).toHaveFocus();
   });
 
-  it("announces a five-minute load that gets no answer while the list is open", async () => {
+  it("announces a read after a new start that gets no answer", async () => {
     readNotifications.mockResolvedValue(loaded([]));
     await renderPage();
     await pressBell();
     readNotifications.mockResolvedValueOnce(FAILED);
 
-    await settle(POLL_INTERVAL);
+    await start();
 
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
   });
@@ -400,19 +499,19 @@ describe("NotificationBell when no answer comes", () => {
     await press("Mark all read");
 
     expectPageKept();
-    expect(bell()).toHaveTextContent("1");
+    expect(markAllRead()).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Follow Request"));
     await settle();
 
     expect(markNotificationsAsRead).toHaveBeenCalledTimes(2);
-    expect(bell()).toHaveTextContent("1");
+    expect(markAllRead()).toBeInTheDocument();
 
     markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
     await press("Mark all read");
 
     expect(markNotificationsAsRead).toHaveBeenCalledTimes(3);
-    expect(bell()).toHaveTextContent(/^Notifications$/);
+    expect(markAllRead()).not.toBeInTheDocument();
   });
 
   it("keeps the page and the buttons when approving a follow request gets no answer", async () => {
@@ -438,6 +537,7 @@ describe("NotificationBell when answers overlap", () => {
     readNotifications.mockReturnValueOnce(older.promise).mockResolvedValueOnce(loaded([bob]));
     await renderPage();
     await pressBell();
+    await start();
     expect(screen.getByText("Bob")).toBeInTheDocument();
 
     older.resolve(loaded([alice]));
@@ -454,7 +554,7 @@ describe("NotificationBell when answers overlap", () => {
     await pressBell();
     readNotifications.mockReturnValueOnce(more.promise);
     await press("Load More");
-    await settle(POLL_INTERVAL);
+    await start();
 
     more.resolve(loaded([bob]));
     await settle();
@@ -475,12 +575,11 @@ describe("NotificationBell when answers overlap", () => {
     approve.focus();
     readNotifications.mockResolvedValueOnce(loaded([...firstPage.slice(1), alice, bob], "cursor-3"));
 
-    await settle(POLL_INTERVAL);
+    await start();
 
     expect(readNotifications).toHaveBeenLastCalledWith({ first: 12 });
     expect(approve).toHaveFocus();
     expect(screen.queryByText("Early 0")).not.toBeInTheDocument();
-    expect(bell()).toHaveTextContent("11");
 
     await press("Load More");
 
@@ -495,8 +594,9 @@ describe("NotificationBell when answers overlap", () => {
     readNotifications.mockResolvedValueOnce(loaded([alice]));
     markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
     await renderPage();
-    readNotifications.mockReturnValueOnce(older.promise);
     await pressBell();
+    readNotifications.mockReturnValueOnce(older.promise);
+    await start();
     fireEvent.click(screen.getByText(pressed));
     await settle();
     readNotifications.mockReturnValueOnce(new Promise(() => {}));
@@ -505,7 +605,7 @@ describe("NotificationBell when answers overlap", () => {
     await settle();
 
     expect(readNotifications).toHaveBeenCalledTimes(3);
-    expect(bell()).toHaveTextContent(/^Notifications$/);
+    expect(markAllRead()).not.toBeInTheDocument();
   });
 
   it("keeps an entry as read when the list is read while it is being marked", async () => {
@@ -515,17 +615,16 @@ describe("NotificationBell when answers overlap", () => {
     await pressBell();
     await press("Mark all read");
 
-    await settle(POLL_INTERVAL);
+    await start();
 
-    expect(readNotifications).toHaveBeenCalledTimes(3);
-    expect(bell()).toHaveTextContent(/^Notifications$/);
+    expect(readNotifications).toHaveBeenCalledTimes(2);
+    expect(markAllRead()).not.toBeInTheDocument();
   });
 
   it("reads again when an entry arrived while the list was read", async () => {
     const older = Promise.withResolvers<Read>();
-    readNotifications.mockResolvedValueOnce(loaded([alice]));
-    await renderPage();
     readNotifications.mockReturnValueOnce(older.promise);
+    await renderPage();
     await pressBell();
     await arrive(bob);
     readNotifications.mockResolvedValueOnce(loaded([bob, alice]));
@@ -533,7 +632,7 @@ describe("NotificationBell when answers overlap", () => {
     older.resolve(loaded([alice]));
     await settle();
 
-    expect(readNotifications).toHaveBeenCalledTimes(3);
+    expect(readNotifications).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Bob")).toBeInTheDocument();
   });
 });
@@ -544,16 +643,17 @@ it.each([
 ])("shows another person nothing of the person before when their read %s", async (_how, answer) => {
   readNotifications.mockResolvedValue(loaded([alice]));
   const view = renderWithMessages(<Navbar />);
+  count(1);
+  expect(bell()).toHaveAccessibleName("Notifications, 1 new");
   await pressBell();
-  expect(bell()).toHaveTextContent("1");
   expect(screen.getByText("Alice")).toBeInTheDocument();
   readNotifications.mockImplementation(answer);
 
-  Object.assign(session, { subject: "b", user: { name: "Bob" } });
+  Object.assign(session, { subject: "b", user: { name: "Bob" }, session: { id: "2" } });
   view.rerender(<Navbar />);
   await settle();
 
-  expect(bell()).toHaveTextContent(/^Notifications$/);
+  expect(bell()).toHaveAccessibleName("Notifications");
   expect(screen.queryByText("Alice")).not.toBeInTheDocument();
   await pressBell();
   expect(screen.getByRole("dialog")).toBeInTheDocument();

@@ -31,14 +31,14 @@ vi.mock("@/components/ui/toast", () => ({
 import { NotificationItem } from "@/components/notification/notification-item";
 import { SportType } from "@/graphql/enums.generated";
 import type {
-  GameInvitationReceivedNotification,
-  GameStartedNotification,
-  Notification,
-} from "@/lib/types/notification";
+  NotificationEntry_GameInvitationReceivedNotification_Fragment as GameInvitationReceivedNotification,
+  NotificationEntry_GameStartedNotification_Fragment as GameStartedNotification,
+  NotificationEntryFragment,
+} from "@/components/notification/notification-item.generated";
 
 const onMarkAsRead = vi.fn();
 
-function renderItem(notification: Notification) {
+function renderItem(notification: NotificationEntryFragment) {
   return renderWithMessages(
     <NotificationItem notification={notification} onMarkAsRead={onMarkAsRead} />,
   );
@@ -65,9 +65,8 @@ function invitationReceived(
     id: "notif-2",
     isRead: false,
     createdDate: new Date().toISOString(),
-    inviter: { id: "7", username: "alice", displayName: "Alice" },
+    inviter: { displayName: "Alice" },
     game: { id: "42", sportType: SportType.TENNIS },
-    invitation: { id: "inv-1" },
     ...overrides,
   };
 }
@@ -107,7 +106,7 @@ describe("GameInvitationReceivedNotification", () => {
   });
 
   it("names the inviter and says the game is no longer available, without a link, when the game is gone", () => {
-    renderItem(invitationReceived({ game: null, invitation: null }));
+    renderItem(invitationReceived({ game: null }));
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Game Invitation")).toBeInTheDocument();
@@ -116,18 +115,18 @@ describe("GameInvitationReceivedNotification", () => {
     );
     expect(screen.getByText("Alice").tagName).toBe("STRONG");
   });
+});
 
-  it("falls back to the generic sentence, without a link, when the inviter is missing", () => {
-    const withoutInviter = {
-      ...invitationReceived(),
-      inviter: null,
-    } as unknown as Notification;
-    renderItem(withoutInviter);
-
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.queryByText("Game Invitation")).not.toBeInTheDocument();
-    expect(screen.getByText("You have a new notification")).toBeInTheDocument();
+it("says only that there is a new notification for a kind it has no sentence for", () => {
+  renderItem({
+    __typename: "GameReminderNotification",
+    id: "notif-3",
+    isRead: false,
+    createdDate: new Date().toISOString(),
   });
+
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  expect(screen.getByText("You have a new notification")).toBeInTheDocument();
 });
 
 describe("a notification without a link", () => {

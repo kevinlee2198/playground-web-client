@@ -5,7 +5,7 @@ import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { session, cookies } = vi.hoisted(() => ({
-  session: { subject: "first", user: { name: "Someone" } },
+  session: { subject: "first", user: { name: "Someone" }, session: { id: "1" } },
   cookies: { person: "first", expiresAt: null as number | null },
 }));
 
@@ -44,6 +44,7 @@ import { useGameEvents } from "@/hooks/use-game-events";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };
+const BELL_EVENT = { data: { notificationEvents: { unreadCount: 0, notification: null } } };
 const GAME_EVENT = {
   data: { gameEvents: { __typename: "GameStatsChangedEvent", stats: mockGameStats() } },
 };
@@ -77,9 +78,12 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_SERVER_URL", "http://backend.test");
   const fake = createFakeSocketServer();
   server = fake.server;
+  server.onSubscribe = () => {
+    if (server.last().queries.at(-1)?.includes("notificationEvents")) server.next(BELL_EVENT);
+  };
   vi.stubGlobal("WebSocket", fake.FakeWebSocket);
   vi.spyOn(console, "debug").mockImplementation(() => {});
-  session.subject = "first";
+  Object.assign(session, { subject: "first", session: { id: "1" } });
   Object.assign(cookies, { person: "first", expiresAt: null });
 });
 
@@ -95,7 +99,7 @@ it("gives the bell of the next person a connection of their own", async () => {
   const { rerender } = renderWithMessages(<Navbar />);
   await settle();
 
-  session.subject = "second";
+  Object.assign(session, { subject: "second", session: { id: "2" } });
   cookies.person = "second";
   rerender(<Navbar />);
   await settle();
@@ -120,7 +124,7 @@ it.each([
     </PagePerson>,
   );
   await settle();
-  session.subject = "second";
+  Object.assign(session, { subject: "second", session: { id: "2" } });
   bar.rerender(<Navbar />);
   await settle();
 
@@ -141,7 +145,7 @@ it("keeps the game of the person before live when the bell changes to the next p
   act(() => server.next(GAME_EVENT));
   expect(screen.getByRole("status")).toHaveTextContent("live");
 
-  session.subject = "second";
+  Object.assign(session, { subject: "second", session: { id: "2" } });
   cookies.person = "second";
   bar.rerender(<Navbar />);
   await settle();
@@ -161,12 +165,29 @@ it("connects again without a token when another person has signed in meanwhile",
   expect(connections().map(({ of }) => of)).toEqual(["Bearer first", null]);
 });
 
+it("shows the number again when the same person has signed in again elsewhere", async () => {
+  const { rerender } = renderWithMessages(<Navbar />);
+  await settle();
+  cookies.person = "nobody";
+  server.last().drop();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+
+  cookies.person = "first";
+  session.session = { id: "2" };
+  server.onSubscribe = () =>
+    server.next({ data: { notificationEvents: { unreadCount: 7, notification: null } } });
+  rerender(<Navbar />);
+  await settle();
+
+  expect(screen.getByRole("button", { name: "Notifications, 7 new" })).toBeInTheDocument();
+});
+
 it("ends the next person's connection before their token runs out, also when the one before closed late", async () => {
   server.closesAfterMs = 1000;
   const { rerender } = renderWithMessages(<Navbar />);
   await settle();
 
-  session.subject = "second";
+  Object.assign(session, { subject: "second", session: { id: "2" } });
   Object.assign(cookies, { person: "second", expiresAt: Date.now() + 5 * 60_000 });
   rerender(<Navbar />);
   await settle();

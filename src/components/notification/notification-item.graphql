@@ -1,0 +1,53 @@
+fragment NotificationEntry on Notification {
+  __typename
+  id
+  isRead
+  createdDate
+  ... on NewFollowerNotification {
+    follower {
+      username
+      displayName
+    }
+  }
+  ... on GameStartedNotification {
+    game {
+      id
+      sportType
+    }
+  }
+  ... on AddedToGameNotification {
+    game {
+      id
+      sportType
+      startDate
+      startDay
+    }
+    addedBy {
+      displayName
+    }
+  }
+  ... on GameInvitationReceivedNotification {
+    inviter {
+      displayName
+    }
+    game {
+      id
+      sportType
+    }
+  }
+  ... on FollowRequestReceivedNotification {
+    requester {
+      username
+      displayName
+    }
+    followRequest {
+      id
+    }
+  }
+  ... on FollowRequestApprovedNotification {
+    approver {
+      username
+      displayName
+    }
+  }
+}

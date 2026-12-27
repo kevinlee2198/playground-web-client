@@ -9,12 +9,11 @@ import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/t
 import { Link } from "@/i18n/navigation";
 import type { Translator } from "@/i18n/translator";
 import { formatGameDate, type GameDateFormatter } from "@/lib/game-date";
-import type { KnownNotification, Notification } from "@/lib/types/notification";
-import { isKnownNotificationType } from "@/lib/types/notification";
 import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
+import type { NotificationEntryFragment } from "./notification-item.generated";
 
 type FollowRequestAction = "approved" | "declined";
 
@@ -29,15 +28,14 @@ function renderLink(chunks: React.ReactNode): React.ReactNode {
   return <strong className="font-semibold">{chunks}</strong>;
 }
 
-function getKnownNotificationContent(
-  notification: KnownNotification,
+function getNotificationContent(
+  notification: NotificationEntryFragment,
   tNotif: Translator<"notifications.templates">,
   tSports: Translator<"sports">,
   format: GameDateFormatter,
-): NotificationContent | null {
+): NotificationContent {
   switch (notification.__typename) {
     case "NewFollowerNotification":
-      if (!notification.follower) return null;
       return {
         title: tNotif("title.NewFollowerNotification"),
         body: tNotif.rich("body.NewFollowerNotification", {
@@ -75,7 +73,6 @@ function getKnownNotificationContent(
     }
     case "GameInvitationReceivedNotification": {
       const { game, inviter } = notification;
-      if (!inviter) return null;
       return {
         title: tNotif("title.GameInvitationReceivedNotification"),
         body: tNotif.rich("body.GameInvitationReceivedNotification", {
@@ -88,7 +85,6 @@ function getKnownNotificationContent(
       };
     }
     case "FollowRequestReceivedNotification":
-      if (!notification.requester) return null;
       return {
         title: tNotif("title.FollowRequestReceivedNotification"),
         body: tNotif.rich("body.FollowRequestReceivedNotification", {
@@ -102,7 +98,6 @@ function getKnownNotificationContent(
         },
       };
     case "FollowRequestApprovedNotification":
-      if (!notification.approver) return null;
       return {
         title: tNotif("title.FollowRequestApprovedNotification"),
         body: tNotif.rich("body.FollowRequestApprovedNotification", {
@@ -111,26 +106,13 @@ function getKnownNotificationContent(
         }),
         href: `/user/${notification.approver.username}`,
       };
+    default:
+      return { title: null, body: tNotif("unknown"), href: null };
   }
 }
 
-function getNotificationContent(
-  notification: Notification,
-  tNotif: Translator<"notifications.templates">,
-  tSports: Translator<"sports">,
-  format: GameDateFormatter,
-): NotificationContent {
-  const knownContent = isKnownNotificationType(notification)
-    ? getKnownNotificationContent(notification, tNotif, tSports, format)
-    : null;
-
-  return (
-    knownContent ?? { title: null, body: tNotif("unknown"), href: null }
-  );
-}
-
 interface NotificationItemProps {
-  notification: Notification;
+  notification: NotificationEntryFragment;
   onMarkAsRead: (id: string) => Promise<void>;
 }
 

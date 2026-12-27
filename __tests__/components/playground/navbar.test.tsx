@@ -60,7 +60,7 @@ const mockUseSession = vi.mocked(useSession);
 
 function setupSession(user: { id: string; name: string } | null): void {
   mockUseSession.mockReturnValue({
-    data: user ? { user } : null,
+    data: user ? { user, session: { id: "1" } } : null,
     isPending: false,
     error: null,
   } as unknown as ReturnType<typeof useSession>);

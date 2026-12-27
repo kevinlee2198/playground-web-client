@@ -9,38 +9,41 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useNotificationSubscription } from "@/hooks/use-notification-subscription";
+import { useNotificationEvents } from "@/hooks/use-notification-events";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
-import type { Notification } from "@/lib/types/notification";
 import { cn } from "@/lib/utils";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { NotificationEntryFragment } from "./notification-item.generated";
 import { NotificationList } from "./notification-list";
 
 const PAGE_SIZE = 10;
 
 interface ShownNotifications {
-  notifications: Notification[];
+  notifications: NotificationEntryFragment[];
   pageInfo: ForwardPageInfo | null;
   loading: "list" | "more" | null;
   failed: "list" | "more" | null;
 }
+
+const LOADING_LIST: ShownNotifications = {
+  notifications: [],
+  pageInfo: null,
+  loading: "list",
+  failed: null,
+};
 
 export function NotificationBell() {
   const { data: session } = useSession();
   const t = useTranslations("notifications");
   const pathname = usePathname();
 
-  const [shown, setShown] = useState<ShownNotifications>({
-    notifications: [],
-    pageInfo: null,
-    loading: "list",
-    failed: null,
-  });
+  const [shown, setShown] = useState(LOADING_LIST);
   const { notifications, pageInfo, loading, failed } = shown;
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
 
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -60,15 +63,16 @@ export function NotificationBell() {
     shownCountRef.current = notifications.length;
   }, [notifications.length]);
 
-  const readList = useCallback(function read() {
+  function readList() {
     const request = { isOutdated: false };
     newestRequestRef.current = request;
+    setShown((prev) => ({ ...prev, loading: "list" }));
 
     const first = Math.max(PAGE_SIZE, shownCountRef.current);
     void readNotifications({ first }).then((result) => {
       if (newestRequestRef.current !== request) return;
       if (request.isOutdated) {
-        read();
+        readList();
         return;
       }
       if (result.kind !== "loaded") {
@@ -85,52 +89,27 @@ export function NotificationBell() {
         failed: null,
       });
     });
-  }, []);
-
-  const loadNotifications = useCallback(() => {
-    setShown((prev) => ({ ...prev, loading: "list" }));
-    readList();
-  }, [readList]);
+  }
 
   const changeNotifications = useCallback(
-    (change: (notifications: Notification[]) => Notification[]) =>
+    (change: (notifications: NotificationEntryFragment[]) => NotificationEntryFragment[]) =>
       setShown((prev) => ({ ...prev, notifications: change(prev.notifications) })),
     [],
   );
 
-  useEffect(() => {
-    if (session?.user) readList();
-  }, [session?.user, readList]);
-
-  useEffect(() => {
-    if (!session?.user) return;
-
-    const POLL_INTERVAL = 5 * 60 * 1000;
-    const intervalId = setInterval(() => {
-      loadNotifications();
-    }, POLL_INTERVAL);
-
-    return () => clearInterval(intervalId);
-  }, [session?.user, loadNotifications]);
-
-  const handleIncomingNotification = useCallback(
-    (notification: Notification) => {
-      newestRequestRef.current.isOutdated = true;
-      changeNotifications((prev) => {
-        if (prev.some((n) => n.id === notification.id)) {
-          return prev;
-        }
-        return [notification, ...prev];
-      });
-    },
-    [changeNotifications],
-  );
-
-  useNotificationSubscription({
+  useNotificationEvents({
     enabled: !!session?.user,
     person: session?.subject ?? null,
-    onNotification: handleIncomingNotification,
-    onResync: loadNotifications,
+    onStart: () => {
+      if (isOpen) readList();
+    },
+    onUnreadCount: setUnreadCount,
+    onArrived: (notification) => {
+      newestRequestRef.current.isOutdated = true;
+      changeNotifications((prev) =>
+        prev.some((n) => n.id === notification.id) ? prev : [notification, ...prev],
+      );
+    },
   });
 
   const handleMarkAsRead = useCallback(async (id: string): Promise<void> => {
@@ -185,13 +164,12 @@ export function NotificationBell() {
 
   if (!session?.user) return null;
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-
   function handleOpenChange(open: boolean) {
     setIsOpen(open);
     if (open) {
-      setShown((prev) => ({ ...prev, failed: null }));
-      loadNotifications();
+      shownCountRef.current = 0;
+      setShown(LOADING_LIST);
+      readList();
     }
   }
 
@@ -217,7 +195,8 @@ export function NotificationBell() {
     }));
   }
 
-  const displayCount = unreadCount > 99 ? "99+" : unreadCount.toString();
+  const newCount = unreadCount > 9 ? "9+" : unreadCount.toString();
+  const showsNewCount = unreadCount > 0 && !isOpen;
 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
@@ -225,17 +204,20 @@ export function NotificationBell() {
         render={
           <Button variant="ghost" size="icon" className="relative">
             <Bell className="h-5 w-5" />
-            {unreadCount > 0 && (
+            {showsNewCount && (
               <span
+                aria-hidden="true"
                 className={cn(
                   "absolute -right-1 -top-1 flex items-center justify-center rounded-full bg-live text-live-foreground text-xs font-display font-bold",
                   unreadCount > 9 ? "h-5 min-w-5 px-1" : "h-4 w-4",
                 )}
               >
-                {displayCount}
+                {newCount}
               </span>
             )}
-            <span className="sr-only">{t("title")}</span>
+            <span className="sr-only">
+              {showsNewCount ? t("titleWithNew", { number: newCount }) : t("title")}
+            </span>
           </Button>
         }
       />
@@ -244,7 +226,7 @@ export function NotificationBell() {
           <h3 id={titleId} className="text-sm font-semibold">
             {t("title")}
           </h3>
-          {unreadCount > 0 && (
+          {notifications.some((n) => !n.isRead) && (
             <button
               type="button"
               onClick={handleMarkAllAsRead}
@@ -264,7 +246,7 @@ export function NotificationBell() {
             hasNextPage={pageInfo?.hasNextPage ?? false}
             onLoadMore={handleLoadMore}
             onMarkAsRead={handleMarkAsRead}
-            onRetry={loadNotifications}
+            onRetry={readList}
           />
         </ScrollArea>
       </PopoverContent>

@@ -1,4 +1,4 @@
-# From the backend at 5fff7cdba1de4846ffe9258d60b174ff46c122c3
+# From the backend at fc94a00aa3ecf6d4e87f4ab912d3f95ecd1dcbf2
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2866,6 +2866,7 @@ extend type Query {
   Resolve a single Group by numeric id or globally-unique slug. Member-only:
   returns null for unknown ids/slugs AND for callers without an active
   membership (live Cerbos `read` check — no existence leak).
+  Requires authentication; without it every id or slug gets the same error.
   """
   group(idOrSlug: ID!): Group
   """
@@ -7093,7 +7094,9 @@ type Subscription {
   """
   chatEvents: ChatEvent!
   """
-  Subscribe to notification events for the current user.
+  Your notifications: first the number you have not read, then again each time it changes.
+  What arrived while you were not subscribed is in the first number and is not sent again.
+  A subscriber that falls too far behind is ended with an error; subscribe again.
   User must be authenticated.
   """
   notificationEvents: NotificationEvent!
@@ -8737,7 +8740,9 @@ type ReadNotificationsResponse {
 }
 
 type NotificationEvent {
-    """Null if the notification was deleted before this event reached you."""
+    """How many you have not read, now. The number of the last event you received is the right one."""
+    unreadCount: Int!
+    """The one that arrived. Null when none did: the first event, you read some, or one was withdrawn or is gone."""
     notification: Notification
 }
 
