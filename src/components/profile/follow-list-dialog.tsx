@@ -161,7 +161,7 @@ function FollowList({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) onEndInView();
+        if (entries.at(-1)?.isIntersecting) onEndInView();
       },
       { scrollMargin: "100px" },
     );

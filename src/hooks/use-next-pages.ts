@@ -80,7 +80,7 @@ export function useNextPages<TEdge>(
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) onEndInView();
+        if (entries.at(-1)?.isIntersecting) onEndInView();
       },
       { rootMargin: "100px" },
     );
