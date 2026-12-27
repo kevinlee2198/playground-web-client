@@ -8,7 +8,9 @@ import { UnreadChatsDocument, type UnreadChatsSubscription } from "./unread-chat
 
 type ChatEvent = UnreadChatsSubscription["chatEvents"];
 
-function isReadOnArrival(event: ChatEvent): boolean {
+const READ_WITHIN_MS = 5_000;
+
+function isInChatOnScreen(event: ChatEvent): boolean {
   return (
     event.__typename === "ChatMessageSentEvent" &&
     document.visibilityState === "visible" &&
@@ -24,12 +26,19 @@ export function useUnreadChats(): number {
 
   useEffect(() => {
     if (!sessionId) return;
-    return stayLive(getGraphQLWsClient(person), UnreadChatsDocument, {
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    const leave = stayLive(getGraphQLWsClient(person), UnreadChatsDocument, {
       next: ({ chatEvents }) => {
-        if (isReadOnArrival(chatEvents)) return;
-        setUnread({ sessionId, count: chatEvents.unreadChatRoomCount });
+        const show = () => setUnread({ sessionId, count: chatEvents.unreadChatRoomCount });
+        clearTimeout(showTimer);
+        if (isInChatOnScreen(chatEvents)) showTimer = setTimeout(show, READ_WITHIN_MS);
+        else show();
       },
     });
+    return () => {
+      clearTimeout(showTimer);
+      leave();
+    };
   }, [person, sessionId]);
 
   return unread.sessionId === sessionId ? unread.count : 0;

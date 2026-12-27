@@ -91,7 +91,18 @@ it("leaves the number alone when a message arrives in the chat on the screen, un
   expect(result.current).toBe(1);
 
   receive(read(0));
+  await pass(10_000);
   expect(result.current).toBe(0);
+});
+
+it("counts a message in the chat on the screen when the chat is not read soon", async () => {
+  window.history.replaceState(null, "", "/en/chat?room=open");
+  const { result } = await watch(0);
+
+  receive(sent("open", 1));
+  await pass(10_000);
+
+  expect(result.current).toBe(1);
 });
 
 it("counts a message in another chat than the one on the screen", async () => {
@@ -128,6 +139,19 @@ it("starts without a number for the next person in the same tab", async () => {
   ]);
 
   receive(started(5));
+  expect(result.current).toBe(5);
+});
+
+it("does not count the last person's unread message for the next person", async () => {
+  window.history.replaceState(null, "", "/en/chat?room=open");
+  const { result, rerender } = await watch(0);
+  receive(sent("open", 1));
+  server.onSubscribe = () => server.next({ data: { chatEvents: started(5) } });
+
+  signInAs("second", "2");
+  rerender();
+  await pass(10_000);
+
   expect(result.current).toBe(5);
 });
 
