@@ -5,6 +5,7 @@ const shared = {
     ID: "string",
     DateTime: "string",
     Date: "string",
+    LocalDateTime: "string",
     Long: "number",
   },
   strictScalars: true,
