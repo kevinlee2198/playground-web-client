@@ -101,8 +101,10 @@ test.describe("Notifications", () => {
     await authenticatedPage.goto("/en");
     const events = await notificationEvents.subscription();
     events.unread(2);
+    const bell = authenticatedPage.getByRole("button", { name: "Notifications" });
+    await expect(bell).toHaveAccessibleName("Notifications, 2 new");
     const marksFirst = marking(authenticatedPage, started);
-    await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+    await bell.click();
     await marksFirst;
     const marksOfNew = authenticatedPage.getByRole("dialog").getByText("New", { exact: true });
     await expect(marksOfNew).toHaveCount(2);

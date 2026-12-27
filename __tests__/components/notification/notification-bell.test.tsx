@@ -430,6 +430,20 @@ describe("a notification that arrives while the list is open", () => {
     expect(readNotifications).toHaveBeenCalledOnce();
   });
 
+  it("stays on top when Load More adds older ones, and a new one of those is marked as new too", async () => {
+    const dave = followRequest("dave", "Dave", "2026-12-25T09:00:00.000001Z");
+    readNotifications.mockResolvedValueOnce(loaded([read(alice)], "cursor-1"));
+    await renderPage();
+    await pressBell();
+    await arrive(bob);
+    readNotifications.mockResolvedValueOnce(loaded([dave]));
+
+    await press("Load More");
+
+    expect(shownEntries()).toEqual([["Bob", "new"], ["Alice", "seen"], ["Dave", "new"]]);
+    expect(marked().at(-1)).toBe(bob.createdDate);
+  });
+
   it("goes when it was withdrawn before the list is read again, and what is newer is marked", async () => {
     readNotifications.mockResolvedValueOnce(loaded([alice]));
     await renderPage();
