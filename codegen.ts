@@ -7,6 +7,7 @@ const shared = {
     Date: "string",
     LocalDateTime: "string",
     Long: "number",
+    PositiveInt: "number",
   },
   strictScalars: true,
   namingConvention: "keep",

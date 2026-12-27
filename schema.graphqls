@@ -1,4 +1,4 @@
-# From the backend at 3093b52077a235dc68eea52cc0f4b08c7020828b
+# From the backend at 839d3459d8ea6acb5d5dbe63b095ca008e63b438
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -182,7 +182,6 @@ type ChatRoomViewerCan {
 interface ChatRoom implements Node {
     id: ID!
     createdDate: DateTime!
-    lastModifiedDate: DateTime!
     """
     No message that you have not read. Only you can see this.
     """
@@ -224,7 +223,6 @@ interface ChatRoom implements Node {
 type DirectMessageChatRoom implements ChatRoom & Node {
     id: ID!
     createdDate: DateTime!
-    lastModifiedDate: DateTime!
     """
     No message that you have not read. Only you can see this.
     """
@@ -260,7 +258,6 @@ type GroupChatRoom implements ChatRoom & Node {
     id: ID!
     name: String!
     createdDate: DateTime!
-    lastModifiedDate: DateTime!
     """
     No message that you have not read. Only you can see this.
     """
@@ -415,15 +412,22 @@ interface ChatEvent {
     How many of your chats have a message you have not read, now.
     """
     unreadChatRoomCount: Int!
-    chatRoomId: ID!
-    """
-    Null when you are not in the room when the event reaches you.
-    """
-    chatRoom: ChatRoom
-    createdDate: DateTime!
 }
 
-interface ChatMessageEvent implements ChatEvent {
+"""
+You are subscribed: every event from now on reaches you.
+"""
+type ChatEventsStartedEvent implements ChatEvent {
+    """
+    How many of your chats have a message you have not read, now.
+    """
+    unreadChatRoomCount: Int!
+}
+
+"""
+Something changed in a room.
+"""
+interface ChatRoomEvent implements ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -433,11 +437,9 @@ interface ChatMessageEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
 }
 
-type ChatMessageSentEvent implements ChatMessageEvent & ChatEvent {
+interface ChatMessageEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -447,11 +449,13 @@ type ChatMessageSentEvent implements ChatMessageEvent & ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
+    """
+    Null when you can't see it any more.
+    """
+    chatMessage: ChatMessage
 }
 
-type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatEvent {
+type ChatMessageSentEvent implements ChatMessageEvent & ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -461,11 +465,16 @@ type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
+    """
+    Null when you can't see it any more.
+    """
+    chatMessage: ChatMessage
 }
 
-type ChatMessageDeletedEvent implements ChatMessageEvent & ChatEvent {
+"""
+The message was edited, or deleted: then it has a deletedDate.
+"""
+type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -475,14 +484,16 @@ type ChatMessageDeletedEvent implements ChatMessageEvent & ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
+    """
+    Null when you can't see it any more.
+    """
+    chatMessage: ChatMessage
 }
 
 """
 You read the room, here or on another device. Sent only to you.
 """
-type ChatRoomReadEvent implements ChatEvent {
+type ChatRoomReadEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -492,13 +503,12 @@ type ChatRoomReadEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
 }
 
 """
 Sent to every member of the room, the new member included.
 """
-type ChatRoomMemberAddedEvent implements ChatEvent {
+type ChatRoomMemberAddedEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -508,7 +518,6 @@ type ChatRoomMemberAddedEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
     """
     The member as they were when added.
     """
@@ -518,7 +527,7 @@ type ChatRoomMemberAddedEvent implements ChatEvent {
 """
 Sent to every remaining member of the room and to the person removed, on all their devices.
 """
-type ChatRoomMemberRemovedEvent implements ChatEvent {
+type ChatRoomMemberRemovedEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -528,7 +537,6 @@ type ChatRoomMemberRemovedEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
     """
     The user who was removed or who left.
     """
@@ -1081,11 +1089,18 @@ enum SportType {
   TENNIS
   PICKLEBALL
   VOLLEYBALL
+  SOCCER
 }
 
 enum VolleyballFormat {
   INDOOR
   BEACH
+}
+
+enum SoccerFormat {
+  FIVE_ON_FIVE
+  SEVEN_ON_SEVEN
+  ELEVEN_ON_ELEVEN
 }
 
 enum BasketballFormat {
@@ -1118,7 +1133,7 @@ Sport-specific game configuration and rules.
 Clients branch on Game.sportType and use inline fragments for sport-specific fields.
 A setting is null when nobody chose it.
 """
-union GameMetadata = BaseballGameMetadata | BasketballGameMetadata | TennisGameMetadata | FootballGameMetadata | PickleballGameMetadata | VolleyballGameMetadata
+union GameMetadata = BaseballGameMetadata | BasketballGameMetadata | TennisGameMetadata | FootballGameMetadata | PickleballGameMetadata | VolleyballGameMetadata | SoccerGameMetadata
 
 type BaseballGameMetadata {
   """
@@ -1181,6 +1196,18 @@ type VolleyballGameMetadata {
   pointsPerSet: Int
   pointsPerFinalSet: Int
   winByTwo: Boolean
+}
+
+type SoccerGameMetadata {
+  format: SoccerFormat!
+  """
+  Number of periods (e.g. 2 for halves)
+  """
+  periods: Int
+  """
+  How long each period lasts
+  """
+  minutesPerPeriod: Int
 }
 
 """A side's score. Its type is the kind of result the sport has."""
@@ -1687,70 +1714,81 @@ type RemoveUsersFromTeamInstanceResponse {
 }
 
 input CreateBaseballGameMetadataInput {
-  innings: Int
+  innings: PositiveInt
 }
 
 input BaseballGameMetadataInput {
-  innings: Int
+  innings: PositiveInt
 }
 
 input CreateBasketballGameMetadataInput {
   format: BasketballFormat!
-  periods: Int
+  periods: PositiveInt
 }
 
 input CreateTennisGameMetadataInput {
   format: TennisFormat!
-  bestOf: Int
+  bestOf: PositiveInt
   tiebreakFinalSet: Boolean
 }
 
 input CreateFootballGameMetadataInput {
   format: FootballFormat!
-  periods: Int
+  periods: PositiveInt
 }
 
 input CreatePickleballGameMetadataInput {
   format: PickleballFormat!
-  bestOf: Int
-  pointsPerGame: Int
+  bestOf: PositiveInt
+  pointsPerGame: PositiveInt
   winByTwo: Boolean
   scoringType: PickleballScoringType
 }
 
 input BasketballGameMetadataInput {
-  periods: Int
+  periods: PositiveInt
 }
 
 input TennisGameMetadataInput {
-  bestOf: Int
+  bestOf: PositiveInt
   tiebreakFinalSet: Boolean
 }
 
 input FootballGameMetadataInput {
-  periods: Int
+  periods: PositiveInt
 }
 
 input PickleballGameMetadataInput {
-  bestOf: Int
-  pointsPerGame: Int
+  bestOf: PositiveInt
+  pointsPerGame: PositiveInt
   winByTwo: Boolean
   scoringType: PickleballScoringType
 }
 
 input CreateVolleyballGameMetadataInput {
   format: VolleyballFormat!
-  bestOf: Int
-  pointsPerSet: Int
-  pointsPerFinalSet: Int
+  bestOf: PositiveInt
+  pointsPerSet: PositiveInt
+  pointsPerFinalSet: PositiveInt
   winByTwo: Boolean
 }
 
 input VolleyballGameMetadataInput {
-  bestOf: Int
-  pointsPerSet: Int
-  pointsPerFinalSet: Int
+  bestOf: PositiveInt
+  pointsPerSet: PositiveInt
+  pointsPerFinalSet: PositiveInt
   winByTwo: Boolean
+}
+
+input CreateSoccerGameMetadataInput {
+  format: SoccerFormat!
+  periods: PositiveInt
+  minutesPerPeriod: PositiveInt
+}
+
+input SoccerGameMetadataInput {
+  periods: PositiveInt
+  minutesPerPeriod: PositiveInt
 }
 
 """A sport with its format and the rules it is played by. Exactly one sport."""
@@ -1761,6 +1799,7 @@ input GameSportInput @oneOf {
   tennis: CreateTennisGameMetadataInput
   pickleball: CreatePickleballGameMetadataInput
   volleyball: CreateVolleyballGameMetadataInput
+  soccer: CreateSoccerGameMetadataInput
 }
 
 input CreateGameInput {
@@ -1868,6 +1907,7 @@ input GameMetadataInput @oneOf {
   football: FootballGameMetadataInput
   pickleball: PickleballGameMetadataInput
   volleyball: VolleyballGameMetadataInput
+  soccer: SoccerGameMetadataInput
 }
 
 input SaveGameScoreInput {
@@ -6365,6 +6405,10 @@ A day and a clock time without a zone, e.g. 2026-07-04T19:00, with seconds only 
 A value with an offset or "Z" is refused.
 """
 scalar LocalDateTime
+"""
+An Int above zero. Zero and negative numbers are refused.
+"""
+scalar PositiveInt
 
 """
 The direction to sort results
@@ -6665,6 +6709,17 @@ type Query {
     last: Int
     before: String
   ): VolleyballStatsConnection!
+  """
+  Query and filter soccer stats. Leaves out the rows of anyone you are in a block with.
+  """
+  soccerStats(
+    input: SoccerStatsFilterInput!
+    sort: [SoccerStatsSortInput!]
+    first: Int
+    after: String
+    last: Int
+    before: String
+  ): SoccerStatsConnection!
   """
   Resolve a URL to detect its media type and fetch oEmbed/OpenGraph metadata. Phase 1 of the Add Link flow.
   Refused when the caller has no role on the game (participant, editor, or owner) or the game has not started or is
@@ -6994,6 +7049,13 @@ type Mutation {
     input: SaveVolleyballStatsInput!
   ): SaveVolleyballStatsResult!
   """
+  Save stats for one or more players in a soccer game.
+  StatEntryMode says who may save and when, and what is refused.
+  """
+  saveSoccerStats(
+    input: SaveSoccerStatsInput!
+  ): SaveSoccerStatsResult!
+  """
   Invite people to a game. The answer says who has an open invitation now and who was not invited.
   Refused, and nothing is sent, when the game is over, cancelled or forfeited, the caller does not manage it, or its
   League or Group is archived.
@@ -7057,15 +7119,16 @@ type Mutation {
 }
 
 """
-All subscriptions require authentication via the WebSocket connection_init payload.
-The server validates that the authenticated user is authorized for the requested resource
-(e.g., must be a member of the chat room for chatEvents).
+Sign in with the payload of the WebSocket's connection_init. Each subscription says who may subscribe.
 """
 type Subscription {
   """
-  Subscribe to chat events (messages sent/updated/deleted, members added/removed, rooms you read) for the current user.
-  User must be authenticated and will only receive events for chat rooms they are a part of, plus the
-  ChatRoomMemberRemovedEvent that takes them out of a room.
+  Your chats: first ChatEventsStartedEvent, then each message sent, edited or deleted, each member added or removed, and
+  each room you read. You get events of the rooms you are in, and the ChatRoomMemberRemovedEvent that takes you out of
+  one.
+  Read again what you show after every ChatEventsStartedEvent: events before it are not repeated.
+  A subscriber that falls too far behind is ended with an error; subscribe again.
+  User must be authenticated.
   """
   chatEvents: ChatEvent!
   """
@@ -7101,6 +7164,7 @@ type GameStats {
   pickleball: [PickleballStats!]
   tennis: [TennisStats!]
   volleyball: [VolleyballStats!]
+  soccer: [SoccerStats!]
   baseballBatting: [BaseballBattingStats!]
   baseballPitching: [BaseballPitchingStats!]
   baseballFielding: [BaseballFieldingStats!]
@@ -7228,10 +7292,13 @@ input BasketballStatsValues {
     blocks: Int
     turnovers: Int
     personalFouls: Int
+    """At most threePointersAttempted; a save with more is refused."""
     threePointersMade: Int
     threePointersAttempted: Int
+    """At most twoPointersAttempted; a save with more is refused."""
     twoPointersMade: Int
     twoPointersAttempted: Int
+    """At most freeThrowsAttempted; a save with more is refused."""
     freeThrowsMade: Int
     freeThrowsAttempted: Int
 }
@@ -7351,6 +7418,7 @@ enum FootballOffensiveStatField {
 }
 
 input FootballOffensiveStatsValues {
+    """At most passAttempts; a save with more is refused."""
     completions: Int
     passAttempts: Int
     passingYards: Int
@@ -7362,7 +7430,9 @@ input FootballOffensiveStatsValues {
     rushingYards: Int
     rushingTouchdowns: Int
     fumbles: Int
+    """At most fumbles; a save with more is refused."""
     fumblesLost: Int
+    """At most targets; a save with more is refused."""
     receptions: Int
     targets: Int
     receivingYards: Int
@@ -7601,9 +7671,11 @@ enum FootballSpecialTeamsStatField {
 }
 
 input FootballSpecialTeamsStatsValues {
+    """At most fieldGoalsAttempted; a save with more is refused."""
     fieldGoalsMade: Int
     fieldGoalsAttempted: Int
     longestFieldGoal: Int
+    """At most extraPointsAttempted; a save with more is refused."""
     extraPointsMade: Int
     extraPointsAttempted: Int
     punts: Int
@@ -7872,20 +7944,24 @@ enum TennisStatField {
 input TennisStatsValues {
     aces: Int
     doubleFaults: Int
+    """At most firstServeAttempts; a save with more is refused."""
     firstServesIn: Int
     firstServeAttempts: Int
+    """At most firstServePointsPlayed; a save with more is refused."""
     firstServePointsWon: Int
     firstServePointsPlayed: Int
+    """At most secondServePointsPlayed; a save with more is refused."""
     secondServePointsWon: Int
     secondServePointsPlayed: Int
-    """Break points won on return"""
+    """Break points won on return. At most breakPointOpportunities; a save with more is refused."""
     breakPointsConverted: Int
     """Break point chances on return"""
     breakPointOpportunities: Int
-    """Break points saved on serve"""
+    """Break points saved on serve. At most breakPointsFaced; a save with more is refused."""
     breakPointsSaved: Int
     """Break points faced on serve"""
     breakPointsFaced: Int
+    """At most returnPointsPlayed; a save with more is refused."""
     returnPointsWon: Int
     returnPointsPlayed: Int
     winners: Int
@@ -8002,9 +8078,13 @@ enum BaseballBattingStatField {
 input BaseballBattingStatsValues {
     atBats: Int
     runs: Int
+    """At most atBats; a save with more is refused."""
     hits: Int
+    """Together with triples and homeRuns at most hits; a save with more is refused."""
     doubles: Int
+    """Together with doubles and homeRuns at most hits; a save with more is refused."""
     triples: Int
+    """Together with doubles and triples at most hits; a save with more is refused."""
     homeRuns: Int
     rbi: Int
     walks: Int
@@ -8124,6 +8204,7 @@ input BaseballPitchingStatsValues {
     inningsPitched: Float
     hitsAllowed: Int
     runsAllowed: Int
+    """At most runsAllowed; a save with more is refused."""
     earnedRuns: Int
     walks: Int
     strikeouts: Int
@@ -8131,8 +8212,11 @@ input BaseballPitchingStatsValues {
     hitBatsmen: Int
     wildPitches: Int
     pitchCount: Int
+    """At most one of win, loss and creditedSave is true; a save with more is refused."""
     win: Boolean
+    """At most one of win, loss and creditedSave is true; a save with more is refused."""
     loss: Boolean
+    """At most one of win, loss and creditedSave is true; a save with more is refused."""
     creditedSave: Boolean
 }
 
@@ -8330,7 +8414,9 @@ enum VolleyballStatField {
 }
 
 input VolleyballStatsValues {
+    """Together with attackErrors at most attackAttempts; a save with more is refused."""
     kills: Int
+    """Together with kills at most attackAttempts; a save with more is refused."""
     attackErrors: Int
     attackAttempts: Int
     aces: Int
@@ -8348,6 +8434,112 @@ type SaveVolleyballStatsResponse {
 }
 
 union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | RefusedError
+
+"""
+Filter for soccer stats by game and/or user.
+At least one of gameIds or userIds must be provided.
+"""
+input SoccerStatsFilterInput {
+    gameIds: [ID!]
+    userIds: [ID!]
+    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
+    shareTokens: [String!]
+}
+
+"""
+Soccer stats for a single user in a game.
+"""
+type SoccerStats implements Node {
+    id: ID!
+    """
+    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
+    """
+    user: GameUser!
+    game: Game!
+    """Goes up by one on every save of this row."""
+    version: Long!
+    goals: Int
+    assists: Int
+    """Every shot, those on target included."""
+    shots: Int
+    shotsOnTarget: Int
+    saves: Int
+    yellowCards: Int
+    redCards: Int
+}
+
+type SoccerStatsEdge implements Edge {
+    node: SoccerStats!
+    cursor: String!
+}
+
+type SoccerStatsConnection implements Connection {
+    edges: [SoccerStatsEdge!]!
+    pageInfo: PageInfo!
+}
+
+enum SoccerStatsSortField {
+    GOALS
+    ASSISTS
+    SHOTS
+    SHOTS_ON_TARGET
+    SAVES
+}
+
+input SoccerStatsSortInput {
+    field: SoccerStatsSortField!
+    direction: SortDirection = ASC
+}
+
+input SaveSoccerStatsInput {
+    gameId: ID!
+    """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
+    requestId: ID!
+    """1 to 200 changes, one per player."""
+    stats: [SoccerStatsChange!]!
+}
+
+input SoccerStatsChange {
+    userId: ID!
+    """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
+    set: SoccerStatsValues
+    """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
+    increments: [SoccerStatIncrement!]
+}
+
+input SoccerStatIncrement {
+    field: SoccerStatField!
+    by: Int!
+}
+
+enum SoccerStatField {
+    GOALS
+    ASSISTS
+    SHOTS
+    SHOTS_ON_TARGET
+    SAVES
+    YELLOW_CARDS
+    RED_CARDS
+}
+
+input SoccerStatsValues {
+    goals: Int
+    assists: Int
+    """Every shot, those on target included."""
+    shots: Int
+    """At most shots; a save with more is refused."""
+    shotsOnTarget: Int
+    saves: Int
+    yellowCards: Int
+    redCards: Int
+}
+
+type SaveSoccerStatsResponse {
+    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    stats: [SoccerStats!]!
+}
+
+union SaveSoccerStatsResult = SaveSoccerStatsResponse | RefusedError
 
 type RotateIcalTokenResponse {
     """When the new secret took effect. Personal `calendarFeed` URLs issued before this stop working."""
