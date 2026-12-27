@@ -236,6 +236,34 @@ describe("when the list is read", () => {
   });
 });
 
+describe("a notification that arrives while the list is open", () => {
+  it("is shown on top, without reading the list again", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    await renderPage();
+    await pressBell();
+
+    await arrive(bob);
+
+    const [first, second] = screen.getAllByRole("button", { name: /^Approve/ });
+    expect(first).toHaveAccessibleName("Approve Bob");
+    expect(second).toHaveAccessibleName("Approve Alice");
+    expect(readNotifications).toHaveBeenCalledOnce();
+  });
+
+  it("is shown once, and stays read, when the list already has it", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    markNotificationsAsRead.mockResolvedValue({ success: true, notifications: [] });
+    await renderPage();
+    await pressBell();
+    await press("Mark all read");
+
+    await arrive(alice);
+
+    expect(screen.getAllByRole("button", { name: "Approve Alice" })).toHaveLength(1);
+    expect(markAllRead()).not.toBeInTheDocument();
+  });
+});
+
 describe("NotificationBell when no answer comes", () => {
   it.each<Read>([FAILED, { kind: "signIn" }])(
     "offers Try again in the list when the load after a press ends in $kind",
