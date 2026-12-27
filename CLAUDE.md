@@ -32,30 +32,13 @@ Capture test output to a file (`2>&1 | tee /tmp/pw-results.txt`) and read the fi
 
 **A chromium run is not the full suite.** CI runs the same tests in chromium, firefox and webkit, which Next's own config adds, in one job per engine and shard; the check "Integration Tests" passes only when all of them passed. Use `--project=chromium` while developing. GitHub runs all three on every pull request; land only when they pass.
 
-Engine traps:
-
-- Firefox ignores a synthesized `mouse.wheel` for React `onWheel` handlers; press `Home` on the focused element instead.
-- WebKit gives a broken `<img>` a 0x0 box, so `toBeVisible()` fails there only.
-- Firefox can rest at a fractional `scrollTop`: "scrolled to the end" means under 1px away, not exactly 0.
-
 ### Unit Tests (Vitest)
 
 `__tests__/**/*.test.ts(x)`, with `@testing-library/react` and jsdom. Do not add test packages; use what is there (`fireEvent`, not `@testing-library/user-event`).
 
 ### Integration Tests (Playwright)
 
-`tests/**/*.spec.ts`, without a real backend: handlers registered with the `next` fixture's `next.onFetch()` answer the server's `fetch()` calls and the browser's cross-origin ones. Navigations, same-origin requests and other resource types are not intercepted. Handlers are tried newest first, and one that returns `undefined` leaves the request to the earlier ones.
-
-- **Signed in**: the `authenticatedPage` fixture forges real session cookies, so server components authenticate
-- **Typed requests are strict**: answer each one with `next.onFetch(answer(SomeDocument, (variables) => ({ data })))` (`tests/fixtures/graphql-mock.ts`), or return a `Response` for another status. Only the header's `CurrentUser` has a default answer; a test that opens the bell answers `Notifications` itself, and `ReadNotifications` when something in it is unread. The test fails at the end when a typed request had no answer, when an `answer` was never used, or when its resolver threw; pass `{ optional: true }` as the third argument when a request may or may not happen. A test must wait for the result of its last request before it ends, or the strict check cannot see that request
-- **Live events**: a WebSocket mock sends `eventPayload(SomeDocument, data)` as the payload of a `next` message
-- **Mock factories** for typed requests return fragment types and take `Partial<Fragment>` overrides
-- **Requests without a typed document** are answered with `answerGraphQL`, `withMeGuard`, `withMeGuardMap` and the defaults in `tests/fixtures/graphql-handlers.ts`. They go with the old way (see GraphQL) and never answer a typed request
-- **Never parse `request.json()` or match the `/graphql` URL in a spec**; only `graphql-mock.ts` reads a GraphQL request
-- **`"continue"`** lets the real request through, but fails for a server-side request with a body, such as a POST. Return `fetch(request)` for those (see `tests/fixtures/sign-in.ts`)
-- **`webServer.url`** must answer without a backend (`/api/health`): Playwright's own check does not reach the handlers
-
-When an assertion fails for an unclear reason, open the page with the `playwright` plugin's browser tools (accessibility snapshot, console, network) instead of re-running the test with other assertions.
+`tests/**/*.spec.ts`, in a real browser and without a real backend. Read the `integration-tests` skill before you write, change or debug one.
 
 ## Spec-Driven Development
 
@@ -77,6 +60,7 @@ For comments, see the `no-comments` skill (`/no-comments`); what may stay is lis
 
 - **/vercel-react-best-practices** before writing or reviewing React/Next.js code
 - **/web-design-guidelines** when writing or reviewing UI components
+- **/integration-tests** when writing, changing or reviewing a Playwright spec under `tests/`
 - **/frontend-design:frontend-design** (a plugin, enabled in `.claude/settings.json`) when designing a new screen or component, or reshaping how an existing one looks. Apply it inside this app's design system (shadcn `base-vega`, the Typography components, the Tailwind theme variables); it does not license a new look per feature
 
 The `implementation` and `qa` agents have no Skill tool: give them the paths of the `SKILL.md` files in the brief. `frontend-design` is not a file in this repo, so the session that dispatches the work invokes it and writes the direction into the design document or the brief.
