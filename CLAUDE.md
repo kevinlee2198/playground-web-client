@@ -32,30 +32,12 @@ Capture test output to a file (`2>&1 | tee /tmp/pw-results.txt`) and read the fi
 
 **A chromium run is not the full suite.** CI runs the same tests in chromium, firefox and webkit, which Next's own config adds, in one job per engine and shard; the check "Integration Tests" passes only when all of them passed. Use `--project=chromium` while developing. GitHub runs all three on every pull request; land only when they pass.
 
-Engine traps:
+### Tests
 
-- Firefox ignores a synthesized `mouse.wheel` for React `onWheel` handlers; press `Home` on the focused element instead.
-- WebKit gives a broken `<img>` a 0x0 box, so `toBeVisible()` fails there only.
-- Firefox can rest at a fractional `scrollTop`: "scrolled to the end" means under 1px away, not exactly 0.
+- **Unit tests** (Vitest): `__tests__/**/*.test.ts(x)`, in jsdom
+- **Browser specs** (Playwright): `tests/**/*.spec.ts`, the real app without a real backend
 
-### Unit Tests (Vitest)
-
-`__tests__/**/*.test.ts(x)`, with `@testing-library/react` and jsdom. Do not add test packages; use what is there (`fireEvent`, not `@testing-library/user-event`).
-
-### Integration Tests (Playwright)
-
-`tests/**/*.spec.ts`, without a real backend: handlers registered with the `next` fixture's `next.onFetch()` answer the server's `fetch()` calls and the browser's cross-origin ones. Navigations, same-origin requests and other resource types are not intercepted. Handlers are tried newest first, and one that returns `undefined` leaves the request to the earlier ones.
-
-- **Signed in**: the `authenticatedPage` fixture forges real session cookies, so server components authenticate
-- **Typed requests are strict**: answer each one with `next.onFetch(answer(SomeDocument, (variables) => ({ data })))` (`tests/fixtures/graphql-mock.ts`), or return a `Response` for another status. Only the header's two (`CurrentUser` and `Notifications`) have default answers. The test fails at the end when a typed request had no answer, when an `answer` was never used, or when its resolver threw; pass `{ optional: true }` as the third argument when a request may or may not happen. A test must wait for the result of its last request before it ends, or the strict check cannot see that request
-- **Live events**: a WebSocket mock sends `eventPayload(SomeDocument, data)` as the payload of a `next` message
-- **Mock factories** for typed requests return fragment types and take `Partial<Fragment>` overrides
-- **Requests without a typed document** are answered with `answerGraphQL`, `withMeGuard`, `withMeGuardMap` and the defaults in `tests/fixtures/graphql-handlers.ts`. They go with the old way (see GraphQL) and never answer a typed request
-- **Never parse `request.json()` or match the `/graphql` URL in a spec**; only `graphql-mock.ts` reads a GraphQL request
-- **`"continue"`** lets the real request through, but fails for a server-side request with a body, such as a POST. Return `fetch(request)` for those (see `tests/fixtures/sign-in.ts`)
-- **`webServer.url`** must answer without a backend (`/api/health`): Playwright's own check does not reach the handlers
-
-When an assertion fails for an unclear reason, open the page with the `playwright` plugin's browser tools (accessibility snapshot, console, network) instead of re-running the test with other assertions.
+Read the `client-tests` skill before you write, change, review or debug either.
 
 ## Spec-Driven Development
 
@@ -77,6 +59,7 @@ For comments, see the `no-comments` skill (`/no-comments`); what may stay is lis
 
 - **/vercel-react-best-practices** before writing or reviewing React/Next.js code
 - **/web-design-guidelines** when writing or reviewing UI components
+- **/client-tests** when writing, changing or reviewing a test
 - **/frontend-design:frontend-design** (a plugin, enabled in `.claude/settings.json`) when designing a new screen or component, or reshaping how an existing one looks. Apply it inside this app's design system (shadcn `base-vega`, the Typography components, the Tailwind theme variables); it does not license a new look per feature
 
 The `implementation` and `qa` agents have no Skill tool: give them the paths of the `SKILL.md` files in the brief. `frontend-design` is not a file in this repo, so the session that dispatches the work invokes it and writes the direction into the design document or the brief.
@@ -145,7 +128,7 @@ To add an operation:
 5. Reads in the browser: a folder `src/app/api/read/<name>/` with the operation, a `route.ts` (`export const GET = readRoute(…)` around `readFor`) and the component's function (`readFrom<typeof GET>(path)`, `src/lib/read-from.ts`), which never throws. Ignore an answer that no longer belongs to what is on the screen. Only `CurrentUserProvider` (`src/components/auth/current-user.tsx`) reacts to `signIn` by checking who is here.
 6. Subscriptions: `subscribeLive(client, SomeDocument, variables, { next, onState })` (`src/lib/graphql/subscribe-live.ts`), with the client from `getGraphQLWsClient(person)` (`src/lib/graphql/ws-client.ts`), where `person` is `usePageSubject()`. It subscribes again after an error that can pass, and reports one state, which the page shows with `NotLive` (`src/components/playground/not-live.tsx`); when that is stopped with `refused`, read the page again. It is live from the first event of each subscription. When that event brings everything the page shows, as a game's does, replace what you hold and read nothing; otherwise read again after every new start, because events in between are lost. An event with errors is never passed on, so null always has the meaning the schema gives it.
 
-- **Lists that load more**: when the first page comes from the server and the list changes only by loading more or by a new first page, use `useNextPages` (`src/hooks/use-next-pages.ts`). A list that loads more when its end comes into view ends with `EndOfList` (`src/components/playground/end-of-list.tsx`), which also shows loading and failure. A list whose first page is read in the browser keeps its own state; in a scroll box its observer needs `scrollMargin`. A "Load More" button is `LoadMore` (`src/components/playground/load-more.tsx`): it stays focusable while it loads, shows its failure, and keeps the keyboard's place when the last page arrives
+- **Lists that load more**: when the first page comes from the server and the list changes only by loading more or by a new first page, use `useNextPages` (`src/hooks/use-next-pages.ts`). A list that loads more when its end comes into view ends with `EndOfList` (`src/components/playground/end-of-list.tsx`), which also shows loading and failure. When the first page is read in the browser, read it in one component and give it to an inner one that uses `useNextPages`. A list that live events also change uses `useMoreOfLiveList` (`src/hooks/use-more-of-live-list.ts`). Both also work in a scroll box; a list that must have an observer of its own needs `scrollMargin` there. A "Load More" button is `LoadMore` (`src/components/playground/load-more.tsx`): it stays focusable while it loads, shows its failure, and keeps the keyboard's place when the last page arrives
 - **`schema.graphqls`** is a copy of the backend's schema, never edited by hand. `schema:sync` and `schema:check` read a git revision of the backend (`BACKEND_PATH`, default `../playground-backend`), never its working tree. Pass a ref such as `-- origin/some-branch` when both repositories change together
 - **The old way is being removed**: `src/lib/graphql-request.ts` (`query`, `authQuery`, `authMutate`), `src/lib/graphql-fragments.ts` and `json-to-graphql-query`. ESLint refuses them outside the list in `eslint.config.mjs`; take a file off that list when you convert it, and never add one
 
