@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
+import { SportType } from "@/graphql/enums.generated";
 import {
   getFormatFromMetadata,
   getSportBgClass,
@@ -36,6 +38,26 @@ describe("SportFormat", () => {
       "INDOOR",
       "BEACH",
     ]);
+  });
+});
+
+describe("the colours of a sport", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const linesOf = (block: string) =>
+    css.split(`\n${block} {\n`)[1].split("\n}")[0].split("\n").map((line) => line.trim());
+  const theme = linesOf("@theme inline");
+  const schemes = [linesOf(":root"), linesOf(".dark")];
+
+  it.each(Object.values(SportType))("has every colour its classes name, light and dark: %s", (sport) => {
+    const classes = [getSportBgClass(sport), getSportFgClass(sport), getSportWashClass(sport)];
+    const colours = classes.map((names) => /-(sport-[\w-]+)/.exec(names)?.[1]);
+
+    for (const colour of colours) {
+      expect(theme).toContain(`--color-${colour}: var(--${colour});`);
+      for (const scheme of schemes) {
+        expect(scheme).toContainEqual(expect.stringContaining(`--${colour}: `));
+      }
+    }
   });
 });
 
