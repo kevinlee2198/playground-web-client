@@ -91,7 +91,8 @@
     "TENNIS": "Tennis",
     "PICKLEBALL": "Pickleball",
     "BASEBALL": "Baseball",
-    "VOLLEYBALL": "Volleyball"
+    "VOLLEYBALL": "Volleyball",
+    "SOCCER": "Soccer"
   },
   "sportFormats": {
     "FIVE_ON_FIVE": "5v5",
@@ -101,7 +102,9 @@
     "SINGLES": "Singles",
     "DOUBLES": "Doubles",
     "INDOOR": "Indoor",
-    "BEACH": "Beach"
+    "BEACH": "Beach",
+    "SEVEN_ON_SEVEN": "7v7",
+    "ELEVEN_ON_ELEVEN": "11v11"
   },
   "game": {
     "winner": "Winner",
@@ -119,6 +122,7 @@
       "selectFormat": "Select a format",
       "selectDate": "Pick a date",
       "periods": "Number of Periods",
+      "minutesPerPeriod": "Minutes Per Period",
       "bestOf": "Best Of",
       "tiebreakFinalSet": "Tiebreak in Final Set",
       "pointsPerGame": "Points Per Game",
@@ -266,6 +270,7 @@
       "winByTwo": "Win by 2",
       "tiebreakFinalSet": "Tiebreak in the final set",
       "periods": "{count, plural, =2 {2 halves} =4 {4 quarters} one {# period} other {# periods}}",
+      "minutesPerPeriod": "{minutes, number}-minute periods",
       "innings": "{count, plural, one {# inning} other {# innings}}"
     },
     "recorded": {

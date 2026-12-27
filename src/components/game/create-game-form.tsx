@@ -13,6 +13,7 @@ import {
   FootballFormat,
   GameVisibility,
   PickleballFormat,
+  SoccerFormat,
   SportType,
   StatEntryMode,
   TennisFormat,
@@ -59,6 +60,8 @@ function sportInput(
       return { tennis: { format: z.enum(TennisFormat).parse(format), ...rules } };
     case SportType.VOLLEYBALL:
       return { volleyball: { format: z.enum(VolleyballFormat).parse(format), ...rules } };
+    case SportType.SOCCER:
+      return { soccer: { format: z.enum(SoccerFormat).parse(format), ...rules } };
   }
 }
 

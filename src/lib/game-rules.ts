@@ -12,6 +12,7 @@ export interface GameRules {
   winByTwo: boolean | null;
   tiebreakFinalSet: boolean | null;
   periods: number | null;
+  minutesPerPeriod: number | null;
   innings: number | null;
 }
 
@@ -44,6 +45,10 @@ const SPORT_RULES = {
     { name: "pointsPerSet", kind: "number", max: 99 },
     { name: "pointsPerFinalSet", kind: "number", max: 99 },
     { name: "winByTwo", kind: "switch" },
+  ],
+  SOCCER: [
+    { name: "periods", kind: "number", max: 99 },
+    { name: "minutesPerPeriod", kind: "number", max: 99 },
   ],
 } as const satisfies {
   [Sport in SportType]: readonly (SportRule & {
@@ -87,6 +92,11 @@ export function rulesOf(metadata: GameMetadataFragment): Partial<GameRules> {
         pointsPerFinalSet: metadata.pointsPerFinalSet,
         winByTwo: metadata.winByTwo,
       } satisfies RulesOf<"VOLLEYBALL">;
+    case "SoccerGameMetadata":
+      return {
+        periods: metadata.periods,
+        minutesPerPeriod: metadata.minutesPerPeriod,
+      } satisfies RulesOf<"SOCCER">;
     default:
       metadata satisfies never;
       return {};

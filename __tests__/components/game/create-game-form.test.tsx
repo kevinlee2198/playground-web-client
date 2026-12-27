@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
+import { getRules } from "@/lib/game-rules";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
@@ -148,6 +149,15 @@ describe("CreateGameForm", () => {
         },
       },
     },
+    SOCCER: {
+      name: "Soccer",
+      format: "7v7",
+      fill: () => {
+        type(/number of periods/i, "2");
+        type(/minutes per period/i, "25");
+      },
+      sport: { soccer: { format: "SEVEN_ON_SEVEN", periods: 2, minutesPerPeriod: 25 } },
+    },
   };
 
   it.each(Object.values(SportType))("sends every value of a %s game", async (sportType) => {
@@ -198,18 +208,13 @@ describe("CreateGameForm", () => {
     expect(Object.values(sent)).toEqual([{ format: expect.any(String) }]);
   });
 
-  it.each([
-    ["Baseball", 1],
-    ["Basketball", 1],
-    ["Football", 1],
-    ["Volleyball", 2],
-  ])("promises no number that nobody typed for a %s game", async (sport, count) => {
+  it.each(Object.values(SportType))("promises no number that nobody typed for a %s game", async (sportType) => {
     renderForm();
-    await choose("Select a sport", sport);
+    await choose("Select a sport", GAMES[sportType].name);
     openRules();
 
-    const numbers = screen.getAllByRole("spinbutton");
-    expect(numbers).toHaveLength(count);
+    const numbers = screen.queryAllByRole("spinbutton");
+    expect(numbers).toHaveLength(getRules(sportType).filter(({ kind }) => kind === "number").length);
     for (const number of numbers) expect(number).not.toHaveAttribute("placeholder");
   });
 

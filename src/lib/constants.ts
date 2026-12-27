@@ -5,6 +5,7 @@ import {
   GameStatus,
   MediaSource,
   PickleballFormat,
+  SoccerFormat,
   SportType,
   TennisFormat,
   VolleyballFormat,
@@ -54,6 +55,7 @@ export const SportFormat = {
   ...TennisFormat,
   ...PickleballFormat,
   ...VolleyballFormat,
+  ...SoccerFormat,
 } as const;
 export type SportFormat = (typeof SportFormat)[keyof typeof SportFormat];
 
@@ -93,6 +95,14 @@ export const SportFormatConfig = {
     maxParticipants: 2,
   },
   BEACH: {
+    participation: ParticipationType.TEAM,
+    maxParticipants: 2,
+  },
+  SEVEN_ON_SEVEN: {
+    participation: ParticipationType.TEAM,
+    maxParticipants: 2,
+  },
+  ELEVEN_ON_ELEVEN: {
     participation: ParticipationType.TEAM,
     maxParticipants: 2,
   },
@@ -157,6 +167,13 @@ export const SportTypeConfig = {
     fgClass: "text-sport-volleyball-foreground",
     washClass: "bg-linear-150 from-sport-volleyball from-0% to-card to-58%",
     score: { kind: "sets", unit: "set" },
+  },
+  SOCCER: {
+    formats: Object.values(SoccerFormat),
+    bgClass: "bg-sport-soccer",
+    fgClass: "text-sport-soccer-foreground",
+    washClass: "bg-linear-150 from-sport-soccer from-0% to-card to-58%",
+    score: { kind: "points" },
   },
 } as const satisfies Record<SportType, SportTypeSettings>;
 
@@ -238,7 +255,8 @@ export function getFormatFromMetadata(
     | { __typename: "TennisGameMetadata"; tennisFormat: string }
     | { __typename: "FootballGameMetadata"; footballFormat: string }
     | { __typename: "PickleballGameMetadata"; pickleballFormat: string }
-    | { __typename: "VolleyballGameMetadata"; volleyballFormat: string },
+    | { __typename: "VolleyballGameMetadata"; volleyballFormat: string }
+    | { __typename: "SoccerGameMetadata"; soccerFormat: string },
 ): SportFormat | null {
   switch (metadata.__typename) {
     case "BasketballGameMetadata":
@@ -251,6 +269,8 @@ export function getFormatFromMetadata(
       return knownFormat(metadata.pickleballFormat);
     case "VolleyballGameMetadata":
       return knownFormat(metadata.volleyballFormat);
+    case "SoccerGameMetadata":
+      return knownFormat(metadata.soccerFormat);
     default:
       return null;
   }

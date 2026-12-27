@@ -80,7 +80,7 @@ Two tabs:
 ### Create Game (`/game`)
 
 Form to create a new game:
-- Pick a sport (Baseball, Basketball, Football, Tennis, Pickleball, Volleyball)
+- Pick a sport (Baseball, Basketball, Football, Tennis, Pickleball, Volleyball, Soccer)
 - Set format (e.g., 5v5, 3v3, Singles, Doubles, Flag, American)
 - Set date/time, location, visibility (Public/Private), description
 - Redirects to the new game's detail page on success
@@ -167,6 +167,7 @@ Default route (`/settings`) redirects to Display.
 | Tennis | Singles, Doubles | Individual |
 | Pickleball | Singles, Doubles | Individual |
 | Volleyball | Indoor, Beach | Team |
+| Soccer | 5v5, 7v7, 11v11 | Team |
 
 ---
 

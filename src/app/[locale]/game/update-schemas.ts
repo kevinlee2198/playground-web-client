@@ -62,6 +62,12 @@ const METADATA_SCHEMAS = {
       winByTwo: z.boolean().nullish(),
     }),
   }),
+  soccer: z.strictObject({
+    soccer: z.strictObject({
+      periods: z.int().nullish(),
+      minutesPerPeriod: z.int().nullish(),
+    }),
+  }),
 } satisfies {
   [Sport in keyof GameMetadataInput]-?: {
     shape: Record<Sport, { shape: Record<keyof SettingsOf<Sport>, z.ZodType> }>;

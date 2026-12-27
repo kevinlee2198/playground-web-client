@@ -161,6 +161,7 @@ describe("updateGame's input", () => {
         winByTwo: true,
       },
     },
+    soccer: { soccer: { periods: 2, minutesPerPeriod: 25 } },
   };
 
   it.each(Object.entries(METADATA))("sends every value of a %s game", async (_sport, metadata) => {

@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
 import {
   getFormatFromMetadata,
+  getFormats,
   getSportBgClass,
   getSportFgClass,
   getSportMaxParticipants,
@@ -37,8 +39,22 @@ describe("SportFormat", () => {
       "DOUBLES",
       "INDOOR",
       "BEACH",
+      "SEVEN_ON_SEVEN",
+      "ELEVEN_ON_ELEVEN",
     ]);
   });
+
+  it.each(Object.values(SportType).flatMap((sport) => getFormats(sport).map((format) => [sport, format])))(
+    "is read from the settings of a %s game: %s",
+    (sport, format) => {
+      const metadata = {
+        __typename: `${sport[0]}${sport.slice(1).toLowerCase()}GameMetadata`,
+        [`${sport.toLowerCase()}Format`]: format,
+      } as unknown as GameMetadataFragment;
+
+      expect(getFormatFromMetadata(metadata)).toBe(format);
+    },
+  );
 });
 
 describe("the colours of a sport", () => {

@@ -65,6 +65,17 @@ const sportPaths: Record<SportType, ReactNode> = {
       <path d="M12 12a12.6 12.6 0 0 1-8.7 5" />
     </>
   ),
+  SOCCER: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="m12 7 4.8 3.5-1.8 5.5H9l-1.8-5.5Z" />
+      <path d="M12 7V2" />
+      <path d="m16.8 10.5 4.7-1.6" />
+      <path d="m15 16 2.9 4.1" />
+      <path d="m9 16-2.9 4.1" />
+      <path d="M7.2 10.5 2.5 8.9" />
+    </>
+  ),
 };
 
 interface SportIconProps {
