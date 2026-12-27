@@ -20,7 +20,7 @@ const {
   approveFollowRequest,
   toast,
 } = vi.hoisted(() => ({
-  session: { subject: "a", user: { name: "Test User" } },
+  session: { subject: "a", user: { name: "Test User" }, session: { id: "1" } },
   useSession: vi.fn(),
   readCurrentUser: vi.fn(),
   readNotifications: vi.fn<(variables: object) => Promise<Read>>(),
@@ -146,7 +146,7 @@ function expectPageKept() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
-  Object.assign(session, { subject: "a", user: { name: "Test User" } });
+  Object.assign(session, { subject: "a", user: { name: "Test User" }, session: { id: "1" } });
   useSession.mockReturnValue({ data: session });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -621,7 +621,7 @@ it.each([
   expect(screen.getByText("Alice")).toBeInTheDocument();
   readNotifications.mockImplementation(answer);
 
-  Object.assign(session, { subject: "b", user: { name: "Bob" } });
+  Object.assign(session, { subject: "b", user: { name: "Bob" }, session: { id: "2" } });
   view.rerender(<Navbar />);
   await settle();
 

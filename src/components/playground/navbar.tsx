@@ -55,7 +55,7 @@ export function Navbar() {
           >
             <Search />
           </Button>
-          <NotificationBell key={session?.subject} />
+          <NotificationBell key={session?.session.id} />
           <AuthButton />
         </div>
       </div>
