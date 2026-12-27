@@ -21,6 +21,7 @@ vi.mock("@/components/location/use-location-search", () => ({
 }));
 
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 function field(disabled: boolean) {
   return (
@@ -47,4 +48,23 @@ it("credits OpenStreetMap under the results, outside the list of options", () =>
   const credit = screen.getByRole("link", { name: "Addresses: © OpenStreetMap contributors" });
   expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
   expect(screen.getByRole("listbox")).not.toContainElement(credit);
+});
+
+it.each(["combobox", "link"])("closes only the suggestions on Escape from the %s", (role) => {
+  const onOpenChange = vi.fn();
+  renderWithMessages(
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent>{field(false)}</DialogContent>
+    </Dialog>,
+  );
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "Boston" } });
+  const focused = screen.getByRole(role);
+  focused.focus();
+
+  fireEvent.keyDown(focused, { key: "Escape" });
+
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  expect(input).toHaveFocus();
+  expect(onOpenChange).not.toHaveBeenCalled();
 });

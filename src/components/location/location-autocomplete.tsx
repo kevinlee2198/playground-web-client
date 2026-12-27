@@ -141,15 +141,19 @@ export function LocationAutocomplete({
             handleSelect(suggestions[activeIndex]);
           }
           break;
-        case "Escape":
-          e.preventDefault();
-          setIsOpen(false);
-          setActiveIndex(-1);
-          break;
       }
     },
     [isOpen, activeIndex, suggestions, handleSelect],
   );
+
+  function closeOnEscape(e: React.KeyboardEvent) {
+    if (!isOpen || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsOpen(false);
+    setActiveIndex(-1);
+    inputRef.current?.focus();
+  }
 
   const showDropdown =
     isOpen &&
@@ -160,7 +164,7 @@ export function LocationAutocomplete({
     activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative" onKeyDown={closeOnEscape}>
       <InputGroup>
         <InputGroupAddon align="inline-start">
           {isLoading ? (
