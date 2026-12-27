@@ -27,7 +27,8 @@ test(
     await annsPage.goto("/en/games");
     await signIn(annsPage, ann);
     await openLive(annsPage, chat, ChatEventsDocument);
-    await annsPage.getByPlaceholder("Type a message…").fill(text);
+    // In WebKit, fill() sends no key events, and an answer that arrives with it can undo the text.
+    await annsPage.getByPlaceholder("Type a message…").pressSequentially(text);
     await annsPage.getByRole("button", { name: "Send", exact: true }).click();
     await expect(annsMessages.getByText(text).or(refusal)).toBeVisible();
     expect(await refusal.allInnerTexts(), "the app should not refuse the message").toEqual([]);
