@@ -1,12 +1,12 @@
 import type { ReadResult } from "@/lib/graphql/read-for";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { NextPages, Page } from "./use-next-pages";
+import type { MorePages, Page } from "./use-next-pages";
 
 interface PageRequest {
   after: string;
   isPending: boolean;
-  failure: NextPages<unknown>["failure"];
+  failure: MorePages["failure"];
 }
 
 export function withNextPage<TEdge extends { node: { id: string } }>(
@@ -25,7 +25,7 @@ export function withNextPage<TEdge extends { node: { id: string } }>(
 export function useMoreOfLiveList(
   { hasNextPage, endCursor }: ForwardPageInfo,
   readPage: (after: string) => Promise<ReadResult<unknown>>,
-): Omit<NextPages<unknown>, "edges"> {
+): MorePages {
   const [lastRequest, setLastRequest] = useState<PageRequest | null>(null);
   const endOfListRef = useRef<HTMLDivElement>(null);
 

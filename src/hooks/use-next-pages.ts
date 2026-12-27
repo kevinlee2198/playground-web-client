@@ -7,8 +7,7 @@ export interface Page<TEdge> {
   pageInfo: ForwardPageInfo;
 }
 
-export interface NextPages<TEdge> {
-  edges: TEdge[];
+export interface MorePages {
   hasNextPage: boolean;
   isPending: boolean;
   failure: "signIn" | "failed" | null;
@@ -16,10 +15,14 @@ export interface NextPages<TEdge> {
   endOfListRef: RefObject<HTMLDivElement | null>;
 }
 
+export interface NextPages<TEdge> extends MorePages {
+  edges: TEdge[];
+}
+
 interface ShownList<TEdge> extends Page<TEdge> {
   firstEdges: TEdge[];
   request: symbol | null;
-  failure: NextPages<TEdge>["failure"];
+  failure: MorePages["failure"];
 }
 
 export function useNextPages<TEdge>(

@@ -14,7 +14,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { NextPages } from "@/hooks/use-next-pages";
+import type { MorePages } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
 import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -26,7 +26,7 @@ export function chatRowId(roomId: string) {
 
 interface ChatRoomListProps {
   rooms: ChatRoomEdge[];
-  more: Omit<NextPages<unknown>, "edges">;
+  more: MorePages;
   selectedRoomId: string | null;
   currentUserId: string;
   onSelectRoom: (roomId: string) => void;
