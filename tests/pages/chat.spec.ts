@@ -943,9 +943,8 @@ test.describe("Chat Page", () => {
     expect(await threadHeight()).toBe(heightBefore);
     await viewport.getByText("Message number 0", { exact: true }).click({ trial: true });
 
-    await viewport.evaluate((el) => {
-      el.scrollTop = 400;
-    });
+    await retry.hover();
+    await authenticatedPage.mouse.wheel(0, 400);
     await expect(viewport).toHaveAttribute("data-scrollable", /start/);
     await expect(retry).toHaveCount(0);
 
