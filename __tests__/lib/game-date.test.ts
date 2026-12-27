@@ -1,7 +1,6 @@
 import { createFormatter } from "next-intl";
 import { describe, expect, it } from "vitest";
 import {
-  calendarDayToDate,
   formatGameDate,
   formatLocalDateTime,
   formatViewerTime,
@@ -39,10 +38,6 @@ function formatAll(timeZone: string, game: GameDateSource): Record<GameDateStyle
 }
 
 describe("game-date", () => {
-  it("calendarDayToDate is midnight UTC of that day", () => {
-    expect(calendarDayToDate("2026-11-22").toISOString()).toBe("2026-11-22T00:00:00.000Z");
-  });
-
   it("isDateOnly is true only with a startDay", () => {
     expect(isDateOnly({ startDay: "2026-11-22" })).toBe(true);
     expect(isDateOnly({ startDay: null })).toBe(false);

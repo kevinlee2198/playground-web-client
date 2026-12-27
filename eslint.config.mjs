@@ -101,6 +101,15 @@ const NO_SUBSCRIPTION_WITHOUT_RETRY = {
   message: USE_SUBSCRIBE_LIVE,
 };
 
+function refuseImports(...patterns) {
+  return {
+    "@typescript-eslint/no-restricted-imports": [
+      "error",
+      { paths: NAVIGATE_IN_THE_LANGUAGE, patterns },
+    ],
+  };
+}
+
 const SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD = "src/components/chat/conversation-view.tsx";
 const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
 
@@ -170,13 +179,7 @@ const eslintConfig = defineConfig([
   {
     files: ["src/**/*.{ts,tsx}"],
     rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        {
-          paths: NAVIGATE_IN_THE_LANGUAGE,
-          patterns: [NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY],
-        },
-      ],
+      ...refuseImports(NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
       "no-restricted-globals": [
         "error",
         { globals: [NO_OWN_LIST_OBSERVER], checkGlobalObject: true },
@@ -198,21 +201,11 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/lib/upload-file.ts", SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD],
-    rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY] },
-      ],
-    },
+    rules: refuseImports(NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
   },
   {
     files: ["src/lib/graphql/subscribe-live.ts"],
-    rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        { paths: NAVIGATE_IN_THE_LANGUAGE, patterns: [NO_OWN_UPLOAD, NO_DATE_LIBRARY] },
-      ],
-    },
+    rules: refuseImports(NO_OWN_UPLOAD, NO_DATE_LIBRARY),
   },
   {
     files: [
@@ -232,15 +225,7 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/components/game/game-list-filters.tsx"],
-    rules: {
-      "@typescript-eslint/no-restricted-imports": [
-        "error",
-        {
-          paths: NAVIGATE_IN_THE_LANGUAGE,
-          patterns: [NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY],
-        },
-      ],
-    },
+    rules: refuseImports(NO_OWN_UPLOAD, NO_SUBSCRIPTION_WITHOUT_RETRY),
   },
   {
     files: ["src/**/*.graphql"],

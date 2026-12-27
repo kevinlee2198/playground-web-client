@@ -18,10 +18,6 @@ const DAY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
 
 const CLOCK_OPTIONS: DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 
-export function calendarDayToDate(day: string): Date {
-  return new Date(`${day}T00:00:00.000Z`);
-}
-
 export function isDateOnly(
   game: Pick<GameDateSource, "startDay">,
 ): game is { startDay: string } {
@@ -52,10 +48,7 @@ export function formatGameDate(
   style: GameDateStyle,
 ): string {
   if (isDateOnly(game)) {
-    return format.dateTime(calendarDayToDate(game.startDay), {
-      ...DAY_OPTIONS[style],
-      timeZone: "UTC",
-    });
+    return formatAsWritten(format, `${game.startDay}T00:00`, DAY_OPTIONS[style]);
   }
   const print = (options: DateTimeFormatOptions) =>
     formatAsWritten(format, game.localStart, options);
