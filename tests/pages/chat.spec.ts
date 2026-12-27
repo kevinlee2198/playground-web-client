@@ -1672,9 +1672,12 @@ test.describe("Chat Page", () => {
       answer(ChatRoomMembersDocument, () => ({ data: { chatRoom: { members: pastFifty } } })),
     );
     next.onFetch(
-      answer(UpdateChatRoomMemberRoleDocument, () => ({
+      answer(UpdateChatRoomMemberRoleDocument, ({ input: { userId, role } }) => ({
         data: {
-          updateChatRoomMemberRole: { __typename: "UpdateChatRoomMemberRoleResponse" as const },
+          updateChatRoomMemberRole: {
+            __typename: "UpdateChatRoomMemberRoleResponse" as const,
+            member: { ...pastFifty.edges.find(({ node }) => node.user.id === userId)!.node, role },
+          },
         },
       })),
     );
@@ -2042,7 +2045,10 @@ test.describe("Chat Page", () => {
         transferred = true;
         return {
           data: {
-            updateChatRoomMemberRole: { __typename: "UpdateChatRoomMemberRoleResponse" as const },
+            updateChatRoomMemberRole: {
+              __typename: "UpdateChatRoomMemberRoleResponse" as const,
+              member: groupMembers("MEMBER", "OWNER").edges[1].node,
+            },
           },
         };
       }),

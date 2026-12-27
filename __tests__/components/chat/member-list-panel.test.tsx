@@ -252,20 +252,22 @@ describe("a change that worked shows on the screen, without a message", () => {
       name: "User 2",
       button: "Promote to Admin",
       id: "2",
-      role: "ADMIN",
+      role: ChatRoomRole.ADMIN,
       badge: "Admin",
-      buttonsThen: ["Demote to Member", "Transfer Ownership", "Remove"],
+      answers: { canRemove: false, canChangeRole: true },
+      buttonsThen: ["Demote to Member", "Transfer Ownership"],
     },
     {
       name: "User 3",
       button: "Demote to Member",
       id: "3",
-      role: "MEMBER",
+      role: ChatRoomRole.MEMBER,
       badge: "Member",
+      answers: rowTrue,
       buttonsThen: ["Promote to Admin", "Remove"],
     },
-  ])("$button", async ({ name, button, id, role, badge, buttonsThen }) => {
-    const answer = Promise.withResolvers<typeof worked>();
+  ])("$button", async ({ name, button, id, role, badge, answers, buttonsThen }) => {
+    const answer = Promise.withResolvers<{ kind: string; data: { member: ListedMember } }>();
     mocks.changeMemberRole.mockReturnValueOnce(answer.promise);
     renderPanel(allTrue, ChatRoomRole.OWNER);
     await waitFor(() => expect(screen.getByRole("button", { name: "Leave Chat" })).toHaveFocus());
@@ -275,7 +277,8 @@ describe("a change that worked shows on the screen, without a message", () => {
 
     expect(pressed).toHaveAttribute("aria-disabled", "true");
     expect(pressed).toHaveFocus();
-    await act(async () => answer.resolve(worked));
+    const changed = member(id, role, answers).node;
+    await act(async () => answer.resolve({ kind: "worked", data: { member: changed } }));
 
     expect(within(rowOf(name)).getByText(badge)).toBeInTheDocument();
     expect(buttonsOf(name)).toEqual(buttonsThen);

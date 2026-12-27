@@ -36,7 +36,7 @@ import {
   type MembersChange,
   type OpenChatRoom,
   removeMemberOf,
-  setRole,
+  replaceMember,
   transferOwnershipTo,
 } from "./chat-members";
 import { ChatQuestion } from "./chat-question";
@@ -205,7 +205,7 @@ export function MemberListPanel({
 
   const handleRoleChange = (userId: string, role: ChatRoomRole) => {
     send((owner) => changeMemberRole(owner, { chatRoomId: roomId, userId, role }), {
-      worked: () => onMembersChange(setRole(userId, role)),
+      worked: ({ member }) => onMembersChange(replaceMember(member)),
       readAgain: onReadAgain,
     });
   };

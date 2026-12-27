@@ -1,7 +1,7 @@
 import {
   addMembers,
   removeMemberOf,
-  setRole,
+  replaceMember,
   transferOwnershipTo,
 } from "@/components/chat/chat-members";
 import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
@@ -23,7 +23,7 @@ const bob = { node: member("2") };
 it.each([
   ["adding", addMembers([member("3")])],
   ["removing", removeMemberOf("2")],
-  ["changing a role", setRole("2", ChatRoomRole.ADMIN)],
+  ["changing a role", replaceMember(member("2", ChatRoomRole.ADMIN))],
   ["transferring", transferOwnershipTo("2")],
 ])("%s twice is the same as once", (_, change) => {
   const once = change([ada, bob]);

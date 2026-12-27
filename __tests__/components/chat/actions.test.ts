@@ -134,7 +134,12 @@ const newRole = { chatRoomId: "1", userId: "8", role: ChatRoomRole.ADMIN };
 describeChange("changeMemberRole", {
   call: (owner) => changeMemberRole(owner, newRole),
   document: UpdateChatRoomMemberRoleDocument,
-  answer: { updateChatRoomMemberRole: { __typename: "UpdateChatRoomMemberRoleResponse" } },
+  answer: {
+    updateChatRoomMemberRole: {
+      __typename: "UpdateChatRoomMemberRoleResponse",
+      member: { ...addedMember, role: ChatRoomRole.ADMIN },
+    },
+  },
   input: newRole,
   refreshes: false,
 });
