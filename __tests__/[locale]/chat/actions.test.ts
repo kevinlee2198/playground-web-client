@@ -13,9 +13,6 @@ vi.mock("@/lib/graphql-request", () => ({
 }));
 
 import {
-  loadChatRooms,
-  loadChatRoom,
-  loadMessages,
   loadMutualFollows,
   createDirectMessage,
   createGroupChat,
@@ -30,7 +27,6 @@ import {
 } from "@/app/[locale]/chat/actions";
 import { mutationErrorShape } from "../../helpers/mutation-error";
 import { validateOperation } from "../../helpers/schema-contract";
-import { jsonToGraphQLQuery } from "json-to-graphql-query";
 
 function mockMutateSuccess(
   key: string,
@@ -77,187 +73,6 @@ function mockQueryGraphqlError(message: string) {
 function mockQueryNetworkError() {
   mockAuthQuery.mockRejectedValueOnce(new Error("Network failure"));
 }
-
-describe("loadChatRooms", () => {
-  it("chatRooms list query does not select viewerCan", async () => {
-    mockQuerySuccess({
-      chatRooms: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
-    });
-
-    await loadChatRooms(10);
-
-    const rendered = jsonToGraphQLQuery({
-      query: mockAuthQuery.mock.calls[0][0],
-    });
-    expect(rendered).not.toContain("viewerCan");
-  });
-
-  const emptyConnection = {
-    edges: [],
-    pageInfo: { hasNextPage: false, endCursor: null },
-  };
-
-  it("returns chat rooms connection on success", async () => {
-    const mockRooms = {
-      edges: [{ cursor: "c1", node: { id: "r1", __typename: "DirectMessageChatRoom" } }],
-      pageInfo: { hasNextPage: false, endCursor: "c1" },
-    };
-    mockQuerySuccess({ chatRooms: mockRooms });
-
-    const result = await loadChatRooms(10);
-
-    expect(result).toEqual(mockRooms);
-  });
-
-  it("passes after cursor when provided", async () => {
-    mockQuerySuccess({ chatRooms: emptyConnection });
-
-    await loadChatRooms(10, "cursor123");
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const chatRoomsArgs = (
-      callArg.chatRooms as { __args: Record<string, unknown> }
-    ).__args;
-    expect(chatRoomsArgs).toHaveProperty("after", "cursor123");
-  });
-
-  it("omits after from args when not provided", async () => {
-    mockQuerySuccess({ chatRooms: emptyConnection });
-
-    await loadChatRooms(10);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const chatRoomsArgs = (
-      callArg.chatRooms as { __args: Record<string, unknown> }
-    ).__args;
-    expect(chatRoomsArgs).not.toHaveProperty("after");
-  });
-
-  it("returns null on GraphQL errors", async () => {
-    mockQueryGraphqlError("Unauthorized");
-
-    const result = await loadChatRooms(10);
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    mockQueryNetworkError();
-
-    const result = await loadChatRooms(10);
-
-    expect(result).toBeNull();
-  });
-});
-
-describe("loadChatRoom", () => {
-  it("returns chat room on success", async () => {
-    const mockRoom = {
-      id: "room1",
-      __typename: "GroupChatRoom",
-      createdDate: "2025-01-01",
-      members: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
-    };
-    mockQuerySuccess({ chatRoom: mockRoom });
-
-    const result = await loadChatRoom("room1");
-
-    expect(result).toEqual(mockRoom);
-  });
-
-  it("selects viewerCan and validates against the schema", async () => {
-    mockQuerySuccess({ chatRoom: null });
-
-    await loadChatRoom("room1");
-
-    const selection = mockAuthQuery.mock.calls[0][0];
-    expect(validateOperation("query", selection)).toEqual([]);
-    const rendered = jsonToGraphQLQuery({ query: selection });
-    expect(rendered).toContain("viewerCan { sendMessage");
-    expect(rendered).not.toContain("canMessage");
-  });
-
-  it("returns null on GraphQL errors", async () => {
-    mockQueryGraphqlError("Not found");
-
-    const result = await loadChatRoom("room1");
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    mockQueryNetworkError();
-
-    const result = await loadChatRoom("room1");
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null when chatRoom data is null", async () => {
-    mockQuerySuccess({ chatRoom: null });
-
-    const result = await loadChatRoom("room1");
-
-    expect(result).toBeNull();
-  });
-});
-
-describe("loadMessages", () => {
-  const mockMessages = {
-    edges: [{ cursor: "c1", node: { id: "m1", __typename: "TextChatMessage" } }],
-    pageInfo: { hasPreviousPage: false, startCursor: "c1" },
-  };
-
-  it("returns messages on success", async () => {
-    mockQuerySuccess({ chatRoom: { chatMessages: mockMessages } });
-
-    const result = await loadMessages("room1", 20);
-
-    expect(result).toEqual(mockMessages);
-  });
-
-  it("passes before cursor when provided", async () => {
-    mockQuerySuccess({ chatRoom: { chatMessages: mockMessages } });
-
-    await loadMessages("room1", 20, "beforeCursor");
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const chatMessagesArgs = (
-      (callArg.chatRoom as { chatMessages: { __args: Record<string, unknown> } })
-        .chatMessages.__args
-    );
-    expect(chatMessagesArgs).toHaveProperty("before", "beforeCursor");
-  });
-
-  it("omits before from args when not provided", async () => {
-    mockQuerySuccess({ chatRoom: { chatMessages: mockMessages } });
-
-    await loadMessages("room1", 20);
-
-    const callArg = mockAuthQuery.mock.calls[0][0] as Record<string, unknown>;
-    const chatMessagesArgs = (
-      (callArg.chatRoom as { chatMessages: { __args: Record<string, unknown> } })
-        .chatMessages.__args
-    );
-    expect(chatMessagesArgs).not.toHaveProperty("before");
-  });
-
-  it("returns null on GraphQL errors", async () => {
-    mockQueryGraphqlError("Unauthorized");
-
-    const result = await loadMessages("room1", 20);
-
-    expect(result).toBeNull();
-  });
-
-  it("returns null on network failure", async () => {
-    mockQueryNetworkError();
-
-    const result = await loadMessages("room1", 20);
-
-    expect(result).toBeNull();
-  });
-});
 
 describe("loadMutualFollows", () => {
   it("returns mutual follows on success", async () => {

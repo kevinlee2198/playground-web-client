@@ -1,6 +1,5 @@
-import type { Edge } from "@/lib/graphql-connection";
-import type { ChatMessageNode } from "@/lib/types/chat";
 import { shouldShowSender } from "./chat-utils";
+import type { ChatMessageFragment } from "./message-list.generated";
 
 export type DayKey = string;
 
@@ -9,7 +8,7 @@ export type DayKey = string;
  * inside the first item of a day (see `isDayStart`).
  */
 export interface MessageThreadItem {
-  message: ChatMessageNode;
+  message: ChatMessageFragment;
   isGroupStart: boolean;
   isDayStart: boolean;
   dayKey: DayKey;
@@ -32,7 +31,7 @@ export function localDayKey(iso: string): DayKey {
  * via shouldShowSender) but never get their own separator.
  */
 export function buildThreadItems(
-  messages: ChatMessageNode[],
+  messages: ChatMessageFragment[],
 ): MessageThreadItem[] {
   const items: MessageThreadItem[] = [];
   let prevDayKey: DayKey | null = null;
@@ -78,8 +77,8 @@ export function classifyDayLabel(timestamp: string, now: Date): DayLabelKind {
  * stitched.
  */
 export function hasReconnectGap(
-  prev: Edge<ChatMessageNode>[],
-  incoming: Edge<ChatMessageNode>[],
+  prev: { node: ChatMessageFragment }[],
+  incoming: { node: ChatMessageFragment }[],
 ): boolean {
   if (prev.length === 0 || incoming.length === 0) return false;
   const retainedNewest = Math.max(

@@ -14,12 +14,7 @@ import { TypographyMuted } from "@/components/ui/typography";
 import { toast } from "@/components/ui/toast";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import type { Edge } from "@/lib/graphql-connection";
-import type {
-  ChatMessageNode,
-  UserChatMessageNode,
-} from "@/lib/types/chat";
-import { isUserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import {
@@ -32,6 +27,7 @@ import {
 import { buildThreadItems } from "./chat-thread-utils";
 import { DaySeparator } from "./day-separator";
 import { MessageBubble } from "./message-bubble";
+import type { ChatMessageFragment } from "./message-list.generated";
 import { SystemMessageBubble } from "./system-message-bubble";
 
 export interface MessageListHandle {
@@ -40,11 +36,11 @@ export interface MessageListHandle {
 
 interface MessageListProps {
   ref?: React.Ref<MessageListHandle>;
-  messages: Edge<ChatMessageNode>[];
+  messages: { node: ChatMessageFragment }[];
   currentUserId: string;
   currentUserRole: ChatRoomRole | null;
   deletedMessageIds: ReadonlySet<string>;
-  onReply: (message: UserChatMessageNode) => void;
+  onReply: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
   onLoadOlder: () => Promise<boolean>;
   hasOlderMessages: boolean;

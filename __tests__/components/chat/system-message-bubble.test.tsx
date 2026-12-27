@@ -1,5 +1,5 @@
 import { SystemMessageBubble } from "@/components/chat/system-message-bubble";
-import type { SystemChatMessageNode } from "@/lib/types/chat";
+import type { SystemChatMessage } from "@/lib/types/chat-guards";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -12,7 +12,7 @@ describe("SystemMessageBubble", () => {
           __typename: "MemberJoinedChatMessage",
           id: "1",
           createdDate: "2026-01-01T00:00:00Z",
-          member: { id: "7", firstName: null, lastName: null, displayName: "Ada" },
+          member: { displayName: "Ada" },
         }}
       />,
     );
@@ -25,7 +25,7 @@ describe("SystemMessageBubble", () => {
       __typename: "RoomRenamedChatMessage",
       id: "1",
       createdDate: "2026-01-01T00:00:00Z",
-    } as unknown as SystemChatMessageNode;
+    } as unknown as SystemChatMessage;
 
     const { container } = renderWithMessages(<SystemMessageBubble message={message} />);
 

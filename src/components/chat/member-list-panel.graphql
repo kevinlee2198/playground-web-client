@@ -1,0 +1,9 @@
+fragment ChatRoomMember on ChatRoomMember {
+  id
+  role
+  joinedDate
+  user {
+    id
+    displayName
+  }
+}

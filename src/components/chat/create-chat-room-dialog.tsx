@@ -4,6 +4,7 @@ import {
   createDirectMessage,
   createGroupChat,
 } from "@/app/[locale]/chat/actions";
+import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -14,7 +15,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { ChatRoomListNode } from "@/lib/types/chat";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
@@ -29,7 +29,7 @@ const MutualFollowSelector = dynamic(
 interface CreateChatRoomDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onRoomCreated: (room: ChatRoomListNode) => void;
+  onRoomCreated: (room: ChatRoomNode) => void;
   currentUserId: string;
 }
 

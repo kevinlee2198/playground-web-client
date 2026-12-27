@@ -1,7 +1,9 @@
 "use server";
 
+import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole, UploadRejectionReason } from "@/graphql/enums.generated";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
 import { EnumType } from "json-to-graphql-query";
 import {
   chatMessageNodeSelection,
@@ -13,12 +15,6 @@ import {
 import { authMutate, authQuery } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
-import type {
-  ChatMessageNode,
-  ChatRoomDetailNode,
-  ChatRoomListNode,
-  ChatRoomMemberNode,
-} from "@/lib/types/chat";
 import { z } from "zod";
 
 const sendMessageSchema = z.object({
@@ -52,6 +48,7 @@ const chatRoomListNodeSelection = {
   __typename: true,
   id: true,
   createdDate: true,
+  lastModifiedDate: true,
   __on: chatRoomInlineFragments,
   members: {
     __args: { first: 10 },
@@ -68,124 +65,6 @@ const chatRoomListNodeSelection = {
     },
   },
 };
-
-export async function loadChatRooms(
-  first: number,
-  after?: string,
-): Promise<{ edges: Edge<ChatRoomListNode>[]; pageInfo: PageInfo } | null> {
-  try {
-    const response = await authQuery({
-      chatRooms: {
-        __args: {
-          first,
-          ...(after ? { after } : {}),
-        },
-        edges: {
-          cursor: true,
-          node: chatRoomListNodeSelection,
-        },
-        pageInfo: {
-          hasNextPage: true,
-          endCursor: true,
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    return response.data?.chatRooms || null;
-  } catch (error) {
-    console.error("Failed to load chat rooms:", error);
-    return null;
-  }
-}
-
-export async function loadChatRoom(
-  id: string,
-): Promise<ChatRoomDetailNode | null> {
-  try {
-    const response = await authQuery({
-      chatRoom: {
-        __args: { id },
-        __typename: true,
-        id: true,
-        createdDate: true,
-        viewerCan: {
-          sendMessage: true,
-          addMember: true,
-          removeMember: true,
-          leave: true,
-          updateMemberRole: true,
-        },
-        __on: chatRoomInlineFragments,
-        members: {
-          __args: { first: 50 },
-          edges: {
-            cursor: true,
-            node: {
-              id: true,
-              user: chatUserFragment,
-              role: true,
-              joinedDate: true,
-            },
-          },
-          pageInfo: {
-            hasNextPage: true,
-            endCursor: true,
-          },
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    return response.data?.chatRoom || null;
-  } catch (error) {
-    console.error("Failed to load chat room:", error);
-    return null;
-  }
-}
-
-export async function loadMessages(
-  chatRoomId: string,
-  last: number,
-  before?: string,
-): Promise<{ edges: Edge<ChatMessageNode>[]; pageInfo: PageInfo } | null> {
-  try {
-    const response = await authQuery({
-      chatRoom: {
-        __args: { id: chatRoomId },
-        chatMessages: {
-          __args: {
-            last,
-            ...(before ? { before } : {}),
-          },
-          edges: {
-            cursor: true,
-            node: chatMessageNodeSelection,
-          },
-          pageInfo: {
-            hasPreviousPage: true,
-            startCursor: true,
-          },
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    return response.data?.chatRoom?.chatMessages || null;
-  } catch (error) {
-    console.error("Failed to load messages:", error);
-    return null;
-  }
-}
 
 export async function loadMutualFollows(first: number, after?: string) {
   try {
@@ -228,7 +107,7 @@ export async function loadMutualFollows(first: number, after?: string) {
  */
 export async function createDirectMessage(userId: string): Promise<{
   success: boolean;
-  chatRoom?: ChatRoomListNode;
+  chatRoom?: ChatRoomNode;
   errorType?: string;
   message?: string;
 }> {
@@ -270,7 +149,7 @@ export async function createGroupChat(
   userIds: string[],
 ): Promise<{
   success: boolean;
-  chatRoom?: ChatRoomListNode;
+  chatRoom?: ChatRoomNode;
   errorType?: string;
   message?: string;
 }> {
@@ -316,7 +195,7 @@ export async function sendMessage(
   replyToId?: string,
 ): Promise<{
   success: boolean;
-  chatMessage?: ChatMessageNode;
+  chatMessage?: ChatMessageFragment;
   errorType?: string;
   message?: string;
 }> {
@@ -375,7 +254,7 @@ export async function sendMediaMessage(
   replyToId?: string,
 ): Promise<{
   success: boolean;
-  chatMessage?: ChatMessageNode;
+  chatMessage?: ChatMessageFragment;
   errorType?: string;
   message?: string;
   rejectionReason?: UploadRejectionReason | null;
@@ -508,7 +387,7 @@ export async function deleteMessage(id: string): Promise<{
 
 export async function addMember(chatRoomId: string, userId: string): Promise<{
   success: boolean;
-  member?: ChatRoomMemberNode;
+  member?: ChatRoomMemberFragment;
   errorType?: string;
   message?: string;
 }> {
@@ -541,7 +420,7 @@ export async function addMember(chatRoomId: string, userId: string): Promise<{
     const result = extractMutationResult(response.data.addChatRoomMember, "AddChatRoomMemberResponse");
     if (!result.success) return result;
 
-    return { success: true, member: result.data.member as ChatRoomMemberNode };
+    return { success: true, member: result.data.member as ChatRoomMemberFragment };
   } catch (error) {
     console.error("Failed to add member:", error);
     return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to add member" };

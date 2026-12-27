@@ -1,8 +1,10 @@
+import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { pageFor } from "@/components/playground/page-for";
-import { authQuery } from "@/lib/graphql-request";
+import { PageNotLoaded } from "@/components/playground/page-not-loaded";
+import { readFor } from "@/lib/graphql/read-for";
 import type { Metadata } from "next";
-import { loadChatRooms } from "./actions";
+import { ChatViewerDocument } from "./chat-viewer.generated";
 
 export const metadata: Metadata = {
   title: "Chat | Playground",
@@ -10,75 +12,21 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-interface PageProps {
-  searchParams: Promise<{ room?: string }>;
+export default function ChatPage() {
+  return pageFor("person", renderChat);
 }
 
-export default function ChatPage({ searchParams }: PageProps) {
-  return pageFor("person", () => renderChat(searchParams));
-}
+async function renderChat() {
+  const [viewer, rooms] = await Promise.all([
+    readFor("person", ChatViewerDocument, {}, ({ me }) => me),
+    readFor("person", ChatRoomsDocument, {}, ({ chatRooms }) => chatRooms),
+  ]);
 
-async function renderChat(searchParams: PageProps["searchParams"]) {
-  const { room } = await searchParams;
-
-  const userResponse = await authQuery({
-    me: {
-      id: true,
-      firstName: true,
-      lastName: true,
-      displayName: true,
-    },
-  });
-
-  const currentUser = userResponse.data?.me;
-
-  if (!currentUser) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-lg border border-destructive bg-destructive/10 p-6 text-center">
-          <p className="text-lg font-semibold text-destructive">
-            Failed to load user profile
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Please try refreshing the page
-          </p>
-        </div>
-      </main>
-    );
-  }
-
-  const chatRoomsData = await loadChatRooms(20);
-
-  if (!chatRoomsData) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-lg border border-destructive bg-destructive/10 p-6 text-center">
-          <p className="text-lg font-semibold text-destructive">
-            Failed to load chat rooms
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Please try refreshing the page
-          </p>
-        </div>
-      </main>
-    );
-  }
-
-  const initialRoomId = room || null;
+  if (viewer.kind !== "loaded" || rooms.kind !== "loaded") return <PageNotLoaded />;
 
   return (
     <div className="h-[calc(100dvh-8rem)] overflow-hidden lg:h-[calc(100dvh-6.5rem)]">
-      <ChatLayout
-        initialRooms={chatRoomsData.edges}
-        initialPageInfo={chatRoomsData.pageInfo}
-        currentUser={{
-          id: currentUser.id,
-          firstName: currentUser.firstName,
-          lastName: currentUser.lastName,
-          displayName: currentUser.displayName,
-        }}
-        initialRoomId={initialRoomId}
-      />
+      <ChatLayout firstPage={rooms.data} currentUserId={viewer.data.id} />
     </div>
   );
 }

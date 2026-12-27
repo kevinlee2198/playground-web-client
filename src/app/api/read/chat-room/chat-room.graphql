@@ -1,0 +1,23 @@
+query ChatRoom($id: ID!) {
+  chatRoom(id: $id) {
+    __typename
+    id
+    ... on GroupChatRoom {
+      name
+    }
+    viewerCan {
+      sendMessage
+      addMember
+      removeMember
+      leave
+      updateMemberRole
+    }
+    members(first: 50) {
+      edges {
+        node {
+          ...ChatRoomMember
+        }
+      }
+    }
+  }
+}

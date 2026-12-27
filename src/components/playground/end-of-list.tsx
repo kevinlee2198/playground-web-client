@@ -1,10 +1,10 @@
 import { LoadError } from "@/components/playground/load-error";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { NextPages } from "@/hooks/use-next-pages";
+import type { MorePages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
 
-interface EndOfListProps extends Omit<NextPages<unknown>, "edges"> {
+interface EndOfListProps extends MorePages {
   headingId: string;
   closingText?: string;
 }

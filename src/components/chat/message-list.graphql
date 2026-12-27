@@ -1,0 +1,51 @@
+fragment ChatMessage on ChatMessage {
+  __typename
+  id
+  createdDate
+  ... on UserChatMessage {
+    user {
+      id
+      firstName
+      lastName
+      displayName
+    }
+    updatedDate
+    deletedDate
+    replyTo {
+      __typename
+      id
+      deletedDate
+      user {
+        displayName
+      }
+      ... on TextChatMessage {
+        content
+      }
+      ... on MediaChatMessage {
+        caption
+        resource {
+          __typename
+        }
+      }
+    }
+  }
+  ... on TextChatMessage {
+    content
+  }
+  ... on MediaChatMessage {
+    caption
+    resource {
+      ...ChatResource
+    }
+  }
+  ... on MemberJoinedChatMessage {
+    member {
+      displayName
+    }
+  }
+  ... on MemberLeftChatMessage {
+    member {
+      displayName
+    }
+  }
+}

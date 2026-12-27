@@ -17,7 +17,6 @@ vi.mock("@/components/playground/page-for", () => ({
 }));
 
 import * as chat from "@/app/[locale]/chat/actions";
-import ChatPage from "@/app/[locale]/chat/page";
 import * as user from "@/app/[locale]/user/[username]/actions";
 import UserProfilePage, { generateMetadata } from "@/app/[locale]/user/[username]/page";
 
@@ -31,13 +30,6 @@ beforeEach(() => {
 });
 
 describe("requests without a typed document match the schema", () => {
-  it("the chat page", async () => {
-    await ChatPage({ searchParams: Promise.resolve({}) });
-
-    expect(authQuery).toHaveBeenCalledTimes(1);
-    expect(validateOperation("query", authQuery.mock.calls[0][0])).toEqual([]);
-  });
-
   it("the title of the profile page", async () => {
     await generateMetadata({ params });
 
@@ -53,8 +45,6 @@ describe("requests without a typed document match the schema", () => {
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ["loadChatRooms", () => chat.loadChatRooms(20, "cursor")],
-    ["loadMessages", () => chat.loadMessages("1", 20, "cursor")],
     ["loadMutualFollows", () => chat.loadMutualFollows(20, "cursor")],
   ])("the query of %s", async (_name, send) => {
     await send();

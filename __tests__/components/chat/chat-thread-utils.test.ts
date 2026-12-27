@@ -5,15 +5,13 @@ import {
   hasReconnectGap,
   localDayKey,
 } from "@/components/chat/chat-thread-utils";
-import type { Edge } from "@/lib/graphql-connection";
 import type {
-  ChatMessageNode,
-  ChatUser,
-  MemberJoinedChatMessageNode,
-  TextChatMessageNode,
-} from "@/lib/types/chat";
+  ChatMessage_MemberJoinedChatMessage_Fragment,
+  ChatMessage_TextChatMessage_Fragment,
+  ChatMessageFragment,
+} from "@/components/chat/message-list.generated";
 
-function user(id: string): ChatUser {
+function user(id: string): ChatMessage_TextChatMessage_Fragment["user"] {
   return { id, firstName: null, lastName: null, displayName: `User ${id}` };
 }
 
@@ -22,7 +20,7 @@ function textMessage(
   createdDate: string,
   userId: string,
   content = "hello",
-): TextChatMessageNode {
+): ChatMessage_TextChatMessage_Fragment {
   return {
     __typename: "TextChatMessage",
     id,
@@ -39,7 +37,7 @@ function memberJoined(
   id: string,
   createdDate: string,
   userId: string,
-): MemberJoinedChatMessageNode {
+): ChatMessage_MemberJoinedChatMessage_Fragment {
   return {
     __typename: "MemberJoinedChatMessage",
     id,
@@ -48,8 +46,8 @@ function memberJoined(
   };
 }
 
-function edge(node: ChatMessageNode): Edge<ChatMessageNode> {
-  return { cursor: node.id, node };
+function edge(node: ChatMessageFragment) {
+  return { node };
 }
 
 describe("localDayKey", () => {
@@ -167,7 +165,7 @@ describe("buildThreadItems", () => {
   });
 
   it("lets a system notice break the run without giving it its own separator", () => {
-    const messages: ChatMessageNode[] = [
+    const messages: ChatMessageFragment[] = [
       textMessage("m1", "2025-06-15T14:00:00Z", "1"),
       memberJoined("m2", "2025-06-15T14:01:00Z", "2"),
       textMessage("m3", "2025-06-15T14:02:00Z", "1"),

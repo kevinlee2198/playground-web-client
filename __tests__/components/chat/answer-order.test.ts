@@ -7,7 +7,6 @@ it("drops an answer once a read that started later has been written", () => {
   const second = order.start();
 
   expect(second.settle("second")).toBe("second");
-  expect(first.isOutdated()).toBe(true);
   expect(first.settle("first")).toBeUndefined();
 });
 

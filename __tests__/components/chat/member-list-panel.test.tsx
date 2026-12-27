@@ -3,12 +3,14 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
-import type { ChatRoomMemberNode, ChatRoomViewerCan } from "@/lib/types/chat";
+import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 
-const { mockAddToast, mockUpdateMemberRole, mockLeaveChat } = vi.hoisted(() => ({
+const { mockAddToast, mockUpdateMemberRole, mockLeaveChat, mockOnLeft } = vi.hoisted(() => ({
   mockAddToast: vi.fn(),
   mockUpdateMemberRole: vi.fn(),
   mockLeaveChat: vi.fn(),
+  mockOnLeft: vi.fn(),
 }));
 
 vi.mock("@/app/[locale]/chat/actions", () => ({
@@ -17,7 +19,6 @@ vi.mock("@/app/[locale]/chat/actions", () => ({
   updateMemberRole: mockUpdateMemberRole,
   leaveChat: mockLeaveChat,
 }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: mockAddToast } }));
 vi.mock("@/components/ui/scroll-area", () => ({
   ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -28,14 +29,14 @@ import type { MembersChange } from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
-const allTrue: ChatRoomViewerCan = {
+const allTrue: ChatRoom["viewerCan"] = {
   sendMessage: true,
   addMember: true,
   removeMember: true,
   leave: true,
   updateMemberRole: true,
 };
-const allFalse: ChatRoomViewerCan = {
+const allFalse: ChatRoom["viewerCan"] = {
   sendMessage: false,
   addMember: false,
   removeMember: false,
@@ -45,18 +46,17 @@ const allFalse: ChatRoomViewerCan = {
 
 function member(id: string, role: ChatRoomRole) {
   return {
-    cursor: `c${id}`,
     node: {
       id: `m${id}`,
       role,
       joinedDate: "2025-01-01T00:00:00Z",
       user: { id, displayName: `User ${id}` },
-    } as unknown as ChatRoomMemberNode,
+    } satisfies ChatRoomMemberFragment,
   };
 }
 
 function renderPanel(
-  viewerCan: ChatRoomViewerCan,
+  viewerCan: ChatRoom["viewerCan"],
   currentUserRole: ChatRoomRole,
   members = [member("1", currentUserRole), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)],
   onMembersChange = vi.fn<(change: MembersChange) => void>(),
@@ -72,6 +72,7 @@ function renderPanel(
       currentUserRole={currentUserRole}
       viewerCan={viewerCan}
       onMembersChange={onMembersChange}
+      onLeft={mockOnLeft}
     />,
   );
   return onMembersChange;
@@ -83,7 +84,10 @@ function rolesAfter(onMembersChange: ReturnType<typeof renderPanel>) {
   return change(before).map(({ node }) => node.role);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mockOnLeft.mockClear();
+});
 
 describe("MemberListPanel viewerCan gating", () => {
   it("names each member's role", () => {
@@ -147,6 +151,15 @@ describe("MemberListPanel viewerCan gating", () => {
     expect(rolesAfter(onMembersChange)).toEqual(["OWNER", "ADMIN", "ADMIN"]);
   });
 
+  it("tells the page when the viewer has left the chat", async () => {
+    mockLeaveChat.mockResolvedValueOnce({ success: true });
+    renderPanel(allTrue, ChatRoomRole.MEMBER);
+    fireEvent.click(screen.getByText("Leave Chat"));
+    const buttons = await screen.findAllByText("Leave Chat");
+    fireEvent.click(buttons[buttons.length - 1]);
+    await waitFor(() => expect(mockOnLeft).toHaveBeenCalledTimes(1));
+  });
+
   it("shows the managed-room message on ManagedChatRoomError", async () => {
     mockLeaveChat.mockResolvedValueOnce({
       success: false,
@@ -162,6 +175,7 @@ describe("MemberListPanel viewerCan gating", () => {
         expect.objectContaining({ title: "Members of this chat are managed by its league or group.", type: "error" }),
       ),
     );
+    expect(mockOnLeft).not.toHaveBeenCalled();
   });
 });
 

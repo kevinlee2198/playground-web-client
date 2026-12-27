@@ -1,32 +1,96 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
-import { test, expect, withMeGuard } from "../fixtures/test-fixtures";
+import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
+import { ChatMessagesDocument } from "@/app/api/read/chat-messages/chat-messages.generated";
+import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
+import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
+import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
+import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { openWithoutSession } from "../fixtures/sign-in-state";
-import { answerGraphQL } from "../fixtures/graphql-mock";
+import {
+  answerChatPage,
+  answerChatViewer,
+  answerConversations,
+  messagesPage,
+} from "../fixtures/chat-answers";
+import { answerFeed } from "../fixtures/game-list-answers";
+import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { mockMeResponse } from "../fixtures/mock-data/me";
 import {
   CHAT_CURRENT_USER,
   CHAT_OTHER_USER,
-  mockChatConversationHandler,
   mockChatRoomDetail,
   mockChatRoomListNode,
-  mockEmptyChatRoomsResponse,
   mockTextMessage,
 } from "../fixtures/mock-data/chat";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 test.use({ timezoneId: "America/New_York" });
 
-const chatRoomsError = () => ({
+const failedSend = () => ({
   data: null,
   errors: [{ message: "Server error", extensions: { classification: "INTERNAL_ERROR" } }],
 });
 
+const firstGroup = { __typename: "GroupChatRoom", id: "room-first", name: "First Group" } as const;
+
+const firstOfTwoPages = () => ({
+  data: {
+    chatRooms: {
+      ...buildConnection([mockChatRoomListNode(firstGroup)]),
+      pageInfo: { hasNextPage: true, endCursor: "cursor-first" },
+    },
+  },
+});
+
+const lastPage = () => ({
+  data: {
+    chatRooms: buildConnection([
+      mockChatRoomListNode({ __typename: "GroupChatRoom", id: "room-second", name: "Second Group" }),
+    ]),
+  },
+});
+
 function minutesAfter(isoDate: string, minutes: number): string {
   return new Date(Date.parse(isoDate) + minutes * 60 * 1000).toISOString();
+}
+
+function chatNumber(place: number) {
+  return mockChatRoomListNode({
+    __typename: "GroupChatRoom",
+    id: `room-${place}`,
+    name: `Chat number ${place}`,
+    lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
+  });
+}
+
+function greetingIn({ id, name }: { id: string; name: string }) {
+  return {
+    room: mockChatRoomDetail({ __typename: "GroupChatRoom", id, name }),
+    messages: [mockTextMessage({ content: `Hello from ${name}` })],
+  };
+}
+
+function messageIn(page: Page, roomName: string) {
+  return page.getByLabel("Messages").getByText(`Hello from ${roomName}`, { exact: true });
+}
+
+function roomInList(page: Page, roomName: string) {
+  return page
+    .getByRole("button")
+    .filter({ has: page.getByRole("heading", { level: 3, name: roomName, exact: true }) });
+}
+
+function focusedAround(page: Page, inside: Locator) {
+  return page.locator("div:focus").filter({ has: inside });
+}
+
+async function goToTheFeed(page: Page) {
+  await page.getByRole("link", { name: "Feed", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
 }
 
 function serveRoomWithOlderHistory(
@@ -57,39 +121,20 @@ function serveRoomWithOlderHistory(
     }),
   );
 
-  const room = mockChatRoomDetail({
-    id: "room-scroll-preserve",
-    chatMessages: {
-      edges: initialMessages.map((node) => ({ cursor: node.id, node })),
-      pageInfo: { hasPreviousPage: true, startCursor: "msg-0" },
-    },
-  });
-  const roomListEntry = mockChatRoomListNode({ id: "room-scroll-preserve" });
-
-  next.onFetch(
-    mockChatConversationHandler({
-      roomListEntry,
-      room,
-      olderMessages: {
-        cursor: "msg-0",
-        chatMessages: {
-          edges: olderMessages.map((node) => ({ cursor: node.id, node })),
-          pageInfo: { hasPreviousPage: false, startCursor: null },
-        },
-      },
-      sendChatMessage,
-    }),
-  );
-
+  answerChatPage(next, { rooms: [mockChatRoomListNode({ id: "room-scroll-preserve" })] });
   const olderPageGate = Promise.withResolvers<void>();
+  answerConversations(next, [
+    {
+      room: mockChatRoomDetail({ id: "room-scroll-preserve" }),
+      messages: initialMessages,
+      older: olderPageGate.promise.then(() => olderMessages),
+    },
+  ]);
   next.onFetch(
-    answerGraphQL(async ({ query }) => {
-      if (query.includes('before: "msg-0"')) {
-        await olderPageGate.promise;
-      }
-      if (query.includes("sendChatMessage")) {
-        await sendResponseGate;
-      }
+    answerGraphQL(async ({ field }) => {
+      if (field !== "sendChatMessage") return undefined;
+      await sendResponseGate;
+      return sendChatMessage;
     }),
   );
   return olderPageGate;
@@ -258,7 +303,9 @@ test.describe("Chat Page", () => {
 
   test("[CRITICAL] authenticated: chat layout renders", async ({
     authenticatedPage,
+    next,
   }) => {
+    answerChatPage(next);
     await authenticatedPage.goto("/en/chat");
     await expect(authenticatedPage).toHaveURL(/\/en\/chat/);
     await expect(authenticatedPage.locator("body")).toBeVisible();
@@ -269,16 +316,405 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(chatRoomsError));
+    answerChatViewer(next);
+    next.onFetch(answer(ChatRoomsDocument, () => new Response(null, { status: 500 })));
     await authenticatedPage.goto("/en/chat");
-    await expect(authenticatedPage).toHaveURL(/\/en\/chat/);
+    await expect(
+      authenticatedPage.getByRole("heading", { level: 1, name: "This page couldn't load." }),
+    ).toBeVisible();
+    await expect(authenticatedPage.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("loads more chats after Try again when they couldn't load", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let requests = 0;
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, ({ after }) => {
+        if (!after) return firstOfTwoPages();
+        requests += 1;
+        return requests === 1 ? new Response(null, { status: 500 }) : lastPage();
+      }),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await retry.press("Enter");
+
+    await expect(authenticatedPage.getByRole("button", { name: /Second Group/ })).toBeVisible();
+    await expect(authenticatedPage.locator("#chat-room-first")).toBeFocused();
+    expect(requests).toBe(2);
+  });
+
+  test("scrolling to the end of the chats brings the next ones", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, ({ after }) => ({
+        data: {
+          chatRooms: after
+            ? buildConnection([chatNumber(21)])
+            : {
+                ...buildConnection(Array.from({ length: 20 }, (_, i) => chatNumber(i + 1))),
+                pageInfo: { hasNextPage: true, endCursor: "cursor-20" },
+              },
+        },
+      })),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const newest = authenticatedPage.getByRole("heading", { name: "Chat number 1", exact: true });
+    await newest.hover();
+    const last = authenticatedPage.getByRole("heading", {
+      name: "Chat number 21",
+      exact: true,
+    });
+    await expect(async () => {
+      await authenticatedPage.mouse.wheel(0, 2000);
+      await expect(last).toBeInViewport({ timeout: 500 });
+    }).toPass();
+  });
+
+  test("a message for a chat in view further down leaves the list where it is", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const events = await serveChatEvents(authenticatedPage);
+    answerChatPage(next, {
+      rooms: [
+        ...Array.from({ length: 19 }, (_, i) => chatNumber(i + 1)),
+        mockChatRoomListNode({
+          id: "room-scroll-preserve",
+          lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -20),
+        }),
+      ],
+    });
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(authenticatedPage.getByRole("button", { name: /Chat number 1\b/ }));
+    const list = authenticatedPage.locator('[data-slot="scroll-area-viewport"]');
+    const moving = authenticatedPage.getByRole("button", { name: /Other Person/ });
+    await moving.scrollIntoViewIfNeeded();
+    await waitForAnimationFrames(list, 2);
+    const before = await distanceFromTop(list);
+    expect(before).toBeGreaterThan(0);
+    await events.messageSent(mockTextMessage({ content: "Up to the top" }));
+
+    await expect(authenticatedPage.getByText("Up to the top")).toHaveCount(1);
+    await waitForAnimationFrames(list, 2);
+    expect(await distanceFromTop(list)).toBe(before);
+  });
+
+  test("picking a chat does not read the page again and leaves the list where it is", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let pageReads = 0;
+    const rooms = Array.from({ length: 20 }, (_, i) => ({
+      id: `room-${i + 1}`,
+      name: `Chat number ${i + 1}`,
+    }));
+    next.onFetch(
+      answer(ChatRoomsDocument, () => ({
+        data: { chatRooms: buildConnection(rooms.map((_, i) => chatNumber(i + 1))) },
+      })),
+    );
+    next.onFetch(
+      answer(ChatViewerDocument, () => {
+        pageReads += 1;
+        return { data: { me: { id: CHAT_CURRENT_USER.id } } };
+      }),
+    );
+    answerConversations(next, rooms.map(greetingIn));
+
+    await authenticatedPage.goto("/en/chat");
+    const first = roomInList(authenticatedPage, "Chat number 19");
+    const second = roomInList(authenticatedPage, "Chat number 20");
+    await waitUntilLive(first);
+    const list = authenticatedPage.locator('[data-slot="scroll-area-viewport"]');
+    await list.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    const before = await distanceFromTop(list);
+    expect(before).toBeGreaterThan(0);
+
+    await first.press("Enter");
+    await expect(messageIn(authenticatedPage, "Chat number 19")).toBeVisible();
+    await second.press("Enter");
+    await expect(messageIn(authenticatedPage, "Chat number 20")).toBeVisible();
+
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-20$/);
+    await expect(second).toBeFocused();
+    expect(await distanceFromTop(list)).toBe(before);
+    expect(pageReads).toBe(1);
+  });
+
+  test("Back and Forward return to the chat that was open", async ({ authenticatedPage, next }) => {
+    const rooms = [
+      { id: "room-1", name: "Chat number 1" },
+      { id: "room-2", name: "Chat number 2" },
+    ];
+    const leftTheChat = Promise.withResolvers<void>();
+    let hasPicked = false;
+    next.onFetch(
+      answer(ChatRoomsDocument, () => ({
+        data: { chatRooms: buildConnection([chatNumber(1), chatNumber(2)]) },
+      })),
+    );
+    next.onFetch(
+      answer(ChatViewerDocument, async () => {
+        if (hasPicked) await leftTheChat.promise;
+        return { data: { me: { id: CHAT_CURRENT_USER.id } } };
+      }),
+    );
+    answerConversations(next, rooms.map(greetingIn));
+    answerFeed(next, []);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    hasPicked = true;
+    await roomInList(authenticatedPage, "Chat number 2").click();
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+    await goToTheFeed(authenticatedPage);
+    leftTheChat.resolve();
+
+    await authenticatedPage.goBack();
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-2$/);
+
+    await authenticatedPage.goForward();
+    await expect(
+      authenticatedPage.getByRole("heading", { name: "Activity Feed" }),
+    ).toBeVisible();
+    await authenticatedPage.goBack();
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+  });
+
+  test("Back returns to a chat opened by its address, with the chats that came since", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const rooms = [chatNumber(1)];
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, () => ({ data: { chatRooms: buildConnection(rooms) } })),
+    );
+    answerConversations(next, [greetingIn({ id: "room-elsewhere", name: "Not in the list" })]);
+    answerFeed(next, []);
+
+    await authenticatedPage.goto("/en/chat?room=room-elsewhere");
+    await expect(messageIn(authenticatedPage, "Not in the list")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 1")).toBeVisible();
+    await goToTheFeed(authenticatedPage);
+    rooms.push(chatNumber(2));
+
+    await authenticatedPage.goBack();
+
+    await expect(messageIn(authenticatedPage, "Not in the list")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-elsewhere$/);
+  });
+
+  test("on a phone Back closes the chat and shows the list, and a chat opens again", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const row = roomInList(authenticatedPage, "Chat number 1");
+    const message = messageIn(authenticatedPage, "Chat number 1");
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(row);
+    await row.click();
+    await expect(message).toBeVisible();
+    await expect(row).toBeHidden();
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(row).toBeVisible();
+    await expect(message).toBeHidden();
+
+    await row.click();
+    await expect(message).toBeVisible();
+  });
+
+  test("on a phone the focus goes with the chat that opens and the list that comes back", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+    answerConversations(next, [greetingIn({ id: "room-2", name: "Chat number 2" })]);
+    const row = roomInList(authenticatedPage, "Chat number 2");
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(row);
+    await expect(focusedAround(authenticatedPage, row)).toHaveCount(0);
+
+    await row.press("Enter");
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole("region", { name: "Conversation", exact: true }),
+    ).toBeFocused();
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).press("Enter");
+    await expect(authenticatedPage.locator("#chat-room-2")).toBeFocused();
+  });
+
+  test("on a phone the focus goes to the list when the chat that closes is not in it", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-elsewhere", name: "Not in the list" })]);
+
+    await authenticatedPage.goto("/en/chat?room=room-elsewhere");
+    await expect(messageIn(authenticatedPage, "Not in the list")).toBeVisible();
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).press("Enter");
+
+    await expect(
+      authenticatedPage.getByRole("region", { name: "Conversations", exact: true }),
+    ).toBeFocused();
+  });
+
+  for (const { where, size } of [
+    { where: "on a phone", size: { width: 390, height: 844 } },
+    { where: "in a wide window", size: { width: 1280, height: 720 } },
+  ]) {
+    test(`${where} the focus goes to the list when the viewer leaves the chat`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const { viewerCan } = mockChatRoomDetail();
+      await authenticatedPage.setViewportSize(size);
+      answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+      answerConversations(next, [
+        {
+          room: mockChatRoomDetail({
+            __typename: "GroupChatRoom",
+            id: "room-2",
+            name: "Chat number 2",
+            viewerCan: { ...viewerCan, leave: true },
+          }),
+        },
+      ]);
+      next.onFetch(
+        answerGraphQL(({ field }) =>
+          field === "leaveChatRoom"
+            ? { data: { leaveChatRoom: { __typename: "LeaveChatRoomResponse", chatRoomId: "room-2" } } }
+            : undefined,
+        ),
+      );
+
+      await authenticatedPage.goto("/en/chat?room=room-2");
+      const members = authenticatedPage.getByRole("button", { name: "Members" });
+      await waitUntilLive(members);
+      await members.press("Enter");
+      await authenticatedPage.getByRole("button", { name: "Leave Chat" }).press("Enter");
+      await authenticatedPage
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Leave Chat" })
+        .press("Enter");
+
+      await expect(roomInList(authenticatedPage, "Chat number 2")).toHaveCount(0);
+      await expect(
+        focusedAround(authenticatedPage, roomInList(authenticatedPage, "Chat number 1")),
+      ).toHaveCount(1);
+    });
+  }
+
+  test("a chat that couldn't load opens after Try again", async ({ authenticatedPage, next }) => {
+    const { room, messages } = greetingIn({ id: "room-1", name: "Chat number 1" });
+    let canLoad = false;
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    next.onFetch(answer(ChatRoomDocument, () => ({ data: { chatRoom: room } })));
+    next.onFetch(
+      answer(ChatMessagesDocument, () =>
+        canLoad ? messagesPage(messages) : new Response(null, { status: 500 }),
+      ),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const row = roomInList(authenticatedPage, "Chat number 1");
+    await waitUntilLive(row);
+    await row.click();
+    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toHaveCount(0);
+
+    canLoad = true;
+    await retry.press("Enter");
+
+    const message = messageIn(authenticatedPage, "Chat number 1");
+    await expect(message).toBeVisible();
+    await expect(focusedAround(authenticatedPage, message)).toHaveCount(1);
+  });
+
+  test("a chat that is gone says so, and a phone can go back to the list", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    const gone = {
+      data: { chatRoom: null },
+      errors: [
+        {
+          message: "No chat",
+          locations: [],
+          path: ["chatRoom"],
+          extensions: { classification: "FORBIDDEN" },
+        },
+      ],
+    };
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    next.onFetch(answer(ChatRoomDocument, () => gone));
+    next.onFetch(answer(ChatMessagesDocument, () => gone));
+
+    await authenticatedPage.goto("/en/chat?room=room-gone");
+    await expect(authenticatedPage.getByText("Conversation not found")).toHaveCount(1);
+    await expect(authenticatedPage.getByRole("button", { name: "Try again" })).toHaveCount(0);
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(roomInList(authenticatedPage, "Chat number 1")).toBeVisible();
+  });
+
+  test("sending a message does not wait for more chats", async ({ authenticatedPage, next }) => {
+    const nextPageAsked = Promise.withResolvers<void>();
+    const nextPageGate = Promise.withResolvers<void>();
+    answerChatViewer(next);
+    next.onFetch(
+      answer(ChatRoomsDocument, async ({ after }) => {
+        if (!after) return firstOfTwoPages();
+        nextPageAsked.resolve();
+        await nextPageGate.promise;
+        return lastPage();
+      }),
+    );
+    answerConversations(next, [{ room: mockChatRoomDetail(firstGroup) }]);
+
+    await authenticatedPage.goto(`/en/chat?room=${firstGroup.id}`);
+    await nextPageAsked.promise;
+    await typeAndSend(authenticatedPage, "Not held back");
+
+    await expect(
+      authenticatedPage.getByLabel("Messages").getByText("Not held back"),
+    ).toBeVisible();
+    const secondGroup = authenticatedPage.getByRole("button", { name: /Second Group/ });
+    await expect(secondGroup).toHaveCount(0);
+    nextPageGate.resolve();
+    await expect(secondGroup).toBeVisible();
   });
 
   test("authenticated: empty state when no chat rooms", async ({
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuard(mockEmptyChatRoomsResponse));
+    answerChatPage(next, { rooms: [] });
     await authenticatedPage.goto("/en/chat");
     await expect(authenticatedPage).toHaveURL(/\/en\/chat/);
     await expect(authenticatedPage.getByText("No conversations yet.")).toBeVisible();
@@ -314,22 +750,18 @@ test.describe("Chat Page", () => {
       user: CHAT_OTHER_USER,
     });
 
-    const room = mockChatRoomDetail({
-      id: "room-day-boundary",
-      chatMessages: {
-        edges: [
-          { cursor: "msg-older-day", node: olderMessage },
-          { cursor: "msg-today", node: todayMessage },
-        ],
-        pageInfo: { hasPreviousPage: false, startCursor: null },
-      },
-    });
     const roomListEntry = mockChatRoomListNode({
       id: "room-day-boundary",
       chatMessages: { edges: [{ node: todayMessage }] },
     });
 
-    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    answerChatPage(next, { rooms: [roomListEntry] });
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({ id: "room-day-boundary" }),
+        messages: [olderMessage, todayMessage],
+      },
+    ]);
 
     await authenticatedPage.goto("/en/chat?room=room-day-boundary");
 
@@ -368,13 +800,11 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const room = mockChatRoomDetail({
-      id: "room-media-caption",
-      chatMessages: { edges: [], pageInfo: { hasPreviousPage: false, startCursor: null } },
-    });
+    const room = mockChatRoomDetail({ id: "room-media-caption" });
     const roomListEntry = mockChatRoomListNode({ id: "room-media-caption" });
 
-    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    answerChatPage(next, { rooms: [roomListEntry] });
+    answerConversations(next, [{ room }]);
     acceptUpload(next);
 
     let putCalled = false;
@@ -412,25 +842,21 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const room = mockChatRoomDetail({
-      id: "room-media-rejected",
-      chatMessages: { edges: [], pageInfo: { hasPreviousPage: false, startCursor: null } },
-    });
+    const room = mockChatRoomDetail({ id: "room-media-rejected" });
     const roomListEntry = mockChatRoomListNode({ id: "room-media-rejected" });
 
+    answerChatPage(next, { rooms: [roomListEntry] });
+    answerConversations(next, [{ room }]);
     next.onFetch(
-      mockChatConversationHandler({
-        roomListEntry,
-        room,
-        sendChatMessage: {
-          data: {
-            sendChatMessage: {
-              __typename: "UploadRejectedError",
-              reason: "CONTENT_MISMATCH",
-            },
-          },
-        },
-      }),
+      answerGraphQL(({ field }) =>
+        field === "sendChatMessage"
+          ? {
+              data: {
+                sendChatMessage: { __typename: "UploadRejectedError", reason: "CONTENT_MISMATCH" },
+              },
+            }
+          : undefined,
+      ),
     );
     acceptUpload(next);
     await authenticatedPage.route("**/test-s3-put/*", (route) =>
@@ -806,7 +1232,7 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    serveRoomWithOlderHistory(next, { sendChatMessage: chatRoomsError() });
+    serveRoomWithOlderHistory(next, { sendChatMessage: failedSend() });
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await scrollUpWithTheWheel(viewport, 1000);
@@ -822,7 +1248,7 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    serveRoomWithOlderHistory(next, { sendChatMessage: chatRoomsError() });
+    serveRoomWithOlderHistory(next, { sendChatMessage: failedSend() });
     await authenticatedPage.setViewportSize({ width: 375, height: 667 });
     await openRoomWithOlderHistory(authenticatedPage);
     const field = authenticatedPage.getByPlaceholder("Type a message…");
@@ -861,10 +1287,9 @@ test.describe("Chat Page", () => {
     await expectReaderAtTheEnd(viewport);
   });
 
-  const groupMembers = (viewerRole: string, otherRole: string) => ({
+  const groupMembers = (viewerRole: ChatRoomRole, otherRole: ChatRoomRole): ChatRoom["members"] => ({
     edges: [
       {
-        cursor: "member-1",
         node: {
           id: "member-1",
           user: CHAT_CURRENT_USER,
@@ -873,7 +1298,6 @@ test.describe("Chat Page", () => {
         },
       },
       {
-        cursor: "member-2",
         node: {
           id: "member-2",
           user: CHAT_OTHER_USER,
@@ -882,7 +1306,6 @@ test.describe("Chat Page", () => {
         },
       },
     ],
-    pageInfo: { hasNextPage: false, endCursor: null },
   });
 
   test("the Jump to Latest button sits in the middle of the thread", async ({
@@ -941,7 +1364,8 @@ test.describe("Chat Page", () => {
       name: "Managed Group",
     });
 
-    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    answerChatPage(next, { rooms: [roomListEntry] });
+    answerConversations(next, [{ room }]);
 
     await authenticatedPage.goto("/en/chat?room=room-managed");
     await authenticatedPage.getByRole("button", { name: "Members" }).click();
@@ -974,7 +1398,7 @@ test.describe("Chat Page", () => {
       authenticatedPage,
       next,
     }) => {
-      const group = { __typename: "GroupChatRoom", id: "room-long-names", name: "Long Names" };
+      const group = { __typename: "GroupChatRoom", id: "room-long-names", name: "Long Names" } as const;
       const room = mockChatRoomDetail({
         ...group,
         viewerCan: {
@@ -986,7 +1410,7 @@ test.describe("Chat Page", () => {
         },
         members: buildConnection([
           groupMembers("OWNER", "ADMIN").edges[0].node,
-          ...["ADMIN", "MEMBER"].flatMap((role) =>
+          ...(["ADMIN", "MEMBER"] as const).flatMap((role) =>
             names.map((displayName, i) => ({
               id: `${role}-${i}`,
               user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
@@ -996,9 +1420,8 @@ test.describe("Chat Page", () => {
           ),
         ]),
       });
-      next.onFetch(
-        mockChatConversationHandler({ roomListEntry: mockChatRoomListNode(group), room }),
-      );
+      answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
+      answerConversations(next, [{ room }]);
 
       await authenticatedPage.setViewportSize(size);
       await authenticatedPage.goto("/en/chat?room=room-long-names");
@@ -1049,13 +1472,11 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const group = { __typename: "GroupChatRoom", id: "room-removed", name: "Sunday Group" };
-    next.onFetch(
-      mockChatConversationHandler({
-        roomListEntry: mockChatRoomListNode(group),
-        room: mockChatRoomDetail({ ...group, members: groupMembers("MEMBER", "OWNER") }),
-      }),
-    );
+    const group = { __typename: "GroupChatRoom", id: "room-removed", name: "Sunday Group" } as const;
+    answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
+    answerConversations(next, [
+      { room: mockChatRoomDetail({ ...group, members: groupMembers("MEMBER", "OWNER") }) },
+    ]);
     const pageErrors: Error[] = [];
     authenticatedPage.on("pageerror", (error) => pageErrors.push(error));
     const chatEvents = await serveChatEvents(authenticatedPage);
@@ -1076,6 +1497,25 @@ test.describe("Chat Page", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("on a phone a chat opened by its address gives way to the list when the viewer is removed", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const chatEvents = await serveChatEvents(authenticatedPage);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 2")).toBeHidden();
+
+    await chatEvents.memberRemoved("room-1", CHAT_CURRENT_USER.id);
+
+    await expect(roomInList(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 1")).toHaveCount(0);
+  });
+
   test("DM with sendMessage false shows the disabled banner", async ({
     authenticatedPage,
     next,
@@ -1092,7 +1532,8 @@ test.describe("Chat Page", () => {
     });
     const roomListEntry = mockChatRoomListNode({ id: "room-dm-disabled" });
 
-    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    answerChatPage(next, { rooms: [roomListEntry] });
+    answerConversations(next, [{ room }]);
 
     await authenticatedPage.goto("/en/chat?room=room-dm-disabled");
 
@@ -1128,7 +1569,8 @@ test.describe("Chat Page", () => {
       name: "Muted Group",
     });
 
-    next.onFetch(mockChatConversationHandler({ roomListEntry, room }));
+    answerChatPage(next, { rooms: [roomListEntry] });
+    answerConversations(next, [{ room }]);
 
     await authenticatedPage.goto("/en/chat?room=room-group-disabled");
 
@@ -1171,37 +1613,26 @@ test.describe("Chat Page", () => {
         edges: [
           groupMembers("MEMBER", "MEMBER").edges[0],
           {
-            cursor: "member-3",
             node: { id: "member-3", user: fastFriend, role: "OWNER", joinedDate: new Date().toISOString() },
           },
         ],
-        pageInfo: { hasNextPage: false, endCursor: null },
       },
     });
     const slowRoomAsked = Promise.withResolvers<void>();
     const slowRoomGate = Promise.withResolvers<void>();
+    const slowRoomAnswered = Promise.withResolvers<void>();
 
+    answerChatPage(next, { rooms: [slowRoomEntry, fastRoomEntry] });
     next.onFetch(
-      answerGraphQL(async ({ query }) => {
-        if (/\bme\s*\{/.test(query)) {
-          return mockMeResponse();
-        }
-        if (/\bchatRooms\b/.test(query)) {
-          return {
-            data: { chatRooms: buildConnection([slowRoomEntry, fastRoomEntry]) },
-          };
-        }
-        if (/\bchatRoom\b/.test(query)) {
-          const isSlow = query.includes('"room-slow"');
-          if (isSlow) {
-            slowRoomAsked.resolve();
-            await slowRoomGate.promise;
-          }
-          return { data: { chatRoom: isSlow ? slowRoom : fastRoom } };
-        }
-        return { data: {} };
+      answer(ChatRoomDocument, async ({ id }) => {
+        if (id !== slowRoom.id) return { data: { chatRoom: fastRoom } };
+        slowRoomAsked.resolve();
+        await slowRoomGate.promise;
+        slowRoomAnswered.resolve();
+        return { data: { chatRoom: slowRoom } };
       }),
     );
+    next.onFetch(answer(ChatMessagesDocument, () => messagesPage([])));
 
     await authenticatedPage.goto("/en/chat?room=room-slow");
     await slowRoomAsked.promise;
@@ -1211,6 +1642,7 @@ test.describe("Chat Page", () => {
     ).toBeVisible();
 
     slowRoomGate.resolve();
+    await slowRoomAnswered.promise;
     await waitForAnimationFrames(authenticatedPage.locator("body"), 3);
 
     await authenticatedPage.getByRole("button", { name: "Members" }).click();
@@ -1246,11 +1678,9 @@ test.describe("Chat Page", () => {
           : groupMembers("OWNER", "ADMIN"),
       });
 
+    answerChatPage(next, { rooms: [roomListEntry] });
     next.onFetch(
       answerGraphQL(({ query }) => {
-        if (/\bme\s*\{/.test(query)) {
-          return mockMeResponse();
-        }
         if (query.includes("updateChatRoomMemberRole")) {
           transferred = true;
           return {
@@ -1262,17 +1692,11 @@ test.describe("Chat Page", () => {
             },
           };
         }
-        if (/\bchatRooms\b/.test(query)) {
-          return {
-            data: { chatRooms: buildConnection([roomListEntry]) },
-          };
-        }
-        if (/\bchatRoom\b/.test(query)) {
-          return { data: { chatRoom: groupRoom() } };
-        }
-        return { data: {} };
+        return undefined;
       }),
     );
+    next.onFetch(answer(ChatRoomDocument, () => ({ data: { chatRoom: groupRoom() } })));
+    next.onFetch(answer(ChatMessagesDocument, () => messagesPage([])));
 
     await authenticatedPage.goto("/en/chat?room=room-transfer");
     await authenticatedPage.getByRole("button", { name: "Members" }).click();

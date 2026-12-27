@@ -1,0 +1,10 @@
+fragment ChatResource on Resource {
+  __typename
+  filename
+  size
+  mimeType
+  downloadUrl
+  ... on ImageResource {
+    thumbnailUrl
+  }
+}

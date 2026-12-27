@@ -1,33 +1,31 @@
-import type {
-  ChatMessageNode,
-  ChatRoomListNode,
-  ChatRoomMemberNode,
-} from "@/lib/types/chat";
+import type { ChatRoomEntryFragment } from "@/components/chat/chat-room-list-item.generated";
+import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 
 interface ChatEventBase {
   createdDate: string;
   chatRoomId: string;
-  chatRoom: ChatRoomListNode | null;
+  chatRoom: ChatRoomEntryFragment | null;
 }
 
 export interface ChatMessageSentEvent extends ChatEventBase {
   __typename: "ChatMessageSentEvent";
-  chatMessage: ChatMessageNode;
+  chatMessage: ChatMessageFragment;
 }
 
 export interface ChatMessageUpdatedEvent extends ChatEventBase {
   __typename: "ChatMessageUpdatedEvent";
-  chatMessage: ChatMessageNode;
+  chatMessage: ChatMessageFragment;
 }
 
 export interface ChatMessageDeletedEvent extends ChatEventBase {
   __typename: "ChatMessageDeletedEvent";
-  chatMessage: ChatMessageNode;
+  chatMessage: ChatMessageFragment;
 }
 
 export interface ChatRoomMemberAddedEvent extends ChatEventBase {
   __typename: "ChatRoomMemberAddedEvent";
-  member: ChatRoomMemberNode;
+  member: ChatRoomMemberFragment;
 }
 
 export interface ChatRoomMemberRemovedEvent extends ChatEventBase {

@@ -1,14 +1,13 @@
-import type { MessagesAnswer } from "@/app/api/chat/rooms/[id]/messages/route";
-import type { Edge, PageInfo } from "@/lib/graphql-connection";
-import type { ChatMessageNode } from "@/lib/types/chat";
+import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
+import type { ChatMessageFragment } from "./message-list.generated";
 
-export type MessagesPage = NonNullable<MessagesAnswer>;
+type MessageEntry = { node: ChatMessageFragment };
 
 export interface MessageThread {
-  edges: Edge<ChatMessageNode>[];
-  pageInfo: PageInfo | null;
-  changedOutside: ReadonlyMap<string, ChatMessageNode>;
+  edges: MessageEntry[];
+  pageInfo: ChatMessagesPage["pageInfo"] | null;
+  changedOutside: ReadonlyMap<string, ChatMessageFragment>;
 }
 
 export const EMPTY_THREAD: MessageThread = {
@@ -17,20 +16,20 @@ export const EMPTY_THREAD: MessageThread = {
   changedOutside: new Map(),
 };
 
-function versionOf(message: ChatMessageNode): number {
+function versionOf(message: ChatMessageFragment): number {
   if (!isUserChatMessage(message)) return 0;
   if (message.deletedDate) return Infinity;
   return message.updatedDate ? Date.parse(message.updatedDate) : 0;
 }
 
 function newerMessage(
-  held: ChatMessageNode | undefined,
-  incoming: ChatMessageNode,
-): ChatMessageNode {
+  held: ChatMessageFragment | undefined,
+  incoming: ChatMessageFragment,
+): ChatMessageFragment {
   return held && versionOf(held) > versionOf(incoming) ? held : incoming;
 }
 
-function byDate({ node: a }: Edge<ChatMessageNode>, { node: b }: Edge<ChatMessageNode>) {
+function byDate({ node: a }: MessageEntry, { node: b }: MessageEntry) {
   return (
     Date.parse(a.createdDate) - Date.parse(b.createdDate) ||
     a.id.localeCompare(b.id, undefined, { numeric: true })
@@ -39,7 +38,7 @@ function byDate({ node: a }: Edge<ChatMessageNode>, { node: b }: Edge<ChatMessag
 
 export function mergeMessages(
   thread: MessageThread,
-  incoming: Edge<ChatMessageNode>[],
+  incoming: MessageEntry[],
 ): MessageThread {
   const byId = new Map(thread.edges.map((edge) => [edge.node.id, edge]));
   for (const edge of incoming) {
@@ -50,22 +49,22 @@ export function mergeMessages(
   return { ...thread, edges: [...byId.values()].sort(byDate) };
 }
 
-export function mergeNewestPage(thread: MessageThread, page: MessagesPage): MessageThread {
+export function mergeNewestPage(thread: MessageThread, page: ChatMessagesPage): MessageThread {
   const merged = mergeMessages(thread, page.edges);
   return { ...merged, pageInfo: thread.pageInfo ?? page.pageInfo };
 }
 
-export function mergeOlderPage(thread: MessageThread, page: MessagesPage): MessageThread {
+export function mergeOlderPage(thread: MessageThread, page: ChatMessagesPage): MessageThread {
   return { ...mergeMessages(thread, page.edges), pageInfo: page.pageInfo };
 }
 
-export function restartFromPage(thread: MessageThread, page: MessagesPage): MessageThread {
+export function restartFromPage(thread: MessageThread, page: ChatMessagesPage): MessageThread {
   const start = Date.parse(page.edges[0].node.createdDate);
   const edges = thread.edges.filter(({ node }) => Date.parse(node.createdDate) >= start);
   return { ...mergeMessages({ ...thread, edges }, page.edges), pageInfo: page.pageInfo };
 }
 
-export function mergeChange(thread: MessageThread, message: ChatMessageNode): MessageThread {
+export function mergeChange(thread: MessageThread, message: ChatMessageFragment): MessageThread {
   const shown = thread.edges.find(({ node }) => node.id === message.id);
   if (shown) return mergeMessages(thread, [{ ...shown, node: message }]);
   const held = thread.changedOutside.get(message.id);
@@ -76,7 +75,7 @@ export function mergeChange(thread: MessageThread, message: ChatMessageNode): Me
 export function changeShown(
   thread: MessageThread,
   messageId: string,
-  change: (message: ChatMessageNode) => ChatMessageNode,
+  change: (message: ChatMessageFragment) => ChatMessageFragment,
 ): MessageThread {
   const shown = thread.edges.find(({ node }) => node.id === messageId);
   return shown ? mergeChange(thread, change(shown.node)) : thread;

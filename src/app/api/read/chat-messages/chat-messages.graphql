@@ -1,0 +1,15 @@
+query ChatMessages($chatRoomId: ID!, $before: String) {
+  chatRoom(id: $chatRoomId) {
+    chatMessages(last: 25, before: $before) {
+      edges {
+        node {
+          ...ChatMessage
+        }
+      }
+      pageInfo {
+        hasPreviousPage
+        startCursor
+      }
+    }
+  }
+}

@@ -45,7 +45,7 @@ const searchParams = Promise.resolve({});
 const PAGES: [string, () => Promise<ReactNode>][] = [
   ["games", () => GamesPage({ searchParams })],
   ["game", CreateGamePage],
-  ["chat", () => ChatPage({ searchParams })],
+  ["chat", ChatPage],
   ["settings/display", DisplaySettingsPage],
   ["settings/privacy", PrivacySettingsPage],
 ];
@@ -102,7 +102,6 @@ describe("a person whose token cannot be fetched just now", () => {
 
   it.each<[string, () => Promise<ReactNode>]>([
     ["games", () => GamesPage({ searchParams })],
-    ["chat", () => ChatPage({ searchParams })],
     [
       "user/[username]",
       () => UserProfilePage({ params: Promise.resolve({ locale: "en", username: "bob" }) }),
@@ -117,6 +116,7 @@ describe("a person whose token cannot be fetched just now", () => {
 
   it.each<[string, () => Promise<ReactNode>, string]>([
     ["home", () => HomePage({ searchParams }), "Failed to load activity feed"],
+    ["chat", ChatPage, "This page couldn't load."],
     [
       "search",
       () =>
@@ -144,6 +144,8 @@ const ANSWERS: Record<string, object> = {
   UserPreferences: FAILED,
   BlockedUsers: { data: { blockedUsers: BLOCKED } },
   FollowRequests: { data: { followRequests: EMPTY } },
+  ChatViewer: { data: { me: { id: "1" } } },
+  ChatRooms: { data: { chatRooms: EMPTY } },
 };
 
 const operationIn = (body: string): string => JSON.parse(body).operationName;
@@ -162,6 +164,21 @@ it("the privacy page reads nothing once the session is gone", async () => {
   expect(fetchMock).not.toHaveBeenCalled();
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
 });
+
+it.each(["ChatViewer", "ChatRooms"])(
+  "the chat page says that it couldn't load when %s fails",
+  async (operation) => {
+    readToken.mockResolvedValue(SIGNED_IN);
+    answerWith({ ...ANSWERS, [operation]: FAILED });
+
+    await open(ChatPage);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "This page couldn't load." }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  },
+);
 
 describe("the follow requests on the privacy page", () => {
   it("are asked for 20 at a time", async () => {

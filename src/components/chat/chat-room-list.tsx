@@ -1,6 +1,8 @@
 "use client";
 
+import type { ChatRoomEdge } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import { ChatRoomListItem } from "@/components/chat/chat-room-list-item";
+import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
@@ -12,18 +14,19 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { TypographyMuted } from "@/components/ui/typography";
+import type { MorePages } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
-import type { Edge } from "@/lib/graphql-connection";
-import type { ChatRoomListNode } from "@/lib/types/chat";
 import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef } from "react";
+import { useId } from "react";
+
+export function chatRowId(roomId: string) {
+  return `chat-${roomId}`;
+}
 
 interface ChatRoomListProps {
-  rooms: Edge<ChatRoomListNode>[];
-  isLoadingMore: boolean;
-  onLoadMore: () => void;
+  rooms: ChatRoomEdge[];
+  more: MorePages;
   selectedRoomId: string | null;
   currentUserId: string;
   onSelectRoom: (roomId: string) => void;
@@ -33,8 +36,7 @@ interface ChatRoomListProps {
 
 export function ChatRoomList({
   rooms,
-  isLoadingMore,
-  onLoadMore,
+  more,
   selectedRoomId,
   currentUserId,
   onSelectRoom,
@@ -42,30 +44,11 @@ export function ChatRoomList({
   unreadRoomIds,
 }: ChatRoomListProps) {
   const t = useTranslations("chat");
-  const tCommon = useTranslations("common");
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
+  const lastRoom = rooms.at(-1);
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          onLoadMore();
-        }
-      },
-      { rootMargin: "100px" },
-    );
-
-    observer.observe(sentinel);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [onLoadMore]);
-
-  if (rooms.length === 0) {
+  if (!lastRoom && !more.hasNextPage) {
     return (
       <div className="flex flex-col h-full">
         <div className="p-3 border-b">
@@ -103,26 +86,26 @@ export function ChatRoomList({
         </Button>
       </div>
 
-      <ScrollArea className="flex-1">
-        <div className="flex flex-col">
+      <ScrollArea className="min-h-0 flex-1">
+        <div id={listId} className="flex flex-col [overflow-anchor:none]">
           {rooms.map((edge) => (
-            <ChatRoomListItem
-              key={edge.node.id}
-              room={edge.node}
-              isSelected={selectedRoomId === edge.node.id}
-              currentUserId={currentUserId}
-              onClick={() => onSelectRoom(edge.node.id)}
-              hasUnread={unreadRoomIds.has(edge.node.id)}
-            />
+            <div key={edge.node.id} id={chatRowId(edge.node.id)}>
+              <ChatRoomListItem
+                room={edge.node}
+                isSelected={selectedRoomId === edge.node.id}
+                currentUserId={currentUserId}
+                onClick={() => onSelectRoom(edge.node.id)}
+                hasUnread={unreadRoomIds.has(edge.node.id)}
+              />
+            </div>
           ))}
 
-          <div ref={sentinelRef} className="h-px" />
-
-          {isLoadingMore && (
-            <div className="p-4 text-center">
-              <TypographyMuted>{tCommon("pending.loading")}</TypographyMuted>
-            </div>
-          )}
+          {more.hasNextPage ? (
+            <EndOfList
+              {...more}
+              headingId={lastRoom ? chatRowId(lastRoom.node.id) : listId}
+            />
+          ) : null}
         </div>
       </ScrollArea>
     </div>
