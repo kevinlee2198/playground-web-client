@@ -1,7 +1,7 @@
 "use client";
 
 import { usePageSubject } from "@/components/auth/page-person";
-import { MAX_RETRIES, retryWait } from "@/lib/graphql/live-timing";
+import { MAX_RETRIES, retryWait, STABLE_AFTER_MS } from "@/lib/graphql/live-timing";
 import { subscribe } from "@/lib/graphql/subscribe";
 import { getGraphQLWsClient, isConnected } from "@/lib/graphql/ws-client";
 import { useEffect, useRef } from "react";
@@ -47,16 +47,19 @@ export function useChatSubscription({
     });
 
     function start() {
+      const startedAt = Date.now();
       unsubscribe = subscribe(client, ChatEventsDocument, {}, {
         next: ({ data, errors }) => {
           if (errors?.length) {
             console.error("[useChatSubscription] Event with errors:", errors);
+            onReconnectRef.current?.();
           } else if (data) {
             onEventRef.current(data.chatEvents);
           }
         },
         error: (error) => {
           console.error("[useChatSubscription] Subscription error:", error);
+          if (Date.now() - startedAt >= STABLE_AFTER_MS) retries = 0;
           if (retries === MAX_RETRIES) return;
           retryTimer = setTimeout(startAgain, retryWait(retries));
           retries += 1;
@@ -66,6 +69,7 @@ export function useChatSubscription({
     }
 
     function startAgain() {
+      unsubscribe();
       start();
       if (isConnected(client)) onReconnectRef.current?.();
     }

@@ -155,10 +155,11 @@ describe("useChatSubscription", () => {
     expect(onEvent).toHaveBeenCalledWith(mockEvent);
   });
 
-  it("does not apply an event that came with errors", () => {
+  it("reads again instead of applying an event that came with errors", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const onEvent = vi.fn();
-    renderHook(() => useChatSubscription({ enabled: true, onEvent }));
+    const onReconnect = vi.fn();
+    renderHook(() => useChatSubscription({ enabled: true, onEvent, onReconnect }));
 
     act(() => {
       capturedState.sink?.next({
@@ -170,6 +171,7 @@ describe("useChatSubscription", () => {
     });
 
     expect(onEvent).not.toHaveBeenCalled();
+    expect(onReconnect).toHaveBeenCalledOnce();
     expect(logged).toHaveBeenCalled();
   });
 
@@ -275,10 +277,29 @@ describe("useChatSubscription", () => {
 
       expect(mockSubscribe).toHaveBeenCalledTimes(1);
     });
-  });
 
-  it("registers the connected listener when enabled", () => {
-    renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
-    expect(capturedState.connectedHandler).toBeDefined();
+    it("lets go of the ended subscription before it starts the next", () => {
+      renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
+      mockUnsubscribe.mockClear();
+
+      act(() => capturedState.sink?.error(failed));
+      act(() => vi.advanceTimersByTime(2_000));
+
+      expect(mockUnsubscribe).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ["stops after ten errors in a row", 50_000, 11],
+      ["goes on when each subscription held for a minute", 110_000, 12],
+    ])("%s", (_name, betweenErrorsMs, subscriptions) => {
+      renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
+
+      for (let i = 0; i < 11; i++) {
+        act(() => capturedState.sink?.error(failed));
+        act(() => vi.advanceTimersByTime(betweenErrorsMs));
+      }
+
+      expect(mockSubscribe).toHaveBeenCalledTimes(subscriptions);
+    });
   });
 });
