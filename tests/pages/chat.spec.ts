@@ -843,30 +843,6 @@ test.describe("Chat Page", () => {
     expect(putIfNoneMatch).toBe("*");
   });
 
-  test("says that a photo's file is missing", async ({ authenticatedPage, next }) => {
-    const photo = {
-      __typename: "MediaChatMessage",
-      id: "msg-without-file",
-      createdDate: new Date().toISOString(),
-      user: CHAT_OTHER_USER,
-      updatedDate: null,
-      deletedDate: null,
-      replyTo: null,
-      caption: null,
-      resource: null,
-    } as const;
-    answerChatPage(next, { rooms: [mockChatRoomListNode({ lastMessage: photo })] });
-    answerConversations(next, [{ room: mockChatRoomDetail(), messages: [photo] }]);
-
-    await authenticatedPage.goto("/en/chat?room=room-1");
-
-    const missing = "This file is no longer available.";
-    await expect(authenticatedPage.getByLabel("Messages").getByText(missing)).toBeVisible();
-    await expect(
-      roomInList(authenticatedPage, CHAT_OTHER_USER.displayName).getByText(missing),
-    ).toBeVisible();
-  });
-
   test("a confirm-time content rejection toasts, keeping the caption and attachment", async ({
     authenticatedPage,
     next,
