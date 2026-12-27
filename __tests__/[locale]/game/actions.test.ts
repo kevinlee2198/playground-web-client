@@ -40,6 +40,7 @@ import {
 } from "@/graphql/enums.generated";
 import type {
   CreateGameInput,
+  GameMetadataInput,
   UpdateGameInput,
 } from "@/graphql/inputs.generated";
 import { getFormats } from "@/lib/constants";
@@ -135,34 +136,34 @@ describe("updateGame's input", () => {
     expect(await sentInput(cleared)).toStrictEqual(cleared);
   });
 
-  it.each<[string, UpdateGameInput["metadata"]]>([
-    ["baseball", { baseball: { innings: 7 } }],
-    ["basketball", { basketball: { periods: 2 } }],
-    ["tennis", { tennis: { bestOf: 5, tiebreakFinalSet: false } }],
-    ["football", { football: { periods: null } }],
-    [
-      "pickleball",
-      {
-        pickleball: {
-          bestOf: 3,
-          pointsPerGame: 15,
-          winByTwo: true,
-          scoringType: "RALLY",
-        },
+  const METADATA: {
+    [Sport in Lowercase<SportType>]: {
+      [Key in Sport]: Required<NonNullable<GameMetadataInput[Key]>>;
+    };
+  } = {
+    baseball: { baseball: { innings: 7 } },
+    basketball: { basketball: { periods: 2 } },
+    tennis: { tennis: { bestOf: 5, tiebreakFinalSet: false } },
+    football: { football: { periods: null } },
+    pickleball: {
+      pickleball: {
+        bestOf: 3,
+        pointsPerGame: 15,
+        winByTwo: true,
+        scoringType: "RALLY",
       },
-    ],
-    [
-      "volleyball",
-      {
-        volleyball: {
-          bestOf: 5,
-          pointsPerSet: 25,
-          pointsPerFinalSet: 15,
-          winByTwo: true,
-        },
+    },
+    volleyball: {
+      volleyball: {
+        bestOf: 5,
+        pointsPerSet: 25,
+        pointsPerFinalSet: 15,
+        winByTwo: true,
       },
-    ],
-  ])("sends every value of a %s game", async (_sport, metadata) => {
+    },
+  };
+
+  it.each(Object.entries(METADATA))("sends every value of a %s game", async (_sport, metadata) => {
     const everything: UpdateGameInput = {
       id: "7",
       localStart: START,
