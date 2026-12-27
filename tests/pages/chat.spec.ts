@@ -483,15 +483,29 @@ test.describe("Chat Page", () => {
       { id: "room-1", name: "Chat number 1" },
       { id: "room-2", name: "Chat number 2" },
     ];
-    answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+    const leftTheChat = Promise.withResolvers<void>();
+    let hasPicked = false;
+    next.onFetch(
+      answer(ChatRoomsDocument, () => ({
+        data: { chatRooms: buildConnection([chatNumber(1), chatNumber(2)]) },
+      })),
+    );
+    next.onFetch(
+      answer(ChatViewerDocument, async () => {
+        if (hasPicked) await leftTheChat.promise;
+        return { data: { me: { id: CHAT_CURRENT_USER.id } } };
+      }),
+    );
     answerConversations(next, rooms);
     answerFeed(next, []);
 
     await authenticatedPage.goto("/en/chat?room=room-1");
     await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    hasPicked = true;
     await roomInList(authenticatedPage, "Chat number 2").click();
     await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
     await goToTheFeed(authenticatedPage);
+    leftTheChat.resolve();
 
     await authenticatedPage.goBack();
     await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
