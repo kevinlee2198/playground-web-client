@@ -77,6 +77,15 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
     setPreview({ file, url: URL.createObjectURL(file) });
   }
 
+  function showInvalidFile(): void {
+    toast.add({ title: tErrors("invalidFile"), type: "error" });
+  }
+
+  function handlePreviewError(): void {
+    setPreview(null);
+    showInvalidFile();
+  }
+
   function handleUpload(): void {
     if (!preview) return;
     const { file } = preview;
@@ -94,7 +103,7 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         ),
       {
         worked: () => setPreview(null),
-        input: () => toast.add({ title: tErrors("invalidFile"), type: "error" }),
+        input: showInvalidFile,
       },
     );
   }
@@ -140,6 +149,7 @@ export function ProfileAvatar({ user }: ProfileAvatarProps) {
         <ProfilePicturePreviewDialog
           onClose={() => setPreview(null)}
           previewUrl={preview.url}
+          onPreviewError={handlePreviewError}
           onConfirm={handleUpload}
           isUploading={isSending}
         />

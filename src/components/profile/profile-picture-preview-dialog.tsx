@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 interface ProfilePicturePreviewDialogProps {
   onClose: () => void;
   previewUrl: string;
+  onPreviewError: () => void;
   onConfirm: () => void;
   isUploading: boolean;
 }
@@ -21,6 +22,7 @@ interface ProfilePicturePreviewDialogProps {
 export function ProfilePicturePreviewDialog({
   onClose,
   previewUrl,
+  onPreviewError,
   onConfirm,
   isUploading,
 }: ProfilePicturePreviewDialogProps) {
@@ -39,6 +41,7 @@ export function ProfilePicturePreviewDialog({
           <img
             src={previewUrl}
             alt=""
+            onError={onPreviewError}
             className="h-48 w-48 rounded-full object-cover"
           />
         </div>
