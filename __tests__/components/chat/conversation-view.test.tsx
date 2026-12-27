@@ -340,8 +340,12 @@ describe("ConversationView marking as read", () => {
     expect(marked()).toEqual(["5"]);
   });
 
-  it("marks nothing when the messages could not be loaded", async () => {
-    vi.mocked(readChatMessages).mockResolvedValue({ kind: "failed" });
+  it.each([
+    ["messages", () => vi.mocked(readChatMessages).mockResolvedValueOnce({ kind: "failed" })],
+    ["chat", () => vi.mocked(readChatRoom).mockResolvedValueOnce({ kind: "failed" })],
+  ])("marks nothing when the %s could not be loaded", async (_what, fail) => {
+    vi.mocked(readChatMessages).mockResolvedValue(thread(hello));
+    fail();
     renderWithMessages(conversation());
     await screen.findByRole("button", { name: "Try again" });
 
@@ -358,6 +362,17 @@ describe("ConversationView marking as read", () => {
     await act(async () => {});
 
     expect(marked()).toEqual(["1", "5"]);
+  });
+
+  it("marks again after a lost connection, also when nothing is new", async () => {
+    vi.mocked(markChatRoomRead).mockResolvedValueOnce({ kind: "failed" });
+    const { rerender } = await open(hello);
+    vi.mocked(readChatMessages).mockResolvedValue(thread(text("1", 1)));
+
+    rerender(conversation(1));
+    await act(async () => {});
+
+    expect(marked()).toEqual(["1", "1"]);
   });
 
   it("sending while a message was missed does not mark it", async () => {
