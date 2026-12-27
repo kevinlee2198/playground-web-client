@@ -19,12 +19,14 @@ import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
+import type { ChatRoomEvent } from "@/hooks/use-chat-subscription";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
+import { useIsPageVisible } from "@/hooks/use-is-page-visible";
+import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { uploadToS3 } from "@/lib/s3-upload";
-import type { ChatEvent } from "@/lib/types/chat-event";
-import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage } from "@/lib/types/chat-guards";
 import { uploadFailureMessage } from "@/lib/upload-file";
 import { useTranslations } from "next-intl";
 import {
@@ -34,6 +36,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { markChatRoomRead } from "./actions";
 import { addMembers, type MembersChange, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
@@ -42,23 +45,21 @@ import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
 import type { ChatMessageFragment } from "./message-list.generated";
+import { laterMessage } from "./message-thread";
+import { type UnsentByRoom, useUnsent } from "./unsent";
 
 interface ConversationViewProps {
   id: string;
   roomId: string;
   currentUserId: string;
+  unsent: UnsentByRoom;
   onBack: () => void;
   onLeft: () => void;
-  onLastMessageUpdate: (roomId: string, message: ChatMessageFragment) => void;
-  subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
+  subscribeToEvents: (listener: (event: ChatRoomEvent) => void) => () => void;
   reconnectCounter: number;
 }
 
-function didUserMessageChange(
-  prev: ChatMessageFragment | undefined,
-  next: ChatMessageFragment,
-): boolean {
-  if (!prev) return true;
+function didUserMessageChange(prev: ChatMessageFragment, next: ChatMessageFragment): boolean {
   if (!isUserChatMessage(prev) || !isUserChatMessage(next)) return true;
   return (
     prev.updatedDate !== next.updatedDate ||
@@ -82,9 +83,9 @@ export function ConversationView({
   id,
   roomId,
   currentUserId,
+  unsent,
   onBack,
   onLeft,
-  onLastMessageUpdate,
   subscribeToEvents,
   reconnectCounter,
 }: ConversationViewProps) {
@@ -104,8 +105,8 @@ export function ConversationView({
     startOlderRead,
   } = useConversationThread();
   const { edges: messages, pageInfo: messagesPageInfo } = thread;
-  const [replyTo, setReplyTo] = useState<UserChatMessage | null>(null);
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const editingMessageId = useUnsent(unsent, roomId, ({ edit }) => edit?.messageId ?? null);
+  const [keptEdit] = useState(() => unsent.of(roomId).edit);
   const [reconnectsAtOpening] = useState(reconnectCounter);
   const [attempt, setAttempt] = useState(0);
   const [isReading, setIsReading] = useState(true);
@@ -116,6 +117,12 @@ export function ConversationView({
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+
+  const [newestToMark, setNewestToMark] = useState<ChatMessageFragment | null>(null);
+  const markRead = useMarkRead((messageId) =>
+    markChatRoomRead(owner, { chatRoomId: roomId, messageId }),
+  );
+  const isOnScreen = useIsPageVisible() && Boolean(room && messagesPageInfo);
 
   const messageListRef = useRef<MessageListHandle>(null);
 
@@ -129,10 +136,21 @@ export function ConversationView({
     [messages],
   );
 
+  const closeEdit = () => unsent.change(roomId, { edit: null });
+
   const abandonEdit = useEffectEvent(() => {
-    setEditingMessageId(null);
+    closeEdit();
     toast.add({ title: t("notices.editingInterrupted"), type: "info" });
   });
+
+  const markUpTo = useEffectEvent((message: ChatMessageFragment | undefined) => {
+    if (message) setNewestToMark((held) => laterMessage(held, message));
+  });
+
+  const markShown = useEffectEvent((messageId: string) => void markRead(messageId));
+  useEffect(() => {
+    if (isOnScreen && newestToMark) markShown(newestToMark.id);
+  }, [isOnScreen, newestToMark]);
 
   useEffect(() => {
     const reading = new AbortController();
@@ -144,7 +162,10 @@ export function ConversationView({
       const [roomResult, messagesResult] = await readRoomAndMessages(roomId, signal);
       if (!signal.aborted) {
         roomRead.show(roomResult);
-        if (messagesResult.kind === "loaded") messagesRead.show(messagesResult.data);
+        if (messagesResult.kind === "loaded") {
+          messagesRead.show(messagesResult.data);
+          markUpTo(messagesResult.data.edges.at(-1)?.node);
+        }
         setFailure(failureOf(roomResult, messagesResult));
         setIsReading(false);
       }
@@ -156,30 +177,34 @@ export function ConversationView({
     return () => reading.abort();
   }, [roomId, attempt, startRoomRead, startFirstRead]);
 
-  const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
+  const isGone = room === null;
+  useEffect(() => {
+    if (isGone) unsent.forget(roomId);
+  }, [isGone, unsent, roomId]);
+
+  const tryAgain = () => {
+    setIsReading(true);
+    setAttempt((count) => count + 1);
+  };
+
+  const handleIncomingEvent = useEffectEvent((event: ChatRoomEvent) => {
     if (event.chatRoomId !== roomId) return;
+    if (isGone && !isReading) tryAgain();
+
+    if ("chatMessage" in event) {
+      const message = event.chatMessage;
+      if (!message) return;
+      if (event.__typename === "ChatMessageSentEvent") {
+        addArrived(message);
+        markUpTo(message);
+        return;
+      }
+      applyLiveChange(message);
+      if (message.id === editingMessageId) abandonEdit();
+      return;
+    }
 
     switch (event.__typename) {
-      case "ChatMessageSentEvent":
-        addArrived(event.chatMessage);
-        break;
-      case "ChatMessageUpdatedEvent": {
-        const message = event.chatMessage;
-        applyLiveChange(message);
-        if (message.id === editingMessageId) abandonEdit();
-        break;
-      }
-      case "ChatMessageDeletedEvent": {
-        const message = event.chatMessage;
-        applyLiveChange(message);
-        if (message.id === editingMessageId) abandonEdit();
-        setReplyTo((r) =>
-          r && r.id === message.id
-            ? { ...r, deletedDate: new Date().toISOString() }
-            : r,
-        );
-        break;
-      }
       case "ChatRoomMemberAddedEvent":
         changeMembers(addMembers([event.member]));
         break;
@@ -199,7 +224,7 @@ export function ConversationView({
     if (!next || !editingMessageId) return;
     const shown = messages.find(({ node }) => node.id === editingMessageId)?.node;
     const kept = next.edges.find(({ node }) => node.id === editingMessageId)?.node;
-    if (kept ? didUserMessageChange(shown, kept) : shown) abandonEdit();
+    if (shown && (!kept || didUserMessageChange(shown, kept))) abandonEdit();
   });
 
   useEffect(() => {
@@ -214,7 +239,10 @@ export function ConversationView({
       const [roomResult, messagesResult] = await readRoomAndMessages(roomId, signal);
       if (!signal.aborted) {
         roomRead.show(roomResult);
-        if (messagesResult.kind === "loaded") showReconnectPage(messagesRead, messagesResult.data);
+        if (messagesResult.kind === "loaded") {
+          showReconnectPage(messagesRead, messagesResult.data);
+          markUpTo(messagesResult.data.edges.at(-1)?.node);
+        }
       }
       roomRead.end();
       messagesRead.end();
@@ -250,10 +278,7 @@ export function ConversationView({
       throw new Error("Failed to send message");
     }
 
-    const sent = result.chatMessage;
-    addArrived(sent);
-
-    onLastMessageUpdate(roomId, sent);
+    addArrived(result.chatMessage);
   };
 
   const handleSendMedia = async (
@@ -302,10 +327,7 @@ export function ConversationView({
       throw new Error("Send message failed");
     }
 
-    const sent = sendResult.chatMessage;
-    addArrived(sent);
-
-    onLastMessageUpdate(roomId, sent);
+    addArrived(sendResult.chatMessage);
   };
 
   const handleEdit = async (messageId: string, content: string) => {
@@ -321,7 +343,7 @@ export function ConversationView({
       message.__typename === "TextChatMessage" ? { ...message, content, updatedDate } : message,
     );
 
-    setEditingMessageId(null);
+    if (unsent.of(roomId).edit?.messageId === messageId) closeEdit();
   };
 
   const handleDelete = async () => {
@@ -372,11 +394,6 @@ export function ConversationView({
     void readRoomAgain();
   };
 
-  const tryAgain = () => {
-    setIsReading(true);
-    setAttempt((count) => count + 1);
-  };
-
   const openDeleteDialog = (messageId: string) => {
     setMessageToDelete(messageId);
     setDeleteDialogOpen(true);
@@ -387,7 +404,6 @@ export function ConversationView({
   );
   const currentUserRole: ChatRoomRole | null =
     currentUserMember?.node.role || null;
-  const isGone = room === null;
 
   return (
     <div
@@ -412,16 +428,19 @@ export function ConversationView({
             currentUserId={currentUserId}
             currentUserRole={currentUserRole}
             deletedMessageIds={deletedMessageIds}
-            onReply={(message) => setReplyTo(message)}
+            onReply={(replyTo) => unsent.change(roomId, { replyTo })}
             onDelete={openDeleteDialog}
             onLoadOlder={handleLoadOlder}
             hasOlderMessages={messagesPageInfo.hasPreviousPage}
             isLoadingOlder={isLoadingOlder}
             olderFailure={olderFailure}
             editingMessageId={editingMessageId}
-            onStartEdit={(messageId) => setEditingMessageId(messageId)}
+            keptEdit={keptEdit}
+            onEditChange={(messageId, content) =>
+              unsent.change(roomId, { edit: { messageId, content } })
+            }
             onSaveEdit={handleEdit}
-            onCancelEdit={() => setEditingMessageId(null)}
+            onCancelEdit={closeEdit}
           />
 
           {!room.viewerCan.sendMessage ? (
@@ -434,10 +453,10 @@ export function ConversationView({
             />
           ) : (
             <MessageInput
+              roomId={roomId}
+              unsent={unsent}
               onSendText={handleSendText}
               onSendMedia={handleSendMedia}
-              replyTo={replyTo}
-              onClearReply={() => setReplyTo(null)}
             />
           )}
 

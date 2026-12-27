@@ -3,13 +3,6 @@ query ChatRooms($after: String) {
     edges {
       node {
         ...ChatRoomEntry
-        chatMessages(last: 1) {
-          edges {
-            node {
-              ...ChatMessagePreview
-            }
-          }
-        }
       }
     }
     pageInfo {

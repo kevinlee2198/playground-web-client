@@ -1,7 +1,7 @@
 import type { NotificationsQueryVariables } from "@/app/api/read/notifications/notifications.generated";
 import { readNotifications } from "@/app/api/read/notifications/read-notifications";
-import { outcomeOf } from "@/hooks/use-change";
 import { useIsPageVisible } from "@/hooks/use-is-page-visible";
+import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import type { Owner } from "@/lib/graphql/change";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -37,30 +37,12 @@ function withUnread(newIds: ReadonlySet<string>, answered: NotificationEntryFrag
   return new Set([...newIds, ...answered.filter(({ isRead }) => !isRead).map(({ id }) => id)]);
 }
 
-function useMarkRead(owner: Owner) {
-  const isSendingRef = useRef(false);
-  const waitingRef = useRef<string | null>(null);
-
-  return async function markRead(upTo: string) {
-    waitingRef.current = upTo;
-    if (isSendingRef.current) return;
-
-    isSendingRef.current = true;
-    while (waitingRef.current !== null) {
-      const next = waitingRef.current;
-      waitingRef.current = null;
-      await outcomeOf(() => markNotificationsRead(owner, next));
-    }
-    isSendingRef.current = false;
-  };
-}
-
 export function useNotificationList(owner: Owner, unreadCount: number) {
   const [isOpen, setIsOpen] = useState(false);
   const [list, setList] = useState(LOADING_LIST);
   const newestRequestRef = useRef({});
   const isPageVisible = useIsPageVisible();
-  const markRead = useMarkRead(owner);
+  const markRead = useMarkRead((upTo) => markNotificationsRead(owner, upTo));
 
   const { newIds, pageInfo, loading, failed } = list;
   const entries = pageInfo ? entriesOf(list) : [];

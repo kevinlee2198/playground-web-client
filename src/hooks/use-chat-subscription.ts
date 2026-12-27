@@ -1,75 +1,20 @@
 "use client";
 
 import { usePageSubject } from "@/components/auth/page-person";
-import {
-  chatMessageNodeSelection,
-  chatRoomInlineFragments,
-  chatUserFragment,
-} from "@/lib/graphql-fragments";
+import { MAX_RETRIES, retryWait, STABLE_AFTER_MS } from "@/lib/graphql/live-timing";
+import { subscribe } from "@/lib/graphql/subscribe";
 import { getGraphQLWsClient, isConnected } from "@/lib/graphql/ws-client";
-import type { ChatEvent } from "@/lib/types/chat-event";
-import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import { useEffect, useRef } from "react";
+import { ChatEventsDocument, type ChatEventsSubscription } from "./chat-events.generated";
+
+export type ChatEvent = ChatEventsSubscription["chatEvents"];
+export type ChatRoomEvent = Extract<ChatEvent, { chatRoomId: string }>;
 
 interface UseChatSubscriptionOptions {
   enabled: boolean;
   onEvent: (event: ChatEvent) => void;
   onReconnect?: () => void;
 }
-
-const chatRoomListNodeSelection = {
-  __typename: true,
-  id: true,
-  createdDate: true,
-  lastModifiedDate: true,
-  __on: chatRoomInlineFragments,
-  members: {
-    __args: { first: 10 },
-    edges: {
-      node: {
-        user: chatUserFragment,
-      },
-    },
-  },
-};
-
-const SUBSCRIPTION_QUERY = jsonToGraphQLQuery({
-  subscription: {
-    chatEvents: {
-      __typename: true,
-      createdDate: true,
-      chatRoomId: true,
-      chatRoom: chatRoomListNodeSelection,
-      __on: [
-        {
-          __typeName: "ChatMessageSentEvent",
-          chatMessage: chatMessageNodeSelection,
-        },
-        {
-          __typeName: "ChatMessageUpdatedEvent",
-          chatMessage: chatMessageNodeSelection,
-        },
-        {
-          __typeName: "ChatMessageDeletedEvent",
-          chatMessage: chatMessageNodeSelection,
-        },
-        {
-          __typeName: "ChatRoomMemberAddedEvent",
-          member: {
-            id: true,
-            user: chatUserFragment,
-            role: true,
-            joinedDate: true,
-          },
-        },
-        {
-          __typeName: "ChatRoomMemberRemovedEvent",
-          userId: true,
-        },
-      ],
-    },
-  },
-});
 
 export function useChatSubscription({
   enabled,
@@ -90,6 +35,9 @@ export function useChatSubscription({
 
     const client = getGraphQLWsClient(person);
     let isFirstConnection = !isConnected(client);
+    let retries = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let unsubscribe: () => void;
 
     const unsubscribeConnected = client.on("connected", () => {
       if (!isFirstConnection) {
@@ -98,40 +46,37 @@ export function useChatSubscription({
       isFirstConnection = false;
     });
 
-    const unsubscribe = client.subscribe<{
-      chatEvents: ChatEvent;
-    }>(
-      { query: SUBSCRIPTION_QUERY },
-      {
-        next: (result) => {
-          const event = result.data?.chatEvents;
-          if (!event || !event.__typename) {
-            console.warn(
-              "[useChatSubscription] Malformed event received:",
-              result.data,
-            );
-            return;
+    function start() {
+      const startedAt = Date.now();
+      unsubscribe = subscribe(client, ChatEventsDocument, {}, {
+        next: ({ data, errors }) => {
+          if (errors?.length) {
+            console.error("[useChatSubscription] Event with errors:", errors);
+            onReconnectRef.current?.();
+          } else if (data) {
+            onEventRef.current(data.chatEvents);
           }
-          onEventRef.current(event);
         },
         error: (error) => {
-          if (Array.isArray(error)) {
-            for (const err of error) {
-              console.error(
-                "[useChatSubscription] GraphQL error:",
-                err.message,
-                err,
-              );
-            }
-          } else {
-            console.error("[useChatSubscription] Subscription error:", error);
-          }
+          console.error("[useChatSubscription] Subscription error:", error);
+          if (Date.now() - startedAt >= STABLE_AFTER_MS) retries = 0;
+          if (retries === MAX_RETRIES) return;
+          retryTimer = setTimeout(startAgain, retryWait(retries));
+          retries += 1;
         },
         complete: () => {},
-      },
-    );
+      });
+    }
 
+    function startAgain() {
+      unsubscribe();
+      start();
+      if (isConnected(client)) onReconnectRef.current?.();
+    }
+
+    start();
     return () => {
+      clearTimeout(retryTimer);
       unsubscribeConnected();
       unsubscribe();
     };

@@ -1,7 +1,11 @@
 fragment ChatRoomEntry on ChatRoom {
   __typename
   id
-  lastModifiedDate
+  isRead
+  lastMessageDate
+  lastMessage {
+    ...ChatMessagePreview
+  }
   ... on GroupChatRoom {
     name
   }
@@ -21,6 +25,10 @@ fragment ChatMessagePreview on ChatMessage {
   __typename
   createdDate
   ... on UserChatMessage {
+    user {
+      id
+      displayName
+    }
     deletedDate
   }
   ... on TextChatMessage {

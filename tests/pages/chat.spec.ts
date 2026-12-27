@@ -9,14 +9,18 @@ import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { ChatEventsDocument } from "@/hooks/chat-events.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
+import { serveLiveEvents } from "../fixtures/live-events";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import {
   answerChatPage,
   answerChatViewer,
   answerConversations,
+  answerMarkingAsRead,
   messagesPage,
 } from "../fixtures/chat-answers";
 import { answerFeed } from "../fixtures/game-list-answers";
@@ -77,7 +81,7 @@ function chatNumber(place: number) {
     __typename: "GroupChatRoom",
     id: `room-${place}`,
     name: `Chat number ${place}`,
-    lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
+    lastMessageDate: minutesAfter("2025-06-10T14:00:00Z", -place),
   });
 }
 
@@ -100,6 +104,13 @@ function roomInList(page: Page, roomName: string) {
 
 function focusedAround(page: Page, inside: Locator) {
   return page.locator("div:focus").filter({ has: inside });
+}
+
+async function marking(page: Page, { id }: ChatMessageFragment) {
+  const response = await page.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes(`"messageId":"${id}"`)),
+  );
+  expect(await response.text()).toContain('"kind":"worked"');
 }
 
 async function goToTheFeed(page: Page) {
@@ -231,44 +242,32 @@ async function typeAndSend(page: Page, text: string) {
 }
 
 async function serveChatEvents(page: Page) {
-  const subscribed = Promise.withResolvers<(event: object) => void>();
-  await page.routeWebSocket(/\/graphql$/, (socket) => {
-    socket.onMessage((raw) => {
-      const message = JSON.parse(String(raw)) as { id?: string; type: string };
-      if (message.type === "connection_init") {
-        socket.send(JSON.stringify({ type: "connection_ack" }));
-      } else if (message.type === "subscribe") {
-        subscribed.resolve((event) =>
-          socket.send(
-            JSON.stringify({
-              id: message.id,
-              type: "next",
-              payload: { data: { chatEvents: event } },
-            }),
-          ),
-        );
-      }
-    });
-  });
+  const live = await serveLiveEvents(page);
   return {
     async memberRemoved(chatRoomId: string, userId: string) {
-      const sendEvent = await subscribed.promise;
-      sendEvent({
-        __typename: "ChatRoomMemberRemovedEvent",
-        createdDate: new Date().toISOString(),
-        chatRoomId,
-        chatRoom: null,
-        userId,
+      const { event } = await live.subscription(ChatEventsDocument);
+      event({
+        chatEvents: {
+          __typename: "ChatRoomMemberRemovedEvent",
+          chatRoomId,
+          chatRoom: null,
+          userId,
+        },
       });
     },
-    async messageSent(chatMessage: object) {
-      const sendEvent = await subscribed.promise;
-      sendEvent({
-        __typename: "ChatMessageSentEvent",
-        createdDate: new Date().toISOString(),
-        chatRoomId: "room-scroll-preserve",
-        chatRoom: mockChatRoomListNode({ id: "room-scroll-preserve" }),
-        chatMessage,
+    async messageSent(chatMessage: ChatMessageFragment) {
+      const { event } = await live.subscription(ChatEventsDocument);
+      event({
+        chatEvents: {
+          __typename: "ChatMessageSentEvent",
+          chatRoomId: "room-scroll-preserve",
+          chatRoom: mockChatRoomListNode({
+            id: "room-scroll-preserve",
+            lastMessageDate: chatMessage.createdDate,
+            lastMessage: chatMessage,
+          }),
+          chatMessage,
+        },
       });
     },
   };
@@ -404,7 +403,7 @@ test.describe("Chat Page", () => {
         ...Array.from({ length: 19 }, (_, i) => chatNumber(i + 1)),
         mockChatRoomListNode({
           id: "room-scroll-preserve",
-          lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -20),
+          lastMessageDate: minutesAfter("2025-06-10T14:00:00Z", -20),
         }),
       ],
     });
@@ -412,7 +411,7 @@ test.describe("Chat Page", () => {
     await authenticatedPage.goto("/en/chat");
     await waitUntilLive(authenticatedPage.getByRole("button", { name: /Chat number 1\b/ }));
     const list = authenticatedPage.locator('[data-slot="scroll-area-viewport"]');
-    const moving = authenticatedPage.getByRole("button", { name: /Other Person/ });
+    const moving = roomInList(authenticatedPage, CHAT_OTHER_USER.displayName);
     await moving.scrollIntoViewIfNeeded();
     await waitForAnimationFrames(list, 2);
     const before = await distanceFromTop(list);
@@ -532,21 +531,24 @@ test.describe("Chat Page", () => {
     await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-elsewhere$/);
   });
 
-  test("on a phone Back closes the chat and shows the list, and a chat opens again", async ({
+  test("on a phone opening a chat reads it, Back closes it and shows the list, and it opens again", async ({
     authenticatedPage,
     next,
   }) => {
     await authenticatedPage.setViewportSize({ width: 390, height: 844 });
     answerChatPage(next, { rooms: [chatNumber(1)] });
-    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const conversation = greetingIn({ id: "room-1", name: "Chat number 1" });
+    answerConversations(next, [conversation]);
     const row = roomInList(authenticatedPage, "Chat number 1");
     const message = messageIn(authenticatedPage, "Chat number 1");
 
     await authenticatedPage.goto("/en/chat");
     await waitUntilLive(row);
+    const marks = marking(authenticatedPage, conversation.messages[0]);
     await row.click();
     await expect(message).toBeVisible();
     await expect(row).toBeHidden();
+    await marks;
 
     await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
     await expect(row).toBeVisible();
@@ -554,6 +556,33 @@ test.describe("Chat Page", () => {
 
     await row.click();
     await expect(message).toBeVisible();
+  });
+
+  test("on a phone a photo that was not sent shows its picture again after Back", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const row = roomInList(authenticatedPage, "Chat number 1");
+    const caption = authenticatedPage.getByPlaceholder("Add a caption…");
+    const picture = authenticatedPage.locator("[data-slot=message-input] img");
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(row);
+    await row.click();
+    await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    await authenticatedPage.locator('input[type="file"]').setInputFiles(pngFile("photo.png"));
+    await caption.fill("Our new court");
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(caption).toBeHidden();
+    await row.click();
+
+    await expect(caption).toHaveValue("Our new court");
+    await expect(picture).toHaveJSProperty("complete", true);
+    await expect(picture).toHaveJSProperty("naturalWidth", 1);
   });
 
   test("on a phone the focus goes with the chat that opens and the list that comes back", async ({
@@ -646,6 +675,7 @@ test.describe("Chat Page", () => {
     const { room, messages } = greetingIn({ id: "room-1", name: "Chat number 1" });
     let canLoad = false;
     answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerMarkingAsRead(next);
     next.onFetch(answer(ChatRoomDocument, () => ({ data: { chatRoom: room } })));
     next.onFetch(
       answer(ChatMessagesDocument, () =>
@@ -766,7 +796,7 @@ test.describe("Chat Page", () => {
 
     const roomListEntry = mockChatRoomListNode({
       id: "room-day-boundary",
-      chatMessages: { edges: [{ node: todayMessage }] },
+      lastMessage: todayMessage,
     });
 
     answerChatPage(next, { rooms: [roomListEntry] });

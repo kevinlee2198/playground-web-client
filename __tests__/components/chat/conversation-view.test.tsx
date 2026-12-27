@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
+vi.mock("@/components/chat/actions", () => ({ markChatRoomRead: vi.fn() }));
 vi.mock("@/app/[locale]/chat/actions", () => ({
   deleteMessage: vi.fn(),
   sendMediaMessage: vi.fn(),
@@ -18,13 +19,17 @@ vi.mock("@/components/chat/member-list-panel", () => ({ MemberListPanel: () => n
 vi.mock("@/components/chat/message-list", () => ({ MessageList: () => null }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
-import { sendMediaMessage } from "@/app/[locale]/chat/actions";
+import { sendMediaMessage, sendMessage } from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import { readChatMessages } from "@/app/api/read/chat-messages/read-chat-messages";
 import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
+import { markChatRoomRead } from "@/components/chat/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+import { createUnsentByRoom } from "@/components/chat/unsent";
 import { toast } from "@/components/ui/toast";
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
+import type { ChatRoomEvent } from "@/hooks/use-chat-subscription";
 import { uploadToS3 } from "@/lib/s3-upload";
 
 type Requested = Awaited<ReturnType<typeof requestChatMediaUpload>>;
@@ -60,14 +65,15 @@ async function pressSend() {
       id="conversation"
       roomId="1"
       currentUserId="7"
+      unsent={createUnsentByRoom()}
       onBack={vi.fn()}
       onLeft={vi.fn()}
-      onLastMessageUpdate={vi.fn()}
       subscribeToEvents={() => () => {}}
       reconnectCounter={0}
     />,
   );
   const caption = await screen.findByPlaceholderText("Type a message…");
+  await act(async () => {});
   fireEvent.change(container.querySelector('input[type="file"]')!, {
     target: { files: [new File(["x"], "photo.jpg", { type: "image/jpeg" })] },
   });
@@ -205,5 +211,241 @@ describe("ConversationView refused media", () => {
     expect(toast.add).not.toHaveBeenCalled();
     expect(caption).toHaveValue("Keep this caption");
     expect(uploadToS3).not.toHaveBeenCalled();
+  });
+
+  it("holds neither the photo nor its caption once they were sent", async () => {
+    vi.mocked(sendMediaMessage).mockResolvedValue({
+      success: true,
+      chatMessage: {
+        __typename: "MediaChatMessage",
+        id: "1",
+        createdDate: "2026-07-04T02:00:00Z",
+        user: { id: "7", firstName: null, lastName: null, displayName: "Me" },
+        updatedDate: null,
+        deletedDate: null,
+        replyTo: null,
+        caption: "Keep this caption",
+        resource: null,
+      },
+    });
+
+    const caption = await sendPhoto();
+
+    expect(caption).toHaveValue("");
+    expect(screen.queryByText("photo.jpg")).not.toBeInTheDocument();
+  });
+});
+
+describe("ConversationView marking as read", () => {
+  const hello = text("1", 1);
+  const missed = text("5", 5);
+  const mine = text("6", 6);
+
+  const unsent = createUnsentByRoom();
+  let emit: (event: ChatRoomEvent) => void;
+
+  function text(id: string, minute: number): ChatMessageFragment {
+    return {
+      __typename: "TextChatMessage",
+      id,
+      createdDate: `2026-01-01T10:0${minute}:00Z`,
+      updatedDate: null,
+      deletedDate: null,
+      replyTo: null,
+      content: `message ${id}`,
+      user: { id: "7", firstName: null, lastName: null, displayName: "Alice" },
+    };
+  }
+
+  function joined(id: string, minute: number): ChatMessageFragment {
+    return {
+      __typename: "MemberJoinedChatMessage",
+      id,
+      createdDate: `2026-01-01T10:0${minute}:00Z`,
+      member: { displayName: "Sam" },
+    };
+  }
+
+  function thread(...messages: ChatMessageFragment[]) {
+    return {
+      kind: "loaded" as const,
+      data: {
+        edges: messages.map((node) => ({ node })),
+        pageInfo: { hasPreviousPage: false, startCursor: null },
+      },
+    };
+  }
+
+  function conversation(reconnectCounter = 0) {
+    return (
+      <ConversationView
+        id="conversation"
+        roomId="1"
+        currentUserId="7"
+        unsent={unsent}
+        onBack={vi.fn()}
+        onLeft={vi.fn()}
+        subscribeToEvents={(listener) => {
+          emit = listener;
+          return () => {};
+        }}
+        reconnectCounter={reconnectCounter}
+      />
+    );
+  }
+
+  async function open(...messages: ChatMessageFragment[]) {
+    vi.mocked(readChatMessages).mockResolvedValue(thread(...messages));
+    const view = renderWithMessages(conversation());
+    await act(async () => {});
+    return view;
+  }
+
+  async function arrive(chatMessage: ChatMessageFragment) {
+    await act(async () =>
+      emit({
+        __typename: "ChatMessageSentEvent",
+        chatRoomId: "1",
+        chatRoom: {
+          __typename: "DirectMessageChatRoom",
+          id: "1",
+          isRead: false,
+          lastMessageDate: chatMessage.createdDate,
+          lastMessage: chatMessage,
+          members: { edges: [] },
+        },
+        chatMessage,
+      }),
+    );
+  }
+
+  async function lookAtTab(visibility: DocumentVisibilityState) {
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue(visibility);
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  }
+
+  function marked() {
+    return vi.mocked(markChatRoomRead).mock.calls.map(([, { messageId }]) => messageId);
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(readChatRoom).mockResolvedValue({ kind: "loaded", data: room });
+    vi.mocked(markChatRoomRead).mockResolvedValue({
+      kind: "worked",
+      data: { __typename: "ReadChatRoomResponse" },
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("marks the newest message when the chat has loaded, and not before", async () => {
+    const roomAnswer = Promise.withResolvers<Awaited<ReturnType<typeof readChatRoom>>>();
+    vi.mocked(readChatRoom).mockReturnValue(roomAnswer.promise);
+    await open(hello, joined("2", 2));
+    expect(markChatRoomRead).not.toHaveBeenCalled();
+
+    await act(async () => roomAnswer.resolve({ kind: "loaded", data: room }));
+
+    expect(markChatRoomRead).toHaveBeenCalledExactlyOnceWith("alice", {
+      chatRoomId: "1",
+      messageId: "2",
+    });
+  });
+
+  it("marks what an event brought while the chat was loading, once it is shown", async () => {
+    const answer = Promise.withResolvers<ReturnType<typeof thread>>();
+    vi.mocked(readChatMessages).mockReturnValue(answer.promise);
+    renderWithMessages(conversation());
+    await arrive(missed);
+    expect(markChatRoomRead).not.toHaveBeenCalled();
+
+    await act(async () => answer.resolve(thread(hello)));
+
+    expect(marked()).toEqual(["5"]);
+  });
+
+  it.each([
+    ["messages", () => vi.mocked(readChatMessages).mockResolvedValueOnce({ kind: "failed" })],
+    ["chat", () => vi.mocked(readChatRoom).mockResolvedValueOnce({ kind: "failed" })],
+  ])("marks nothing when the %s could not be loaded", async (_what, fail) => {
+    vi.mocked(readChatMessages).mockResolvedValue(thread(hello));
+    fail();
+    renderWithMessages(conversation());
+    await screen.findByRole("button", { name: "Try again" });
+
+    await arrive(missed);
+
+    expect(markChatRoomRead).not.toHaveBeenCalled();
+  });
+
+  it("marks what a reading after a lost connection brings", async () => {
+    const { rerender } = await open(hello);
+    vi.mocked(readChatMessages).mockResolvedValue(thread(hello, missed));
+
+    rerender(conversation(1));
+    await act(async () => {});
+
+    expect(marked()).toEqual(["1", "5"]);
+  });
+
+  it("marks again after a lost connection, also when nothing is new", async () => {
+    vi.mocked(markChatRoomRead).mockResolvedValueOnce({ kind: "failed" });
+    const { rerender } = await open(hello);
+    vi.mocked(readChatMessages).mockResolvedValue(thread(text("1", 1)));
+
+    rerender(conversation(1));
+    await act(async () => {});
+
+    expect(marked()).toEqual(["1", "1"]);
+  });
+
+  it("sending while a message was missed does not mark it", async () => {
+    vi.mocked(sendMessage).mockResolvedValue({ success: true, chatMessage: mine });
+    await open(hello);
+
+    const input = screen.getByPlaceholderText("Type a message…");
+    fireEvent.change(input, { target: { value: "message 6" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+    expect(input).toHaveValue("");
+    expect(marked()).toEqual(["1"]);
+
+    await arrive(mine);
+    expect(marked()).toEqual(["1", "6"]);
+  });
+
+  it("a hidden tab does not mark; coming back does, also when nothing is new", async () => {
+    await lookAtTab("hidden");
+    await open(hello);
+    await arrive(missed);
+    expect(markChatRoomRead).not.toHaveBeenCalled();
+
+    await lookAtTab("visible");
+    expect(marked()).toEqual(["5"]);
+
+    await lookAtTab("hidden");
+    await lookAtTab("visible");
+    expect(marked()).toEqual(["5", "5"]);
+  });
+
+  it.each<[string, () => ReturnType<typeof markChatRoomRead>]>([
+    [
+      "is refused",
+      async () => ({ kind: "refused", error: { __typename: "RefusedError", reference: "r-1" } }),
+    ],
+    ["fails", async () => ({ kind: "failed" })],
+    ["gets no answer", () => Promise.reject(new Error("offline"))],
+  ])("marking that %s shows nothing, and the next message is marked", async (_how, answer) => {
+    vi.mocked(markChatRoomRead).mockImplementationOnce(answer);
+    await open(hello);
+
+    expect(marked()).toEqual(["1"]);
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await arrive(missed);
+    expect(marked()).toEqual(["1", "5"]);
   });
 });

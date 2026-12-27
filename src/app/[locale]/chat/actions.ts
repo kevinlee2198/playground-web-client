@@ -46,8 +46,9 @@ const createGroupChatSchema = z.object({
 const chatRoomListNodeSelection = {
   __typename: true,
   id: true,
-  createdDate: true,
-  lastModifiedDate: true,
+  isRead: true,
+  lastMessageDate: true,
+  lastMessage: chatMessageNodeSelection,
   __on: chatRoomInlineFragments,
   members: {
     __args: { first: 10 },
@@ -55,12 +56,6 @@ const chatRoomListNodeSelection = {
       node: {
         user: chatUserFragment,
       },
-    },
-  },
-  chatMessages: {
-    __args: { last: 1 },
-    edges: {
-      node: chatMessageNodeSelection,
     },
   },
 };

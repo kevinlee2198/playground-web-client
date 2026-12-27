@@ -11,6 +11,7 @@ import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
 import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
+import { getAttachmentLabel } from "./message-preview-utils";
 
 interface ChatRoomListItemProps {
   room: ChatRoomNode;
@@ -28,6 +29,7 @@ export function ChatRoomListItem({
   hasUnread,
 }: ChatRoomListItemProps) {
   const t = useTranslations("chat");
+  const tMessage = useTranslations("chat.message");
   const tTime = useTranslations("chat.time");
   const locale = useLocale();
   const isInBrowser = useViewerTimeZone() !== null;
@@ -43,7 +45,7 @@ export function ChatRoomListItem({
 
   const avatarFallback = displayName.charAt(0).toUpperCase();
 
-  const lastMessage = room.chatMessages.edges[0]?.node;
+  const { lastMessage } = room;
 
   let lastMessagePreview = "";
   let lastMessageTime = "";
@@ -64,12 +66,19 @@ export function ChatRoomListItem({
           lastMessagePreview =
             content.length > 50 ? `${content.substring(0, 50)}…` : content;
         }
-      } else if (lastMessage.__typename === "MediaChatMessage") {
-        if (lastMessage.resource?.__typename === "ImageResource") {
-          lastMessagePreview = t("message.imageAttachment");
-        } else {
-          lastMessagePreview = t("message.fileAttachment");
-        }
+      } else {
+        lastMessagePreview = getAttachmentLabel(lastMessage.resource, tMessage);
+      }
+
+      if (
+        lastMessagePreview &&
+        room.__typename === "GroupChatRoom" &&
+        lastMessage.user.id !== currentUserId
+      ) {
+        lastMessagePreview = t("lastMessageBy", {
+          name: lastMessage.user.displayName,
+          message: lastMessagePreview,
+        });
       }
     } else if (isSystemChatMessage(lastMessage)) {
       lastMessagePreview = t(`systemMessage.${lastMessage.__typename}`, {
@@ -102,7 +111,9 @@ export function ChatRoomListItem({
               </span>
             )}
             {hasUnread && (
-              <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+              <span className="relative h-2.5 w-2.5 rounded-full bg-primary">
+                <span className="sr-only">{t("newMessages")}</span>
+              </span>
             )}
           </div>
         </div>

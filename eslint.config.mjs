@@ -28,7 +28,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "src/app/[locale]/user/[username]/actions.ts",
   "src/app/[locale]/user/[username]/page.tsx",
   "src/components/profile/follow-request-actions.ts",
-  "src/hooks/use-chat-subscription.ts",
   "src/lib/graphql-request.ts",
 ].map((file) => file.replace(/[[\]]/g, "\\$&"));
 
@@ -105,6 +104,7 @@ function refuseImports(...patterns) {
 }
 
 const SENDING_THE_MESSAGE_CONFIRMS_THE_UPLOAD = "src/components/chat/conversation-view.tsx";
+const RETRIES_WITHOUT_SUBSCRIBE_LIVE = "src/hooks/use-chat-subscription.ts";
 const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
 
 const eslintConfig = defineConfig([
@@ -198,7 +198,7 @@ const eslintConfig = defineConfig([
     rules: refuseImports(NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
   },
   {
-    files: ["src/lib/graphql/subscribe-live.ts"],
+    files: ["src/lib/graphql/subscribe-live.ts", RETRIES_WITHOUT_SUBSCRIBE_LIVE],
     rules: refuseImports(NO_OWN_UPLOAD, NO_DATE_LIBRARY),
   },
   {

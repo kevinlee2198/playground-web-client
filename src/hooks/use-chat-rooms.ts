@@ -7,8 +7,11 @@ import { createAnswerOrder } from "@/components/chat/answer-order";
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { useMoreOfLiveList, withNextPage } from "./use-more-of-live-list";
 
-function byNewest(a: ChatRoomEdge, b: ChatRoomEdge) {
-  return Date.parse(b.node.lastModifiedDate) - Date.parse(a.node.lastModifiedDate);
+function byNewest({ node: a }: ChatRoomEdge, { node: b }: ChatRoomEdge) {
+  return (
+    Date.parse(b.lastMessageDate) - Date.parse(a.lastMessageDate) ||
+    b.id.localeCompare(a.id, undefined, { numeric: true })
+  );
 }
 
 function createRoomsWriters(setList: Dispatch<SetStateAction<ChatRoomsPage>>) {

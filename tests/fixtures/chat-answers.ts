@@ -5,6 +5,7 @@ import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import { ReadChatRoomDocument } from "@/components/chat/actions.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { answer } from "./graphql-mock";
 import { mockChatRoomListNode } from "./mock-data/chat";
@@ -42,7 +43,18 @@ export function messagesPage(messages: ChatMessageFragment[], startCursor: strin
   };
 }
 
+export function answerMarkingAsRead(next: NextFixture) {
+  next.onFetch(
+    answer(
+      ReadChatRoomDocument,
+      () => ({ data: { readChatRoom: { __typename: "ReadChatRoomResponse" as const } } }),
+      { optional: true },
+    ),
+  );
+}
+
 export function answerConversations(next: NextFixture, conversations: Conversation[]) {
+  answerMarkingAsRead(next);
   const conversationOf = (roomId: string) => {
     const conversation = conversations.find(({ room }) => room.id === roomId);
     if (!conversation) throw new Error(`No conversation ${roomId}`);
