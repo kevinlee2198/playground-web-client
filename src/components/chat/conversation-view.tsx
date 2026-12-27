@@ -169,8 +169,9 @@ export function ConversationView({
     if (canMark && newestToMark) markShown(newestToMark.id);
   }, [canMark, newestToMark]);
 
-  const canMissAnswers = membersOpen && !isReading && !failure && room?.canAddMember;
-  const mustReadAnswers = canMissAnswers && room.members.edges.some(({ node }) => !hasAnswers(node));
+  const lacksAnswers = room?.members.edges.some(({ node }) => !hasAnswers(node));
+  const mustReadAnswers =
+    membersOpen && room?.canAddMember && lacksAnswers && !isReading && !failure;
 
   const readAnswers = useEffectEvent(onReadAgain);
   useEffect(() => {
