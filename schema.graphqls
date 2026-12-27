@@ -1,4 +1,4 @@
-# From the backend at 3093b52077a235dc68eea52cc0f4b08c7020828b
+# From the backend at 8e0cbfef2f6fe25710ed67cbc0e82368db6e7004
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -182,7 +182,6 @@ type ChatRoomViewerCan {
 interface ChatRoom implements Node {
     id: ID!
     createdDate: DateTime!
-    lastModifiedDate: DateTime!
     """
     No message that you have not read. Only you can see this.
     """
@@ -224,7 +223,6 @@ interface ChatRoom implements Node {
 type DirectMessageChatRoom implements ChatRoom & Node {
     id: ID!
     createdDate: DateTime!
-    lastModifiedDate: DateTime!
     """
     No message that you have not read. Only you can see this.
     """
@@ -260,7 +258,6 @@ type GroupChatRoom implements ChatRoom & Node {
     id: ID!
     name: String!
     createdDate: DateTime!
-    lastModifiedDate: DateTime!
     """
     No message that you have not read. Only you can see this.
     """
@@ -415,15 +412,22 @@ interface ChatEvent {
     How many of your chats have a message you have not read, now.
     """
     unreadChatRoomCount: Int!
-    chatRoomId: ID!
-    """
-    Null when you are not in the room when the event reaches you.
-    """
-    chatRoom: ChatRoom
-    createdDate: DateTime!
 }
 
-interface ChatMessageEvent implements ChatEvent {
+"""
+You are subscribed: every event from now on reaches you.
+"""
+type ChatEventsStartedEvent implements ChatEvent {
+    """
+    How many of your chats have a message you have not read, now.
+    """
+    unreadChatRoomCount: Int!
+}
+
+"""
+Something changed in a room.
+"""
+interface ChatRoomEvent implements ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -433,11 +437,9 @@ interface ChatMessageEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
 }
 
-type ChatMessageSentEvent implements ChatMessageEvent & ChatEvent {
+interface ChatMessageEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -447,11 +449,13 @@ type ChatMessageSentEvent implements ChatMessageEvent & ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
+    """
+    Null when you can't see it any more.
+    """
+    chatMessage: ChatMessage
 }
 
-type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatEvent {
+type ChatMessageSentEvent implements ChatMessageEvent & ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -461,11 +465,16 @@ type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
+    """
+    Null when you can't see it any more.
+    """
+    chatMessage: ChatMessage
 }
 
-type ChatMessageDeletedEvent implements ChatMessageEvent & ChatEvent {
+"""
+The message was edited, or deleted: then it has a deletedDate.
+"""
+type ChatMessageUpdatedEvent implements ChatMessageEvent & ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -475,14 +484,16 @@ type ChatMessageDeletedEvent implements ChatMessageEvent & ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
-    chatMessage: ChatMessage!
+    """
+    Null when you can't see it any more.
+    """
+    chatMessage: ChatMessage
 }
 
 """
 You read the room, here or on another device. Sent only to you.
 """
-type ChatRoomReadEvent implements ChatEvent {
+type ChatRoomReadEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -492,13 +503,12 @@ type ChatRoomReadEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
 }
 
 """
 Sent to every member of the room, the new member included.
 """
-type ChatRoomMemberAddedEvent implements ChatEvent {
+type ChatRoomMemberAddedEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -508,7 +518,6 @@ type ChatRoomMemberAddedEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
     """
     The member as they were when added.
     """
@@ -518,7 +527,7 @@ type ChatRoomMemberAddedEvent implements ChatEvent {
 """
 Sent to every remaining member of the room and to the person removed, on all their devices.
 """
-type ChatRoomMemberRemovedEvent implements ChatEvent {
+type ChatRoomMemberRemovedEvent implements ChatRoomEvent & ChatEvent {
     """
     How many of your chats have a message you have not read, now.
     """
@@ -528,7 +537,6 @@ type ChatRoomMemberRemovedEvent implements ChatEvent {
     Null when you are not in the room when the event reaches you.
     """
     chatRoom: ChatRoom
-    createdDate: DateTime!
     """
     The user who was removed or who left.
     """
@@ -7057,15 +7065,16 @@ type Mutation {
 }
 
 """
-All subscriptions require authentication via the WebSocket connection_init payload.
-The server validates that the authenticated user is authorized for the requested resource
-(e.g., must be a member of the chat room for chatEvents).
+Sign in with the payload of the WebSocket's connection_init. Each subscription says who may subscribe.
 """
 type Subscription {
   """
-  Subscribe to chat events (messages sent/updated/deleted, members added/removed, rooms you read) for the current user.
-  User must be authenticated and will only receive events for chat rooms they are a part of, plus the
-  ChatRoomMemberRemovedEvent that takes them out of a room.
+  Your chats: first ChatEventsStartedEvent, then each message sent, edited or deleted, each member added or removed, and
+  each room you read. You get events of the rooms you are in, and the ChatRoomMemberRemovedEvent that takes you out of
+  one.
+  Read again what you show after every ChatEventsStartedEvent: events before it are not repeated.
+  A subscriber that falls too far behind is ended with an error; subscribe again.
+  User must be authenticated.
   """
   chatEvents: ChatEvent!
   """

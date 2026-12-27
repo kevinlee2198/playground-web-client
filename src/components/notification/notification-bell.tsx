@@ -1,5 +1,6 @@
 "use client";
 
+import { NewCount, newCountText } from "@/components/playground/new-count";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -10,7 +11,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useNotificationEvents } from "@/hooks/use-notification-events";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
@@ -47,7 +47,6 @@ export function NotificationBell() {
 
   if (!session?.user) return null;
 
-  const newCount = unreadCount > 9 ? "9+" : unreadCount.toString();
   const showsNewCount = unreadCount > 0 && !isOpen;
 
   return (
@@ -56,19 +55,9 @@ export function NotificationBell() {
         render={
           <Button variant="ghost" size="icon" className="relative">
             <Bell className="h-5 w-5" />
-            {showsNewCount && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute -right-1 -top-1 flex items-center justify-center rounded-full bg-live text-live-foreground text-xs font-display font-bold",
-                  unreadCount > 9 ? "h-5 min-w-5 px-1" : "h-4 w-4",
-                )}
-              >
-                {newCount}
-              </span>
-            )}
+            {showsNewCount && <NewCount count={unreadCount} className="-right-1 -top-1" />}
             <span className="sr-only">
-              {showsNewCount ? t("titleWithNew", { number: newCount }) : t("title")}
+              {showsNewCount ? t("titleWithNew", { number: newCountText(unreadCount) }) : t("title")}
             </span>
           </Button>
         }

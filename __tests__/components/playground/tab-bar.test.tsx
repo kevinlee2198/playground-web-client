@@ -27,18 +27,7 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: vi.fn(),
 }));
 
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => {
-    const map: Record<string, string> = {
-      "nav.label": "Main navigation",
-      "nav.feed": "Feed",
-      "nav.games": "Games",
-      "nav.messages": "Messages",
-      "nav.profile": "Profile",
-    };
-    return map[key] ?? key;
-  },
-}));
+vi.mock("@/hooks/use-unread-chats", () => ({ useUnreadChats: vi.fn() }));
 
 vi.mock("@/components/playground/scroll-direction-provider", () => ({
   useScrollDirectionContext: () => "idle",
@@ -46,8 +35,10 @@ vi.mock("@/components/playground/scroll-direction-provider", () => ({
 
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { TabBar } from "@/components/playground/tab-bar";
+import { useUnreadChats } from "@/hooks/use-unread-chats";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
+import { WithMessages } from "../../helpers/render-with-messages";
 
 const mockUseSession = vi.mocked(useSession);
 const mockUsePathname = vi.mocked(usePathname);
@@ -72,13 +63,42 @@ function setupUnauthenticated(options: { isPending?: boolean } = {}): void {
 
 beforeEach(() => {
   readCurrentUser.mockResolvedValue({ kind: "failed" });
+  vi.mocked(useUnreadChats).mockReturnValue(0);
 });
 
+function App({ children }: { children: ReactNode }) {
+  return (
+    <WithMessages>
+      <CurrentUserProvider>{children}</CurrentUserProvider>
+    </WithMessages>
+  );
+}
+
 function renderInApp(tabBar: ReactElement) {
-  return render(tabBar, { wrapper: CurrentUserProvider });
+  return render(tabBar, { wrapper: App });
 }
 
 describe("TabBar", () => {
+  it.each([
+    { unreadChats: 3, name: "Messages, 3 new", number: "3" },
+    { unreadChats: 9, name: "Messages, 9 new", number: "9" },
+    { unreadChats: 10, name: "Messages, 9+ new", number: "9+" },
+    { unreadChats: 0, name: "Messages", number: "" },
+  ])("shows $unreadChats unread chats as '$number', and says it in the link's name", ({
+    unreadChats,
+    name,
+    number,
+  }) => {
+    vi.mocked(useUnreadChats).mockReturnValue(unreadChats);
+    setupAuthenticated();
+
+    renderInApp(<TabBar signedInOnServer />);
+
+    const messages = screen.getByRole("link", { name });
+    expect(messages).toHaveAttribute("href", "/chat");
+    expect(messages.textContent).toBe(`Messages${number}`);
+  });
+
   it("keeps all four tabs when the username gets no answer", async () => {
     setupAuthenticated("/games");
 

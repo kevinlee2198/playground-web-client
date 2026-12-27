@@ -1,5 +1,7 @@
-import type { UserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
 import { useSyncExternalStore } from "react";
+import type { ChatMessageFragment } from "./message-list.generated";
+import { newerMessage } from "./message-thread";
 
 export interface MessageEdit {
   messageId: string;
@@ -27,12 +29,19 @@ export function createUnsentByRoom() {
   const listeners = new Set<() => void>();
   const tellAll = () => listeners.forEach((listener) => listener());
   const of = (roomId: string) => byRoom.get(roomId) ?? NOTHING;
+  const change = (roomId: string, changed: Partial<Unsent>) => {
+    byRoom.set(roomId, { ...of(roomId), ...changed });
+    tellAll();
+  };
 
   return {
     of,
-    change(roomId: string, changed: Partial<Unsent>) {
-      byRoom.set(roomId, { ...of(roomId), ...changed });
-      tellAll();
+    change,
+    updateReply(roomId: string, message: ChatMessageFragment) {
+      const { replyTo } = of(roomId);
+      if (replyTo?.id === message.id && isUserChatMessage(message)) {
+        change(roomId, { replyTo: newerMessage<UserChatMessage>(replyTo, message) });
+      }
     },
     forget(roomId: string) {
       byRoom.delete(roomId);
