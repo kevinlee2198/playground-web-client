@@ -75,12 +75,14 @@ export function MessageList(props: MessageListProps) {
       scrollEdgeThreshold={100}
     >
       <MessageScroller className="flex-1">
-        <OlderMessagesLayer {...props} />
         <MessageScrollerViewport
           ref={viewportRef}
           aria-label={t("thread.ariaLabel")}
           className="scrollbar-thumb-border scrollbar-track-transparent"
         >
+          <div className="sticky top-0 z-10 h-0">
+            <OlderMessagesLayer {...props} />
+          </div>
           <MessageScrollerContent
             className="gap-1 py-4"
             aria-busy={isLoadingOlder || undefined}

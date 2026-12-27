@@ -952,7 +952,7 @@ test.describe("Chat Page", () => {
       el.scrollTop = 0;
     });
     await expect(retry).toBeEnabled();
-    await authenticatedPage.keyboard.press("Shift+Tab");
+    await authenticatedPage.keyboard.press("Tab");
     await expect(retry).toBeFocused();
 
     await retry.click();
