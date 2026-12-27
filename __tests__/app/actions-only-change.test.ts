@@ -15,12 +15,6 @@ const CHECKS_WHAT_WAS_ENTERED: Record<string, string[]> = {
   "app/[locale]/game/media-actions.ts": ["ResolveUrlDocument"],
 };
 
-const NOT_YET_CONVERTED: Record<string, string[]> = {
-  "app/[locale]/chat/actions.ts": ["authQuery"],
-};
-
-const ALLOWED = { ...NOT_YET_CONVERTED, ...CHECKS_WHAT_WAS_ENTERED };
-
 const generated = await Promise.all(
   globSync("**/*.generated.ts", { cwd: SRC }).map(
     (file): Promise<Record<string, string>> => import(path.join(SRC, file)),
@@ -101,11 +95,11 @@ const readFiles = globSync("app/api/read/**/*.{ts,tsx}", {
 
 describe("the server actions of the app", () => {
   it("include every file that may still read", () => {
-    expect(actionFiles).toEqual(expect.arrayContaining(Object.keys(ALLOWED)));
+    expect(actionFiles).toEqual(expect.arrayContaining(Object.keys(CHECKS_WHAT_WAS_ENTERED)));
   });
 
   it.each(actionFiles)("%s only changes", (file) => {
-    expect(problemsOf(sourceOf(file), "action")).toEqual(ALLOWED[file] ?? []);
+    expect(problemsOf(sourceOf(file), "action")).toEqual(CHECKS_WHAT_WAS_ENTERED[file] ?? []);
   });
 });
 

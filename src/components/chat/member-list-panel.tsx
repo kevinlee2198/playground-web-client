@@ -40,6 +40,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useId, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
+import type { ChosenPerson } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const MutualFollowSelector = dynamic(
@@ -95,7 +96,7 @@ export function MemberListPanel({
   const tCommon = useTranslations("common");
   const format = useFormatter();
   const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const [isPending, startTransition] = useTransition();
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
@@ -113,15 +114,20 @@ export function MemberListPanel({
   const lastMember = members.edges.at(-1)?.node;
   const memberUserIds = members.edges.map((edge) => edge.node.user.id);
 
+  const handleAddDialogOpenChange = (newOpen: boolean) => {
+    if (!newOpen && !isPending) setChosen([]);
+    setAddDialogOpen(newOpen);
+  };
+
   const handleAddMembers = () => {
-    if (selectedMemberIds.length === 0) {
+    if (chosen.length === 0) {
       return;
     }
 
     startTransition(async () => {
       try {
         const results = await Promise.all(
-          selectedMemberIds.map((userId) => addMember(roomId, userId)),
+          chosen.map(({ id }) => addMember(roomId, id)),
         );
 
         const failedAdds = results.filter((r) => !r.success);
@@ -145,7 +151,7 @@ export function MemberListPanel({
           onMembersChange(addMembers(results.flatMap(({ member }) => member ?? [])));
           toast.add({ title: t("add") + " successful", type: "success" });
           setAddDialogOpen(false);
-          setSelectedMemberIds([]);
+          setChosen([]);
         }
       } catch (error) {
         console.error("Error adding members:", error);
@@ -375,33 +381,29 @@ export function MemberListPanel({
         </SheetContent>
       </Sheet>
 
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+      <Dialog open={addDialogOpen} onOpenChange={handleAddDialogOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("add")}</DialogTitle>
           </DialogHeader>
 
           <MutualFollowSelector
-            selectedIds={selectedMemberIds}
-            onSelectionChange={setSelectedMemberIds}
-            excludeUserIds={memberUserIds}
-            currentUserId={currentUserId}
+            chosen={chosen}
+            onChosenChange={setChosen}
+            memberUserIds={memberUserIds}
           />
 
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => {
-                setAddDialogOpen(false);
-                setSelectedMemberIds([]);
-              }}
+              onClick={() => handleAddDialogOpenChange(false)}
               disabled={isPending}
             >
               {tCommon("actions.cancel")}
             </Button>
             <Button
               onClick={handleAddMembers}
-              disabled={selectedMemberIds.length === 0 || isPending}
+              disabled={chosen.length === 0 || isPending}
             >
               {t("add")}
             </Button>

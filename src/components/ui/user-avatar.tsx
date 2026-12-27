@@ -7,7 +7,7 @@ import type { UserRef } from "@/lib/types/game";
 import { UserRound } from "lucide-react";
 
 interface UserAvatarProps {
-  user: UserRef;
+  user: { displayName: string; profilePicture?: UserRef["profilePicture"] };
   size?: "sm" | "default" | "lg";
   loading?: "lazy" | "eager";
 }

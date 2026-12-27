@@ -1,0 +1,13 @@
+query MutualFollows($after: String) {
+  mutualFollows(first: 50, after: $after) {
+    edges {
+      node {
+        ...UserRef
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

@@ -1,8 +1,3 @@
-export const profilePictureThumbnailFragment = {
-  __typename: true,
-  __on: [{ __typeName: "ImageResource", thumbnailUrl: true }],
-};
-
 export const resourceFragment = {
   __typename: true,
   id: true,

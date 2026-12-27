@@ -10,9 +10,8 @@ import {
   chatRoomInlineFragments,
   chatUserFragment,
   errorFragment,
-  profilePictureThumbnailFragment,
 } from "@/lib/graphql-fragments";
-import { authMutate, authQuery } from "@/lib/graphql-request";
+import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import { z } from "zod";
@@ -65,41 +64,6 @@ const chatRoomListNodeSelection = {
     },
   },
 };
-
-export async function loadMutualFollows(first: number, after?: string) {
-  try {
-    const response = await authQuery({
-      mutualFollows: {
-        __args: {
-          first,
-          ...(after ? { after } : {}),
-        },
-        edges: {
-          cursor: true,
-          node: {
-            id: true,
-            displayName: true,
-            username: true,
-            profilePicture: profilePictureThumbnailFragment,
-          },
-        },
-        pageInfo: {
-          hasNextPage: true,
-          endCursor: true,
-        },
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return null;
-    }
-
-    return response.data?.mutualFollows || null;
-  } catch (error) {
-    console.error("Failed to load mutual follows:", error);
-    return null;
-  }
-}
 
 /**
  * Create a direct message conversation with another user.

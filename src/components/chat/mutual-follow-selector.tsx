@@ -1,291 +1,230 @@
 "use client";
 
-import { loadMutualFollows } from "@/app/[locale]/chat/actions";
-import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
-import { getInitials } from "@/components/ui/user-avatar";
+import type { MutualFollowsQuery } from "@/app/api/read/mutual-follows/mutual-follows.generated";
+import { readMutualFollows } from "@/app/api/read/mutual-follows/read-mutual-follows";
+import { EndOfList } from "@/components/playground/end-of-list";
+import { LoadError } from "@/components/playground/load-error";
 import { FollowButton } from "@/components/profile/follow-button";
+import { ChosenPeople } from "@/components/search/chosen-people";
+import { PeopleSearch } from "@/components/search/people-search";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { useDebounce } from "@/hooks/use-debounce";
-import type { Edge } from "@/lib/graphql-connection";
-import type { MutualFollowUser } from "@/lib/types/chat";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import type { UserRefFragment } from "@/graphql/user.generated";
+import { useNextPages } from "@/hooks/use-next-pages";
+import { useSearchResults } from "@/hooks/use-search-results";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+
+export type ChosenPerson = Pick<UserRefFragment, "id" | "displayName">;
+
+type Person = UserRefFragment | UserSearchResultFragment;
 
 interface MutualFollowSelectorProps {
-  selectedIds: string[];
-  onSelectionChange: (ids: string[]) => void;
-  excludeUserIds?: string[];
-  currentUserId: string;
+  chosen: ChosenPerson[];
+  onChosenChange: (people: ChosenPerson[]) => void;
+  memberUserIds?: string[];
 }
 
 export function MutualFollowSelector({
-  selectedIds,
-  onSelectionChange,
-  excludeUserIds = [],
-  currentUserId,
+  chosen,
+  onChosenChange,
+  memberUserIds = [],
 }: MutualFollowSelectorProps) {
   const t = useTranslations("chat");
-  const tCommon = useTranslations("common");
+  const [text, setText] = useState("");
+  const search = useSearchResults(text, 20);
+  const searchBoxRef = useRef<HTMLInputElement>(null);
 
-  const [mutualFollows, setMutualFollows] = useState<MutualFollowUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const debouncedQuery = useDebounce(searchQuery, 300);
-
-  const [serverResults, setServerResults] = useState<UserSearchResultFragment[] | null>(
-    null,
-  );
-
-  const fetchMutualFollows = useCallback(
-    () =>
-      loadMutualFollows(50)
-        .then((result) => {
-          if (result) {
-            setMutualFollows(
-              result.edges.map((edge: Edge<MutualFollowUser>) => edge.node),
-            );
-          }
-        })
-        .catch((error: unknown) => {
-          console.error("Failed to load mutual follows:", error);
-        })
-        .finally(() => setIsLoading(false)),
-    [],
-  );
-
-  useEffect(() => {
-    fetchMutualFollows();
-  }, [fetchMutualFollows]);
-
-  const refetchMutualFollows = () => {
-    setIsLoading(true);
-    fetchMutualFollows();
-  };
-
-  const filteredMutualFollows = useMemo(() => {
-    return mutualFollows.filter((user) => {
-      if (user.id === currentUserId) return false;
-      if (excludeUserIds.includes(user.id)) return false;
-      if (debouncedQuery.trim()) {
-        const q = debouncedQuery.toLowerCase();
-        return (
-          user.displayName.toLowerCase().includes(q) ||
-          user.username.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [mutualFollows, debouncedQuery, excludeUserIds, currentUserId]);
-
-  const mutualFollowIds = useMemo(
-    () => new Set(mutualFollows.map((u) => u.id)),
-    [mutualFollows],
-  );
-
-  const serverQuery = debouncedQuery.trim();
-  const [resultsQuery, setResultsQuery] = useState(serverQuery);
-  if (serverQuery !== resultsQuery) {
-    setResultsQuery(serverQuery);
-    setServerResults(null);
+  function focusSearchBox() {
+    searchBoxRef.current?.focus();
   }
 
-  const shouldSearchServer =
-    serverQuery.length > 0 && filteredMutualFollows.length === 0;
-  const isSearching = shouldSearchServer && serverResults === null;
-  const searchResults = shouldSearchServer ? serverResults : null;
+  function remove(userId: string) {
+    onChosenChange(chosen.filter(({ id }) => id !== userId));
+  }
 
-  useEffect(() => {
-    if (!shouldSearchServer) return;
-
-    let cancelled = false;
-
-    async function runSearch() {
-      const result = await readSearchUsers({ input: { query: serverQuery }, first: 20 });
-      if (cancelled) return;
-      setServerResults(result.kind === "loaded" ? result.data.edges.map((e) => e.node) : []);
+  function renderPerson(user: Person) {
+    if (memberUserIds.includes(user.id)) {
+      return (
+        <div className="flex items-center gap-3 rounded-md p-2">
+          <PersonName user={user} />
+          <Badge variant="secondary">{t("members.role.MEMBER")}</Badge>
+        </div>
+      );
     }
 
-    runSearch();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [shouldSearchServer, serverQuery]);
-
-  const nonMutualSearchResults = useMemo(
-    () =>
-      (searchResults ?? []).filter(
-        (u) =>
-          !mutualFollowIds.has(u.id) &&
-          !excludeUserIds.includes(u.id) &&
-          u.id !== currentUserId,
-      ),
-    [searchResults, mutualFollowIds, excludeUserIds, currentUserId],
-  );
-
-  const handleToggle = useCallback(
-    (userId: string) => {
-      if (selectedIds.includes(userId)) {
-        onSelectionChange(selectedIds.filter((id) => id !== userId));
-      } else {
-        onSelectionChange([...selectedIds, userId]);
-      }
-    },
-    [selectedIds, onSelectionChange],
-  );
-
-  const showEmpty = mutualFollows.length === 0 && !searchQuery.trim();
-  const hasClientResults = filteredMutualFollows.length > 0;
-  const hasServerResults = nonMutualSearchResults.length > 0;
-  const noResults =
-    debouncedQuery.trim().length > 0 &&
-    !isSearching &&
-    !hasClientResults &&
-    !hasServerResults;
-
-  function renderContent(): React.ReactNode {
-    if (isLoading) return null;
-
-    if (showEmpty) {
+    const isFromMutualFollows = !("viewerFollowsUser" in user);
+    if (isFromMutualFollows || (user.viewerFollowsUser && user.userFollowsViewer)) {
       return (
-        <Empty className="border-none py-8">
-          <EmptyHeader>
-            <EmptyDescription>{t("noMutualFollows")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
+          <Checkbox
+            checked={chosen.some(({ id }) => id === user.id)}
+            onCheckedChange={(checked) =>
+              checked ? onChosenChange([...chosen, user]) : remove(user.id)
+            }
+          />
+          <PersonName user={user} />
+        </label>
       );
     }
 
     return (
-      <div className="space-y-3">
-        <Input
-          placeholder={t("searchPeople")}
-          aria-label={t("searchPeople")}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+      <div className="flex items-center gap-3 rounded-md p-2 opacity-60">
+        <PersonName user={user}>
+          <TypographyMuted className="mt-0.5 text-xs">
+            {t("mutualFollowRequired")}
+          </TypographyMuted>
+        </PersonName>
+        <FollowButton
+          userId={user.id}
+          displayName={user.displayName}
+          initialViewerFollowsUser={user.viewerFollowsUser ?? false}
+          initialViewerSentFollowRequest={user.viewerSentFollowRequest}
+          onFollowChange={(change) => {
+            if (change.type !== "followed") return;
+            search.searchAgain();
+            focusSearchBox();
+          }}
         />
-
-        <TypographyMuted>
-          {t("selectedCount", { count: selectedIds.length })}
-        </TypographyMuted>
-
-        <ScrollArea className="h-[300px]">
-          <LoadingStatus
-            loading={isSearching}
-            label={tCommon("pending.searching")}
-            className="py-4"
-          />
-          <div className="space-y-2">
-            {filteredMutualFollows.map((user) => (
-              <MutualFollowItem
-                key={user.id}
-                user={user}
-                isSelected={selectedIds.includes(user.id)}
-                onToggle={handleToggle}
-              />
-            ))}
-
-            {!isSearching &&
-              nonMutualSearchResults.map((user) => (
-                <NonMutualSearchResultItem key={user.id} user={user} onFollowSuccess={refetchMutualFollows} />
-              ))}
-
-            {noResults && (
-              <Empty className="border-none py-8">
-                <EmptyHeader>
-                  <EmptyDescription>{t("noPeopleFound")}</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            )}
-          </div>
-        </ScrollArea>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="space-y-3">
+      <ChosenPeople
+        people={chosen.map(({ id, displayName }) => ({ id, name: displayName }))}
+        onRemove={(userId) => {
+          remove(userId);
+          focusSearchBox();
+        }}
+      />
+      <PeopleSearch text={text} search={search} renderPerson={renderPerson}>
+        <div className="space-y-3">
+          <Input
+            ref={searchBoxRef}
+            placeholder={t("searchPeople")}
+            aria-label={t("searchPeople")}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <TypographyMuted>{t("selectedCount", { count: chosen.length })}</TypographyMuted>
+        </div>
+      </PeopleSearch>
+      {text.trim() ? null : <MutualFollows renderPerson={renderPerson} />}
+    </div>
+  );
+}
+
+function PersonName({ user, children }: { user: Person; children?: ReactNode }) {
+  return (
+    <>
+      <UserAvatar user={user} size="sm" />
+      <div className="min-w-0 flex-1">
+        <TypographySmall className="block truncate">{user.displayName}</TypographySmall>
+        <TypographyMuted className="truncate">@{user.username}</TypographyMuted>
+        {children}
+      </div>
+    </>
+  );
+}
+
+type MutualFollowsPage = MutualFollowsQuery["mutualFollows"];
+
+interface MutualFollowsProps {
+  renderPerson: (user: UserRefFragment) => ReactNode;
+}
+
+function MutualFollows({ renderPerson }: MutualFollowsProps) {
+  const t = useTranslations("common");
+  const listId = useId();
+  const [firstPage, setFirstPage] = useState<MutualFollowsPage | null>(null);
+  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
+  const [isReadingAgain, setIsReadingAgain] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const reading = new AbortController();
+    void readMutualFollows({}, reading.signal).then((result) => {
+      if (reading.signal.aborted) return;
+      setIsReadingAgain(false);
+      if (result.kind === "loaded") {
+        setFirstPage(result.data);
+        setFailure(null);
+      } else {
+        setFailure(result.kind === "signIn" ? "signIn" : "failed");
+      }
+    });
+    return () => reading.abort();
+  }, [attempt]);
+
+  function readAgain() {
+    setIsReadingAgain(true);
+    setAttempt((count) => count + 1);
+  }
+
+  return (
+    <div id={listId}>
       <LoadingStatus
-        loading={isLoading}
-        label={tCommon("pending.loading")}
+        loading={!firstPage && !failure}
+        label={t("pending.loading")}
         size="lg"
         className="py-8"
       />
-      {renderContent()}
+      {failure ? (
+        <LoadError
+          headingId={listId}
+          onRetry={readAgain}
+          isLoading={isReadingAgain}
+          failure={failure}
+        />
+      ) : null}
+      {firstPage ? (
+        <MutualFollowPages firstPage={firstPage} listId={listId} renderPerson={renderPerson} />
+      ) : null}
     </div>
   );
 }
 
-interface MutualFollowItemProps {
-  user: MutualFollowUser;
-  isSelected: boolean;
-  onToggle: (userId: string) => void;
-}
-
-function MutualFollowItem({ user, isSelected, onToggle }: MutualFollowItemProps) {
-  return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
-      <Checkbox
-        checked={isSelected}
-        onCheckedChange={() => onToggle(user.id)}
-      />
-      <Avatar size="sm">
-        {user.profilePicture?.thumbnailUrl ? (
-          <AvatarImage
-            src={user.profilePicture.thumbnailUrl}
-            alt={user.displayName}
-          />
-        ) : null}
-        <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <TypographySmall className="block truncate">
-          {user.displayName}
-        </TypographySmall>
-        <TypographyMuted className="truncate">@{user.username}</TypographyMuted>
-      </div>
-    </label>
-  );
-}
-
-interface NonMutualSearchResultItemProps {
-  user: UserSearchResultFragment;
-  onFollowSuccess: () => void;
-}
-
-function NonMutualSearchResultItem({ user, onFollowSuccess }: NonMutualSearchResultItemProps) {
+function MutualFollowPages({
+  firstPage,
+  listId,
+  renderPerson,
+}: MutualFollowsProps & { firstPage: MutualFollowsPage; listId: string }) {
   const t = useTranslations("chat");
+  const { edges, ...endOfList } = useNextPages(firstPage, (after) => readMutualFollows({ after }));
+  const rowId = (userId: string) => `${listId}-${userId}`;
+  const lastPerson = edges.at(-1)?.node;
+
+  if (!lastPerson && !endOfList.hasNextPage) {
+    return (
+      <Empty className="border-none py-8">
+        <EmptyHeader>
+          <EmptyDescription>{t("noMutualFollows")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
 
   return (
-    <div className="flex items-center gap-3 rounded-md p-2 opacity-60">
-      <Avatar size="sm">
-        <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <TypographySmall className="block truncate">
-          {user.displayName}
-        </TypographySmall>
-        <TypographyMuted className="truncate">@{user.username}</TypographyMuted>
-        <TypographyMuted className="mt-0.5 truncate text-xs">
-          {t("mutualFollowRequired")}
-        </TypographyMuted>
-      </div>
-      <FollowButton
-        userId={user.id}
-        displayName={user.displayName}
-        initialViewerFollowsUser={user.viewerFollowsUser ?? false}
-        onFollowChange={(change) => {
-          if (change.type === "followed") onFollowSuccess();
-        }}
-      />
-    </div>
+    <ScrollArea className="max-h-[300px]">
+      <ul className="space-y-2">
+        {edges.map(({ node }) => (
+          <li key={node.id} id={rowId(node.id)}>
+            {renderPerson(node)}
+          </li>
+        ))}
+      </ul>
+      {endOfList.hasNextPage ? (
+        <EndOfList {...endOfList} headingId={lastPerson ? rowId(lastPerson.id) : listId} />
+      ) : null}
+    </ScrollArea>
   );
 }

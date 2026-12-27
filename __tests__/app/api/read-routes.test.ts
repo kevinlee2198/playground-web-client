@@ -64,6 +64,7 @@ it.each([
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
   ["game-invitations", () => import("@/app/api/read/game-invitations/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
+  ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
 ])(
@@ -101,6 +102,10 @@ const invitations = {
 };
 const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { __typename: "HiddenUser" } } }],
+};
+const mutualFollows = {
+  edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
 };
 
 it.each([
@@ -164,6 +169,14 @@ it.each([
     data: { game: { members } },
     list: members,
     asksFor: "($gameId:ID!){game(id:$gameId){members(first:50){",
+  },
+  {
+    path: "mutual-follows",
+    load: () => import("@/app/api/read/mutual-follows/route"),
+    variables: { after: "cursor-50" },
+    data: { mutualFollows },
+    list: mutualFollows,
+    asksFor: "($after:String){mutualFollows(first:50 after:$after){edges{node{...UserRef}}",
   },
 ])("$path gives a person what they asked for, with their token", async ({ data, list, asksFor, ...call }) => {
   const { result, sent } = await readAs(signedIn, call, data);

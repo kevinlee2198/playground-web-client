@@ -7,6 +7,8 @@ import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
 import { ChatRoomMembersDocument } from "@/app/api/read/chat-room-members/chat-room-members.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
+import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -27,6 +29,7 @@ import {
   mockChatRoomListNode,
   mockTextMessage,
 } from "../fixtures/mock-data/chat";
+import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
 test.use({ timezoneId: "America/New_York" });
@@ -54,6 +57,18 @@ const lastPage = () => ({
     ]),
   },
 });
+
+const mutualFollows = Array.from({ length: 52 }, (_, i) => ({
+  id: `follow-${i + 1}`,
+  username: `player${i + 1}`,
+  displayName: `Player ${i + 1}`,
+  profilePicture: null,
+}));
+
+const firstFiftyMutualFollows = {
+  ...buildConnection(mutualFollows.slice(0, 50)),
+  pageInfo: { hasNextPage: true, endCursor: "cursor-50" },
+};
 
 function minutesAfter(isoDate: string, minutes: number): string {
   return new Date(Date.parse(isoDate) + minutes * 60 * 1000).toISOString();
@@ -1577,6 +1592,109 @@ test.describe("Chat Page", () => {
     await authenticatedPage.keyboard.press("Tab");
     await expect(remove.nth(49)).toBeFocused();
     await expect(panel.getByText("Player 51", { exact: true })).toBeInViewport();
+    expect(askedAfter).toEqual(["cursor-50"]);
+  });
+
+  test("starting a chat with somebody past the first fifty", async ({ authenticatedPage, next }) => {
+    const past = mutualFollows[51];
+    const created = mockChatRoomListNode({
+      id: "room-created",
+      members: {
+        edges: [
+          { node: { user: CHAT_CURRENT_USER } },
+          { node: { user: { id: past.id, displayName: past.displayName } } },
+        ],
+      },
+    });
+    const createdWith: string[] = [];
+    answerChatPage(next, { rooms: [] });
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({ id: created.id }),
+        messages: [mockTextMessage({ content: "The new chat" })],
+      },
+    ]);
+    next.onFetch(
+      answer(MutualFollowsDocument, () => ({ data: { mutualFollows: firstFiftyMutualFollows } })),
+    );
+    next.onFetch(
+      answer(SearchUsersDocument, () => ({
+        data: {
+          searchUsers: mockFoundUsers([
+            mockFoundUser({ ...past, viewerFollowsUser: true, userFollowsViewer: true }),
+          ]),
+        },
+      })),
+    );
+    next.onFetch(
+      answerGraphQL(({ field, query }) => {
+        if (field !== "createDirectMessage") return undefined;
+        createdWith.push(query);
+        return {
+          data: {
+            createDirectMessage: { __typename: "CreateDirectMessageResponse", chatRoom: created },
+          },
+        };
+      }),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const newChat = authenticatedPage.getByRole("button", { name: "New Chat" });
+    await waitUntilLive(newChat);
+    await newChat.click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "New Chat" });
+    await expect(dialog.getByRole("checkbox")).toHaveCount(50);
+
+    const searchBox = dialog.getByRole("textbox", { name: "Search people…" });
+    await searchBox.fill("Player 52");
+    await dialog.getByRole("checkbox", { name: "Player 52" }).click();
+    await searchBox.fill("");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(50);
+    await expect(dialog.getByRole("button", { name: "Remove Player 52" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Create" }).click();
+
+    await expect(authenticatedPage.getByLabel("Messages").getByText("The new chat")).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(createdWith).toEqual([expect.stringContaining(`"${past.id}"`)]);
+  });
+
+  test("the keyboard alone goes on past the first fifty people to choose", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const nextPageGate = Promise.withResolvers<void>();
+    const askedAfter: unknown[] = [];
+    answerChatPage(next, { rooms: [] });
+    next.onFetch(
+      answer(MutualFollowsDocument, async ({ after }) => {
+        if (!after) return { data: { mutualFollows: firstFiftyMutualFollows } };
+        askedAfter.push(after);
+        await nextPageGate.promise;
+        return { data: { mutualFollows: buildConnection(mutualFollows.slice(50)) } };
+      }),
+    );
+
+    await authenticatedPage.goto("/en/chat");
+    const newChat = authenticatedPage.getByRole("button", { name: "New Chat" });
+    await waitUntilLive(newChat);
+    await newChat.click();
+    const dialog = authenticatedPage.getByRole("dialog", { name: "New Chat" });
+    const people = dialog.getByRole("checkbox");
+    await expect(people).toHaveCount(50);
+    expect(askedAfter).toEqual([]);
+
+    const fiftieth = people.nth(49);
+    await fiftieth.evaluate((checkbox) => checkbox.scrollIntoView({ block: "end" }));
+    await people.nth(48).focus();
+    await authenticatedPage.keyboard.press("Tab");
+    await expect(fiftieth).toBeFocused();
+    await expect(dialog.getByText("Loading…")).toBeVisible();
+
+    nextPageGate.resolve();
+    await expect(people).toHaveCount(52);
+    await authenticatedPage.keyboard.press("Tab");
+    await expect(people.nth(50)).toBeFocused();
+    await expect(people.nth(50)).toBeInViewport();
     expect(askedAfter).toEqual(["cursor-50"]);
   });
 

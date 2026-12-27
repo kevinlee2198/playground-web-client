@@ -288,7 +288,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         open={createDialogOpen}
         onOpenChange={setCreateDialogOpen}
         onRoomCreated={handleNewRoomCreated}
-        currentUserId={currentUserId}
       />
     </div>
   );

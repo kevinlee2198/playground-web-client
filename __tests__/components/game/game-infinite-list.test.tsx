@@ -75,6 +75,7 @@ describe("GameInfiniteList", () => {
 
     expect(IntersectionObserver).toHaveBeenCalledExactlyOnceWith(expect.any(Function), {
       rootMargin: "100px",
+      scrollMargin: "100px",
     });
     expect(readMyGames).not.toHaveBeenCalled();
 
