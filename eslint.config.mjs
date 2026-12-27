@@ -58,7 +58,8 @@ const NO_OWN_LIST_OBSERVER = {
 
 const NO_GET_SESSION = {
   property: "getSession",
-  message: "Ask who is signed in with currentSession from @/lib/graphql/access-token.",
+  message:
+    "Ask who is signed in with currentSession from @/lib/graphql/access-token, or in a client component with useSession from @/lib/auth-client.",
 };
 
 const USE_SUBSCRIBE_LIVE =
