@@ -1,6 +1,7 @@
 "use client";
 
 import { GameDescription } from "@/components/game/game-description";
+import { GameRulesLine } from "@/components/game/game-rules-line";
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { SportBadge } from "@/components/game/sport-badge";
@@ -83,6 +84,8 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
         ) : null}
 
         <GameHeroContent game={game} formattedDate={formattedDate} />
+
+        <GameRulesLine sportType={game.sportType} metadata={game.metadata} />
 
         <div className="flex flex-wrap items-center justify-center gap-4">
           {game.gameStatus !== GameStatus.SCHEDULED ? (

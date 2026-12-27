@@ -18,7 +18,6 @@ interface ChoiceCardRadioGroupProps<T extends string> {
   options: ReadonlyArray<{ value: T; title: string; description: string }>;
   value: T;
   onChange: (value: T) => void;
-  onBlur: () => void;
   disabled?: boolean;
 }
 
@@ -27,7 +26,6 @@ export function ChoiceCardRadioGroup<T extends string>({
   options,
   value,
   onChange,
-  onBlur,
   disabled,
 }: ChoiceCardRadioGroupProps<T>) {
   const id = useId();
@@ -41,7 +39,6 @@ export function ChoiceCardRadioGroup<T extends string>({
         aria-labelledby={`${id}-legend`}
         value={value}
         onValueChange={(v) => onChange(v as T)}
-        onBlur={onBlur}
         disabled={disabled}
       >
         {options.map((option) => (
