@@ -9,7 +9,7 @@ const SPORTS = ["Not set", "Baseball", "Basketball", "Football", "Tennis"].map((
 }));
 
 function SportForm() {
-  const form = useForm({ defaultValues: { sport: null } });
+  const form = useForm({ defaultValues: { sport: "" } });
   return (
     <form.Field name="sport">
       {(field) => <FormComboboxField field={field} label="Sport" options={SPORTS} />}
