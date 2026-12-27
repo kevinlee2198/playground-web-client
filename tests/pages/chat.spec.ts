@@ -561,8 +561,8 @@ test.describe("Chat Page", () => {
     await row.press("Enter");
     await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
     await expect(
-      focusedAround(authenticatedPage, messageIn(authenticatedPage, "Chat number 2")),
-    ).toHaveCount(1);
+      authenticatedPage.getByRole("region", { name: "Conversation", exact: true }),
+    ).toBeFocused();
 
     await authenticatedPage.getByRole("button", { name: "Back", exact: true }).press("Enter");
     await expect(authenticatedPage.locator("#chat-room-2")).toBeFocused();
@@ -581,8 +581,8 @@ test.describe("Chat Page", () => {
     await authenticatedPage.getByRole("button", { name: "Back", exact: true }).press("Enter");
 
     await expect(
-      focusedAround(authenticatedPage, roomInList(authenticatedPage, "Chat number 1")),
-    ).toHaveCount(1);
+      authenticatedPage.getByRole("region", { name: "Conversations", exact: true }),
+    ).toBeFocused();
   });
 
   for (const { where, size } of [

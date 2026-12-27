@@ -238,6 +238,8 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     <div className="flex h-full">
       <div
         id={listId}
+        role="region"
+        aria-label={t("conversations")}
         className={`w-full shrink-0 border-r outline-none md:w-80 ${
           mobileView === "conversation" ? "hidden md:flex" : "flex"
         } flex-col`}

@@ -388,7 +388,12 @@ export function ConversationView({
   const isGone = room === null;
 
   return (
-    <div id={id} className="flex flex-1 flex-col overflow-hidden outline-none">
+    <div
+      id={id}
+      role="region"
+      aria-label={t("conversation")}
+      className="flex flex-1 flex-col overflow-hidden outline-none"
+    >
       <ConversationHeader
         room={room ?? null}
         currentUserId={currentUserId}
