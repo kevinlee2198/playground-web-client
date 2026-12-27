@@ -1,3 +1,4 @@
+import type { NotificationsQueryVariables } from "@/app/api/read/notifications/notifications.generated";
 import { readNotifications } from "@/app/api/read/notifications/read-notifications";
 import { outcomeOf } from "@/hooks/use-change";
 import { useIsPageVisible } from "@/hooks/use-is-page-visible";
@@ -72,23 +73,22 @@ export function useNotificationList(owner: Owner, unreadCount: number) {
     if (upTo) markShown(upTo);
   }, [upTo, pageInfo]);
 
-  async function load(first: number) {
+  async function load(part: "list" | "more", variables: NotificationsQueryVariables) {
     const request = {};
     newestRequestRef.current = request;
-    setList((prev) => ({ ...prev, arrived: [], loaded: entriesOf(prev), loading: "list" }));
 
-    const result = await readNotifications({ first });
+    const result = await readNotifications(variables);
     if (newestRequestRef.current !== request) return;
     if (result.kind !== "loaded") {
-      setList((prev) => ({ ...prev, loading: null, failed: prev.failed ?? "list" }));
+      setList((prev) => ({ ...prev, loading: null, failed: prev.failed ?? part }));
       return;
     }
     const { edges, pageInfo } = result.data;
-    const loaded = edges.map(({ node }) => node);
+    const answered = edges.map(({ node }) => node);
     setList((prev) => ({
       arrived: prev.arrived,
-      loaded,
-      newIds: withUnread(prev.newIds, loaded),
+      loaded: part === "more" ? [...prev.loaded, ...answered] : answered,
+      newIds: withUnread(prev.newIds, answered),
       pageInfo,
       loading: null,
       failed: null,
@@ -98,36 +98,19 @@ export function useNotificationList(owner: Owner, unreadCount: number) {
   function open() {
     setIsOpen(true);
     setList(LOADING_LIST);
-    void load(PAGE_SIZE);
+    void load("list", { first: PAGE_SIZE });
   }
 
   function readAgain() {
-    void load(Math.max(PAGE_SIZE, entries.length));
+    setList((prev) => ({ ...prev, arrived: [], loaded: entriesOf(prev), loading: "list" }));
+    void load("list", { first: Math.max(PAGE_SIZE, entries.length) });
   }
 
-  async function loadMore() {
+  function loadMore() {
     const after = pageInfo?.endCursor;
     if (!after) return;
-    const request = {};
-    newestRequestRef.current = request;
     setList((prev) => ({ ...prev, loading: "more" }));
-
-    const result = await readNotifications({ first: PAGE_SIZE, after });
-    if (newestRequestRef.current !== request) return;
-    if (result.kind !== "loaded") {
-      setList((prev) => ({ ...prev, loading: null, failed: "more" }));
-      return;
-    }
-    const { edges, pageInfo: nextPageInfo } = result.data;
-    const older = edges.map(({ node }) => node);
-    setList((prev) => ({
-      arrived: prev.arrived,
-      loaded: [...prev.loaded, ...older],
-      newIds: withUnread(prev.newIds, older),
-      pageInfo: nextPageInfo,
-      loading: null,
-      failed: null,
-    }));
+    void load("more", { first: PAGE_SIZE, after });
   }
 
   function add(notification: NotificationEntryFragment) {
