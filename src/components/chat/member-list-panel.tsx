@@ -114,6 +114,11 @@ export function MemberListPanel({
   const lastMember = members.edges.at(-1)?.node;
   const memberUserIds = members.edges.map((edge) => edge.node.user.id);
 
+  const handleAddDialogOpenChange = (newOpen: boolean) => {
+    if (!newOpen && !isPending) setChosen([]);
+    setAddDialogOpen(newOpen);
+  };
+
   const handleAddMembers = () => {
     if (chosen.length === 0) {
       return;
@@ -376,7 +381,7 @@ export function MemberListPanel({
         </SheetContent>
       </Sheet>
 
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+      <Dialog open={addDialogOpen} onOpenChange={handleAddDialogOpenChange}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("add")}</DialogTitle>
@@ -391,10 +396,7 @@ export function MemberListPanel({
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => {
-                setAddDialogOpen(false);
-                setChosen([]);
-              }}
+              onClick={() => handleAddDialogOpenChange(false)}
               disabled={isPending}
             >
               {tCommon("actions.cancel")}

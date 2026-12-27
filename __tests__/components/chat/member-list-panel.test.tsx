@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { stubEndOfListInView } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -24,10 +24,20 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: mockAddToast } }));
 vi.mock("@/components/ui/scroll-area", () => ({
   ScrollArea: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("next/dynamic", () => ({ default: () => () => null }));
+vi.mock("next/dynamic", () => ({
+  default: () =>
+    function Selector({ onChosenChange }: { onChosenChange: (people: ChosenPerson[]) => void }) {
+      return (
+        <button onClick={() => onChosenChange([{ id: "9", displayName: "User 9" }])}>
+          Choose User 9
+        </button>
+      );
+    },
+}));
 
 import type { MembersChange } from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
+import type { ChosenPerson } from "@/components/chat/mutual-follow-selector";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
 const allTrue: ChatRoom["viewerCan"] = {
@@ -217,6 +227,24 @@ it("keeps the keyboard where the next members begin when Try again goes away", a
   expect(retry).not.toBeInTheDocument();
   expect(document.activeElement).toHaveTextContent(/^User 2/);
 });
+
+it.each(["Close", "Cancel"])(
+  "forgets who was chosen when Add Member is closed with %s",
+  async (closeButton) => {
+    renderPanel(allTrue, ChatRoomRole.OWNER);
+    fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add Member" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Choose User 9" }));
+    expect(within(dialog).getByRole("button", { name: "Add Member" })).toBeEnabled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: closeButton }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
+
+    const reopened = await screen.findByRole("dialog", { name: "Add Member" });
+    expect(within(reopened).getByRole("button", { name: "Add Member" })).toBeDisabled();
+  },
+);
 
 it("RemoveMemberDialog confirms with the same word as the button that opened it", () => {
   const onConfirm = vi.fn();
