@@ -10,7 +10,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
       />,
     );
     expect(screen.getByText("Open")).toBeInTheDocument();
@@ -23,7 +22,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
       />,
     );
     expect(
@@ -42,7 +40,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
       />,
     );
     expect(screen.getByText("Who can enter stats?")).toBeInTheDocument();
@@ -53,7 +50,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
       />,
     );
     expect(
@@ -67,7 +63,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={onChange}
-        onBlur={vi.fn()}
       />,
     );
     const selfReportRadio = screen.getByRole("radio", { name: /self-report/i });
@@ -80,7 +75,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.SELF_REPORT}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
       />,
     );
     const selfReportRadio = screen.getByRole("radio", { name: /self-report/i });
@@ -94,7 +88,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
         disabled
       />,
     );
@@ -109,7 +102,6 @@ describe("StatEntryModeRadioGroup", () => {
       <StatEntryModeRadioGroup
         value={StatEntryMode.OPEN}
         onChange={vi.fn()}
-        onBlur={vi.fn()}
       />,
     );
     const selfReportRadio = screen.getByRole("radio", { name: "Self-report" });

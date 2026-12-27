@@ -7,7 +7,6 @@ import { ChoiceCardRadioGroup } from "./choice-card-radio-group";
 interface StatEntryModeRadioGroupProps {
   value: StatEntryMode;
   onChange: (value: StatEntryMode) => void;
-  onBlur: () => void;
   disabled?: boolean;
 }
 

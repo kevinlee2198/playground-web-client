@@ -20,7 +20,7 @@ export default function CreateGamePage() {
           <BackButton label={t("game.detail.backToGames")} />
         </div>
         <TypographyH1 className="mb-8">{t("game.actions.create")}</TypographyH1>
-        <CreateGameForm />
+        <CreateGameForm startDate={new Date()} />
       </main>
     );
   });
