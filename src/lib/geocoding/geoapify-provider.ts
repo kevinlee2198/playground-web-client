@@ -1,0 +1,73 @@
+import type { GeocodingProvider } from "./geocode-provider";
+import type { GeocodeSuggestion } from "./types";
+
+interface GeoapifyResult {
+  place_id: string;
+  formatted: string;
+  housenumber?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  postcode?: string;
+  country?: string;
+  lat: number;
+  lon: number;
+}
+
+const AUTOCOMPLETE_URL = "https://api.geoapify.com/v1/geocode/autocomplete";
+
+function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
+  const { housenumber, street, city, state, postcode, country } = result;
+
+  if (!city || !country) {
+    return null;
+  }
+
+  return {
+    id: result.place_id,
+    displayName: result.formatted,
+    address: {
+      street: housenumber && street ? `${housenumber} ${street}` : street,
+      city,
+      state,
+      postalCode: postcode,
+      country,
+    },
+    coordinates: { latitude: result.lat, longitude: result.lon },
+  };
+}
+
+export class GeoapifyProvider implements GeocodingProvider {
+  async search(query: string, limit: number): Promise<GeocodeSuggestion[]> {
+    const apiKey = process.env.GEOAPIFY_API_KEY;
+    if (!apiKey) {
+      throw new Error("GEOAPIFY_API_KEY is not set");
+    }
+
+    const params = new URLSearchParams({
+      text: query,
+      limit: String(limit),
+      lang: "en",
+      // Without this, Geoapify prefers the country of the caller, which is our server.
+      bias: "countrycode:none",
+      format: "json",
+      apiKey,
+    });
+
+    const response = await fetch(`${AUTOCOMPLETE_URL}?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`Geoapify answered with status ${response.status}`);
+    }
+
+    const { results }: { results: GeoapifyResult[] } = await response
+      .json()
+      .catch(() => {
+        throw new Error("Geoapify's answer could not be read");
+      });
+
+    return results
+      .map(toSuggestion)
+      .filter((suggestion) => suggestion !== null);
+  }
+}

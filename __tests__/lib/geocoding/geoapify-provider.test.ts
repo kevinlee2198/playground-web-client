@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { GeoapifyProvider } from "@/lib/geocoding/geoapify-provider";
+
+const fetchMock = vi.fn<typeof fetch>();
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("GEOAPIFY_API_KEY", "test-key");
+});
+
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const inTacoma = {
+  city: "Tacoma",
+  county: "Pierce County",
+  state: "Washington",
+  state_code: "WA",
+  postcode: "98402",
+  country: "United States of America",
+  country_code: "us",
+  lat: 47.25,
+  lon: -122.44,
+  timezone: { name: "America/Los_Angeles" },
+};
+
+const savedInTacoma = {
+  city: "Tacoma",
+  state: "Washington",
+  postalCode: "98402",
+  country: "United States of America",
+};
+
+async function search(...results: object[]) {
+  fetchMock.mockResolvedValueOnce(Response.json({ results }));
+  return new GeoapifyProvider().search("tacoma", 5);
+}
+
+it.each([
+  {
+    kind: "a street address",
+    result: {
+      housenumber: "1313",
+      street: "Broadway",
+      formatted: "1313 Broadway, Tacoma, WA 98402, United States of America",
+      result_type: "building",
+    },
+    street: "1313 Broadway",
+  },
+  {
+    kind: "a street without a house number",
+    result: {
+      street: "Broadway",
+      formatted: "Broadway, Tacoma, WA 98402, United States of America",
+      result_type: "street",
+    },
+    street: "Broadway",
+  },
+  {
+    kind: "a named place, such as a park, a school or a gym",
+    result: {
+      name: "Example Park",
+      street: "Broadway",
+      formatted: "Example Park, Broadway, Tacoma, WA 98402, United States of America",
+      result_type: "amenity",
+    },
+    street: "Broadway",
+  },
+])("maps $kind", async ({ result, street }) => {
+  expect(await search({ ...inTacoma, ...result, place_id: "place-1" })).toEqual([
+    {
+      id: "place-1",
+      displayName: result.formatted,
+      address: { ...savedInTacoma, street },
+      coordinates: { latitude: 47.25, longitude: -122.44 },
+    },
+  ]);
+});
+
+it("maps a city, which has no street, state or postcode of its own", async () => {
+  const [city] = await search({
+    place_id: "place-2",
+    city: "Berlin",
+    country: "Germany",
+    formatted: "Berlin, Germany",
+    result_type: "city",
+    lat: 52.52,
+    lon: 13.4,
+  });
+
+  expect(city.displayName).toBe("Berlin, Germany");
+  expect(city.address).toEqual({ city: "Berlin", country: "Germany" });
+});
+
+it("leaves out a result without a city or a country, which a game cannot be saved with", async () => {
+  expect(
+    await search(
+      { ...inTacoma, place_id: "place-3", city: undefined, formatted: "Washington" },
+      { ...inTacoma, place_id: "place-4", country: undefined, formatted: "Tacoma" },
+    ),
+  ).toEqual([]);
+});
+
+it("answers with an empty list when nothing is found", async () => {
+  expect(await search()).toEqual([]);
+});
+
+it("asks for as many results as it is told, without preferring the server's country", async () => {
+  await search();
+
+  const url = new URL(String(fetchMock.mock.calls[0][0]));
+  expect(url.origin + url.pathname).toBe("https://api.geoapify.com/v1/geocode/autocomplete");
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    text: "tacoma",
+    limit: "5",
+    lang: "en",
+    bias: "countrycode:none",
+    format: "json",
+    apiKey: "test-key",
+  });
+});
