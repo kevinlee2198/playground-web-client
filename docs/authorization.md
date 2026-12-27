@@ -673,7 +673,7 @@ Blocking distinguishes between two layers of content:
 
 | Layer          | Examples                                                                           | Blocking Behavior                                      |
 | -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Structural** | Players in game rosters, teams, scores, box scores                                 | **Anonymized** — present but identifying fields nulled |
+| **Structural** | Players in game rosters, teams, scores                                             | **Anonymized** — present but identifying fields nulled |
 | **Social**     | Player profiles, user profiles, game media, search results                         | **Hidden** — filtered from results entirely            |
 
 Structural data preserves game integrity — a team roster stays intact even if members have blocked each other. Social data is personal content that blocked users should not see at all.
