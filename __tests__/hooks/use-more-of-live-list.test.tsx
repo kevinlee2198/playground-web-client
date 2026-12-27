@@ -68,6 +68,17 @@ it("forgets the request of an end the list no longer has, and asks for the new e
   expect(screen.getByText("Loading…")).toBeInTheDocument();
 });
 
+it("asks for more when leaving and entering the view are reported together", () => {
+  readPage.mockReturnValue(new Promise(() => {}));
+  renderWithMessages(<ListEnd endCursor="a" />);
+  const [report] = vi.mocked(IntersectionObserver).mock.calls[0];
+  const outThenIn = [{ isIntersecting: false }, { isIntersecting: true }];
+
+  act(() => report(outThenIn as IntersectionObserverEntry[], new IntersectionObserver(report)));
+
+  expect(readPage.mock.calls).toEqual([["a"]]);
+});
+
 it("asks for nothing while a request is out, or without a next page", () => {
   readPage.mockReturnValue(new Promise(() => {}));
   const { result, rerender } = renderHook(
