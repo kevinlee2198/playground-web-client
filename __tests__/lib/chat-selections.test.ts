@@ -34,6 +34,8 @@ async function live() {
 it.each<[string, () => Promise<string>, string, string]>([
   ["a new direct chat", () => mutated(() => chat.createDirectMessage("1")), ".createDirectMessage<CreateDirectMessageResponse>.chatRoom", "ChatRoomEntry"],
   ["a new group chat", () => mutated(() => chat.createGroupChat("Friends", ["1"])), ".createGroupChat<CreateGroupChatResponse>.chatRoom", "ChatRoomEntry"],
+  ["the last message of a new direct chat", () => mutated(() => chat.createDirectMessage("1")), ".createDirectMessage<CreateDirectMessageResponse>.chatRoom<DirectMessageChatRoom>.chatMessages.edges.node", "ChatMessagePreview"],
+  ["the last message of a new group chat", () => mutated(() => chat.createGroupChat("Friends", ["1"])), ".createGroupChat<CreateGroupChatResponse>.chatRoom<GroupChatRoom>.chatMessages.edges.node", "ChatMessagePreview"],
   ["a live message", live, ".chatEvents<ChatMessageSentEvent>.chatRoom", "ChatRoomEntry"],
   ["a live message", live, ".chatEvents<ChatMessageSentEvent>.chatMessage", "ChatMessage"],
   ["a live edit", live, ".chatEvents<ChatMessageUpdatedEvent>.chatMessage", "ChatMessage"],
