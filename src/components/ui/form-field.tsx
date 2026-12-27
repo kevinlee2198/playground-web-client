@@ -29,8 +29,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
-import { useFormatter } from "next-intl";
-import type { ReactNode } from "react";
+import { useFormatter, useTimeZone } from "next-intl";
+import { type ReactNode, useSyncExternalStore } from "react";
 
 export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   return errors.map((e) => {
@@ -58,14 +58,12 @@ export function FormTextField({
   placeholder,
   type,
 }: FormTextFieldProps) {
+  const isInvalid =
+    (field.state.meta.isTouched && field.state.meta.errors.length > 0) || undefined;
+  const errorId = `${field.name}-error`;
+
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
@@ -74,22 +72,23 @@ export function FormTextField({
         id={field.name}
         name={field.name}
         type={type}
-        value={field.state.value ?? ""}
+        value={Number.isNaN(field.state.value) ? "" : (field.state.value ?? "")}
         onBlur={field.handleBlur}
-        onChange={(e) => {
+        onChange={({ target }) => {
           if (type === "number") {
-            field.handleChange(
-              e.target.value === "" ? undefined : Number(e.target.value),
-            );
+            const isEmpty = target.value === "" && !target.validity.badInput;
+            field.handleChange(isEmpty ? undefined : target.valueAsNumber);
           } else {
-            field.handleChange(e.target.value);
+            field.handleChange(target.value);
           }
         }}
         disabled={disabled}
         placeholder={placeholder}
+        aria-invalid={isInvalid}
+        aria-describedby={isInvalid && errorId}
       />
-      {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+      {isInvalid && (
+        <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
       )}
     </Field>
   );
@@ -139,7 +138,7 @@ export function FormTextareaField({
   );
 }
 
-export function selectedOptionValue<T extends string>(
+export function selectedOptionValue<T>(
   options: { value: T }[],
   value: unknown,
 ): T | null {
@@ -224,14 +223,12 @@ export function FormComboboxField({
   const selectedOption =
     options.find((opt) => opt.value === field.state.value) ?? null;
 
+  const isInvalid =
+    (field.state.meta.isTouched && field.state.meta.errors.length > 0) || undefined;
+  const errorId = `${field.name}-error`;
+
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
@@ -239,26 +236,35 @@ export function FormComboboxField({
       <Combobox
         value={selectedOption}
         onValueChange={(val) => {
+          if (val?.value === field.state.value) return;
           field.handleChange(val?.value ?? null);
           field.handleBlur();
         }}
         disabled={disabled}
         items={options}
+        autoHighlight
       >
-        <ComboboxInput placeholder={placeholder} showClear showTrigger />
+        <ComboboxInput
+          id={field.name}
+          placeholder={placeholder}
+          aria-invalid={isInvalid}
+          aria-describedby={isInvalid && errorId}
+          showClear
+          showTrigger
+        />
         <ComboboxContent>
           <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
           <ComboboxList>
-            {options.map((opt) => (
+            {(opt: (typeof options)[number]) => (
               <ComboboxItem key={opt.value} value={opt}>
                 {opt.label}
               </ComboboxItem>
-            ))}
+            )}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
+      {isInvalid && (
+        <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
       )}
     </Field>
   );
@@ -290,6 +296,15 @@ export function FormSwitchField({
   );
 }
 
+function useBrowserTimeZone() {
+  const serverTimeZone = useTimeZone();
+  return useSyncExternalStore(
+    () => () => {},
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+    () => serverTimeZone,
+  );
+}
+
 interface FormDateTimeFieldProps {
   field: AnyFieldApi;
   label: string;
@@ -308,6 +323,7 @@ export function FormDateTimeField({
   placeholder,
 }: FormDateTimeFieldProps) {
   const format = useFormatter();
+  const timeZone = useBrowserTimeZone();
   const value: Date | undefined = field.state.value;
 
   const timeValue = value
@@ -350,6 +366,7 @@ export function FormDateTimeField({
                   day: "numeric",
                   hour: "2-digit",
                   minute: "2-digit",
+                  timeZone,
                 })
               : placeholder}
           </span>

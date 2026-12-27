@@ -1,7 +1,9 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { pickOption } from "../../helpers/pick-option";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
 const { mockCreateGame, push } = vi.hoisted(() => ({
   mockCreateGame: vi.fn(),
@@ -31,6 +33,10 @@ vi.mock("@/components/location/location-autocomplete", () => ({
 import { CreateGameForm } from "@/components/game/create-game-form";
 import { toast } from "@/components/ui/toast";
 
+function renderForm() {
+  return renderWithMessages(<CreateGameForm startDate={new Date()} />);
+}
+
 async function choose(placeholder: string, option: string) {
   fireEvent.keyDown(await screen.findByPlaceholderText(placeholder), {
     key: "ArrowDown",
@@ -38,8 +44,8 @@ async function choose(placeholder: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-function openAdvancedOptions() {
-  fireEvent.click(screen.getByRole("button", { name: "Advanced Options" }));
+function openRules() {
+  fireEvent.click(screen.getByRole("button", { name: "Game Rules" }));
 }
 
 function type(label: RegExp, value: string) {
@@ -50,8 +56,12 @@ function flip(name: string) {
   fireEvent.click(screen.getByRole("switch", { name }));
 }
 
-async function createdInput() {
+function pressCreate() {
   fireEvent.click(screen.getByRole("button", { name: "Create Game" }));
+}
+
+async function createdInput() {
+  pressCreate();
   await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(1));
   const [owner, input] = mockCreateGame.mock.calls[0];
   expect(owner).toBe("alice");
@@ -97,7 +107,7 @@ describe("CreateGameForm", () => {
       async () => {
         await pickOption("Best Of", "1");
         await pickOption("Points Per Game", "15");
-        await pickOption("Scoring Type", "Rally Scoring");
+        await pickOption("Scoring Type", "Rally scoring");
         flip("Win by Two");
       },
       {
@@ -115,25 +125,25 @@ describe("CreateGameForm", () => {
       "Beach",
       async () => {
         await pickOption("Best Of", "3");
-        type(/points per set/i, "21");
-        type(/points per final set/i, "15");
+        type(/points per set/i, "99");
+        type(/points per final set/i, "1");
         flip("Win by Two");
       },
       {
         volleyball: {
           format: "BEACH",
           bestOf: 3,
-          pointsPerSet: 21,
-          pointsPerFinalSet: 15,
+          pointsPerSet: 99,
+          pointsPerFinalSet: 1,
           winByTwo: true,
         },
       },
     ],
   ])("sends every value of a %s game under its own key", async (sport, format, fill, expected) => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", sport);
     if (format) await choose("Select a format", format);
-    openAdvancedOptions();
+    openRules();
     await fill();
 
     const [[key, metadata]] = Object.entries(expected);
@@ -148,8 +158,53 @@ describe("CreateGameForm", () => {
     });
   });
 
+  it.each<[string, string, [string, string][]]>([
+    ["Tennis", "Singles", [["Best Of", "3"]]],
+    [
+      "Pickleball",
+      "Singles",
+      [
+        ["Best Of", "1"],
+        ["Points Per Game", "11"],
+        ["Scoring Type", "Side-out scoring"],
+      ],
+    ],
+    ["Volleyball", "Beach", [["Best Of", "5"]]],
+  ])("leaves out the choices of a %s game that were taken back", async (sport, format, choices) => {
+    renderForm();
+    await choose("Select a sport", sport);
+    await choose("Select a format", format);
+    openRules();
+    for (const [list, choice] of choices) {
+      const field = screen.getByRole("combobox", { name: list });
+      expect(field).toHaveTextContent("Not set");
+      await pickOption(list, choice);
+      expect(field).toHaveTextContent(choice);
+      await pickOption(list, "Not set");
+      expect(field).toHaveTextContent("Not set");
+    }
+
+    const [{ metadata }] = Object.values(await createdInput()) as [{ metadata: object }];
+    expect(metadata).toEqual({ format: expect.any(String) });
+  });
+
+  it.each([
+    ["Baseball", 1],
+    ["Basketball", 1],
+    ["Football", 1],
+    ["Volleyball", 2],
+  ])("promises no number that nobody typed for a %s game", async (sport, count) => {
+    renderForm();
+    await choose("Select a sport", sport);
+    openRules();
+
+    const numbers = screen.getAllByRole("spinbutton");
+    expect(numbers).toHaveLength(count);
+    for (const number of numbers) expect(number).not.toHaveAttribute("placeholder");
+  });
+
   it("sends the address and the coordinates of the place, without its label", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
 
@@ -157,7 +212,7 @@ describe("CreateGameForm", () => {
   });
 
   it("opens the created game, without a message", async () => {
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
     await createdInput();
 
@@ -167,9 +222,9 @@ describe("CreateGameForm", () => {
 
   it("keeps the entries and the request id after a failure", async () => {
     mockCreateGame.mockResolvedValueOnce({ kind: "failed" });
-    renderWithMessages(<CreateGameForm />);
+    renderForm();
     await choose("Select a sport", "Baseball");
-    openAdvancedOptions();
+    openRules();
     type(/innings/i, "7");
     const first = await createdInput();
     await waitFor(() =>
@@ -191,7 +246,7 @@ describe("CreateGameForm", () => {
   it("a new form has another request id", async () => {
     async function requestIdOfANewForm() {
       mockCreateGame.mockClear();
-      const { unmount } = renderWithMessages(<CreateGameForm />);
+      const { unmount } = renderForm();
       await choose("Select a sport", "Baseball");
       const { requestId } = (await createdInput()).baseball;
       unmount();
@@ -205,4 +260,212 @@ describe("CreateGameForm", () => {
     expect(second).toEqual(expect.any(String));
     expect(second).not.toBe(first);
   });
+});
+
+describe("CreateGameForm with something missing or wrong", () => {
+  const NUMBER = "Enter a whole number from 1 to 99.";
+
+  it("asks for the sport when nothing was chosen", async () => {
+    renderForm();
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Select a sport");
+    const sport = screen.getByRole("combobox", { name: /^Sport/ });
+    expect(sport).toHaveFocus();
+    expect(sport).toHaveAccessibleDescription("Select a sport");
+    expect(mockCreateGame).not.toHaveBeenCalled();
+  });
+
+  it("asks for the format only once Create was pressed, and keeps the rest", async () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Private" }));
+    await choose("Select a sport", "Volleyball");
+    expect(screen.queryByRole("alert")).toBeNull();
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Select a format");
+    expect(screen.getByRole("combobox", { name: /^Format/ })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Game Rules" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(mockCreateGame).not.toHaveBeenCalled();
+
+    await choose("Select a format", "Beach");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await createdInput()).volleyball).toMatchObject({
+      visibility: "PRIVATE",
+      metadata: { format: "BEACH" },
+    });
+  });
+
+  it.each(["0", "2.5", "100"])("opens the folded options for %s innings", async (innings) => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    openRules();
+    type(/innings/i, innings);
+    openRules();
+    const options = screen.getByRole("button", { name: "Game Rules" });
+    expect(options).toHaveAttribute("aria-expanded", "false");
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(NUMBER);
+    expect(options).toHaveAttribute("aria-expanded", "true");
+    const field = screen.getByRole("spinbutton", { name: "Number of Innings" });
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue(Number(innings));
+    expect(field).toHaveAccessibleDescription(NUMBER);
+    expect(mockCreateGame).not.toHaveBeenCalled();
+
+    type(/innings/i, "7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await createdInput()).baseball.metadata).toEqual({ innings: 7 });
+  });
+
+  it("says both when the format is missing and a number is wrong", async () => {
+    renderForm();
+    await choose("Select a sport", "Basketball");
+    openRules();
+    type(/periods/i, "2.5");
+    pressCreate();
+
+    const complaints = await screen.findAllByRole("alert");
+    expect(complaints.map(({ textContent }) => textContent)).toEqual(["Select a format", NUMBER]);
+    expect(screen.getByRole("combobox", { name: /^Format/ })).toHaveFocus();
+  });
+
+  it("does not send text that is not a number as if nothing was typed", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    openRules();
+    type(/innings/i, "7");
+    const field = screen.getByLabelText(/innings/i);
+    Object.defineProperty(field, "validity", { value: { badInput: true } });
+    type(/innings/i, "");
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(NUMBER);
+    expect(mockCreateGame).not.toHaveBeenCalled();
+  });
+});
+
+describe("CreateGameForm after the sport was changed", () => {
+  it("leaves out the old sport's settings and keeps the rest", async () => {
+    renderForm();
+    fireEvent.click(screen.getByRole("radio", { name: "Private" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
+    await choose("Select a sport", "Pickleball");
+    openRules();
+    await pickOption("Best Of", "3");
+    flip("Win by Two");
+    await choose("Select a sport", "Volleyball");
+    await choose("Select a format", "Beach");
+
+    const { volleyball } = await createdInput();
+    expect(volleyball).toMatchObject({ visibility: "PRIVATE", location: place });
+    expect(volleyball.metadata).toEqual({ format: "BEACH" });
+  });
+
+  it("asks for the new sport's format and leaves out a number both sports have", async () => {
+    renderForm();
+    await choose("Select a sport", "Basketball");
+    await choose("Select a format", "3v3");
+    openRules();
+    type(/periods/i, "2");
+    await choose("Select a sport", "Football");
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Select a format");
+    expect(mockCreateGame).not.toHaveBeenCalled();
+    await choose("Select a format", "Flag Football");
+    expect((await createdInput()).football.metadata).toEqual({ format: "FLAG_FOOTBALL" });
+  });
+
+  it("does not complain about a number of the old sport that the new one also has", async () => {
+    renderForm();
+    await choose("Select a sport", "Basketball");
+    await choose("Select a format", "3v3");
+    openRules();
+    type(/periods/i, "0");
+    pressCreate();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await choose("Select a sport", "Football");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText(/periods/i)).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("leaves out a choice that the new sport does not offer", async () => {
+    renderForm();
+    await choose("Select a sport", "Pickleball");
+    openRules();
+    await pickOption("Best Of", "1");
+    await choose("Select a sport", "Tennis");
+    await choose("Select a format", "Singles");
+    expect(screen.getByRole("combobox", { name: "Best Of" })).toHaveTextContent("Not set");
+
+    expect((await createdInput()).tennis.metadata).toEqual({ format: "SINGLES" });
+  });
+
+  it("empties a number, also for when the old sport is chosen again", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    openRules();
+    type(/innings/i, "7");
+    await choose("Select a sport", "Tennis");
+    await choose("Select a sport", "Baseball");
+
+    expect(screen.getByLabelText(/innings/i)).toHaveValue(null);
+    expect((await createdInput()).baseball.metadata).toEqual({});
+  });
+
+  it("keeps the settings when the same sport was chosen again", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    openRules();
+    type(/innings/i, "7");
+    await choose("Select a sport", "Baseball");
+
+    expect((await createdInput()).baseball.metadata).toEqual({ innings: 7 });
+  });
+
+  it("is not stopped by a wrong number of the old sport", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    openRules();
+    type(/innings/i, "0");
+    pressCreate();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await choose("Select a sport", "Basketball");
+    await choose("Select a format", "3v3");
+
+    expect((await createdInput()).basketball.metadata).toEqual({ format: "THREE_ON_THREE" });
+  });
+});
+
+it("is drawn once and keeps the keyboard's place when the minute changes before the browser is ready", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T19:21:59.900Z") });
+  const page = (
+    <WithMessages>
+      <CreateGameForm startDate={new Date()} />
+    </WithMessages>
+  );
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(page);
+  document.body.append(container);
+  const radio = screen.getByRole("radio", { name: "Public" });
+  radio.focus();
+  vi.setSystemTime(new Date("2026-03-10T19:22:00.100Z"));
+
+  const onRecoverableError = vi.fn();
+  const root = await act(async () => hydrateRoot(container, page, { onRecoverableError }));
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.useRealTimers();
+  });
+
+  expect(onRecoverableError).not.toHaveBeenCalled();
+  expect(radio).toHaveFocus();
+  expect(screen.getByRole("button", { name: /Start Date/ })).toHaveTextContent(/:21 [AP]M$/);
 });

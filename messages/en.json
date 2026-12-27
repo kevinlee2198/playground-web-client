@@ -32,7 +32,8 @@
     "labels": {
       "owner": "Owner",
       "you": "You",
-      "yes": "Yes"
+      "yes": "Yes",
+      "notSet": "Not set"
     },
     "success": {
       "ownershipTransferred": "Ownership transferred successfully"
@@ -44,7 +45,7 @@
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
       "invalidFile": "This file can't be used. Choose another one.",
-      "numberRange": "Enter a whole number from 0 to {max, number}."
+      "numberRange": "Enter a whole number from {min, number} to {max, number}."
     },
     "outcomes": {
       "refused": "That's no longer possible. This page now shows the latest.",
@@ -116,23 +117,16 @@
       "selectSport": "Select a sport",
       "selectFormat": "Select a format",
       "selectDate": "Pick a date",
-      "advancedOptions": "Advanced Options",
       "periods": "Number of Periods",
       "bestOf": "Best Of",
-      "bestOfPlaceholder": "Default: 3",
       "tiebreakFinalSet": "Tiebreak in Final Set",
       "pointsPerGame": "Points Per Game",
-      "pointsPerGamePlaceholder": "Default: 11",
       "winByTwo": "Win by Two",
       "scoringType": "Scoring Type",
-      "selectScoringType": "Select scoring type",
       "location": "Location",
       "innings": "Number of Innings",
-      "inningsPlaceholder": "Default: 9",
       "pointsPerSet": "Points Per Set",
-      "pointsPerSetPlaceholder": "Default: 25",
-      "pointsPerFinalSet": "Points Per Final Set",
-      "pointsPerFinalSetPlaceholder": "Default: 15"
+      "pointsPerFinalSet": "Points Per Final Set"
     },
     "status": {
       "SCHEDULED": "Upcoming",
@@ -258,9 +252,20 @@
     },
     "metadata": {
       "scoringType": {
-        "SIDE_OUT": "Side-Out Scoring",
-        "RALLY": "Rally Scoring"
+        "SIDE_OUT": "Side-out scoring",
+        "RALLY": "Rally scoring"
       }
+    },
+    "rules": {
+      "label": "Game Rules",
+      "bestOf": "{unit, select, game {{count, plural, one {# game} other {Best of # games}}} other {{count, plural, one {# set} other {Best of # sets}}}}",
+      "pointsPerGame": "Games to {points, number}",
+      "pointsPerSet": "Sets to {points, number}",
+      "pointsPerFinalSet": "Final set to {points, number}",
+      "winByTwo": "Win by 2",
+      "tiebreakFinalSet": "Tiebreak in the final set",
+      "periods": "{count, plural, =2 {2 halves} =4 {4 quarters} one {# period} other {# periods}}",
+      "innings": "{count, plural, one {# inning} other {# innings}}"
     },
     "recorded": {
       "played": "Played <time>{date}</time>",
@@ -1083,7 +1088,9 @@
     "searchPlaceholder": "Search for an address\u2026",
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
-    "clear": "Clear location"
+    "clear": "Clear location",
+    "credit": "Addresses: © OpenStreetMap contributors",
+    "poweredBy": "Powered by Geoapify"
   },
   "pages": {
     "home": {

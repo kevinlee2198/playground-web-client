@@ -755,6 +755,8 @@ test.describe("Game Detail Page", () => {
       await expect.soft(card).toHaveCSS("cursor", "not-allowed");
       release.resolve();
       await expect(dialog.getByRole("alert")).toHaveText("Check the date and time.");
+      await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
     });
 
     test("authenticated: an edit form keeps what was typed after someone else changed the game", async ({
@@ -840,6 +842,89 @@ test.describe("Game Detail Page", () => {
     await expect(
       unauthenticatedPage.getByRole("button", { name: "Start Game" }),
     ).toHaveCount(0);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test("unauthenticated: a public game says the rules it is played by", async ({ page, next }) => {
+      answerVisitedGamePage(next, {
+        sportType: "VOLLEYBALL",
+        gameStatus: "IN_PROGRESS",
+        metadata: {
+          __typename: "VolleyballGameMetadata",
+          volleyballFormat: "INDOOR",
+          volleyballBestOf: 5,
+          pointsPerSet: 25,
+          pointsPerFinalSet: 15,
+          winByTwo: true,
+        },
+        ...nothingAllowed,
+      });
+      await page.goto("/en/game/game-1");
+
+      const rules = page.getByRole("list", { name: "Game Rules" });
+      await expect(rules).toMatchAriaSnapshot(`
+        - list "Game Rules":
+          - /children: deep-equal
+          - listitem: Best of 5 sets
+          - listitem: Sets to 25
+          - listitem: Final set to 15
+          - listitem: Win by 2
+      `);
+      await expect(rules).toBeInViewport({ ratio: 1 });
+      await expectNoSidewaysScroll(page.locator("html"));
+    });
+  });
+
+  test.describe("editing the rules on a phone", () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test("authenticated: a rule changed to Not set is no longer said on the page", async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      const pickleball = {
+        __typename: "PickleballGameMetadata" as const,
+        pickleballFormat: "DOUBLES" as const,
+        pickleballBestOf: 3,
+        pointsPerGame: 11,
+        scoringType: null,
+        winByTwo: null,
+      };
+      const sent: UpdateGameInput[] = [];
+      answerGamePage(next, { sportType: "PICKLEBALL", metadata: pickleball, revision: 1 });
+      await page.goto("/en/game/game-1");
+      const said = page.getByRole("list", { name: "Game Rules" }).getByRole("listitem");
+      await expect(said).toHaveText([/^Best of 3 games/, "Games to 11"]);
+      await openGameMenu(page);
+      await page.getByRole("menuitem", { name: "Edit Game" }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit Game" });
+      await dialog.getByRole("button", { name: "Game Rules" }).click();
+      const bestOf = dialog.getByRole("combobox", { name: "Best Of" });
+      await expect(bestOf).toContainText("3");
+      await bestOf.click();
+      await page.getByRole("option", { name: "Not set" }).click();
+      await expect(bestOf).toContainText("Not set");
+      await expectNoSidewaysScroll(dialog);
+
+      answerGamePage(next, {
+        sportType: "PICKLEBALL",
+        metadata: { ...pickleball, pickleballBestOf: null },
+        revision: 2,
+      });
+      next.onFetch(
+        answer(UpdateGameDocument, ({ input }) => {
+          sent.push(input);
+          return { data: { updateGame: { __typename: "UpdateGameResponse" as const } } };
+        }),
+      );
+      await dialog.getByRole("button", { name: "Save" }).click();
+
+      await expect(dialog).toHaveCount(0);
+      await expect(said).toHaveText(["Games to 11"]);
+      expect(sent).toEqual([{ id: "game-1", metadata: { pickleball: { bestOf: null } } }]);
+    });
   });
 
   test("unauthenticated: a public game shows the stats of its players", async ({
@@ -1048,7 +1133,7 @@ test.describe("Game Detail Page", () => {
       metadata: {
         __typename: "TennisGameMetadata",
         tennisFormat: "SINGLES",
-        tennisBestOf: 0,
+        tennisBestOf: null,
         tiebreakFinalSet: true,
       },
       participants: buildConnection([
