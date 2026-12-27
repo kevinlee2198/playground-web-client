@@ -12,8 +12,8 @@ import type {
 import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import type { ChatEvent, ChatRoomEvent } from "@/hooks/use-chat-subscription";
 import type { ReadResult } from "@/lib/graphql/read-for";
-import type { ChatEvent } from "@/lib/types/chat-event";
 import { type MembersChange, removeMemberOf, setRoles } from "@/components/chat/chat-members";
 
 type ChatUser = ChatRoomMemberFragment["user"];
@@ -303,40 +303,36 @@ function sent(
   { chatMessages: _notInAnEvent, ...room }: ChatRoomNode,
   message: ChatMessageFragment,
   lastModifiedDate = message.createdDate,
-): ChatEvent {
+): ChatRoomEvent {
   return {
     __typename: "ChatMessageSentEvent",
-    createdDate: message.createdDate,
     chatRoomId: room.id,
     chatRoom: { ...room, lastModifiedDate },
     chatMessage: message,
   };
 }
 
-function edited(message: ChatMessageFragment): ChatEvent {
+function edited(message: ChatMessageFragment): ChatRoomEvent {
   return {
     __typename: "ChatMessageUpdatedEvent",
-    createdDate: message.createdDate,
     chatRoomId: alpha.id,
     chatRoom: alpha,
     chatMessage: message,
   };
 }
 
-function memberAdded(room: ChatRoomNode, user: ChatUser): ChatEvent {
+function memberAdded(room: ChatRoomNode, user: ChatUser): ChatRoomEvent {
   return {
     __typename: "ChatRoomMemberAddedEvent",
-    createdDate: "2026-01-01T00:00:00Z",
     chatRoomId: room.id,
     chatRoom: room,
     member: { id: `m-${user.id}`, user, role: ChatRoomRole.MEMBER, joinedDate: "" },
   };
 }
 
-function memberRemoved(room: ChatRoomNode, user: ChatUser): ChatEvent {
+function memberRemoved(room: ChatRoomNode, user: ChatUser): ChatRoomEvent {
   return {
     __typename: "ChatRoomMemberRemovedEvent",
-    createdDate: "2026-01-01T00:00:00Z",
     chatRoomId: room.id,
     chatRoom: user.id === me.id ? null : room,
     userId: user.id,
@@ -479,7 +475,6 @@ describe("ChatLayout room list", () => {
 
     emit({
       __typename,
-      createdDate: "2026-01-02T00:00:00Z",
       chatRoomId: bravo.id,
       chatRoom: null,
       chatMessage: message,
@@ -488,6 +483,34 @@ describe("ChatLayout room list", () => {
     expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
     expect(roomButton("Bravo")).toHaveTextContent("bravo hello");
   });
+
+  it("ignores an event that is about no chat", async () => {
+    await openRoom("r-bravo");
+
+    emit({ __typename: "ChatEventsStartedEvent" } as unknown as ChatEvent);
+
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(screen.getByRole("list", { name: "Thread" })).toBeInTheDocument();
+  });
+
+  it.each(["ChatMessageSentEvent", "ChatMessageUpdatedEvent"] as const)(
+    "changes only the list when the message of a %s is null",
+    async (__typename) => {
+      const thread = await openRoom("r-bravo");
+      const shown = thread.textContent;
+
+      emit({
+        __typename,
+        chatRoomId: bravo.id,
+        chatRoom: { ...bravo, name: "Bravo renamed" },
+        chatMessage: null,
+      } as unknown as ChatEvent);
+
+      expect(roomNames()).toEqual(["Alpha", "Bravo renamed", "Charlie"]);
+      expect(roomButton("Bravo renamed")).toHaveTextContent("bravo hello");
+      expect(thread.textContent).toBe(shown);
+    },
+  );
 
   it("does not list a room the viewer was added to and has already left", () => {
     renderLayout();
@@ -782,7 +805,6 @@ describe("ChatLayout conversation", () => {
 
     emit({
       __typename: "ChatMessageUpdatedEvent",
-      createdDate: new Date().toISOString(),
       chatRoomId: bravo.id,
       chatRoom: bravo,
       chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() },
@@ -862,7 +884,6 @@ describe("ChatLayout conversation", () => {
 
     emit({
       __typename: "ChatMessageDeletedEvent",
-      createdDate: new Date().toISOString(),
       chatRoomId: bravo.id,
       chatRoom: bravo,
       chatMessage: { ...text("b1", "bravo hello"), content: null, deletedDate: new Date().toISOString() },
@@ -875,6 +896,27 @@ describe("ChatLayout conversation", () => {
       type: "info",
     });
   });
+
+  it.each(["ChatMessageUpdatedEvent", "ChatMessageDeletedEvent"] as const)(
+    "marks the reply being written when its message comes back as deleted in a %s",
+    async (__typename) => {
+      const thread = await openRoom("r-bravo");
+      fireEvent.click(within(thread).getByRole("button", { name: "Reply b1" }));
+      const input = screen
+        .getByPlaceholderText("Type a message…")
+        .closest<HTMLElement>("[data-slot='message-input']")!;
+      expect(within(input).getByText("bravo hello")).toBeInTheDocument();
+
+      emit({
+        __typename,
+        chatRoomId: bravo.id,
+        chatRoom: bravo,
+        chatMessage: { ...text("b1", ""), content: null, deletedDate: "2026-01-02T00:00:00Z" },
+      });
+
+      expect(within(input).getByText("This message was deleted")).toBeInTheDocument();
+    },
+  );
 
   it("stops listening for chat events when the conversation unmounts", async () => {
     const unsubscribe = vi.fn();
@@ -1146,7 +1188,7 @@ describe("ChatLayout member panel", () => {
   });
 
   it("goes by the event's room id, not the room, to pick the open conversation's events", async () => {
-    let listener!: (event: ChatEvent) => void;
+    let listener!: (event: ChatRoomEvent) => void;
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="America/New_York">
         <ConversationView

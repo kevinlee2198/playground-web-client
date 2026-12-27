@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { Kind, parse, type SelectionSetNode } from "graphql";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
 type Sink = {
@@ -52,9 +53,27 @@ vi.mock("@/lib/graphql/ws-client", () => ({
   })),
 }));
 
+import { ChatEventsDocument } from "@/hooks/chat-events.generated";
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
 import { getGraphQLWsClient, isConnected } from "@/lib/graphql/ws-client";
-import { validateDocument } from "../helpers/schema-contract";
+
+function fieldsAskedOnEachType(): Record<string, string[]> {
+  const [operation] = parse(ChatEventsDocument).definitions;
+  if (operation.kind !== Kind.OPERATION_DEFINITION) throw new Error("No operation");
+  const [chatEvents] = operation.selectionSet.selections;
+  if (chatEvents.kind !== Kind.FIELD) throw new Error("No field");
+  const asked: Record<string, string[]> = {};
+  const collect = (type: string, { selections }: SelectionSetNode) => {
+    for (const selection of selections) {
+      if (selection.kind === Kind.FIELD) (asked[type] ??= []).push(selection.name.value);
+      if (selection.kind === Kind.INLINE_FRAGMENT) {
+        collect(selection.typeCondition!.name.value, selection.selectionSet);
+      }
+    }
+  };
+  collect("ChatEvent", chatEvents.selectionSet!);
+  return asked;
+}
 
 describe("useChatSubscription", () => {
   beforeEach(() => {
@@ -88,18 +107,21 @@ describe("useChatSubscription", () => {
     expect(mockSubscribe).toHaveBeenCalled();
   });
 
-  it("asks for the room's id apart from the room, in a query the schema accepts", () => {
+  it("sends the typed document", () => {
     renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
-    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
-    expect(payload.query).toContain("chatRoomId");
-    expect(validateDocument(payload.query)).toEqual([]);
+
+    expect(mockSubscribe.mock.calls[0]?.[0]).toEqual({
+      operationName: "ChatEvents",
+      query: ChatEventsDocument,
+      variables: {},
+    });
   });
 
-  it("passes a query payload containing chatEvents", () => {
-    renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn() }));
-    const payload = mockSubscribe.mock.calls[0]?.[0] as { query: string };
-    expect(typeof payload.query).toBe("string");
-    expect(payload.query).toContain("chatEvents");
+  it("asks for an event's fields on its own type, and for no date of the event", () => {
+    const { ChatEvent: onEveryEvent, ...onOneType } = fieldsAskedOnEachType();
+
+    expect(onEveryEvent).toEqual(["__typename"]);
+    expect(Object.values(onOneType).flat()).not.toContain("createdDate");
   });
 
   it("unsubscribes on unmount", () => {
@@ -124,7 +146,6 @@ describe("useChatSubscription", () => {
 
     const mockEvent = {
       __typename: "ChatMessageSentEvent",
-      createdDate: "2026-03-16T10:00:00Z",
       chatRoomId: "room-1",
       chatRoom: null,
     };
@@ -134,16 +155,22 @@ describe("useChatSubscription", () => {
     expect(onEvent).toHaveBeenCalledWith(mockEvent);
   });
 
-  it("does not call onEvent when event is missing __typename", () => {
+  it("does not apply an event that came with errors", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const onEvent = vi.fn();
     renderHook(() => useChatSubscription({ enabled: true, onEvent }));
 
     act(() => {
       capturedState.sink?.next({
-        data: { chatEvents: { createdDate: "2026-03-16T10:00:00Z" } },
+        data: {
+          chatEvents: { __typename: "ChatMessageSentEvent", chatRoomId: "room-1", chatRoom: null },
+        },
+        errors: [{ message: "Not loaded", path: ["chatEvents", "chatRoom"] }],
       });
     });
+
     expect(onEvent).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalled();
   });
 
   it("does not call onEvent when data is null", () => {
@@ -194,6 +221,60 @@ describe("useChatSubscription", () => {
     expect(() => {
       act(() => capturedState.connectedHandler?.());
     }).not.toThrow();
+  });
+
+  describe("when the server ends the subscription with an error", () => {
+    const failed = [{ message: "Internal error" }];
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockSubscribe.mockClear();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it("subscribes again and reads what was missed", () => {
+      const onReconnect = vi.fn();
+      renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn(), onReconnect }));
+      act(() => capturedState.connectedHandler?.());
+      vi.mocked(isConnected).mockReturnValueOnce(true);
+
+      act(() => capturedState.sink?.error(failed));
+      expect(onReconnect).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(2_000));
+
+      expect(mockSubscribe).toHaveBeenCalledTimes(2);
+      expect(onReconnect).toHaveBeenCalledOnce();
+    });
+
+    it("leaves the reading to the new connection when there is none", () => {
+      const onReconnect = vi.fn();
+      renderHook(() => useChatSubscription({ enabled: true, onEvent: vi.fn(), onReconnect }));
+      act(() => capturedState.connectedHandler?.());
+
+      act(() => capturedState.sink?.error(failed));
+      act(() => vi.advanceTimersByTime(2_000));
+      expect(onReconnect).not.toHaveBeenCalled();
+      act(() => capturedState.connectedHandler?.());
+
+      expect(onReconnect).toHaveBeenCalledOnce();
+    });
+
+    it("does not subscribe again after unmount", () => {
+      const { unmount } = renderHook(() =>
+        useChatSubscription({ enabled: true, onEvent: vi.fn() }),
+      );
+
+      act(() => capturedState.sink?.error(failed));
+      unmount();
+      act(() => vi.advanceTimersByTime(60_000));
+
+      expect(mockSubscribe).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("registers the connected listener when enabled", () => {

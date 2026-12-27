@@ -1,0 +1,54 @@
+subscription ChatEvents {
+  chatEvents {
+    __typename
+    ... on ChatMessageSentEvent {
+      chatRoomId
+      chatRoom {
+        ...ChatRoomEntry
+      }
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on ChatMessageUpdatedEvent {
+      chatRoomId
+      chatRoom {
+        ...ChatRoomEntry
+      }
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on ChatMessageDeletedEvent {
+      chatRoomId
+      chatRoom {
+        ...ChatRoomEntry
+      }
+      chatMessage {
+        ...ChatMessage
+      }
+    }
+    ... on ChatRoomMemberAddedEvent {
+      chatRoomId
+      chatRoom {
+        ...ChatRoomEntry
+      }
+      member {
+        ...ChatRoomMember
+      }
+    }
+    ... on ChatRoomMemberRemovedEvent {
+      chatRoomId
+      chatRoom {
+        ...ChatRoomEntry
+      }
+      userId
+    }
+    ... on ChatRoomReadEvent {
+      chatRoomId
+      chatRoom {
+        ...ChatRoomEntry
+      }
+    }
+  }
+}

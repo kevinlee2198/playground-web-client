@@ -9,9 +9,12 @@ import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { ChatEventsDocument } from "@/hooks/chat-events.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
+import { serveLiveEvents } from "../fixtures/live-events";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import {
   answerChatPage,
@@ -231,44 +234,28 @@ async function typeAndSend(page: Page, text: string) {
 }
 
 async function serveChatEvents(page: Page) {
-  const subscribed = Promise.withResolvers<(event: object) => void>();
-  await page.routeWebSocket(/\/graphql$/, (socket) => {
-    socket.onMessage((raw) => {
-      const message = JSON.parse(String(raw)) as { id?: string; type: string };
-      if (message.type === "connection_init") {
-        socket.send(JSON.stringify({ type: "connection_ack" }));
-      } else if (message.type === "subscribe") {
-        subscribed.resolve((event) =>
-          socket.send(
-            JSON.stringify({
-              id: message.id,
-              type: "next",
-              payload: { data: { chatEvents: event } },
-            }),
-          ),
-        );
-      }
-    });
-  });
+  const live = await serveLiveEvents(page);
   return {
     async memberRemoved(chatRoomId: string, userId: string) {
-      const sendEvent = await subscribed.promise;
-      sendEvent({
-        __typename: "ChatRoomMemberRemovedEvent",
-        createdDate: new Date().toISOString(),
-        chatRoomId,
-        chatRoom: null,
-        userId,
+      const { event } = await live.subscription(ChatEventsDocument);
+      event({
+        chatEvents: {
+          __typename: "ChatRoomMemberRemovedEvent",
+          chatRoomId,
+          chatRoom: null,
+          userId,
+        },
       });
     },
-    async messageSent(chatMessage: object) {
-      const sendEvent = await subscribed.promise;
-      sendEvent({
-        __typename: "ChatMessageSentEvent",
-        createdDate: new Date().toISOString(),
-        chatRoomId: "room-scroll-preserve",
-        chatRoom: mockChatRoomListNode({ id: "room-scroll-preserve" }),
-        chatMessage,
+    async messageSent(chatMessage: ChatMessageFragment) {
+      const { event } = await live.subscription(ChatEventsDocument);
+      event({
+        chatEvents: {
+          __typename: "ChatMessageSentEvent",
+          chatRoomId: "room-scroll-preserve",
+          chatRoom: mockChatRoomListNode({ id: "room-scroll-preserve" }),
+          chatMessage,
+        },
       });
     },
   };

@@ -12,10 +12,13 @@ import {
   EmptyMedia,
 } from "@/components/ui/empty";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
-import { useChatSubscription } from "@/hooks/use-chat-subscription";
+import {
+  type ChatEvent,
+  type ChatRoomEvent,
+  useChatSubscription,
+} from "@/hooks/use-chat-subscription";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
-import type { ChatEvent } from "@/lib/types/chat-event";
 import { MessageSquarePlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -80,7 +83,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
   const [unreadRoomIds, setUnreadRoomIds] = useState<Set<string>>(new Set());
   const conversationListenersRef = useRef(
-    new Set<(event: ChatEvent) => void>(),
+    new Set<(event: ChatRoomEvent) => void>(),
   );
   const [reconnectCounter, setReconnectCounter] = useState(0);
 
@@ -117,12 +120,12 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     }
   }, [mobileView, selectedRoomId, listId, conversationId]);
 
-  const dispatchToConversation = useCallback((event: ChatEvent) => {
+  const dispatchToConversation = useCallback((event: ChatRoomEvent) => {
     conversationListenersRef.current.forEach((listener) => listener(event));
   }, []);
 
   const subscribeToConversationEvents = useCallback(
-    (listener: (event: ChatEvent) => void) => {
+    (listener: (event: ChatRoomEvent) => void) => {
       const listeners = conversationListenersRef.current;
       listeners.add(listener);
       return () => {
@@ -144,33 +147,24 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
   const handleChatEvent = useCallback(
     (event: ChatEvent) => {
+      if (!("chatRoomId" in event)) return;
       const { chatRoom, chatRoomId: roomId } = event;
       const isActiveRoom = roomId === selectedRoomIdRef.current;
 
+      if ("chatMessage" in event) {
+        if (!chatRoom) return;
+        const message = event.chatMessage ?? undefined;
+        changeRooms((prev) => upsertRoom(prev, chatRoom, message));
+
+        if (isActiveRoom) {
+          dispatchToConversation(event);
+        } else if (event.__typename === "ChatMessageSentEvent") {
+          setUnreadRoomIds((prev) => new Set(prev).add(roomId));
+        }
+        return;
+      }
+
       switch (event.__typename) {
-        case "ChatMessageSentEvent": {
-          if (!chatRoom) break;
-          changeRooms((prev) => upsertRoom(prev, chatRoom, event.chatMessage));
-
-          if (isActiveRoom) {
-            dispatchToConversation(event);
-          } else {
-            setUnreadRoomIds((prev) => new Set(prev).add(roomId));
-          }
-          break;
-        }
-
-        case "ChatMessageUpdatedEvent":
-        case "ChatMessageDeletedEvent": {
-          if (!chatRoom) break;
-          changeRooms((prev) => upsertRoom(prev, chatRoom, event.chatMessage));
-
-          if (isActiveRoom) {
-            dispatchToConversation(event);
-          }
-          break;
-        }
-
         case "ChatRoomMemberAddedEvent": {
           if (event.member.user.id === currentUserId) {
             if (!chatRoom) break;

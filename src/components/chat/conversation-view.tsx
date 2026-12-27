@@ -19,11 +19,11 @@ import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
+import type { ChatRoomEvent } from "@/hooks/use-chat-subscription";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { uploadToS3 } from "@/lib/s3-upload";
-import type { ChatEvent } from "@/lib/types/chat-event";
 import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
 import { uploadFailureMessage } from "@/lib/upload-file";
 import { useTranslations } from "next-intl";
@@ -50,7 +50,7 @@ interface ConversationViewProps {
   onBack: () => void;
   onLeft: () => void;
   onLastMessageUpdate: (roomId: string, message: ChatMessageFragment) => void;
-  subscribeToEvents: (listener: (event: ChatEvent) => void) => () => void;
+  subscribeToEvents: (listener: (event: ChatRoomEvent) => void) => () => void;
   reconnectCounter: number;
 }
 
@@ -156,30 +156,26 @@ export function ConversationView({
     return () => reading.abort();
   }, [roomId, attempt, startRoomRead, startFirstRead]);
 
-  const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
+  const handleIncomingEvent = useEffectEvent((event: ChatRoomEvent) => {
     if (event.chatRoomId !== roomId) return;
 
+    if ("chatMessage" in event) {
+      const message = event.chatMessage;
+      if (!message) return;
+      if (event.__typename === "ChatMessageSentEvent") {
+        addArrived(message);
+        return;
+      }
+      applyLiveChange(message);
+      if (message.id === editingMessageId) abandonEdit();
+      if (isUserChatMessage(message) && message.deletedDate) {
+        const { id, deletedDate } = message;
+        setReplyTo((held) => (held?.id === id ? { ...held, deletedDate } : held));
+      }
+      return;
+    }
+
     switch (event.__typename) {
-      case "ChatMessageSentEvent":
-        addArrived(event.chatMessage);
-        break;
-      case "ChatMessageUpdatedEvent": {
-        const message = event.chatMessage;
-        applyLiveChange(message);
-        if (message.id === editingMessageId) abandonEdit();
-        break;
-      }
-      case "ChatMessageDeletedEvent": {
-        const message = event.chatMessage;
-        applyLiveChange(message);
-        if (message.id === editingMessageId) abandonEdit();
-        setReplyTo((r) =>
-          r && r.id === message.id
-            ? { ...r, deletedDate: new Date().toISOString() }
-            : r,
-        );
-        break;
-      }
       case "ChatRoomMemberAddedEvent":
         changeMembers(addMembers([event.member]));
         break;
