@@ -148,6 +148,15 @@ describe("a new profile photo", () => {
     expect(shownPicture()).toBe("https://s3.example.com/old.png");
   });
 
+  it("sends nothing before the preview shows the picture", async () => {
+    const { container } = renderWithMessages(avatar(image("old")));
+
+    await choose(container);
+    fireEvent.click(screen.getByRole("button", { name: "Upload" }));
+
+    expect(requestProfilePictureUpload).not.toHaveBeenCalled();
+  });
+
   it.each<{ name: string; answer: Confirmed; title: string }>([
     { name: "a failure", answer: { kind: "failed" }, title: FAILED },
     {
