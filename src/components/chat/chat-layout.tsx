@@ -14,12 +14,13 @@ import {
 import { useChatRooms } from "@/hooks/use-chat-rooms";
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
 import { getPathname } from "@/i18n/navigation";
+import { focusHeading } from "@/lib/focus-heading";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { MessageSquarePlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ChatRoomList } from "./chat-room-list";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ChatRoomList, chatRowId } from "./chat-room-list";
 import type {
   ChatMessagePreviewFragment,
   ChatRoomEntryFragment,
@@ -98,7 +99,23 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     );
   }, [selectedRoomId, chatPath]);
 
+  const listId = useId();
   const conversationId = useId();
+  const shownRef = useRef({ mobileView, selectedRoomId });
+  useLayoutEffect(() => {
+    const shown = shownRef.current;
+    if (shown.mobileView === mobileView && shown.selectedRoomId === selectedRoomId) return;
+    shownRef.current = { mobileView, selectedRoomId };
+
+    const focused = document.activeElement;
+    if (focused !== document.body && focused?.checkVisibility()) return;
+    if (mobileView === "conversation") {
+      focusHeading(conversationId);
+    } else {
+      const rowId = chatRowId(selectedRoomId ?? "");
+      focusHeading(document.getElementById(rowId) ? rowId : listId);
+    }
+  }, [mobileView, selectedRoomId, listId, conversationId]);
 
   const dispatchToConversation = useCallback((event: ChatEvent) => {
     conversationListenersRef.current.forEach((listener) => listener(event));
@@ -220,7 +237,8 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   return (
     <div className="flex h-full">
       <div
-        className={`w-full shrink-0 border-r md:w-80 ${
+        id={listId}
+        className={`w-full shrink-0 border-r outline-none md:w-80 ${
           mobileView === "conversation" ? "hidden md:flex" : "flex"
         } flex-col`}
       >

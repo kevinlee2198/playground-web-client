@@ -20,7 +20,7 @@ import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
-function chatRowId(roomId: string) {
+export function chatRowId(roomId: string) {
   return `chat-${roomId}`;
 }
 

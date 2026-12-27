@@ -545,6 +545,92 @@ test.describe("Chat Page", () => {
     await expect(message).toBeVisible();
   });
 
+  test("on a phone the focus goes with the chat that opens and the list that comes back", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+    answerConversations(next, [greetingIn({ id: "room-2", name: "Chat number 2" })]);
+    const row = roomInList(authenticatedPage, "Chat number 2");
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(row);
+    await expect(focusedAround(authenticatedPage, row)).toHaveCount(0);
+
+    await row.press("Enter");
+    await expect(messageIn(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(
+      focusedAround(authenticatedPage, messageIn(authenticatedPage, "Chat number 2")),
+    ).toHaveCount(1);
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).press("Enter");
+    await expect(authenticatedPage.locator("#chat-room-2")).toBeFocused();
+  });
+
+  test("on a phone the focus goes to the list when the chat that closes is not in it", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-elsewhere", name: "Not in the list" })]);
+
+    await authenticatedPage.goto("/en/chat?room=room-elsewhere");
+    await expect(messageIn(authenticatedPage, "Not in the list")).toBeVisible();
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).press("Enter");
+
+    await expect(
+      focusedAround(authenticatedPage, roomInList(authenticatedPage, "Chat number 1")),
+    ).toHaveCount(1);
+  });
+
+  for (const { where, size } of [
+    { where: "on a phone", size: { width: 390, height: 844 } },
+    { where: "in a wide window", size: { width: 1280, height: 720 } },
+  ]) {
+    test(`${where} the focus goes to the list when the viewer leaves the chat`, async ({
+      authenticatedPage,
+      next,
+    }) => {
+      const { viewerCan } = mockChatRoomDetail();
+      await authenticatedPage.setViewportSize(size);
+      answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+      answerConversations(next, [
+        {
+          room: mockChatRoomDetail({
+            __typename: "GroupChatRoom",
+            id: "room-2",
+            name: "Chat number 2",
+            viewerCan: { ...viewerCan, leave: true },
+          }),
+        },
+      ]);
+      next.onFetch(
+        answerGraphQL(({ field }) =>
+          field === "leaveChatRoom"
+            ? { data: { leaveChatRoom: { __typename: "LeaveChatRoomResponse", chatRoomId: "room-2" } } }
+            : undefined,
+        ),
+      );
+
+      await authenticatedPage.goto("/en/chat?room=room-2");
+      const members = authenticatedPage.getByRole("button", { name: "Members" });
+      await waitUntilLive(members);
+      await members.press("Enter");
+      await authenticatedPage.getByRole("button", { name: "Leave Chat" }).press("Enter");
+      await authenticatedPage
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Leave Chat" })
+        .press("Enter");
+
+      await expect(roomInList(authenticatedPage, "Chat number 2")).toHaveCount(0);
+      await expect(
+        focusedAround(authenticatedPage, roomInList(authenticatedPage, "Chat number 1")),
+      ).toHaveCount(1);
+    });
+  }
+
   test("a chat that couldn't load opens after Try again", async ({ authenticatedPage, next }) => {
     const { room, messages } = greetingIn({ id: "room-1", name: "Chat number 1" });
     let canLoad = false;
