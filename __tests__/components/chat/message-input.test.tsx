@@ -116,6 +116,21 @@ describe("MessageInput sending again", () => {
     expect(after).not.toBe(before);
   });
 
+  it("is another message when another reply was chosen while the first try was on its way", async () => {
+    const { promise, resolve } = Promise.withResolvers<boolean>();
+    onSend.mockReturnValueOnce(promise).mockResolvedValueOnce(false);
+    const unsent = show({ text: "Hi", replyTo: first });
+
+    act(() => pressSend());
+    act(() => unsent.change("1", { replyTo: second }));
+    await act(async () => resolve(false));
+    await act(async () => pressSend());
+
+    const [before, after] = onSend.mock.calls.map(([message]) => message);
+    expect(after.replyToId).toBe("m2");
+    expect(after.requestId).not.toBe(before.requestId);
+  });
+
   it("is another message with the same text once the first was sent", async () => {
     const [before, after] = await idsBeforeAndAfter(
       (unsent) => unsent.change("1", { text: "Hi" }),

@@ -167,7 +167,7 @@ vi.mock("@/components/chat/message-list", () => ({
     canModerateMessages: boolean;
     editingMessageId: string | null;
     keptEdit: { messageId: string; content: string } | null;
-    onReply: (message: ChatMessageFragment) => void;
+    onReply?: (message: ChatMessageFragment) => void;
     onEditChange: (messageId: string, content: string) => void;
     onSaveEdit: (messageId: string, content: string) => void;
     onDelete: (messageId: string) => void;
@@ -194,9 +194,11 @@ vi.mock("@/components/chat/message-list", () => ({
               onChange={(e) => onEditChange(edge.node.id, e.target.value)}
             />
           ) : null}
-          <button type="button" onClick={() => onReply(edge.node)}>
-            Reply {edge.node.id}
-          </button>
+          {onReply ? (
+            <button type="button" onClick={() => onReply(edge.node)}>
+              Reply {edge.node.id}
+            </button>
+          ) : null}
           <button type="button" onClick={() => onEditChange(edge.node.id, "")}>
             Edit {edge.node.id}
           </button>
@@ -1361,6 +1363,21 @@ describe("ChatLayout what was not sent", () => {
       title: "That's no longer possible. This page now shows the latest.",
       type: "error",
     });
+  });
+
+  it("keeps a refused text to read, and offers no reply, where nothing can be sent any more", async () => {
+    mocks.sendMessage.mockResolvedValue(refused);
+    await openRoom("r-alpha");
+    expect(screen.getByRole("button", { name: "Reply a1" })).toBeInTheDocument();
+    typeMessage("see you at six");
+    mocks.readChatRoom.mockResolvedValueOnce(
+      answered({ ...detailRoom("r-alpha", "Alpha"), canSendMessage: false }),
+    );
+
+    await act(async () => press("Send"));
+
+    expect(screen.getByRole("textbox", { name: "Unsent message" })).toHaveValue("see you at six");
+    expect(screen.queryByRole("button", { name: "Reply a1" })).not.toBeInTheDocument();
   });
 
   it("a sending that worked leaves nothing behind", async () => {
