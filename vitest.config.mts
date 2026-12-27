@@ -9,7 +9,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test-setup.ts"],
-    exclude: ["node_modules/**", "tests/**"],
+    exclude: ["node_modules/**", "tests/**", "e2e/**"],
     server: { deps: { inline: ["next-intl", "better-auth"] } },
     env: {
       SKIP_ENV_VALIDATION: "1",
