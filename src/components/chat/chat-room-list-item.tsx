@@ -96,9 +96,9 @@ export function ChatRoomListItem({
             {displayName}
           </TypographySmall>
           <div className="flex items-center gap-1.5 shrink-0">
-            {isInBrowser && lastMessageTime && (
+            {lastMessageTime && (
               <span className="text-xs text-muted-foreground">
-                {lastMessageTime}
+                {isInBrowser ? lastMessageTime : "\u00a0"}
               </span>
             )}
             {hasUnread && (
