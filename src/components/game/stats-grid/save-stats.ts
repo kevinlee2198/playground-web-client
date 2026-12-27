@@ -1,17 +1,6 @@
-import {
-  saveBaseballBattingStats,
-  saveBaseballFieldingStats,
-  saveBaseballPitchingStats,
-  saveBasketballStats,
-  saveFootballDefensiveStats,
-  saveFootballOffensiveStats,
-  saveFootballSpecialTeamsStats,
-  savePickleballStats,
-  saveTennisStats,
-  saveVolleyballStats,
-} from "@/app/[locale]/game/stats-actions";
-import type { Outcome, Owner } from "@/lib/graphql/change";
-import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
+import { saveCategoryStats } from "@/app/[locale]/game/stats-actions";
+import type { Owner } from "@/lib/graphql/change";
+import type { StatCategoryKey } from "@/lib/stats/categories";
 import type { CellValue, Entries } from "./entering";
 
 interface StatsChange {
@@ -19,29 +8,6 @@ interface StatsChange {
   set: Record<string, CellValue>;
   increments: { field: string; by: number }[];
 }
-
-type SaveOutcome<K extends StatCategoryKey> = Outcome<
-  { stats: readonly StatsFragment<K>[] },
-  { __typename: "RefusedError"; reference: string }
->;
-
-const SAVE_STATS: {
-  readonly [K in StatCategoryKey]: (
-    owner: Owner,
-    input: { gameId: string; requestId: string; stats: never },
-  ) => Promise<SaveOutcome<K>>;
-} = {
-  BASKETBALL: saveBasketballStats,
-  PICKLEBALL: savePickleballStats,
-  TENNIS: saveTennisStats,
-  VOLLEYBALL: saveVolleyballStats,
-  BASEBALL_BATTING: saveBaseballBattingStats,
-  BASEBALL_PITCHING: saveBaseballPitchingStats,
-  BASEBALL_FIELDING: saveBaseballFieldingStats,
-  FOOTBALL_OFFENSIVE: saveFootballOffensiveStats,
-  FOOTBALL_DEFENSIVE: saveFootballDefensiveStats,
-  FOOTBALL_SPECIAL_TEAMS: saveFootballSpecialTeamsStats,
-};
 
 export function changesOf(entries: Entries): StatsChange[] {
   return Object.entries(entries).map(([userId, row]) => {
@@ -64,7 +30,7 @@ export function saveStats<K extends StatCategoryKey>(
   gameId: string,
   requestId: string,
   entries: Entries,
-): Promise<SaveOutcome<K>> {
+) {
   const stats = changesOf(entries) as never;
-  return SAVE_STATS[category](owner, { gameId, requestId, stats });
+  return saveCategoryStats(owner, category, { gameId, requestId, stats });
 }
