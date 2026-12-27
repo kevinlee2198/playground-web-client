@@ -58,6 +58,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/i18n/navigation", () => ({
+  getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
   ),
@@ -877,13 +878,12 @@ describe("ChatLayout address", () => {
     expect(address()).toBe("/en/chat?room=r-fox");
   });
 
-  it("leaves the address of another page alone when leaving a chat finishes there", async () => {
+  it("leaves the address of another page alone when leaving a chat finishes after Back", async () => {
     const leaving = Promise.withResolvers<void>();
     mocks.leaveChat.mockReturnValue(leaving.promise);
     renderLayout({ roomInAddress: "r-bravo" });
     fireEvent.click(await screen.findByRole("button", { name: "Members" }));
     fireEvent.click(screen.getByRole("button", { name: "Leave" }));
-    cleanup();
     window.history.replaceState(null, "", "/en/games?tab=mine");
 
     await act(async () => leaving.resolve());

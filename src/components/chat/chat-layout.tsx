@@ -13,9 +13,10 @@ import {
 } from "@/components/ui/empty";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
 import { useChatSubscription } from "@/hooks/use-chat-subscription";
+import { getPathname } from "@/i18n/navigation";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { MessageSquarePlus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatRoomList } from "./chat-room-list";
@@ -65,6 +66,7 @@ function upsertRoom(
 
 export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const t = useTranslations("chat");
+  const chatPath = getPathname({ href: "/chat", locale: useLocale() });
   const roomInAddress = useSearchParams().get("room") || null;
 
   const [selectedRoomId, setSelectedRoomId] = useState(roomInAddress);
@@ -87,13 +89,14 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     if (selectedRoomIdRef.current === selectedRoomId) return;
     selectedRoomIdRef.current = selectedRoomId;
 
-    const { pathname } = window.location;
+    // After Back, React keeps this page until a pending transition ends.
+    if (window.location.pathname !== chatPath) return;
     window.history.replaceState(
       null,
       "",
-      selectedRoomId ? `${pathname}?room=${selectedRoomId}` : pathname,
+      selectedRoomId ? `${chatPath}?room=${selectedRoomId}` : chatPath,
     );
-  }, [selectedRoomId]);
+  }, [selectedRoomId, chatPath]);
 
   const dispatchToConversation = useCallback((event: ChatEvent) => {
     conversationListenersRef.current.forEach((listener) => listener(event));
