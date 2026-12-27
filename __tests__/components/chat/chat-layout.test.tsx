@@ -639,6 +639,16 @@ describe("ChatLayout room list", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "echo" })).toBeInTheDocument();
   });
 
+  it("opens a chat that was there already, and lists it once", async () => {
+    mocks.createdRoom.current = bravo;
+    renderLayout();
+
+    fireEvent.click(screen.getByRole("button", { name: "Finish creating" }));
+
+    expect(roomNames()).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(await screen.findByRole("heading", { level: 2, name: "bravo" })).toBeInTheDocument();
+  });
+
   it("loads the next page of rooms when the end of the list comes into view", async () => {
     mocks.readChatRooms.mockResolvedValue(loaded([foxtrot]));
     renderLayout({ rooms: [alpha, bravo], hasMore: true });

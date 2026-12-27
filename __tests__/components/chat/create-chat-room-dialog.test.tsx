@@ -262,6 +262,30 @@ it("stays open and usable without an answer, and sends the same id until the cha
   expect(addToast).toHaveBeenCalledOnce();
 });
 
+it("sends another id after it was cancelled without an answer and opened again", async () => {
+  answerPages([anna, ben]);
+  createGroupChat.mockResolvedValueOnce({ kind: "failed" }).mockResolvedValue(worked);
+  renderOpenDialog();
+  await choose("Anna Banks", "Ben Cole");
+  nameGroup("Sunday");
+  await create();
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  await expectSaidOnce(FAILED);
+  await waitFor(() => expect(cancel).toBeEnabled());
+  fireEvent.click(cancel);
+  await expectClosed();
+
+  openDialog();
+  await choose("Anna Banks", "Ben Cole");
+  expect(groupName()).toHaveValue("");
+  nameGroup("Sunday");
+  await create();
+  await expectClosed();
+
+  const [first, second] = sentGroups();
+  expect(second.requestId).not.toBe(first.requestId);
+});
+
 it("starts empty and with another id when it is opened again", async () => {
   answerPages([anna, ben]);
   createGroupChat.mockResolvedValue(worked);

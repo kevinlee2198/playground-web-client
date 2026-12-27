@@ -26,7 +26,7 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it("opens the chat with the person, also one that was there already", async () => {
+it("opens the chat with the person", async () => {
   createDirectMessage.mockResolvedValue({ kind: "worked", data: { chatRoom: { id: "room" } } });
 
   pressMessage();
@@ -36,10 +36,14 @@ it("opens the chat with the person, also one that was there already", async () =
   expect(addToast).not.toHaveBeenCalled();
 });
 
-it("can be pressed again when no answer came", async () => {
-  createDirectMessage.mockRejectedValue(new Error("Failed to fetch"));
+it("can be focused while it sends, and be pressed again when no answer came", async () => {
+  const answer = Promise.withResolvers<never>();
+  createDirectMessage.mockReturnValue(answer.promise);
 
   const button = pressMessage();
+  await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+  expect(button).not.toHaveAttribute("disabled");
+  answer.reject(new Error("Failed to fetch"));
 
   await waitFor(() =>
     expect(addToast).toHaveBeenCalledExactlyOnceWith({
