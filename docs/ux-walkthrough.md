@@ -80,7 +80,7 @@ Two tabs:
 ### Create Game (`/game`)
 
 Form to create a new game:
-- Pick a sport (Baseball, Basketball, Football, Tennis, Pickleball)
+- Pick a sport (Baseball, Basketball, Football, Tennis, Pickleball, Volleyball)
 - Set format (e.g., 5v5, 3v3, Singles, Doubles, Flag, American)
 - Set date/time, location, visibility (Public/Private), description
 - Redirects to the new game's detail page on success
@@ -102,6 +102,7 @@ Authenticated users see additional context compared to visitors:
 | Tennis | Aces, serve %, break points, return points, winners, unforced errors |
 | Pickleball | Aces, faults, dinks, drives, drops, lobs, volleys, overheads |
 | Baseball | Batting, pitching, fielding stats |
+| Volleyball | Kills, aces, blocks, digs, assists, points, hitting percentage |
 
 Game organizers can manage the game (start, end, finalize results, manage editors, transfer ownership).
 
@@ -165,6 +166,7 @@ Default route (`/settings`) redirects to Display.
 | Football | Flag, American | Team |
 | Tennis | Singles, Doubles | Individual |
 | Pickleball | Singles, Doubles | Individual |
+| Volleyball | Indoor, Beach | Team |
 
 ---
 

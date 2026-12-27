@@ -249,35 +249,7 @@ Game participants are either **TeamInstance** (team sports) or **IndividualParti
 
 ### Sport-Specific Statistics
 
-Every sport type has its own statistics queries and save mutations. **All sport-specific statistics follow the identical authorization pattern**, governed by the same Cerbos conditions (`gameStatus`, `statEntryMode`, role checks).
-
-| Operation                   | Who Can Do It         | Condition                                                                               |
-| --------------------------- | --------------------- | --------------------------------------------------------------------------------------- |
-| Read                        | Any user or anonymous |                                                                                         |
-| Create / Update             | Game owner or editor  | Always (even when finalized)                                                            |
-| Create / Update             | Game participant      | `gameStatus != FINALIZED` AND `statEntryMode == OPEN`                                   |
-| Create / Update (own stats) | Game participant      | `gameStatus != FINALIZED` AND `statEntryMode == SELF_REPORT` AND `targetPlayer == self` |
-| Create / Update             | Game participant      | `statEntryMode == MANAGER_ONLY` — **No**                                                |
-| Create / Update             | Game participant      | `gameStatus == FINALIZED` — **No**                                                      |
-| Delete                      | Game owner only       | Always (not yet exposed in GraphQL)                                                     |
-
-#### Statistics by Sport
-
-| Sport                    | Query                            | Save (single)                   | Save (bulk)                         | Cerbos Resource                |
-| ------------------------ | -------------------------------- | ------------------------------- | ----------------------------------- | ------------------------------ |
-| Basketball               | `basketballBoxScores(...)`       | `saveBasketballBoxScore`        | `saveBasketballBoxScores`           | `basketball-box-score`         |
-| Football (Offense)       | `footballOffensiveStats(...)`    | `saveFootballOffensiveStats`    | `saveFootballOffensiveStatsBulk`    | `football-offensive-stats`     |
-| Football (Defense)       | `footballDefensiveStats(...)`    | `saveFootballDefensiveStats`    | `saveFootballDefensiveStatsBulk`    | `football-defensive-stats`     |
-| Football (Special Teams) | `footballSpecialTeamsStats(...)` | `saveFootballSpecialTeamsStats` | `saveFootballSpecialTeamsStatsBulk` | `football-special-teams-stats` |
-| Baseball (Batting)       | `baseballBattingStats(...)`      | `saveBaseballBattingStats`      | `saveBaseballBattingStatsBulk`      | `baseball-batting-stats`       |
-| Baseball (Pitching)      | `baseballPitchingStats(...)`     | `saveBaseballPitchingStats`     | `saveBaseballPitchingStatsBulk`     | `baseball-pitching-stats`      |
-| Baseball (Fielding)      | `baseballFieldingStats(...)`     | `saveBaseballFieldingStats`     | `saveBaseballFieldingStatsBulk`     | `baseball-fielding-stats`      |
-| Baseball (Game Metadata) | via `Game.metadata`              | via `createGame` / `updateGame` | —                                   | `baseball-game-metadata`       |
-| Pickleball               | `pickleballStatistics(...)`      | `savePickleballStatistics`      | `savePickleballStatisticsBulk`      | `pickleball-statistics`        |
-| Tennis                   | `tennisStatistics(...)`          | `saveTennisStatistics`          | `saveTennisStatisticsBulk`          | `tennis-statistics`            |
-| Volleyball               | `volleyballStatistics(...)`      | `saveVolleyballStatistics`      | `saveVolleyballStatisticsBulk`      | `volleyball-statistics`        |
-
-All statistics queries support filtering by `gameIds` and/or `playerIds`, with cursor-based pagination. Statistics queries also enforce **game visibility** — statistics for PRIVATE games are excluded for uninvolved viewers, using the same Cerbos-based filtering as game queries.
+Who may read and save statistics, and what a block between two people changes, is the same in every sport. The rules are in the backend repository: `docs/authorization.md`, "Sport-Specific Statistics" and "Statistics Queries".
 
 ### Results Finalization
 
@@ -618,12 +590,6 @@ This section documents the **exact behavior** for every query and nested field w
 - Uses Cerbos PlanResources to filter at the query level
 - Anonymous users see all media (no blocking context)
 
-#### Statistics Queries
-
-**All statistics queries** (`basketballBoxScores`, `footballOffensiveStats`, `footballDefensiveStats`, `footballSpecialTeamsStats`, `baseballBattingStats`, `baseballPitchingStats`, `baseballFieldingStats`, `pickleballStatistics`, `tennisStatistics`, `volleyballStatistics`)
-
-- **Behavior:** All matching statistics are returned. The nested `Player` on each stat record is **anonymized** — blocked players' identifying fields are nulled (same pattern as game participants). Stat data remains fully visible.
-
 #### Chat Queries
 
 **`chatRoom(id)`** — Single chat room
@@ -707,7 +673,7 @@ Blocking distinguishes between two layers of content:
 
 | Layer          | Examples                                                                           | Blocking Behavior                                      |
 | -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Structural** | Players in game rosters, teams, scores, box scores                                 | **Anonymized** — present but identifying fields nulled |
+| **Structural** | Players in game rosters, teams, scores                                             | **Anonymized** — present but identifying fields nulled |
 | **Social**     | Player profiles, user profiles, game media, search results                         | **Hidden** — filtered from results entirely            |
 
 Structural data preserves game integrity — a team roster stays intact even if members have blocked each other. Social data is personal content that blocked users should not see at all.
@@ -745,7 +711,6 @@ The `id` is always preserved so the frontend can still reference the player stru
 | `TeamInstance.players`          | **Anonymized** — blocked players in list with null identifying fields                                                                                                                                              |
 | `IndividualParticipant.player`  | **Anonymized** — blocked player with null identifying fields                                                                                                                                                       |
 | `Game.media`                    | **Hidden** — blocked users' media excluded                                                                                                                                                                         |
-| Statistics queries (all sports) | **Anonymized** — blocked players with null identifying fields; stat data visible                                                                                                                                   |
 | `chatRoom(id)`                  | **Unaffected** — returned if viewer is a member                                                                                                                                                                    |
 | `chatRooms`                     | **Unaffected** — all member rooms returned                                                                                                                                                                         |
 | `chatRoom.chatMessages`         | **Unaffected** — all messages returned                                                                                                                                                                             |

@@ -1,18 +1,8 @@
 "use server";
 
-import type {
-  SaveBaseballBattingStatsInput,
-  SaveBaseballFieldingStatsInput,
-  SaveBaseballPitchingStatsInput,
-  SaveBasketballStatsInput,
-  SaveFootballDefensiveStatsInput,
-  SaveFootballOffensiveStatsInput,
-  SaveFootballSpecialTeamsStatsInput,
-  SavePickleballStatsInput,
-  SaveTennisStatsInput,
-  SaveVolleyballStatsInput,
-} from "@/graphql/inputs.generated";
-import { change, type Owner } from "@/lib/graphql/change";
+import { change, type Outcome, type Owner } from "@/lib/graphql/change";
+import type { TypedDocument } from "@/lib/graphql/typed-document";
+import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
 import {
   SaveBaseballBattingStatsDocument,
   SaveBaseballFieldingStatsDocument,
@@ -26,57 +16,44 @@ import {
   SaveVolleyballStatsDocument,
 } from "./save-stats.generated";
 
-export async function saveBasketballStats(owner: Owner, input: SaveBasketballStatsInput) {
-  return change(owner, SaveBasketballStatsDocument, { input });
+interface SaveInput {
+  gameId: string;
+  requestId: string;
+  stats: never;
 }
 
-export async function savePickleballStats(owner: Owner, input: SavePickleballStatsInput) {
-  return change(owner, SavePickleballStatsDocument, { input });
+interface Saved<K extends StatCategoryKey> {
+  __typename: `${string}Response`;
+  stats: readonly StatsFragment<K>[];
 }
 
-export async function saveTennisStats(owner: Owner, input: SaveTennisStatsInput) {
-  return change(owner, SaveTennisStatsDocument, { input });
+interface Refused {
+  __typename: "RefusedError";
+  reference: string;
 }
 
-export async function saveVolleyballStats(owner: Owner, input: SaveVolleyballStatsInput) {
-  return change(owner, SaveVolleyballStatsDocument, { input });
-}
+const SAVE_DOCUMENTS: {
+  readonly [K in StatCategoryKey]: TypedDocument<
+    Record<string, Saved<K> | Refused | null>,
+    { input: SaveInput }
+  >;
+} = {
+  BASKETBALL: SaveBasketballStatsDocument,
+  PICKLEBALL: SavePickleballStatsDocument,
+  TENNIS: SaveTennisStatsDocument,
+  VOLLEYBALL: SaveVolleyballStatsDocument,
+  BASEBALL_BATTING: SaveBaseballBattingStatsDocument,
+  BASEBALL_PITCHING: SaveBaseballPitchingStatsDocument,
+  BASEBALL_FIELDING: SaveBaseballFieldingStatsDocument,
+  FOOTBALL_OFFENSIVE: SaveFootballOffensiveStatsDocument,
+  FOOTBALL_DEFENSIVE: SaveFootballDefensiveStatsDocument,
+  FOOTBALL_SPECIAL_TEAMS: SaveFootballSpecialTeamsStatsDocument,
+};
 
-export async function saveBaseballBattingStats(owner: Owner, input: SaveBaseballBattingStatsInput) {
-  return change(owner, SaveBaseballBattingStatsDocument, { input });
-}
-
-export async function saveBaseballPitchingStats(
+export async function saveCategoryStats<K extends StatCategoryKey>(
   owner: Owner,
-  input: SaveBaseballPitchingStatsInput,
-) {
-  return change(owner, SaveBaseballPitchingStatsDocument, { input });
-}
-
-export async function saveBaseballFieldingStats(
-  owner: Owner,
-  input: SaveBaseballFieldingStatsInput,
-) {
-  return change(owner, SaveBaseballFieldingStatsDocument, { input });
-}
-
-export async function saveFootballOffensiveStats(
-  owner: Owner,
-  input: SaveFootballOffensiveStatsInput,
-) {
-  return change(owner, SaveFootballOffensiveStatsDocument, { input });
-}
-
-export async function saveFootballDefensiveStats(
-  owner: Owner,
-  input: SaveFootballDefensiveStatsInput,
-) {
-  return change(owner, SaveFootballDefensiveStatsDocument, { input });
-}
-
-export async function saveFootballSpecialTeamsStats(
-  owner: Owner,
-  input: SaveFootballSpecialTeamsStatsInput,
-) {
-  return change(owner, SaveFootballSpecialTeamsStatsDocument, { input });
+  category: K,
+  input: SaveInput,
+): Promise<Outcome<Saved<K>, Refused>> {
+  return change(owner, SAVE_DOCUMENTS[category], { input });
 }
