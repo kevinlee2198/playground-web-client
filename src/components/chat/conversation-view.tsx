@@ -134,7 +134,7 @@ export function ConversationView({
   const isGone = room === null;
   const isLoaded = Boolean(room && messagesPageInfo);
   const canMark = useIsPageVisible() && isLoaded && !isReading && !failure;
-  const hasNeverLoaded = !isLoaded && !isGone && failure !== null;
+  const couldNotLoad = !isLoaded && !isGone && failure !== null;
   const shownFailure = failure ?? listRead.failure;
 
   const messageListRef = useRef<MessageListHandle>(null);
@@ -225,16 +225,12 @@ export function ConversationView({
         readChatRoom({ id: roomId }, signal),
         readChatMessages({ chatRoomId: roomId }, signal),
       ]);
-      const isDropped =
-        signal.aborted ||
-        (roomResult.kind === "notFound" && readAgainIfOutdated(reading, eventsBefore));
-      const failure = isDropped
-        ? null
-        : showAnswers(roomRead, roomResult, messagesRead, messagesResult);
       roomRead.end();
       messagesRead.end();
-      if (isDropped) return;
+      if (signal.aborted) return;
+      if (roomResult.kind === "notFound" && readAgainIfOutdated(reading, eventsBefore)) return;
 
+      const failure = showAnswers(roomRead, roomResult, messagesRead, messagesResult);
       if (failure) await earlierReading;
       setLastFinished((last) => (last && last.reading > reading ? last : { reading, failure }));
     };
@@ -445,7 +441,7 @@ export function ConversationView({
         onBack={onBack}
       />
 
-      {shownFailure && !hasNeverLoaded ? (
+      {shownFailure && !couldNotLoad ? (
         <NotUpToDate
           headingId={id}
           onRetry={onReadAgain}
@@ -512,7 +508,7 @@ export function ConversationView({
           <div role="status">
             {isGone ? <TypographyMuted>{t("errors.roomNotFound")}</TypographyMuted> : null}
           </div>
-          {hasNeverLoaded ? (
+          {couldNotLoad ? (
             <LoadError
               headingId={id}
               onRetry={onReadAgain}

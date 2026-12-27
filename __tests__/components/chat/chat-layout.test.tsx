@@ -451,6 +451,10 @@ async function goLive() {
   await emitAndRead({ __typename: "ChatEventsStartedEvent" });
 }
 
+function thread() {
+  return screen.getByRole("list", { name: "Thread" });
+}
+
 function address() {
   return window.location.pathname + window.location.search;
 }
@@ -1578,10 +1582,6 @@ describe("ChatLayout conversation answers out of order", () => {
     });
   }
 
-  function thread() {
-    return screen.getByRole("list", { name: "Thread" });
-  }
-
   function click(name: string) {
     fireEvent.click(screen.getByRole("button", { name }));
   }
@@ -2226,10 +2226,6 @@ describe("ChatLayout when live updates start", () => {
 
   function retryButtons() {
     return screen.queryAllByRole("button", { name: "Try again" });
-  }
-
-  function thread() {
-    return screen.getByRole("list", { name: "Thread" });
   }
 
   function marked() {
