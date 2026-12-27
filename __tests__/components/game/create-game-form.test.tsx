@@ -150,7 +150,8 @@ describe("CreateGameForm", () => {
     expect(await createdInput()).toEqual({
       [key]: {
         requestId: expect.any(String),
-        startDate: expect.any(String),
+        localStart: expect.any(String),
+        timeZone: "America/New_York",
         visibility: "PUBLIC",
         statEntryMode: "OPEN",
         metadata,
@@ -209,6 +210,34 @@ describe("CreateGameForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
 
     expect((await createdInput()).baseball.location).toStrictEqual(place);
+  });
+
+  it("sends the start as it was typed, with the device's zone", async () => {
+    renderWithMessages(<CreateGameForm startDate={new Date("2026-07-04T16:20:00Z")} />);
+    await choose("Select a sport", "Baseball");
+    fireEvent.click(screen.getByRole("button", { name: /July 4, 2026 at 12:20 PM/ }));
+    type(/Start Time/, "19:00");
+
+    expect((await createdInput()).baseball).toMatchObject({
+      localStart: "2026-07-04T19:00",
+      timeZone: "America/New_York",
+    });
+  });
+
+  it("sends UTC when the device does not know its zone", async () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+      timeZone: "Etc/Unknown",
+    } as Intl.ResolvedDateTimeFormatOptions);
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    renderWithMessages(<CreateGameForm startDate={new Date("2026-07-04T16:20:00Z")} />);
+    await choose("Select a sport", "Baseball");
+
+    expect((await createdInput()).baseball).toMatchObject({
+      localStart: "2026-07-04T16:20",
+      timeZone: "UTC",
+    });
   });
 
   it("opens the created game, without a message", async () => {
@@ -453,6 +482,7 @@ it("is drawn once and keeps the keyboard's place when the minute changes before 
   const container = document.createElement("div");
   container.innerHTML = renderToString(page);
   document.body.append(container);
+  expect(container).not.toHaveTextContent(/\d:\d\d/);
   const radio = screen.getByRole("radio", { name: "Public" });
   radio.focus();
   vi.setSystemTime(new Date("2026-03-10T19:22:00.100Z"));

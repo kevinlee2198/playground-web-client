@@ -30,7 +30,7 @@ interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
   gameId: string;
   isStartEditable: boolean;
-  currentStartDate: string;
+  currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
   currentLocation?: LocationFieldsFragment | null;
@@ -40,14 +40,14 @@ interface UpdateGameFormProps {
 }
 
 function buildDefaultValues(
-  currentStartDate: string,
+  currentLocalStart: string,
   metadata: GameMetadataFragment,
   currentVisibility: GameVisibility,
   currentStatEntryMode: StatEntryMode,
   currentLocation?: LocationFieldsFragment | null,
 ) {
   return {
-    startDate: new Date(currentStartDate),
+    localStart: currentLocalStart,
     rules: rulesOf(metadata),
     location: (currentLocation
       ? locationToValue(currentLocation)
@@ -59,17 +59,11 @@ function buildDefaultValues(
 
 type GameValues = ReturnType<typeof buildDefaultValues>;
 
-function isSame(opened: unknown, value: unknown) {
-  return opened instanceof Date && value instanceof Date
-    ? opened.getTime() === value.getTime()
-    : (opened ?? null) === (value ?? null);
-}
-
 function changedValues<Values extends object>(opened: Values, value: Values): Partial<Values> {
   const names = Object.keys(value) as (keyof Values)[];
   return Object.fromEntries(
     names
-      .filter((name) => !isSame(opened[name], value[name]))
+      .filter((name) => (opened[name] ?? null) !== (value[name] ?? null))
       .map((name) => [name, value[name] ?? null]),
   ) as Partial<Values>;
 }
@@ -87,10 +81,10 @@ function changedInput(
   const areRulesChanged = Object.keys(changedRules).length > 0;
   if (!areRulesChanged && Object.keys(changedGame).length === 0) return null;
 
-  const { startDate, location, visibility, statEntryMode } = changedGame;
+  const { localStart, location, visibility, statEntryMode } = changedGame;
   return {
     id: gameId,
-    startDate: startDate?.toISOString(),
+    localStart,
     location: location && {
       address: location.address,
       coordinates: location.coordinates,
@@ -127,7 +121,7 @@ export function UpdateGameForm({
   change: [isPending, send],
   gameId,
   isStartEditable,
-  currentStartDate,
+  currentLocalStart,
   metadata,
   sportType,
   currentLocation,
@@ -140,7 +134,7 @@ export function UpdateGameForm({
   const [areRulesOpen, setAreRulesOpen] = useState(false);
   const [opened] = useState(() =>
     buildDefaultValues(
-      currentStartDate,
+      currentLocalStart,
       metadata,
       currentVisibility,
       currentStatEntryMode,
@@ -183,7 +177,7 @@ export function UpdateGameForm({
       className="space-y-4"
     >
       {isStartEditable && (
-        <form.Field name="startDate">
+        <form.Field name="localStart">
           {(field) => (
             <FormDateTimeField
               field={field}
@@ -191,7 +185,6 @@ export function UpdateGameForm({
               timeLabel={t("game.form.startTime")}
               required
               disabled={isPending}
-              placeholder={t("game.form.selectDate")}
             />
           )}
         </form.Field>

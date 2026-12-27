@@ -48,6 +48,33 @@ export function formatGameDate(
   return format.dateTime(date, TIMED_OPTIONS[style]);
 }
 
+export function localDateTimeIn(moment: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(moment);
+  const { year, month, day, hour, minute } = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  );
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+export function formatLocalDateTime(format: GameDateFormatter, local: string): string {
+  return format.dateTime(new Date(`${local}Z`), {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
 export function gameDateTimeAttr(game: GameDateSource): string {
   return isDateOnly(game) ? game.startDay : game.startDate;
 }

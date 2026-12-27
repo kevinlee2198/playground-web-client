@@ -49,7 +49,7 @@ import {
 } from "../../helpers/game-action";
 
 const game = { id: "7" };
-const START = "2026-03-10T19:00:00.000Z";
+const START = "2026-03-10T19:00";
 
 const editor: GameMemberFragment = {
   id: "m1",
@@ -69,7 +69,8 @@ stubBackend();
 const newGame: CreateGameInput = {
   basketball: {
     requestId: "request-1",
-    startDate: START,
+    localStart: START,
+    timeZone: "America/New_York",
     metadata: { format: BasketballFormat.FIVE_ON_FIVE, periods: 4 },
     location: {
       address: { city: "Boston", country: "USA" },
@@ -87,10 +88,10 @@ describeChange("createGame", {
 });
 
 describeChange("updateGame", {
-  call: (owner) => updateGame(owner, { id: "7", startDate: START }),
+  call: (owner) => updateGame(owner, { id: "7", localStart: START }),
   document: UpdateGameDocument,
   answer: { updateGame: { __typename: "UpdateGameResponse" } },
-  input: { id: "7", startDate: START },
+  input: { id: "7", localStart: START },
   checksInput: true,
 });
 
@@ -101,7 +102,7 @@ describe("updateGame's input", () => {
     return sentRequests()[0].variables.input;
   }
 
-  it.each(["startDate", "metadata", "visibility", "statEntryMode"])(
+  it.each(["localStart", "metadata", "visibility", "statEntryMode"])(
     "refuses to clear the %s, and sends nothing",
     async (name) => {
       await expect(sentInput({ id: "7", [name]: null })).rejects.toThrow();
@@ -113,7 +114,7 @@ describe("updateGame's input", () => {
   it("leaves out what is undefined", async () => {
     const input = await sentInput({
       id: "7",
-      startDate: undefined,
+      localStart: undefined,
       description: undefined,
       location: undefined,
       metadata: undefined,
@@ -166,7 +167,7 @@ describe("updateGame's input", () => {
   ])("sends every value of a %s game", async (_sport, metadata) => {
     const everything: UpdateGameInput = {
       id: "7",
-      startDate: START,
+      localStart: START,
       description: "Bring water",
       location: {
         name: "Court 1",

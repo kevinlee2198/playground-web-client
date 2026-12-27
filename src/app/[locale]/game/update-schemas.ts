@@ -75,7 +75,7 @@ const gameMetadataSchema = z.union([
 export const updateGameSchema = z.strictObject({
   id: z.string().min(1),
   description: z.string().nullish(),
-  startDate: z.string().optional(),
+  localStart: z.string().optional(),
   location: locationSchema.nullish(),
   metadata: gameMetadataSchema.optional(),
   visibility: z.enum(GameVisibility).optional(),

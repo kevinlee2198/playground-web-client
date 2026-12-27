@@ -232,7 +232,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             change={updateChange}
             gameId={game.id}
             isStartEditable={game.recording === null}
-            currentStartDate={game.startDate}
+            currentLocalStart={game.localStart}
             metadata={game.metadata}
             sportType={game.sportType}
             currentLocation={game.location}
