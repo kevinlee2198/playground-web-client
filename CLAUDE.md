@@ -93,7 +93,7 @@ Tell these apart by type. No screen or action branches on a code or a text, and 
 - **Permissions.** Show a button only if the server says the person may use it. Never work that out from a role. Ask the thing itself, as `canStart: can(action: START)`; a team answers `JOIN` for itself.
 - **Scores.** A score nobody entered is shown as missing, never as 0–0. A tie is a result.
 - **Nothing without a reader.** Request only fields the app reads, and offer a setting only if it changes something. Remove what your change leaves unread.
-- **Texts and dates.** General texts live under `common` in the messages file; a special one needs a reason. Format dates with next-intl's formatter, and a game's date with `formatGameDate`, which keeps a day without a time the same in every time zone.
+- **Texts and dates.** General texts live under `common` in the messages file; a special one needs a reason. Show a game's time with `<GameTime>`, or with `formatGameDate` where only text fits: it is the time at the place, the same for everybody, and `GameTime` adds the reader's own while the game is planned. Print every other date with `useFormatForViewer`, in the reader's own time. The server does not know that time, so the hook gives an empty text there: keep the date's room free, and draw a sentence around it only in the browser. ESLint refuses other ways to print a date.
 - **Tests.** Test a behaviour once, at the lowest level that can see it. Who may see or do something may be tested again in the browser.
 
 ## Architecture
