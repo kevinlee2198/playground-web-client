@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 process.loadEnvFile("e2e/stack.env");
+const appUrl = process.env.BETTER_AUTH_URL;
 
 export default defineConfig({
   testDir: "./e2e/journeys",
@@ -13,7 +14,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:13000",
+    baseURL: appUrl,
     timezoneId: "America/Los_Angeles",
     trace: "retain-on-failure",
   },
@@ -24,7 +25,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node .next/standalone/server.js",
-    url: "http://localhost:13000/api/health",
+    url: `${appUrl}/api/health`,
     reuseExistingServer: false,
   },
 });

@@ -26,12 +26,8 @@ async function adminToken(): Promise<string> {
 
 export async function makePerson(firstName = "Ann"): Promise<Person> {
   const username = `${firstName.toLowerCase()}_${randomBytes(6).toString("hex")}`;
-  const person = {
-    username,
-    password: randomBytes(12).toString("hex"),
-    firstName,
-    lastName: "Journey",
-  };
+  const password = randomBytes(12).toString("hex");
+  const lastName = "Journey";
   const response = await fetch(`${KEYCLOAK_URL}/admin/realms/${KEYCLOAK_REALM}/users`, {
     method: "POST",
     headers: {
@@ -42,12 +38,12 @@ export async function makePerson(firstName = "Ann"): Promise<Person> {
       username,
       email: `${username}@example.com`,
       emailVerified: true,
-      firstName: person.firstName,
-      lastName: person.lastName,
+      firstName,
+      lastName,
       enabled: true,
-      credentials: [{ type: "password", value: person.password, temporary: false }],
+      credentials: [{ type: "password", value: password, temporary: false }],
     }),
   });
   if (!response.ok) throw new Error(`Keycloak made no person: HTTP ${response.status}`);
-  return person;
+  return { username, password, firstName, lastName };
 }
