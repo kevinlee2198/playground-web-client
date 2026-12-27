@@ -6,14 +6,14 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { session, cookies } = vi.hoisted(() => ({
   session: { subject: "first", user: { name: "Someone" }, session: { id: "1" } },
-  cookies: { person: "first", expiresAt: null as number | null },
+  cookies: { person: "first" },
 }));
 
 vi.mock("@/lib/auth-client", () => ({ useSession: () => ({ data: { ...session } }) }));
 vi.mock("@/lib/graphql/live-token", () => ({
   readLiveToken: async () => ({
     token: cookies.person,
-    expiresAt: cookies.expiresAt,
+    expiresAt: null,
     subject: cookies.person,
   }),
 }));
@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", fake.FakeWebSocket);
   vi.spyOn(console, "debug").mockImplementation(() => {});
   Object.assign(session, { subject: "first", session: { id: "1" } });
-  Object.assign(cookies, { person: "first", expiresAt: null });
+  cookies.person = "first";
 });
 
 afterEach(() => {
@@ -182,17 +182,22 @@ it("shows the number again when the same person has signed in again elsewhere", 
   expect(screen.getByRole("button", { name: "Notifications, 7 new" })).toBeInTheDocument();
 });
 
-it("ends the next person's connection before their token runs out, also when the one before closed late", async () => {
+it("replaces the next person's connection when it falls silent, also when the one before closed late", async () => {
   server.closesAfterMs = 1000;
+  server.isSilent = true;
   const { rerender } = renderWithMessages(<Navbar />);
   await settle();
 
   Object.assign(session, { subject: "second", session: { id: "2" } });
-  Object.assign(cookies, { person: "second", expiresAt: Date.now() + 5 * 60_000 });
+  cookies.person = "second";
   rerender(<Navbar />);
   await settle();
   expect(connections().map(({ isClosed }) => isClosed)).toEqual([true, false]);
 
-  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000 - 30_000));
-  expect(connections()[1].isClosed).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(47_000));
+  expect(connections().map(({ of, isClosed }) => ({ of, isClosed }))).toEqual([
+    { of: "Bearer first", isClosed: true },
+    { of: "Bearer second", isClosed: true },
+    { of: "Bearer second", isClosed: false },
+  ]);
 });

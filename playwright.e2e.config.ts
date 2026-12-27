@@ -10,6 +10,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   timeout: 60_000,
+  globalTimeout: process.env.CI ? 14 * 60_000 : 0,
   expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
   failOnFlakyTests: true,
@@ -17,6 +18,7 @@ export default defineConfig({
   reporter: "html",
   use: {
     baseURL: appUrl,
+    actionTimeout: 10_000,
     timezoneId: "America/Los_Angeles",
     trace: "retain-on-failure",
   },

@@ -3,6 +3,7 @@ import {
   CreateGameDocument,
   StartGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
+import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
@@ -13,6 +14,11 @@ import { askForToken } from "./token";
 
 const { API_SERVER_URL, KEYCLOAK_REALM } = process.env;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+interface Game {
+  gameId: string;
+  sides: readonly [{ id: string }, { id: string }];
+}
 
 type Worked<TResult> = Exclude<TResult[keyof TResult], { __typename: `${string}Error` }>;
 
@@ -76,6 +82,18 @@ export function as(person: Person) {
       const sides = [await addTeam(game.id), await addTeam(game.id)] as const;
       if (isStarted) await send(person, StartGameDocument, { input: { id: game.id } });
       return { gameId: game.id, sides };
+    },
+
+    async saveScore({ gameId, sides }: Game, pointsA: number, pointsB: number) {
+      await send(person, SaveGameScoreDocument, {
+        input: {
+          gameId,
+          sides: [
+            { participantId: sides[0].id, score: { points: pointsA } },
+            { participantId: sides[1].id, score: { points: pointsB } },
+          ],
+        },
+      });
     },
   };
 }
