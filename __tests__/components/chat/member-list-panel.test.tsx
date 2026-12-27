@@ -1,21 +1,30 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useImperativeHandle } from "react";
 import { stubEndOfListInView } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 
-const { mockAddToast, mockUpdateMemberRole, mockLeaveChat, mockOnLeft } = vi.hoisted(() => ({
+const {
+  mockAddMember,
+  mockAddToast,
+  mockReadAgain,
+  mockUpdateMemberRole,
+  mockLeaveChat,
+  mockOnLeft,
+} = vi.hoisted(() => ({
+  mockAddMember: vi.fn(),
   mockAddToast: vi.fn(),
+  mockReadAgain: vi.fn(),
   mockUpdateMemberRole: vi.fn(),
   mockLeaveChat: vi.fn(),
   mockOnLeft: vi.fn(),
 }));
 
 vi.mock("@/app/[locale]/chat/actions", () => ({
-  addMember: vi.fn(),
+  addMember: mockAddMember,
   removeMember: vi.fn(),
   updateMemberRole: mockUpdateMemberRole,
   leaveChat: mockLeaveChat,
@@ -26,18 +35,23 @@ vi.mock("@/components/ui/scroll-area", () => ({
 }));
 vi.mock("next/dynamic", () => ({
   default: () =>
-    function Selector({ onChosenChange }: { onChosenChange: (people: ChosenPerson[]) => void }) {
-      return (
-        <button onClick={() => onChosenChange([{ id: "9", displayName: "User 9" }])}>
-          Choose User 9
+    function Selector({ handleRef, chosen, onChosenChange }: ComponentProps<typeof MutualFollowSelector>) {
+      useImperativeHandle(handleRef, () => ({ readAgain: mockReadAgain }));
+      return ["9", "10", "11"].map((id) => (
+        <button
+          key={id}
+          aria-pressed={chosen.some((person) => person.id === id)}
+          onClick={() => onChosenChange([...chosen, { id, displayName: `User ${id}` }])}
+        >
+          Choose User {id}
         </button>
-      );
+      ));
     },
 }));
 
 import type { MembersChange } from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
-import type { ChosenPerson } from "@/components/chat/mutual-follow-selector";
+import type { MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
 const allTrue: ChatRoom["viewerCan"] = {
@@ -252,6 +266,78 @@ it.each(["Close", "Cancel"])(
     expect(within(reopened).getByRole("button", { name: "Add Member" })).toBeDisabled();
   },
 );
+
+describe("when somebody could not be added", () => {
+  const refusal = {
+    success: false,
+    errorType: "MutualFollowRequiredError",
+    message: "The server's text",
+  };
+
+  async function addBoth(answerFor10: object, answerFor9: () => Promise<object> = async () => refusal) {
+    mockAddToast.mockClear();
+    mockReadAgain.mockClear();
+    mockAddMember.mockImplementation(async (_roomId: string, userId: string) =>
+      userId === "10" ? answerFor10 : answerFor9(),
+    );
+    const onMembersChange = renderPanel(allTrue, ChatRoomRole.OWNER);
+    fireEvent.click(screen.getByRole("button", { name: "Add Member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add Member" });
+    const choose = (id: string) => within(dialog).getByRole("button", { name: `Choose User ${id}` });
+    fireEvent.click(choose("9"));
+    fireEvent.click(choose("10"));
+    const add = within(dialog).getByRole("button", { name: "Add Member" });
+    fireEvent.click(add);
+    await waitFor(() => expect(mockAddToast).toHaveBeenCalledOnce());
+    await waitFor(() => expect(add).toBeEnabled());
+    return { onMembersChange, choose };
+  }
+
+  it("gives the shared sentence and reads the people again when nobody was", async () => {
+    const { onMembersChange } = await addBoth(refusal);
+
+    expect(mockAddToast).toHaveBeenCalledWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
+    expect(mockReadAgain).toHaveBeenCalledOnce();
+    expect(onMembersChange).not.toHaveBeenCalled();
+  });
+
+  it("names who was left out, and shows and unticks who was added", async () => {
+    const added = member("10", ChatRoomRole.MEMBER).node;
+    const { onMembersChange, choose } = await addBoth({ success: true, member: added });
+
+    expect(mockAddToast).toHaveBeenCalledWith({ title: "Not added: User 9", type: "error" });
+    expect(mockReadAgain).toHaveBeenCalledOnce();
+    expect(onMembersChange.mock.calls[0][0]([])).toEqual([{ node: added }]);
+    expect(choose("10")).toHaveAttribute("aria-pressed", "false");
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows who was added when no answer came for somebody else", async () => {
+    const added = member("10", ChatRoomRole.MEMBER).node;
+    const { onMembersChange, choose } = await addBoth({ success: true, member: added }, () =>
+      Promise.reject(new Error("offline")),
+    );
+
+    expect(mockAddToast).toHaveBeenCalledWith({ title: "Not added: User 9", type: "error" });
+    expect(mockReadAgain).not.toHaveBeenCalled();
+    expect(onMembersChange.mock.calls[0][0]([])).toEqual([{ node: added }]);
+    expect(choose("10")).toHaveAttribute("aria-pressed", "false");
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps somebody who was ticked while the others were being added", async () => {
+    const added = member("10", ChatRoomRole.MEMBER).node;
+    const { choose } = await addBoth({ success: true, member: added }, async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Choose User 11" }));
+      return refusal;
+    });
+
+    expect(choose("11")).toHaveAttribute("aria-pressed", "true");
+  });
+});
 
 it("RemoveMemberDialog confirms with the same word as the button that opened it", () => {
   const onConfirm = vi.fn();

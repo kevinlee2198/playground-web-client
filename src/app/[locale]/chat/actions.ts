@@ -13,7 +13,7 @@ import {
 } from "@/lib/graphql-fragments";
 import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
-import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
+import { CHAT_MESSAGE_MAX_LENGTH, CHAT_ROOM_NAME_MAX_LENGTH } from "@/lib/constants";
 import { z } from "zod";
 
 const sendMessageSchema = z.object({
@@ -39,7 +39,7 @@ const createDirectMessageSchema = z.object({
 });
 
 const createGroupChatSchema = z.object({
-  name: z.string().min(1).max(100),
+  name: z.string().min(1).max(CHAT_ROOM_NAME_MAX_LENGTH),
   userIds: z.array(z.string().min(1)).min(1),
 });
 

@@ -1,4 +1,4 @@
-# From the backend at 254740945c38ff11da561082168737b7551a49da
+# From the backend at 06f54b7428600d53b51392627e3023e863ec49ec
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1271,7 +1271,9 @@ type Game implements Node & HasLocation {
   """
   shareToken: String
   """
-  Participants in a game. Relay / Connection pagination. Will either be teams or individuals
+  The sides of the game: either teams or individuals. Relay / Connection pagination.
+  The order is fixed when a side is made: the home team before the away team in a scheduled league game, the order of
+  LogGameInput.sides in a logged game, and otherwise the order in which they were added.
   """
   participants(
     first: Int
@@ -1859,7 +1861,7 @@ input LogGameInput {
   requestId: ID!
   sport: LogGameSportInput!
   start: GameStartInput!
-  """Exactly 2."""
+  """Exactly 2, in the order in which Game.participants returns them."""
   sides: [LogGameSideInput!]!
   """Caption, at most 1,000 characters."""
   description: String
@@ -2190,17 +2192,19 @@ type GameSeries implements Node {
   name: String
   """
   Output-only RRULE text derived from `recurrence` (`FREQ=WEEKLY;INTERVAL=n`
-  with optional `BYDAY` and at most one of `UNTIL` (UTC) / `COUNT`), for
-  iCalendar consumers. Writes go through `recurrence`.
+  with optional `BYDAY` and at most one of `UNTIL` / `COUNT`), for iCalendar
+  consumers. `UNTIL` is the end of the last day in the group's timezone,
+  written without "Z" (`UNTIL=20261231T235959`). Writes go through `recurrence`.
   """
   rrule: String!
   """byDay lists the effective days (dtstart's weekday when the rule names none)."""
   recurrence: WeeklyRecurrence!
   """
-  First occurrence. Its wall-clock time in the group's timezone is kept for
-  every occurrence, across DST transitions.
+  Day and clock time the series starts, in the group's timezone. Every
+  occurrence keeps the clock time, also across DST transitions and when the
+  group's timezone changes.
   """
-  dtstart: DateTime!
+  dtstart: LocalDateTime!
   durationMinutes: Int!
   locationName: String
   locationCoordinates: Coordinates
@@ -2311,7 +2315,8 @@ input CreateGameSeriesInput {
   groupId: ID!
   name: String
   recurrence: WeeklyRecurrenceInput!
-  dtstart: DateTime!
+  """Day and clock time the series starts, as typed, in the group's timezone."""
+  dtstart: LocalDateTime!
   durationMinutes: Int!
   locationName: String
   locationCoordinates: CoordinatesInput
@@ -2334,10 +2339,11 @@ input UpdateGameSeriesInput {
   """
   recurrence: WeeklyRecurrenceInput
   """
+  Day and clock time the series starts, as typed, in the group's timezone.
   When `recurrence` is omitted, the stored end date is re-checked against the
   new dtstart; violations report `field: DTSTART` (TOO_FAR or BEFORE_DTSTART).
   """
-  dtstart: DateTime
+  dtstart: LocalDateTime
   durationMinutes: Int
   locationName: String
   locationCoordinates: CoordinatesInput
@@ -5867,7 +5873,8 @@ extend type Mutation {
 
 extend type Mutation {
   """
-  Schedules a new Game between two LeagueTeams. The teams must belong to the
+  Schedules a new Game between two LeagueTeams; the home team is the first of
+  `Game.participants`, the away team the second. The teams must belong to the
   same League and (when `seasonId` is supplied) the same Season. Roster is
   snapshotted from each team's currently-active LeagueTeamRoster (real users
   only — placeholders are excluded). The caller must be a league admin.
