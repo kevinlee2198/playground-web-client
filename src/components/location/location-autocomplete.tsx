@@ -206,83 +206,99 @@ export function LocationAutocomplete({
       </InputGroup>
 
       {showDropdown && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          aria-label={t("searchPlaceholder")}
+        <div
           className={cn(
             "absolute z-50 mt-1 w-full",
             "rounded-md border border-input bg-popover shadow-md",
-            "max-h-60 overflow-auto py-1",
             "transition-opacity duration-150",
           )}
         >
-          {isLoading && suggestions.length === 0 && (
-            <li
-              role="option"
-              aria-selected={false}
-              aria-disabled="true"
-              className="flex items-center gap-2 px-3 py-2"
-            >
-              <Spinner className="shrink-0 text-muted-foreground" />
-              <TypographyMuted>{tCommon("pending.searching")}</TypographyMuted>
-            </li>
-          )}
-
-          {!isLoading && error !== null && (
-            <li
-              role="option"
-              aria-selected={false}
-              aria-disabled="true"
-              className="px-3 py-2"
-            >
-              <TypographyMuted className="text-destructive">
-                {t("error")}
-              </TypographyMuted>
-            </li>
-          )}
-
-          {!isLoading && error === null && suggestions.length === 0 && (
-            <li
-              role="option"
-              aria-selected={false}
-              aria-disabled="true"
-              className="px-3 py-2"
-            >
-              <TypographyMuted>{t("noResults")}</TypographyMuted>
-            </li>
-          )}
-
-          {suggestions.map((suggestion, index) => {
-            const optionId = `${listboxId}-option-${index}`;
-            const isActive = index === activeIndex;
-            return (
+          <ul
+            id={listboxId}
+            role="listbox"
+            aria-label={t("searchPlaceholder")}
+            className="max-h-60 overflow-auto py-1"
+          >
+            {isLoading && suggestions.length === 0 && (
               <li
-                key={suggestion.id}
-                id={optionId}
                 role="option"
-                aria-selected={isActive}
-                className={cn(
-                  "touch-manipulation",
-                  "cursor-pointer px-3 py-2",
-                  "transition-colors duration-100",
-                  isActive
-                    ? "bg-accent text-accent-foreground"
-                    : "hover:bg-accent hover:text-accent-foreground",
-                )}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  handleSelect(suggestion);
-                }}
-                onMouseEnter={() => setActiveIndex(index)}
+                aria-selected={false}
+                aria-disabled="true"
+                className="flex items-center gap-2 px-3 py-2"
               >
-                <TypographySmall className="block truncate font-normal leading-snug">
-                  {suggestion.displayName}
-                </TypographySmall>
+                <Spinner className="shrink-0 text-muted-foreground" />
+                <TypographyMuted>{tCommon("pending.searching")}</TypographyMuted>
               </li>
-            );
-          })}
-        </ul>
+            )}
+
+            {!isLoading && error !== null && (
+              <li
+                role="option"
+                aria-selected={false}
+                aria-disabled="true"
+                className="px-3 py-2"
+              >
+                <TypographyMuted className="text-destructive">
+                  {t("error")}
+                </TypographyMuted>
+              </li>
+            )}
+
+            {!isLoading && error === null && suggestions.length === 0 && (
+              <li
+                role="option"
+                aria-selected={false}
+                aria-disabled="true"
+                className="px-3 py-2"
+              >
+                <TypographyMuted>{t("noResults")}</TypographyMuted>
+              </li>
+            )}
+
+            {suggestions.map((suggestion, index) => {
+              const optionId = `${listboxId}-option-${index}`;
+              const isActive = index === activeIndex;
+              return (
+                <li
+                  key={suggestion.id}
+                  id={optionId}
+                  role="option"
+                  aria-selected={isActive}
+                  className={cn(
+                    "touch-manipulation",
+                    "cursor-pointer px-3 py-2",
+                    "transition-colors duration-100",
+                    isActive
+                      ? "bg-accent text-accent-foreground"
+                      : "hover:bg-accent hover:text-accent-foreground",
+                  )}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleSelect(suggestion);
+                  }}
+                  onMouseEnter={() => setActiveIndex(index)}
+                >
+                  <TypographySmall className="block truncate font-normal leading-snug">
+                    {suggestion.displayName}
+                  </TypographySmall>
+                </li>
+              );
+            })}
+          </ul>
+
+          {suggestions.length > 0 && (
+            <TypographyMuted className="border-t text-xs">
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block rounded-b-md px-3 py-2 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {t("credit")}
+              </a>
+            </TypographyMuted>
+          )}
+        </div>
       )}
     </div>
   );

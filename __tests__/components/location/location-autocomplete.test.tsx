@@ -37,3 +37,14 @@ it("offers no suggestion while it is disabled", () => {
 
   expect(screen.queryByRole("option")).not.toBeInTheDocument();
 });
+
+it("credits OpenStreetMap under the results, outside the list of options", () => {
+  renderWithMessages(field(false));
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
+
+  const credit = screen.getByRole("link", { name: "Addresses: © OpenStreetMap contributors" });
+  expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+  expect(screen.getByRole("listbox")).not.toContainElement(credit);
+});
