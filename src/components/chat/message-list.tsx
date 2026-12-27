@@ -112,12 +112,13 @@ function OlderMessagesLayer({
 
   if (olderFailure && !isBelowTop) {
     return (
-      <div className="absolute inset-x-0 top-0 z-10 bg-background *:py-3">
+      <div className="absolute inset-x-0 top-0 z-10 bg-background">
         <LoadError
           headingId={headingId}
           onRetry={onLoadOlder}
           isLoading={isLoadingOlder}
           failure={olderFailure}
+          className="py-3"
         />
       </div>
     );

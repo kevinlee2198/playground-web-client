@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
 import { focusHeading } from "@/lib/focus-heading";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 
@@ -12,9 +13,16 @@ interface LoadErrorProps {
   onRetry: () => void;
   isLoading: boolean;
   failure: "signIn" | "failed";
+  className?: string;
 }
 
-export function LoadError({ headingId, onRetry, isLoading, failure }: LoadErrorProps) {
+export function LoadError({
+  headingId,
+  onRetry,
+  isLoading,
+  failure,
+  className,
+}: LoadErrorProps) {
   const t = useTranslations("common");
   const retryRef = useRef<HTMLButtonElement>(null);
   const focusShownHeading = useEffectEvent(() => focusHeading(headingId));
@@ -27,7 +35,7 @@ export function LoadError({ headingId, onRetry, isLoading, failure }: LoadErrorP
   }, []);
 
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-8">
+    <div className={cn("flex flex-col items-center justify-center gap-3 py-8", className)}>
       <div role="alert" className="min-h-5">
         {isLoading ? null : (
           <TypographyMuted>
