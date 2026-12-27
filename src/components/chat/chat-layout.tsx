@@ -32,8 +32,6 @@ interface ChatLayoutProps {
   currentUserId: string;
 }
 
-type MobileView = "list" | "conversation";
-
 function withRoom(rooms: ChatRoomEdge[], room: ChatRoomNode): ChatRoomEdge[] {
   const entry = { node: room };
   return rooms.some(({ node }) => node.id === room.id)
@@ -47,9 +45,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const roomInAddress = useSearchParams().get("room") || null;
 
   const [selectedRoomId, setSelectedRoomId] = useState(roomInAddress);
-  const [mobileView, setMobileView] = useState<MobileView>(
-    roomInAddress ? "conversation" : "list",
-  );
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
   const { rooms, more, changeRooms, readAgain } = useChatRooms(firstPage);
@@ -76,21 +71,21 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
   const listId = useId();
   const conversationId = useId();
-  const shownRef = useRef({ mobileView, selectedRoomId });
+  const shownRoomIdRef = useRef(selectedRoomId);
   useLayoutEffect(() => {
-    const shown = shownRef.current;
-    if (shown.mobileView === mobileView && shown.selectedRoomId === selectedRoomId) return;
-    shownRef.current = { mobileView, selectedRoomId };
+    const shownBefore = shownRoomIdRef.current;
+    if (shownBefore === selectedRoomId) return;
+    shownRoomIdRef.current = selectedRoomId;
 
     const focused = document.activeElement;
     if (focused !== document.body && focused?.checkVisibility()) return;
-    if (mobileView === "conversation") {
+    if (selectedRoomId) {
       focusHeading(conversationId);
     } else {
-      const row = document.getElementById(chatRowId(selectedRoomId ?? ""));
+      const row = document.getElementById(chatRowId(shownBefore ?? ""));
       focusHeading(row?.id ?? listId);
     }
-  }, [mobileView, selectedRoomId, listId, conversationId]);
+  }, [selectedRoomId, listId, conversationId]);
 
   const dispatchToConversation = useCallback((event: ChatRoomEvent) => {
     conversationListenersRef.current.forEach((listener) => listener(event));
@@ -110,9 +105,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const removeRoom = useCallback(
     (roomId: string) => {
       changeRooms((prev) => prev.filter((e) => e.node.id !== roomId));
-      if (roomId !== selectedRoomIdRef.current) return;
-      setSelectedRoomId(null);
-      setMobileView("list");
+      if (roomId === selectedRoomIdRef.current) setSelectedRoomId(null);
     },
     [changeRooms],
   );
@@ -142,11 +135,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     onReconnect: handleReconnect,
   });
 
-  const handleRoomSelect = (roomId: string) => {
-    setSelectedRoomId(roomId);
-    setMobileView("conversation");
-  };
-
   const handleNewRoomCreated = (room: ChatRoomNode) => {
     changeRooms((prev) =>
       prev.some((e) => e.node.id === room.id)
@@ -154,7 +142,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         : [...prev, { node: room }],
     );
     setSelectedRoomId(room.id);
-    setMobileView("conversation");
     setCreateDialogOpen(false);
   };
 
@@ -165,7 +152,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         role="region"
         aria-label={t("conversations")}
         className={`w-full shrink-0 border-r outline-none md:w-80 ${
-          mobileView === "conversation" ? "hidden md:flex" : "flex"
+          selectedRoomId ? "hidden md:flex" : "flex"
         } flex-col`}
       >
         <ChatRoomList
@@ -173,14 +160,14 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
           more={more}
           selectedRoomId={selectedRoomId}
           currentUserId={currentUserId}
-          onSelectRoom={handleRoomSelect}
+          onSelectRoom={setSelectedRoomId}
           onNewChatClick={() => setCreateDialogOpen(true)}
         />
       </div>
 
       <div
         className={`flex-1 ${
-          mobileView === "list" ? "hidden md:flex" : "flex"
+          selectedRoomId ? "flex" : "hidden md:flex"
         } flex-col`}
       >
         {selectedRoomId ? (
@@ -189,7 +176,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
             id={conversationId}
             roomId={selectedRoomId}
             currentUserId={currentUserId}
-            onBack={() => setMobileView("list")}
+            onBack={() => setSelectedRoomId(null)}
             onLeft={() => removeRoom(selectedRoomId)}
             subscribeToEvents={subscribeToConversationEvents}
             reconnectCounter={reconnectCounter}

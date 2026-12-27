@@ -22,6 +22,8 @@ import { outcomeOf } from "@/hooks/use-change";
 import type { ChatRoomEvent } from "@/hooks/use-chat-subscription";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
+import { useIsPageVisible } from "@/hooks/use-is-page-visible";
+import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { uploadToS3 } from "@/lib/s3-upload";
 import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
@@ -34,6 +36,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { markChatRoomRead } from "./actions";
 import { addMembers, type MembersChange, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
@@ -42,6 +45,7 @@ import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
 import type { ChatMessageFragment } from "./message-list.generated";
+import { laterMessage } from "./message-thread";
 
 interface ConversationViewProps {
   id: string;
@@ -115,6 +119,12 @@ export function ConversationView({
   const [isDeleting, setIsDeleting] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
 
+  const [newestToMark, setNewestToMark] = useState<ChatMessageFragment | null>(null);
+  const markRead = useMarkRead((messageId) =>
+    markChatRoomRead(owner, { chatRoomId: roomId, messageId }),
+  );
+  const isOnScreen = useIsPageVisible() && Boolean(room && messagesPageInfo);
+
   const messageListRef = useRef<MessageListHandle>(null);
 
   const deletedMessageIds = useMemo(
@@ -132,6 +142,15 @@ export function ConversationView({
     toast.add({ title: t("notices.editingInterrupted"), type: "info" });
   });
 
+  const markUpTo = useEffectEvent((message: ChatMessageFragment | undefined) => {
+    if (message) setNewestToMark((held) => laterMessage(held, message));
+  });
+
+  const markShown = useEffectEvent((messageId: string) => void markRead(messageId));
+  useEffect(() => {
+    if (isOnScreen && newestToMark) markShown(newestToMark.id);
+  }, [isOnScreen, newestToMark]);
+
   useEffect(() => {
     const reading = new AbortController();
     const { signal } = reading;
@@ -142,7 +161,10 @@ export function ConversationView({
       const [roomResult, messagesResult] = await readRoomAndMessages(roomId, signal);
       if (!signal.aborted) {
         roomRead.show(roomResult);
-        if (messagesResult.kind === "loaded") messagesRead.show(messagesResult.data);
+        if (messagesResult.kind === "loaded") {
+          messagesRead.show(messagesResult.data);
+          markUpTo(messagesResult.data.edges.at(-1)?.node);
+        }
         setFailure(failureOf(roomResult, messagesResult));
         setIsReading(false);
       }
@@ -154,14 +176,23 @@ export function ConversationView({
     return () => reading.abort();
   }, [roomId, attempt, startRoomRead, startFirstRead]);
 
+  const isGone = room === null;
+
+  const tryAgain = () => {
+    setIsReading(true);
+    setAttempt((count) => count + 1);
+  };
+
   const handleIncomingEvent = useEffectEvent((event: ChatRoomEvent) => {
     if (event.chatRoomId !== roomId) return;
+    if (isGone && !isReading) tryAgain();
 
     if ("chatMessage" in event) {
       const message = event.chatMessage;
       if (!message) return;
       if (event.__typename === "ChatMessageSentEvent") {
         addArrived(message);
+        markUpTo(message);
         return;
       }
       applyLiveChange(message);
@@ -208,7 +239,10 @@ export function ConversationView({
       const [roomResult, messagesResult] = await readRoomAndMessages(roomId, signal);
       if (!signal.aborted) {
         roomRead.show(roomResult);
-        if (messagesResult.kind === "loaded") showReconnectPage(messagesRead, messagesResult.data);
+        if (messagesResult.kind === "loaded") {
+          showReconnectPage(messagesRead, messagesResult.data);
+          markUpTo(messagesResult.data.edges.at(-1)?.node);
+        }
       }
       roomRead.end();
       messagesRead.end();
@@ -360,11 +394,6 @@ export function ConversationView({
     void readRoomAgain();
   };
 
-  const tryAgain = () => {
-    setIsReading(true);
-    setAttempt((count) => count + 1);
-  };
-
   const openDeleteDialog = (messageId: string) => {
     setMessageToDelete(messageId);
     setDeleteDialogOpen(true);
@@ -375,7 +404,6 @@ export function ConversationView({
   );
   const currentUserRole: ChatRoomRole | null =
     currentUserMember?.node.role || null;
-  const isGone = room === null;
 
   return (
     <div

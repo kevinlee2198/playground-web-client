@@ -20,6 +20,7 @@ import {
   answerChatPage,
   answerChatViewer,
   answerConversations,
+  answerMarkingAsRead,
   messagesPage,
 } from "../fixtures/chat-answers";
 import { answerFeed } from "../fixtures/game-list-answers";
@@ -103,6 +104,13 @@ function roomInList(page: Page, roomName: string) {
 
 function focusedAround(page: Page, inside: Locator) {
   return page.locator("div:focus").filter({ has: inside });
+}
+
+async function marking(page: Page, { id }: ChatMessageFragment) {
+  const response = await page.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes(`"messageId":"${id}"`)),
+  );
+  expect(await response.text()).toContain('"kind":"worked"');
 }
 
 async function goToTheFeed(page: Page) {
@@ -523,21 +531,24 @@ test.describe("Chat Page", () => {
     await expect(authenticatedPage).toHaveURL(/\/en\/chat\?room=room-elsewhere$/);
   });
 
-  test("on a phone Back closes the chat and shows the list, and a chat opens again", async ({
+  test("on a phone opening a chat reads it, Back closes it and shows the list, and it opens again", async ({
     authenticatedPage,
     next,
   }) => {
     await authenticatedPage.setViewportSize({ width: 390, height: 844 });
     answerChatPage(next, { rooms: [chatNumber(1)] });
-    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const conversation = greetingIn({ id: "room-1", name: "Chat number 1" });
+    answerConversations(next, [conversation]);
     const row = roomInList(authenticatedPage, "Chat number 1");
     const message = messageIn(authenticatedPage, "Chat number 1");
 
     await authenticatedPage.goto("/en/chat");
     await waitUntilLive(row);
+    const marks = marking(authenticatedPage, conversation.messages[0]);
     await row.click();
     await expect(message).toBeVisible();
     await expect(row).toBeHidden();
+    await marks;
 
     await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
     await expect(row).toBeVisible();
@@ -637,6 +648,7 @@ test.describe("Chat Page", () => {
     const { room, messages } = greetingIn({ id: "room-1", name: "Chat number 1" });
     let canLoad = false;
     answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerMarkingAsRead(next);
     next.onFetch(answer(ChatRoomDocument, () => ({ data: { chatRoom: room } })));
     next.onFetch(
       answer(ChatMessagesDocument, () =>

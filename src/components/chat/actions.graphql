@@ -1,0 +1,8 @@
+mutation ReadChatRoom($input: ReadChatRoomInput!) {
+  readChatRoom(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

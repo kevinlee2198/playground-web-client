@@ -36,6 +36,13 @@ function byDate({ node: a }: MessageEntry, { node: b }: MessageEntry) {
   );
 }
 
+export function laterMessage(
+  held: ChatMessageFragment | null,
+  incoming: ChatMessageFragment,
+): ChatMessageFragment {
+  return held && byDate({ node: held }, { node: incoming }) > 0 ? held : incoming;
+}
+
 export function mergeMessages(
   thread: MessageThread,
   incoming: MessageEntry[],

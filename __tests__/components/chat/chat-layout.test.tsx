@@ -42,6 +42,7 @@ vi.mock("@/app/[locale]/chat/actions", () => ({
   updateMessage: mocks.updateMessage,
   deleteMessage: mocks.deleteMessage,
 }));
+vi.mock("@/components/chat/actions", () => ({ markChatRoomRead: vi.fn() }));
 vi.mock("@/app/api/read/chat-rooms/read-chat-rooms", () => ({
   readChatRooms: mocks.readChatRooms,
 }));
@@ -645,6 +646,17 @@ describe("ChatLayout dots", () => {
     fireEvent.click(roomButton("Alpha"));
     fireEvent.click(roomButton("Bravo"));
 
+    expect(roomsWithADot()).toEqual(["Alpha"]);
+  });
+
+  it("closes the chat with Back, so that its next message gets a dot", async () => {
+    await openRoom("r-alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.queryByRole("list", { name: "Thread" })).not.toBeInTheDocument();
+    expect(address()).toBe("/en/chat");
+
+    emit(sent(unread(alpha), text("a2", "alpha news", 0)));
     expect(roomsWithADot()).toEqual(["Alpha"]);
   });
 });
@@ -1849,6 +1861,18 @@ describe("ChatLayout conversation answers out of order", () => {
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
       expect(mocks.toastAdd).not.toHaveBeenCalled();
+    });
+
+    it("opens a chat again when the person is added back", async () => {
+      mocks.readChatRoom.mockResolvedValueOnce({ kind: "notFound" });
+      mocks.readChatMessages.mockResolvedValueOnce({ kind: "notFound" });
+      renderLayout({ roomInAddress: "r-alpha" });
+      await screen.findByText("Conversation not found");
+
+      await act(async () => mocks.subscription.onEvent!(memberAdded(alpha, me)));
+
+      expect(within(thread()).getByText("alpha hello")).toBeInTheDocument();
+      expect(screen.queryByText("Conversation not found")).not.toBeInTheDocument();
     });
 
     it("says not found when the room is gone after a reconnect", async () => {
