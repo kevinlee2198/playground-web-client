@@ -23,11 +23,12 @@ import { useChange } from "@/hooks/use-change";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
+import { focusHeading } from "@/lib/focus-heading";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { addChatMembers, changeMemberRole, leaveChat, removeMember } from "./actions";
 import {
   addMembers,
@@ -124,6 +125,21 @@ export function MemberListPanel({
   const memberRowId = (memberId: string) => `${listId}-${memberId}`;
   const lastMember = members.edges.at(-1)?.node;
   const memberUserIds = members.edges.map((edge) => edge.node.user.id);
+
+  const focusTitleIfFocusIsLost = useEffectEvent(() => {
+    if (open && document.activeElement === document.body) focusHeading(titleId);
+  });
+  useLayoutEffect(() => focusTitleIfFocusIsLost(), [members.edges]);
+
+  if (addDialogOpen && !canAddMember) {
+    setAddDialogOpen(false);
+    setChosen([]);
+  }
+
+  const openAddDialog = (addButton: HTMLElement) => {
+    focusCandidatesRef.current = [addButton];
+    setAddDialogOpen(true);
+  };
 
   const handleAddDialogOpenChange = (newOpen: boolean) => {
     if (isPending) return;
@@ -240,7 +256,7 @@ export function MemberListPanel({
           <div className="mt-4 space-y-4">
             {canAddMember && (
               <Button
-                onClick={() => setAddDialogOpen(true)}
+                onClick={(event) => openAddDialog(event.currentTarget)}
                 className="w-full"
                 variant="outline"
               >
@@ -344,7 +360,7 @@ export function MemberListPanel({
       </Sheet>
 
       <Dialog open={addDialogOpen} onOpenChange={handleAddDialogOpenChange}>
-        <DialogContent>
+        <DialogContent finalFocus={focusAfterQuestion}>
           <DialogHeader>
             <DialogTitle>{t("add")}</DialogTitle>
           </DialogHeader>
