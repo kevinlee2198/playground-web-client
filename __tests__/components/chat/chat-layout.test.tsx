@@ -381,9 +381,10 @@ function renderLayout({
   hasMore = false,
   roomInAddress = null as string | null,
   wrapper = undefined as typeof StrictMode | undefined,
+  onMount = undefined as Promise<RoomsAnswer> | undefined,
 } = {}) {
   if (roomInAddress) window.history.replaceState(null, "", `/en/chat?room=${roomInAddress}`);
-  mocks.readChatRooms.mockResolvedValueOnce(loaded(rooms, hasMore));
+  mocks.readChatRooms.mockReturnValueOnce(onMount ?? Promise.resolve(loaded(rooms, hasMore)));
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="America/New_York">
       <ChatLayout firstPage={page(rooms, hasMore)} currentUserId={me.id} />
@@ -675,6 +676,27 @@ describe("ChatLayout reads of the list and live events", () => {
     await reachTheEnd();
     expect(roomNames()).toEqual(["Alpha", "Charlie"]);
   });
+
+  it.each(["before", "after"])(
+    "asks once for a page that is read beside the list and answers %s it",
+    async (order) => {
+      renderLayout({ rooms: [alpha], hasMore: true, onMount: answer.promise });
+      const next = Promise.withResolvers<RoomsAnswer>();
+      mocks.readChatRooms.mockReturnValueOnce(next.promise);
+      await reachTheEnd();
+
+      const answers = [
+        () => next.resolve(loaded([foxtrot])),
+        () => answer.resolve(loaded([alpha], true)),
+      ];
+      for (const give of order === "before" ? answers : answers.toReversed()) {
+        await act(async () => give());
+      }
+
+      expect(roomNames()).toEqual(["Alpha", "Foxtrot"]);
+      expect(mocks.readChatRooms.mock.calls).toEqual([[{}], [{ after: "next-cursor" }]]);
+    },
+  );
 
   it("keeps the newer of two reads of the list when the older one answers last", async () => {
     renderLayout();
