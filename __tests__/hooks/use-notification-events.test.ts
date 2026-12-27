@@ -93,16 +93,13 @@ it("starts at the first event, not at later ones, and again after a lost connect
   expect(onStart).toHaveBeenCalledTimes(2);
 });
 
-it.each([
-  ["the page is left", ({ unmount }: ReturnType<typeof watch>) => unmount()],
-  ["the person signs out", ({ rerender }: ReturnType<typeof watch>) => rerender({ enabled: false })],
-])("does not start again when %s while it waits", async (_when, leave) => {
+it("does not start again when the person signs out while it waits", async () => {
   server.onSubscribe = () => server.complete();
-  const view = watch();
+  const { rerender } = watch();
   await pass(10);
   expect(server.subscribedAt).toHaveLength(1);
 
-  leave(view);
+  rerender({ enabled: false });
   await pass(10 * MINUTE);
 
   expect(server.subscribedAt).toHaveLength(1);

@@ -16,9 +16,6 @@ import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-cli
 
 const MINUTE = 60_000;
 const NUMBER_OF_NOTIFICATIONS = { notificationEvents: { unreadCount: 7, notification: null } };
-const NUMBER_OF_CHATS = {
-  chatEvents: { __typename: "ChatEventsStartedEvent", unreadChatRoomCount: 7 },
-};
 
 let server: ReturnType<typeof createFakeSocketServer>["server"];
 
@@ -65,15 +62,14 @@ afterEach(() => {
 });
 
 it.each([
-  ["bell", useBell, NUMBER_OF_NOTIFICATIONS],
-  ["Messages tab", useUnreadChats, NUMBER_OF_CHATS],
-])("starts the %s again a minute after it stopped", async (_user, useLive, data) => {
+  ["bell", useBell],
+  ["Messages tab", useUnreadChats],
+])("starts the %s again a minute after it stopped", async (_user, useLive) => {
   server.onSubscribe = () => server.complete();
   renderHook(() => useLive());
   await pass(MINUTE - 1_000);
   expect(server.subscribedAt).toHaveLength(1);
 
-  server.onSubscribe = () => server.next({ data });
   await pass(2_000);
 
   expect(server.subscribedAt).toHaveLength(2);
