@@ -131,6 +131,7 @@ export function mockChatRoomDetail(
           },
         },
       ],
+      pageInfo: { hasNextPage: false, endCursor: null },
     },
     ...overrides,
   };

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { stubEndOfListInView } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
@@ -66,7 +67,8 @@ function renderPanel(
       open
       onOpenChange={vi.fn()}
       roomId="room1"
-      members={members}
+      members={{ edges: members, pageInfo: { hasNextPage: false, endCursor: null } }}
+      readMoreMembers={vi.fn()}
       currentUserId="1"
       isDirectMessage={false}
       currentUserRole={currentUserRole}
@@ -87,6 +89,7 @@ function rolesAfter(onMembersChange: ReturnType<typeof renderPanel>) {
 afterEach(() => {
   cleanup();
   mockOnLeft.mockClear();
+  vi.unstubAllGlobals();
 });
 
 describe("MemberListPanel viewerCan gating", () => {
@@ -177,6 +180,42 @@ describe("MemberListPanel viewerCan gating", () => {
     );
     expect(mockOnLeft).not.toHaveBeenCalled();
   });
+});
+
+it("keeps the keyboard where the next members begin when Try again goes away", async () => {
+  stubEndOfListInView();
+  const panel = (open: boolean, members: ChatRoom["members"]) => (
+    <MemberListPanel
+      open={open}
+      onOpenChange={vi.fn()}
+      roomId="room1"
+      members={members}
+      readMoreMembers={async () => ({ kind: "failed" })}
+      currentUserId="1"
+      isDirectMessage={false}
+      currentUserRole={ChatRoomRole.MEMBER}
+      viewerCan={allFalse}
+      onMembersChange={vi.fn()}
+      onLeft={mockOnLeft}
+    />
+  );
+  const firstPage = {
+    edges: [member("1", ChatRoomRole.MEMBER), member("2", ChatRoomRole.MEMBER)],
+    pageInfo: { hasNextPage: true, endCursor: "a" },
+  };
+  const everybody = {
+    edges: [...firstPage.edges, member("3", ChatRoomRole.MEMBER)],
+    pageInfo: { hasNextPage: false, endCursor: null },
+  };
+  const { rerender } = renderWithMessages(panel(false, firstPage));
+  rerender(panel(true, firstPage));
+  const retry = await screen.findByRole("button", { name: "Try again" });
+  retry.focus();
+
+  rerender(panel(true, everybody));
+
+  expect(retry).not.toBeInTheDocument();
+  expect(document.activeElement).toHaveTextContent(/^User 2/);
 });
 
 it("RemoveMemberDialog confirms with the same word as the button that opened it", () => {

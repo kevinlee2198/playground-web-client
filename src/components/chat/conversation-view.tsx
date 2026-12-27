@@ -92,7 +92,8 @@ export function ConversationView({
   const tRoot = useTranslations();
   const owner = usePageSubject();
 
-  const { room, changeMembers, closeSending, startRoomRead } = useConversationRoom();
+  const { room, changeMembers, readMoreMembers, closeSending, startRoomRead } =
+    useConversationRoom();
   const {
     thread,
     addArrived,
@@ -110,6 +111,7 @@ export function ConversationView({
   const [isReading, setIsReading] = useState(true);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const [olderFailure, setOlderFailure] = useState<"signIn" | "failed" | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -344,8 +346,8 @@ export function ConversationView({
     setIsDeleting(false);
   };
 
-  const handleLoadOlder = async (): Promise<boolean> => {
-    if (!messagesPageInfo?.hasPreviousPage || isLoadingOlder) return true;
+  const handleLoadOlder = async () => {
+    if (!messagesPageInfo?.hasPreviousPage || isLoadingOlder) return;
 
     const olderRead = startOlderRead();
     const { signal } = olderRead;
@@ -356,7 +358,7 @@ export function ConversationView({
     );
     setIsLoadingOlder(false);
     if (result.kind === "loaded") olderRead.show(result.data);
-    return signal.aborted || result.kind === "loaded";
+    setOlderFailure(signal.aborted ? null : failureOf(result));
   };
 
   const readRoomAgain = async () => {
@@ -405,6 +407,7 @@ export function ConversationView({
         <>
           <MessageList
             ref={messageListRef}
+            headingId={id}
             messages={messages}
             currentUserId={currentUserId}
             currentUserRole={currentUserRole}
@@ -414,6 +417,7 @@ export function ConversationView({
             onLoadOlder={handleLoadOlder}
             hasOlderMessages={messagesPageInfo.hasPreviousPage}
             isLoadingOlder={isLoadingOlder}
+            olderFailure={olderFailure}
             editingMessageId={editingMessageId}
             onStartEdit={(messageId) => setEditingMessageId(messageId)}
             onSaveEdit={handleEdit}
@@ -470,7 +474,8 @@ export function ConversationView({
           open={membersOpen}
           onOpenChange={setMembersOpen}
           roomId={roomId}
-          members={room.members.edges}
+          members={room.members}
+          readMoreMembers={(after) => readMoreMembers(roomId, after)}
           currentUserId={currentUserId}
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
           onMembersChange={handleMembersChange}

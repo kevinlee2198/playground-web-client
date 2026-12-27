@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadError } from "@/components/playground/load-error";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -36,15 +37,17 @@ export interface MessageListHandle {
 
 interface MessageListProps {
   ref?: React.Ref<MessageListHandle>;
+  headingId: string;
   messages: { node: ChatMessageFragment }[];
   currentUserId: string;
   currentUserRole: ChatRoomRole | null;
   deletedMessageIds: ReadonlySet<string>;
   onReply: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
-  onLoadOlder: () => Promise<boolean>;
+  onLoadOlder: () => void;
   hasOlderMessages: boolean;
   isLoadingOlder: boolean;
+  olderFailure: "signIn" | "failed" | null;
   editingMessageId: string | null;
   onStartEdit: (messageId: string) => void;
   onSaveEdit: (messageId: string, content: string) => void;
@@ -62,7 +65,6 @@ function flashHighlight(messageId: string) {
 export function MessageList(props: MessageListProps) {
   const { isLoadingOlder } = props;
   const t = useTranslations("chat");
-  const tCommon = useTranslations("common");
   const prefersReducedMotion = usePrefersReducedMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -78,6 +80,9 @@ export function MessageList(props: MessageListProps) {
           aria-label={t("thread.ariaLabel")}
           className="scrollbar-thumb-border scrollbar-track-transparent"
         >
+          <div className="sticky top-0 z-10 h-0">
+            <OlderMessagesLayer {...props} />
+          </div>
           <MessageScrollerContent
             className="gap-1 py-4"
             aria-busy={isLoadingOlder || undefined}
@@ -86,18 +91,6 @@ export function MessageList(props: MessageListProps) {
           </MessageScrollerContent>
         </MessageScrollerViewport>
 
-        {/* Load-older indicator: absolute overlay, sibling of Viewport — NOT a Content child */}
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-2"
-          aria-hidden="true"
-        >
-          {isLoadingOlder && (
-            <TypographyMuted className="rounded-full bg-background/90 px-3 py-1 shadow-sm">
-              {tCommon("pending.loading")}
-            </TypographyMuted>
-          )}
-        </div>
-
         <MessageScrollerButton
           direction="end"
           behavior={prefersReducedMotion ? "auto" : "smooth"}
@@ -105,6 +98,38 @@ export function MessageList(props: MessageListProps) {
         />
       </MessageScroller>
     </MessageScrollerProvider>
+  );
+}
+
+function OlderMessagesLayer({
+  headingId,
+  onLoadOlder,
+  isLoadingOlder,
+  olderFailure,
+}: Pick<MessageListProps, "headingId" | "onLoadOlder" | "isLoadingOlder" | "olderFailure">) {
+  const tCommon = useTranslations("common");
+  const { start: isBelowTop } = useMessageScrollerScrollable();
+
+  if (olderFailure && !isBelowTop) {
+    return (
+      <LoadError
+        headingId={headingId}
+        onRetry={onLoadOlder}
+        isLoading={isLoadingOlder}
+        failure={olderFailure}
+        className="bg-background py-3"
+      />
+    );
+  }
+
+  return (
+    <div className="pointer-events-none flex justify-center pt-2" aria-hidden="true">
+      {isLoadingOlder && (
+        <TypographyMuted className="rounded-full bg-background/90 px-3 py-1 shadow-sm">
+          {tCommon("pending.loading")}
+        </TypographyMuted>
+      )}
+    </div>
   );
 }
 
@@ -151,20 +176,13 @@ function MessageListInner({
   // would eagerly fetch on every mount and double-fire in the stale window.
   const prevStart = useRef(start);
 
-  const triggerLoadOlder = useCallback(async () => {
-    const success = await onLoadOlder();
-    if (!success) {
-      toast.add({ title: t("errors.loadOlder"), type: "error" });
-    }
-  }, [onLoadOlder, t]);
-
   useEffect(() => {
     const was = prevStart.current;
     prevStart.current = start;
     if (was && !start && hasOlderMessages && !isLoadingOlder) {
-      void triggerLoadOlder();
+      onLoadOlder();
     }
-  }, [start, hasOlderMessages, isLoadingOlder, triggerLoadOlder]);
+  }, [start, hasOlderMessages, isLoadingOlder, onLoadOlder]);
 
   const lastFallbackCount = useRef(-1);
   useEffect(() => {
@@ -174,11 +192,11 @@ function MessageListInner({
       const vp = viewportRef.current;
       if (vp && vp.scrollHeight <= vp.clientHeight) {
         lastFallbackCount.current = threadItems.length;
-        void triggerLoadOlder();
+        onLoadOlder();
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [hasOlderMessages, isLoadingOlder, threadItems.length, viewportRef, triggerLoadOlder]);
+  }, [hasOlderMessages, isLoadingOlder, threadItems.length, viewportRef, onLoadOlder]);
 
   const onScrollToReply = useCallback(
     (messageId: string) => {

@@ -14,7 +14,7 @@ function byNewest(a: ChatRoomEdge, b: ChatRoomEdge) {
 function createRoomsWriters(setList: Dispatch<SetStateAction<ChatRoomsPage>>) {
   const whole = createAnswerOrder<ChatRoomsPage>();
   const pages = createAnswerOrder<ChatRoomsPage>();
-  let timesReplaced = 0;
+  let readsOfTheWhole = 0;
 
   return {
     changeRooms(change: (rooms: ChatRoomEdge[]) => ChatRoomEdge[]) {
@@ -24,22 +24,23 @@ function createRoomsWriters(setList: Dispatch<SetStateAction<ChatRoomsPage>>) {
       setList(changeList);
     },
     async readAgain() {
+      readsOfTheWhole += 1;
       const { settle, end } = whole.start();
       const result = await readChatRooms({});
       const list = result.kind === "loaded" ? settle(result.data) : undefined;
       end();
-      if (!list) return;
-      timesReplaced += 1;
-      setList(list);
+      if (list) setList(list);
     },
     async readPage(after: string) {
-      const replacedBefore = timesReplaced;
+      const readsBefore = readsOfTheWhole;
       const { settle, end } = pages.start();
       const result = await readChatRooms({ after });
       const page = result.kind === "loaded" ? settle(result.data) : undefined;
       end();
-      if (page && timesReplaced === replacedBefore) {
-        setList((shown) => withNextPage(shown, after, page));
+      if (page && readsOfTheWhole === readsBefore) {
+        const addPage = (shown: ChatRoomsPage) => withNextPage(shown, after, page);
+        whole.recordChange(addPage);
+        setList(addPage);
       }
       return result;
     },

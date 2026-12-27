@@ -2,6 +2,7 @@
 
 import { addMember, leaveChat, removeMember, updateMemberRole } from "@/app/[locale]/chat/actions";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
+import { EndOfList } from "@/components/playground/end-of-list";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,14 +31,15 @@ import {
 } from "@/components/ui/sheet";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
+import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
+import type { ReadResult } from "@/lib/graphql/read-for";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
-import type { ChatRoomMemberFragment } from "./member-list-panel.generated";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 const MutualFollowSelector = dynamic(
@@ -52,11 +54,21 @@ function canRemoveMember(currentUserRole: ChatRoomRole | null, targetRole: ChatR
   return false;
 }
 
-interface MemberListPanelProps {
+interface MembersToRead {
+  members: ChatRoom["members"];
+  readMoreMembers: (after: string) => Promise<ReadResult<unknown>>;
+}
+
+function MoreMembers({ members, readMoreMembers, headingId }: MembersToRead & { headingId: string }) {
+  const more = useMoreOfLiveList(members.pageInfo, readMoreMembers);
+
+  return more.hasNextPage ? <EndOfList {...more} headingId={headingId} /> : null;
+}
+
+interface MemberListPanelProps extends MembersToRead {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roomId: string;
-  members: { node: ChatRoomMemberFragment }[];
   currentUserId: string;
   isDirectMessage: boolean;
   onMembersChange: (change: MembersChange) => void;
@@ -70,6 +82,7 @@ export function MemberListPanel({
   onOpenChange,
   roomId,
   members,
+  readMoreMembers,
   currentUserId,
   isDirectMessage,
   onMembersChange,
@@ -95,7 +108,10 @@ export function MemberListPanel({
   const [transferTarget, setTransferTarget] = useState<{ userId: string; name: string } | null>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
 
-  const memberUserIds = members.map((edge) => edge.node.user.id);
+  const listId = useId();
+  const memberRowId = (memberId: string) => `${listId}-${memberId}`;
+  const lastMember = members.edges.at(-1)?.node;
+  const memberUserIds = members.edges.map((edge) => edge.node.user.id);
 
   const handleAddMembers = () => {
     if (selectedMemberIds.length === 0) {
@@ -258,8 +274,8 @@ export function MemberListPanel({
             )}
 
             <ScrollArea className="h-[calc(100vh-200px)]">
-              <div className="space-y-3">
-                {members.map((edge) => {
+              <div id={listId} className="space-y-3">
+                {members.edges.map((edge) => {
                   const member = edge.node;
                   const isCurrentUser = member.user.id === currentUserId;
                   const memberName = member.user.displayName;
@@ -274,6 +290,7 @@ export function MemberListPanel({
                   return (
                     <div
                       key={member.id}
+                      id={memberRowId(member.id)}
                       className="flex flex-wrap items-center justify-between rounded-md border p-3"
                     >
                       <div>
@@ -347,6 +364,11 @@ export function MemberListPanel({
                     </div>
                   );
                 })}
+                <MoreMembers
+                  members={members}
+                  readMoreMembers={readMoreMembers}
+                  headingId={lastMember ? memberRowId(lastMember.id) : listId}
+                />
               </div>
             </ScrollArea>
           </div>

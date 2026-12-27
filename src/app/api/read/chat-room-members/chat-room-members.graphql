@@ -1,0 +1,15 @@
+query ChatRoomMembers($chatRoomId: ID!, $after: String) {
+  chatRoom(id: $chatRoomId) {
+    members(first: 50, after: $after) {
+      edges {
+        node {
+          ...ChatRoomMember
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
