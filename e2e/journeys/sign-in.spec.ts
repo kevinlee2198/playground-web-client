@@ -7,7 +7,7 @@ test(
   "a new person signs in, sees her profile, signs out, and is asked for her password again",
   { tag: "@engines" },
   async ({ page }) => {
-    const person = await makePerson();
+    const person = await makePerson("Ann", { hasAccount: false });
     const main = page.locator("#main-content");
 
     await page.goto("/en/games");
