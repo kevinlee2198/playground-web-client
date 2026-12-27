@@ -1,16 +1,6 @@
 "use client";
 
 import { EndOfList } from "@/components/playground/end-of-list";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +38,7 @@ import {
   setRole,
   transferOwnershipTo,
 } from "./chat-members";
+import { MemberQuestion } from "./member-question";
 import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
@@ -126,7 +117,7 @@ export function MemberListPanel({
   const [memberToRemove, setMemberToRemove] = useState<ListedMember["user"] | null>(null);
   const [transferTarget, setTransferTarget] = useState<string | null>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
-  const focusAfterQuestionRef = useRef<HTMLElement[]>([]);
+  const focusCandidatesRef = useRef<HTMLElement[]>([]);
 
   const titleId = useId();
   const listId = useId();
@@ -155,8 +146,8 @@ export function MemberListPanel({
     });
   };
 
-  const readAgainAfterRefusal = () => {
-    focusAfterQuestionRef.current = [];
+  const closeQuestionAndReadAgain = () => {
+    focusCandidatesRef.current = [];
     setRemoveDialogOpen(false);
     setTransferTarget(null);
     setLeaveDialogOpen(false);
@@ -164,22 +155,22 @@ export function MemberListPanel({
   };
 
   const focusAfterQuestion = () =>
-    focusAfterQuestionRef.current.find((element) => element.isConnected) ??
+    focusCandidatesRef.current.find((element) => element.isConnected) ??
     document.getElementById(titleId);
 
   const askToRemove = (removeButton: HTMLElement, user: ListedMember["user"]) => {
-    focusAfterQuestionRef.current = [removeButton, ...firstButtonsOfOtherRows(removeButton)];
+    focusCandidatesRef.current = [removeButton, ...firstButtonsOfOtherRows(removeButton)];
     setMemberToRemove(user);
     setRemoveDialogOpen(true);
   };
 
   const askToTransfer = (transferButton: HTMLElement, userId: string) => {
-    focusAfterQuestionRef.current = [transferButton, rowAround(transferButton)];
+    focusCandidatesRef.current = [transferButton, rowAround(transferButton)];
     setTransferTarget(userId);
   };
 
   const askToLeave = (leaveButton: HTMLElement) => {
-    focusAfterQuestionRef.current = [leaveButton];
+    focusCandidatesRef.current = [leaveButton];
     setLeaveDialogOpen(true);
   };
 
@@ -191,7 +182,7 @@ export function MemberListPanel({
         onMembersChange(removeMemberOf(userId));
         setRemoveDialogOpen(false);
       },
-      readAgain: readAgainAfterRefusal,
+      readAgain: closeQuestionAndReadAgain,
     });
   };
 
@@ -210,7 +201,7 @@ export function MemberListPanel({
         onMembersChange(transferOwnershipTo(transferTarget));
         setTransferTarget(null);
       },
-      readAgain: readAgainAfterRefusal,
+      readAgain: closeQuestionAndReadAgain,
     });
   };
 
@@ -221,7 +212,7 @@ export function MemberListPanel({
         onOpenChange(false);
         onLeft();
       },
-      readAgain: readAgainAfterRefusal,
+      readAgain: closeQuestionAndReadAgain,
     });
   };
 
@@ -395,49 +386,27 @@ export function MemberListPanel({
         />
       )}
 
-      <AlertDialog
+      <MemberQuestion
         open={!!transferTarget}
-        onOpenChange={isPending ? undefined : () => setTransferTarget(null)}
-      >
-        <AlertDialogContent finalFocus={focusAfterQuestion}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("transferConfirmDescription")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>{tCommon("actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmTransfer}
-              disabled={isPending}
-              focusableWhenDisabled
-            >
-              {tCommon("actions.transferOwnership")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={() => setTransferTarget(null)}
+        title={tCommon("actions.transferOwnership")}
+        description={t("transferConfirmDescription")}
+        confirmLabel={tCommon("actions.transferOwnership")}
+        onConfirm={handleConfirmTransfer}
+        isSending={isPending}
+        finalFocus={focusAfterQuestion}
+      />
 
-      <AlertDialog
+      <MemberQuestion
         open={leaveDialogOpen}
-        onOpenChange={isPending ? undefined : setLeaveDialogOpen}
-      >
-        <AlertDialogContent finalFocus={focusAfterQuestion}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("leaveChat")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("leaveConfirmDescription")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>{tCommon("actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleLeaveChat} disabled={isPending} focusableWhenDisabled>
-              {t("leaveChat")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={setLeaveDialogOpen}
+        title={t("leaveChat")}
+        description={t("leaveConfirmDescription")}
+        confirmLabel={t("leaveChat")}
+        onConfirm={handleLeaveChat}
+        isSending={isPending}
+        finalFocus={focusAfterQuestion}
+      />
     </>
   );
 }
