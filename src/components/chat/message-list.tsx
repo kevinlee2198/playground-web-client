@@ -112,23 +112,18 @@ function OlderMessagesLayer({
 
   if (olderFailure && !isBelowTop) {
     return (
-      <div className="absolute inset-x-0 top-0 z-10 bg-background">
-        <LoadError
-          headingId={headingId}
-          onRetry={onLoadOlder}
-          isLoading={isLoadingOlder}
-          failure={olderFailure}
-          className="py-3"
-        />
-      </div>
+      <LoadError
+        headingId={headingId}
+        onRetry={onLoadOlder}
+        isLoading={isLoadingOlder}
+        failure={olderFailure}
+        className="bg-background py-3"
+      />
     );
   }
 
   return (
-    <div
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-2"
-      aria-hidden="true"
-    >
+    <div className="pointer-events-none flex justify-center pt-2" aria-hidden="true">
       {isLoadingOlder && (
         <TypographyMuted className="rounded-full bg-background/90 px-3 py-1 shadow-sm">
           {tCommon("pending.loading")}
