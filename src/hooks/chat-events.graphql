@@ -1,25 +1,7 @@
 subscription ChatEvents {
   chatEvents {
     __typename
-    ... on ChatMessageSentEvent {
-      chatRoomId
-      chatRoom {
-        ...ChatRoomEntry
-      }
-      chatMessage {
-        ...ChatMessage
-      }
-    }
-    ... on ChatMessageUpdatedEvent {
-      chatRoomId
-      chatRoom {
-        ...ChatRoomEntry
-      }
-      chatMessage {
-        ...ChatMessage
-      }
-    }
-    ... on ChatMessageDeletedEvent {
+    ... on ChatMessageEvent {
       chatRoomId
       chatRoom {
         ...ChatRoomEntry
