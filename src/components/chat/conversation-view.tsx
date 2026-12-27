@@ -7,13 +7,21 @@ import {
   updateMessage,
 } from "@/app/[locale]/chat/actions";
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
+import {
+  type ChatMessagesPage,
+  readChatMessages,
+} from "@/app/api/read/chat-messages/read-chat-messages";
+import { readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { usePageSubject } from "@/components/auth/page-person";
+import { LoadError } from "@/components/playground/load-error";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { type ReconnectRead, useConversationThread } from "@/hooks/use-conversation-thread";
+import type { ReadResult } from "@/lib/graphql/read-for";
 import { uploadToS3 } from "@/lib/s3-upload";
 import type { ChatEvent } from "@/lib/types/chat-event";
 import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
@@ -28,16 +36,15 @@ import {
 } from "react";
 import { addMembers, type MembersChange, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
-import { readChatRoom, readMessages } from "./conversation-reads";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
 import { MemberListPanel } from "./member-list-panel";
 import { MessageInput } from "./message-input";
 import { MessageList, type MessageListHandle } from "./message-list";
 import type { ChatMessageFragment } from "./message-list.generated";
-import type { MessagesPage } from "./message-thread";
 
 interface ConversationViewProps {
+  id: string;
   roomId: string;
   currentUserId: string;
   onBack: () => void;
@@ -59,7 +66,13 @@ function didUserMessageChange(
   );
 }
 
+function failureOf(...results: ReadResult<unknown>[]) {
+  if (results.some(({ kind }) => kind === "signIn")) return "signIn";
+  return results.every(({ kind }) => kind === "loaded") ? null : "failed";
+}
+
 export function ConversationView({
+  id,
   roomId,
   currentUserId,
   onBack,
@@ -85,7 +98,9 @@ export function ConversationView({
   const { edges: messages, pageInfo: messagesPageInfo } = thread;
   const [replyTo, setReplyTo] = useState<UserChatMessage | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [isReading, setIsReading] = useState(true);
+  const [failure, setFailure] = useState<ReturnType<typeof failureOf>>(null);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
@@ -115,34 +130,24 @@ export function ConversationView({
     const roomRead = startRoomRead();
     const messagesRead = startFirstRead();
 
-    const fetchData = async () => {
-      try {
-        const [roomData, messagesData] = await Promise.all([
-          readChatRoom(roomId, signal),
-          readMessages(roomId, { signal }),
-        ]);
-        if (signal.aborted) return;
-
-        if (roomData) {
-          roomRead.show(roomData);
-        } else if (!roomRead.isOutdated()) {
-          toast.add({ title: t("errors.roomNotFound"), type: "error" });
-        }
-        if (messagesData) messagesRead.show(messagesData);
-      } catch (error) {
-        if (signal.aborted || roomRead.isOutdated()) return;
-        console.error("Failed to load conversation:", error);
-        toast.add({ title: t("errors.loadMessages"), type: "error" });
-      } finally {
-        roomRead.end();
-        messagesRead.end();
-        if (!signal.aborted) setIsLoading(false);
+    const readConversation = async () => {
+      const [roomResult, messagesResult] = await Promise.all([
+        readChatRoom({ id: roomId }, signal),
+        readChatMessages({ chatRoomId: roomId }, signal),
+      ]);
+      if (!signal.aborted) {
+        roomRead.show(roomResult);
+        if (messagesResult.kind === "loaded") messagesRead.show(messagesResult.data);
+        setFailure(failureOf(roomResult, messagesResult));
+        setIsReading(false);
       }
+      roomRead.end();
+      messagesRead.end();
     };
 
-    fetchData();
+    void readConversation();
     return () => reading.abort();
-  }, [roomId, t, startRoomRead, startFirstRead]);
+  }, [roomId, attempt, startRoomRead, startFirstRead]);
 
   const handleIncomingEvent = useEffectEvent((event: ChatEvent) => {
     if (event.chatRoomId !== roomId) return;
@@ -182,7 +187,7 @@ export function ConversationView({
     [subscribeToEvents],
   );
 
-  const showReconnectPage = useEffectEvent((read: ReconnectRead, page: MessagesPage) => {
+  const showReconnectPage = useEffectEvent((read: ReconnectRead, page: ChatMessagesPage) => {
     const next = read.show(page, thread);
     if (!next || !editingMessageId) return;
     const shown = messages.find(({ node }) => node.id === editingMessageId)?.node;
@@ -198,25 +203,20 @@ export function ConversationView({
     const roomRead = startRoomRead();
     const messagesRead = startReconnectRead();
 
-    const reconnect = async () => {
-      const [messagesData, roomData] = await Promise.all([
-        readMessages(roomId, { signal }),
-        readChatRoom(roomId, signal),
+    const catchUp = async () => {
+      const [roomResult, messagesResult] = await Promise.all([
+        readChatRoom({ id: roomId }, signal),
+        readChatMessages({ chatRoomId: roomId }, signal),
       ]);
-      if (signal.aborted) return;
-
-      if (roomData && roomRead.show(roomData)) setIsLoading(false);
-      if (messagesData) showReconnectPage(messagesRead, messagesData);
+      if (!signal.aborted) {
+        roomRead.show(roomResult);
+        if (messagesResult.kind === "loaded") showReconnectPage(messagesRead, messagesResult.data);
+      }
+      roomRead.end();
+      messagesRead.end();
     };
 
-    reconnect()
-      .catch((error: unknown) => {
-        if (!signal.aborted) throw error;
-      })
-      .finally(() => {
-        roomRead.end();
-        messagesRead.end();
-      });
+    void catchUp();
     return () => reading.abort();
   }, [reconnectCounter, roomId, startRoomRead, startReconnectRead]);
 
@@ -269,7 +269,7 @@ export function ConversationView({
       const message = uploadFailureMessage(requested);
       if (message) toast.add({ title: tRoot(message), type: "error" });
       if (requested.kind === "refused" && requested.error.__typename === "RefusedError") {
-        await readRoomAgain();
+        void readRoomAgain();
       }
       throw new Error("Request upload failed");
     }
@@ -348,36 +348,29 @@ export function ConversationView({
     const olderRead = startOlderRead();
     const { signal } = olderRead;
     setIsLoadingOlder(true);
-    try {
-      const result = await readMessages(roomId, {
-        before: messagesPageInfo.startCursor || undefined,
-        signal,
-      });
-      if (signal.aborted) return true;
-      if (!result) return false;
-      olderRead.show(result);
-      return true;
-    } catch (error) {
-      if (signal.aborted) return true;
-      throw error;
-    } finally {
-      setIsLoadingOlder(false);
-    }
+    const result = await readChatMessages(
+      { chatRoomId: roomId, before: messagesPageInfo.startCursor },
+      signal,
+    );
+    setIsLoadingOlder(false);
+    if (result.kind === "loaded") olderRead.show(result.data);
+    return signal.aborted || result.kind === "loaded";
   };
 
   const readRoomAgain = async () => {
     const roomRead = startRoomRead();
-    try {
-      const roomData = await readChatRoom(roomId);
-      if (roomData) roomRead.show(roomData);
-    } finally {
-      roomRead.end();
-    }
+    roomRead.show(await readChatRoom({ id: roomId }));
+    roomRead.end();
   };
 
-  const handleMembersChange = async (change: MembersChange) => {
+  const handleMembersChange = (change: MembersChange) => {
     changeMembers(change);
-    await readRoomAgain();
+    void readRoomAgain();
+  };
+
+  const tryAgain = () => {
+    setIsReading(true);
+    setAttempt((count) => count + 1);
   };
 
   const openDeleteDialog = (messageId: string) => {
@@ -390,85 +383,95 @@ export function ConversationView({
   );
   const currentUserRole: ChatRoomRole | null =
     currentUserMember?.node.role || null;
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <TypographyMuted>{tRoot("common.pending.loading")}</TypographyMuted>
-      </div>
-    );
-  }
-
-  if (!room) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2">
-        <TypographyMuted>{t("errors.roomNotFound")}</TypographyMuted>
-      </div>
-    );
-  }
+  const isGone = room === null;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
+    <div id={id} className="flex flex-1 flex-col overflow-hidden outline-none">
       <ConversationHeader
-        room={room}
+        room={room ?? null}
         currentUserId={currentUserId}
         onToggleMembers={() => setMembersOpen((open) => !open)}
         onBack={onBack}
       />
 
-      <MessageList
-        ref={messageListRef}
-        messages={messages}
-        currentUserId={currentUserId}
-        currentUserRole={currentUserRole}
-        deletedMessageIds={deletedMessageIds}
-        onReply={(message) => setReplyTo(message)}
-        onDelete={openDeleteDialog}
-        onLoadOlder={handleLoadOlder}
-        hasOlderMessages={messagesPageInfo?.hasPreviousPage || false}
-        isLoadingOlder={isLoadingOlder}
-        editingMessageId={editingMessageId}
-        onStartEdit={(messageId) => setEditingMessageId(messageId)}
-        onSaveEdit={handleEdit}
-        onCancelEdit={() => setEditingMessageId(null)}
-      />
+      {room && messagesPageInfo ? (
+        <>
+          <MessageList
+            ref={messageListRef}
+            messages={messages}
+            currentUserId={currentUserId}
+            currentUserRole={currentUserRole}
+            deletedMessageIds={deletedMessageIds}
+            onReply={(message) => setReplyTo(message)}
+            onDelete={openDeleteDialog}
+            onLoadOlder={handleLoadOlder}
+            hasOlderMessages={messagesPageInfo.hasPreviousPage}
+            isLoadingOlder={isLoadingOlder}
+            editingMessageId={editingMessageId}
+            onStartEdit={(messageId) => setEditingMessageId(messageId)}
+            onSaveEdit={handleEdit}
+            onCancelEdit={() => setEditingMessageId(null)}
+          />
 
-      {!room.viewerCan.sendMessage ? (
-        <DmDisabledBanner
-          message={
-            room.__typename === "DirectMessageChatRoom"
-              ? undefined
-              : t("sendDisabled")
-          }
-        />
+          {!room.viewerCan.sendMessage ? (
+            <DmDisabledBanner
+              message={
+                room.__typename === "DirectMessageChatRoom"
+                  ? undefined
+                  : t("sendDisabled")
+              }
+            />
+          ) : (
+            <MessageInput
+              onSendText={handleSendText}
+              onSendMedia={handleSendMedia}
+              replyTo={replyTo}
+              onClearReply={() => setReplyTo(null)}
+            />
+          )}
+
+          <DeleteMessageDialog
+            open={deleteDialogOpen}
+            onOpenChange={setDeleteDialogOpen}
+            onConfirm={handleDelete}
+            isDeleting={isDeleting}
+          />
+        </>
       ) : (
-        <MessageInput
-          onSendText={handleSendText}
-          onSendMedia={handleSendMedia}
-          replyTo={replyTo}
-          onClearReply={() => setReplyTo(null)}
-        />
+        <div className="flex flex-1 flex-col items-center justify-center">
+          <LoadingStatus
+            loading={!isGone && !failure}
+            label={tRoot("common.pending.loading")}
+            size="lg"
+          />
+          <div role="status">
+            {isGone ? <TypographyMuted>{t("errors.roomNotFound")}</TypographyMuted> : null}
+          </div>
+          {!isGone && failure ? (
+            <LoadError
+              headingId={id}
+              onRetry={tryAgain}
+              isLoading={isReading}
+              failure={failure}
+            />
+          ) : null}
+        </div>
       )}
 
-      <DeleteMessageDialog
-        open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
-        onConfirm={handleDelete}
-        isDeleting={isDeleting}
-      />
-
-      <MemberListPanel
-        open={membersOpen}
-        onOpenChange={setMembersOpen}
-        roomId={roomId}
-        members={room.members.edges}
-        currentUserId={currentUserId}
-        isDirectMessage={room.__typename === "DirectMessageChatRoom"}
-        onMembersChange={handleMembersChange}
-        onLeft={onLeft}
-        viewerCan={room.viewerCan}
-        currentUserRole={currentUserRole}
-      />
+      {room ? (
+        <MemberListPanel
+          open={membersOpen}
+          onOpenChange={setMembersOpen}
+          roomId={roomId}
+          members={room.members.edges}
+          currentUserId={currentUserId}
+          isDirectMessage={room.__typename === "DirectMessageChatRoom"}
+          onMembersChange={handleMembersChange}
+          onLeft={onLeft}
+          viewerCan={room.viewerCan}
+          currentUserRole={currentUserRole}
+        />
+      ) : null}
     </div>
   );
 }

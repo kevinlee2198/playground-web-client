@@ -1,3 +1,4 @@
+import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
 import { createAnswerOrder } from "@/components/chat/answer-order";
 import { hasReconnectGap } from "@/components/chat/chat-thread-utils";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
@@ -8,14 +9,13 @@ import {
   mergeMessages,
   mergeNewestPage,
   mergeOlderPage,
-  type MessagesPage,
   type MessageThread,
   restartFromPage,
 } from "@/components/chat/message-thread";
 import { type Dispatch, type SetStateAction, useState } from "react";
 
 function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>) {
-  const order = createAnswerOrder<MessagesPage>();
+  const order = createAnswerOrder<ChatMessagesPage>();
   let arrivedSinceReconnect: Set<string> | null = null;
   let olderRead: AbortController | null = null;
 
@@ -34,7 +34,7 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
       const { settle, end } = order.start();
       return {
         end,
-        show(answer: MessagesPage) {
+        show(answer: ChatMessagesPage) {
           const page = settle(answer);
           if (page) setThread((prev) => mergeNewestPage(prev, page));
         },
@@ -45,7 +45,7 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
       const { settle, end } = order.start();
       return {
         end,
-        show(answer: MessagesPage, shown: MessageThread): MessageThread | undefined {
+        show(answer: ChatMessagesPage, shown: MessageThread): MessageThread | undefined {
           const page = settle(answer);
           if (!page) return undefined;
           const arrived = arrivedSinceReconnect;
@@ -67,7 +67,7 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
       olderRead = reading;
       return {
         signal,
-        show(page: MessagesPage) {
+        show(page: ChatMessagesPage) {
           if (!signal.aborted) setThread((prev) => mergeOlderPage(prev, page));
         },
       };

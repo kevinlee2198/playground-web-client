@@ -1,7 +1,7 @@
 // @vitest-environment node
 import "next/dist/server/node-environment-baseline";
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startKeycloakStub, type KeycloakStub } from "../../../tests/fixtures/keycloak-stub";
 import { GameInvitationStatus, GameRole, GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import { basketballGameList } from "../../helpers/basketball-game-card";
@@ -29,9 +29,14 @@ interface ReadCall {
   variables: object;
 }
 
-async function readAs(jar: CookieJar, { path, load, variables }: ReadCall, data: object = {}) {
+async function readAs(
+  jar: CookieJar,
+  { path, load, variables }: ReadCall,
+  data: object = {},
+  errors?: object[],
+) {
   const { GET } = await load();
-  const send = vi.fn<typeof fetch>(async () => Response.json({ data }));
+  const send = vi.fn<typeof fetch>(async () => Response.json({ data, errors }));
   vi.stubGlobal("fetch", send);
   const query = new URLSearchParams({ variables: JSON.stringify(variables) });
 
@@ -50,6 +55,8 @@ async function readAs(jar: CookieJar, { path, load, variables }: ReadCall, data:
 
 it.each([
   ["blocked-users", () => import("@/app/api/read/blocked-users/route")],
+  ["chat-messages", () => import("@/app/api/read/chat-messages/route")],
+  ["chat-room", () => import("@/app/api/read/chat-room/route")],
   ["chat-rooms", () => import("@/app/api/read/chat-rooms/route")],
   ["current-user", () => import("@/app/api/read/current-user/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
@@ -72,6 +79,11 @@ const blockedUsers = {
   edges: [{ node: { id: "51", displayName: "Blocked 51" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const chatMessages = {
+  edges: [{ node: { __typename: "TextChatMessage", id: "31", content: "Hello" } }],
+  pageInfo: { hasPreviousPage: false, startCursor: null },
+};
+const chatRoom = { __typename: "GroupChatRoom", id: "21", name: "Sunday Group" };
 const chatRooms = {
   edges: [{ node: { __typename: "GroupChatRoom", id: "21", name: "Sunday Group" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -94,6 +106,23 @@ it.each([
     data: { blockedUsers },
     list: blockedUsers,
     asksFor: "($after:String){blockedUsers(first:50 after:$after){",
+  },
+  {
+    path: "chat-messages",
+    load: () => import("@/app/api/read/chat-messages/route"),
+    variables: { chatRoomId: "21", before: "cursor-25" },
+    data: { chatRoom: { chatMessages } },
+    list: chatMessages,
+    asksFor:
+      "($chatRoomId:ID!$before:String){chatRoom(id:$chatRoomId){chatMessages(last:25 before:$before){",
+  },
+  {
+    path: "chat-room",
+    load: () => import("@/app/api/read/chat-room/route"),
+    variables: { id: "21" },
+    data: { chatRoom },
+    list: chatRoom,
+    asksFor: "($id:ID!){chatRoom(id:$id){",
   },
   {
     path: "chat-rooms",
@@ -122,7 +151,7 @@ it.each([
     list: members,
     asksFor: "($gameId:ID!){game(id:$gameId){members(first:50){",
   },
-])("$path gives a person the list, with their token", async ({ data, list, asksFor, ...call }) => {
+])("$path gives a person what they asked for, with their token", async ({ data, list, asksFor, ...call }) => {
   const { result, sent } = await readAs(signedIn, call, data);
 
   expect(result).toEqual({ kind: "loaded", data: list });
@@ -206,4 +235,21 @@ it.each([
   const { result } = await readAs(createCookieJar(), { path, load, variables }, { user: { [path]: null } });
 
   expect(result).toEqual({ kind: "notFound" });
+});
+
+describe.each([
+  ["chat-room", () => import("@/app/api/read/chat-room/route"), { id: "21" }],
+  ["chat-messages", () => import("@/app/api/read/chat-messages/route"), { chatRoomId: "21" }],
+])("%s", (path, load, variables) => {
+  it.each([
+    ["not found", "FORBIDDEN", "notFound"],
+    ["not found", "NOT_FOUND", "notFound"],
+    ["that it failed", "INTERNAL_ERROR", "failed"],
+  ])("says %s for a chat the server answers with %s", async (_what, classification, kind) => {
+    const errors = [{ message: "No chat", extensions: { classification } }];
+
+    const { result } = await readAs(signedIn, { path, load, variables }, { chatRoom: null }, errors);
+
+    expect(result).toEqual({ kind });
+  });
 });

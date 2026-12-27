@@ -1,6 +1,7 @@
 "use client";
 
 import { addMember, leaveChat, removeMember, updateMemberRole } from "@/app/[locale]/chat/actions";
+import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,7 +31,6 @@ import {
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
-import type { ChatRoomViewerCan } from "@/lib/types/chat";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
@@ -62,7 +62,7 @@ interface MemberListPanelProps {
   onMembersChange: (change: MembersChange) => void;
   onLeft: () => void;
   currentUserRole: ChatRoomRole | null;
-  viewerCan: ChatRoomViewerCan;
+  viewerCan: ChatRoom["viewerCan"];
 }
 
 export function MemberListPanel({

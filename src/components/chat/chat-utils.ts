@@ -1,4 +1,4 @@
-import type { ChatRoomDetailNode } from "@/lib/types/chat";
+import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import {
   isSystemChatMessage,
   isUserChatMessage,
@@ -107,7 +107,7 @@ export function formatRelativeTime(
 }
 
 export function getChatRoomDisplayName(
-  room: ChatRoomEntryFragment | ChatRoomDetailNode,
+  room: ChatRoomEntryFragment | ChatRoom,
   currentUserId: string,
 ): string {
   if (room.__typename === "GroupChatRoom") return room.name;

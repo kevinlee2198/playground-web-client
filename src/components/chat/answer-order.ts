@@ -10,11 +10,9 @@ export function createAnswerOrder<TAnswer>() {
       const turn = ++started;
       const laterChanges: Change<TAnswer>[] = [];
       running.add(laterChanges);
-      const isOutdated = () => turn < written;
       return {
-        isOutdated,
         settle(answer: TAnswer): TAnswer | undefined {
-          if (isOutdated()) return undefined;
+          if (turn < written) return undefined;
           written = turn;
           return laterChanges.reduce((changed, change) => change(changed), answer);
         },

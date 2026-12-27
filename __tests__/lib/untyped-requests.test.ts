@@ -45,7 +45,6 @@ describe("requests without a typed document match the schema", () => {
   });
 
   it.each<[string, () => Promise<unknown>]>([
-    ["loadMessages", () => chat.loadMessages("1", 20, "cursor")],
     ["loadMutualFollows", () => chat.loadMutualFollows(20, "cursor")],
   ])("the query of %s", async (_name, send) => {
     await send();

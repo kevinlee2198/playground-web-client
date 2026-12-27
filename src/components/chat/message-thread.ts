@@ -1,15 +1,12 @@
-import type { MessagesAnswer } from "@/app/api/chat/rooms/[id]/messages/route";
-import type { PageInfo } from "@/lib/graphql-connection";
+import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
 import { isUserChatMessage } from "@/lib/types/chat-guards";
 import type { ChatMessageFragment } from "./message-list.generated";
 
 type MessageEntry = { node: ChatMessageFragment };
 
-export type MessagesPage = NonNullable<MessagesAnswer>;
-
 export interface MessageThread {
   edges: MessageEntry[];
-  pageInfo: PageInfo | null;
+  pageInfo: ChatMessagesPage["pageInfo"] | null;
   changedOutside: ReadonlyMap<string, ChatMessageFragment>;
 }
 
@@ -52,16 +49,16 @@ export function mergeMessages(
   return { ...thread, edges: [...byId.values()].sort(byDate) };
 }
 
-export function mergeNewestPage(thread: MessageThread, page: MessagesPage): MessageThread {
+export function mergeNewestPage(thread: MessageThread, page: ChatMessagesPage): MessageThread {
   const merged = mergeMessages(thread, page.edges);
   return { ...merged, pageInfo: thread.pageInfo ?? page.pageInfo };
 }
 
-export function mergeOlderPage(thread: MessageThread, page: MessagesPage): MessageThread {
+export function mergeOlderPage(thread: MessageThread, page: ChatMessagesPage): MessageThread {
   return { ...mergeMessages(thread, page.edges), pageInfo: page.pageInfo };
 }
 
-export function restartFromPage(thread: MessageThread, page: MessagesPage): MessageThread {
+export function restartFromPage(thread: MessageThread, page: ChatMessagesPage): MessageThread {
   const start = Date.parse(page.edges[0].node.createdDate);
   const edges = thread.edges.filter(({ node }) => Date.parse(node.createdDate) >= start);
   return { ...mergeMessages({ ...thread, edges }, page.edges), pageInfo: page.pageInfo };

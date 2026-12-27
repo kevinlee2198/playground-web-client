@@ -1,6 +1,6 @@
+import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
-import { answerGraphQL } from "../graphql-mock";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
 
 export const CHAT_CURRENT_USER = {
@@ -94,11 +94,17 @@ export function mockChatRoomListNode(
   };
 }
 
-export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
+type DirectRoomDetail = Extract<ChatRoom, { __typename: "DirectMessageChatRoom" }>;
+type GroupRoomDetail = Extract<ChatRoom, { __typename: "GroupChatRoom" }>;
+
+export function mockChatRoomDetail(
+  overrides?:
+    | Partial<DirectRoomDetail>
+    | (Partial<GroupRoomDetail> & Pick<GroupRoomDetail, "__typename" | "name">),
+): ChatRoom {
   return {
     __typename: "DirectMessageChatRoom",
     id: "room-1",
-    createdDate: new Date().toISOString(),
     viewerCan: {
       sendMessage: true,
       addMember: false,
@@ -109,7 +115,6 @@ export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
     members: {
       edges: [
         {
-          cursor: "member-1",
           node: {
             id: "member-1",
             user: CHAT_CURRENT_USER,
@@ -118,7 +123,6 @@ export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
           },
         },
         {
-          cursor: "member-2",
           node: {
             id: "member-2",
             user: CHAT_OTHER_USER,
@@ -128,10 +132,6 @@ export function mockChatRoomDetail(overrides?: Record<string, unknown>) {
         },
       ],
       pageInfo: { hasNextPage: false, endCursor: null },
-    },
-    chatMessages: {
-      edges: [],
-      pageInfo: { hasPreviousPage: false, startCursor: null },
     },
     ...overrides,
   };
@@ -175,29 +175,4 @@ export function mockSendChatMessageResponse(queryString: string) {
       },
     },
   };
-}
-
-interface ChatConversationHandlerOptions {
-  room: Record<string, unknown>;
-  olderMessages?: { cursor: string; chatMessages: Record<string, unknown> };
-  sendChatMessage?: Record<string, unknown>;
-}
-
-export function mockChatConversationHandler({
-  room,
-  olderMessages,
-  sendChatMessage,
-}: ChatConversationHandlerOptions) {
-  return answerGraphQL(({ field, query }) => {
-    if (field === "chatRoom") {
-      if (olderMessages && query.includes(`before: "${olderMessages.cursor}"`)) {
-        return { data: { chatRoom: { ...room, chatMessages: olderMessages.chatMessages } } };
-      }
-      return { data: { chatRoom: room } };
-    }
-    if (field === "sendChatMessage") {
-      return sendChatMessage ?? mockSendChatMessageResponse(query);
-    }
-    return { data: {} };
-  });
 }

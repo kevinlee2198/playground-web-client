@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
-import type { ChatRoomViewerCan } from "@/lib/types/chat";
+import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 
 const { mockAddToast, mockUpdateMemberRole, mockLeaveChat, mockOnLeft } = vi.hoisted(() => ({
   mockAddToast: vi.fn(),
@@ -29,14 +29,14 @@ import type { MembersChange } from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
-const allTrue: ChatRoomViewerCan = {
+const allTrue: ChatRoom["viewerCan"] = {
   sendMessage: true,
   addMember: true,
   removeMember: true,
   leave: true,
   updateMemberRole: true,
 };
-const allFalse: ChatRoomViewerCan = {
+const allFalse: ChatRoom["viewerCan"] = {
   sendMessage: false,
   addMember: false,
   removeMember: false,
@@ -56,7 +56,7 @@ function member(id: string, role: ChatRoomRole) {
 }
 
 function renderPanel(
-  viewerCan: ChatRoomViewerCan,
+  viewerCan: ChatRoom["viewerCan"],
   currentUserRole: ChatRoomRole,
   members = [member("1", currentUserRole), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)],
   onMembersChange = vi.fn<(change: MembersChange) => void>(),

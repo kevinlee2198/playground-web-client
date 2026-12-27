@@ -18,7 +18,7 @@ import type { ChatEvent } from "@/lib/types/chat-event";
 import { MessageSquarePlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChatRoomList } from "./chat-room-list";
 import type {
   ChatMessagePreviewFragment,
@@ -97,6 +97,8 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
       selectedRoomId ? `${chatPath}?room=${selectedRoomId}` : chatPath,
     );
   }, [selectedRoomId, chatPath]);
+
+  const conversationId = useId();
 
   const dispatchToConversation = useCallback((event: ChatEvent) => {
     conversationListenersRef.current.forEach((listener) => listener(event));
@@ -241,6 +243,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         {selectedRoomId ? (
           <ConversationView
             key={selectedRoomId}
+            id={conversationId}
             roomId={selectedRoomId}
             currentUserId={currentUserId}
             onBack={() => setMobileView("list")}

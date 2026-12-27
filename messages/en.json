@@ -872,7 +872,6 @@
       "MemberLeftChatMessage": "{name} left the chat"
     },
     "errors": {
-      "loadMessages": "Failed to load messages",
       "sendMessage": "Failed to send message",
       "editMessage": "Failed to edit message",
       "deleteMessage": "Failed to delete message",
