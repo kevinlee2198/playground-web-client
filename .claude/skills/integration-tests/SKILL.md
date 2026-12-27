@@ -17,5 +17,6 @@ A spec runs the real app in a real browser and replaces only the backend. Write 
 ## Where the browsers differ
 
 - **Tab after the mouse:** WebKit starts the next Tab from the last mouse press, and `click({ trial: true })` presses too; Firefox does so after a real click. Test the keyboard before the mouse, or focus another element in between.
+- **Wheel:** `mouse.wheel` returns before the box has scrolled. Wait for what the scroll changes.
 - **End of a scroll box:** Firefox can rest at a fractional `scrollTop`. "At the end" means less than 1px away, not exactly 0.
 - **Broken image:** each browser gives it a size of its own. Serve a file before you check that an image is visible or how large it is.
