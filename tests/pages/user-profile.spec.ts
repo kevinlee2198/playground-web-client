@@ -121,7 +121,7 @@ test.describe("User Profile Page", () => {
     const message = authenticatedPage.getByRole("button", { name: "Message" });
     await waitUntilLive(message);
 
-    await message.click();
+    await message.press("Enter");
 
     await expect(
       authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
@@ -133,6 +133,7 @@ test.describe("User Profile Page", () => {
         authenticatedPage.getByText("This person needs to follow you before you can message them"),
       ).toBeVisible({ timeout: 1000 });
     }).toPass();
+    await expect(message).toBeFocused();
   });
 
   test("[CRITICAL] authenticated own profile: renders with edit", async ({
