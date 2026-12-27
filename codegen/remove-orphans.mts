@@ -5,7 +5,7 @@ const SHARED = new Set([
   "src/graphql/inputs.generated.ts",
 ]);
 
-for (const file of globSync("src/**/*.generated.ts")) {
+for (const file of globSync("{src,e2e}/**/*.generated.ts")) {
   const source = file.replace(/\.generated\.ts$/, ".graphql");
   if (!SHARED.has(file) && !existsSync(source)) rmSync(file);
 }

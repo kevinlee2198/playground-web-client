@@ -21,7 +21,7 @@ const operations = {
 
 const config: CodegenConfig = {
   schema: "schema.graphqls",
-  documents: "src/**/*.graphql",
+  documents: "{src,e2e}/**/*.graphql",
   config: { sortMode: "typesOnly" },
   generates: {
     "src/graphql/enums.generated.ts": {

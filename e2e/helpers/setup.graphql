@@ -1,0 +1,10 @@
+mutation SetupAddTeam($input: AddTeamInstanceInput!) {
+  addGameParticipant(input: { teamInstance: $input }) {
+    __typename
+    ... on AddGameParticipantResponse {
+      participant {
+        id
+      }
+    }
+  }
+}

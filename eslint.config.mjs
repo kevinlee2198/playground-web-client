@@ -217,13 +217,13 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-properties": ["error", NO_GET_SESSION] },
   },
   {
-    files: ["src/**/*.graphql"],
+    files: ["{src,e2e}/**/*.graphql"],
     languageOptions: {
       parser: graphql.parser,
       parserOptions: {
         graphQLConfig: {
           schema: "schema.graphqls",
-          documents: "src/**/*.graphql",
+          documents: "{src,e2e}/**/*.graphql",
         },
       },
     },
