@@ -119,6 +119,8 @@ export function ConversationView({
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [isSavingEdit, sendEdit] = useChange();
   const [isDeleting, sendDelete] = useChange();
+  const membersChange = useChange();
+  const [isChangingMembers] = membersChange;
   const [membersOpen, setMembersOpen] = useState(false);
 
   const [newestToMark, setNewestToMark] = useState<ChatMessageFragment | null>(null);
@@ -165,7 +167,12 @@ export function ConversationView({
 
   const lacksAnswers = room?.members.edges.some(({ node }) => !hasAnswers(node));
   const mustReadAnswers =
-    membersOpen && room?.canAddMember && lacksAnswers && !isReading && !failure;
+    membersOpen &&
+    room?.canAddMember &&
+    lacksAnswers &&
+    !isChangingMembers &&
+    !isReading &&
+    !failure;
 
   const readAnswers = useEffectEvent(onReadAgain);
   useEffect(() => {
@@ -471,6 +478,7 @@ export function ConversationView({
           readMoreMembers={(after) => readMoreMembers(roomId, after)}
           currentUserId={currentUserId}
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
+          change={membersChange}
           onMembersChange={changeMembers}
           onLeft={onLeft}
           onReadAgain={onReadAgain}

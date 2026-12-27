@@ -49,6 +49,7 @@ import {
   type OpenChatRoom,
   removeMemberOf,
 } from "@/components/chat/chat-members";
+import { useChange } from "@/hooks/use-change";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
 import type { MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
@@ -98,6 +99,7 @@ function buttonOf(name: string, button: string) {
 
 function Panel({ first, ...answers }: ChatAnswers & { first: { node: ListedMember }[] }) {
   const [members, setMembers] = useState(first);
+  const change = useChange();
   return (
     <>
       <button onClick={() => setMembers(removeMemberOf("3"))}>User 3 is gone</button>
@@ -110,6 +112,7 @@ function Panel({ first, ...answers }: ChatAnswers & { first: { node: ListedMembe
         currentUserId="1"
         isDirectMessage={false}
         {...answers}
+        change={change}
         onMembersChange={setMembers}
         onLeft={mocks.onLeft}
         onReadAgain={mocks.readChatAgain}
@@ -445,6 +448,7 @@ it("keeps the keyboard where the next members begin when Try again goes away", a
       currentUserId="1"
       isDirectMessage={false}
       {...allFalse}
+      change={[false, vi.fn()]}
       onMembersChange={vi.fn()}
       onLeft={mocks.onLeft}
       onReadAgain={mocks.readChatAgain}

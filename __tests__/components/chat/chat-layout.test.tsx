@@ -17,9 +17,12 @@ import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-me
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import type { ChatEvent, ChatRoomEvent } from "@/hooks/use-chat-events";
+import type { useChange } from "@/hooks/use-change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
+import type { addChatMembers } from "@/components/chat/actions";
 import {
+  addMembers,
   type MembersChange,
   type OpenChatRoom,
   removeMemberOf,
@@ -35,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn(),
   editMessage: vi.fn(),
   deleteMessage: vi.fn(),
+  addChatMembers: vi.fn(),
   removeMember: vi.fn(),
   leaveChat: vi.fn(),
   markChatRoomRead: vi.fn(),
@@ -85,6 +89,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
     members,
     isDirectMessage,
     canAddMember,
+    change: [, send],
     onMembersChange,
     onLeft,
     onReadAgain,
@@ -94,6 +99,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
     members: OpenChatRoom["members"];
     isDirectMessage: boolean;
     canAddMember: boolean;
+    change: ReturnType<typeof useChange>;
     onMembersChange: (change: MembersChange) => void;
     onLeft: () => void;
     onReadAgain: () => void;
@@ -102,6 +108,16 @@ vi.mock("@/components/chat/member-list-panel", () => ({
       <section aria-label="Member panel">
         <button type="button" onClick={onReadAgain}>
           Be refused
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            send((): ReturnType<typeof addChatMembers> => mocks.addChatMembers(), {
+              worked: ({ members: added }) => onMembersChange(addMembers(added)),
+            })
+          }
+        >
+          Add somebody
         </button>
         <button
           type="button"
@@ -1728,6 +1744,31 @@ describe("ChatLayout member panel", () => {
 
       expect(within(panel).getByText("Alice")).toBeInTheDocument();
       expect(mocks.readChatRoom).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "brings no reading when the viewer added them",
+        { kind: "worked", data: { members: [memberRow(aliceId, alice, true)] } },
+        0,
+      ],
+      ["is asked about when the viewer's own adding got no answer", { kind: "failed" }, 1],
+    ])("%s", async (_, outcome, readings) => {
+      const adding = Promise.withResolvers<typeof outcome>();
+      mocks.addChatMembers.mockReturnValueOnce(adding.promise);
+      await openBravo();
+      const panel = openMembers();
+      await act(async () =>
+        fireEvent.click(within(panel).getByRole("button", { name: "Add somebody" })),
+      );
+
+      await emitAndRead(memberAdded(bravo, alice));
+      expect(within(panel).getByText("Alice")).toBeInTheDocument();
+      expect(mocks.readChatRoom).not.toHaveBeenCalled();
+      await act(async () => adding.resolve(outcome));
+
+      expect(within(panel).getAllByText("removable")).toHaveLength(1);
+      expect(mocks.readChatRoom).toHaveBeenCalledTimes(readings);
     });
 
     it("costs two readings when ten join one after another during the first", async () => {

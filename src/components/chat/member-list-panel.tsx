@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sheet";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { ChatRoomRole } from "@/graphql/enums.generated";
-import { useChange } from "@/hooks/use-change";
+import type { useChange } from "@/hooks/use-change";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
@@ -85,6 +85,7 @@ interface MemberListPanelProps extends MembersToRead {
   roomId: string;
   currentUserId: string;
   isDirectMessage: boolean;
+  change: ReturnType<typeof useChange>;
   onMembersChange: (change: MembersChange) => void;
   onLeft: () => void;
   onReadAgain: () => void;
@@ -100,6 +101,7 @@ export function MemberListPanel({
   readMoreMembers,
   currentUserId,
   isDirectMessage,
+  change: [isPending, send],
   onMembersChange,
   onLeft,
   onReadAgain,
@@ -112,7 +114,6 @@ export function MemberListPanel({
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const selectorRef = useRef<MutualFollowSelectorHandle>(null);
-  const [isPending, send] = useChange();
 
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState<ListedMember["user"] | null>(null);
