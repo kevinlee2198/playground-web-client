@@ -1140,7 +1140,7 @@
         "freeQuestion": "Is Playground free?",
         "freeAnswer": "Yep. Free as in free. Free as in the water fountain at the park. We\u2019re not here to charge you for having fun with your friends.",
         "sportsQuestion": "What sports are supported?",
-        "sportsAnswer": "Basketball, football, tennis, pickleball, and baseball so far. We\u2019re adding more all the time \u2014 if your sport isn\u2019t here yet, it probably will be soon.",
+        "sportsAnswer": "{sports} so far. We\u2019re adding more all the time \u2014 if your sport isn\u2019t here yet, it probably will be soon.",
         "competitiveQuestion": "Is this for competitive users?",
         "competitiveAnswer": "It\u2019s for everyone. Whether you\u2019re training for a league or just trying to remember which end of the racket to hold, Playground is your spot.",
         "strangersQuestion": "Can I play with strangers?",

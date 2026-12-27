@@ -5,8 +5,9 @@ import {
   TypographyLead,
   TypographyP,
 } from "@/components/ui/typography";
+import { SportType } from "@/graphql/enums.generated";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 
 export const metadata: Metadata = { title: "FAQ | Playground" };
 
@@ -21,6 +22,9 @@ const FAQ_KEYS = [
 
 export default async function FaqPage() {
   const t = await getTranslations("pages.faq");
+  const tSports = await getTranslations("sports");
+  const format = await getFormatter();
+  const sports = format.list(Object.values(SportType).map((sport) => tSports(sport)));
 
   return (
     <main>
@@ -43,7 +47,7 @@ export default async function FaqPage() {
                 {t(`questions.${key}Question`)}
               </TypographyH3>
               <TypographyP>
-                {t(`questions.${key}Answer`)}
+                {t(`questions.${key}Answer`, { sports })}
               </TypographyP>
             </div>
           ))}
