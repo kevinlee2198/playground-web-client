@@ -103,6 +103,7 @@ Authenticated users see additional context compared to visitors:
 | Pickleball | Aces, faults, dinks, drives, drops, lobs, volleys, overheads |
 | Baseball | Batting, pitching, fielding stats |
 | Volleyball | Kills, aces, blocks, digs, assists, points, hitting percentage |
+| Soccer | Goals, assists, saves, shots on target, shots, yellow cards, red cards |
 
 Game organizers can manage the game (start, end, finalize results, manage editors, transfer ownership).
 

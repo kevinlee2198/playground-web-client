@@ -23,6 +23,8 @@ import type {
 } from "./football.generated";
 import { pickleballStatsDefinition } from "./pickleball";
 import type { PickleballStatsRowFragment } from "./pickleball.generated";
+import { soccerStatsDefinition } from "./soccer";
+import type { SoccerStatsRowFragment } from "./soccer.generated";
 import { tennisStatsDefinition } from "./tennis";
 import type { TennisStatsRowFragment } from "./tennis.generated";
 import { volleyballStatsDefinition } from "./volleyball";
@@ -35,6 +37,7 @@ interface StatsRowFragments {
   PICKLEBALL: PickleballStatsRowFragment;
   TENNIS: TennisStatsRowFragment;
   VOLLEYBALL: VolleyballStatsRowFragment;
+  SOCCER: SoccerStatsRowFragment;
   BASEBALL_BATTING: BaseballBattingStatsRowFragment;
   BASEBALL_PITCHING: BaseballPitchingStatsRowFragment;
   BASEBALL_FIELDING: BaseballFieldingStatsRowFragment;
@@ -90,6 +93,11 @@ export const STAT_CATEGORIES: {
     typeName: "VolleyballStats",
     sectionKey: null,
   },
+  SOCCER: {
+    definition: soccerStatsDefinition,
+    typeName: "SoccerStats",
+    sectionKey: null,
+  },
   BASEBALL_BATTING: {
     definition: baseballBattingStatsDefinition,
     typeName: "BaseballBattingStats",
@@ -129,5 +137,5 @@ export const SPORT_CATEGORIES = {
   VOLLEYBALL: ["VOLLEYBALL"],
   BASEBALL: ["BASEBALL_BATTING", "BASEBALL_PITCHING", "BASEBALL_FIELDING"],
   FOOTBALL: ["FOOTBALL_OFFENSIVE", "FOOTBALL_DEFENSIVE", "FOOTBALL_SPECIAL_TEAMS"],
-  SOCCER: [],
+  SOCCER: ["SOCCER"],
 } as const satisfies Record<SportType, readonly StatCategoryKey[]>;

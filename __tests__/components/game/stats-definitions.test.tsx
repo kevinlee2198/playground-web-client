@@ -11,6 +11,7 @@ import {
   footballSpecialTeamsStatsDefinition,
 } from "@/lib/stats/football";
 import { pickleballStatsDefinition } from "@/lib/stats/pickleball";
+import { soccerStatsDefinition } from "@/lib/stats/soccer";
 import { tennisStatsDefinition } from "@/lib/stats/tennis";
 import { volleyballStatsDefinition } from "@/lib/stats/volleyball";
 import type { UserRef } from "@/lib/types/game";
@@ -19,6 +20,7 @@ import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { SortableStatsGrid } from "../../helpers/sortable-stats-grid";
+import { CATEGORY_KEYS } from "../../helpers/stat-fields";
 
 const ALICE: UserRef = {
   __typename: "User",
@@ -80,6 +82,16 @@ const CASES = [
       values: [{ id: "1", version: 0, user: ALICE, kills: 13, attackErrors: 3, attackAttempts: 40, aces: 12, serviceErrors: 15, blocks: 18, blockErrors: 21, digs: 24, receptionErrors: 27, assists: 30, points: 33 }, ["AEAlice Example", "13", "12", "18", "24", "30", "33", "3", "40", "0.250", "15", "21", "27"]],
       nulls: [{ id: "1", version: 0, user: ALICE, kills: null, attackErrors: null, attackAttempts: null, aces: null, serviceErrors: null, blocks: null, blockErrors: null, digs: null, receptionErrors: null, assists: null, points: null }, ["AEAlice Example", "", "", "", "", "", "", "", "", "", "", "", ""]],
       zeros: [{ id: "1", version: 0, user: ALICE, kills: 0, attackErrors: 0, attackAttempts: 0, aces: 0, serviceErrors: 0, blocks: 0, blockErrors: 0, digs: 0, receptionErrors: 0, assists: 0, points: 0 }, ["AEAlice Example", "0", "0", "0", "0", "0", "0", "0", "0", "", "0", "0", "0"]],
+    },
+  }),
+  tableCase("soccer", soccerStatsDefinition, {
+    defaultSort: "goals",
+    headers: ["Player", "G", "A", "SV", "SOT/SH", "YC", "RC"],
+    sortable: ["G", "A", "SV"],
+    rows: {
+      values: [{ id: "1", version: 0, user: ALICE, goals: 3, assists: 6, saves: 9, shotsOnTarget: 12, shots: 15, yellowCards: 2, redCards: 1 }, ["AEAlice Example", "3", "6", "9", "12/15", "2", "1"]],
+      nulls: [{ id: "1", version: 0, user: ALICE, goals: null, assists: null, saves: null, shotsOnTarget: null, shots: null, yellowCards: null, redCards: null }, ["AEAlice Example", "", "", "", "", "", ""]],
+      zeros: [{ id: "1", version: 0, user: ALICE, goals: 0, assists: 0, saves: 0, shotsOnTarget: 0, shots: 0, yellowCards: 0, redCards: 0 }, ["AEAlice Example", "0", "0", "0", "0/0", "0", "0"]],
     },
   }),
   tableCase("pickleball", pickleballStatsDefinition, {
@@ -170,6 +182,12 @@ function cellTexts(row: HTMLElement): string[] {
     .getAllByRole<HTMLTableCellElement>("columnheader")
     .map(({ colSpan }) => cells.splice(0, colSpan).join(""));
 }
+
+it("has a case for every category", () => {
+  const categories = CASES.map(({ definition }) => definition.category);
+
+  expect(categories.toSorted()).toEqual(CATEGORY_KEYS.toSorted());
+});
 
 describe.each(CASES)("$name stats definition", ({ definition, expected, renderFixture, cellsOf }) => {
   it("renders its translated headers in order, the sortable ones as buttons", () => {

@@ -13,6 +13,7 @@ type StatsNamespace =
   | "pickleball"
   | "tennis"
   | "volleyball"
+  | "soccer"
   | `baseball.${"batting" | "pitching" | "fielding"}`
   | `football.${"offensive" | "defensive" | "specialTeams"}`;
 

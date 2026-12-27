@@ -12,6 +12,7 @@ import {
   SaveFootballOffensiveStatsDocument,
   SaveFootballSpecialTeamsStatsDocument,
   SavePickleballStatsDocument,
+  SaveSoccerStatsDocument,
   SaveTennisStatsDocument,
   SaveVolleyballStatsDocument,
 } from "./save-stats.generated";
@@ -42,6 +43,7 @@ const SAVE_DOCUMENTS: {
   PICKLEBALL: SavePickleballStatsDocument,
   TENNIS: SaveTennisStatsDocument,
   VOLLEYBALL: SaveVolleyballStatsDocument,
+  SOCCER: SaveSoccerStatsDocument,
   BASEBALL_BATTING: SaveBaseballBattingStatsDocument,
   BASEBALL_PITCHING: SaveBaseballPitchingStatsDocument,
   BASEBALL_FIELDING: SaveBaseballFieldingStatsDocument,

@@ -471,6 +471,15 @@
         "blockErrors": "Block errors",
         "receptionErrors": "Reception errors"
       },
+      "soccer": {
+        "goals": "Goals",
+        "assists": "Assists",
+        "saves": "Saves",
+        "shotsOnTarget": "Shots on target",
+        "shots": "Shots",
+        "yellowCards": "Yellow cards",
+        "redCards": "Red cards"
+      },
       "baseball": {
         "batting": {
           "atBats": "At bats",
@@ -739,6 +748,14 @@
       "receptionErrors": "RE",
       "assists": "AST",
       "points": "PTS"
+    },
+    "soccer": {
+      "goals": "G",
+      "assists": "A",
+      "saves": "SV",
+      "shotsOnTarget": "SOT/SH",
+      "yellowCards": "YC",
+      "redCards": "RC"
     }
   },
   "media": {

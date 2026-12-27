@@ -1,6 +1,7 @@
 import type { BaseballPitchingStatsRowFragment } from "@/lib/stats/baseball.generated";
 import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
 import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
+import type { SoccerStatsRowFragment } from "@/lib/stats/soccer.generated";
 import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
 
 export function mockGameStats(lists: Partial<GameStatsFragment> = {}): GameStatsFragment {
@@ -15,6 +16,7 @@ export function mockGameStats(lists: Partial<GameStatsFragment> = {}): GameStats
     FOOTBALL_OFFENSIVE: null,
     FOOTBALL_DEFENSIVE: null,
     FOOTBALL_SPECIAL_TEAMS: null,
+    SOCCER: null,
     ...lists,
   };
 }
@@ -47,6 +49,24 @@ export function mockBasketballStatsRow(
     freeThrowsMade: null,
     freeThrowsAttempted: null,
     freeThrowPercentage: null,
+    ...overrides,
+  };
+}
+
+export function mockSoccerStatsRow(
+  overrides?: Partial<SoccerStatsRowFragment>,
+): SoccerStatsRowFragment {
+  return {
+    id: "1",
+    version: 0,
+    user: { __typename: "User", id: "user-alice" },
+    goals: null,
+    assists: null,
+    shots: null,
+    shotsOnTarget: null,
+    saves: null,
+    yellowCards: null,
+    redCards: null,
     ...overrides,
   };
 }
