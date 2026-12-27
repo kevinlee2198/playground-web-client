@@ -1,53 +1,75 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
+import { ReadNotificationsDocument } from "@/components/notification/actions.generated";
+import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { serveNotificationEvents } from "../fixtures/notification-events";
 
-function answerTwoWithoutLinks(next: NextFixture) {
-  const createdDate = new Date().toISOString();
+const started: NotificationEntryFragment = {
+  __typename: "GameStartedNotification",
+  id: "notif-started",
+  isRead: false,
+  createdDate: "2026-12-26T09:00:00.123456Z",
+  game: null,
+};
+
+const invitation: NotificationEntryFragment = {
+  __typename: "GameInvitationReceivedNotification",
+  id: "notif-invitation",
+  isRead: false,
+  createdDate: "2026-12-26T08:00:00.654321Z",
+  inviter: { displayName: "Other User" },
+  game: null,
+};
+
+const missed: NotificationEntryFragment = {
+  __typename: "NewFollowerNotification",
+  id: "notif-missed",
+  isRead: false,
+  createdDate: "2026-12-26T10:00:00.000789Z",
+  follower: { username: "newcomer", displayName: "New Comer" },
+};
+
+function read(notification: NotificationEntryFragment): NotificationEntryFragment {
+  return { ...notification, isRead: true };
+}
+
+function answerNotifications(next: NextFixture, entries: () => NotificationEntryFragment[]) {
   next.onFetch(
-    answer(NotificationsDocument, () => ({
-      data: {
-        notifications: buildConnection([
-          {
-            __typename: "GameStartedNotification" as const,
-            id: "notif-started",
-            isRead: false,
-            createdDate,
-            game: null,
-          },
-          {
-            __typename: "GameInvitationReceivedNotification" as const,
-            id: "notif-invitation",
-            isRead: false,
-            createdDate,
-            inviter: { displayName: "Other User" },
-            game: null,
-          },
-        ]),
-      },
-    })),
+    answer(NotificationsDocument, () => ({ data: { notifications: buildConnection(entries()) } })),
   );
 }
 
-async function marking(page: Page, id: string) {
-  const response = await page.waitForResponse((response) =>
-    Boolean(response.request().postData()?.includes(id)),
+function answerMarking(next: NextFixture) {
+  const dates: string[] = [];
+  next.onFetch(
+    answer(ReadNotificationsDocument, ({ input }) => {
+      dates.push(input.upTo);
+      return { data: { readNotifications: { __typename: "ReadNotificationsResponse" as const } } };
+    }),
   );
-  expect(await response.text()).toContain('"success":true');
+  return dates;
+}
+
+async function marking(page: Page, { createdDate }: NotificationEntryFragment) {
+  const response = await page.waitForResponse((response) =>
+    Boolean(response.request().postData()?.includes(createdDate)),
+  );
+  expect(await response.text()).toContain('"kind":"worked"');
 }
 
 test.describe("Notifications", () => {
-  test("[CRITICAL] the bell shows the server's number, whatever the list holds", async ({
+  test("[CRITICAL] opening the bell marks all as read, and the server's number goes", async ({
     authenticatedPage,
     next,
   }) => {
     const notificationEvents = await serveNotificationEvents(authenticatedPage);
-    answerTwoWithoutLinks(next);
+    answerNotifications(next, () => [started, invitation]);
+    const markedDates = answerMarking(next);
     answerFeed(next);
     await authenticatedPage.goto("/en");
     const bell = authenticatedPage.getByRole("button", { name: "Notifications" });
@@ -56,21 +78,50 @@ test.describe("Notifications", () => {
     await expect(bell).toHaveAccessibleName("Notifications, 9+ new");
     await expect(bell.getByText("9+", { exact: true })).toBeVisible();
 
+    const marks = marking(authenticatedPage, started);
     await bell.click();
-    await expect(authenticatedPage.getByRole("dialog").getByText("A game has started")).toBeVisible();
-    await expect(bell).toHaveAccessibleName("Notifications");
-    events.unread(3);
+    await marks;
+    expect(markedDates).toEqual(["2026-12-26T09:00:00.123456Z"]);
+    events.unread(0);
     await authenticatedPage.keyboard.press("Escape");
 
-    await expect(bell).toHaveAccessibleName("Notifications, 3 new");
-    await expect(bell.getByText("3", { exact: true })).toBeVisible();
+    await expect(authenticatedPage.getByRole("dialog")).toHaveCount(0);
+    await expect(bell).toHaveAccessibleName("Notifications");
+  });
+
+  test("what was new keeps its mark when live updates start again and the open list is read again", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const notificationEvents = await serveNotificationEvents(authenticatedPage);
+    let entries: NotificationEntryFragment[] = [started, invitation];
+    answerNotifications(next, () => entries);
+    const markedDates = answerMarking(next);
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    const events = await notificationEvents.subscription();
+    events.unread(2);
+    const marksFirst = marking(authenticatedPage, started);
+    await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+    await marksFirst;
+    const marksOfNew = authenticatedPage.getByRole("dialog").getByText("New", { exact: true });
+    await expect(marksOfNew).toHaveCount(2);
+
+    entries = [missed, read(started), read(invitation)];
+    const marksMissed = marking(authenticatedPage, missed);
+    events.fail("UNAVAILABLE");
+    (await notificationEvents.subscription(2)).unread(1);
+    await marksMissed;
+
+    await expect(marksOfNew).toHaveCount(3);
+    expect(markedDates).toEqual([started.createdDate, missed.createdDate]);
   });
 
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({
     authenticatedPage,
     next,
   }) => {
-    answerTwoWithoutLinks(next);
+    answerNotifications(next, () => [started, invitation].map(read));
     answerFeed(next);
     await authenticatedPage.goto("/en");
     await authenticatedPage
@@ -86,43 +137,5 @@ test.describe("Notifications", () => {
     ).toBeVisible();
     await expect(panel.getByText("You have a new notification")).toHaveCount(0);
     await expect(panel.getByRole("link")).toHaveCount(0);
-  });
-
-  test("a notification without a link is marked as read with Enter and with Space", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerTwoWithoutLinks(next);
-    next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "readNotifications"
-          ? {
-              data: {
-                readNotifications: { __typename: "ReadNotificationsResponse", notifications: [] },
-              },
-            }
-          : undefined,
-      ),
-    );
-    answerFeed(next);
-    await authenticatedPage.goto("/en");
-    const bell = authenticatedPage.getByRole("button", { name: "Notifications" });
-    await bell.click();
-    const panel = authenticatedPage.getByRole("dialog");
-    const started = panel.getByRole("button", { name: /A game has started/ });
-    const invitation = panel.getByRole("button", { name: /invited you to a game/ });
-
-    const marksStarted = marking(authenticatedPage, "notif-started");
-    await started.press("Enter");
-    await marksStarted;
-    await expect(started).toHaveAttribute("aria-disabled", "true");
-    await expect(started).toBeFocused();
-    await expect(invitation).toHaveAttribute("aria-disabled", "false");
-
-    const marksInvitation = marking(authenticatedPage, "notif-invitation");
-    await invitation.press("Space");
-    await marksInvitation;
-    await expect(invitation).toHaveAttribute("aria-disabled", "true");
-    await expect(panel.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   });
 });

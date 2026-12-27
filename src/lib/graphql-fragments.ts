@@ -87,56 +87,6 @@ export const chatRoomInlineFragments = [
   },
 ];
 
-const notificationUserRefFragment = {
-  id: true,
-  username: true,
-  displayName: true,
-};
-
-export const notificationInlineFragments = [
-  {
-    __typeName: "NewFollowerNotification",
-    follower: notificationUserRefFragment,
-  },
-  {
-    __typeName: "GameStartedNotification",
-    game: {
-      id: true,
-      sportType: true,
-    },
-  },
-  {
-    __typeName: "AddedToGameNotification",
-    game: {
-      id: true,
-      sportType: true,
-      startDate: true,
-      startDay: true,
-    },
-    addedBy: notificationUserRefFragment,
-  },
-  {
-    __typeName: "GameInvitationReceivedNotification",
-    inviter: notificationUserRefFragment,
-    game: {
-      id: true,
-      sportType: true,
-    },
-    invitation: {
-      id: true,
-    },
-  },
-  {
-    __typeName: "FollowRequestReceivedNotification",
-    requester: notificationUserRefFragment,
-    followRequest: { id: true },
-  },
-  {
-    __typeName: "FollowRequestApprovedNotification",
-    approver: notificationUserRefFragment,
-  },
-];
-
 export const followUserStateFragment = {
   id: true,
   viewerFollowsUser: true,

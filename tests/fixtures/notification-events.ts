@@ -8,10 +8,11 @@ export async function serveNotificationEvents(page: Page) {
 
   return {
     async subscription(number = 1) {
-      const { event } = await live.subscription(NotificationEventsDocument, number);
+      const { event, fail } = await live.subscription(NotificationEventsDocument, number);
       return {
         unread: (unreadCount: number, notification: NotificationEntryFragment | null = null) =>
           event({ notificationEvents: { unreadCount, notification } }),
+        fail,
       };
     },
   };

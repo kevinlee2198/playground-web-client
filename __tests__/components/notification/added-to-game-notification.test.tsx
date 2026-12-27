@@ -53,7 +53,7 @@ function renderItem(
   };
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone={timeZone}>
-      <NotificationItem notification={notification} onMarkAsRead={vi.fn()} />
+      <NotificationItem notification={notification} isNew={false} />
     </NextIntlClientProvider>,
   );
 }

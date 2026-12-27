@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { jsonToGraphQLQuery } from "json-to-graphql-query";
 import {
   errorFragment,
   invalidInputErrorFragment,
-  notificationInlineFragments,
 } from "@/lib/graphql-fragments";
 import { validateOperation } from "../helpers/schema-contract";
 
@@ -21,34 +19,5 @@ describe("error fragments", () => {
       },
     });
     expect(errors).toEqual([]);
-  });
-});
-
-describe("notificationInlineFragments", () => {
-  it("selects game unaliased on every notification that has one", () => {
-    const document = jsonToGraphQLQuery({
-      query: { x: { __on: notificationInlineFragments } },
-    });
-    expect(document).toContain(
-      "... on GameStartedNotification { game { id sportType } }",
-    );
-    expect(document).toContain(
-      "... on AddedToGameNotification { game { id sportType startDate startDay } addedBy { id username displayName } }",
-    );
-    expect(document).toContain(
-      "... on GameInvitationReceivedNotification { inviter { id username displayName } game { id sportType } invitation { id } }",
-    );
-    expect(document).not.toMatch(/\w+: game\b/);
-  });
-
-  it("validates against the schema", () => {
-    expect(
-      validateOperation("query", {
-        notifications: {
-          __args: { first: 1 },
-          edges: { node: { __typename: true, __on: notificationInlineFragments } },
-        },
-      }),
-    ).toEqual([]);
   });
 });

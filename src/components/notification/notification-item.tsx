@@ -113,13 +113,10 @@ function getNotificationContent(
 
 interface NotificationItemProps {
   notification: NotificationEntryFragment;
-  onMarkAsRead: (id: string) => Promise<void>;
+  isNew: boolean;
 }
 
-export function NotificationItem({
-  notification,
-  onMarkAsRead,
-}: NotificationItemProps) {
+export function NotificationItem({ notification, isNew }: NotificationItemProps) {
   const tNotif = useTranslations("notifications.templates");
   const tSports = useTranslations("sports");
   const tFollow = useTranslations("follow.requests");
@@ -130,10 +127,6 @@ export function NotificationItem({
   const [isActionPending, startActionTransition] = useTransition();
 
   const content = getNotificationContent(notification, tNotif, tSports, formatter);
-
-  function markAsRead() {
-    if (!notification.isRead) void onMarkAsRead(notification.id);
-  }
 
   function handleFollowRequestAction(
     requestId: string,
@@ -146,7 +139,6 @@ export function NotificationItem({
       const result = await execute(requestId).catch(() => null);
       if (result?.success) {
         setRequestAction(action);
-        markAsRead();
       } else {
         toast.add({ title: tFollow(errorKey), type: "error" });
       }
@@ -211,6 +203,11 @@ export function NotificationItem({
 
   const innerContent = (
     <span className="block min-w-0 w-full">
+      {isNew && (
+        <TypographyMuted as="span" className="sr-only">
+          {tCommon("labels.new")}
+        </TypographyMuted>
+      )}
       {content.title && <TypographySmall>{content.title}</TypographySmall>}
       <TypographyP as="span" className="block text-sm">
         {content.body}
@@ -223,33 +220,22 @@ export function NotificationItem({
   );
 
   const sharedClasses = cn(
-    "flex items-start border-l-[3px] px-4 py-3 min-h-11 transition-colors touch-manipulation",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-    notification.isRead ? "border-transparent" : "border-live bg-secondary/50",
-    content.href && "cursor-pointer hover:bg-secondary",
-    !content.href && !notification.isRead && "cursor-pointer",
+    "flex items-start border-l-[3px] px-4 py-3 min-h-11",
+    isNew ? "border-live bg-secondary/50" : "border-transparent",
   );
 
-  if (content.href) {
-    return (
-      <Link
-        href={content.href}
-        className={sharedClasses}
-        onClick={markAsRead}
-      >
-        {innerContent}
-      </Link>
-    );
-  }
+  if (!content.href) return <div className={sharedClasses}>{innerContent}</div>;
 
   return (
-    <button
-      type="button"
-      className={cn(sharedClasses, "w-full text-left")}
-      aria-disabled={notification.isRead}
-      onClick={markAsRead}
+    <Link
+      href={content.href}
+      className={cn(
+        sharedClasses,
+        "cursor-pointer transition-colors touch-manipulation hover:bg-secondary",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+      )}
     >
       {innerContent}
-    </button>
+    </Link>
   );
 }
