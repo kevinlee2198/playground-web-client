@@ -7,8 +7,8 @@ import { FormDateTimeField } from "@/components/ui/form-field";
 
 const START = "2026-12-16T19:13";
 
-function StartDateForm({ onValue }: { onValue: (value: string) => void }) {
-  const form = useForm({ defaultValues: { localStart: START } });
+function StartDateForm({ start, onValue }: { start: string; onValue: (value: string) => void }) {
+  const form = useForm({ defaultValues: { localStart: start } });
   return (
     <form.Field
       name="localStart"
@@ -26,11 +26,11 @@ function StartDateForm({ onValue }: { onValue: (value: string) => void }) {
   );
 }
 
-function renderField() {
+function renderField(start = START) {
   const values: string[] = [];
   render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Tokyo">
-      <StartDateForm onValue={(value) => values.push(value)} />
+      <StartDateForm start={start} onValue={(value) => values.push(value)} />
     </NextIntlClientProvider>,
   );
   return values;
@@ -71,6 +71,20 @@ describe("FormDateTimeField", () => {
     fireEvent.change(screen.getByDisplayValue("19:13"), { target: { value: "08:30" } });
 
     expect(values).toEqual(["2026-12-16T08:30"]);
+  });
+
+  it("shows the hour and minute of a start with seconds, and keeps it whole when another day is picked", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T12:00:00Z") });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const values = renderField("2026-12-16T19:13:30");
+    fireEvent.click(screen.getByRole("button", { name: /December 16, 2026/ }));
+    expect.soft(screen.getByLabelText("Start Time")).toHaveValue("19:13");
+
+    fireEvent.click(screen.getByRole("button", { name: /December 3rd, 2026/ }));
+
+    expect(values).toEqual(["2026-12-03T19:13:30"]);
   });
 
   it.each([
