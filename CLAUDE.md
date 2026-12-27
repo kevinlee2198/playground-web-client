@@ -129,7 +129,7 @@ This is a Next.js 16 application using the App Router with TypeScript strict mod
 **Authentication**: Better Auth with Keycloak and no database; the session and Keycloak's tokens live in encrypted cookies. Before changing how it works inside, read the `changing-sign-in` skill. The rules:
 
 - **Pages**: every page with anything personal returns `pageFor("person" | "anyone", render)` (`src/components/playground/page-for.tsx`), which hands `render` the viewer, `{ subject, session, name }`, or null for `anyone`. Without a person, `"person"` shows the sign-in state at the same address. A `loading.tsx` above a page for a person returns `loadingForPerson(skeleton)`, and `generateMetadata` uses `asViewer`. A layout never decides by the person: a link below it does not render it again
-- **Other server code**: the GraphQL helpers handle the token themselves. Where there is no GraphQL request, `currentSession()` from `@/lib/graphql/access-token` says who is signed in. Do not call `auth.api.getSession` in `src/`: in a server action it writes cookies when it extends the session, which renders the page again. If you do need `readToken()`, call the token's `keep()` only once the server has accepted the token
+- **Other server code**: the GraphQL helpers handle the token themselves. Where there is no GraphQL request, `currentSession()` from `@/lib/graphql/access-token` says who is signed in. If you do need `readToken()`, call the token's `keep()` only once the server has accepted the token
 - **Client**: `useSession()` from `@/lib/auth-client` is who is signed in now; `usePageSubject()` (`src/components/auth/page-person.tsx`) is the person the page was rendered for. When another person is here, or the page's person has pressed Sign Out, the tab loads anew by itself; never react to that in a component
 - **Secrets**: never log, throw or return a whole `Exchange` or `TokenResult`: one holds the session's key, the other the token
 - **Sign-in and sign-out**: `signInWithKeycloak()` from `@/lib/auth-client`, `signOutEverywhere()` from `@/lib/sign-out`. No server action signs anyone out
@@ -151,7 +151,7 @@ To add an operation:
 
 **i18n** (`src/i18n/`): `next-intl`, with dot-notation keys (`t("nav.footer.about")`). The compiler checks the keys and their values with a git-ignored file that `next dev`, `next build` and `npx next typegen` write from `messages/en.json`. After editing messages without a dev server, use `npm run typecheck`, or run `npx next typegen` before `npx tsc --noEmit`.
 
-**Routing**: import `Link`, `redirect`, `usePathname`, `useRouter` and `getPathname` from `@/i18n/navigation`, never from Next.js.
+**Routing**: navigate with `@/i18n/navigation`, which keeps the person's language; ESLint refuses the originals.
 
 **Forms**: TanStack Form, validated with Zod v4 (not v3: `{ error: "..." }`, not `invalid_type_error`). Look up TanStack's docs with `npx @tanstack/cli search-docs "<query>" --json` and `npx @tanstack/cli doc <library> <path> --json`.
 
