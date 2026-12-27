@@ -1309,7 +1309,6 @@ test.describe("Chat Page", () => {
         },
       },
     ],
-    pageInfo: { hasNextPage: false, endCursor: null },
   });
 
   test("the Jump to Latest button sits in the middle of the thread", async ({
@@ -1620,7 +1619,6 @@ test.describe("Chat Page", () => {
             node: { id: "member-3", user: fastFriend, role: "OWNER", joinedDate: new Date().toISOString() },
           },
         ],
-        pageInfo: { hasNextPage: false, endCursor: null },
       },
     });
     const slowRoomAsked = Promise.withResolvers<void>();

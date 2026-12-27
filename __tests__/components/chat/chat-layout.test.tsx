@@ -243,7 +243,6 @@ function detailRoom(id: string, name: string): ChatRoom {
     },
     members: {
       edges: [{ node: { id: "m1", user: me, role: ChatRoomRole.MEMBER, joinedDate: "" } }],
-      pageInfo: { hasNextPage: false, endCursor: null },
     },
   };
 }
