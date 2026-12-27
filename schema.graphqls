@@ -1,4 +1,4 @@
-# From the backend at e39b431d6b5284b6902f6841552cedad80b95d32
+# From the backend at fc94a00aa3ecf6d4e87f4ab912d3f95ecd1dcbf2
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2866,6 +2866,7 @@ extend type Query {
   Resolve a single Group by numeric id or globally-unique slug. Member-only:
   returns null for unknown ids/slugs AND for callers without an active
   membership (live Cerbos `read` check — no existence leak).
+  Requires authentication; without it every id or slug gets the same error.
   """
   group(idOrSlug: ID!): Group
   """
