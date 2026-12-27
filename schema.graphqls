@@ -1,4 +1,4 @@
-# From the backend at fc94a00aa3ecf6d4e87f4ab912d3f95ecd1dcbf2
+# From the backend at 894376dfd92e6f945d1f12f8b2b982d3d30c66ff
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -623,10 +623,6 @@ type OwnerCannotLeaveError implements Error {
 }
 
 type MessageNotEditableError implements Error {
-  message: String!
-}
-
-type NotificationNotFoundError implements Error {
   message: String!
 }
 
@@ -6900,7 +6896,7 @@ type Mutation {
   """
   cancelFollowRequest(input: CancelFollowRequestInput!): CancelFollowRequestResult!
   """
-  Read notifications for the current user
+  Marks your notifications as read, up to the newest one you show. Those already read stay so.
   """
   readNotifications(input: ReadNotificationsInput!): ReadNotificationsResult!
   """
@@ -8732,11 +8728,13 @@ type NotificationConnection implements Connection {
 }
 
 input ReadNotificationsInput {
-    ids: [ID!]!
+    """The createdDate of the newest one you show, unchanged: a shortened date can leave that one unread."""
+    upTo: DateTime!
 }
 
 type ReadNotificationsResponse {
-    notifications: [Notification!]!
+    """How many you have not read, now."""
+    unreadCount: Int!
 }
 
 type NotificationEvent {
@@ -8782,7 +8780,7 @@ union RemoveFollowerResult = RemoveFollowerResponse | SelfActionError
 union BlockUserResult = BlockUserResponse | SelfActionError | UserNotFoundError
 union UnblockUserResult = UnblockUserResponse | BlockNotFoundError
 
-union ReadNotificationsResult = ReadNotificationsResponse | NotificationNotFoundError
+union ReadNotificationsResult = ReadNotificationsResponse | RefusedError
 
 """
 Controls who can see a user's athletic profile fields (birthDate, age, height, weight).
