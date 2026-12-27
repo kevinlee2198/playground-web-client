@@ -1,15 +1,17 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
 import {
   CreateGameDocument,
   StartGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
 import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
 import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-document";
 import type { Person } from "./people";
-import { SetupAddTeamDocument } from "./setup.generated";
+import { SetupAddTeamDocument, SetupFollowDocument } from "./setup.generated";
 import { askForToken } from "./token";
 
 const { API_SERVER_URL, KEYCLOAK_REALM } = process.env;
@@ -52,6 +54,11 @@ async function send<TResult, TVariables>(
   return answer;
 }
 
+async function idOf(person: Person) {
+  const { id } = await send(person, ChatViewerDocument, {});
+  return id;
+}
+
 export function as(person: Person) {
   async function addTeam(gameId: string) {
     const name = `Team ${randomBytes(4).toString("hex")}`;
@@ -64,6 +71,17 @@ export function as(person: Person) {
   return {
     async openAccount() {
       await send(person, CurrentUserDocument, {});
+    },
+
+    async follow(other: Person) {
+      await send(person, SetupFollowDocument, { input: { userId: await idOf(other) } });
+    },
+
+    async openChatWith(other: Person) {
+      const { chatRoom } = await send(person, CreateDirectMessageDocument, {
+        input: { userId: await idOf(other) },
+      });
+      return chatRoom.id;
     },
 
     async makeGame({

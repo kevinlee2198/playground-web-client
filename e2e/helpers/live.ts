@@ -1,27 +1,33 @@
 import { expect, type Page } from "@playwright/test";
-import type { GameEventsSubscription } from "@/hooks/game-events.generated";
+import { operationNameOf } from "@/lib/graphql/typed-document";
 
-interface ServerMessage {
+interface LiveMessage {
+  id: string;
   type: string;
-  payload?: { data?: Partial<GameEventsSubscription> | null };
+  payload?: { operationName?: string };
 }
 
-function startsGameEvents(frame: string | Buffer) {
-  const { type, payload }: ServerMessage = JSON.parse(String(frame));
-  return (
-    type === "next" &&
-    payload?.data?.gameEvents?.__typename === "GameSubscriptionStartedEvent"
-  );
+function read(frame: string | Buffer): LiveMessage {
+  return JSON.parse(String(frame));
 }
 
-export async function openLiveGame(page: Page, gameId: string) {
+export async function openLive(page: Page, path: string, subscription: string) {
+  const name = operationNameOf(subscription);
   let starts = 0;
-  page.on("websocket", (socket) =>
-    socket.on("framereceived", ({ payload }) => {
-      if (startsGameEvents(payload)) starts += 1;
-    }),
-  );
-  await page.goto(`/en/game/${gameId}`);
-  await expect.poll(() => starts, "the game's page should be live").toBeGreaterThan(0);
+
+  await page.goto("about:blank");
+  page.on("websocket", (socket) => {
+    const withoutEvent = new Set<string>();
+    socket.on("framesent", (frame) => {
+      const { id, type, payload } = read(frame.payload);
+      if (type === "subscribe" && payload?.operationName === name) withoutEvent.add(id);
+    });
+    socket.on("framereceived", (frame) => {
+      const { id, type } = read(frame.payload);
+      if (type === "next" && withoutEvent.delete(id)) starts += 1;
+    });
+  });
+  await page.goto(path);
+  await expect.poll(() => starts, `${name} should be live`).toBeGreaterThan(0);
   return () => starts;
 }
