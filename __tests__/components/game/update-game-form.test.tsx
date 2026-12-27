@@ -454,8 +454,11 @@ describe("UpdateGameForm", () => {
         winByTwo: null,
       },
     ],
-  ])("sends only what the person changed of a %s game", async (sportType, metadata) => {
+  ])("shows what nobody chose for a %s game as not set, and sends only what was changed", async (sportType, metadata) => {
     renderForm({ sportType, metadata });
+    press("Game Rules");
+    for (const list of screen.queryAllByRole("combobox")) expect(list).toHaveTextContent("Not set");
+    for (const number of screen.queryAllByRole("spinbutton")) expect(number).toHaveValue(null);
     choose("Private");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
