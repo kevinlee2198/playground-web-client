@@ -7,7 +7,6 @@ import type {
   UpdateChatRoomMemberRoleInput,
 } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
-import type { TypedDocument } from "@/lib/graphql/typed-document";
 import {
   AddChatRoomMembersDocument,
   CreateDirectMessageDocument,
@@ -17,18 +16,9 @@ import {
   ReadChatRoomDocument,
   RemoveChatRoomMemberDocument,
   SendChatMessageDocument,
-  type SendChatMessageMutation,
-  type SendChatMessageMutationVariables,
   UpdateChatMessageDocument,
   UpdateChatRoomMemberRoleDocument,
 } from "./actions.generated";
-
-type AnswersStillGiven = {
-  sendChatMessage: Exclude<
-    SendChatMessageMutation["sendChatMessage"],
-    { __typename: "UploadRejectedError" }
-  >;
-};
 
 export async function createDirectMessage(owner: Owner, userId: string) {
   return change(owner, CreateDirectMessageDocument, { input: { userId } });
@@ -39,11 +29,7 @@ export async function createGroupChat(owner: Owner, input: CreateGroupChatInput)
 }
 
 export async function sendMessage(owner: Owner, input: SendChatMessageInput) {
-  const document = SendChatMessageDocument as TypedDocument<
-    AnswersStillGiven,
-    SendChatMessageMutationVariables
-  >;
-  return change(owner, document, { input });
+  return change(owner, SendChatMessageDocument, { input });
 }
 
 export async function editMessage(owner: Owner, id: string, content: string) {

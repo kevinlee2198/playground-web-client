@@ -1,4 +1,4 @@
-# From the backend at 8c3a9a5761ded1d73ce4f140a63c01344f6ccf60
+# From the backend at 24e13ffe8340c574d97dfe91a9e1cc7ee12e8746
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -200,21 +200,6 @@ type ChatRoomMemberConnection implements Connection {
     pageInfo: PageInfo!
 }
 
-type ChatRoomViewerCan {
-    """Viewer is a member and the room is not read-only. DMs also require the mutual follow."""
-    sendMessage: Boolean!
-    """chat_room add-member check. Always false for league- and group-managed rooms (N6)."""
-    addMember: Boolean!
-    """chat_room remove-member check. Always false for managed rooms (N6)."""
-    removeMember: Boolean!
-    """chat_room rename check. Always false for managed rooms (N6)."""
-    rename: Boolean!
-    """Member of a non-DM room. Always false for managed rooms (N6)."""
-    leave: Boolean!
-    """Change a member's role or transfer ownership. Always false for managed rooms (N6)."""
-    updateMemberRole: Boolean!
-}
-
 interface ChatRoom implements Node {
     id: ID!
     createdDate: DateTime!
@@ -230,10 +215,6 @@ interface ChatRoom implements Node {
     The newest message, whoever or whatever wrote it. Null in an empty room.
     """
     lastMessage: ChatMessage
-    """
-    What the authenticated viewer may do in this room.
-    """
-    viewerCan: ChatRoomViewerCan!
     """
     Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
     can be asked about a chat.
@@ -276,7 +257,6 @@ type DirectMessageChatRoom implements ChatRoom & Node {
     The newest message, whoever or whatever wrote it. Null in an empty room.
     """
     lastMessage: ChatMessage
-    viewerCan: ChatRoomViewerCan!
     """
     Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
     can be asked about a chat.
@@ -316,7 +296,6 @@ type GroupChatRoom implements ChatRoom & Node {
     The newest message, whoever or whatever wrote it. Null in an empty room.
     """
     lastMessage: ChatMessage
-    viewerCan: ChatRoomViewerCan!
     """
     Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
     can be asked about a chat.
@@ -359,8 +338,8 @@ type CreateDirectMessageResponse {
 }
 
 input CreateGroupChatInput {
-    """Made by the app when the form opens. Sending it again returns the chat that was created the first time."""
-    requestId: ID
+    """Made by the app. Sending it again returns the chat that was created the first time."""
+    requestId: ID!
     """At most 100 characters; more is rejected with a BAD_REQUEST error."""
     name: String!
     """At most 100 ids; more is rejected with a BAD_REQUEST error."""
@@ -369,15 +348,6 @@ input CreateGroupChatInput {
 
 type CreateGroupChatResponse {
     chatRoom: ChatRoom!
-}
-
-input AddChatRoomMemberInput {
-    chatRoomId: ID!
-    userId: ID!
-}
-
-type AddChatRoomMemberResponse {
-    member: ChatRoomMember!
 }
 
 input AddChatRoomMembersInput {
@@ -407,7 +377,7 @@ type SendChatMessageResponse {
 
 input SendTextChatMessageInput {
     """Made by the app for one message. Sending it again returns the message that was sent the first time."""
-    requestId: ID
+    requestId: ID!
     chatRoomId: ID!
     """At most 5000 characters; more is rejected with a BAD_REQUEST error."""
     content: String!
@@ -426,7 +396,7 @@ input SendMediaChatMessageInput {
     Made by the app for one message. Sending it again returns the message that was sent the first time, also with
     another resourceId.
     """
-    requestId: ID
+    requestId: ID!
     chatRoomId: ID!
     """
     The resource ID returned from requestUpload.
@@ -654,13 +624,12 @@ type UpdateChatRoomMemberRoleResponse {
 
 union CreateDirectMessageResult = CreateDirectMessageResponse | RefusedError
 union CreateGroupChatResult = CreateGroupChatResponse | RefusedError
-union AddChatRoomMemberResult = AddChatRoomMemberResponse | RefusedError
 union AddChatRoomMembersResult = AddChatRoomMembersResponse | RefusedError
 union RemoveChatRoomMemberResult = RemoveChatRoomMemberResponse | RefusedError
 union RenameChatRoomResult = RenameChatRoomResponse | RefusedError
 union UpdateChatRoomMemberRoleResult = UpdateChatRoomMemberRoleResponse | RefusedError
 union LeaveChatRoomResult = LeaveChatRoomResponse | RefusedError
-union SendChatMessageResult = SendChatMessageResponse | RefusedError | InputError | UploadRejectedError
+union SendChatMessageResult = SendChatMessageResponse | RefusedError | InputError
 union UpdateChatMessageResult = UpdateChatMessageResponse | RefusedError
 union DeleteChatMessageResult = DeleteChatMessageResponse | RefusedError
 union ReadChatRoomResult = ReadChatRoomResponse | RefusedError
@@ -752,20 +721,6 @@ type BlockNotFoundError implements Error {
 
 type UserBlockedError implements Error {
   message: String!
-}
-
-"""No longer answered: sendChatMessage answers InputError for a file that is not an allowed format."""
-type UploadRejectedError implements Error {
-  message: String!
-  """Why verification failed."""
-  reason: UploadRejectionReason!
-}
-
-enum UploadRejectionReason {
-  """Nothing is stored at the upload URL yet."""
-  NOT_UPLOADED
-  """The stored bytes are not an allowed format of the kind declared at requestUpload."""
-  CONTENT_MISMATCH
 }
 
 type FollowRequest implements Node {
@@ -6930,10 +6885,6 @@ type Mutation {
   Create a group chat with multiple users. Each must follow you and you them; if one does not, no chat is created.
   """
   createGroupChat(input: CreateGroupChatInput!): CreateGroupChatResult!
-  """
-  Add a user to the chat room
-  """
-  addChatRoomMember(input: AddChatRoomMemberInput!): AddChatRoomMemberResult!
   """
   Add people to a group chat: all of them, or nobody. Each must follow you and you them; if one does not, nobody is
   added. Somebody who is in the chat already stays in it.
