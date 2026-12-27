@@ -1594,13 +1594,17 @@ test.describe("Chat Page", () => {
     });
   }
 
-  test("the member panel goes on past fifty", async ({ authenticatedPage, next }) => {
-    const group = { __typename: "GroupChatRoom", id: "room-league", name: "League" } as const;
-    const others = Array.from({ length: 52 }, (_, i) =>
+  const groupPastFifty = (
+    name: string,
+    size: number,
+    answers: { canRemove?: boolean; canChangeRole?: boolean },
+  ) => {
+    const group = { __typename: "GroupChatRoom", id: `room-${name}`, name } as const;
+    const others = Array.from({ length: size - 1 }, (_, i) =>
       mockChatRoomMember({
         id: `member-${i + 2}`,
         user: { ...CHAT_OTHER_USER, id: `other-${i + 2}`, displayName: `Player ${i + 2}` },
-        canRemove: true,
+        ...answers,
       }),
     );
     const [viewer] = groupMembers("OWNER", "MEMBER").edges;
@@ -1611,6 +1615,11 @@ test.describe("Chat Page", () => {
         pageInfo: { hasNextPage: true, endCursor: "cursor-50" },
       },
     });
+    return { group, room, pastFifty: buildConnection(others.slice(49)) };
+  };
+
+  test("the member panel goes on past fifty", async ({ authenticatedPage, next }) => {
+    const { group, room, pastFifty } = groupPastFifty("league", 53, { canRemove: true });
     const nextPageGate = Promise.withResolvers<void>();
     const askedAfter: unknown[] = [];
     answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
@@ -1619,7 +1628,7 @@ test.describe("Chat Page", () => {
       answer(ChatRoomMembersDocument, async ({ after }) => {
         askedAfter.push(after);
         await nextPageGate.promise;
-        return { data: { chatRoom: { members: buildConnection(others.slice(49)) } } };
+        return { data: { chatRoom: { members: pastFifty } } };
       }),
     );
 
@@ -1647,6 +1656,57 @@ test.describe("Chat Page", () => {
     await expect(remove.nth(49)).toBeFocused();
     await expect(panel.getByText("Player 51", { exact: true })).toBeInViewport();
     expect(askedAfter).toEqual(["cursor-50"]);
+  });
+
+  test("changing roles far down a long member list keeps the reader's place", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const { group, room, pastFifty } = groupPastFifty("long", 96, {
+      canRemove: true,
+      canChangeRole: true,
+    });
+    answerChatPage(next, { rooms: [mockChatRoomListNode(group)] });
+    answerConversations(next, [{ room }]);
+    next.onFetch(
+      answer(ChatRoomMembersDocument, () => ({ data: { chatRoom: { members: pastFifty } } })),
+    );
+    next.onFetch(
+      answer(UpdateChatRoomMemberRoleDocument, ({ input: { userId, role } }) => ({
+        data: {
+          updateChatRoomMemberRole: {
+            __typename: "UpdateChatRoomMemberRoleResponse" as const,
+            member: { ...pastFifty.edges.find(({ node }) => node.user.id === userId)!.node, role },
+          },
+        },
+      })),
+    );
+
+    await openChatUntilRead(authenticatedPage, group.id);
+    await authenticatedPage.getByRole("button", { name: "Members" }).click();
+    const panel = authenticatedPage.getByRole("dialog", { name: "Members" });
+    const rowOf = (place: number) =>
+      panel.getByRole("group", { name: `Player ${place}`, exact: true });
+    await rowOf(50).scrollIntoViewIfNeeded();
+    await rowOf(80).evaluate((row) => row.scrollIntoView({ block: "center" }));
+    const list = panel.locator('[data-slot="scroll-area-viewport"]');
+    const placeBefore = await distanceFromTop(list);
+    const readings: string[] = [];
+    authenticatedPage.on("request", (request) => {
+      if (request.url().includes("/api/read/")) readings.push(request.url());
+    });
+
+    for (const place of [80, 81]) {
+      await rowOf(place).getByRole("button", { name: "Promote to Admin" }).press("Enter");
+      await expect(rowOf(place).getByText("Admin", { exact: true })).toBeVisible();
+      await expect(rowOf(place).getByRole("button", { name: "Demote to Member" })).toBeFocused();
+    }
+
+    await expect(rowOf(80)).toBeInViewport();
+    expect(Math.abs((await distanceFromTop(list)) - placeBefore)).toBeLessThan(
+      WHOLE_PIXEL_ROUNDING_OF_SCROLL_METRICS,
+    );
+    expect(readings).toEqual([]);
   });
 
   test("starting a chat with somebody past the first fifty", async ({ authenticatedPage, next }) => {
@@ -1985,7 +2045,10 @@ test.describe("Chat Page", () => {
         transferred = true;
         return {
           data: {
-            updateChatRoomMemberRole: { __typename: "UpdateChatRoomMemberRoleResponse" as const },
+            updateChatRoomMemberRole: {
+              __typename: "UpdateChatRoomMemberRoleResponse" as const,
+              member: groupMembers("MEMBER", "OWNER").edges[1].node,
+            },
           },
         };
       }),
@@ -2038,21 +2101,14 @@ test.describe("Chat Page", () => {
         };
       }),
     );
-    next.onFetch(answer(ChatMessagesDocument, () => messagesPage([])));
-    next.onFetch(
-      answer(ChatRoomDocument, () => ({
-        data: {
-          chatRoom: mockChatRoomDetail({
-            ...group,
-            canLeave: removed !== null,
-            members: buildConnection([
-              viewer.node,
-              ...others.filter(({ user }) => user.id !== removed),
-            ]),
-          }),
-        },
-      })),
-    );
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({
+          ...group,
+          members: buildConnection([viewer.node, ...others]),
+        }),
+      },
+    ]);
 
     await authenticatedPage.goto("/en/chat?room=room-keyboard");
     const openMembers = authenticatedPage.getByRole("button", { name: "Members" });
@@ -2069,7 +2125,6 @@ test.describe("Chat Page", () => {
 
     await expect(question).toHaveCount(0);
     await expect(panel.getByText("Bob", { exact: true })).toHaveCount(0);
-    await expect(panel.getByRole("button", { name: "Leave Chat" })).toBeVisible();
     await expect(removeButtonOf("Cy")).toBeFocused();
     expect(removed).toBe("Bob");
   });

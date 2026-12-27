@@ -92,6 +92,11 @@ mutation RemoveChatRoomMember($input: RemoveChatRoomMemberInput!) {
 mutation UpdateChatRoomMemberRole($input: UpdateChatRoomMemberRoleInput!) {
   updateChatRoomMemberRole(input: $input) {
     __typename
+    ... on UpdateChatRoomMemberRoleResponse {
+      member {
+        ...ChatRoomMemberRow
+      }
+    }
     ... on RefusedError {
       reference
     }

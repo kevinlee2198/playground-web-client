@@ -32,7 +32,7 @@ import {
   useState,
 } from "react";
 import { deleteMessage, editMessage, markChatRoomRead, sendMessage } from "./actions";
-import { addMembers, hasAnswers, type MembersChange, removeMemberOf } from "./chat-members";
+import { addMembers, hasAnswers, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
@@ -119,6 +119,8 @@ export function ConversationView({
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
   const [isSavingEdit, sendEdit] = useChange();
   const [isDeleting, sendDelete] = useChange();
+  const membersChange = useChange();
+  const [isChangingMembers] = membersChange;
   const [membersOpen, setMembersOpen] = useState(false);
 
   const [newestToMark, setNewestToMark] = useState<ChatMessageFragment | null>(null);
@@ -165,7 +167,12 @@ export function ConversationView({
 
   const lacksAnswers = room?.members.edges.some(({ node }) => !hasAnswers(node));
   const mustReadAnswers =
-    membersOpen && room?.canAddMember && lacksAnswers && !isReading && !failure;
+    membersOpen &&
+    room?.canAddMember &&
+    lacksAnswers &&
+    !isChangingMembers &&
+    !isReading &&
+    !failure;
 
   const readAnswers = useEffectEvent(onReadAgain);
   useEffect(() => {
@@ -363,11 +370,6 @@ export function ConversationView({
     setOlderFailure(signal.aborted ? null : failureOf(result));
   };
 
-  const handleMembersChange = (change: MembersChange) => {
-    changeMembers(change);
-    onReadAgain();
-  };
-
   const openDeleteDialog = (messageId: string) => {
     setMessageToDelete(messageId);
     setDeleteDialogOpen(true);
@@ -476,7 +478,8 @@ export function ConversationView({
           readMoreMembers={(after) => readMoreMembers(roomId, after)}
           currentUserId={currentUserId}
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
-          onMembersChange={handleMembersChange}
+          change={membersChange}
+          onMembersChange={changeMembers}
           onLeft={onLeft}
           onReadAgain={onReadAgain}
           canAddMember={room.canAddMember}

@@ -33,11 +33,9 @@ export function removeMemberOf(userId: string): MembersChange {
   return (members) => members.filter(({ node }) => node.user.id !== userId);
 }
 
-export function setRole(userId: string, role: ChatRoomRole): MembersChange {
+export function replaceMember(member: ListedMember): MembersChange {
   return (members) =>
-    members.map((edge) =>
-      edge.node.user.id === userId ? { node: { ...edge.node, role } } : edge,
-    );
+    members.map((edge) => (edge.node.id === member.id ? { node: member } : edge));
 }
 
 export function transferOwnershipTo(userId: string): MembersChange {
