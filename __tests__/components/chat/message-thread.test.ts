@@ -8,7 +8,6 @@ import {
   restartFromPage,
 } from "@/components/chat/message-thread";
 import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
-import type { PageInfo } from "@/lib/graphql-connection";
 import { describe, expect, it } from "vitest";
 
 function message(
@@ -30,8 +29,10 @@ function message(
 }
 
 function page(messages: ChatMessage_TextChatMessage_Fragment[], startCursor = "start") {
-  const pageInfo = { hasPreviousPage: true, startCursor } as PageInfo;
-  return { edges: messages.map((node) => ({ cursor: node.id, node })), pageInfo };
+  return {
+    edges: messages.map((node) => ({ node })),
+    pageInfo: { hasPreviousPage: true, startCursor },
+  };
 }
 
 function ids(thread: MessageThread) {

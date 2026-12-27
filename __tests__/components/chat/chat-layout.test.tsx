@@ -262,7 +262,7 @@ function withGuest(room: ChatRoom, guest: ChatUser): ChatRoom {
 
 function page<T>(nodes: T[], hasMore = false) {
   return {
-    edges: nodes.map((node, i) => ({ cursor: `c${i}`, node })),
+    edges: nodes.map((node) => ({ node })),
     pageInfo: {
       hasNextPage: hasMore,
       hasPreviousPage: false,
