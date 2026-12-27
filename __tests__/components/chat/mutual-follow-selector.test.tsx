@@ -223,6 +223,7 @@ it("shows people already in the chat as members", async () => {
 it.each([
   { who: "only the viewer follows", viewerFollowsUser: true, userFollowsViewer: false },
   { who: "only follows the viewer", viewerFollowsUser: false, userFollowsViewer: true },
+  { who: "may not be a mutual follow", viewerFollowsUser: null, userFollowsViewer: null },
 ])("offers to follow, not to choose, somebody who $who", async ({ who: _who, ...follows }) => {
   readSearchUsers.mockResolvedValue(foundPeople({ ...zed, ...follows }));
   renderWithMessages(<Selector />);
