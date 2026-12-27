@@ -204,7 +204,11 @@ export function MessageBubble({
 
     return (
       <div className="space-y-2">
-        {message.resource && <MediaContent resource={message.resource} />}
+        {message.resource ? (
+          <MediaContent resource={message.resource} />
+        ) : (
+          <div>{t("fileMissing")}</div>
+        )}
         {message.caption && (
           <div className="whitespace-pre-wrap break-words">
             {message.caption}

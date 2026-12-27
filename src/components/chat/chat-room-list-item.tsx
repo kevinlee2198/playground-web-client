@@ -43,7 +43,7 @@ export function ChatRoomListItem({
 
   const avatarFallback = displayName.charAt(0).toUpperCase();
 
-  const lastMessage = room.chatMessages.edges[0]?.node;
+  const { lastMessage } = room;
 
   let lastMessagePreview = "";
   let lastMessageTime = "";
@@ -64,12 +64,23 @@ export function ChatRoomListItem({
           lastMessagePreview =
             content.length > 50 ? `${content.substring(0, 50)}…` : content;
         }
-      } else if (lastMessage.__typename === "MediaChatMessage") {
-        if (lastMessage.resource?.__typename === "ImageResource") {
-          lastMessagePreview = t("message.imageAttachment");
-        } else {
-          lastMessagePreview = t("message.fileAttachment");
-        }
+      } else if (!lastMessage.resource) {
+        lastMessagePreview = t("message.fileMissing");
+      } else if (lastMessage.resource.__typename === "ImageResource") {
+        lastMessagePreview = t("message.imageAttachment");
+      } else {
+        lastMessagePreview = t("message.fileAttachment");
+      }
+
+      if (
+        lastMessagePreview &&
+        room.__typename === "GroupChatRoom" &&
+        lastMessage.user.id !== currentUserId
+      ) {
+        lastMessagePreview = t("lastMessageBy", {
+          name: lastMessage.user.displayName,
+          message: lastMessagePreview,
+        });
       }
     } else if (isSystemChatMessage(lastMessage)) {
       lastMessagePreview = t(`systemMessage.${lastMessage.__typename}`, {
@@ -102,7 +113,9 @@ export function ChatRoomListItem({
               </span>
             )}
             {hasUnread && (
-              <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+              <span className="relative h-2.5 w-2.5 rounded-full bg-primary">
+                <span className="sr-only">{t("newMessages")}</span>
+              </span>
             )}
           </div>
         </div>

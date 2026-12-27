@@ -83,12 +83,11 @@ export function mockChatRoomListNode(
   return {
     __typename: "DirectMessageChatRoom",
     id: "room-1",
-    lastModifiedDate: new Date().toISOString(),
+    isRead: true,
+    lastMessageDate: new Date().toISOString(),
+    lastMessage: mockTextMessage(),
     members: {
       edges: [{ node: { user: CHAT_CURRENT_USER } }, { node: { user: CHAT_OTHER_USER } }],
-    },
-    chatMessages: {
-      edges: [{ node: mockTextMessage() }],
     },
     ...overrides,
   };

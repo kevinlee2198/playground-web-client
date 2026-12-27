@@ -80,7 +80,7 @@ function chatNumber(place: number) {
     __typename: "GroupChatRoom",
     id: `room-${place}`,
     name: `Chat number ${place}`,
-    lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -place),
+    lastMessageDate: minutesAfter("2025-06-10T14:00:00Z", -place),
   });
 }
 
@@ -253,7 +253,11 @@ async function serveChatEvents(page: Page) {
         chatEvents: {
           __typename: "ChatMessageSentEvent",
           chatRoomId: "room-scroll-preserve",
-          chatRoom: mockChatRoomListNode({ id: "room-scroll-preserve" }),
+          chatRoom: mockChatRoomListNode({
+            id: "room-scroll-preserve",
+            lastMessageDate: chatMessage.createdDate,
+            lastMessage: chatMessage,
+          }),
           chatMessage,
         },
       });
@@ -391,7 +395,7 @@ test.describe("Chat Page", () => {
         ...Array.from({ length: 19 }, (_, i) => chatNumber(i + 1)),
         mockChatRoomListNode({
           id: "room-scroll-preserve",
-          lastModifiedDate: minutesAfter("2025-06-10T14:00:00Z", -20),
+          lastMessageDate: minutesAfter("2025-06-10T14:00:00Z", -20),
         }),
       ],
     });
@@ -399,7 +403,7 @@ test.describe("Chat Page", () => {
     await authenticatedPage.goto("/en/chat");
     await waitUntilLive(authenticatedPage.getByRole("button", { name: /Chat number 1\b/ }));
     const list = authenticatedPage.locator('[data-slot="scroll-area-viewport"]');
-    const moving = authenticatedPage.getByRole("button", { name: /Other Person/ });
+    const moving = roomInList(authenticatedPage, CHAT_OTHER_USER.displayName);
     await moving.scrollIntoViewIfNeeded();
     await waitForAnimationFrames(list, 2);
     const before = await distanceFromTop(list);
@@ -753,7 +757,7 @@ test.describe("Chat Page", () => {
 
     const roomListEntry = mockChatRoomListNode({
       id: "room-day-boundary",
-      chatMessages: { edges: [{ node: todayMessage }] },
+      lastMessage: todayMessage,
     });
 
     answerChatPage(next, { rooms: [roomListEntry] });
@@ -837,6 +841,30 @@ test.describe("Chat Page", () => {
     expect(putMethod).toBe("PUT");
     expect(putContentType).toBe("image/webp");
     expect(putIfNoneMatch).toBe("*");
+  });
+
+  test("says that a photo's file is missing", async ({ authenticatedPage, next }) => {
+    const photo = {
+      __typename: "MediaChatMessage",
+      id: "msg-without-file",
+      createdDate: new Date().toISOString(),
+      user: CHAT_OTHER_USER,
+      updatedDate: null,
+      deletedDate: null,
+      replyTo: null,
+      caption: null,
+      resource: null,
+    } as const;
+    answerChatPage(next, { rooms: [mockChatRoomListNode({ lastMessage: photo })] });
+    answerConversations(next, [{ room: mockChatRoomDetail(), messages: [photo] }]);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+
+    const missing = "This file is no longer available.";
+    await expect(authenticatedPage.getByLabel("Messages").getByText(missing)).toBeVisible();
+    await expect(
+      roomInList(authenticatedPage, CHAT_OTHER_USER.displayName).getByText(missing),
+    ).toBeVisible();
   });
 
   test("a confirm-time content rejection toasts, keeping the caption and attachment", async ({

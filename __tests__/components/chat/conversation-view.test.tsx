@@ -62,7 +62,6 @@ async function pressSend() {
       currentUserId="7"
       onBack={vi.fn()}
       onLeft={vi.fn()}
-      onLastMessageUpdate={vi.fn()}
       subscribeToEvents={() => () => {}}
       reconnectCounter={0}
     />,

@@ -14,7 +14,9 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useIsPageVisible } from "@/hooks/use-is-page-visible";
 import type { MorePages } from "@/hooks/use-next-pages";
+import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
 import { Link } from "@/i18n/navigation";
 import { MessageCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -31,7 +33,6 @@ interface ChatRoomListProps {
   currentUserId: string;
   onSelectRoom: (roomId: string) => void;
   onNewChatClick: () => void;
-  unreadRoomIds: Set<string>;
 }
 
 export function ChatRoomList({
@@ -41,10 +42,12 @@ export function ChatRoomList({
   currentUserId,
   onSelectRoom,
   onNewChatClick,
-  unreadRoomIds,
 }: ChatRoomListProps) {
   const t = useTranslations("chat");
   const listId = useId();
+  const isInBrowser = useViewerTimeZone() !== null;
+  const isPageVisible = useIsPageVisible();
+  const roomOnScreen = isPageVisible || !isInBrowser ? selectedRoomId : null;
 
   const lastRoom = rooms.at(-1);
 
@@ -95,7 +98,7 @@ export function ChatRoomList({
                 isSelected={selectedRoomId === edge.node.id}
                 currentUserId={currentUserId}
                 onClick={() => onSelectRoom(edge.node.id)}
-                hasUnread={unreadRoomIds.has(edge.node.id)}
+                hasUnread={!edge.node.isRead && edge.node.id !== roomOnScreen}
               />
             </div>
           ))}

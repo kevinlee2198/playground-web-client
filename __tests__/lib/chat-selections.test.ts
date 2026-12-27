@@ -22,8 +22,6 @@ async function mutated(send: () => Promise<unknown>) {
 it.each<[string, () => Promise<string>, string, string]>([
   ["a new direct chat", () => mutated(() => chat.createDirectMessage("1")), ".createDirectMessage<CreateDirectMessageResponse>.chatRoom", "ChatRoomEntry"],
   ["a new group chat", () => mutated(() => chat.createGroupChat("Friends", ["1"])), ".createGroupChat<CreateGroupChatResponse>.chatRoom", "ChatRoomEntry"],
-  ["the last message of a new direct chat", () => mutated(() => chat.createDirectMessage("1")), ".createDirectMessage<CreateDirectMessageResponse>.chatRoom<DirectMessageChatRoom>.chatMessages.edges.node", "ChatMessagePreview"],
-  ["the last message of a new group chat", () => mutated(() => chat.createGroupChat("Friends", ["1"])), ".createGroupChat<CreateGroupChatResponse>.chatRoom<GroupChatRoom>.chatMessages.edges.node", "ChatMessagePreview"],
   ["a sent message", () => mutated(() => chat.sendMessage("1", "Hello")), ".sendChatMessage<SendChatMessageResponse>.chatMessage", "ChatMessage"],
   ["a sent photo", () => mutated(() => chat.sendMediaMessage("1", "2")), ".sendChatMessage<SendChatMessageResponse>.chatMessage", "ChatMessage"],
   ["an added member", () => mutated(() => chat.addMember("1", "2")), ".addChatRoomMember<AddChatRoomMemberResponse>.member", "ChatRoomMember"],

@@ -24,10 +24,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChatRoomList, chatRowId } from "./chat-room-list";
-import type {
-  ChatMessagePreviewFragment,
-  ChatRoomEntryFragment,
-} from "./chat-room-list-item.generated";
 import { ConversationView } from "./conversation-view";
 import { CreateChatRoomDialog } from "./create-chat-room-dialog";
 
@@ -38,33 +34,10 @@ interface ChatLayoutProps {
 
 type MobileView = "list" | "conversation";
 
-function withLastMessage(
-  rooms: ChatRoomEdge[],
-  roomId: string,
-  message: ChatMessagePreviewFragment,
-): ChatRoomEdge[] {
-  return rooms.map((edge) =>
-    edge.node.id === roomId
-      ? {
-          ...edge,
-          node: { ...edge.node, chatMessages: { edges: [{ node: message }] } },
-        }
-      : edge,
-  );
-}
-
-function upsertRoom(
-  rooms: ChatRoomEdge[],
-  room: ChatRoomEntryFragment,
-  message?: ChatMessagePreviewFragment,
-): ChatRoomEdge[] {
-  const shown = rooms.find((edge) => edge.node.id === room.id);
-  const chatMessages = message
-    ? { edges: [{ node: message }] }
-    : (shown?.node.chatMessages ?? { edges: [] });
-  const entry = { node: { ...room, chatMessages } };
-  return shown
-    ? rooms.map((edge) => (edge === shown ? entry : edge))
+function withRoom(rooms: ChatRoomEdge[], room: ChatRoomNode): ChatRoomEdge[] {
+  const entry = { node: room };
+  return rooms.some(({ node }) => node.id === room.id)
+    ? rooms.map((edge) => (edge.node.id === room.id ? entry : edge))
     : [...rooms, entry];
 }
 
@@ -81,7 +54,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
   const { rooms, more, changeRooms, readAgain } = useChatRooms(firstPage);
 
-  const [unreadRoomIds, setUnreadRoomIds] = useState<Set<string>>(new Set());
   const conversationListenersRef = useRef(
     new Set<(event: ChatRoomEvent) => void>(),
   );
@@ -148,45 +120,15 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const handleChatEvent = useCallback(
     (event: ChatEvent) => {
       if (!("chatRoomId" in event)) return;
-      const { chatRoom, chatRoomId: roomId } = event;
-      const isActiveRoom = roomId === selectedRoomIdRef.current;
-
-      if ("chatMessage" in event) {
-        if (!chatRoom) return;
-        const message = event.chatMessage ?? undefined;
-        changeRooms((prev) => upsertRoom(prev, chatRoom, message));
-
-        if (isActiveRoom) {
-          dispatchToConversation(event);
-        } else if (event.__typename === "ChatMessageSentEvent") {
-          setUnreadRoomIds((prev) => new Set(prev).add(roomId));
-        }
+      const { chatRoom, chatRoomId } = event;
+      if (!chatRoom) {
+        removeRoom(chatRoomId);
         return;
       }
-
-      switch (event.__typename) {
-        case "ChatRoomMemberAddedEvent": {
-          if (event.member.user.id === currentUserId) {
-            if (!chatRoom) break;
-            changeRooms((prev) => upsertRoom(prev, chatRoom));
-            setUnreadRoomIds((prev) => new Set(prev).add(roomId));
-          } else if (isActiveRoom) {
-            dispatchToConversation(event);
-          }
-          break;
-        }
-
-        case "ChatRoomMemberRemovedEvent": {
-          if (event.userId === currentUserId) {
-            removeRoom(roomId);
-          } else if (isActiveRoom) {
-            dispatchToConversation(event);
-          }
-          break;
-        }
-      }
+      changeRooms((prev) => withRoom(prev, chatRoom));
+      if (chatRoomId === selectedRoomIdRef.current) dispatchToConversation(event);
     },
-    [currentUserId, changeRooms, removeRoom, dispatchToConversation],
+    [changeRooms, removeRoom, dispatchToConversation],
   );
 
   const handleReconnect = useCallback(() => {
@@ -203,19 +145,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const handleRoomSelect = (roomId: string) => {
     setSelectedRoomId(roomId);
     setMobileView("conversation");
-    setUnreadRoomIds((prev) => {
-      const next = new Set(prev);
-      next.delete(roomId);
-      return next;
-    });
   };
-
-  const handleRoomLastMessageUpdate = useCallback(
-    (roomId: string, message: ChatMessagePreviewFragment) => {
-      changeRooms((prev) => withLastMessage(prev, roomId, message));
-    },
-    [changeRooms],
-  );
 
   const handleNewRoomCreated = (room: ChatRoomNode) => {
     changeRooms((prev) =>
@@ -245,7 +175,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
           currentUserId={currentUserId}
           onSelectRoom={handleRoomSelect}
           onNewChatClick={() => setCreateDialogOpen(true)}
-          unreadRoomIds={unreadRoomIds}
         />
       </div>
 
@@ -262,7 +191,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
             currentUserId={currentUserId}
             onBack={() => setMobileView("list")}
             onLeft={() => removeRoom(selectedRoomId)}
-            onLastMessageUpdate={handleRoomLastMessageUpdate}
             subscribeToEvents={subscribeToConversationEvents}
             reconnectCounter={reconnectCounter}
           />

@@ -49,7 +49,6 @@ interface ConversationViewProps {
   currentUserId: string;
   onBack: () => void;
   onLeft: () => void;
-  onLastMessageUpdate: (roomId: string, message: ChatMessageFragment) => void;
   subscribeToEvents: (listener: (event: ChatRoomEvent) => void) => () => void;
   reconnectCounter: number;
 }
@@ -84,7 +83,6 @@ export function ConversationView({
   currentUserId,
   onBack,
   onLeft,
-  onLastMessageUpdate,
   subscribeToEvents,
   reconnectCounter,
 }: ConversationViewProps) {
@@ -246,10 +244,7 @@ export function ConversationView({
       throw new Error("Failed to send message");
     }
 
-    const sent = result.chatMessage;
-    addArrived(sent);
-
-    onLastMessageUpdate(roomId, sent);
+    addArrived(result.chatMessage);
   };
 
   const handleSendMedia = async (
@@ -298,10 +293,7 @@ export function ConversationView({
       throw new Error("Send message failed");
     }
 
-    const sent = sendResult.chatMessage;
-    addArrived(sent);
-
-    onLastMessageUpdate(roomId, sent);
+    addArrived(sendResult.chatMessage);
   };
 
   const handleEdit = async (messageId: string, content: string) => {
