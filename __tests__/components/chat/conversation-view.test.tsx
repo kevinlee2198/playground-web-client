@@ -212,6 +212,28 @@ describe("ConversationView refused media", () => {
     expect(caption).toHaveValue("Keep this caption");
     expect(uploadToS3).not.toHaveBeenCalled();
   });
+
+  it("holds neither the photo nor its caption once they were sent", async () => {
+    vi.mocked(sendMediaMessage).mockResolvedValue({
+      success: true,
+      chatMessage: {
+        __typename: "MediaChatMessage",
+        id: "1",
+        createdDate: "2026-07-04T02:00:00Z",
+        user: { id: "7", firstName: null, lastName: null, displayName: "Me" },
+        updatedDate: null,
+        deletedDate: null,
+        replyTo: null,
+        caption: "Keep this caption",
+        resource: null,
+      },
+    });
+
+    const caption = await sendPhoto();
+
+    expect(caption).toHaveValue("");
+    expect(screen.queryByText("photo.jpg")).not.toBeInTheDocument();
+  });
 });
 
 describe("ConversationView marking as read", () => {

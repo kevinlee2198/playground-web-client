@@ -1169,6 +1169,22 @@ describe("ChatLayout what was not sent", () => {
     expect(screen.queryAllByLabelText("Edited text")).toHaveLength(saving.isKept ? 1 : 0);
   });
 
+  it("goes on with an edit begun while another was being saved", async () => {
+    const saved = Promise.withResolvers<{ success: true; updatedDate: string }>();
+    mocks.updateMessage.mockReturnValue(saved.promise);
+    mocks.readChatMessages.mockResolvedValueOnce(
+      loaded([text("a1", "alpha hello"), text("a2", "alpha again")]),
+    );
+    const thread = await openRoom("r-alpha");
+    press("Edit a1");
+    press("Save a1");
+    press("Edit a2");
+
+    await act(async () => saved.resolve({ success: true, updatedDate: "2026-01-02T00:00:00Z" }));
+
+    expect(within(thread).getByText(/alpha again.*\(editing\)/)).toBeInTheDocument();
+  });
+
   it("gives back what was being sent when sending fails after the chat was left", async () => {
     const answer = holdSending();
     await openRoom("r-alpha");

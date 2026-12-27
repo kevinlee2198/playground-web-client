@@ -1,8 +1,7 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
-import type { UserChatMessage } from "@/lib/types/chat-guards";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
@@ -17,10 +16,7 @@ const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
   caption: "The new court",
 };
 
-function show(
-  message: UserChatMessage,
-  props?: Partial<React.ComponentProps<typeof MessageBubble>>,
-) {
+function show(message: ChatMessage_MediaChatMessage_Fragment) {
   renderWithMessages(
     <MessageBubble
       message={message}
@@ -35,7 +31,6 @@ function show(
       onCancelEdit={vi.fn()}
       onDelete={vi.fn()}
       onScrollToReply={vi.fn()}
-      {...props}
     />,
   );
 }
@@ -52,18 +47,4 @@ it("says only that a photo was deleted when it was", () => {
 
   expect(screen.getByText("This message was deleted")).toBeInTheDocument();
   expect(screen.queryByText("This file is no longer available.")).not.toBeInTheDocument();
-});
-
-it("goes on with an edit that was left, and tells what is typed", () => {
-  const onEditChange = vi.fn();
-  show(
-    { ...photoWithoutFile, __typename: "TextChatMessage", content: "First words" },
-    { isOwn: true, isEditing: true, keptEdit: "Better wo", onEditChange },
-  );
-  const field = screen.getByRole("textbox");
-  expect(field).toHaveValue("Better wo");
-
-  fireEvent.change(field, { target: { value: "Better words" } });
-
-  expect(onEditChange).toHaveBeenCalledExactlyOnceWith("Better words");
 });
