@@ -242,6 +242,7 @@ export function FormComboboxField({
         }}
         disabled={disabled}
         items={options}
+        autoHighlight
       >
         <ComboboxInput
           id={field.name}
@@ -254,11 +255,11 @@ export function FormComboboxField({
         <ComboboxContent>
           <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
           <ComboboxList>
-            {options.map((opt) => (
+            {(opt: (typeof options)[number]) => (
               <ComboboxItem key={opt.value} value={opt}>
                 {opt.label}
               </ComboboxItem>
-            ))}
+            )}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
