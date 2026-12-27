@@ -33,6 +33,19 @@ function suggestionToLocationValue(
   };
 }
 
+function CreditLink({ href, children }: { href: string; children: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="rounded py-2 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      {children}
+    </a>
+  );
+}
+
 export function LocationAutocomplete({
   value,
   onSelect,
@@ -291,15 +304,14 @@ export function LocationAutocomplete({
           </ul>
 
           {suggestions.length > 0 && (
-            <TypographyMuted className="border-t text-xs">
-              <a
-                href="https://www.openstreetmap.org/copyright"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block rounded-b-md px-3 py-2 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
+            <TypographyMuted className="flex flex-wrap gap-x-1.5 border-t px-3 text-xs">
+              <CreditLink href="https://www.openstreetmap.org/copyright">
                 {t("credit")}
-              </a>
+              </CreditLink>
+              <span aria-hidden="true" className="py-2">·</span>
+              <CreditLink href="https://www.geoapify.com/">
+                {t("poweredBy")}
+              </CreditLink>
             </TypographyMuted>
           )}
         </div>

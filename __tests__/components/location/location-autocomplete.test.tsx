@@ -39,18 +39,27 @@ it("offers no suggestion while it is disabled", () => {
   expect(screen.queryByRole("option")).not.toBeInTheDocument();
 });
 
-it("credits OpenStreetMap under the results, outside the list of options", () => {
+it("credits OpenStreetMap and Geoapify under the results, outside the list of options", () => {
   renderWithMessages(field(false));
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
 
-  const credit = screen.getByRole("link", { name: "Addresses: © OpenStreetMap contributors" });
-  expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
-  expect(screen.getByRole("listbox")).not.toContainElement(credit);
+  const credits = screen.getAllByRole("link");
+  expect(credits.map((credit) => [credit.textContent, credit.getAttribute("href")])).toEqual([
+    ["Addresses: © OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+    ["Powered by Geoapify", "https://www.geoapify.com/"],
+  ]);
+  for (const credit of credits) {
+    expect(screen.getByRole("listbox")).not.toContainElement(credit);
+  }
 });
 
-it.each(["combobox", "link"])("closes only the suggestions on Escape from the %s", (role) => {
+it.each([
+  { name: "the field", focusable: () => screen.getByRole("combobox") },
+  { name: "the OpenStreetMap link", focusable: () => screen.getByRole("link", { name: /OpenStreetMap/ }) },
+  { name: "the Geoapify link", focusable: () => screen.getByRole("link", { name: /Geoapify/ }) },
+])("closes only the suggestions on Escape from $name", ({ focusable }) => {
   const onOpenChange = vi.fn();
   renderWithMessages(
     <Dialog open onOpenChange={onOpenChange}>
@@ -59,7 +68,7 @@ it.each(["combobox", "link"])("closes only the suggestions on Escape from the %s
   );
   const input = screen.getByRole("combobox");
   fireEvent.change(input, { target: { value: "Boston" } });
-  const focused = screen.getByRole(role);
+  const focused = focusable();
   focused.focus();
 
   fireEvent.keyDown(focused, { key: "Escape" });
