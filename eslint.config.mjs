@@ -20,7 +20,6 @@ const NO_READ_IN_A_TRANSITION = {
 };
 
 const STILL_ON_THE_OLD_REQUESTS = [
-  "__tests__/[locale]/chat/actions.test.ts",
   "__tests__/[locale]/user/[username]/actions.test.ts",
   "__tests__/components/notification/actions.test.ts",
   "__tests__/helpers/schema-contract.ts",
