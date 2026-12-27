@@ -1,6 +1,7 @@
 "use server";
 
 import type {
+  CreateGroupChatInput,
   ReadChatRoomInput,
   SendChatMessageInput,
   UpdateChatRoomMemberRoleInput,
@@ -9,6 +10,8 @@ import { change, type Owner } from "@/lib/graphql/change";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import {
   AddChatRoomMembersDocument,
+  CreateDirectMessageDocument,
+  CreateGroupChatDocument,
   DeleteChatMessageDocument,
   LeaveChatRoomDocument,
   ReadChatRoomDocument,
@@ -26,6 +29,14 @@ type AnswersStillGiven = {
     { __typename: "UploadRejectedError" }
   >;
 };
+
+export async function createDirectMessage(owner: Owner, userId: string) {
+  return change(owner, CreateDirectMessageDocument, { input: { userId } });
+}
+
+export async function createGroupChat(owner: Owner, input: CreateGroupChatInput) {
+  return change(owner, CreateGroupChatDocument, { input });
+}
 
 export async function sendMessage(owner: Owner, input: SendChatMessageInput) {
   const document = SendChatMessageDocument as TypedDocument<

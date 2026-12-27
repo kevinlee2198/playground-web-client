@@ -1,3 +1,31 @@
+mutation CreateDirectMessage($input: CreateDirectMessageInput!) {
+  createDirectMessage(input: $input) {
+    __typename
+    ... on CreateDirectMessageResponse {
+      chatRoom {
+        ...ChatRoomEntry
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation CreateGroupChat($input: CreateGroupChatInput!) {
+  createGroupChat(input: $input) {
+    __typename
+    ... on CreateGroupChatResponse {
+      chatRoom {
+        ...ChatRoomEntry
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation SendChatMessage($input: SendChatMessageInput!) {
   sendChatMessage(input: $input) {
     __typename

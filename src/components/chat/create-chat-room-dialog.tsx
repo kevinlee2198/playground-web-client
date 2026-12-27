@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  createDirectMessage,
-  createGroupChat,
-} from "@/app/[locale]/chat/actions";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -14,13 +9,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import dynamic from "next/dynamic";
-import { useTranslations } from "next-intl";
-import { useRef, useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { Spinner } from "@/components/ui/spinner";
+import { useChange } from "@/hooks/use-change";
 import { CHAT_ROOM_NAME_MAX_LENGTH } from "@/lib/constants";
-import { sentenceOfError } from "@/lib/graphql-result";
+import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
+import { useRef, useState } from "react";
+import { createDirectMessage, createGroupChat } from "./actions";
 import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 
 const MutualFollowSelector = dynamic(
@@ -42,54 +39,48 @@ export function CreateChatRoomDialog({
 }: CreateChatRoomDialogProps) {
   const t = useTranslations("chat");
   const tCommon = useTranslations("common");
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [chosen, setChosen] = useState<ChosenPerson[]>([]);
   const [groupName, setGroupName] = useState("");
-  const [isPending, startTransition] = useTransition();
+  const [isNameMissing, setIsNameMissing] = useState(false);
+  const [isPending, send] = useChange();
   const selectorRef = useRef<MutualFollowSelectorHandle>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+
+  const close = () => {
+    setRequestId(crypto.randomUUID());
+    setChosen([]);
+    setGroupName("");
+    setIsNameMissing(false);
+    onOpenChange(false);
+  };
 
   const handleCreate = () => {
-    const isGroup = chosen.length > 1;
-    const name = groupName.trim();
-    if (isGroup && !name) {
-      toast.add({ title: t("groupNameRequired"), type: "error" });
+    const handlers = {
+      worked: ({ chatRoom }: { chatRoom: ChatRoomNode }) => {
+        onRoomCreated(chatRoom);
+        close();
+      },
+      readAgain: () => selectorRef.current?.readAgain(),
+    };
+
+    const userIds = chosen.map(({ id }) => id);
+    if (userIds.length === 1) {
+      send((owner) => createDirectMessage(owner, userIds[0]), handlers);
       return;
     }
 
-    startTransition(async () => {
-      try {
-        const result = isGroup
-          ? await createGroupChat(
-              name,
-              chosen.map(({ id }) => id),
-            )
-          : await createDirectMessage(chosen[0].id);
-
-        if (result.success && result.chatRoom) {
-          onRoomCreated(result.chatRoom);
-          onOpenChange(false);
-          resetForm();
-          return;
-        }
-
-        const sentence = sentenceOfError(result.errorType);
-        toast.add({ title: tCommon(`outcomes.${sentence}`), type: "error" });
-        if (sentence === "refused") selectorRef.current?.readAgain();
-      } catch (error) {
-        console.error("Error in chat creation:", error);
-        toast.add({ title: tCommon("outcomes.failed"), type: "error" });
-      }
-    });
-  };
-
-  const resetForm = () => {
-    setChosen([]);
-    setGroupName("");
+    const name = groupName.trim();
+    if (!name) {
+      setIsNameMissing(true);
+      nameInputRef.current?.focus();
+      return;
+    }
+    send((owner) => createGroupChat(owner, { requestId, name, userIds }), handlers);
   };
 
   const handleOpenChange = (newOpen: boolean) => {
-    if (isPending) return;
-    if (!newOpen) resetForm();
-    onOpenChange(newOpen);
+    if (!newOpen && !isPending) close();
   };
 
   return (
@@ -107,19 +98,26 @@ export function CreateChatRoomDialog({
           />
 
           {chosen.length >= 2 && (
-            <div>
-              <label htmlFor="group-name" className="text-sm font-medium">
-                {t("groupName")}
-              </label>
+            <Field data-invalid={isNameMissing || undefined}>
+              <FieldLabel htmlFor="group-name">{t("groupName")}</FieldLabel>
               <Input
+                ref={nameInputRef}
                 id="group-name"
                 value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
+                onChange={(e) => {
+                  setIsNameMissing(false);
+                  setGroupName(e.target.value);
+                }}
                 placeholder={t("groupName")}
                 maxLength={CHAT_ROOM_NAME_MAX_LENGTH}
-                disabled={isPending}
+                readOnly={isPending}
+                aria-invalid={isNameMissing || undefined}
+                aria-describedby={isNameMissing ? "group-name-error" : undefined}
               />
-            </div>
+              {isNameMissing ? (
+                <FieldError id="group-name-error">{t("groupNameRequired")}</FieldError>
+              ) : null}
+            </Field>
           )}
         </div>
 
@@ -134,6 +132,7 @@ export function CreateChatRoomDialog({
           <Button
             onClick={handleCreate}
             disabled={chosen.length === 0 || isPending}
+            focusableWhenDisabled
           >
             {isPending && <Spinner data-icon="inline-start" />}
             {t("createRoom")}

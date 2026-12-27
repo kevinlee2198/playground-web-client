@@ -10,6 +10,7 @@ import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generate
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import {
+  CreateDirectMessageDocument,
   LeaveChatRoomDocument,
   RemoveChatRoomMemberDocument,
   SendChatMessageDocument,
@@ -30,7 +31,7 @@ import {
   messagesPage,
 } from "../fixtures/chat-answers";
 import { answerFeed } from "../fixtures/game-list-answers";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import {
   CHAT_CURRENT_USER,
@@ -1648,12 +1649,14 @@ test.describe("Chat Page", () => {
       })),
     );
     next.onFetch(
-      answerGraphQL(({ field, query }) => {
-        if (field !== "createDirectMessage") return undefined;
-        createdWith.push(query);
+      answer(CreateDirectMessageDocument, ({ input }) => {
+        createdWith.push(input.userId);
         return {
           data: {
-            createDirectMessage: { __typename: "CreateDirectMessageResponse", chatRoom: created },
+            createDirectMessage: {
+              __typename: "CreateDirectMessageResponse" as const,
+              chatRoom: created,
+            },
           },
         };
       }),
@@ -1676,7 +1679,7 @@ test.describe("Chat Page", () => {
 
     await expect(authenticatedPage.getByLabel("Messages").getByText("The new chat")).toBeVisible();
     await expect(dialog).toHaveCount(0);
-    expect(createdWith).toEqual([expect.stringContaining(`"${past.id}"`)]);
+    expect(createdWith).toEqual([past.id]);
   });
 
   test("the keyboard alone goes on past the first fifty people to choose", async ({

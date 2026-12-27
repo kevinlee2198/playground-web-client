@@ -33,7 +33,7 @@ describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
   });
 
   it.each([
-    "src/app/[locale]/chat/actions.ts",
+    "src/app/[locale]/user/[username]/actions.ts",
     "src/lib/auth-client.ts",
     "src/lib/graphql/subscribe-live.ts",
     "src/lib/graphql/subscribe.ts",

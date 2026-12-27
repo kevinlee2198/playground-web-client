@@ -19,69 +19,6 @@ export const resourceFragment = {
   ],
 };
 
-export const chatUserFragment = {
-  id: true,
-  firstName: true,
-  lastName: true,
-  displayName: true,
-};
-
-const userChatMessageFields = {
-  user: chatUserFragment,
-  updatedDate: true,
-  deletedDate: true,
-  replyTo: {
-    __typename: true,
-    id: true,
-    deletedDate: true,
-    user: chatUserFragment,
-    __on: [
-      { __typeName: "TextChatMessage", content: true },
-      {
-        __typeName: "MediaChatMessage",
-        caption: true,
-        resource: resourceFragment,
-      },
-    ],
-  },
-};
-
-export const chatMessageInlineFragments = [
-  {
-    __typeName: "TextChatMessage",
-    ...userChatMessageFields,
-    content: true,
-  },
-  {
-    __typeName: "MediaChatMessage",
-    ...userChatMessageFields,
-    caption: true,
-    resource: resourceFragment,
-  },
-  {
-    __typeName: "MemberJoinedChatMessage",
-    member: chatUserFragment,
-  },
-  {
-    __typeName: "MemberLeftChatMessage",
-    member: chatUserFragment,
-  },
-];
-
-export const chatMessageNodeSelection = {
-  __typename: true,
-  id: true,
-  createdDate: true,
-  __on: chatMessageInlineFragments,
-};
-
-export const chatRoomInlineFragments = [
-  {
-    __typeName: "GroupChatRoom",
-    name: true,
-  },
-];
-
 export const followUserStateFragment = {
   id: true,
   viewerFollowsUser: true,

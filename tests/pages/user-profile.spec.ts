@@ -6,6 +6,7 @@ import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.ge
 import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
 import { FollowingDocument } from "@/app/api/read/following/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
+import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -91,6 +92,47 @@ test.describe("User Profile Page", () => {
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByRole("heading", { name: "Other User" })).toBeVisible();
     await expect(unauthenticatedPage.getByText("@otheruser")).toBeVisible();
+  });
+
+  test("a refused direct chat shows that the person no longer follows back", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let userFollowsViewer = true;
+    next.onFetch(
+      answerGraphQL(({ field }) =>
+        field === "user"
+          ? mockUserResponse({ viewerFollowsUser: true, userFollowsViewer })
+          : undefined,
+      ),
+    );
+    answerProfileGames(next);
+    next.onFetch(
+      answer(CreateDirectMessageDocument, () => {
+        userFollowsViewer = false;
+        return {
+          data: {
+            createDirectMessage: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    await authenticatedPage.goto("/en/user/otheruser");
+    const message = authenticatedPage.getByRole("button", { name: "Message" });
+    await waitUntilLive(message);
+
+    await message.click();
+
+    await expect(
+      authenticatedPage.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(async () => {
+      await authenticatedPage.mouse.move(0, 0);
+      await message.hover();
+      await expect(
+        authenticatedPage.getByText("This person needs to follow you before you can message them"),
+      ).toBeVisible({ timeout: 1000 });
+    }).toPass();
   });
 
   test("[CRITICAL] authenticated own profile: renders with edit", async ({

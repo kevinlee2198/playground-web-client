@@ -7,6 +7,8 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 import {
   addChatMembers,
   changeMemberRole,
+  createDirectMessage,
+  createGroupChat,
   deleteMessage,
   editMessage,
   leaveChat,
@@ -16,6 +18,8 @@ import {
 } from "@/components/chat/actions";
 import {
   AddChatRoomMembersDocument,
+  CreateDirectMessageDocument,
+  CreateGroupChatDocument,
   DeleteChatMessageDocument,
   LeaveChatRoomDocument,
   ReadChatRoomDocument,
@@ -24,12 +28,41 @@ import {
   UpdateChatMessageDocument,
   UpdateChatRoomMemberRoleDocument,
 } from "@/components/chat/actions.generated";
+import type { ChatRoomEntryFragment } from "@/components/chat/chat-room-list-item.generated";
 import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();
+
+const chatRoom: ChatRoomEntryFragment = {
+  __typename: "GroupChatRoom",
+  id: "1",
+  name: "Friends",
+  isRead: true,
+  lastMessageDate: "2026-01-01T00:00:00Z",
+  lastMessage: null,
+  members: { edges: [] },
+};
+
+describeChange("createDirectMessage", {
+  call: (owner) => createDirectMessage(owner, "8"),
+  document: CreateDirectMessageDocument,
+  answer: { createDirectMessage: { __typename: "CreateDirectMessageResponse", chatRoom } },
+  input: { userId: "8" },
+  refreshes: false,
+});
+
+const newGroup = { requestId: "request-1", name: "Friends", userIds: ["8", "9"] };
+
+describeChange("createGroupChat", {
+  call: (owner) => createGroupChat(owner, newGroup),
+  document: CreateGroupChatDocument,
+  answer: { createGroupChat: { __typename: "CreateGroupChatResponse", chatRoom } },
+  input: newGroup,
+  refreshes: false,
+});
 
 const chatMessage: ChatMessageFragment = {
   __typename: "TextChatMessage",
