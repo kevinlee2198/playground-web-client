@@ -850,6 +850,17 @@ describe("ChatLayout reads of the list and live events", () => {
     expect(roomNames()).toEqual(["Charlie"]);
   });
 
+  it("says nothing when an older read of the list fails after a newer one answered", async () => {
+    renderLayout();
+    holdTheNextRead();
+    await goLive();
+    await goLive();
+
+    await act(async () => answer.resolve({ kind: "failed" }));
+
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
   it("keeps the message an event brought when the new chat's answer comes after it", () => {
     renderLayout();
 
@@ -1975,6 +1986,43 @@ describe("ChatLayout conversation answers out of order", () => {
     });
   });
 
+  it("sees the gap behind a message sent while the connection was lost", async () => {
+    const mine = text("a9", "my news", 0);
+    mocks.sendMessage.mockResolvedValue({ success: true, chatMessage: mine });
+    mocks.readChatMessages
+      .mockResolvedValueOnce(loaded([old]))
+      .mockResolvedValueOnce(withOlder([missed, mine]));
+    await openRoom("r-alpha");
+    typeMessage("my news");
+    await act(async () => click("Send"));
+
+    await goLive();
+
+    expect(within(thread()).queryByText("alpha hello")).not.toBeInTheDocument();
+    expect(within(thread()).getByText("my news")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load older" })).toBeInTheDocument();
+  });
+
+  it("sees the gap behind a message that arrived between two reads that overlap", async () => {
+    const first = Promise.withResolvers<MessagesAnswer>();
+    const second = Promise.withResolvers<MessagesAnswer>();
+    const news = text("a9", "live news", 0);
+    mocks.readChatMessages
+      .mockResolvedValueOnce(loaded([old]))
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    await openRoom("r-alpha");
+    await goLive();
+    emit(sent(alpha, news));
+    await goLive();
+
+    await act(async () => first.resolve(loaded([old])));
+    await act(async () => second.resolve(withOlder([missed, news])));
+
+    expect(within(thread()).queryByText("alpha hello")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load older" })).toBeInTheDocument();
+  });
+
   it("applies an edit that arrives while the first load is under way", async () => {
     const firstLoad = Promise.withResolvers<MessagesAnswer>();
     mocks.readChatMessages.mockReturnValueOnce(firstLoad.promise);
@@ -2200,6 +2248,21 @@ describe("ChatLayout conversation answers out of order", () => {
       expect(within(thread()).getByText("alpha hello")).toBeInTheDocument();
     });
 
+    it("keeps the text when a not found comes while the chat is already read again", async () => {
+      await openRoom("r-alpha");
+      typeMessage("half a thought");
+      const early = Promise.withResolvers<RoomAnswer>();
+      const late = Promise.withResolvers<RoomAnswer>();
+      mocks.readChatRoom.mockReturnValueOnce(early.promise).mockReturnValueOnce(late.promise);
+      await goLive();
+      await goLive();
+
+      await act(async () => early.resolve({ kind: "notFound" }));
+      await act(async () => late.resolve(answered(opened)));
+
+      expect(screen.getByPlaceholderText("Type a message…")).toHaveValue("half a thought");
+    });
+
     it("added back during the very first reading, the chat opens", async () => {
       const firstRoom = Promise.withResolvers<RoomAnswer>();
       mocks.readChatRoom.mockReturnValueOnce(firstRoom.promise);
@@ -2210,6 +2273,23 @@ describe("ChatLayout conversation answers out of order", () => {
 
       expect(within(thread()).getByText("alpha hello")).toBeInTheDocument();
       expect(roomNames()).toContain("Alpha");
+    });
+
+    it.each([
+      ["stays open", [memberAdded(alpha, me)]],
+      ["stays on the list", [memberRemoved(alpha, me), memberAdded(alpha, me)]],
+    ])("added back before a member change learns that it is gone, the chat %s", async (_what, events) => {
+      await openRoom("r-alpha");
+      click("Members");
+      const late = Promise.withResolvers<RoomAnswer>();
+      mocks.readChatRoom.mockReturnValueOnce(late.promise);
+      await act(async () => click("Make Me owner"));
+
+      events.forEach(emit);
+      await act(async () => late.resolve({ kind: "notFound" }));
+
+      expect(roomNames()).toContain("Alpha");
+      expect(screen.queryByText("Conversation not found")).not.toBeInTheDocument();
     });
 
     async function openGone() {

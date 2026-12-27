@@ -108,6 +108,7 @@ export function ConversationView({
   const {
     thread,
     addArrived,
+    addSent,
     applyLiveChange,
     changeMessage,
     emptyThread,
@@ -300,7 +301,7 @@ export function ConversationView({
       throw new Error("Failed to send message");
     }
 
-    addArrived(result.chatMessage);
+    addSent(result.chatMessage);
   };
 
   const handleSendMedia = async (
@@ -349,7 +350,7 @@ export function ConversationView({
       throw new Error("Send message failed");
     }
 
-    addArrived(sendResult.chatMessage);
+    addSent(sendResult.chatMessage);
   };
 
   const handleEdit = async (messageId: string, content: string) => {
@@ -405,15 +406,9 @@ export function ConversationView({
     setOlderFailure(signal.aborted ? null : failureOf(result));
   };
 
-  const readRoomAgain = async () => {
-    const roomRead = startRoomRead();
-    showRoom(roomRead, await readChatRoom({ id: roomId }));
-    roomRead.end();
-  };
-
   const handleMembersChange = (change: MembersChange) => {
     changeMembers(change);
-    void readRoomAgain();
+    onReadAgain();
   };
 
   const openDeleteDialog = (messageId: string) => {

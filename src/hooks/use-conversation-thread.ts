@@ -17,12 +17,17 @@ import { type Dispatch, type SetStateAction, useState } from "react";
 function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>) {
   const order = createAnswerOrder<ChatMessagesPage>();
   let newestRead = 0;
-  let arrivedSinceRead: Set<string> | null = null;
+  let isReadDue = false;
+  let mayFollowAGap = new Set<string>();
   let olderRead: AbortController | null = null;
 
   return {
     addArrived(message: ChatMessageFragment) {
-      arrivedSinceRead?.add(message.id);
+      if (isReadDue) mayFollowAGap.add(message.id);
+      setThread((prev) => mergeMessages(prev, [{ node: message }]));
+    },
+    addSent(message: ChatMessageFragment) {
+      mayFollowAGap.add(message.id);
       setThread((prev) => mergeMessages(prev, [{ node: message }]));
     },
     applyLiveChange(message: ChatMessageFragment) {
@@ -37,19 +42,21 @@ function createThreadWriters(setThread: Dispatch<SetStateAction<MessageThread>>)
     },
     startNewestRead() {
       const thisRead = ++newestRead;
-      arrivedSinceRead ??= new Set();
+      isReadDue = true;
       const { settle, end } = order.start();
       return {
         end,
         show(answer: ChatMessagesPage, shown: MessageThread): MessageThread | undefined {
           const page = settle(answer);
           if (!page) return undefined;
-          const arrived = arrivedSinceRead;
-          if (thisRead === newestRead) arrivedSinceRead = null;
           const gap = hasReconnectGap(
-            shown.edges.filter(({ node }) => !arrived?.has(node.id)),
+            shown.edges.filter(({ node }) => !mayFollowAGap.has(node.id)),
             page.edges,
           );
+          if (thisRead === newestRead) {
+            isReadDue = false;
+            mayFollowAGap = new Set();
+          }
           if (gap) olderRead?.abort();
           const mergePage = gap ? restartFromPage : mergeNewestPage;
           setThread((prev) => mergePage(prev, page));
