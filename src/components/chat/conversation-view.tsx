@@ -17,7 +17,6 @@ import { LoadError } from "@/components/playground/load-error";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
 import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import type { ListRead } from "@/hooks/use-chat-rooms";
@@ -39,7 +38,7 @@ import {
   useState,
 } from "react";
 import { markChatRoomRead } from "./actions";
-import { addMembers, type MembersChange, removeMemberOf } from "./chat-members";
+import { addMembers, hasAnswers, type MembersChange, removeMemberOf } from "./chat-members";
 import { ConversationHeader } from "./conversation-header";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { DmDisabledBanner } from "./dm-disabled-banner";
@@ -169,6 +168,14 @@ export function ConversationView({
   useEffect(() => {
     if (canMark && newestToMark) markShown(newestToMark.id);
   }, [canMark, newestToMark]);
+
+  const canMissAnswers = membersOpen && !isReading && !failure && room?.canAddMember;
+  const mustReadAnswers = canMissAnswers && room.members.edges.some(({ node }) => !hasAnswers(node));
+
+  const readAnswers = useEffectEvent(onReadAgain);
+  useEffect(() => {
+    if (mustReadAnswers) readAnswers();
+  }, [mustReadAnswers]);
 
   const showRoom = (read: ReturnType<typeof startRoomRead>, result: ReadResult<ChatRoom>) => {
     if (read.show(result) !== null) return;
@@ -416,12 +423,6 @@ export function ConversationView({
     setDeleteDialogOpen(true);
   };
 
-  const currentUserMember = room?.members.edges.find(
-    (edge) => edge.node.user.id === currentUserId,
-  );
-  const currentUserRole: ChatRoomRole | null =
-    currentUserMember?.node.role || null;
-
   return (
     <div
       id={id}
@@ -452,7 +453,7 @@ export function ConversationView({
             headingId={id}
             messages={messages}
             currentUserId={currentUserId}
-            currentUserRole={currentUserRole}
+            canModerateMessages={room.canModerateMessages}
             deletedMessageIds={deletedMessageIds}
             onReply={(replyTo) => unsent.change(roomId, { replyTo })}
             onDelete={openDeleteDialog}
@@ -469,7 +470,7 @@ export function ConversationView({
             onCancelEdit={closeEdit}
           />
 
-          {!room.viewerCan.sendMessage ? (
+          {!room.canSendMessage ? (
             <DmDisabledBanner
               message={
                 room.__typename === "DirectMessageChatRoom"
@@ -525,8 +526,8 @@ export function ConversationView({
           isDirectMessage={room.__typename === "DirectMessageChatRoom"}
           onMembersChange={handleMembersChange}
           onLeft={onLeft}
-          viewerCan={room.viewerCan}
-          currentUserRole={currentUserRole}
+          canAddMember={room.canAddMember}
+          canLeave={room.canLeave}
         />
       ) : null}
     </div>

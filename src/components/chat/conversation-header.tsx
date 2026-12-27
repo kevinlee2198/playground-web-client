@@ -1,15 +1,15 @@
 "use client";
 
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { Button } from "@/components/ui/button";
 import { TypographyH5 } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { ArrowLeft, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { OpenChatRoom } from "./chat-members";
 import { getChatRoomDisplayName } from "./chat-utils";
 
 interface ConversationHeaderProps {
-  room: ChatRoom | null;
+  room: OpenChatRoom | null;
   currentUserId: string;
   onToggleMembers: () => void;
   onBack: () => void;

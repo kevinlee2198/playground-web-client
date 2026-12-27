@@ -25,3 +25,17 @@ it.each([
   expect(once).not.toEqual([ada, bob]);
   expect(change(once)).toEqual(once);
 });
+
+const answeredBob = { node: { ...member("2"), canRemove: true, canChangeRole: false } };
+
+it("replaces a member without answers with the same one with answers, in place", () => {
+  const change = addMembers([answeredBob.node]);
+
+  expect(change([bob, ada])).toEqual([answeredBob, ada]);
+});
+
+it("keeps a member with answers when the same one comes without", () => {
+  const change = addMembers([bob.node]);
+
+  expect(change([answeredBob, ada])).toEqual([answeredBob, ada]);
+});

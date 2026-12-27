@@ -40,7 +40,7 @@ it("goes on with an edit that was left, in its own message, and tells what is ty
       headingId="conversation"
       messages={[mine("m1", "First"), mine("m2", "Second")]}
       currentUserId="1"
-      currentUserRole={null}
+      canModerateMessages={false}
       deletedMessageIds={new Set()}
       onReply={vi.fn()}
       onDelete={vi.fn()}

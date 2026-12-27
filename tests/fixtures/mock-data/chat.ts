@@ -1,7 +1,9 @@
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
 import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
+import { buildConnection } from "./connection";
 
 export const CHAT_CURRENT_USER = {
   id: TEST_BACKEND_USER_ID,
@@ -96,6 +98,18 @@ export function mockChatRoomListNode(
 type DirectRoomDetail = Extract<ChatRoom, { __typename: "DirectMessageChatRoom" }>;
 type GroupRoomDetail = Extract<ChatRoom, { __typename: "GroupChatRoom" }>;
 
+export function mockChatRoomMember(
+  member: Partial<ChatRoomMemberRowFragment> & Pick<ChatRoomMemberRowFragment, "id" | "user">,
+): ChatRoomMemberRowFragment {
+  return {
+    role: "MEMBER",
+    joinedDate: new Date().toISOString(),
+    canRemove: false,
+    canChangeRole: false,
+    ...member,
+  };
+}
+
 export function mockChatRoomDetail(
   overrides?:
     | Partial<DirectRoomDetail>
@@ -104,34 +118,14 @@ export function mockChatRoomDetail(
   return {
     __typename: "DirectMessageChatRoom",
     id: "room-1",
-    viewerCan: {
-      sendMessage: true,
-      addMember: false,
-      removeMember: false,
-      leave: false,
-      updateMemberRole: false,
-    },
-    members: {
-      edges: [
-        {
-          node: {
-            id: "member-1",
-            user: CHAT_CURRENT_USER,
-            role: "MEMBER",
-            joinedDate: new Date().toISOString(),
-          },
-        },
-        {
-          node: {
-            id: "member-2",
-            user: CHAT_OTHER_USER,
-            role: "MEMBER",
-            joinedDate: new Date().toISOString(),
-          },
-        },
-      ],
-      pageInfo: { hasNextPage: false, endCursor: null },
-    },
+    canSendMessage: true,
+    canAddMember: false,
+    canModerateMessages: false,
+    canLeave: false,
+    members: buildConnection([
+      mockChatRoomMember({ id: "member-1", user: CHAT_CURRENT_USER }),
+      mockChatRoomMember({ id: "member-2", user: CHAT_OTHER_USER }),
+    ]),
     ...overrides,
   };
 }

@@ -38,13 +38,10 @@ type Requested = Awaited<ReturnType<typeof requestChatMediaUpload>>;
 const room: ChatRoom = {
   __typename: "DirectMessageChatRoom",
   id: "1",
-  viewerCan: {
-    sendMessage: true,
-    addMember: false,
-    removeMember: false,
-    leave: false,
-    updateMemberRole: false,
-  },
+  canSendMessage: true,
+  canAddMember: false,
+  canModerateMessages: false,
+  canLeave: false,
   members: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } },
 };
 
@@ -182,7 +179,7 @@ describe("ConversationView refused media", () => {
       .mockResolvedValueOnce({ kind: "loaded", data: room })
       .mockResolvedValue({
         kind: "loaded",
-        data: { ...room, viewerCan: { ...room.viewerCan, sendMessage: false } },
+        data: { ...room, canSendMessage: false },
       });
     vi.mocked(requestChatMediaUpload).mockResolvedValue({
       kind: "refused",

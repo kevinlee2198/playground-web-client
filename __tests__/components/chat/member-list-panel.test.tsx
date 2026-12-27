@@ -4,7 +4,7 @@ import { type ComponentProps, type ReactNode, useImperativeHandle } from "react"
 import { stubEndOfListInView } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
-import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 
 const {
@@ -49,41 +49,47 @@ vi.mock("next/dynamic", () => ({
     },
 }));
 
-import type { MembersChange } from "@/components/chat/chat-members";
+import type { ListedMember, MembersChange, OpenChatRoom } from "@/components/chat/chat-members";
 import { MemberListPanel } from "@/components/chat/member-list-panel";
 import type { MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
 import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
 
-const allTrue: ChatRoom["viewerCan"] = {
-  sendMessage: true,
-  addMember: true,
-  removeMember: true,
-  leave: true,
-  updateMemberRole: true,
-};
-const allFalse: ChatRoom["viewerCan"] = {
-  sendMessage: false,
-  addMember: false,
-  removeMember: false,
-  leave: false,
-  updateMemberRole: false,
-};
+type ChatAnswers = Pick<ChatRoom, "canAddMember" | "canLeave">;
+type RowAnswers = Pick<ChatRoomMemberRowFragment, "canRemove" | "canChangeRole">;
 
-function member(id: string, role: ChatRoomRole) {
+const allTrue: ChatAnswers = { canAddMember: true, canLeave: true };
+const allFalse: ChatAnswers = { canAddMember: false, canLeave: false };
+const rowTrue: RowAnswers = { canRemove: true, canChangeRole: true };
+const rowFalse: RowAnswers = { canRemove: false, canChangeRole: false };
+
+function member(id: string, role: ChatRoomRole, answers?: RowAnswers): { node: ListedMember } {
   return {
     node: {
       id: `m${id}`,
       role,
       joinedDate: "2025-01-01T00:00:00Z",
       user: { id, displayName: `User ${id}` },
-    } satisfies ChatRoomMemberFragment,
+      ...answers,
+    },
   };
 }
 
+function rowOf(name: string) {
+  return within(screen.getByText(name).closest<HTMLElement>("[id*='-m']")!);
+}
+
+function buttonsOf(name: string) {
+  return rowOf(name).queryAllByRole("button").map((button) => button.textContent);
+}
+
 function renderPanel(
-  viewerCan: ChatRoom["viewerCan"],
-  currentUserRole: ChatRoomRole,
-  members = [member("1", currentUserRole), member("2", ChatRoomRole.MEMBER), member("3", ChatRoomRole.ADMIN)],
+  answers: ChatAnswers,
+  viewerRole: ChatRoomRole,
+  members = [
+    member("1", viewerRole, rowFalse),
+    member("2", ChatRoomRole.MEMBER, rowTrue),
+    member("3", ChatRoomRole.ADMIN, rowTrue),
+  ],
   onMembersChange = vi.fn<(change: MembersChange) => void>(),
 ) {
   renderWithMessages(
@@ -95,8 +101,7 @@ function renderPanel(
       readMoreMembers={vi.fn()}
       currentUserId="1"
       isDirectMessage={false}
-      currentUserRole={currentUserRole}
-      viewerCan={viewerCan}
+      {...answers}
       onMembersChange={onMembersChange}
       onLeft={mockOnLeft}
     />,
@@ -123,7 +128,7 @@ it("says on which of the reader's days a member joined", () => {
   expect(screen.getByText("Joined Dec 31, 2024")).toBeInTheDocument();
 });
 
-describe("MemberListPanel viewerCan gating", () => {
+describe("MemberListPanel buttons", () => {
   it("names each member's role", () => {
     renderPanel(allFalse, ChatRoomRole.OWNER);
     expect(screen.getByText("Owner")).toBeInTheDocument();
@@ -150,21 +155,44 @@ describe("MemberListPanel viewerCan gating", () => {
     expect(screen.getByText("Add Member")).toBeTruthy();
   });
 
-  it("hides role controls when updateMemberRole is false even for the owner", () => {
-    renderPanel({ ...allTrue, updateMemberRole: false }, ChatRoomRole.OWNER);
-    expect(screen.queryByText("Promote to Admin")).toBeNull();
-    expect(screen.queryByText("Demote to Member")).toBeNull();
-    expect(screen.queryByText("Transfer Ownership")).toBeNull();
+  it("hides role controls when the server says no even for the owner", () => {
+    const answers = { ...rowTrue, canChangeRole: false };
+    renderPanel(allTrue, ChatRoomRole.OWNER, [
+      member("1", ChatRoomRole.OWNER, rowFalse),
+      member("2", ChatRoomRole.MEMBER, answers),
+      member("3", ChatRoomRole.ADMIN, answers),
+    ]);
+    expect(buttonsOf("User 2")).toEqual(["Remove"]);
+    expect(buttonsOf("User 3")).toEqual(["Remove"]);
   });
 
-  it("hides remove buttons when removeMember is false even for the owner", () => {
-    renderPanel({ ...allTrue, removeMember: false }, ChatRoomRole.OWNER);
-    expect(screen.queryByText("Remove")).toBeNull();
+  it("hides the remove button when the server says no even for the owner", () => {
+    renderPanel(allTrue, ChatRoomRole.OWNER, [
+      member("1", ChatRoomRole.OWNER, rowFalse),
+      member("2", ChatRoomRole.MEMBER, { ...rowTrue, canRemove: false }),
+    ]);
+    expect(buttonsOf("User 2")).toEqual(["Promote to Admin"]);
   });
 
-  it("offers to remove each other member", () => {
+  it("shows an admin who is not among the loaded members the buttons of each row", () => {
+    renderPanel(allTrue, ChatRoomRole.ADMIN, [
+      member("2", ChatRoomRole.MEMBER, { canRemove: true, canChangeRole: false }),
+      member("3", ChatRoomRole.ADMIN, rowFalse),
+    ]);
+    expect(screen.getByRole("button", { name: "Add Member" })).toBeInTheDocument();
+    expect(buttonsOf("User 2")).toEqual(["Remove"]);
+    expect(buttonsOf("User 3")).toEqual([]);
+  });
+
+  it("goes by the member's role only for which change is offered", () => {
     renderPanel(allTrue, ChatRoomRole.OWNER);
-    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(2);
+    expect(buttonsOf("User 2")).toEqual(["Promote to Admin", "Remove"]);
+    expect(buttonsOf("User 3")).toEqual(["Demote to Member", "Transfer Ownership", "Remove"]);
+  });
+
+  it("shows a member the server has not been asked about without buttons", () => {
+    renderPanel(allTrue, ChatRoomRole.OWNER, [member("2", ChatRoomRole.MEMBER)]);
+    expect(buttonsOf("User 2")).toEqual([]);
   });
 
   it("reports the changed members after transferring ownership", async () => {
@@ -215,7 +243,7 @@ describe("MemberListPanel viewerCan gating", () => {
 
 it("keeps the keyboard where the next members begin when Try again goes away", async () => {
   stubEndOfListInView();
-  const panel = (open: boolean, members: ChatRoom["members"]) => (
+  const panel = (open: boolean, members: OpenChatRoom["members"]) => (
     <MemberListPanel
       open={open}
       onOpenChange={vi.fn()}
@@ -224,8 +252,7 @@ it("keeps the keyboard where the next members begin when Try again goes away", a
       readMoreMembers={async () => ({ kind: "failed" })}
       currentUserId="1"
       isDirectMessage={false}
-      currentUserRole={ChatRoomRole.MEMBER}
-      viewerCan={allFalse}
+      {...allFalse}
       onMembersChange={vi.fn()}
       onLeft={mockOnLeft}
     />

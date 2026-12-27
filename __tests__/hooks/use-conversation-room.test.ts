@@ -30,7 +30,7 @@ function member(id: string) {
 
 function membersPage(ids: string[], endCursor: string | null = null): ChatRoom["members"] {
   return {
-    edges: ids.map((id) => ({ node: member(id) })),
+    edges: ids.map((id) => ({ node: { ...member(id), canRemove: true, canChangeRole: false } })),
     pageInfo: { hasNextPage: endCursor !== null, endCursor },
   };
 }
@@ -42,13 +42,10 @@ function roomWith(ids: string[], endCursor: string) {
       __typename: "GroupChatRoom" as const,
       id: "7",
       name: "League",
-      viewerCan: {
-        sendMessage: true,
-        addMember: true,
-        removeMember: true,
-        leave: true,
-        updateMemberRole: true,
-      },
+      canSendMessage: true,
+      canAddMember: true,
+      canModerateMessages: true,
+      canLeave: true,
       members: membersPage(ids, endCursor),
     },
   };
@@ -74,6 +71,7 @@ function openRoomWithMore() {
       });
     },
     shown: () => result.current.room?.members.edges.map(({ node }) => node.user.id),
+    canRemove: () => result.current.room?.members.edges.map(({ node }) => node.canRemove),
   };
 }
 
@@ -95,13 +93,15 @@ it("does not bring back a member removed while their page is read", async () => 
   expect(shown()).toEqual(["1", "2", "4"]);
 });
 
-it("does not list a member twice", async () => {
-  const { writers, answerPage, shown } = openRoomWithMore();
+it("does not list a member twice, and gives them the answers their page brings", async () => {
+  const { writers, answerPage, shown, canRemove } = openRoomWithMore();
 
   act(() => writers.changeMembers(addMembers([member("4")])));
+  expect(canRemove()).toEqual([true, true, undefined]);
   await answerPage(["3", "4"]);
 
   expect(shown()).toEqual(["1", "2", "4", "3"]);
+  expect(canRemove()).toEqual([true, true, true, true]);
 });
 
 it("drops a page of a room that was read again meanwhile and ends elsewhere", async () => {

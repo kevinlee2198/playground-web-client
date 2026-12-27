@@ -1,7 +1,6 @@
 "use client";
 
 import { addMember, leaveChat, removeMember, updateMemberRole } from "@/app/[locale]/chat/actions";
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { EndOfList } from "@/components/playground/end-of-list";
 import {
   AlertDialog,
@@ -41,7 +40,13 @@ import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
-import { addMembers, type MembersChange, removeMemberOf, setRoles } from "./chat-members";
+import {
+  addMembers,
+  type MembersChange,
+  type OpenChatRoom,
+  removeMemberOf,
+  setRoles,
+} from "./chat-members";
 import type { ChosenPerson, MutualFollowSelectorHandle } from "./mutual-follow-selector";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
@@ -51,14 +56,8 @@ const MutualFollowSelector = dynamic(
   { ssr: false },
 );
 
-function canRemoveMember(currentUserRole: ChatRoomRole | null, targetRole: ChatRoomRole): boolean {
-  if (currentUserRole === ChatRoomRole.OWNER && targetRole !== ChatRoomRole.OWNER) return true;
-  if (currentUserRole === ChatRoomRole.ADMIN && targetRole === ChatRoomRole.MEMBER) return true;
-  return false;
-}
-
 interface MembersToRead {
-  members: ChatRoom["members"];
+  members: OpenChatRoom["members"];
   readMoreMembers: (after: string) => Promise<ReadResult<unknown>>;
 }
 
@@ -76,8 +75,8 @@ interface MemberListPanelProps extends MembersToRead {
   isDirectMessage: boolean;
   onMembersChange: (change: MembersChange) => void;
   onLeft: () => void;
-  currentUserRole: ChatRoomRole | null;
-  viewerCan: ChatRoom["viewerCan"];
+  canAddMember: boolean;
+  canLeave: boolean;
 }
 
 export function MemberListPanel({
@@ -90,8 +89,8 @@ export function MemberListPanel({
   isDirectMessage,
   onMembersChange,
   onLeft,
-  currentUserRole,
-  viewerCan,
+  canAddMember,
+  canLeave,
 }: MemberListPanelProps) {
   const t = useTranslations("chat.members");
   const tChat = useTranslations("chat");
@@ -259,7 +258,7 @@ export function MemberListPanel({
         <SheetContent side="right">
           <SheetHeader>
             <SheetTitle>{t("title")}</SheetTitle>
-            {!isDirectMessage && viewerCan.leave && (
+            {canLeave && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -273,7 +272,7 @@ export function MemberListPanel({
           </SheetHeader>
 
           <div className="mt-4 space-y-4">
-            {!isDirectMessage && viewerCan.addMember && (
+            {canAddMember && (
               <Button
                 onClick={() => setAddDialogOpen(true)}
                 className="w-full"
@@ -327,50 +326,48 @@ export function MemberListPanel({
                         </TypographyMuted>
                       </div>
 
-                      {!isDirectMessage && !isCurrentUser && (
-                        <div className="flex flex-wrap gap-1">
-                          {viewerCan.updateMemberRole && currentUserRole === ChatRoomRole.OWNER && member.role === ChatRoomRole.MEMBER && (
+                      <div className="flex flex-wrap gap-1">
+                        {member.canChangeRole && member.role === ChatRoomRole.MEMBER && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRoleChange(member.user.id, memberName, ChatRoomRole.ADMIN, "promoteSuccess")}
+                            disabled={isPending}
+                          >
+                            {t("promoteToAdmin")}
+                          </Button>
+                        )}
+                        {member.canChangeRole && member.role === ChatRoomRole.ADMIN && (
+                          <>
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleRoleChange(member.user.id, memberName, ChatRoomRole.ADMIN, "promoteSuccess")}
+                              onClick={() => handleRoleChange(member.user.id, memberName, ChatRoomRole.MEMBER, "demoteSuccess")}
                               disabled={isPending}
                             >
-                              {t("promoteToAdmin")}
+                              {t("demoteToMember")}
                             </Button>
-                          )}
-                          {viewerCan.updateMemberRole && currentUserRole === ChatRoomRole.OWNER && member.role === ChatRoomRole.ADMIN && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRoleChange(member.user.id, memberName, ChatRoomRole.MEMBER, "demoteSuccess")}
-                                disabled={isPending}
-                              >
-                                {t("demoteToMember")}
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setTransferTarget({ userId: member.user.id, name: memberName })}
-                                disabled={isPending}
-                              >
-                                {tCommon("actions.transferOwnership")}
-                              </Button>
-                            </>
-                          )}
-                          {viewerCan.removeMember && canRemoveMember(currentUserRole, member.role) && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleRemoveClick(member.user.id, memberName)}
+                              onClick={() => setTransferTarget({ userId: member.user.id, name: memberName })}
                               disabled={isPending}
                             >
-                              {tCommon("actions.remove")}
+                              {tCommon("actions.transferOwnership")}
                             </Button>
-                          )}
-                        </div>
-                      )}
+                          </>
+                        )}
+                        {member.canRemove && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveClick(member.user.id, memberName)}
+                            disabled={isPending}
+                          >
+                            {tCommon("actions.remove")}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

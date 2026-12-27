@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
@@ -16,13 +16,16 @@ const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
   caption: "The new court",
 };
 
-function show(message: ChatMessage_MediaChatMessage_Fragment) {
+function show(
+  message: ChatMessage_MediaChatMessage_Fragment,
+  { isOwn = false, canModerateMessages = false } = {},
+) {
   renderWithMessages(
     <MessageBubble
       message={message}
-      isOwn={false}
+      isOwn={isOwn}
       isGroupStart
-      currentUserRole={null}
+      canModerateMessages={canModerateMessages}
       isEditing={false}
       deletedMessageIds={new Set()}
       onReply={vi.fn()}
@@ -40,6 +43,18 @@ it("says that a photo's file is missing, and keeps its caption", () => {
 
   expect(screen.getByText("This file is no longer available.")).toBeInTheDocument();
   expect(screen.getByText("The new court")).toBeInTheDocument();
+});
+
+it.each([
+  { isOwn: false, canModerateMessages: false, offered: ["Reply"] },
+  { isOwn: false, canModerateMessages: true, offered: ["Reply", "Delete"] },
+  { isOwn: true, canModerateMessages: false, offered: ["Reply", "Delete"] },
+])("offers $offered when isOwn is $isOwn and canModerateMessages is $canModerateMessages", ({ offered, ...who }) => {
+  show(photoWithoutFile, who);
+
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
+
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(offered);
 });
 
 it("says only that a photo was deleted when it was", () => {

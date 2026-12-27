@@ -1,4 +1,36 @@
-# From the backend at 839d3459d8ea6acb5d5dbe63b095ca008e63b438
+# From the backend at 67dceefb57d347fdf9e8011c73f1be8f4677623d
+"""
+Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
+protects nothing; the check when the action runs does.
+"""
+enum Action {
+  UPDATE
+  DELETE
+  START
+  END
+  FINALIZE_RESULTS
+  UNFINALIZE_RESULTS
+  MANAGE_EDITORS
+  INVITE
+  ADD_PARTICIPANTS
+  """The statistics of every player."""
+  ENTER_STATS
+  """The viewer's own statistics."""
+  ENTER_OWN_STATS
+  ADD_MEDIA
+  """Delete media that someone else added."""
+  MODERATE_MEDIA
+  """Game: a singles game. TeamInstance: this team."""
+  JOIN
+  LEAVE
+  SEND_MESSAGE
+  ADD_MEMBER
+  """Delete messages that someone else sent."""
+  MODERATE_MESSAGES
+  REMOVE
+  CHANGE_ROLE
+}
+
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -152,6 +184,10 @@ type ChatRoomMember implements HasUser & Node {
     user: User!
     role: ChatRoomRole!
     joinedDate: DateTime!
+    """
+    Whether the viewer may do this to the member right now. Only REMOVE and CHANGE_ROLE can be asked about a member.
+    """
+    can(action: Action!): Boolean!
 }
 
 type ChatRoomMemberEdge implements Edge{
@@ -199,6 +235,11 @@ interface ChatRoom implements Node {
     """
     viewerCan: ChatRoomViewerCan!
     """
+    Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
+    can be asked about a chat.
+    """
+    can(action: Action!): Boolean!
+    """
     Members of the room
     """
     members(
@@ -236,6 +277,11 @@ type DirectMessageChatRoom implements ChatRoom & Node {
     """
     lastMessage: ChatMessage
     viewerCan: ChatRoomViewerCan!
+    """
+    Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
+    can be asked about a chat.
+    """
+    can(action: Action!): Boolean!
     members(
         first: Int
         after: String
@@ -271,6 +317,11 @@ type GroupChatRoom implements ChatRoom & Node {
     """
     lastMessage: ChatMessage
     viewerCan: ChatRoomViewerCan!
+    """
+    Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
+    can be asked about a chat.
+    """
+    can(action: Action!): Boolean!
     members(
         first: Int
         after: String
@@ -573,16 +624,16 @@ type UpdateChatRoomMemberRoleResponse {
     previousOwner: ChatRoomMember
 }
 
-union CreateDirectMessageResult = CreateDirectMessageResponse | UserBlockedError | MutualFollowRequiredError
-union CreateGroupChatResult = CreateGroupChatResponse | EmptyChatRoomError | MutualFollowRequiredError
-union AddChatRoomMemberResult = AddChatRoomMemberResponse | ChatRoomNotFoundError | DirectMessageNotAllowedError | ManagedChatRoomError | MutualFollowRequiredError
-union RemoveChatRoomMemberResult = RemoveChatRoomMemberResponse | ChatRoomNotFoundError | UserNotFoundError | DirectMessageNotAllowedError | ManagedChatRoomError | CannotRemoveOwnerError | InsufficientRoleError
-union RenameChatRoomResult = RenameChatRoomResponse | ChatRoomNotFoundError | DirectMessageNotAllowedError | ManagedChatRoomError
-union UpdateChatRoomMemberRoleResult = UpdateChatRoomMemberRoleResponse | ChatRoomNotFoundError | UserNotFoundError | DirectMessageNotAllowedError | ManagedChatRoomError | InvalidRoleTransitionError
-union LeaveChatRoomResult = LeaveChatRoomResponse | ChatRoomNotFoundError | UserNotFoundError | DirectMessageNotAllowedError | ManagedChatRoomError | OwnerCannotLeaveError
-union SendChatMessageResult = SendChatMessageResponse | ChatRoomNotFoundError | MutualFollowRequiredError | ChatRoomReadOnlyError | ResourceNotFoundError | UploadRejectedError
-union UpdateChatMessageResult = UpdateChatMessageResponse | ChatMessageNotFoundError | MessageNotEditableError
-union DeleteChatMessageResult = DeleteChatMessageResponse | ChatMessageNotFoundError
+union CreateDirectMessageResult = CreateDirectMessageResponse | RefusedError
+union CreateGroupChatResult = CreateGroupChatResponse | RefusedError
+union AddChatRoomMemberResult = AddChatRoomMemberResponse | RefusedError
+union RemoveChatRoomMemberResult = RemoveChatRoomMemberResponse | RefusedError
+union RenameChatRoomResult = RenameChatRoomResponse | RefusedError
+union UpdateChatRoomMemberRoleResult = UpdateChatRoomMemberRoleResponse | RefusedError
+union LeaveChatRoomResult = LeaveChatRoomResponse | RefusedError
+union SendChatMessageResult = SendChatMessageResponse | RefusedError | InputError | UploadRejectedError
+union UpdateChatMessageResult = UpdateChatMessageResponse | RefusedError
+union DeleteChatMessageResult = DeleteChatMessageResponse | RefusedError
 union ReadChatRoomResult = ReadChatRoomResponse | RefusedError
 """
 Common interface for all domain errors returned as part of result unions.
@@ -590,8 +641,7 @@ Clients can use `... on Error { message }` as a catch-all.
 
 Conventions:
 - Unauthenticated callers always fail with a top-level UNAUTHORIZED error.
-- Chat and user mutations whose union has no error for it keep a top-level FORBIDDEN error when the caller lacks
-  permission.
+- User mutations whose union has no error for it keep a top-level FORBIDDEN error when the caller lacks permission.
 - League, group, invite and organization mutations return a typed `AuthorizationError` instead.
 - Authorize before revealing: a caller who may not see a resource is told it does not exist or is
   denied, never which of the two.
@@ -671,71 +721,11 @@ type BlockNotFoundError implements Error {
   message: String!
 }
 
-type MutualFollowRequiredError implements Error {
-  message: String!
-}
-
-type ChatRoomNotFoundError implements Error {
-  message: String!
-  chatRoomId: ID!
-}
-
-type ChatRoomReadOnlyError implements Error {
-  message: String!
-  chatRoomId: ID!
-}
-
-type ChatMessageNotFoundError implements Error {
-  message: String!
-}
-
-type DirectMessageNotAllowedError implements Error {
-  message: String!
-}
-
-type ManagedChatRoomError implements Error {
-  message: String!
-}
-
 type UserBlockedError implements Error {
   message: String!
 }
 
-type EmptyChatRoomError implements Error {
-  message: String!
-}
-
-type CannotRemoveOwnerError implements Error {
-  message: String!
-}
-
-type InsufficientRoleError implements Error & AuthorizationError {
-  message: String!
-}
-
-type InvalidRoleTransitionError implements Error {
-  message: String!
-  currentRole: ChatRoomRole!
-  requestedRole: ChatRoomRole!
-}
-
-type OwnerCannotLeaveError implements Error {
-  message: String!
-}
-
-type MessageNotEditableError implements Error {
-  message: String!
-}
-
-type ResourceNotFoundError implements Error {
-  message: String!
-}
-
-"""
-The stored bytes failed verification at sendChatMessage. The upload stays pending. After NOT_UPLOADED, PUT the file and
-send the message again while the upload URL is valid, or request a new upload once it has expired. After
-CONTENT_MISMATCH the stored file has been deleted, so request a new upload.
-"""
+"""No longer answered: sendChatMessage answers InputError for a file that is not an allowed format."""
 type UploadRejectedError implements Error {
   message: String!
   """Why verification failed."""
@@ -1447,32 +1437,6 @@ type Game implements Node & HasLocation {
 type ViewerFollowingUsers {
   """Up to 10 of the viewer's followed users who play in this game and whose Show game history is on, ascending by id."""
   nodes: [User!]!
-}
-
-"""
-Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
-protects nothing; the check when the action runs does.
-"""
-enum Action {
-  UPDATE
-  DELETE
-  START
-  END
-  FINALIZE_RESULTS
-  UNFINALIZE_RESULTS
-  MANAGE_EDITORS
-  INVITE
-  ADD_PARTICIPANTS
-  """The statistics of every player."""
-  ENTER_STATS
-  """The viewer's own statistics."""
-  ENTER_OWN_STATS
-  ADD_MEDIA
-  """Delete media that someone else added."""
-  MODERATE_MEDIA
-  """Game: a singles game. TeamInstance: this team."""
-  JOIN
-  LEAVE
 }
 
 extend type Game {
@@ -6929,8 +6893,8 @@ type Mutation {
   """
   readNotifications(input: ReadNotificationsInput!): ReadNotificationsResult!
   """
-  Create a direct message conversation with another user.
-  Idempotent: returns the existing DM if one already exists.
+  Create a direct message conversation with another user, or return the one you have already, also when you no longer
+  follow each other. Refused when there is none and you don't follow each other.
   """
   createDirectMessage(input: CreateDirectMessageInput!): CreateDirectMessageResult!
   """
@@ -6952,7 +6916,8 @@ type Mutation {
   """
   Update a chat room member's role. Covers promote (MEMBER→ADMIN), demote (ADMIN→MEMBER),
   and ownership transfer (X→OWNER, which also demotes the current Owner to MEMBER).
-  Only the Owner can change roles. Not applicable to direct message chat rooms.
+  Only the Owner can change roles. Not applicable to direct message chat rooms. The role the person has already changes
+  nothing.
   """
   updateChatRoomMemberRole(input: UpdateChatRoomMemberRoleInput!): UpdateChatRoomMemberRoleResult!
   """
@@ -6960,17 +6925,17 @@ type Mutation {
   """
   leaveChatRoom(input: LeaveChatRoomInput!): LeaveChatRoomResult!
   """
-  Send a chat message. A media message verifies its upload first, as confirmUpload does (UploadRejectedError).
+  Send a chat message. Refused when you are not in the room, it is closed, or, in a direct chat, you no longer follow
+  each other. A media message verifies its upload first, as confirmUpload does.
   """
   sendChatMessage(input: SendChatMessageInput!): SendChatMessageResult!
   """
-  Update a text message. Any message other than a text message, or a deleted message, returns
-  MessageNotEditableError.
+  Update a text message of your own. Refused for any other message, and for a deleted one.
   """
   updateChatMessage(input: UpdateChatMessageInput!): UpdateChatMessageResult!
   """
   Delete a message. Its text, caption and file are erased; the message stays with deletedDate set, so replies
-  still point to it. Deleting a deleted message changes nothing.
+  still point to it. Deleting a deleted message changes nothing. Refused when there is no such message.
   """
   deleteChatMessage(input: DeleteChatMessageInput!): DeleteChatMessageResult!
   """

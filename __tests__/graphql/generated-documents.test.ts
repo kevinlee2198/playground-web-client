@@ -40,7 +40,16 @@ function isList(type: GraphQLOutputType): boolean {
   return isListType(isNonNullType(type) ? type.ofType : type);
 }
 
-type Question = { document: string; alias?: string; action: string; aboutListedGame: boolean };
+const subscriptions = schema.getSubscriptionType()!.getFields();
+
+type Question = {
+  document: string;
+  field: string;
+  alias?: string;
+  action: string;
+  about: string;
+  aboutListedGame: boolean;
+};
 
 function questionsIn([document, text]: [string, string]): Question[] {
   const { definitions } = parse(text);
@@ -55,6 +64,7 @@ function questionsIn([document, text]: [string, string]): Question[] {
     parent: GraphQLCompositeType,
     inList: boolean,
     inListedGame: boolean,
+    rootField?: string,
   ): Question[] {
     const aboutListedGame = inListedGame || (inList && parent.name === "Game");
     return selections.flatMap((node) => {
@@ -64,11 +74,13 @@ function questionsIn([document, text]: [string, string]): Question[] {
         const type = fragment.typeCondition
           ? assertCompositeType(schema.getType(fragment.typeCondition.name.value))
           : parent;
-        return questionsBelow(fragment.selectionSet, type, inList, aboutListedGame);
+        return questionsBelow(fragment.selectionSet, type, inList, aboutListedGame, rootField);
       }
+      const field = rootField ?? node.name.value;
       if (node.name.value === "can") {
         const action = (node.arguments ?? []).map(({ value }) => print(value)).join();
-        return [{ document, alias: node.alias?.value, action, aboutListedGame }];
+        const alias = node.alias?.value;
+        return [{ document, field, alias, action, about: parent.name, aboutListedGame }];
       }
       if (!node.selectionSet) return [];
       const { type } = schema.getField(parent, node.name.value)!;
@@ -77,6 +89,7 @@ function questionsIn([document, text]: [string, string]): Question[] {
         assertCompositeType(getNamedType(type)),
         inList || isList(type),
         aboutListedGame,
+        field,
       );
     });
   }
@@ -120,6 +133,23 @@ describe("generated documents", () => {
 
     const unasked = actions.filter(({ name }) => !asked.has(name));
     expect(unasked.map(({ name }) => name)).toEqual([]);
+  });
+
+  it("do not ask can(action: …) about a chat or its members in the list of chats or in an event", () => {
+    expect(
+      questions.filter(
+        ({ about, field }) =>
+          about.includes("ChatRoom") && (field === "chatRooms" || field in subscriptions),
+      ),
+      "can() reads every member of the chat it is asked about. Ask it only about the one open chat.",
+    ).toEqual([]);
+  });
+
+  it.each(["ChatRoomDocument", "ChatRoomMembersDocument"])("%s asks what may be done to each member", (name) => {
+    const aboutMembers = questions.filter(
+      ({ document, about }) => document === name && about === "ChatRoomMember",
+    );
+    expect(aboutMembers.map(({ action }) => action)).toEqual(["REMOVE", "CHANGE_ROLE"]);
   });
 
   it("do not ask can(action: …) about the games of a list", () => {

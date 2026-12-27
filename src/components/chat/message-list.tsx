@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/message-scroller";
 import { TypographyMuted } from "@/components/ui/typography";
 import { toast } from "@/components/ui/toast";
-import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,7 @@ interface MessageListProps {
   headingId: string;
   messages: { node: ChatMessageFragment }[];
   currentUserId: string;
-  currentUserRole: ChatRoomRole | null;
+  canModerateMessages: boolean;
   deletedMessageIds: ReadonlySet<string>;
   onReply: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
@@ -142,7 +141,7 @@ interface MessageListInnerProps extends MessageListProps {
 function MessageListInner({
   messages,
   currentUserId,
-  currentUserRole,
+  canModerateMessages,
   deletedMessageIds,
   onReply,
   onDelete,
@@ -248,7 +247,7 @@ function MessageListInner({
               message={message}
               isOwn={message.user.id === currentUserId}
               isGroupStart={item.isGroupStart}
-              currentUserRole={currentUserRole}
+              canModerateMessages={canModerateMessages}
               isEditing={editingMessageId === message.id}
               keptEdit={keptEdit?.messageId === message.id ? keptEdit.content : undefined}
               deletedMessageIds={deletedMessageIds}

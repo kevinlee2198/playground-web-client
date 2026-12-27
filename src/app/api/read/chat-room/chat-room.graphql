@@ -5,17 +5,14 @@ query ChatRoom($id: ID!) {
     ... on GroupChatRoom {
       name
     }
-    viewerCan {
-      sendMessage
-      addMember
-      removeMember
-      leave
-      updateMemberRole
-    }
+    canSendMessage: can(action: SEND_MESSAGE)
+    canAddMember: can(action: ADD_MEMBER)
+    canModerateMessages: can(action: MODERATE_MESSAGES)
+    canLeave: can(action: LEAVE)
     members(first: 50) {
       edges {
         node {
-          ...ChatRoomMember
+          ...ChatRoomMemberRow
         }
       }
       pageInfo {

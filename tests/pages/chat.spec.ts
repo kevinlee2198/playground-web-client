@@ -30,6 +30,7 @@ import {
   CHAT_OTHER_USER,
   mockChatRoomDetail,
   mockChatRoomListNode,
+  mockChatRoomMember,
   mockTextMessage,
 } from "../fixtures/mock-data/chat";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
@@ -621,7 +622,6 @@ test.describe("Chat Page", () => {
       authenticatedPage,
       next,
     }) => {
-      const { viewerCan } = mockChatRoomDetail();
       await authenticatedPage.setViewportSize(size);
       answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
       answerConversations(next, [
@@ -630,7 +630,7 @@ test.describe("Chat Page", () => {
             __typename: "GroupChatRoom",
             id: "room-2",
             name: "Chat number 2",
-            viewerCan: { ...viewerCan, leave: true },
+            canLeave: true,
           }),
         },
       ]);
@@ -1371,27 +1371,15 @@ test.describe("Chat Page", () => {
     await expectReaderAtTheEnd(viewport);
   });
 
-  const groupMembers = (viewerRole: ChatRoomRole, otherRole: ChatRoomRole): ChatRoom["members"] => ({
-    edges: [
-      {
-        node: {
-          id: "member-1",
-          user: CHAT_CURRENT_USER,
-          role: viewerRole,
-          joinedDate: new Date().toISOString(),
-        },
-      },
-      {
-        node: {
-          id: "member-2",
-          user: CHAT_OTHER_USER,
-          role: otherRole,
-          joinedDate: new Date().toISOString(),
-        },
-      },
-    ],
-    pageInfo: { hasNextPage: false, endCursor: null },
-  });
+  const groupMembers = (
+    viewerRole: ChatRoomRole,
+    otherRole: ChatRoomRole,
+    other: { canRemove?: boolean; canChangeRole?: boolean } = {},
+  ): ChatRoom["members"] =>
+    buildConnection([
+      mockChatRoomMember({ id: "member-1", user: CHAT_CURRENT_USER, role: viewerRole }),
+      mockChatRoomMember({ id: "member-2", user: CHAT_OTHER_USER, role: otherRole, ...other }),
+    ]);
 
   test("the Jump to Latest button sits in the middle of the thread", async ({
     authenticatedPage,
@@ -1431,6 +1419,37 @@ test.describe("Chat Page", () => {
     });
 
     expect(scrollbarColor).toBe(`${borderColor} rgba(0, 0, 0, 0)`);
+  });
+
+  test("whoever started a direct chat can delete only their own message", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerChatPage(next);
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({ members: groupMembers("OWNER", "MEMBER") }),
+        messages: [
+          mockTextMessage({ id: "theirs", content: "Theirs" }),
+          mockTextMessage({ id: "own", content: "Own", user: CHAT_CURRENT_USER }),
+        ],
+      },
+    ]);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    const optionsOf = (messageId: string) =>
+      authenticatedPage
+        .locator(`#message-${messageId}`)
+        .getByRole("button", { name: "More options" });
+    await waitUntilLive(optionsOf("theirs"));
+
+    await optionsOf("theirs").press("Enter");
+    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply"]);
+    await authenticatedPage.keyboard.press("Escape");
+    await expect(authenticatedPage.getByRole("menu")).toHaveCount(0);
+
+    await optionsOf("own").press("Enter");
+    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply", "Edit", "Delete"]);
   });
 
   test("group room with no membership flags hides Leave and Add", async ({
@@ -1486,22 +1505,19 @@ test.describe("Chat Page", () => {
       const group = { __typename: "GroupChatRoom", id: "room-long-names", name: "Long Names" } as const;
       const room = mockChatRoomDetail({
         ...group,
-        viewerCan: {
-          sendMessage: true,
-          addMember: true,
-          removeMember: true,
-          leave: false,
-          updateMemberRole: true,
-        },
+        canAddMember: true,
         members: buildConnection([
           groupMembers("OWNER", "ADMIN").edges[0].node,
           ...(["ADMIN", "MEMBER"] as const).flatMap((role) =>
-            names.map((displayName, i) => ({
-              id: `${role}-${i}`,
-              user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
-              role,
-              joinedDate: new Date().toISOString(),
-            })),
+            names.map((displayName, i) =>
+              mockChatRoomMember({
+                id: `${role}-${i}`,
+                user: { ...CHAT_OTHER_USER, id: `${role}-${i}`, displayName },
+                role,
+                canRemove: true,
+                canChangeRole: true,
+              }),
+            ),
           ),
         ]),
       });
@@ -1555,22 +1571,16 @@ test.describe("Chat Page", () => {
 
   test("the member panel goes on past fifty", async ({ authenticatedPage, next }) => {
     const group = { __typename: "GroupChatRoom", id: "room-league", name: "League" } as const;
-    const others = Array.from({ length: 52 }, (_, i) => ({
-      id: `member-${i + 2}`,
-      user: { ...CHAT_OTHER_USER, id: `other-${i + 2}`, displayName: `Player ${i + 2}` },
-      role: "MEMBER" as const,
-      joinedDate: new Date().toISOString(),
-    }));
+    const others = Array.from({ length: 52 }, (_, i) =>
+      mockChatRoomMember({
+        id: `member-${i + 2}`,
+        user: { ...CHAT_OTHER_USER, id: `other-${i + 2}`, displayName: `Player ${i + 2}` },
+        canRemove: true,
+      }),
+    );
     const [viewer] = groupMembers("OWNER", "MEMBER").edges;
     const room = mockChatRoomDetail({
       ...group,
-      viewerCan: {
-        sendMessage: true,
-        addMember: false,
-        removeMember: true,
-        leave: false,
-        updateMemberRole: false,
-      },
       members: {
         edges: [viewer, ...others.slice(0, 49).map((node) => ({ node }))],
         pageInfo: { hasNextPage: true, endCursor: "cursor-50" },
@@ -1807,13 +1817,7 @@ test.describe("Chat Page", () => {
   }) => {
     const room = mockChatRoomDetail({
       id: "room-dm-disabled",
-      viewerCan: {
-        sendMessage: false,
-        addMember: false,
-        removeMember: false,
-        leave: false,
-        updateMemberRole: false,
-      },
+      canSendMessage: false,
     });
     const roomListEntry = mockChatRoomListNode({ id: "room-dm-disabled" });
 
@@ -1840,13 +1844,8 @@ test.describe("Chat Page", () => {
       __typename: "GroupChatRoom",
       id: "room-group-disabled",
       name: "Muted Group",
-      viewerCan: {
-        sendMessage: false,
-        addMember: false,
-        removeMember: false,
-        leave: true,
-        updateMemberRole: false,
-      },
+      canSendMessage: false,
+      canLeave: true,
     });
     const roomListEntry = mockChatRoomListNode({
       __typename: "GroupChatRoom",
@@ -1894,15 +1893,10 @@ test.describe("Chat Page", () => {
       __typename: "GroupChatRoom",
       id: "room-fast",
       name: "Fast Group",
-      members: {
-        edges: [
-          groupMembers("MEMBER", "MEMBER").edges[0],
-          {
-            node: { id: "member-3", user: fastFriend, role: "OWNER", joinedDate: new Date().toISOString() },
-          },
-        ],
-        pageInfo: { hasNextPage: false, endCursor: null },
-      },
+      members: buildConnection([
+        groupMembers("MEMBER", "MEMBER").edges[0].node,
+        mockChatRoomMember({ id: "member-3", user: fastFriend, role: "OWNER" }),
+      ]),
     });
     const slowRoomAsked = Promise.withResolvers<void>();
     const slowRoomGate = Promise.withResolvers<void>();
@@ -1952,16 +1946,10 @@ test.describe("Chat Page", () => {
         __typename: "GroupChatRoom",
         id: "room-transfer",
         name: "Transfer Group",
-        viewerCan: {
-          sendMessage: true,
-          addMember: false,
-          removeMember: false,
-          leave: transferred,
-          updateMemberRole: !transferred,
-        },
+        canLeave: transferred,
         members: transferred
           ? groupMembers("MEMBER", "OWNER")
-          : groupMembers("OWNER", "ADMIN"),
+          : groupMembers("OWNER", "ADMIN", { canChangeRole: true }),
       });
 
     answerChatPage(next, { rooms: [roomListEntry] });

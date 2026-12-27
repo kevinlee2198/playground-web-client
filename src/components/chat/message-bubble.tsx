@@ -20,7 +20,6 @@ import {
   MessageHeader,
 } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
-import type { ChatRoomRole } from "@/graphql/enums.generated";
 import type { UserChatMessage } from "@/lib/types/chat-guards";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
 import { cn, getInitials } from "@/lib/utils";
@@ -97,7 +96,7 @@ interface MessageBubbleProps {
   message: UserChatMessage;
   isOwn: boolean;
   isGroupStart: boolean;
-  currentUserRole: ChatRoomRole | null;
+  canModerateMessages: boolean;
   isEditing: boolean;
   keptEdit?: string;
   deletedMessageIds: ReadonlySet<string>;
@@ -113,7 +112,7 @@ export function MessageBubble({
   message,
   isOwn,
   isGroupStart,
-  currentUserRole,
+  canModerateMessages,
   isEditing,
   keptEdit,
   deletedMessageIds,
@@ -136,7 +135,6 @@ export function MessageBubble({
   );
 
   const isDeleted = message.deletedDate !== null;
-  const canDelete = currentUserRole === "OWNER" || currentUserRole === "ADMIN";
   const isTextMessage = message.__typename === "TextChatMessage";
   const displayName = message.user.displayName;
   const initials = getInitials(message.user);
@@ -271,7 +269,7 @@ export function MessageBubble({
           {!isDeleted && !isEditing && (
             <MessageActionsMenu
               isOwn={isOwn}
-              canDelete={canDelete}
+              canDelete={canModerateMessages}
               onReply={onReply}
               onEdit={isOwn && isTextMessage ? () => onEditChange(editContent) : undefined}
               onDelete={onDelete}
