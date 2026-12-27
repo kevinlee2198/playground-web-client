@@ -927,12 +927,7 @@ describe("ChatLayout conversation", () => {
   it("applies an edit to a message in the open room", async () => {
     const thread = await openRoom("r-bravo");
 
-    emit({
-      __typename: "ChatMessageUpdatedEvent",
-      chatRoomId: bravo.id,
-      chatRoom: bravo,
-      chatMessage: { ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() },
-    });
+    emit(edited({ ...text("b1", "bravo edited"), updatedDate: new Date().toISOString() }, bravo));
 
     expect(within(thread).getByText("bravo edited")).toBeInTheDocument();
     expect(within(thread).queryByText("bravo hello")).not.toBeInTheDocument();
