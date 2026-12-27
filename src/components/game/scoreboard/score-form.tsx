@@ -18,29 +18,17 @@ import { FieldError } from "@/components/ui/field";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameMetadataFragment, GameParticipantFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
-import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
+import { getSetUnit, SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
+import { rulesOf } from "@/lib/game-rules";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 
 const MAX_SETS = 25;
 
-function chosenBestOf(metadata: GameMetadataFragment): number | null {
-  switch (metadata.__typename) {
-    case "TennisGameMetadata":
-      return metadata.tennisBestOf;
-    case "PickleballGameMetadata":
-      return metadata.pickleballBestOf;
-    case "VolleyballGameMetadata":
-      return metadata.volleyballBestOf;
-    default:
-      return null;
-  }
-}
-
 function setLimit(metadata: GameMetadataFragment, saved: ScoreDraft): number {
   if (saved.kind === "points") return 0;
-  return Math.max(chosenBestOf(metadata) || MAX_SETS, saved.sets.length);
+  return Math.max(rulesOf(metadata).bestOf ?? MAX_SETS, saved.sets.length);
 }
 
 interface ScoreFormProps {
@@ -60,7 +48,7 @@ export function ScoreForm({
 }: ScoreFormProps) {
   const t = useTranslations();
   const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
-  const unit = settings.kind === "points" ? "set" : settings.unit;
+  const unit = getSetUnit(game.sportType);
   const start = game.gameStatus === GameStatus.IN_PROGRESS ? 0 : null;
   const saved = draftOf(settings, participantA.score, participantB.score, start);
   const limit = setLimit(game.metadata, saved);

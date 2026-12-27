@@ -69,7 +69,7 @@ function press(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
-const tennisGame = (tennisBestOf: number): Partial<GameDetailFragment> => ({
+const tennisGame = (tennisBestOf: number | null): Partial<GameDetailFragment> => ({
   sportType: "TENNIS",
   metadata: {
     __typename: "TennisGameMetadata",
@@ -339,7 +339,7 @@ describe("ScoreForm", () => {
   const tennisSets = (count: number) => tennisScore(0, Array<number>(count).fill(3));
 
   it.each<[string, Partial<GameDetailFragment>, SideScoreFragment, SideScoreFragment, number]>([
-    ["tennis stored as 0", tennisGame(0), tennisSets(2), tennisSets(2), 25],
+    ["tennis without best of", tennisGame(null), tennisSets(2), tennisSets(2), 25],
     ["tennis best of 5", tennisGame(5), tennisSets(2), tennisSets(2), 5],
     ["more tennis sets of one side saved", tennisGame(3), tennisSets(2), tennisSets(5), 5],
     ["pickleball without best of", pickleballGame(null), sets(2), sets(2), 25],

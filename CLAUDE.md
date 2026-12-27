@@ -126,7 +126,7 @@ This is a Next.js 16 application using the App Router with TypeScript strict mod
 
 **Components**: Server Components by default; Client Components only where there is interactivity.
 
-**Authentication**: Better Auth with Keycloak and no database; the session and Keycloak's tokens live in encrypted cookies. The `better-auth-best-practices` skill says how it works inside. The rules:
+**Authentication**: Better Auth with Keycloak and no database; the session and Keycloak's tokens live in encrypted cookies. Before changing how it works inside, read the `changing-sign-in` skill. The rules:
 
 - **Pages**: every page with anything personal returns `pageFor("person" | "anyone", render)` (`src/components/playground/page-for.tsx`), which hands `render` the viewer, `{ subject, session, name }`, or null for `anyone`. Without a person, `"person"` shows the sign-in state at the same address. A `loading.tsx` above a page for a person returns `loadingForPerson(skeleton)`, and `generateMetadata` uses `asViewer`. A layout never decides by the person: a link below it does not render it again
 - **Other server code**: the GraphQL helpers handle the token themselves. Where there is no GraphQL request, `currentSession()` from `@/lib/graphql/access-token` says who is signed in. Do not call `auth.api.getSession` in `src/`: in a server action it writes cookies when it extends the session, which renders the page again. If you do need `readToken()`, call the token's `keep()` only once the server has accepted the token

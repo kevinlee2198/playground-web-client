@@ -47,7 +47,9 @@ vi.mock("@/components/game/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
 vi.mock("@/components/game/game-detail-hero", () => ({
-  GameDetailHero: () => null,
+  GameDetailHero: ({ game: { sportType, metadata } }: { game: GameDetailFragment }) => (
+    <GameRulesLine sportType={sportType} metadata={metadata} />
+  ),
 }));
 vi.mock("@/components/game/game-media-section", () => ({
   GameMediaSection: ({
@@ -67,6 +69,7 @@ vi.mock("@/components/game/invitation-action-card", () => ({
   ),
 }));
 
+import { GameRulesLine } from "@/components/game/game-rules-line";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
@@ -282,6 +285,28 @@ describe("GameDetailClient swaps", () => {
     act(() => live().onGame(withoutLocation as GameDetailFragment));
 
     expect(shown()).toMatch(/^COMPLETE at undefined/);
+  });
+
+  it("shows the rules that came live, and no line once they are all cleared", () => {
+    const withRules = (revision: number, tennisBestOf: number | null, tiebreakFinalSet: boolean) =>
+      ({
+        ...at(revision),
+        metadata: {
+          __typename: "TennisGameMetadata",
+          tennisFormat: "SINGLES",
+          tennisBestOf,
+          tiebreakFinalSet,
+        },
+      }) as GameDetailFragment;
+    const rules = () => screen.queryAllByRole("listitem").map((rule) => rule.textContent);
+    render(client(withRules(5, 3, false)));
+    expect(rules()).toEqual(["game.rules.bestOf"]);
+
+    act(() => live().onGame(withRules(6, null, true)));
+    expect(rules()).toEqual(["game.rules.tiebreakFinalSet"]);
+
+    act(() => live().onGame(withRules(7, null, false)));
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("does not replace statistics that came live with page data", () => {
