@@ -296,6 +296,26 @@ describe("FollowListDialog", () => {
     ]);
   });
 
+  it.each([
+    { reports: [false, true], reads: 2 },
+    { reports: [true, false], reads: 1 },
+  ])(
+    "goes by the newest of the reports that arrive together: $reports",
+    async ({ reports, reads }) => {
+      mockReadFollowers
+        .mockResolvedValueOnce(page(["Ada"], "c1"))
+        .mockReturnValue(new Promise(() => {}));
+      await renderDialog();
+      await screen.findByRole("link", { name: "Ada" });
+      const [report] = vi.mocked(IntersectionObserver).mock.lastCall!;
+      const entries = reports.map((isIntersecting) => ({ isIntersecting }));
+
+      act(() => report(entries as IntersectionObserverEntry[], {} as IntersectionObserver));
+
+      expect(mockReadFollowers).toHaveBeenCalledTimes(reads);
+    },
+  );
+
   it("offers a retry when loading fails, keeps it busy while it runs, and moves focus to the title", async () => {
     const retry = deferred();
     mockReadFollowers

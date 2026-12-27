@@ -1,7 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useNextPages } from "@/hooks/use-next-pages";
 import type { ReadResult } from "@/lib/graphql/read-for";
+import { stubIntersectionObserver } from "../helpers/intersection-observer";
 
 type Page = Parameters<typeof useNextPages<string>>[0];
 type Answer = ReadResult<Page>;
@@ -25,6 +27,7 @@ function renderList(firstPage: Page) {
 
 afterEach(() => {
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("leaves a new list alone when a page arrives for the list before it", async () => {
@@ -143,3 +146,23 @@ it.each([
     expect(result.current.edges).toEqual(["a-1", "a-2"]);
   },
 );
+
+it.each([
+  { reports: [false, true], asked: [["after-a-1"]] },
+  { reports: [true, false], asked: [] },
+])("goes by the newest of the reports that arrive together: $reports", ({ reports, asked }) => {
+  stubIntersectionObserver();
+  readPage.mockReturnValue(new Promise(() => {}));
+  const firstPage = listOf("a-1");
+  function ListEnd() {
+    const { endOfListRef } = useNextPages(firstPage, readPage);
+    return createElement("div", { ref: endOfListRef });
+  }
+  render(createElement(ListEnd));
+  const [report] = vi.mocked(IntersectionObserver).mock.calls[0];
+  const entries = reports.map((isIntersecting) => ({ isIntersecting }));
+
+  act(() => report(entries as IntersectionObserverEntry[], {} as IntersectionObserver));
+
+  expect(readPage.mock.calls).toEqual(asked);
+});
