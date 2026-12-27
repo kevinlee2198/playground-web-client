@@ -1399,6 +1399,25 @@ test.describe("Chat Page", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("on a phone a chat opened by its address gives way to the list when the viewer is removed", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1), chatNumber(2)] });
+    answerConversations(next, [{ id: "room-1", name: "Chat number 1" }]);
+    const chatEvents = await serveChatEvents(authenticatedPage);
+
+    await authenticatedPage.goto("/en/chat?room=room-1");
+    await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 2")).toBeHidden();
+
+    await chatEvents.memberRemoved("room-1", CHAT_CURRENT_USER.id);
+
+    await expect(roomInList(authenticatedPage, "Chat number 2")).toBeVisible();
+    await expect(roomInList(authenticatedPage, "Chat number 1")).toHaveCount(0);
+  });
+
   test("DM with sendMessage false shows the disabled banner", async ({
     authenticatedPage,
     next,

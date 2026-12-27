@@ -856,9 +856,10 @@ describe("ChatLayout conversation", () => {
 });
 
 describe("ChatLayout address", () => {
-  it("names the open chat, and no chat once it is closed", async () => {
+  it("names the open chat, and no chat once it is closed, in one history entry", async () => {
     mocks.createdRoom.current = listRoom("r-echo", "Echo");
     renderLayout();
+    const historyEntries = window.history.length;
 
     fireEvent.click(roomButton("Bravo"));
     expect(address()).toBe("/en/chat?room=r-bravo");
@@ -868,6 +869,7 @@ describe("ChatLayout address", () => {
 
     emit(memberRemoved(mocks.createdRoom.current, me));
     expect(address()).toBe("/en/chat");
+    expect(window.history).toHaveLength(historyEntries);
   });
 
   it("opens the chat of the address when the list does not have it", async () => {
