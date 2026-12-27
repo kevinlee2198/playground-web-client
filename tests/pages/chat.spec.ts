@@ -558,6 +558,33 @@ test.describe("Chat Page", () => {
     await expect(message).toBeVisible();
   });
 
+  test("on a phone a photo that was not sent shows its picture again after Back", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    await authenticatedPage.setViewportSize({ width: 390, height: 844 });
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const row = roomInList(authenticatedPage, "Chat number 1");
+    const caption = authenticatedPage.getByPlaceholder("Add a caption…");
+    const picture = authenticatedPage.locator("[data-slot=message-input] img");
+
+    await authenticatedPage.goto("/en/chat");
+    await waitUntilLive(row);
+    await row.click();
+    await expect(messageIn(authenticatedPage, "Chat number 1")).toBeVisible();
+    await authenticatedPage.locator('input[type="file"]').setInputFiles(pngFile("photo.png"));
+    await caption.fill("Our new court");
+
+    await authenticatedPage.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(caption).toBeHidden();
+    await row.click();
+
+    await expect(caption).toHaveValue("Our new court");
+    await expect(picture).toHaveJSProperty("complete", true);
+    await expect(picture).toHaveJSProperty("naturalWidth", 1);
+  });
+
   test("on a phone the focus goes with the chat that opens and the list that comes back", async ({
     authenticatedPage,
     next,

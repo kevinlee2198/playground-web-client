@@ -7,6 +7,7 @@ vi.mock("next-intl", () => ({
 }));
 
 import { MessageInput } from "@/components/chat/message-input";
+import { createUnsentByRoom } from "@/components/chat/unsent";
 
 function textMessage(id: string, content: string): UserChatMessage {
   return {
@@ -28,46 +29,38 @@ function sendText(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "send" }));
 }
 
+function replyingToFirst(onSendText: () => Promise<void>) {
+  const unsent = createUnsentByRoom();
+  unsent.change("1", { replyTo: textMessage("m1", "First") });
+  render(
+    <MessageInput roomId="1" unsent={unsent} onSendText={onSendText} onSendMedia={vi.fn()} />,
+  );
+  return unsent;
+}
+
 afterEach(cleanup);
 
 describe("MessageInput reply clearing", () => {
   it("clears the reply after a send that answered the reply shown", async () => {
-    const replyTo = textMessage("m1", "First");
     const onSendText = vi.fn().mockResolvedValue(undefined);
-    const onClearReply = vi.fn();
-    render(
-      <MessageInput
-        onSendText={onSendText}
-        onSendMedia={vi.fn()}
-        replyTo={replyTo}
-        onClearReply={onClearReply}
-      />,
-    );
+    replyingToFirst(onSendText);
 
     await act(async () => sendText("Hi"));
 
     expect(onSendText).toHaveBeenCalledWith("Hi", "m1");
-    expect(onClearReply).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
   });
 
   it("keeps a reply chosen while the send was in flight", async () => {
     const { promise, resolve } = Promise.withResolvers<void>();
     const onSendText = vi.fn().mockReturnValue(promise);
-    const onClearReply = vi.fn();
-    const props = {
-      onSendText,
-      onSendMedia: vi.fn(),
-      onClearReply,
-    };
-    const { rerender } = render(
-      <MessageInput {...props} replyTo={textMessage("m1", "First")} />,
-    );
+    const unsent = replyingToFirst(onSendText);
 
     act(() => sendText("Hi"));
-    rerender(<MessageInput {...props} replyTo={textMessage("m2", "Second")} />);
+    act(() => unsent.change("1", { replyTo: textMessage("m2", "Second") }));
     await act(async () => resolve());
 
     expect(onSendText).toHaveBeenCalledWith("Hi", "m1");
-    expect(onClearReply).not.toHaveBeenCalled();
+    expect(screen.getByText("Second")).toBeInTheDocument();
   });
 });

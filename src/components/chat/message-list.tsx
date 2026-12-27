@@ -30,6 +30,7 @@ import { DaySeparator } from "./day-separator";
 import { MessageBubble } from "./message-bubble";
 import type { ChatMessageFragment } from "./message-list.generated";
 import { SystemMessageBubble } from "./system-message-bubble";
+import type { MessageEdit } from "./unsent";
 
 export interface MessageListHandle {
   scrollToNewest: () => void;
@@ -49,7 +50,8 @@ interface MessageListProps {
   isLoadingOlder: boolean;
   olderFailure: "signIn" | "failed" | null;
   editingMessageId: string | null;
-  onStartEdit: (messageId: string) => void;
+  keptEdit: MessageEdit | null;
+  onEditChange: (messageId: string, content: string) => void;
   onSaveEdit: (messageId: string, content: string) => void;
   onCancelEdit: () => void;
 }
@@ -148,7 +150,8 @@ function MessageListInner({
   hasOlderMessages,
   isLoadingOlder,
   editingMessageId,
-  onStartEdit,
+  keptEdit,
+  onEditChange,
   onSaveEdit,
   onCancelEdit,
   viewportRef,
@@ -247,9 +250,10 @@ function MessageListInner({
               isGroupStart={item.isGroupStart}
               currentUserRole={currentUserRole}
               isEditing={editingMessageId === message.id}
+              keptEdit={keptEdit?.messageId === message.id ? keptEdit.content : undefined}
               deletedMessageIds={deletedMessageIds}
               onReply={() => onReply(message)}
-              onStartEdit={() => onStartEdit(message.id)}
+              onEditChange={(content) => onEditChange(message.id, content)}
               onSaveEdit={(content) => onSaveEdit(message.id, content)}
               onCancelEdit={onCancelEdit}
               onDelete={() => onDelete(message.id)}

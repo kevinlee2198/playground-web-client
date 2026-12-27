@@ -99,9 +99,10 @@ interface MessageBubbleProps {
   isGroupStart: boolean;
   currentUserRole: ChatRoomRole | null;
   isEditing: boolean;
+  keptEdit?: string;
   deletedMessageIds: ReadonlySet<string>;
   onReply: () => void;
-  onStartEdit: () => void;
+  onEditChange: (content: string) => void;
   onSaveEdit: (content: string) => void;
   onCancelEdit: () => void;
   onDelete: () => void;
@@ -114,9 +115,10 @@ export function MessageBubble({
   isGroupStart,
   currentUserRole,
   isEditing,
+  keptEdit,
   deletedMessageIds,
   onReply,
-  onStartEdit,
+  onEditChange,
   onSaveEdit,
   onCancelEdit,
   onDelete,
@@ -130,7 +132,7 @@ export function MessageBubble({
     yesterdayWithTime: (time: string) => tTime("yesterdayWithTime", { time }),
   };
   const [editContent, setEditContent] = useState(
-    message.__typename === "TextChatMessage" ? (message.content ?? "") : "",
+    keptEdit ?? (message.__typename === "TextChatMessage" ? (message.content ?? "") : ""),
   );
 
   const isDeleted = message.deletedDate !== null;
@@ -173,7 +175,10 @@ export function MessageBubble({
           <div className="flex flex-col gap-2">
             <Textarea
               value={editContent}
-              onChange={(e) => setEditContent(e.target.value)}
+              onChange={(e) => {
+                setEditContent(e.target.value);
+                onEditChange(e.target.value);
+              }}
               onKeyDown={handleKeyDown}
               className="min-h-[60px] w-full resize-none"
               autoFocus
@@ -268,7 +273,7 @@ export function MessageBubble({
               isOwn={isOwn}
               canDelete={canDelete}
               onReply={onReply}
-              onEdit={isOwn && isTextMessage ? onStartEdit : undefined}
+              onEdit={isOwn && isTextMessage ? () => onEditChange(editContent) : undefined}
               onDelete={onDelete}
               className={cn(
                 "absolute top-0 -translate-y-1/2",

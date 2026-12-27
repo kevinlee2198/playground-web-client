@@ -145,8 +145,9 @@ vi.mock("@/components/chat/message-list", () => ({
     messages,
     currentUserRole,
     editingMessageId,
+    keptEdit,
     onReply,
-    onStartEdit,
+    onEditChange,
     onSaveEdit,
     onDelete,
     hasOlderMessages,
@@ -156,8 +157,9 @@ vi.mock("@/components/chat/message-list", () => ({
     messages: { node: ChatMessageFragment }[];
     currentUserRole: ChatRoomRole | null;
     editingMessageId: string | null;
+    keptEdit: { messageId: string; content: string } | null;
     onReply: (message: ChatMessageFragment) => void;
-    onStartEdit: (messageId: string) => void;
+    onEditChange: (messageId: string, content: string) => void;
     onSaveEdit: (messageId: string, content: string) => void;
     onDelete: (messageId: string) => void;
     hasOlderMessages: boolean;
@@ -176,10 +178,17 @@ vi.mock("@/components/chat/message-list", () => ({
           {edge.node.__typename === "TextChatMessage" ? edge.node.content : edge.node.id}
           {"deletedDate" in edge.node && edge.node.deletedDate ? " (deleted)" : ""}
           {editingMessageId === edge.node.id ? " (editing)" : ""}
+          {editingMessageId === edge.node.id ? (
+            <input
+              aria-label="Edited text"
+              defaultValue={keptEdit?.content}
+              onChange={(e) => onEditChange(edge.node.id, e.target.value)}
+            />
+          ) : null}
           <button type="button" onClick={() => onReply(edge.node)}>
             Reply {edge.node.id}
           </button>
-          <button type="button" onClick={() => onStartEdit(edge.node.id)}>
+          <button type="button" onClick={() => onEditChange(edge.node.id, "")}>
             Edit {edge.node.id}
           </button>
           <button type="button" onClick={() => onSaveEdit(edge.node.id, "my edit")}>
@@ -196,6 +205,7 @@ vi.mock("@/components/chat/message-list", () => ({
 
 import { ChatLayout } from "@/components/chat/chat-layout";
 import { ConversationView } from "@/components/chat/conversation-view";
+import { createUnsentByRoom } from "@/components/chat/unsent";
 
 const me: ChatUser = { id: "1", displayName: "Me" };
 const other: ChatUser = { id: "2", displayName: "Other" };
@@ -414,9 +424,15 @@ function renderLayout({
   );
 }
 
-function openRoom(roomId: string) {
+async function openRoom(roomId: string) {
   renderLayout({ roomInAddress: roomId });
-  return screen.findByRole("list", { name: "Thread" });
+  const thread = await screen.findByRole("list", { name: "Thread" });
+  await untilEffectsRan();
+  return thread;
+}
+
+async function untilEffectsRan() {
+  await act(async () => {});
 }
 
 async function untilTheListWasRead() {
@@ -970,6 +986,7 @@ describe("ChatLayout conversation", () => {
 
     fireEvent.click(roomButton("Alpha"));
     await screen.findByText("alpha hello", { selector: "li" });
+    await untilEffectsRan();
     typeMessage("hi alpha");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
@@ -1024,6 +1041,7 @@ describe("ChatLayout conversation", () => {
           id="conversation"
           roomId="r-alpha"
           currentUserId={me.id}
+          unsent={createUnsentByRoom()}
           onBack={vi.fn()}
           onLeft={vi.fn()}
           subscribeToEvents={subscribeToEvents}
@@ -1037,6 +1055,199 @@ describe("ChatLayout conversation", () => {
     unmount();
 
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ChatLayout what was not sent", () => {
+  type Sent = { success: boolean; message?: string; chatMessage?: ChatMessageFragment };
+
+  function field() {
+    return screen.getByRole("textbox", { name: "" });
+  }
+
+  function press(name: string) {
+    fireEvent.click(screen.getByRole("button", { name }));
+  }
+
+  async function pick(name: string) {
+    await act(async () => fireEvent.click(roomButton(name)));
+  }
+
+  async function backAndOpen(name: string) {
+    press("Back");
+    await pick(name);
+  }
+
+  function choosePhoto() {
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["x"], "photo.jpg", { type: "image/jpeg" })] },
+    });
+  }
+
+  function holdSending() {
+    const answer = Promise.withResolvers<Sent>();
+    mocks.sendMessage.mockReset().mockReturnValue(answer.promise);
+    return answer;
+  }
+
+  beforeEach(() => {
+    mocks.toastAdd.mockReset();
+    URL.createObjectURL = vi.fn(() => "blob:photo");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it("keeps what was typed when the chat is left and opened again", async () => {
+    await openRoom("r-alpha");
+    typeMessage("half a thought");
+
+    await backAndOpen("Alpha");
+    expect(field()).toHaveValue("half a thought");
+
+    await pick("Bravo");
+    await pick("Alpha");
+    expect(field()).toHaveValue("half a thought");
+  });
+
+  it("keeps each chat's text apart", async () => {
+    await openRoom("r-alpha");
+    typeMessage("for alpha");
+    await pick("Bravo");
+    expect(field()).toHaveValue("");
+    typeMessage("for bravo");
+
+    await pick("Alpha");
+    expect(field()).toHaveValue("for alpha");
+    await pick("Bravo");
+    expect(field()).toHaveValue("for bravo");
+  });
+
+  it("keeps the reply being written, and marks its message when it is deleted meanwhile", async () => {
+    await openRoom("r-bravo");
+    press("Reply b1");
+
+    await backAndOpen("Bravo");
+    expect(screen.getByRole("button", { name: "Remove reply" })).toBeInTheDocument();
+
+    press("Back");
+    emit(edited({ ...text("b1", ""), content: null, deletedDate: "2026-01-02T00:00:00Z" }, bravo));
+    await pick("Bravo");
+    expect(screen.getByText("This message was deleted")).toBeInTheDocument();
+  });
+
+  it("keeps a chosen photo with its caption, and can show it again", async () => {
+    await openRoom("r-alpha");
+    choosePhoto();
+    fireEvent.change(field(), { target: { value: "Our new court" } });
+
+    await backAndOpen("Alpha");
+
+    expect(screen.getByPlaceholderText("Add a caption…")).toHaveValue("Our new court");
+    expect(screen.getByText("photo.jpg")).toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps an edit in progress", async () => {
+    await openRoom("r-alpha");
+    press("Edit a1");
+    fireEvent.change(screen.getByLabelText("Edited text"), { target: { value: "better words" } });
+
+    await backAndOpen("Alpha");
+
+    expect(screen.getByLabelText("Edited text")).toHaveValue("better words");
+  });
+
+  it.each([
+    { answer: { success: true, updatedDate: "2026-01-02T00:00:00Z" }, isKept: false },
+    { answer: { success: false, message: "Server error" }, isKept: true },
+  ])("after leaving while an edit is saved, keeps it only if that fails: $isKept", async (saving) => {
+    const answer = Promise.withResolvers<typeof saving.answer>();
+    mocks.updateMessage.mockReturnValue(answer.promise);
+    await openRoom("r-alpha");
+    press("Edit a1");
+    press("Save a1");
+    press("Back");
+    await act(async () => answer.resolve(saving.answer));
+
+    await pick("Alpha");
+
+    expect(screen.queryAllByLabelText("Edited text")).toHaveLength(saving.isKept ? 1 : 0);
+  });
+
+  it("gives back what was being sent when sending fails after the chat was left", async () => {
+    const answer = holdSending();
+    await openRoom("r-alpha");
+    press("Reply a1");
+    typeMessage("see you at six");
+    press("Send");
+    press("Back");
+    await act(async () => answer.resolve({ success: false, message: "Server error" }));
+    expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith({ title: "Server error", type: "error" });
+
+    await pick("Alpha");
+    expect(field()).toHaveValue("see you at six");
+    expect(field()).toBeEnabled();
+
+    await act(async () => press("Send"));
+    expect(mocks.sendMessage.mock.calls).toEqual([
+      ["r-alpha", "see you at six", "a1"],
+      ["r-alpha", "see you at six", "a1"],
+    ]);
+  });
+
+  it("a sending that worked leaves nothing behind", async () => {
+    const answer = holdSending();
+    await openRoom("r-alpha");
+    press("Reply a1");
+    typeMessage("see you at six");
+    press("Send");
+    press("Back");
+    await act(async () => answer.resolve({ success: true, chatMessage: text("a2", "see you at six") }));
+
+    await pick("Alpha");
+
+    expect(field()).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Remove reply" })).not.toBeInTheDocument();
+  });
+
+  it("can't send a message again while it is still being sent", async () => {
+    const answer = holdSending();
+    await openRoom("r-alpha");
+    typeMessage("see you at six");
+    press("Send");
+
+    await backAndOpen("Alpha");
+    expect(field()).toHaveValue("see you at six");
+    expect(field()).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+
+    await act(async () => answer.resolve({ success: true, chatMessage: text("a2", "see you at six") }));
+    expect(field()).toHaveValue("");
+    expect(field()).toBeEnabled();
+  });
+
+  it("forgets a chat's text when the person is no longer in it", async () => {
+    await openRoom("r-alpha");
+    typeMessage("half a thought");
+    press("Back");
+
+    emit(memberRemoved(alpha, me));
+    emit(memberAdded(alpha, me));
+    await pick("Alpha");
+
+    expect(field()).toHaveValue("");
+  });
+
+  it("forgets a chat's text when the chat turns out to be gone", async () => {
+    await openRoom("r-alpha");
+    typeMessage("half a thought");
+    mocks.readChatRoom.mockResolvedValueOnce({ kind: "notFound" });
+    await reconnect();
+    expect(screen.getByText("Conversation not found")).toBeInTheDocument();
+
+    await act(async () => mocks.subscription.onEvent!(memberAdded(alpha, me)));
+
+    expect(field()).toHaveValue("");
   });
 });
 
@@ -1282,6 +1493,7 @@ describe("ChatLayout member panel", () => {
           id="conversation"
           roomId="r-bravo"
           currentUserId={me.id}
+          unsent={createUnsentByRoom()}
           onBack={vi.fn()}
           onLeft={vi.fn()}
           subscribeToEvents={(next) => {

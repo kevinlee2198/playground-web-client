@@ -26,6 +26,7 @@ import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-
 import { markChatRoomRead } from "@/components/chat/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+import { createUnsentByRoom } from "@/components/chat/unsent";
 import { toast } from "@/components/ui/toast";
 import type { UploadRejectionReason } from "@/graphql/enums.generated";
 import type { ChatRoomEvent } from "@/hooks/use-chat-subscription";
@@ -64,6 +65,7 @@ async function pressSend() {
       id="conversation"
       roomId="1"
       currentUserId="7"
+      unsent={createUnsentByRoom()}
       onBack={vi.fn()}
       onLeft={vi.fn()}
       subscribeToEvents={() => () => {}}
@@ -71,6 +73,7 @@ async function pressSend() {
     />,
   );
   const caption = await screen.findByPlaceholderText("Type a message…");
+  await act(async () => {});
   fireEvent.change(container.querySelector('input[type="file"]')!, {
     target: { files: [new File(["x"], "photo.jpg", { type: "image/jpeg" })] },
   });
@@ -216,6 +219,7 @@ describe("ConversationView marking as read", () => {
   const missed = text("5", 5);
   const mine = text("6", 6);
 
+  const unsent = createUnsentByRoom();
   let emit: (event: ChatRoomEvent) => void;
 
   function text(id: string, minute: number): ChatMessageFragment {
@@ -256,6 +260,7 @@ describe("ConversationView marking as read", () => {
         id="conversation"
         roomId="1"
         currentUserId="7"
+        unsent={unsent}
         onBack={vi.fn()}
         onLeft={vi.fn()}
         subscribeToEvents={(listener) => {

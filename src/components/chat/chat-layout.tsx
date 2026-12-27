@@ -19,6 +19,7 @@ import {
 } from "@/hooks/use-chat-subscription";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
+import { isUserChatMessage } from "@/lib/types/chat-guards";
 import { MessageSquarePlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -26,6 +27,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { ChatRoomList, chatRowId } from "./chat-room-list";
 import { ConversationView } from "./conversation-view";
 import { CreateChatRoomDialog } from "./create-chat-room-dialog";
+import { createUnsentByRoom } from "./unsent";
 
 interface ChatLayoutProps {
   firstPage: ChatRoomsPage;
@@ -45,6 +47,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const roomInAddress = useSearchParams().get("room") || null;
 
   const [selectedRoomId, setSelectedRoomId] = useState(roomInAddress);
+  const [unsent] = useState(createUnsentByRoom);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
   const { rooms, more, changeRooms, readAgain } = useChatRooms(firstPage);
@@ -106,8 +109,9 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     (roomId: string) => {
       changeRooms((prev) => prev.filter((e) => e.node.id !== roomId));
       if (roomId === selectedRoomIdRef.current) setSelectedRoomId(null);
+      unsent.forget(roomId);
     },
-    [changeRooms],
+    [changeRooms, unsent],
   );
 
   const handleChatEvent = useCallback(
@@ -119,9 +123,16 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         return;
       }
       changeRooms((prev) => withRoom(prev, chatRoom));
+
+      const message = "chatMessage" in event ? event.chatMessage : null;
+      const { replyTo } = unsent.of(chatRoomId);
+      if (message && isUserChatMessage(message) && message.id === replyTo?.id) {
+        unsent.change(chatRoomId, { replyTo: message });
+      }
+
       if (chatRoomId === selectedRoomIdRef.current) dispatchToConversation(event);
     },
-    [changeRooms, removeRoom, dispatchToConversation],
+    [changeRooms, removeRoom, dispatchToConversation, unsent],
   );
 
   const handleReconnect = useCallback(() => {
@@ -176,6 +187,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
             id={conversationId}
             roomId={selectedRoomId}
             currentUserId={currentUserId}
+            unsent={unsent}
             onBack={() => setSelectedRoomId(null)}
             onLeft={() => removeRoom(selectedRoomId)}
             subscribeToEvents={subscribeToConversationEvents}

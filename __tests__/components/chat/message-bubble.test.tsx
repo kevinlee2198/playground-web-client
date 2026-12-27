@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
@@ -26,7 +26,7 @@ function show(message: ChatMessage_MediaChatMessage_Fragment) {
       isEditing={false}
       deletedMessageIds={new Set()}
       onReply={vi.fn()}
-      onStartEdit={vi.fn()}
+      onEditChange={vi.fn()}
       onSaveEdit={vi.fn()}
       onCancelEdit={vi.fn()}
       onDelete={vi.fn()}
@@ -47,4 +47,31 @@ it("says only that a photo was deleted when it was", () => {
 
   expect(screen.getByText("This message was deleted")).toBeInTheDocument();
   expect(screen.queryByText("This file is no longer available.")).not.toBeInTheDocument();
+});
+
+it("goes on with an edit that was left, and tells what is typed", () => {
+  const onEditChange = vi.fn();
+  renderWithMessages(
+    <MessageBubble
+      message={{ ...photoWithoutFile, __typename: "TextChatMessage", content: "First words" }}
+      isOwn
+      isGroupStart
+      currentUserRole={null}
+      isEditing
+      keptEdit="Better wo"
+      deletedMessageIds={new Set()}
+      onReply={vi.fn()}
+      onEditChange={onEditChange}
+      onSaveEdit={vi.fn()}
+      onCancelEdit={vi.fn()}
+      onDelete={vi.fn()}
+      onScrollToReply={vi.fn()}
+    />,
+  );
+  const field = screen.getByRole("textbox");
+  expect(field).toHaveValue("Better wo");
+
+  fireEvent.change(field, { target: { value: "Better words" } });
+
+  expect(onEditChange).toHaveBeenCalledExactlyOnceWith("Better words");
 });
