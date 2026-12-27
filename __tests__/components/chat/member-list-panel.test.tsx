@@ -534,6 +534,20 @@ describe("adding people", () => {
     expect(choose("11")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("stays open until the answer is there", async () => {
+    const answer = Promise.withResolvers<typeof bothAdded>();
+    mocks.addChatMembers.mockReturnValueOnce(answer.promise);
+    const { dialog, add } = await chooseTwo();
+    fireEvent.click(add);
+    await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "true"));
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+
+    await act(async () => answer.resolve(bothAdded));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
   it("reads the people and the chat again when it is refused, and lists nobody", async () => {
     mocks.addChatMembers.mockResolvedValueOnce(refused);
     const { add } = await chooseTwo();
