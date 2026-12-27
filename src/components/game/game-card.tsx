@@ -2,6 +2,7 @@
 
 import { BreathingDot } from "@/components/game/breathing-dot";
 import { FollowingAvatars } from "@/components/game/following-avatars";
+import { GameTime } from "@/components/game/game-time";
 import { GameScore } from "@/components/game/score/game-score";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { sidesScore } from "@/components/game/score/side-scores";
@@ -21,7 +22,7 @@ import {
   hasResult,
   isKnownSport,
 } from "@/lib/constants";
-import { formatGameDate, gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
+import { isDateOnly } from "@/lib/game-date";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Calendar, CircleCheck, Lock, MapPin } from "lucide-react";
@@ -63,11 +64,11 @@ export function GameCard({
   const startDate = new Date(game.startDate);
   const isRecent = now.getTime() - startDate.getTime() < RECENT_FINAL_MS;
   const metaDate =
-    isFinal && isRecent && !isDateOnly(game)
-      ? format.relativeTime(startDate, now)
-      : formatGameDate(format, game, "card");
-  const shortDate = formatGameDate(format, game, "short");
-  const dateTimeAttr = gameDateTimeAttr(game);
+    isFinal && isRecent && !isDateOnly(game) ? (
+      <time dateTime={game.startDate}>{format.relativeTime(startDate, now)}</time>
+    ) : (
+      <GameTime game={game} style="card" />
+    );
 
   const participants = game.participants.edges.map((e) => e.node);
   const locationText = game.location ? getLocationText(game.location) : null;
@@ -107,11 +108,9 @@ export function GameCard({
     );
   } else if (isUpcoming) {
     statusIndicator = (
-      <span
-        aria-label={t("game.notYetStarted", { date: shortDate })}
-        className="text-xs font-semibold text-muted-foreground tabular-nums"
-      >
-        <time dateTime={dateTimeAttr}>{shortDate}</time>
+      <span className="block text-xs font-semibold text-muted-foreground tabular-nums">
+        <span className="sr-only">{`${statusAriaLabel}, `}</span>
+        <GameTime game={game} style="short" />
       </span>
     );
   } else {
@@ -171,7 +170,7 @@ export function GameCard({
             />
           ) : null}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="flex min-w-0 items-center gap-2">
               {knownSport ? (
                 <span
@@ -196,7 +195,7 @@ export function GameCard({
                 </Badge>
               )}
             </div>
-            <div className="shrink-0">{statusIndicator}</div>
+            <div className="ml-auto max-w-36 text-right">{statusIndicator}</div>
           </div>
 
           {score ? (
@@ -221,7 +220,7 @@ export function GameCard({
             {!isUpcoming ? (
               <TypographyMuted className="flex items-center gap-1">
                 <Calendar className="size-3.5" aria-hidden="true" />
-                <time dateTime={dateTimeAttr}>{metaDate}</time>
+                {metaDate}
               </TypographyMuted>
             ) : null}
             {locationText || distanceText ? (

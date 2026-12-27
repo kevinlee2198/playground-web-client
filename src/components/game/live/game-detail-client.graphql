@@ -32,9 +32,7 @@ fragment GameDetail on Game {
     }
   }
   description
-  startDate
-  localStart
-  startDay
+  ...GameTime
   recording {
     recordedBy {
       ...UserRef

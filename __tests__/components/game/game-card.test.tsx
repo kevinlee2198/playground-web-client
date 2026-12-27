@@ -1,16 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const { mockDateTime } = vi.hoisted(() => ({
-  mockDateTime: vi.fn((_date: Date, opts?: Intl.DateTimeFormatOptions) => {
-    if (opts?.weekday) return "Wednesday, Mar 11, 2026";
-    if (opts?.year && opts.hour) return "Mar 10, 2026, 07:00 PM";
-    if (opts?.year) return "Mar 11, 2026";
-    if (opts?.month) return "Mar 10";
-    return "07:00 PM";
-  }),
-}));
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
@@ -30,10 +20,6 @@ vi.mock("@/i18n/navigation", () => ({
 
 vi.mock("next-intl", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next-intl")>()),
-  useFormatter: () => ({
-    dateTime: mockDateTime,
-    relativeTime: () => "2 days ago",
-  }),
   useNow: () => new Date("2026-03-12T19:00:00Z"),
 }));
 
@@ -47,8 +33,8 @@ import { teamSides } from "../../helpers/team-sides";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
 describe("GameCard", () => {
-  beforeEach(() => {
-    mockDateTime.mockClear();
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("renders a completed game with Final status and scores", () => {
@@ -163,10 +149,6 @@ describe("GameCard", () => {
     expect(container.querySelector('time[datetime="2026-03-11"]')).toHaveTextContent(
       "Mar 11, 2026",
     );
-    expect(mockDateTime).toHaveBeenCalledWith(
-      new Date("2026-03-11T00:00:00.000Z"),
-      expect.objectContaining({ timeZone: "UTC" }),
-    );
   });
 
   it("keeps the relative time for a recent timed game, inside a time element", () => {
@@ -181,7 +163,7 @@ describe("GameCard", () => {
       <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
     );
     expect(container.querySelector('time[datetime="2026-03-10T19:00:00Z"]')).toHaveTextContent(
-      "Mar 10 · 07:00 PM",
+      /^Mar 10 · 3:00\sPM$/,
     );
   });
 
@@ -220,18 +202,24 @@ describe("GameCard", () => {
     expect(liveRegion).toHaveAttribute("aria-atomic", "true");
   });
 
-  it("renders an upcoming game with date prominently and no score block", () => {
+  it("renders an upcoming game without a score block", () => {
     const upcoming = basketballGameCard({
       gameStatus: GameStatus.SCHEDULED,
       participants: teamSides(pointsScore(45), pointsScore(38)),
     });
     renderWithMessages(<GameCard game={upcoming} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
-    expect(screen.getByText("Mar 10 · 07:00 PM")).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Game not yet started, Mar 10 · 07:00 PM"),
-    ).toBeInTheDocument();
     expect(screen.queryByText("45")).not.toBeInTheDocument();
+  });
+
+  it("says that an upcoming game has not started, when it starts and the reader's own time", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
+    );
+    expect(screen.getByRole("link").textContent).toMatch(
+      /Game not yet started, Mar 10 · 3:00\sPM, 12:00\sPM your time/,
+    );
   });
 
   it("renders sport chip with visible sport and format label", () => {

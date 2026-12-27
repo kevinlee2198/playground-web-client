@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BIOGRAPHY_MAX_LENGTH } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Pencil } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
 
@@ -20,6 +20,7 @@ export function EditableBiography({
 }: EditableBiographyProps) {
   const t = useTranslations("profile");
   const tCommon = useTranslations("common");
+  const format = useFormatter();
   const [isEditing, setIsEditing] = useState(false);
   const [biography, setBiography] = useState<string | null>(initialBiography);
   const [inputValue, setInputValue] = useState(initialBiography ?? "");
@@ -103,8 +104,8 @@ export function EditableBiography({
           )}
         >
           {t("biography.characterCount", {
-            count: characterCount.toLocaleString(),
-            max: BIOGRAPHY_MAX_LENGTH.toLocaleString(),
+            count: format.number(characterCount),
+            max: format.number(BIOGRAPHY_MAX_LENGTH),
           })}
         </p>
         <div className="flex gap-2">

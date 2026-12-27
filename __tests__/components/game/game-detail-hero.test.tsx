@@ -26,21 +26,13 @@ vi.mock("next-intl", async (original) => {
   return {
     ...actual,
     useTranslations: () => t,
-    useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
+    useFormatter: () => actual.createFormatter({ locale: "en", timeZone: "UTC" }),
   };
 });
 
 vi.mock("@/components/game/live/game-hero-content", () => ({
-  GameHeroContent: ({
-    game,
-    formattedDate,
-  }: {
-    game: { gameStatus: string };
-    formattedDate: string;
-  }) => (
-    <div data-testid="game-hero-content" data-status={game.gameStatus}>
-      <span data-testid="formatted-date">{formattedDate}</span>
-    </div>
+  GameHeroContent: ({ game }: { game: { gameStatus: string } }) => (
+    <div data-testid="game-hero-content" data-status={game.gameStatus} />
   ),
 }));
 
@@ -199,11 +191,5 @@ describe("GameDetailHero", () => {
     const rules = screen.getByRole("list", { name: "Game Rules" });
     expect(screen.getByTestId("game-hero-content").nextElementSibling).toBe(rules);
     expect(rules.nextElementSibling).toContainElement(document.querySelector("time"));
-  });
-
-  it("renders formatted date in metadata row", () => {
-    renderHero({ startDate: "2026-03-10T19:00:00.000Z" });
-
-    expect(screen.getAllByText("2026-03-10T19:00:00.000Z").length).toBeGreaterThan(0);
   });
 });

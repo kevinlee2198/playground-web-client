@@ -1,8 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const zone = vi.hoisted(() => ({ current: "UTC" }));
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", async (original) => {
   const actual = await original<typeof import("next-intl")>();
@@ -11,7 +9,7 @@ vi.mock("next-intl", async (original) => {
   return {
     ...actual,
     useTranslations: () => t,
-    useFormatter: () => actual.createFormatter({ locale: "en", timeZone: zone.current }),
+    useFormatter: () => actual.createFormatter({ locale: "en", timeZone: "UTC" }),
   };
 });
 
@@ -32,16 +30,8 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 vi.mock("@/components/game/live/game-hero-content", () => ({
-  GameHeroContent: ({
-    game,
-    formattedDate,
-  }: {
-    game: { gameStatus: string };
-    formattedDate: string;
-  }) => (
-    <div data-testid="game-hero-content" data-status={game.gameStatus}>
-      <span data-testid="formatted-date">{formattedDate}</span>
-    </div>
+  GameHeroContent: ({ game }: { game: { gameStatus: string } }) => (
+    <div data-testid="game-hero-content" data-status={game.gameStatus} />
   ),
 }));
 
@@ -89,27 +79,6 @@ function dateRow(container: HTMLElement): HTMLElement {
 }
 
 describe("GameDetailHero on a recorded game", () => {
-  beforeEach(() => {
-    zone.current = "UTC";
-  });
-
-  it("shows Played with the calendar day in UTC−11 and UTC+14", () => {
-    zone.current = "Pacific/Pago_Pago";
-    const { container, unmount } = renderHero(loggedDateOnly);
-
-    expect(dateRow(container)).toHaveTextContent("Played Sunday, Nov 22, 2026");
-    expect(dateRow(container).textContent).not.toMatch(/\d:\d\d/);
-    unmount();
-
-    zone.current = "Pacific/Kiritimati";
-    const rerendered = renderHero(loggedDateOnly);
-
-    expect(dateRow(rerendered.container)).toHaveTextContent(
-      "Played Sunday, Nov 22, 2026",
-    );
-    expect(dateRow(rerendered.container).textContent).not.toMatch(/\d:\d\d/);
-  });
-
   it("wraps only the date in a time element", () => {
     const { container } = renderHero(loggedDateOnly);
 
@@ -134,7 +103,7 @@ describe("GameDetailHero on a recorded game", () => {
     const { container } = renderHero(loggedDateOnly);
 
     const row = dateRow(container);
-    const phrase = container.querySelector('time[datetime="2026-11-22"]')?.parentElement;
+    const phrase = container.querySelector("svg.lucide-calendar")?.parentElement;
     expect(phrase?.parentElement).toBe(row);
     expect(normalized(phrase?.textContent)).toBe("Played Sunday, Nov 22, 2026");
     expect(phrase?.querySelector("svg.lucide-calendar")).toHaveAttribute("aria-hidden", "true");
@@ -164,11 +133,12 @@ describe("GameDetailHero on a recorded game", () => {
   });
 
   it("shows a timed recorded game's time and zone", () => {
-    zone.current = "America/Chicago";
     const { container } = renderHero({
       ...loggedDateOnly,
       startDay: null,
       startDate: "2026-11-23T00:30:00Z",
+      localStart: "2026-11-22T18:30",
+      timeZone: "America/Chicago",
     });
 
     expect(normalized(dateRow(container).textContent)).toContain(
@@ -177,17 +147,14 @@ describe("GameDetailHero on a recorded game", () => {
   });
 
   it("shows a planned game's date without Played, in the hero style", () => {
-    const { container } = renderHero({
-      recording: null,
-      startDate: "2026-03-10T19:00:00Z",
-    });
+    const { container } = renderHero({ recording: null });
 
     const row = dateRow(container);
     expect(normalized(row.textContent)).toBe(
-      "Tuesday, Mar 10, 2026, 7:00 PM UTC",
+      "Tuesday, Mar 10, 2026, 3:00 PM EDT",
     );
     expect(normalized(row.querySelector("time")?.textContent)).toBe(
-      "Tuesday, Mar 10, 2026, 7:00 PM UTC",
+      "Tuesday, Mar 10, 2026, 3:00 PM EDT",
     );
     expect(row.querySelector("time")).toHaveAttribute(
       "datetime",
@@ -198,8 +165,5 @@ describe("GameDetailHero on a recorded game", () => {
       "true",
     );
     expect(row.textContent).not.toContain("Played");
-    expect(normalized(screen.getByTestId("formatted-date").textContent)).toBe(
-      "Tuesday, Mar 10, 2026, 7:00 PM UTC",
-    );
   });
 });

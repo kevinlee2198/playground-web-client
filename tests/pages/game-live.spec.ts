@@ -16,6 +16,7 @@ import {
   mockUserRef,
   nothingAllowed,
   pointsScore,
+  startInNewYork,
   tennisDoubles,
 } from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -159,7 +160,7 @@ test("an event changes the date, the place, the description and who may see the 
   (await events.subscription()).change({
     ...game(6, 11),
     description: "Moved indoors",
-    startDate: "2027-01-15T12:00:00Z",
+    ...startInNewYork("2027-01-15T12:00:00Z"),
     visibility: "PRIVATE",
     location: null,
   });
@@ -209,8 +210,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   const open = {
     ...game(5, 9),
     ...answers,
-    startDate: "2026-12-01T12:00:00Z",
-    localStart: "2026-12-01T07:00",
+    ...startInNewYork("2026-12-01T12:00:00Z"),
     viewerInvitation: {
       id: "invitation-1",
       status: "PENDING",
@@ -227,8 +227,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
     ...open,
     ...game(6, 11),
     ...answers,
-    startDate: "2027-01-15T12:00:00Z",
-    localStart: "2027-01-15T07:00",
+    ...startInNewYork("2027-01-15T12:00:00Z"),
     statEntryMode: "MANAGER_ONLY",
     viewerInvitation: null,
     location: {

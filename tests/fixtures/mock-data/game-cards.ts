@@ -1,12 +1,13 @@
 import type { GameCardFragment } from "@/components/game/game-card.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import { buildConnection } from "./connection";
-import { mockIndividual, mockUserRef } from "./games";
+import { mockIndividual, mockUserRef, startInNewYork } from "./games";
 
-export function mockGameCard(overrides?: Partial<GameCardFragment>): GameCardFragment {
+export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
+  const { startDate = new Date().toISOString() } = overrides;
   return {
     id: "game-1",
-    startDate: new Date().toISOString(),
+    ...startInNewYork(startDate),
     startDay: null,
     sportType: "BASKETBALL",
     metadata: {

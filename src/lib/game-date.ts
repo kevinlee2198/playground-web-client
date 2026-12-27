@@ -4,21 +4,19 @@ export type GameDateFormatter = ReturnType<typeof createFormatter>;
 export type GameDateStyle = "card" | "hero" | "short" | "notification";
 export interface GameDateSource {
   startDate: string;
+  localStart: string;
   startDay: string | null;
+  timeZone: string;
 }
 
-const DATE_ONLY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
+const DAY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
   card: { year: "numeric", month: "short", day: "numeric" },
   hero: { weekday: "long", year: "numeric", month: "short", day: "numeric" },
   short: { month: "short", day: "numeric" },
   notification: { year: "numeric", month: "short", day: "numeric" },
 };
 
-const TIMED_OPTIONS: Record<Exclude<GameDateStyle, "short">, DateTimeFormatOptions> = {
-  card: { ...DATE_ONLY_OPTIONS.card, hour: "2-digit", minute: "2-digit" },
-  hero: { ...DATE_ONLY_OPTIONS.hero, hour: "numeric", minute: "2-digit", timeZoneName: "short" },
-  notification: DATE_ONLY_OPTIONS.notification,
-};
+const CLOCK_OPTIONS: DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 
 export function calendarDayToDate(day: string): Date {
   return new Date(`${day}T00:00:00.000Z`);
@@ -30,6 +28,24 @@ export function isDateOnly(
   return game.startDay != null;
 }
 
+function formatAsWritten(
+  format: GameDateFormatter,
+  local: string,
+  options: DateTimeFormatOptions,
+): string {
+  return format.dateTime(new Date(`${local}Z`), { ...options, timeZone: "UTC" });
+}
+
+function zoneName({ startDate, timeZone }: GameDateSource): string {
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+      .formatToParts(new Date(startDate))
+      .find(({ type }) => type === "timeZoneName")!.value;
+  } catch {
+    return timeZone;
+  }
+}
+
 export function formatGameDate(
   format: GameDateFormatter,
   game: GameDateSource,
@@ -37,15 +53,38 @@ export function formatGameDate(
 ): string {
   if (isDateOnly(game)) {
     return format.dateTime(calendarDayToDate(game.startDay), {
-      ...DATE_ONLY_OPTIONS[style],
+      ...DAY_OPTIONS[style],
       timeZone: "UTC",
     });
   }
-  const date = new Date(game.startDate);
-  if (style === "short") {
-    return `${format.dateTime(date, { month: "short", day: "numeric" })} · ${format.dateTime(date, { hour: "2-digit", minute: "2-digit" })}`;
+  const print = (options: DateTimeFormatOptions) =>
+    formatAsWritten(format, game.localStart, options);
+  switch (style) {
+    case "card":
+      return print({ ...DAY_OPTIONS.card, ...CLOCK_OPTIONS });
+    case "hero":
+      return `${print({ ...DAY_OPTIONS.hero, ...CLOCK_OPTIONS })} ${zoneName(game)}`;
+    case "short":
+      return `${print(DAY_OPTIONS.short)} · ${print(CLOCK_OPTIONS)}`;
+    case "notification":
+      return print(DAY_OPTIONS.notification);
   }
-  return format.dateTime(date, TIMED_OPTIONS[style]);
+}
+
+export function formatViewerTime(
+  format: GameDateFormatter,
+  game: GameDateSource,
+  viewerTimeZone: string,
+): string | null {
+  if (isDateOnly(game)) return null;
+  const viewerStart = localDateTimeIn(new Date(game.startDate), viewerTimeZone);
+  if (game.localStart.startsWith(viewerStart)) return null;
+  const isSameDay = game.localStart.slice(0, 10) === viewerStart.slice(0, 10);
+  return formatAsWritten(
+    format,
+    viewerStart,
+    isSameDay ? CLOCK_OPTIONS : { ...DAY_OPTIONS.short, ...CLOCK_OPTIONS },
+  );
 }
 
 export function localDateTimeIn(moment: Date, timeZone: string): string {
@@ -65,13 +104,11 @@ export function localDateTimeIn(moment: Date, timeZone: string): string {
 }
 
 export function formatLocalDateTime(format: GameDateFormatter, local: string): string {
-  return format.dateTime(new Date(`${local}Z`), {
+  return formatAsWritten(format, local, {
     year: "numeric",
     month: "long",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
+    ...CLOCK_OPTIONS,
   });
 }
 

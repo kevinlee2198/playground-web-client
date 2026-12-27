@@ -39,6 +39,7 @@ import {
   mockUserRef,
   nothingAllowed,
   pointsScore,
+  startInNewYork,
   tennisDoubles,
   tennisScore,
   type MockGame,
@@ -175,6 +176,37 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByText("Test City, TS, US").first(),
     ).toBeVisible();
+  });
+
+  test.describe("to a reader in Los Angeles", () => {
+    const plannedInNewYork = {
+      ...startInNewYork("2027-03-04T23:00:00Z"),
+      gameStatus: "SCHEDULED",
+    } satisfies Partial<MockGame>;
+
+    test.use({ timezoneId: "America/Los_Angeles" });
+
+    test("a planned game shows the time at the place, then the reader's own", async ({
+      authenticatedPage,
+      next,
+    }) => {
+      answerGamePage(next, plannedInNewYork);
+      await authenticatedPage.goto("/en/game/game-1");
+      await expect(authenticatedPage.getByRole("main")).toContainText(
+        /Thursday, Mar 4, 2027, 6:00\sPM EST, 3:00\sPM your time/,
+      );
+    });
+
+    test.describe("before the browser runs the page", () => {
+      test.use({ javaScriptEnabled: false });
+
+      test("only the time at the place is there", async ({ authenticatedPage, next }) => {
+        answerGamePage(next, plannedInNewYork);
+        await authenticatedPage.goto("/en/game/game-1");
+        await expect(authenticatedPage.locator("time")).toHaveText(/6:00\sPM EST$/);
+        await expect(authenticatedPage.getByText("your time")).toHaveCount(0);
+      });
+    });
   });
 
   test("authenticated: participants section renders", async ({

@@ -19,8 +19,7 @@ fragment NotificationEntry on Notification {
     game {
       id
       sportType
-      startDate
-      startDay
+      ...GameTime
     }
     addedBy {
       displayName

@@ -2,6 +2,7 @@
 
 import { GameDescription } from "@/components/game/game-description";
 import { GameRulesLine } from "@/components/game/game-rules-line";
+import { GameTime } from "@/components/game/game-time";
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
 import { getParticipantName } from "@/components/game/score/participant-utils";
 import { SportBadge } from "@/components/game/sport-badge";
@@ -15,12 +16,11 @@ import {
   getSportFgClass,
   getSportWashClass,
 } from "@/lib/constants";
-import { formatGameDate, gameDateTimeAttr } from "@/lib/game-date";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
 import { formatAddress } from "@/lib/location-utils";
 import { cn } from "@/lib/utils";
 import { Calendar, Lock, MapPin } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
 interface GameDetailHeroProps {
   game: GameDetailFragment;
@@ -28,7 +28,6 @@ interface GameDetailHeroProps {
 
 export function GameDetailHero({ game }: GameDetailHeroProps) {
   const t = useTranslations();
-  const format = useFormatter();
 
   const sportFormat = getFormatFromMetadata(game.metadata);
 
@@ -38,8 +37,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
       ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
       : null;
 
-  const formattedDate = formatGameDate(format, game, "hero");
-  const dateTimeAttr = gameDateTimeAttr(game);
+  const gameTime = <GameTime game={game} style="hero" />;
   const recordedBy = game.recording?.recordedBy ?? null;
   const locationText = game.location ? formatAddress(game.location.address) : null;
 
@@ -83,7 +81,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
           <GameDescription description={game.description} />
         ) : null}
 
-        <GameHeroContent game={game} formattedDate={formattedDate} />
+        <GameHeroContent game={game} />
 
         <GameRulesLine sportType={game.sportType} metadata={game.metadata} />
 
@@ -92,16 +90,9 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
             <TypographyMuted className="flex flex-col items-center justify-center gap-1 text-center sm:flex-row">
               <span>
                 <Calendar className="mr-1 inline size-3.5" aria-hidden="true" />
-                {game.recording ? (
-                  t.rich("game.recorded.played", {
-                    date: formattedDate,
-                    time: (chunks) => (
-                      <time dateTime={dateTimeAttr}>{chunks}</time>
-                    ),
-                  })
-                ) : (
-                  <time dateTime={dateTimeAttr}>{formattedDate}</time>
-                )}
+                {game.recording
+                  ? t.rich("game.recorded.played", { time: () => gameTime })
+                  : gameTime}
               </span>
               {recordedBy ? (
                 <>
