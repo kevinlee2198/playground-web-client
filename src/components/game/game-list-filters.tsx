@@ -17,10 +17,10 @@ import {
 } from "@/components/ui/select";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { StatusChoices, type StatusChoice } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -30,8 +30,15 @@ interface GameListFiltersProps {
   statusChoice: StatusChoice | null;
 }
 
+function endOfDay(day: Date) {
+  const end = new Date(day);
+  end.setHours(23, 59, 59, 999);
+  return end;
+}
+
 export function GameListFilters({ currentFilters, statusChoice }: GameListFiltersProps) {
   const t = useTranslations();
+  const formatForViewer = useFormatForViewer();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -167,7 +174,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
                   {startAfterDate
-                    ? format(startAfterDate, "PPP")
+                    ? formatForViewer(startAfterDate, { dateStyle: "long" })
                     : t("game.form.selectDate")}
                 </Button>
               }
@@ -201,7 +208,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
                   {startBeforeDate
-                    ? format(startBeforeDate, "PPP")
+                    ? formatForViewer(startBeforeDate, { dateStyle: "long" })
                     : t("game.form.selectDate")}
                 </Button>
               }
@@ -211,7 +218,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                 mode="single"
                 selected={startBeforeDate}
                 onSelect={(date) =>
-                  updateFilter("startBefore", date?.toISOString() || undefined)
+                  updateFilter("startBefore", date && endOfDay(date).toISOString())
                 }
                 autoFocus
               />

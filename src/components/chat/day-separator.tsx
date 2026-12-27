@@ -1,7 +1,8 @@
 "use client";
 
 import { Marker, MarkerContent } from "@/components/ui/marker";
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
+import { useNow, useTranslations } from "next-intl";
 import { classifyDayLabel } from "./chat-thread-utils";
 
 interface DaySeparatorProps {
@@ -11,7 +12,7 @@ interface DaySeparatorProps {
 export function DaySeparator({ timestamp }: DaySeparatorProps) {
   const t = useTranslations("chat.thread");
   const tTime = useTranslations("chat.time");
-  const format = useFormatter();
+  const formatForViewer = useFormatForViewer();
   const now = useNow();
 
   const kind = classifyDayLabel(timestamp, now);
@@ -25,7 +26,7 @@ export function DaySeparator({ timestamp }: DaySeparatorProps) {
       label = tTime("yesterday");
       break;
     case "date":
-      label = format.dateTime(
+      label = formatForViewer(
         new Date(timestamp),
         kind.withYear
           ? { month: "long", day: "numeric", year: "numeric" }

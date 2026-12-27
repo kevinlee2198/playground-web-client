@@ -744,7 +744,7 @@ test.describe("Chat Page", () => {
       nowUtc.getUTCFullYear(),
       nowUtc.getUTCMonth(),
       nowUtc.getUTCDate(),
-      16,
+      2,
       0,
       0,
     );
@@ -791,7 +791,7 @@ test.describe("Chat Page", () => {
     const expectedOlderLabel = new Intl.DateTimeFormat("en-US", {
       month: "long",
       day: "numeric",
-      timeZone: "UTC",
+      timeZone: "America/New_York",
     }).format(new Date(olderTimestamp));
     await expect(daySeparators.nth(0)).toContainText(expectedOlderLabel);
     await expect(daySeparators.nth(1)).toHaveText("Today");
