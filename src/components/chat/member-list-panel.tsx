@@ -131,10 +131,12 @@ export function MemberListPanel({
   });
   useLayoutEffect(() => focusTitleIfFocusIsLost(), [members.edges]);
 
-  if (addDialogOpen && !canAddMember) {
+  const closeAddDialog = () => {
     setAddDialogOpen(false);
     setChosen([]);
-  }
+  };
+
+  if (addDialogOpen && !canAddMember) closeAddDialog();
 
   const openAddDialog = (addButton: HTMLElement) => {
     focusCandidatesRef.current = [addButton];
@@ -142,9 +144,7 @@ export function MemberListPanel({
   };
 
   const handleAddDialogOpenChange = (newOpen: boolean) => {
-    if (isPending) return;
-    if (!newOpen) setChosen([]);
-    setAddDialogOpen(newOpen);
+    if (!newOpen && !isPending) closeAddDialog();
   };
 
   const handleAddMembers = () => {
@@ -170,7 +170,7 @@ export function MemberListPanel({
     onReadAgain();
   };
 
-  const focusAfterQuestion = () =>
+  const focusAfterDialog = () =>
     focusCandidatesRef.current.find((element) => element.isConnected) ??
     document.getElementById(titleId);
 
@@ -360,7 +360,7 @@ export function MemberListPanel({
       </Sheet>
 
       <Dialog open={addDialogOpen} onOpenChange={handleAddDialogOpenChange}>
-        <DialogContent finalFocus={focusAfterQuestion}>
+        <DialogContent finalFocus={focusAfterDialog}>
           <DialogHeader>
             <DialogTitle>{t("add")}</DialogTitle>
           </DialogHeader>
@@ -398,7 +398,7 @@ export function MemberListPanel({
           memberName={memberToRemove.displayName}
           onConfirm={handleConfirmRemove}
           isRemoving={isPending}
-          finalFocus={focusAfterQuestion}
+          finalFocus={focusAfterDialog}
         />
       )}
 
@@ -410,7 +410,7 @@ export function MemberListPanel({
         confirmLabel={tCommon("actions.transferOwnership")}
         onConfirm={handleConfirmTransfer}
         isSending={isPending}
-        finalFocus={focusAfterQuestion}
+        finalFocus={focusAfterDialog}
       />
 
       <MemberQuestion
@@ -421,7 +421,7 @@ export function MemberListPanel({
         confirmLabel={t("leaveChat")}
         onConfirm={handleLeaveChat}
         isSending={isPending}
-        finalFocus={focusAfterQuestion}
+        finalFocus={focusAfterDialog}
       />
     </>
   );

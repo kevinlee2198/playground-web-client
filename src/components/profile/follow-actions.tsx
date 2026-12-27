@@ -106,11 +106,11 @@ export function FollowActions({
     );
   }
 
-  const isMutualFollow = localViewerFollowsUser && userFollowsViewer;
-
-  const whyNoMessage = localViewerFollowsUser
-    ? tProfile("messageDisabled.needsToFollowYou")
-    : tProfile("messageDisabled.followEachOther");
+  function whyNoMessage() {
+    if (!localViewerFollowsUser) return tProfile("messageDisabled.followEachOther");
+    if (!userFollowsViewer) return tProfile("messageDisabled.needsToFollowYou");
+    return undefined;
+  }
 
   const blockMenu = (
     <>
@@ -169,7 +169,7 @@ export function FollowActions({
       {userFollowsViewer && !localViewerFollowsUser ? (
         <FollowsYouBadge />
       ) : null}
-      <MessageButton userId={userId} whyNot={isMutualFollow ? undefined : whyNoMessage} />
+      <MessageButton userId={userId} whyNot={whyNoMessage()} />
       {blockMenu}
     </>
   );
