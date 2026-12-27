@@ -277,7 +277,7 @@ export function ConversationView({
     [subscribeToEvents],
   );
 
-  function sendOnce({
+  function sendTextOrFile({
     requestId,
     text,
     file,
@@ -303,7 +303,7 @@ export function ConversationView({
 
   const handleSend = async (message: OutgoingMessage) => {
     messageListRef.current?.scrollToNewest();
-    const outcome = await outcomeOf(() => sendOnce(message));
+    const outcome = await outcomeOf(() => sendTextOrFile(message));
     if (outcome.kind === "worked") {
       addSent(outcome.data.chatMessage);
       return true;
