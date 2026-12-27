@@ -26,23 +26,26 @@ export function useLocationSearch(): UseLocationSearchResult {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  const clearSuggestions = useCallback(() => {
-    setSuggestions([]);
-    setError(null);
-    setHasSearched(false);
+  const cancelSearch = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
   }, []);
 
-  const search = useCallback((query: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (abortRef.current) abortRef.current.abort();
+  const clearSuggestions = useCallback(() => {
+    cancelSearch();
+    setSuggestions([]);
+    setIsLoading(false);
+    setError(null);
+    setHasSearched(false);
+  }, [cancelSearch]);
 
+  const search = useCallback((query: string) => {
     if (query.length < MIN_CHARS) {
-      setSuggestions([]);
-      setIsLoading(false);
-      setError(null);
-      setHasSearched(false);
+      clearSuggestions();
       return;
     }
+
+    cancelSearch();
 
     setError(null);
 
@@ -77,14 +80,9 @@ export function useLocationSearch(): UseLocationSearchResult {
         }
       }
     }, DEBOUNCE_MS);
-  }, []);
+  }, [cancelSearch, clearSuggestions]);
 
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      if (abortRef.current) abortRef.current.abort();
-    };
-  }, []);
+  useEffect(() => cancelSearch, [cancelSearch]);
 
   return {
     suggestions,

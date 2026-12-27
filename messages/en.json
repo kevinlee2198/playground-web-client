@@ -1089,7 +1089,8 @@
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
     "clear": "Clear location",
-    "credit": "Addresses: © OpenStreetMap contributors"
+    "credit": "Addresses: © OpenStreetMap contributors",
+    "poweredBy": "Powered by Geoapify"
   },
   "pages": {
     "home": {
