@@ -382,6 +382,9 @@ describe("a change that did not work", () => {
 
     await send();
     const question = screen.getByRole("alertdialog");
+    const [, confirm] = within(question).getAllByRole("button");
+    confirm.focus();
+    expect(confirm).toHaveFocus();
     fireEvent.keyDown(question, { key: "Escape" });
     await act(async () => answer.reject(new Error("offline")));
 
@@ -389,7 +392,6 @@ describe("a change that did not work", () => {
     expect(mocks.addToast).toHaveBeenCalledExactlyOnceWith(SOMETHING_WENT_WRONG);
     expect(mocks.readChatAgain).not.toHaveBeenCalled();
 
-    const [, confirm] = within(question).getAllByRole("button");
     fireEvent.click(confirm);
     await questionClosed();
     expect(action).toHaveBeenCalledTimes(2);
@@ -415,6 +417,16 @@ describe("a change that did not work", () => {
     await waitFor(() => expect(buttonOf("User 2", "Remove")).toHaveFocus());
     expect(mocks.removeMember).not.toHaveBeenCalled();
   });
+});
+
+it("puts the focus on the title when the row that had it leaves the list", async () => {
+  renderPanel(allTrue, ChatRoomRole.OWNER);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Leave Chat" })).toHaveFocus());
+  buttonOf("User 3", "Demote to Member").focus();
+
+  fireEvent.click(screen.getByText("User 3 is gone"));
+
+  expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus();
 });
 
 it("keeps the keyboard where the next members begin when Try again goes away", async () => {
@@ -533,6 +545,22 @@ describe("adding people", () => {
     expect(mocks.readChatAgain).toHaveBeenCalledOnce();
     expect(screen.queryByText("User 9")).not.toBeInTheDocument();
     expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("closes for good when the viewer may no longer add anybody", async () => {
+    const members = [member("1", ChatRoomRole.ADMIN, rowFalse)];
+    const { rerender } = renderWithMessages(<Panel first={members} {...allTrue} />);
+    const dialog = await openAddDialog();
+    fireEvent.click(choose("9"));
+
+    rerender(<Panel first={members} {...allTrue} canAddMember={false} />);
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Members" })).toHaveFocus());
+    rerender(<Panel first={members} {...allTrue} />);
+    expect(screen.queryByRole("dialog", { name: "Add Member" })).not.toBeInTheDocument();
+    await openAddDialog();
+    expect(choose("9")).toHaveAttribute("aria-pressed", "false");
   });
 
   it("keeps who was chosen when no answer came, and can be tried again", async () => {
