@@ -39,6 +39,7 @@ function showList(props: Partial<ComponentProps<typeof MessageList>>) {
       headingId="conversation"
       messages={[mine("m1", "First"), mine("m2", "Second")]}
       currentUserId="1"
+      canSendMessage
       canModerateMessages={false}
       deletedMessageIds={new Set()}
       onReply={vi.fn()}

@@ -155,6 +155,7 @@ vi.mock("@/components/chat/create-chat-room-dialog", () => ({
 vi.mock("@/components/chat/message-list", () => ({
   MessageList: ({
     messages,
+    canSendMessage,
     canModerateMessages,
     editingMessageId,
     keptEdit,
@@ -167,10 +168,11 @@ vi.mock("@/components/chat/message-list", () => ({
     onLoadOlder,
   }: {
     messages: { node: ChatMessageFragment }[];
+    canSendMessage: boolean;
     canModerateMessages: boolean;
     editingMessageId: string | null;
     keptEdit: { messageId: string; content: string } | null;
-    onReply?: (message: ChatMessageFragment) => void;
+    onReply: (message: ChatMessageFragment) => void;
     onEditChange: (messageId: string, content: string) => void;
     onSaveEdit: (messageId: string, content: string) => void;
     onDelete: (messageId: string) => void;
@@ -197,7 +199,7 @@ vi.mock("@/components/chat/message-list", () => ({
               onChange={(e) => onEditChange(edge.node.id, e.target.value)}
             />
           ) : null}
-          {onReply ? (
+          {canSendMessage ? (
             <button type="button" onClick={() => onReply(edge.node)}>
               Reply {edge.node.id}
             </button>

@@ -405,9 +405,8 @@ export function ConversationView({
             currentUserId={currentUserId}
             canModerateMessages={room.canModerateMessages}
             deletedMessageIds={deletedMessageIds}
-            onReply={
-              room.canSendMessage ? (replyTo) => unsent.change(roomId, { replyTo }) : undefined
-            }
+            canSendMessage={room.canSendMessage}
+            onReply={(replyTo) => unsent.change(roomId, { replyTo })}
             onDelete={openDeleteDialog}
             onLoadOlder={handleLoadOlder}
             hasOlderMessages={messagesPageInfo.hasPreviousPage}

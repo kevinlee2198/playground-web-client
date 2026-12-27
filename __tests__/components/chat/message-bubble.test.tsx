@@ -27,6 +27,7 @@ function show(
       message={message}
       isOwn={false}
       isGroupStart
+      canSendMessage
       canModerateMessages={false}
       isEditing={false}
       isSavingEdit={false}
@@ -42,11 +43,13 @@ function show(
   );
 }
 
+const { resource: _resource, caption: _caption, ...photo } = photoWithoutFile;
+const text = { ...photo, __typename: "TextChatMessage", content: "Hello" } as const;
+
 function edit(content: string, props: Partial<ComponentProps<typeof MessageBubble>> = {}) {
   const onSaveEdit = vi.fn();
-  const { resource: _resource, caption: _caption, ...message } = photoWithoutFile;
   show(
-    { ...message, __typename: "TextChatMessage", content: "Hello" },
+    text,
     { isOwn: true, isEditing: true, keptEdit: content, onSaveEdit, ...props },
   );
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
@@ -73,7 +76,7 @@ it.each([
 });
 
 it("offers only what is left where nothing can be sent", () => {
-  show(photoWithoutFile, { isOwn: true, onReply: undefined });
+  show(text, { isOwn: true, canSendMessage: false });
 
   fireEvent.click(screen.getByRole("button", { name: "More options" }));
 
@@ -81,7 +84,7 @@ it("offers only what is left where nothing can be sent", () => {
 });
 
 it("has no menu when there is nothing to offer", () => {
-  show(photoWithoutFile, { onReply: undefined });
+  show(photoWithoutFile, { canSendMessage: false });
 
   expect(screen.queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
 });
@@ -101,6 +104,14 @@ it("does not save an edit that is longer than the server takes, and says so", ()
   expect(
     screen.getByText("Message is too long. Keep it under 5000 characters."),
   ).toBeInTheDocument();
+});
+
+it("keeps the words of an edit to read, but does not save them, where nothing can be sent", () => {
+  const onSaveEdit = edit("Hello there", { canSendMessage: false });
+
+  expect(onSaveEdit).not.toHaveBeenCalled();
+  expect(screen.getByRole("textbox")).toHaveValue("Hello there");
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
 it("does not save while an edit is being saved", () => {

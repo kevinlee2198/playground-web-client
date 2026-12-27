@@ -40,9 +40,10 @@ interface MessageListProps {
   headingId: string;
   messages: { node: ChatMessageFragment }[];
   currentUserId: string;
+  canSendMessage: boolean;
   canModerateMessages: boolean;
   deletedMessageIds: ReadonlySet<string>;
-  onReply?: (message: UserChatMessage) => void;
+  onReply: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
   onLoadOlder: () => void;
   hasOlderMessages: boolean;
@@ -142,6 +143,7 @@ interface MessageListInnerProps extends MessageListProps {
 function MessageListInner({
   messages,
   currentUserId,
+  canSendMessage,
   canModerateMessages,
   deletedMessageIds,
   onReply,
@@ -249,12 +251,13 @@ function MessageListInner({
               message={message}
               isOwn={message.user.id === currentUserId}
               isGroupStart={item.isGroupStart}
+              canSendMessage={canSendMessage}
               canModerateMessages={canModerateMessages}
               isEditing={editingMessageId === message.id}
               isSavingEdit={isSavingEdit}
               keptEdit={keptEdit?.messageId === message.id ? keptEdit.content : undefined}
               deletedMessageIds={deletedMessageIds}
-              onReply={onReply && (() => onReply(message))}
+              onReply={() => onReply(message)}
               onEditChange={(content) => onEditChange(message.id, content)}
               onSaveEdit={(content) => onSaveEdit(message.id, content)}
               onCancelEdit={onCancelEdit}

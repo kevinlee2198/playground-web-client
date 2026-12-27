@@ -98,12 +98,13 @@ interface MessageBubbleProps {
   message: UserChatMessage;
   isOwn: boolean;
   isGroupStart: boolean;
+  canSendMessage: boolean;
   canModerateMessages: boolean;
   isEditing: boolean;
   isSavingEdit: boolean;
   keptEdit?: string;
   deletedMessageIds: ReadonlySet<string>;
-  onReply?: () => void;
+  onReply: () => void;
   onEditChange: (content: string) => void;
   onSaveEdit: (content: string) => void;
   onCancelEdit: () => void;
@@ -115,6 +116,7 @@ export function MessageBubble({
   message,
   isOwn,
   isGroupStart,
+  canSendMessage,
   canModerateMessages,
   isEditing,
   isSavingEdit,
@@ -145,7 +147,7 @@ export function MessageBubble({
   const time = formatMessageTime(message.createdDate, locale, timeLabels);
 
   const isOverLimit = editContent.length > CHAT_MESSAGE_MAX_LENGTH;
-  const canSaveEdit = !isSavingEdit && !isOverLimit;
+  const canSaveEdit = canSendMessage && !isSavingEdit && !isOverLimit;
 
   const handleSaveEdit = () => {
     if (!canSaveEdit) return;
@@ -285,8 +287,12 @@ export function MessageBubble({
 
           {!isDeleted && !isEditing && (
             <MessageActionsMenu
-              onReply={onReply}
-              onEdit={isOwn && isTextMessage ? () => onEditChange(editContent) : undefined}
+              onReply={canSendMessage ? onReply : undefined}
+              onEdit={
+                canSendMessage && isOwn && isTextMessage
+                  ? () => onEditChange(editContent)
+                  : undefined
+              }
               onDelete={isOwn || canModerateMessages ? onDelete : undefined}
               className={cn(
                 "absolute top-0 -translate-y-1/2",
