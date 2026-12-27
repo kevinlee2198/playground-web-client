@@ -1,4 +1,4 @@
-# From the backend at 6f55a0057823d776b98ffb998473917623ba282b
+# From the backend at c89c2786d596b3a62a62777d3c5e801410ebba64
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2186,13 +2186,12 @@ input CreateGameSeriesInput {
   durationMinutes: Int!
   locationName: String
   locationCoordinates: CoordinatesInput
-  sportType: SportType!
-  """Required; the chosen branch must match `sportType`."""
+  """The series' sport, and the defaults of its games. The sport cannot be changed later."""
   gameDefaults: GameSportInput!
   maxParticipants: Int
 }
 
-"""Partial update — omitted fields are unchanged. `sportType` is immutable."""
+"""Partial update — omitted fields are unchanged."""
 input UpdateGameSeriesInput {
   seriesId: ID!
   expectedVersion: Long
@@ -2215,7 +2214,7 @@ input UpdateGameSeriesInput {
   locationCoordinates: CoordinatesInput
   """
   Omitted = unchanged. Supplied = replaces all of them: an omitted setting is
-  one nobody chose.
+  one nobody chose. Refused for another sport than the series has.
   """
   gameDefaults: GameSportInput
   maxParticipants: Int
@@ -2331,8 +2330,6 @@ union CreateGameSeriesResult =
   | InsufficientGroupRoleError
   | GroupArchivedError
   | RecurrenceInvalidError
-  | GameDefaultsRequiredError
-  | GameDefaultsSportMismatchError
 
 union UpdateGameSeriesResult =
     UpdateGameSeriesResponse
@@ -2341,7 +2338,7 @@ union UpdateGameSeriesResult =
   | GroupArchivedError
   | GameSeriesEndedError
   | RecurrenceInvalidError
-  | GameDefaultsSportMismatchError
+  | RefusedError
   | StaleWriteError
 
 union EndGameSeriesResult =
@@ -3938,30 +3935,6 @@ type InvalidTimezoneError implements Error {
 }
 
 """
-`sportType` has no game-defaults support at all, so no league or series can
-be created for it. Shared by `createLeague` and `createGameSeries`.
-`supportedSports` lists the sports that can carry
-defaults, so clients can render an "enter rules for sport X" form without
-hardcoding the list.
-"""
-type GameDefaultsRequiredError implements Error {
-  message: String!
-  sportType: SportType!
-  supportedSports: [SportType!]!
-}
-
-"""
-The gameDefaults branch chosen does not match the target's `sportType`. Clients
-should re-render the input with the matching sport branch selected. Shared by
-`createLeague` and `createGameSeries`.
-"""
-type GameDefaultsSportMismatchError implements Error {
-  message: String!
-  expectedSport: SportType!
-  providedSport: SportType!
-}
-
-"""
 A LeaguePlayer placeholder cannot be hard-deleted because one or more
 `LeagueTeamRoster` rows still reference it. Remove the player from all
 teams first, then retry.
@@ -4083,8 +4056,8 @@ extend type League {
 
 extend input CreateLeagueInput {
   """
-  Sport-format defaults applied to every Game scheduled in this league. Required
-  for every league; the set branch must match the chosen `sportType`.
+  The league's sport, and the defaults applied to every Game scheduled in it. The
+  sport cannot be changed later.
   """
   gameDefaults: GameSportInput!
 }
@@ -4953,7 +4926,6 @@ input LeagueFilterInput {
 input CreateLeagueInput {
   organizationId: ID!
   name: String!
-  sportType: SportType!
   sportSubtype: String
   description: String
   visibility: LeagueVisibility = PUBLIC
@@ -5051,8 +5023,6 @@ union CreateLeagueResult =
   | SlugUnavailableError
   | InvalidTimezoneError
   | InsufficientOrganizationRoleError
-  | GameDefaultsRequiredError
-  | GameDefaultsSportMismatchError
 
 union UpdateLeagueResult =
     UpdateLeagueResponse
