@@ -941,7 +941,6 @@ test.describe("Chat Page", () => {
     await expect(retry).toBeVisible();
     await expect(viewport).toBeFocused();
     expect(await threadHeight()).toBe(heightBefore);
-    await viewport.getByText("Message number 0", { exact: true }).click({ trial: true });
 
     await retry.hover();
     await authenticatedPage.mouse.wheel(0, 400);
@@ -954,6 +953,7 @@ test.describe("Chat Page", () => {
     await expect(retry).toBeEnabled();
     await authenticatedPage.keyboard.press("Tab");
     await expect(retry).toBeFocused();
+    await viewport.getByText("Message number 0", { exact: true }).click({ trial: true });
 
     await retry.click();
     await expect(retry).toHaveAttribute("aria-busy", "true");
