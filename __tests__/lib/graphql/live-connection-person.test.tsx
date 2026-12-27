@@ -44,6 +44,7 @@ import { useGameEvents } from "@/hooks/use-game-events";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };
+const BELL_EVENT = { data: { notificationEvents: { unreadCount: 0, notification: null } } };
 const GAME_EVENT = {
   data: { gameEvents: { __typename: "GameStatsChangedEvent", stats: mockGameStats() } },
 };
@@ -77,6 +78,9 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_API_SERVER_URL", "http://backend.test");
   const fake = createFakeSocketServer();
   server = fake.server;
+  server.onSubscribe = () => {
+    if (server.last().queries.at(-1)?.includes("notificationEvents")) server.next(BELL_EVENT);
+  };
   vi.stubGlobal("WebSocket", fake.FakeWebSocket);
   vi.spyOn(console, "debug").mockImplementation(() => {});
   session.subject = "first";

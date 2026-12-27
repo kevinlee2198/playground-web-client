@@ -16,7 +16,6 @@ import type {
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { GameInvitationsDocument } from "@/app/api/read/game-invitations/game-invitations.generated";
 import { GameMembersDocument } from "@/app/api/read/game-members/game-members.generated";
-import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.generated";
 import type { SaveGameScoreInput, UpdateGameInput } from "@/graphql/inputs.generated";
@@ -45,7 +44,7 @@ import {
   type MockGame,
   type MockTeam,
 } from "../fixtures/mock-data/games";
-import { buildConnection, emptyConnection } from "../fixtures/mock-data/connection";
+import { buildConnection } from "../fixtures/mock-data/connection";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 
 const longNamed = mockUserRef(
@@ -86,27 +85,6 @@ const rosteredGame: Partial<MockGame> = {
 function retryOfRead(stats: Locator) {
   return stats.getByRole("alert").locator("xpath=following-sibling::button");
 }
-
-const HEADER_READS = [
-  {
-    read: "the current user",
-    address: /\/api\/read\/current-user/,
-    answerAfter: (released: Promise<void>) =>
-      answer(CurrentUserDocument, async () => {
-        await released;
-        return { data: { me: mockCurrentUser() } };
-      }),
-  },
-  {
-    read: "the notifications",
-    address: /\/api\/read\/notifications/,
-    answerAfter: (released: Promise<void>) =>
-      answer(NotificationsDocument, async () => {
-        await released;
-        return { data: { notifications: emptyConnection() } };
-      }),
-  },
-];
 
 const DIALOG_READS = [
   {
@@ -254,30 +232,34 @@ test.describe("Game Detail Page", () => {
     expect(await alerts.jsonValue()).not.toContain("Something went wrong");
   });
 
-  for (const { read, address, answerAfter } of HEADER_READS) {
-    test(`stats: Try again does not wait for ${read}`, async ({ authenticatedPage, next }) => {
-      const release = Promise.withResolvers<void>();
-      next.onFetch(answerAfter(release.promise));
-      const request = authenticatedPage.waitForRequest(address);
-      const response = authenticatedPage.waitForResponse(address);
-      answerGamePage(next, rosteredGame, null);
-      await authenticatedPage.goto("/en/game/game-1");
-      const stats = authenticatedPage
-        .getByRole("main")
-        .getByRole("region", { name: "Stats", exact: true });
-      await expect(stats.getByRole("alert")).toBeVisible();
-      await request;
+  test("stats: Try again does not wait for the current user", async ({ authenticatedPage, next }) => {
+    const release = Promise.withResolvers<void>();
+    next.onFetch(
+      answer(CurrentUserDocument, async () => {
+        await release.promise;
+        return { data: { me: mockCurrentUser() } };
+      }),
+    );
+    const address = /\/api\/read\/current-user/;
+    const request = authenticatedPage.waitForRequest(address);
+    const response = authenticatedPage.waitForResponse(address);
+    answerGamePage(next, rosteredGame, null);
+    await authenticatedPage.goto("/en/game/game-1");
+    const stats = authenticatedPage
+      .getByRole("main")
+      .getByRole("region", { name: "Stats", exact: true });
+    await expect(stats.getByRole("alert")).toBeVisible();
+    await request;
 
-      const retry = retryOfRead(stats);
-      await waitUntilLive(retry);
-      answerGamePage(next, rosteredGame);
-      await retry.click();
+    const retry = retryOfRead(stats);
+    await waitUntilLive(retry);
+    answerGamePage(next, rosteredGame);
+    await retry.click();
 
-      await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
-      release.resolve();
-      await (await response).finished();
-    });
-  }
+    await expect(stats.getByRole("button", { name: /Team A/ })).toBeVisible();
+    release.resolve();
+    await (await response).finished();
+  });
 
   test("authenticated: a retry that finds no stats says so where the keyboard is", async ({
     authenticatedPage,

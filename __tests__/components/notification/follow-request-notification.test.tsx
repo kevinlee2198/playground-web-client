@@ -50,9 +50,9 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { NotificationItem } from "@/components/notification/notification-item";
 import type {
-  FollowRequestApprovedNotification,
-  FollowRequestReceivedNotification,
-} from "@/lib/types/notification";
+  NotificationEntry_FollowRequestApprovedNotification_Fragment as FollowRequestApprovedNotification,
+  NotificationEntry_FollowRequestReceivedNotification_Fragment as FollowRequestReceivedNotification,
+} from "@/components/notification/notification-item.generated";
 
 function makeReceivedNotification(
   overrides: Partial<FollowRequestReceivedNotification> = {},
@@ -62,7 +62,7 @@ function makeReceivedNotification(
     id: "notif-1",
     isRead: false,
     createdDate: new Date().toISOString(),
-    requester: { id: "1", username: "alice", displayName: "Alice" },
+    requester: { username: "alice", displayName: "Alice" },
     followRequest: { id: "req-1" },
     ...overrides,
   };
@@ -76,7 +76,7 @@ function makeApprovedNotification(
     id: "notif-2",
     isRead: false,
     createdDate: new Date().toISOString(),
-    approver: { id: "2", username: "bob", displayName: "Bob" },
+    approver: { username: "bob", displayName: "Bob" },
     ...overrides,
   };
 }

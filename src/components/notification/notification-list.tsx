@@ -9,10 +9,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Notification } from "@/lib/types/notification";
 import { Bell } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { NotificationItem } from "./notification-item";
+import type { NotificationEntryFragment } from "./notification-item.generated";
 
 function notificationEntryId(notificationId: string): string {
   return `notification-${notificationId}`;
@@ -20,7 +20,7 @@ function notificationEntryId(notificationId: string): string {
 
 interface NotificationListProps {
   headingId: string;
-  notifications: Notification[];
+  notifications: NotificationEntryFragment[];
   isLoading: boolean;
   isLoadingMore: boolean;
   failed: "list" | "more" | null;

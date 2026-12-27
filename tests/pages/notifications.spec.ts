@@ -5,7 +5,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
-import { OTHER_USER_ID } from "../fixtures/test-ids";
+import { serveNotificationEvents } from "../fixtures/notification-events";
 
 function answerTwoWithoutLinks(next: NextFixture) {
   const createdDate = new Date().toISOString();
@@ -25,13 +25,8 @@ function answerTwoWithoutLinks(next: NextFixture) {
             id: "notif-invitation",
             isRead: false,
             createdDate,
-            inviter: {
-              id: OTHER_USER_ID,
-              username: "otheruser",
-              displayName: "Other User",
-            },
+            inviter: { displayName: "Other User" },
             game: null,
-            invitation: null,
           },
         ]),
       },
@@ -47,6 +42,30 @@ async function marking(page: Page, id: string) {
 }
 
 test.describe("Notifications", () => {
+  test("[CRITICAL] the bell shows the server's number, whatever the list holds", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const notificationEvents = await serveNotificationEvents(authenticatedPage);
+    answerTwoWithoutLinks(next);
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    const bell = authenticatedPage.getByRole("button", { name: "Notifications" });
+    const events = await notificationEvents.subscription();
+    events.unread(12);
+    await expect(bell).toHaveAccessibleName("Notifications, 9+ new");
+    await expect(bell.getByText("9+", { exact: true })).toBeVisible();
+
+    await bell.click();
+    await expect(authenticatedPage.getByRole("dialog").getByText("A game has started")).toBeVisible();
+    await expect(bell).toHaveAccessibleName("Notifications");
+    events.unread(3);
+    await authenticatedPage.keyboard.press("Escape");
+
+    await expect(bell).toHaveAccessibleName("Notifications, 3 new");
+    await expect(bell.getByText("3", { exact: true })).toBeVisible();
+  });
+
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({
     authenticatedPage,
     next,

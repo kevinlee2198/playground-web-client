@@ -31,7 +31,7 @@ vi.mock("@/components/ui/toast", () => ({
 
 import { NotificationItem } from "@/components/notification/notification-item";
 import { SportType } from "@/graphql/enums.generated";
-import type { AddedToGameNotification } from "@/lib/types/notification";
+import type { NotificationEntry_AddedToGameNotification_Fragment as AddedToGameNotification } from "@/components/notification/notification-item.generated";
 
 function renderItem(
   overrides: Partial<AddedToGameNotification> = {},
@@ -48,7 +48,7 @@ function renderItem(
       startDate: "2026-11-21T11:00:00Z",
       startDay: "2026-11-22",
     },
-    addedBy: { id: "7", username: "alice", displayName: "Alice" },
+    addedBy: { displayName: "Alice" },
     ...overrides,
   };
   return render(

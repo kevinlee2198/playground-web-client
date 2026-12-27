@@ -1,9 +1,11 @@
 import { test, expect } from "../fixtures/test-fixtures";
 import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fixture";
 import { answer } from "../fixtures/graphql-mock";
+import { emptyConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { MoreDiscoverGamesDocument } from "@/app/api/read/discover-games/discover-games.generated";
 import { MoreMyGamesDocument } from "@/app/api/read/my-games/my-games.generated";
+import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import {
   DiscoverGamesDocument,
   FilteredGamesDocument,
@@ -177,6 +179,9 @@ test.describe("Discover Feed", () => {
         answer(MoreDiscoverGamesDocument, () => ({
           data: { games: mockGameList([mockGameCard({ id: "all-2" })]) },
         })),
+      );
+      next.onFetch(
+        answer(NotificationsDocument, () => ({ data: { notifications: emptyConnection() } })),
       );
       const card = (id: string) => authenticatedPage.locator(`main a[href$='/game/${id}']`);
       const sessionDataExpiry = async () =>

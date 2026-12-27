@@ -1030,6 +1030,7 @@
   },
   "notifications": {
     "title": "Notifications",
+    "titleWithNew": "Notifications, {number} new",
     "empty": "All caught up.",
     "markAllRead": "Mark all read",
     "templates": {
