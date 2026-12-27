@@ -11,6 +11,7 @@ import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
 import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
+import { getAttachmentLabel } from "./message-preview-utils";
 
 interface ChatRoomListItemProps {
   room: ChatRoomNode;
@@ -28,6 +29,7 @@ export function ChatRoomListItem({
   hasUnread,
 }: ChatRoomListItemProps) {
   const t = useTranslations("chat");
+  const tMessage = useTranslations("chat.message");
   const tTime = useTranslations("chat.time");
   const locale = useLocale();
   const isInBrowser = useViewerTimeZone() !== null;
@@ -64,12 +66,8 @@ export function ChatRoomListItem({
           lastMessagePreview =
             content.length > 50 ? `${content.substring(0, 50)}…` : content;
         }
-      } else if (!lastMessage.resource) {
-        lastMessagePreview = t("message.fileMissing");
-      } else if (lastMessage.resource.__typename === "ImageResource") {
-        lastMessagePreview = t("message.imageAttachment");
       } else {
-        lastMessagePreview = t("message.fileAttachment");
+        lastMessagePreview = getAttachmentLabel(lastMessage.resource, tMessage);
       }
 
       if (

@@ -1,6 +1,14 @@
 import type { Translator } from "@/i18n/translator";
 import type { UserChatMessage } from "@/lib/types/chat-guards";
 
+export function getAttachmentLabel(
+  resource: { __typename: string } | null,
+  t: Translator<"chat.message">,
+): string {
+  if (!resource) return t("fileMissing");
+  return resource.__typename === "ImageResource" ? t("imageAttachment") : t("fileAttachment");
+}
+
 export function getMessagePreviewContent(
   message: UserChatMessage,
   t: Translator<"chat.message">,
@@ -11,10 +19,7 @@ export function getMessagePreviewContent(
     return message.content ?? t("deleted");
   }
 
-  if (message.resource?.__typename === "ImageResource") {
-    return message.caption ?? t("imageAttachment");
-  }
-  return message.caption ?? t("fileAttachment");
+  return message.caption ?? getAttachmentLabel(message.resource, t);
 }
 
 export function getReplyPreviewContent(
@@ -28,10 +33,5 @@ export function getReplyPreviewContent(
   if (replyTo.__typename === "TextChatMessage") {
     return replyTo.content ?? t("deleted");
   }
-  return (
-    replyTo.caption ??
-    (replyTo.resource?.__typename === "ImageResource"
-      ? t("imageAttachment")
-      : t("fileAttachment"))
-  );
+  return replyTo.caption ?? getAttachmentLabel(replyTo.resource, t);
 }

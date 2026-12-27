@@ -82,9 +82,9 @@ describe("getMessagePreviewContent", () => {
     expect(getMessagePreviewContent(deleted, t)).toBe("This message was deleted");
   });
 
-  it("calls a media message a file when its file is gone before it is marked deleted", () => {
+  it("says that a file is missing when the message was not deleted", () => {
     expect(getMessagePreviewContent(mediaMessage({ resource: null }), t)).toBe(
-      "[File]",
+      "This file is no longer available.",
     );
   });
 });
@@ -105,9 +105,9 @@ describe("getReplyPreviewContent", () => {
     expect(getReplyPreviewContent(deleted, t, new Set())).toBe("This message was deleted");
   });
 
-  it("calls a media message a file when its file is gone before it is marked deleted", () => {
+  it("says that a file is missing when the message was not deleted", () => {
     expect(
       getReplyPreviewContent(mediaReply({ resource: null }), t, new Set()),
-    ).toBe("[File]");
+    ).toBe("This file is no longer available.");
   });
 });
