@@ -23,11 +23,10 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   const { toasts, close } = ToastPrimitive.useToastManager()
 
   const keepEscapeFromDialog = (event: React.KeyboardEvent) => {
-    if (event.key !== "Escape") return
-    event.stopPropagation()
-    if (event.target !== event.currentTarget) return
     const front = toasts.find((item) => item.transitionStatus !== "ending")
-    if (front) close(front.id)
+    if (event.key !== "Escape" || !front) return
+    event.stopPropagation()
+    if (event.target === event.currentTarget) close(front.id)
   }
 
   return (
