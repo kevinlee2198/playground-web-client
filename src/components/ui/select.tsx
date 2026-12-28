@@ -13,6 +13,7 @@ function Select<Value, Multiple extends boolean | undefined = false>({
   return (
     <SelectPrimitive.Root
       onOpenChange={(open, details) => {
+        // Base UI's readOnly locks the value but still opens the list.
         if (open && props.readOnly) details.cancel();
         else onOpenChange?.(open, details);
       }}
