@@ -261,7 +261,7 @@ export function MessageBubble({
         )}
 
         <Bubble
-          variant={isOwn ? "default" : "muted"}
+          variant={isOwn && !isEditing ? "default" : "muted"}
           align={isOwn ? "end" : "start"}
         >
           <BubbleContent className={cn(isDeleted && "italic opacity-70")}>
