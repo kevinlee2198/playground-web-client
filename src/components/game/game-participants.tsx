@@ -42,8 +42,7 @@ export function GameParticipants({
   const sportFormat = getFormatFromMetadata(game.metadata);
   const isTeamBased = isKnownSport(game.sportType)
     ? getSportParticipationType(game.sportType, sportFormat) === ParticipationType.TEAM
-    : !game.canJoin &&
-      game.participants.edges.every((edge) => edge.node.__typename === "TeamInstance");
+    : game.participants.edges.some((edge) => edge.node.__typename === "TeamInstance");
   const hasParticipants = game.participants.edges.length > 0;
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;
