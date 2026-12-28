@@ -2,7 +2,7 @@
 
 import { MapPin, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import {
   InputGroup,
@@ -11,30 +11,35 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import type { GeocodeSuggestion } from "@/lib/geocoding/types";
-import type { LocationValue } from "@/lib/types/location";
+import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import { formatPlace } from "@/lib/place";
 import { cn } from "@/lib/utils";
 import { MapCredit } from "./map-credit";
 import { useLocationSearch } from "./use-location-search";
 
+const MAX_NAME_LENGTH = 200;
+const AS_TYPED = "as-typed";
+
+interface Option {
+  id: string;
+  label: string;
+  place: OwnPlaceInput;
+}
+
 interface LocationAutocompleteProps {
-  value: LocationValue | null;
-  onSelect: (location: LocationValue) => void;
+  id?: string;
+  "aria-describedby"?: string;
+  allowsTyped?: boolean;
+  value: OwnPlaceInput | null;
+  onSelect: (place: OwnPlaceInput, displayName: string) => void;
   onClear: () => void;
   disabled?: boolean;
 }
 
-function suggestionToLocationValue(
-  suggestion: GeocodeSuggestion,
-): LocationValue {
-  return {
-    address: suggestion.address,
-    coordinates: suggestion.coordinates,
-    displayName: suggestion.displayName,
-  };
-}
-
 export function LocationAutocomplete({
+  id,
+  "aria-describedby": describedBy,
+  allowsTyped = false,
   value,
   onSelect,
   onClear,
@@ -45,11 +50,13 @@ export function LocationAutocomplete({
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const lastPicked = useRef(value);
 
   const [searchText, setSearchText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   const {
     suggestions,
@@ -60,7 +67,26 @@ export function LocationAutocomplete({
     clearSuggestions,
   } = useLocationSearch();
 
-  const inputValue = isTyping ? searchText : (value?.displayName ?? "");
+  const shownPlace = value ? formatPlace(value) : "";
+  const inputValue = isTyping ? searchText : shownPlace;
+
+  const options: Option[] = suggestions.map((suggestion) => ({
+    id: suggestion.id,
+    label: suggestion.displayName,
+    place: {
+      name: suggestion.name,
+      address: suggestion.address,
+      coordinates: suggestion.coordinates,
+    },
+  }));
+  if (allowsTyped && searchText.trim() !== "") {
+    options.push({
+      id: AS_TYPED,
+      label: t("useAsTyped", { text: searchText }),
+      place: { name: searchText },
+    });
+  }
+  const activeIndex = options.findIndex((option) => option.id === activeId);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,94 +104,99 @@ export function LocationAutocomplete({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
-  const handleInputChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const query = e.target.value;
-      setSearchText(query);
-      setIsTyping(true);
-      setActiveIndex(-1);
+  function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const text = allowsTyped ? e.target.value.slice(0, MAX_NAME_LENGTH) : e.target.value;
+    setSearchText(text);
+    setIsTyping(true);
+    setActiveId(null);
+    setIsOpen(allowsTyped ? text.trim() !== "" : text.length >= 4);
+    search(text);
 
-      if (query.length >= 4) {
-        setIsOpen(true);
-        search(query);
-      } else {
-        setIsOpen(false);
-        clearSuggestions();
-      }
-    },
-    [search, clearSuggestions],
-  );
+    if (!allowsTyped) return;
+    if (text.trim() === "") {
+      onClear();
+    } else if (lastPicked.current && text === formatPlace(lastPicked.current)) {
+      onSelect(lastPicked.current, text);
+    } else {
+      onSelect({ name: text }, text);
+    }
+  }
 
-  const handleSelect = useCallback(
-    (suggestion: GeocodeSuggestion) => {
-      const location = suggestionToLocationValue(suggestion);
-      setIsTyping(false);
-      setSearchText("");
-      setIsOpen(false);
-      setActiveIndex(-1);
-      clearSuggestions();
-      onSelect(location);
-    },
-    [onSelect, clearSuggestions],
-  );
-
-  const handleClear = useCallback(() => {
+  function showValue() {
     setIsTyping(false);
     setSearchText("");
     setIsOpen(false);
-    setActiveIndex(-1);
+    setActiveId(null);
     clearSuggestions();
+  }
+
+  function handleSelect({ place, label }: Option) {
+    showValue();
+    lastPicked.current = place;
+    onSelect(place, label);
+  }
+
+  function handleClear() {
+    showValue();
     onClear();
     inputRef.current?.focus();
-  }, [onClear, clearSuggestions]);
+  }
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (!isOpen) return;
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!showDropdown) return;
 
-      switch (e.key) {
-        case "ArrowDown":
-          e.preventDefault();
-          setActiveIndex((prev) =>
-            suggestions.length === 0
-              ? -1
-              : Math.min(prev + 1, suggestions.length - 1),
-          );
-          break;
-        case "ArrowUp":
-          e.preventDefault();
-          setActiveIndex((prev) => Math.max(prev - 1, -1));
-          break;
-        case "Enter":
-          e.preventDefault();
-          if (activeIndex >= 0 && activeIndex < suggestions.length) {
-            handleSelect(suggestions[activeIndex]);
-          }
-          break;
-      }
-    },
-    [isOpen, activeIndex, suggestions, handleSelect],
-  );
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setActiveId(options.at(Math.min(activeIndex + 1, options.length - 1))?.id ?? null);
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        setActiveId(options[activeIndex - 1]?.id ?? null);
+        break;
+      case "Enter":
+        e.preventDefault();
+        if (activeIndex >= 0) {
+          handleSelect(options[activeIndex]);
+        } else if (allowsTyped) {
+          setIsOpen(false);
+        }
+        break;
+    }
+  }
+
+  function closeWhenFocusLeaves(e: React.FocusEvent) {
+    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setIsOpen(false);
+  }
 
   function closeOnEscape(e: React.KeyboardEvent) {
     if (!isOpen || e.key !== "Escape") return;
     e.preventDefault();
     e.stopPropagation();
     setIsOpen(false);
-    setActiveIndex(-1);
+    setActiveId(null);
     inputRef.current?.focus();
   }
 
   const showDropdown =
     isOpen &&
     !disabled &&
-    (suggestions.length > 0 || isLoading || error !== null || hasSearched);
+    (options.length > 0 || isLoading || error !== null || hasSearched);
+
+  useEffect(() => {
+    if (showDropdown) dropdownRef.current?.scrollIntoView({ block: "nearest" });
+  }, [showDropdown, options.length]);
 
   const activeOptionId =
     activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined;
 
   return (
-    <div ref={containerRef} className="relative" onKeyDown={closeOnEscape}>
+    <div
+      ref={containerRef}
+      className="relative"
+      onKeyDown={closeOnEscape}
+      onBlur={closeWhenFocusLeaves}
+    >
       <InputGroup>
         <InputGroupAddon align="inline-start">
           {isLoading ? (
@@ -177,6 +208,8 @@ export function LocationAutocomplete({
 
         <InputGroupInput
           ref={inputRef}
+          id={id}
+          aria-describedby={describedBy}
           role="combobox"
           aria-expanded={showDropdown}
           aria-controls={listboxId}
@@ -212,8 +245,10 @@ export function LocationAutocomplete({
 
       {showDropdown && (
         <div
+          ref={dropdownRef}
           className={cn(
             "absolute z-50 mt-1 w-full",
+            "scroll-mb-20 md:scroll-mb-2",
             "rounded-md border border-input bg-popover shadow-md",
             "transition-opacity duration-150",
           )}
@@ -249,7 +284,7 @@ export function LocationAutocomplete({
               </li>
             )}
 
-            {!isLoading && error === null && suggestions.length === 0 && (
+            {!isLoading && error === null && hasSearched && suggestions.length === 0 && (
               <li
                 role="option"
                 aria-selected={false}
@@ -260,12 +295,12 @@ export function LocationAutocomplete({
               </li>
             )}
 
-            {suggestions.map((suggestion, index) => {
+            {options.map((option, index) => {
               const optionId = `${listboxId}-option-${index}`;
               const isActive = index === activeIndex;
               return (
                 <li
-                  key={suggestion.id}
+                  key={option.id}
                   id={optionId}
                   role="option"
                   aria-selected={isActive}
@@ -276,15 +311,21 @@ export function LocationAutocomplete({
                     isActive
                       ? "bg-accent text-accent-foreground"
                       : "hover:bg-accent hover:text-accent-foreground",
+                    option.id === AS_TYPED && "sticky -bottom-1 border-t",
+                    option.id === AS_TYPED && !isActive && "bg-popover",
                   )}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    handleSelect(suggestion);
+                    handleSelect(option);
                   }}
-                  onMouseEnter={() => setActiveIndex(index)}
                 >
-                  <TypographySmall className="block truncate font-normal leading-snug">
-                    {suggestion.displayName}
+                  <TypographySmall
+                    className={cn(
+                      "block font-normal leading-snug",
+                      option.id === AS_TYPED ? "line-clamp-2 wrap-anywhere" : "truncate",
+                    )}
+                  >
+                    {option.label}
                   </TypographySmall>
                 </li>
               );

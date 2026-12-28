@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddress } from "@/lib/place";
+import { formatAddress, formatPlace } from "@/lib/place";
 
 describe("formatAddress", () => {
   it("joins all present address parts with commas", () => {
@@ -24,5 +24,17 @@ describe("formatAddress", () => {
         country: "US",
       }),
     ).toBe("Springfield, US");
+  });
+});
+
+describe("formatPlace", () => {
+  const address = { city: "Springfield", country: "US" };
+
+  it.each([
+    ["a name and an address", { name: "Test Park", address }, "Test Park, Springfield, US"],
+    ["an address alone", { name: null, address }, "Springfield, US"],
+    ["a name alone", { name: "Mike's garage", address: null }, "Mike's garage"],
+  ])("shows %s", (_what, place, text) => {
+    expect(formatPlace(place)).toBe(text);
   });
 });

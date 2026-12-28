@@ -130,7 +130,11 @@
       "pointsPerGame": "Points Per Game",
       "winByTwo": "Win by Two",
       "scoringType": "Scoring Type",
-      "location": "Location",
+      "place": "Where?",
+      "addressIsPublic": "Everyone can see this address. Make the game private to show it only to the people in it.",
+      "pickForPeopleNearby": "Pick the park or an address so that people nearby can find this game.",
+      "court": "Court or field",
+      "courtExample": "Court 3, or the courts by the pool",
       "innings": "Number of Innings",
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
@@ -1119,6 +1123,7 @@
   },
   "location": {
     "searchPlaceholder": "Search for an address\u2026",
+    "useAsTyped": "Use “{text}” as typed",
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
     "clear": "Clear location",

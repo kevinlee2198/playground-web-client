@@ -1,28 +1,25 @@
 "use client";
 
 import { updateGame } from "@/app/[locale]/game/actions";
-import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { FormDateTimeField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { type GameRules, getRules, rulesOf } from "@/lib/game-rules";
-import { locationToValue } from "@/lib/location-utils";
 import {
   GameVisibility,
   SportType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
-import type { LocationFieldsFragment } from "@/graphql/location.generated";
+import type { OwnPlaceInput } from "@/graphql/inputs.generated";
 import type { GameUpdate } from "@/app/[locale]/game/update-schemas";
-import type { LocationValue } from "@/lib/types/location";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { scrollToComplaint, showFirstComplaint, updateGameFormSchema } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
+import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
 
@@ -33,7 +30,8 @@ interface UpdateGameFormProps {
   currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
-  currentLocation?: LocationFieldsFragment | null;
+  currentPlace: OwnPlaceInput | null;
+  currentCourt: string | null;
   currentVisibility: GameVisibility;
   currentStatEntryMode: StatEntryMode;
   onSuccess?: () => void;
@@ -42,16 +40,16 @@ interface UpdateGameFormProps {
 function buildDefaultValues(
   currentLocalStart: string,
   metadata: GameMetadataFragment,
+  currentPlace: OwnPlaceInput | null,
+  currentCourt: string | null,
   currentVisibility: GameVisibility,
   currentStatEntryMode: StatEntryMode,
-  currentLocation?: LocationFieldsFragment | null,
 ) {
   return {
     localStart: currentLocalStart,
     rules: rulesOf(metadata),
-    location: (currentLocation
-      ? locationToValue(currentLocation)
-      : null) as LocationValue | null,
+    place: currentPlace,
+    court: currentCourt ?? "",
     visibility: currentVisibility,
     statEntryMode: currentStatEntryMode,
   };
@@ -68,6 +66,11 @@ function changedValues<Values extends object>(opened: Values, value: Values): Pa
   ) as Partial<Values>;
 }
 
+function changedCourt({ place, court }: Partial<GameValues>, shown: string) {
+  if (place !== undefined) return shown || undefined;
+  return court === "" ? null : court;
+}
+
 function changedInput(
   gameId: string,
   sportType: SportType,
@@ -81,14 +84,12 @@ function changedInput(
   const areRulesChanged = Object.keys(changedRules).length > 0;
   if (!areRulesChanged && Object.keys(changedGame).length === 0) return null;
 
-  const { localStart, location, visibility, statEntryMode } = changedGame;
+  const { localStart, place, visibility, statEntryMode } = changedGame;
   return {
     id: gameId,
     localStart,
-    location: location && {
-      address: location.address,
-      coordinates: location.coordinates,
-    },
+    place: place && { own: place },
+    court: changedCourt(changedGame, value.court),
     visibility,
     statEntryMode,
     metadata: areRulesChanged ? metadataInput(sportType, changedRules) : undefined,
@@ -126,7 +127,8 @@ export function UpdateGameForm({
   currentLocalStart,
   metadata,
   sportType,
-  currentLocation,
+  currentPlace,
+  currentCourt,
   currentVisibility,
   currentStatEntryMode,
   onSuccess,
@@ -138,9 +140,10 @@ export function UpdateGameForm({
     buildDefaultValues(
       currentLocalStart,
       metadata,
+      currentPlace,
+      currentCourt,
       currentVisibility,
       currentStatEntryMode,
-      currentLocation,
     ),
   );
 
@@ -192,6 +195,19 @@ export function UpdateGameForm({
         </form.Field>
       )}
 
+      <form.Subscribe selector={({ values }) => values}>
+        {({ place, court, visibility }) => (
+          <PlaceFields
+            place={place}
+            court={court}
+            visibility={visibility}
+            onPlaceChange={(changed) => form.setFieldValue("place", changed)}
+            onCourtChange={(changed) => form.setFieldValue("court", changed)}
+            disabled={isPending}
+          />
+        )}
+      </form.Subscribe>
+
       <form.Field name="visibility">
         {(field) => (
           <VisibilityRadioGroup
@@ -209,22 +225,6 @@ export function UpdateGameForm({
             onChange={field.handleChange}
             disabled={isPending}
           />
-        )}
-      </form.Field>
-
-      <form.Field name="location">
-        {(field) => (
-          <Field>
-            <FieldLabel htmlFor="location">
-              {t("game.form.location")}
-            </FieldLabel>
-            <LocationAutocomplete
-              value={field.state.value}
-              onSelect={(loc) => field.handleChange(loc)}
-              onClear={() => field.handleChange(null)}
-              disabled={isPending}
-            />
-          </Field>
         )}
       </form.Field>
 

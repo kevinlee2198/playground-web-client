@@ -235,7 +235,8 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             currentLocalStart={game.localStart}
             metadata={game.metadata}
             sportType={game.sportType}
-            currentLocation={game.location}
+            currentPlace={game.place}
+            currentCourt={game.court}
             currentVisibility={game.visibility}
             currentStatEntryMode={game.statEntryMode}
             onSuccess={() => setShowUpdateDialog(false)}

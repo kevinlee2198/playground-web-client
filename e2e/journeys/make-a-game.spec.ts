@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { GameEventsDocument } from "@/hooks/game-events.generated";
 import { as } from "../helpers/data";
@@ -50,11 +49,14 @@ test("a game's time is the time at its place, whoever reads it", async ({
   await annsPage.locator(`[data-day="${tomorrow.date}"]`).getByRole("button").click();
   await annsPage.getByLabel("Start Time").fill("20:00");
   await annsPage.keyboard.press("Escape");
+  await main.getByRole("combobox", { name: "Where?" }).fill("Mike's garage");
+  await main.getByRole("textbox", { name: "Court or field" }).fill("Side door");
   await main.getByRole("button", { name: "Create Game" }).click();
   await expect(annsPage).toHaveURL(/\/en\/game\/\d+$/);
   const { pathname: gamePath } = new URL(annsPage.url());
   const herTime = `${tomorrow.day}, 8:00 PM ${tomorrow.pacific}`;
   await expect(annsTime).toHaveText(herTime);
+  await expect(main.getByText("Mike's garage · Side door")).toBeVisible();
 
   const gameId = gamePath.split("/").at(-1)!;
   const sides = [await as(ann).addTeam(gameId), await as(ann).addTeam(gameId)];
@@ -81,9 +83,12 @@ test("a game's time is the time at its place, whoever reads it", async ({
   const newYorkGame = await as(ann).makeGame({
     localStart: `${tomorrow.date}T19:00`,
     timeZone: "America/Los_Angeles",
-    location: {
-      address: { street: `Court ${randomUUID()}`, city: "New York", state: "NY", country: "US" },
-      coordinates: { latitude: 40.78, longitude: -73.97 },
+    place: {
+      own: {
+        name: "Central Park",
+        address: { city: "New York", state: "NY", country: "US" },
+        coordinates: { latitude: 40.78, longitude: -73.97 },
+      },
     },
   });
   await annsPage.goto(`/en/game/${newYorkGame.gameId}`);
