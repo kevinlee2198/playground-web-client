@@ -15,6 +15,21 @@ fragment NotificationEntry on Notification {
       sportType
     }
   }
+  ... on GameRescheduledNotification {
+    game {
+      id
+      sportType
+      ...GameTime
+    }
+    previousStartDate
+  }
+  ... on GameCancelledNotification {
+    game {
+      id
+      sportType
+      ...GameTime
+    }
+  }
   ... on AddedToGameNotification {
     game {
       id

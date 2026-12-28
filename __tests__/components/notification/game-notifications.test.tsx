@@ -31,7 +31,9 @@ vi.mock("@/components/ui/toast", () => ({
 import { NotificationItem } from "@/components/notification/notification-item";
 import { SportType } from "@/graphql/enums.generated";
 import type {
+  NotificationEntry_GameCancelledNotification_Fragment as GameCancelledNotification,
   NotificationEntry_GameInvitationReceivedNotification_Fragment as GameInvitationReceivedNotification,
+  NotificationEntry_GameRescheduledNotification_Fragment as GameRescheduledNotification,
   NotificationEntry_GameStartedNotification_Fragment as GameStartedNotification,
   NotificationEntryFragment,
 } from "@/components/notification/notification-item.generated";
@@ -63,6 +65,47 @@ function invitationReceived(
     createdDate: new Date().toISOString(),
     inviter: { displayName: "Alice" },
     game: { id: "42", sportType: SportType.TENNIS },
+    ...overrides,
+  };
+}
+
+function gameRescheduled(
+  overrides: Partial<GameRescheduledNotification> = {},
+): GameRescheduledNotification {
+  return {
+    __typename: "GameRescheduledNotification",
+    id: "notif-4",
+    isRead: false,
+    createdDate: new Date().toISOString(),
+    previousStartDate: "2026-11-20T18:00:00Z",
+    game: {
+      id: "42",
+      sportType: SportType.SOCCER,
+      startDate: "2026-11-23T03:00:00Z",
+      localStart: "2026-11-22T22:00",
+      startDay: null,
+      timeZone: "America/New_York",
+    },
+    ...overrides,
+  };
+}
+
+function gameCancelled(
+  overrides: Partial<GameCancelledNotification> = {},
+): GameCancelledNotification {
+  return {
+    __typename: "GameCancelledNotification",
+    id: "notif-5",
+    isRead: false,
+    createdDate: new Date().toISOString(),
+    game: {
+      id: "42",
+      sportType: SportType.VOLLEYBALL,
+      startDate: "2026-11-23T03:00:00Z",
+      localStart: "2026-11-22T22:00",
+      startDay: null,
+      timeZone: "America/New_York",
+    },
     ...overrides,
   };
 }
@@ -106,6 +149,67 @@ describe("GameInvitationReceivedNotification", () => {
       "Alice invited you to a game that's no longer available",
     );
     expect(screen.getByText("Alice").tagName).toBe("STRONG");
+  });
+});
+
+describe("GameRescheduledNotification", () => {
+  it("says the new day and hour at the place, and links to the game", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    renderItem(gameRescheduled());
+    vi.unstubAllEnvs();
+
+    expect(screen.getByText("Game Moved")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/42");
+    expect(link).toHaveTextContent(
+      "A Soccer game you play in was moved to Nov 22 · 10:00 PM",
+    );
+  });
+
+  it("says the place has changed when the start is the same", () => {
+    renderItem(gameRescheduled({ previousStartDate: null }));
+
+    expect(screen.getByText("Game Moved")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/42");
+    expect(link).toHaveTextContent(
+      "The place of a Soccer game you play in on Nov 22 · 10:00 PM has changed",
+    );
+  });
+
+  it.each([
+    ["start", "2026-11-20T18:00:00Z", "A game you play in was moved to another time"],
+    ["place", null, "The place of a game you play in has changed"],
+  ])(
+    "says the %s has changed, without a link, when the game is gone",
+    (_, previousStartDate, sentence) => {
+      renderItem(gameRescheduled({ game: null, previousStartDate }));
+
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+      expect(screen.getByText("Game Moved")).toBeInTheDocument();
+      expect(screen.getByText(sentence)).toBeInTheDocument();
+    },
+  );
+});
+
+describe("GameCancelledNotification", () => {
+  it("names the sport, the day and the hour, and links to the game", () => {
+    renderItem(gameCancelled());
+
+    expect(screen.getByText("Game Cancelled")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/42");
+    expect(link).toHaveTextContent(
+      "A Volleyball game you play in on Nov 22 · 10:00 PM was cancelled",
+    );
+  });
+
+  it("says a game was cancelled, without a link, when the game is gone", () => {
+    renderItem(gameCancelled({ game: null }));
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.getByText("Game Cancelled")).toBeInTheDocument();
+    expect(screen.getByText("A game you play in was cancelled")).toBeInTheDocument();
   });
 });
 
