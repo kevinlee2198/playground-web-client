@@ -22,7 +22,7 @@ import {
   hasResult,
   isKnownSport,
 } from "@/lib/constants";
-import { isDateOnly } from "@/lib/game-date";
+import { gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Calendar, CircleCheck, Lock, MapPin } from "lucide-react";
@@ -54,11 +54,12 @@ export function GameCard({
   const isUpcoming = game.gameStatus === GameStatus.SCHEDULED;
   const isFinal = !isLive && !isUpcoming;
 
-  const startDate = new Date(game.startDate);
-  const isRecent = now.getTime() - startDate.getTime() < RECENT_FINAL_MS;
+  const start = gameDateTimeAttr(game);
+  const age = now.getTime() - Date.parse(start);
+  const isRecent = age >= 0 && age < RECENT_FINAL_MS;
   const metaDate =
     isFinal && isRecent && !isDateOnly(game) ? (
-      <time dateTime={game.startDate}>{format.relativeTime(startDate, now)}</time>
+      <time dateTime={start}>{format.relativeTime(new Date(start), now)}</time>
     ) : (
       <GameTime game={game} style="card" />
     );

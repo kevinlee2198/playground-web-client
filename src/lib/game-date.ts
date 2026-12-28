@@ -2,11 +2,14 @@ import type { createFormatter, DateTimeFormatOptions } from "next-intl";
 
 export type GameDateFormatter = ReturnType<typeof createFormatter>;
 export type GameDateStyle = "card" | "hero" | "short" | "notification" | "day" | "clock";
-export interface GameDateSource {
+export interface GamePlan {
   startDate: string;
   localStart: string;
   startDay: string | null;
   timeZone: string;
+}
+export interface GameDateSource extends GamePlan {
+  startedAt?: string | null;
 }
 
 const DAY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
@@ -34,10 +37,21 @@ function formatAsWritten(
   return format.dateTime(new Date(`${local}Z`), { ...options, timeZone: "UTC" });
 }
 
-function zoneName({ startDate, timeZone }: GameDateSource): string {
+function startOf({ startedAt, startDate, localStart, timeZone }: GameDateSource) {
+  if (!startedAt) return { moment: startDate, local: localStart };
+  try {
+    return { moment: startedAt, local: localDateTimeIn(new Date(startedAt), timeZone) };
+  } catch {
+    const sincePlan = Date.parse(startedAt) - Date.parse(startDate);
+    const local = new Date(Date.parse(`${localStart}Z`) + sincePlan).toISOString().slice(0, 16);
+    return { moment: startedAt, local };
+  }
+}
+
+function zoneName(moment: string, timeZone: string): string {
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
-      .formatToParts(new Date(startDate))
+      .formatToParts(new Date(moment))
       .find(({ type }) => type === "timeZoneName")!.value;
   } catch {
     return timeZone;
@@ -52,13 +66,13 @@ export function formatGameDate(
   if (isDateOnly(game)) {
     return formatAsWritten(format, `${game.startDay}T00:00`, DAY_OPTIONS[style]);
   }
-  const print = (options: DateTimeFormatOptions) =>
-    formatAsWritten(format, game.localStart, options);
+  const { moment, local } = startOf(game);
+  const print = (options: DateTimeFormatOptions) => formatAsWritten(format, local, options);
   switch (style) {
     case "card":
       return print({ ...DAY_OPTIONS.card, ...CLOCK_OPTIONS });
     case "hero":
-      return `${print({ ...DAY_OPTIONS.hero, ...CLOCK_OPTIONS })} ${zoneName(game)}`;
+      return `${print({ ...DAY_OPTIONS.hero, ...CLOCK_OPTIONS })} ${zoneName(moment, game.timeZone)}`;
     case "short":
       return `${print(DAY_OPTIONS.short)} · ${print(CLOCK_OPTIONS)}`;
     case "notification":
@@ -72,7 +86,7 @@ export function formatGameDate(
 
 export function formatViewerTime(
   format: GameDateFormatter,
-  game: GameDateSource,
+  game: GamePlan,
   viewerTimeZone: string,
 ): string | null {
   if (isDateOnly(game)) return null;
@@ -112,5 +126,5 @@ export function formatLocalDateTime(format: GameDateFormatter, local: string): s
 }
 
 export function gameDateTimeAttr(game: GameDateSource): string {
-  return isDateOnly(game) ? game.startDay : game.startDate;
+  return isDateOnly(game) ? game.startDay : startOf(game).moment;
 }

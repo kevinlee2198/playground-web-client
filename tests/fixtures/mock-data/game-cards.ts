@@ -9,6 +9,7 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
     id: "game-1",
     ...startInNewYork(startDate),
     startDay: null,
+    startedAt: null,
     sportType: "BASKETBALL",
     metadata: {
       __typename: "BasketballGameMetadata",

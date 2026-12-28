@@ -9,10 +9,10 @@ import {
   type GameDateStyle,
 } from "@/lib/game-date";
 import { useFormatter, useTranslations } from "next-intl";
-import type { GameTimeFragment } from "./game-time.generated";
+import type { GamePlanFragment, GameTimeFragment } from "./game-time.generated";
 
 interface GameTimeProps {
-  game: GameTimeFragment & { gameStatus: GameStatus };
+  game: (GamePlanFragment | GameTimeFragment) & { gameStatus: GameStatus };
   style: GameDateStyle;
 }
 

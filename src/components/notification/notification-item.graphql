@@ -19,7 +19,7 @@ fragment NotificationEntry on Notification {
     game {
       id
       sportType
-      ...GameTime
+      ...GamePlan
     }
     previousStartDate
   }
@@ -27,7 +27,7 @@ fragment NotificationEntry on Notification {
     game {
       id
       sportType
-      ...GameTime
+      ...GamePlan
     }
   }
   ... on AddedToGameNotification {

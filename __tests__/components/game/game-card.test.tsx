@@ -159,6 +159,45 @@ describe("GameCard", () => {
     );
   });
 
+  it.each([
+    ["planned for tomorrow", "2026-03-13T17:00:00Z"],
+    ["planned a month ago", "2026-02-10T17:00:00Z"],
+  ])("says how long ago a finished game was played that was %s", (_plan, startDate) => {
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ startDate, startedAt: "2026-03-12T17:00:00Z" })} />,
+    );
+    expect(screen.getByText("2 hours ago")).toBe(
+      container.querySelector('time[datetime="2026-03-12T17:00:00Z"]'),
+    );
+  });
+
+  it("shows when a live game started, not its plan", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          gameStatus: GameStatus.IN_PROGRESS,
+          startDate: "2026-03-13T17:00:00Z",
+          localStart: "2026-03-13T13:00",
+          startedAt: "2026-03-12T17:00:00Z",
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Mar 12, 2026, 1:00\sPM$/)).toBeInTheDocument();
+  });
+
+  it("shows the planned day of a game forfeited before it, not a time ahead", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          gameStatus: GameStatus.FORFEITED,
+          startDate: "2026-03-13T17:00:00Z",
+          localStart: "2026-03-13T13:00",
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Mar 13, 2026, 1:00\sPM$/)).toBeInTheDocument();
+  });
+
   it("wraps an upcoming game's date in a time element", () => {
     const { container } = renderWithMessages(
       <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,

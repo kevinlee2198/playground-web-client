@@ -88,7 +88,40 @@ describe("game-date", () => {
   });
 
   it.each([
-    ["on another clock", "America/Los_Angeles", inNewYorkInJuly, "4:00 PM"],
+    ["a day early", "2026-07-03T22:30:00Z", "Friday, Jul 3, 2026, 6:30 PM EDT"],
+    ["late, on the next day in UTC", "2026-07-05T03:10:00Z", "Saturday, Jul 4, 2026, 11:10 PM EDT"],
+    ["after the clocks changed", "2026-12-05T00:00:00Z", "Friday, Dec 4, 2026, 7:00 PM EST"],
+  ])("a game started %s is shown by its real start at the place", (_when, startedAt, expected) => {
+    const started = { ...inNewYorkInJuly, startedAt };
+    for (const timeZone of ["UTC", "Asia/Tokyo"]) {
+      expect(formatAll(timeZone, started).hero).toBe(expected);
+    }
+    expect(gameDateTimeAttr(started)).toBe(startedAt);
+  });
+
+  it("a game nobody started is shown by its plan", () => {
+    const planned = { ...inNewYorkInJuly, startedAt: null };
+    expect(formatAll("UTC", planned).hero).toBe("Saturday, Jul 4, 2026, 7:00 PM EDT");
+    expect(gameDateTimeAttr(planned)).toBe("2026-07-04T23:00:00Z");
+  });
+
+  it("a recorded day stays that day, also with a real start", () => {
+    const started = { ...loggedDay, startedAt: "2026-11-25T11:00:00Z" };
+    expect(formatAll("UTC", started).hero).toBe("Sunday, Nov 22, 2026");
+    expect(gameDateTimeAttr(started)).toBe("2026-11-22");
+  });
+
+  it("a started game in a zone the device does not know keeps the place's clock", () => {
+    const started = {
+      ...inNewYorkInJuly,
+      timeZone: "Mars/Olympus",
+      startedAt: "2026-07-05T00:10:00Z",
+    };
+    expect(formatAll("UTC", started).hero).toBe("Saturday, Jul 4, 2026, 8:10 PM Mars/Olympus");
+  });
+
+  it.each([
+    ["on another clock","America/Los_Angeles", inNewYorkInJuly, "4:00 PM"],
     ["on another day", "Asia/Tokyo", inNewYorkInJuly, "Jul 5, 8:00 AM"],
     ["in the same zone", "America/New_York", inNewYorkInJuly, null],
     ["in another zone with the same clock", "America/Toronto", inNewYorkInJuly, null],

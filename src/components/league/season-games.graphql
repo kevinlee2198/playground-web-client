@@ -1,6 +1,6 @@
 fragment SeasonGame on Game {
   id
-  ...GameTime
+  ...GamePlan
   gameStatus
   participants(first: 2) {
     edges {
