@@ -351,6 +351,7 @@ export function FormDateTimeField({
           <Calendar
             mode="single"
             selected={shownDay}
+            defaultMonth={shownDay}
             onSelect={(date) => {
               if (!date) return;
               const pickedDay = localDateTimeIn(date, deviceTimeZone()).slice(0, 10);
