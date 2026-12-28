@@ -22,7 +22,6 @@ interface IndividualParticipantListProps {
   participants: GameParticipantFragment[];
   gameId: string;
   currentUserId: string;
-  atParticipantLimit: boolean;
   canJoin: boolean;
   canLeave: boolean;
   canManageParticipants: boolean;
@@ -32,7 +31,6 @@ export function IndividualParticipantList({
   participants,
   gameId,
   currentUserId,
-  atParticipantLimit,
   canJoin,
   canLeave,
   canManageParticipants,
@@ -51,8 +49,6 @@ export function IndividualParticipantList({
   const names = listedParticipants.map((participant) =>
     getParticipantName(participant, t),
   );
-
-  const showJoinButton = !atParticipantLimit && canJoin;
 
   function handleJoinGame(): void {
     send((owner) => addIndividualParticipant(owner, { gameId, userId: currentUserId }), {
@@ -77,7 +73,7 @@ export function IndividualParticipantList({
             {t("game.participants.leaveGame")}
           </Button>
         )}
-        {showJoinButton && (
+        {canJoin && (
           <Button
             variant="default"
             size="sm"

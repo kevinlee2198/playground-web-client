@@ -92,7 +92,6 @@ function renderList(overrides: Partial<Props> = {}) {
     participants: [otherParticipant],
     gameId: "1",
     currentUserId: "1",
-    atParticipantLimit: false,
     canJoin: false,
     canLeave: false,
     canManageParticipants: false,
@@ -117,7 +116,6 @@ describe("IndividualParticipantList", () => {
         participants={[mine]}
         gameId="1"
         currentUserId="1"
-        atParticipantLimit={false}
         canJoin={false}
         canLeave={false}
         canManageParticipants={false}
