@@ -64,9 +64,13 @@ vi.mock("@/components/game/game-participants", () => ({
   GameParticipants: () => null,
 }));
 vi.mock("@/components/game/invitation-action-card", () => ({
-  InvitationActionCard: ({ isTeamBased }: { isTeamBased: boolean | null }) => (
-    <p>{`team based: ${isTeamBased}`}</p>
-  ),
+  InvitationActionCard: ({
+    canJoinTeam,
+    canJoinGame,
+  }: {
+    canJoinTeam: boolean;
+    canJoinGame: boolean;
+  }) => <p>{`join a team: ${canJoinTeam}, join the game: ${canJoinGame}`}</p>,
 }));
 
 import { GameRulesLine } from "@/components/game/game-rules-line";
@@ -208,25 +212,36 @@ describe("GameDetailClient invitation", () => {
 
   it("takes the invitation away when an update no longer has it", () => {
     render(client({ ...singlesGame(null), viewerInvitation }));
-    expect(screen.getByText(/team based/)).toBeInTheDocument();
+    expect(screen.getByText(/join a team/)).toBeInTheDocument();
 
     act(() => {
       live().onGame(singlesGame(null));
     });
 
-    expect(screen.queryByText(/team based/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/join a team/)).not.toBeInTheDocument();
   });
 
-  it("tells the invitation card that singles is not played in teams", () => {
-    render(client({ ...singlesGame(null), viewerInvitation }));
-
-    expect(screen.getByText("team based: false")).toBeInTheDocument();
+  const teams = (...canJoin: boolean[]) => ({
+    participants: {
+      edges: canJoin.map((may, index) => ({
+        node: { __typename: "TeamInstance", id: `t${index}`, roster: [], guests: [], canJoin: may },
+      })),
+    } as unknown as GameDetailFragment["participants"],
   });
 
-  it("does not claim to know how an unknown sport is played", () => {
-    render(client({ ...singlesGame(null), ...unknownSport, viewerInvitation }));
+  it.each([
+    { who: "nobody may join", game: teams(false, false), said: "join a team: false, join the game: false" },
+    { who: "one team is open", game: teams(false, true), said: "join a team: true, join the game: false" },
+    { who: "a singles game is open", game: { canJoin: true }, said: "join a team: false, join the game: true" },
+    {
+      who: "the app does not know the sport and shows no way to join",
+      game: { ...teams(true), ...unknownSport, canJoin: true },
+      said: "join a team: false, join the game: false",
+    },
+  ])("tells the invitation card what the server allows when $who", ({ game, said }) => {
+    render(client({ ...singlesGame(null), ...game, viewerInvitation }));
 
-    expect(screen.getByText("team based: null")).toBeInTheDocument();
+    expect(screen.getByText(said)).toBeInTheDocument();
   });
 });
 

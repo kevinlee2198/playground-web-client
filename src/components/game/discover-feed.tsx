@@ -96,24 +96,28 @@ export function DiscoverFeed({
     readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
   );
 
+  function pushAddressWith(changes: Record<string, string | null>) {
+    router.push(addressWith(changes), { scroll: false });
+  }
+
   function updateLocationInUrl(lat: number, lng: number, loc: string) {
-    router.push(addressWith({ lat: lat.toFixed(4), lng: lng.toFixed(4), loc }));
+    pushAddressWith({ lat: lat.toFixed(4), lng: lng.toFixed(4), loc });
   }
 
   function clearLocationInUrl() {
-    router.push(addressWith({ lat: null, lng: null, loc: null, radius: null }));
+    pushAddressWith({ lat: null, lng: null, loc: null, radius: null });
   }
 
   function updateRadiusInUrl(miles: number) {
-    router.push(addressWith({ radius: String(miles) }));
+    pushAddressWith({ radius: String(miles) });
   }
 
   function updateSportTypeInUrl(sportType: SportType | null) {
-    router.push(addressWith({ sportType }));
+    pushAddressWith({ sportType });
   }
 
   function updateStatusChoiceInUrl(gameStatus: StatusChoice | null) {
-    router.push(addressWith({ gameStatus }));
+    pushAddressWith({ gameStatus });
   }
 
   function handleLocationSelect({ coordinates }: OwnPlaceInput, displayName: string) {

@@ -71,7 +71,9 @@ it("keeps the filters chosen while the browser still asks for the location, even
 
   fireEvent.click(screen.getByRole("button", { name: "Tennis" }));
   fireEvent.click(screen.getByRole("button", { name: "Final" }));
-  expect(push).toHaveBeenLastCalledWith("/?sportType=TENNIS&gameStatus=COMPLETE");
+  expect(push).toHaveBeenLastCalledWith("/?sportType=TENNIS&gameStatus=COMPLETE", {
+    scroll: false,
+  });
 
   await answerWithLocation();
   expect(replace).toHaveBeenCalledExactlyOnceWith(

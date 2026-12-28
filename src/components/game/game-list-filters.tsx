@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import {
   Popover,
   PopoverContent,
@@ -18,7 +19,7 @@ import {
 import { SportType } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useOpenList } from "@/hooks/use-open-list";
 import { StatusChoices, type StatusChoice } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { CalendarIcon, X } from "lucide-react";
@@ -39,9 +40,8 @@ function endOfDay(day: Date) {
 export function GameListFilters({ currentFilters, statusChoice }: GameListFiltersProps) {
   const t = useTranslations();
   const formatForViewer = useFormatForViewer();
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isSlow, openList] = useOpenList();
 
   const updateFilter = (key: string, value: string | undefined) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -52,7 +52,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
       params.delete(key);
     }
 
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    openList(params);
   };
 
   const clearFilters = () => {
@@ -67,7 +67,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
     if (sortDir) newParams.set("sortDir", sortDir);
     if (myGames) newParams.set("myGames", myGames);
 
-    router.push(`${pathname}?${newParams.toString()}`, { scroll: false });
+    openList(newParams);
   };
 
   const hasActiveFilters =
@@ -91,7 +91,10 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
   return (
     <div className="rounded-lg border bg-card p-4 space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold">{t("game.filters.title")}</h3>
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold">{t("game.filters.title")}</h3>
+          <LoadingStatus loading={isSlow} label={t("common.pending.loading")} />
+        </div>
         {hasActiveFilters && (
           <Button
             variant="ghost"

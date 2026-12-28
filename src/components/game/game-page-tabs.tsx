@@ -27,7 +27,7 @@ export function GamePageTabs({ activeTab }: GamePageTabsProps) {
         } else {
           params.delete("radius");
         }
-        router.push(`${pathname}?${params.toString()}`);
+        router.push(`${pathname}?${params.toString()}`, { scroll: false });
       }}
     >
       <TabsList className="grid w-full max-w-md grid-cols-2">

@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { LoadingStatus } from "@/components/ui/loading-status";
 import {
   Select,
   SelectContent,
@@ -11,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useOpenList } from "@/hooks/use-open-list";
 import type { GameSortParams } from "@/lib/types/game";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -31,9 +32,8 @@ export function GameListSort({
   hasLocation = false,
 }: GameListSortProps) {
   const t = useTranslations();
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isSlow, openList] = useOpenList();
 
   const sortOptions = Object.values(GameSortField).map((field) => ({
     value: field,
@@ -47,7 +47,7 @@ export function GameListSort({
     } else {
       params.set(key, value);
     }
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    openList(params);
   };
 
   const toggleMyGames = (value: string) => {
@@ -58,7 +58,7 @@ export function GameListSort({
       params.delete("myGames");
       params.delete("myGamesFilter");
     }
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    openList(params);
   };
 
   const updateMyGamesFilter = (filter: string) => {
@@ -68,7 +68,7 @@ export function GameListSort({
     } else {
       params.set("myGamesFilter", filter);
     }
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    openList(params);
   };
 
   return (
@@ -97,7 +97,10 @@ export function GameListSort({
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[200px] space-y-2">
-          <Label>{t("game.sort.title")}</Label>
+          <div className="flex h-4 items-center gap-2">
+            <Label>{t("game.sort.title")}</Label>
+            <LoadingStatus loading={isSlow} label={t("common.pending.loading")} />
+          </div>
           <Select
             value={currentSort.field}
             onValueChange={(value) => updateParam("sortField", value)}

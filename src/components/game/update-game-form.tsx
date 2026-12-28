@@ -35,6 +35,7 @@ interface UpdateGameFormProps {
   currentVisibility: GameVisibility;
   currentStatEntryMode: StatEntryMode;
   onSuccess?: () => void;
+  onCancel?: () => void;
 }
 
 function buildDefaultValues(
@@ -132,6 +133,7 @@ export function UpdateGameForm({
   currentVisibility,
   currentStatEntryMode,
   onSuccess,
+  onCancel,
 }: UpdateGameFormProps) {
   const t = useTranslations();
   const [isInputRefused, setIsInputRefused] = useState(false);
@@ -252,6 +254,9 @@ export function UpdateGameForm({
       )}
 
       <div className="flex justify-end gap-3 pt-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
+          {t("common.actions.cancel")}
+        </Button>
         <Button type="submit" disabled={isPending}>
           {isPending ? t("common.pending.saving") : t("common.actions.save")}
         </Button>

@@ -220,7 +220,11 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
         onOpenChange={setShowInviteDialog}
       />
 
-      <Dialog open={showUpdateDialog} onOpenChange={isUpdating ? undefined : setShowUpdateDialog}>
+      <Dialog
+        open={showUpdateDialog}
+        onOpenChange={isUpdating ? undefined : setShowUpdateDialog}
+        disablePointerDismissal
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("game.actions.edit")}</DialogTitle>
@@ -240,6 +244,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             currentVisibility={game.visibility}
             currentStatEntryMode={game.statEntryMode}
             onSuccess={() => setShowUpdateDialog(false)}
+            onCancel={() => setShowUpdateDialog(false)}
           />
         </DialogContent>
       </Dialog>

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const push = vi.hoisted(() => vi.fn());
@@ -15,7 +15,10 @@ import { GameListSort } from "@/components/game/game-list-sort";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-afterEach(() => push.mockClear());
+afterEach(() => {
+  vi.useRealTimers();
+  push.mockClear();
+});
 
 it.each([
   {
@@ -44,4 +47,27 @@ it.each([
   choose();
 
   expect(push).toHaveBeenCalledExactlyOnceWith(address, { scroll: false });
+});
+
+it.each([
+  { answer: "at once", after: 299, said: "" },
+  { answer: "slowly", after: 300, said: "Loading…" },
+])("says '$said' while a list that comes $answer is loading", async ({ after, said }) => {
+  vi.useFakeTimers();
+  const listArrives = Promise.withResolvers<void>();
+  push.mockReturnValueOnce(listArrives.promise);
+  renderWithMessages(
+    <GameListSort
+      currentSort={{ field: GameSortField.START_DATE, direction: SortDirection.DESC }}
+      myGames
+    />,
+  );
+
+  await act(async () => fireEvent.click(screen.getByTitle("Newest First")));
+  act(() => vi.advanceTimersByTime(after));
+  expect(screen.getByRole("status").textContent).toBe(said);
+
+  await act(async () => listArrives.resolve());
+  act(() => vi.runAllTimers());
+  expect(screen.getByRole("status").textContent).toBe("");
 });

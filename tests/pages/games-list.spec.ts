@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
@@ -201,6 +202,56 @@ test.describe("Games List Page", () => {
     await expect(page.locator("main a[href$='/game/filtered-0']")).toBeAttached();
     expect(Math.abs((await placeOnScreen()) - place)).toBeLessThan(1);
   });
+
+  for (const { choice, choose } of [
+    {
+      choice: "a sport",
+      choose: async (page: Page) => {
+        await page.getByRole("main").getByRole("combobox").first().click();
+        await page.getByRole("option", { name: "Tennis" }).click({ scroll: "none" });
+      },
+    },
+    {
+      choice: "another direction",
+      choose: (page: Page) => page.getByRole("button", { name: "Newest First" }).click(),
+    },
+  ]) {
+    test(`authenticated: while the list for ${choice} is loading, the page says so and stays as it is`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      const mayAnswer = Promise.withResolvers<void>();
+      next.onFetch(
+        answer(GamesDocument, async ({ input, sort }) => {
+          const isChosen = input.sportType === "TENNIS" || [sort].flat()[0]?.direction === "ASC";
+          if (isChosen) await mayAnswer.promise;
+          return {
+            data: { games: mockGameList([mockGameCard({ id: isChosen ? "chosen" : "every" })]) },
+          };
+        }),
+      );
+      await page.goto("/en/games");
+      const loading = page.getByRole("main").getByRole("status").getByText("Loading…");
+      const shownList = page.locator("main a[href$='/game/every']");
+      await waitUntilLive(page.getByRole("button", { name: "Newest First" }));
+      await expect(loading).toHaveCount(0);
+      const controls = page.getByRole("main").getByRole("combobox");
+      const boxes = () =>
+        Promise.all(
+          [shownList, controls.first(), controls.last()].map((element) => element.boundingBox()),
+        );
+      const before = await boxes();
+
+      await choose(page);
+
+      await expect(loading).toHaveCount(1);
+      expect(await boxes()).toEqual(before);
+
+      mayAnswer.resolve();
+      await expect(page.locator("main a[href$='/game/chosen']")).toBeVisible();
+      await expect(loading).toHaveCount(0);
+    });
+  }
 
   test("authenticated: filter sidebar visible on desktop", async ({
     authenticatedPage,

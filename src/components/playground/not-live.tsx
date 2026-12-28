@@ -2,28 +2,13 @@
 
 import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
+import { useLastsLonger } from "@/hooks/use-lasts-longer";
 import { signInWithKeycloak } from "@/lib/auth-client";
 import { SHOW_RETRYING_AFTER_MS } from "@/lib/graphql/live-timing";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
 import { cn } from "@/lib/utils";
 import { WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
-
-function useIsRetryingLong(isRetrying: boolean): boolean {
-  const [isLong, setIsLong] = useState(false);
-
-  useEffect(() => {
-    if (!isRetrying) return;
-    const timer = setTimeout(() => setIsLong(true), SHOW_RETRYING_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-      setIsLong(false);
-    };
-  }, [isRetrying]);
-
-  return isRetrying && isLong;
-}
 
 interface NotLiveProps {
   state: LiveState;
@@ -32,7 +17,7 @@ interface NotLiveProps {
 
 export function NotLive({ state, isSignedIn }: NotLiveProps) {
   const t = useTranslations();
-  const isRetryingLong = useIsRetryingLong(state.status === "retrying");
+  const isRetryingLong = useLastsLonger(state.status === "retrying", SHOW_RETRYING_AFTER_MS);
   const isStopped = state.status === "stopped";
   const needsSignIn = isStopped && state.reason === "signIn";
 
