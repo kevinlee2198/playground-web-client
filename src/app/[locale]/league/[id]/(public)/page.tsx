@@ -21,7 +21,7 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { cache, Suspense, type ReactNode } from "react";
+import { cache, Fragment, Suspense, type ReactNode } from "react";
 import {
   LeaguePageDocument,
   SeasonStandingsDocument,
@@ -100,9 +100,9 @@ async function renderLeague(
 
         {season ? (
           <LeagueTabs
-            games={seasonPart(<GamesPart leagueId={league.id} seasonId={season.id} />)}
-            table={seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />)}
-            teams={seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />)}
+            games={seasonPart(season.id, <GamesPart leagueId={league.id} seasonId={season.id} />)}
+            table={seasonPart(season.id, <TablePart leagueId={league.id} seasonId={season.id} />)}
+            teams={seasonPart(season.id, <TeamsPart leagueId={league.id} seasonId={season.id} />)}
           />
         ) : (
           <NothingYet missing="games" />
@@ -112,8 +112,12 @@ async function renderLeague(
   );
 }
 
-function seasonPart(part: ReactNode) {
-  return <Suspense fallback={<SeasonPartSkeleton />}>{part}</Suspense>;
+function seasonPart(seasonId: string, part: ReactNode) {
+  return (
+    <Suspense fallback={<SeasonPartSkeleton />}>
+      <Fragment key={seasonId}>{part}</Fragment>
+    </Suspense>
+  );
 }
 
 async function GamesPart({ leagueId, seasonId }: SeasonPartProps) {

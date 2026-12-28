@@ -288,6 +288,35 @@ test.describe("League Page", () => {
     await expect(page.getByText("Content updated")).toHaveCount(1);
   });
 
+  test("a table that cannot be read in the chosen season either brings an alert of its own", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    answerLeague(next, {
+      currentSeason: { id: "72" },
+      seasons: {
+        edges: [
+          { node: { id: "72", name: "Spring 2027" } },
+          { node: { id: "71", name: "Autumn 2026" } },
+        ],
+      },
+    });
+    answerSeason(next, {}, "standings");
+    next.onFetch(answer(SeasonStandingsDocument, () => new Response(null, { status: 500 })));
+    await page.goto(`${LEAGUE}?tab=table`);
+    const season = page.getByRole("combobox", { name: "Season" });
+    await waitUntilLive(season);
+    const alert = page.getByRole("tabpanel", { name: "Table" }).getByRole("alert");
+    const firstAlert = await alert.elementHandle();
+
+    await season.click();
+    await page.getByRole("option", { name: "Autumn 2026" }).click();
+    await expect(page.getByText("Content updated")).toHaveCount(1);
+
+    await expect(alert).toHaveText("Something went wrong");
+    expect(await firstAlert?.evaluate((element) => element.isConnected)).toBe(false);
+  });
+
   test("a season without games and teams says so", async ({ unauthenticatedPage: page, next }) => {
     answerLeague(next);
     answerSeason(next, { games: [], standings: [], teams: [] });
