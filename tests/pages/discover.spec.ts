@@ -3,9 +3,11 @@ import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fix
 import { answer } from "../fixtures/graphql-mock";
 import { emptyConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
+import { milesToMeters } from "@/lib/location-detection";
 import { GamesDocument } from "@/app/api/read/games/games.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { answerGames } from "../fixtures/game-list-answers";
+import { waitUntilLive } from "../fixtures/live-control";
 
 test.describe("Discover Feed", () => {
   test.describe("Public Home Page (unauthenticated)", () => {
@@ -146,6 +148,47 @@ test.describe("Discover Feed", () => {
 
       release.resolve();
       await (await lateAnswer).finished();
+    });
+
+    test("choosing a distance, a sport or a status keeps the reader's place", async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      next.onFetch(
+        answer(GamesDocument, ({ input }) => {
+          const { nearLocation, sportType, gameStatuses } = input;
+          const isNear = nearLocation && nearLocation.radiusMeters < milesToMeters(25);
+          const list = [isNear ? "near" : "far", sportType, gameStatuses].filter(Boolean).join("-");
+          return {
+            data: {
+              games: mockGameList(
+                Array.from({ length: 10 }, (_, i) => mockGameCard({ id: `${list}-${i}` })),
+              ),
+            },
+          };
+        }),
+      );
+      await page.setViewportSize({ width: 390, height: 480 });
+      await page.goto("/en/games?tab=discover&lat=30.27&lng=-97.74&loc=Austin&radius=25");
+      await waitUntilLive(page.getByRole("button", { name: "10 mi" }));
+
+      for (const { choice, list } of [
+        { choice: "10 mi", list: "near" },
+        { choice: "Tennis", list: "near-TENNIS" },
+        { choice: "Live", list: "near-TENNIS-IN_PROGRESS" },
+      ]) {
+        const control = page.getByRole("button", { name: choice, exact: true });
+        const placeOnScreen = () =>
+          control.evaluate((element) => element.getBoundingClientRect().top);
+        await control.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        const place = await placeOnScreen();
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+        await control.click({ scroll: "none" });
+
+        await expect(page.locator(`main a[href$='/game/${list}-0']`)).toBeAttached();
+        expect(Math.abs((await placeOnScreen()) - place)).toBeLessThan(1);
+      }
     });
 
     test("opening the bell with cookies about to lapse leaves the loaded games in place", async ({
