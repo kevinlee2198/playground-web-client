@@ -212,13 +212,11 @@ test.describe("Games List Page", () => {
     authenticatedPage: page,
     next,
   }) => {
-    let mayAnswer = Promise.withResolvers<void>();
-    const asked: string[] = [];
+    let mayAnswer: PromiseWithResolvers<void> | null = null;
     next.onFetch(
       answer(GamesDocument, async ({ input, sort }) => {
         const search = `${input.sportType ?? "every"}-${[sort].flat()[0]?.direction}`;
-        asked.push(search);
-        if (asked.length > 1) await mayAnswer.promise;
+        await mayAnswer?.promise;
         return { data: { games: mockGameList([mockGameCard({ id: search })]) } };
       }),
     );
@@ -227,9 +225,9 @@ test.describe("Games List Page", () => {
     await page.goto("/en/games");
     await waitUntilLive(page.getByRole("button", { name: "Newest First" }));
 
+    mayAnswer = Promise.withResolvers<void>();
     await chooseSport(page, "Tennis");
     await page.getByRole("button", { name: "Newest First" }).click();
-    await expect.poll(() => asked.at(-1)).toBe("TENNIS-ASC");
     await expect(loading).toHaveCount(1);
     await expect(listFor("every-DESC")).toBeVisible();
     mayAnswer.resolve();
@@ -241,7 +239,8 @@ test.describe("Games List Page", () => {
     await chooseSport(page, "Soccer");
     await chooseSport(page, "Tennis");
     await page.getByRole("button", { name: "Oldest First" }).click();
-    await expect.poll(() => asked.at(-1)).toBe("TENNIS-DESC");
+    await expect(loading).toHaveCount(1);
+    await expect(listFor("TENNIS-ASC")).toBeVisible();
     mayAnswer.resolve();
     await expect(listFor("TENNIS-DESC")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/games\?sportType=TENNIS&sortDir=DESC$/);
