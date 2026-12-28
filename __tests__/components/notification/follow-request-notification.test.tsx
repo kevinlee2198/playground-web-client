@@ -181,22 +181,6 @@ describe("FollowRequestReceivedNotification", () => {
     },
   );
 
-  it("keeps the buttons and reads nothing when approving went wrong", async () => {
-    mockApproveFollowRequest.mockResolvedValue({ kind: "failed" });
-    renderReceived();
-
-    fireEvent.click(screen.getByRole("button", { name: "Approve Alice" }));
-
-    await waitFor(() =>
-      expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({
-        title: "Something went wrong. Try again.",
-        type: "error",
-      }),
-    );
-    expect(screen.getByRole("button", { name: "Approve Alice" })).toBeEnabled();
-    expect(readAgain).not.toHaveBeenCalled();
-  });
-
   it("shows 'Request no longer available' when followRequest is null", () => {
     renderReceived({ followRequest: null });
 

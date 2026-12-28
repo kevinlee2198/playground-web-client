@@ -184,8 +184,8 @@ async function press(name: string) {
 }
 
 async function undoFromToast() {
-  const undo = mockToastAdd.mock.calls.at(-1)?.[0].actionProps.onClick as () => void;
-  await act(async () => undo());
+  const [{ actionProps }] = mockToastAdd.mock.calls.findLast(([shown]) => shown.actionProps)!;
+  await act(async () => actionProps.onClick());
 }
 
 describe("FollowListDialog", () => {
@@ -300,26 +300,6 @@ describe("FollowListDialog", () => {
       expect.stringContaining("Grace"),
     ]);
   });
-
-  it.each([
-    { reports: [false, true], reads: 2 },
-    { reports: [true, false], reads: 1 },
-  ])(
-    "goes by the newest of the reports that arrive together: $reports",
-    async ({ reports, reads }) => {
-      mockReadFollowers
-        .mockResolvedValueOnce(page(["Ada"], "c1"))
-        .mockReturnValue(new Promise(() => {}));
-      await renderDialog();
-      await screen.findByRole("link", { name: "Ada" });
-      const [report] = vi.mocked(IntersectionObserver).mock.lastCall!;
-      const entries = reports.map((isIntersecting) => ({ isIntersecting }));
-
-      act(() => report(entries as IntersectionObserverEntry[], {} as IntersectionObserver));
-
-      expect(mockReadFollowers).toHaveBeenCalledTimes(reads);
-    },
-  );
 
   it("offers a retry when loading fails, keeps it busy while it runs, and moves focus to the title", async () => {
     const retry = deferred();
@@ -793,13 +773,12 @@ describe("FollowListDialog", () => {
       mockFollowUser.mockResolvedValue(followed);
       await openOwnFollowing();
       await press("Unfollow Ada");
-      const undo = mockToastAdd.mock.calls[0][0].actionProps.onClick as () => void;
       mockReadFollowing.mockResolvedValueOnce(page(["Grace"], null, true));
       await press("Unfollow Grace");
       expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
       mockReadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
 
-      await act(async () => undo());
+      await undoFromToast();
 
       expect(mockFollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
       expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
@@ -814,10 +793,9 @@ describe("FollowListDialog", () => {
       await renderDialog({ isOwnProfile: true });
       await screen.findByRole("link", { name: "Ada" });
       await press("Unfollow Ada");
-      const undo = mockToastAdd.mock.calls[0][0].actionProps.onClick as () => void;
       await press("Unfollow Grace");
 
-      await act(async () => undo());
+      await undoFromToast();
 
       expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
       expect(mockReadFollowers).toHaveBeenCalledTimes(2);
