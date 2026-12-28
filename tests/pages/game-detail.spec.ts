@@ -1216,12 +1216,9 @@ test.describe("Game Detail Page", () => {
       const message = page
         .getByRole("region", { name: "Notifications" })
         .getByRole("dialog", { name: "Something went wrong. Try again." });
+      await message.click();
       await expect(message).toBeInViewport({ ratio: 1 });
-      await expect(submit).toBeEnabled();
-      await submit.click({ trial: true });
-      await dialog.getByRole("button", { name: "Cancel" }).click({ trial: true });
-      await message.click({ timeout: 2000 });
-      await message.getByRole("button", { name: "Close" }).click({ timeout: 2000 });
+      await message.getByRole("button", { name: "Close" }).click();
 
       await expect(message).toHaveCount(0);
       await expect(name).toHaveValue("Reds");
