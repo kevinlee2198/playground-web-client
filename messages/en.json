@@ -39,6 +39,7 @@
       "noResults": "No results found"
     },
     "success": {
+      "contentUpdated": "Content updated",
       "ownershipTransferred": "Ownership transferred successfully"
     },
     "errors": {

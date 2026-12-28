@@ -100,9 +100,9 @@ async function renderLeague(
 
         {season ? (
           <LeagueTabs
-            games={seasonPart(season.id, <GamesPart leagueId={league.id} seasonId={season.id} />)}
-            table={seasonPart(season.id, <TablePart leagueId={league.id} seasonId={season.id} />)}
-            teams={seasonPart(season.id, <TeamsPart leagueId={league.id} seasonId={season.id} />)}
+            games={seasonPart(<GamesPart leagueId={league.id} seasonId={season.id} />)}
+            table={seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />)}
+            teams={seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />)}
           />
         ) : (
           <NothingYet missing="games" />
@@ -112,12 +112,8 @@ async function renderLeague(
   );
 }
 
-function seasonPart(seasonId: string, part: ReactNode) {
-  return (
-    <Suspense key={seasonId} fallback={<SeasonPartSkeleton />}>
-      {part}
-    </Suspense>
-  );
+function seasonPart(part: ReactNode) {
+  return <Suspense fallback={<SeasonPartSkeleton />}>{part}</Suspense>;
 }
 
 async function GamesPart({ leagueId, seasonId }: SeasonPartProps) {

@@ -19,12 +19,15 @@ interface SeasonSelectProps {
 export function SeasonSelect({ seasons, seasonId }: SeasonSelectProps) {
   const t = useTranslations("leagues");
   const { latestParams, changeParams } = useLatestParams();
+  const chosen = latestParams.get("season") || seasonId;
 
   return (
     <div className="flex max-w-full items-center gap-2">
       <Select
-        value={latestParams.get("season") || seasonId}
-        onValueChange={(season) => changeParams({ season })}
+        value={chosen}
+        onValueChange={(season) => {
+          if (season !== chosen) changeParams({ season });
+        }}
         items={seasons.map(({ id, name }) => ({ value: id, label: name }))}
       >
         <SelectTrigger aria-label={t("season")}>

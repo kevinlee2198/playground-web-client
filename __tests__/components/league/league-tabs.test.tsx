@@ -32,12 +32,21 @@ beforeEach(() => {
   );
 });
 
-async function chooseAutumn() {
+async function chooseSeason(name: string) {
   fireEvent.click(screen.getByRole("combobox", { name: "Season" }));
-  const autumn = await screen.findByRole("option", { name: "Autumn 2026" });
-  fireEvent.pointerDown(autumn, { pointerType: "mouse" });
-  fireEvent.click(autumn);
+  const season = await screen.findByRole("option", { name });
+  fireEvent.pointerDown(season, { pointerType: "mouse" });
+  fireEvent.click(season);
 }
+
+const chooseAutumn = () => chooseSeason("Autumn 2026");
+
+it("reads nothing when the season that is shown is chosen", async () => {
+  await chooseSeason("Spring 2027");
+
+  await waitFor(() => expect(screen.queryByRole("option")).not.toBeInTheDocument());
+  expect(push).not.toHaveBeenCalled();
+});
 
 it("opens a tab without reading the page again", () => {
   fireEvent.click(screen.getByRole("tab", { name: "Table" }));

@@ -6,10 +6,20 @@ import { useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
 let sendsRunning = 0;
+let updatesShown = 0;
+
+function tellAll() {
+  listeners.forEach((listener) => listener());
+}
 
 function countSends(change: 1 | -1) {
   sendsRunning += change;
-  listeners.forEach((listener) => listener());
+  tellAll();
+}
+
+function countUpdates(change: 1 | -1) {
+  updatesShown += change;
+  tellAll();
 }
 
 export async function announceWhile<T>(sending: Promise<T>): Promise<T> {
@@ -21,6 +31,11 @@ export async function announceWhile<T>(sending: Promise<T>): Promise<T> {
   }
 }
 
+export function announceUpdate(): () => void {
+  countUpdates(1);
+  return () => countUpdates(-1);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -29,17 +44,23 @@ function subscribe(listener: () => void) {
 }
 
 export function SendStatus() {
-  const t = useTranslations("common.pending");
+  const t = useTranslations("common");
   const isSending = useSyncExternalStore(
     subscribe,
     () => sendsRunning > 0,
+    () => false,
+  );
+  const isUpdated = useSyncExternalStore(
+    subscribe,
+    () => updatesShown > 0,
     () => false,
   );
   const isSlow = useLastsLonger(isSending, NOTICED_AFTER_MS);
 
   return (
     <div aria-live="polite" className="sr-only">
-      {isSlow ? t("sending") : null}
+      {isSlow ? t("pending.sending") : null}
+      {isUpdated ? <p>{t("success.contentUpdated")}</p> : null}
     </div>
   );
 }

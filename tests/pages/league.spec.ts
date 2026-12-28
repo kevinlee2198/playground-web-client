@@ -245,6 +245,49 @@ test.describe("League Page", () => {
     await expect(page).toHaveURL(/\/en\/league\/7$/);
   });
 
+  test("the shown season stays until the chosen one's table is there, and then the page says so", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    answerLeague(next, {
+      currentSeason: { id: "72" },
+      seasons: {
+        edges: [
+          { node: { id: "72", name: "Spring 2027" } },
+          { node: { id: "71", name: "Autumn 2026" } },
+        ],
+      },
+    });
+    answerSeason(next, {}, "standings");
+    const isAsked = Promise.withResolvers<void>();
+    const mayAnswer = Promise.withResolvers<void>();
+    next.onFetch(
+      answer(SeasonStandingsDocument, async ({ seasonId }) => {
+        if (seasonId === "71") {
+          isAsked.resolve();
+          await mayAnswer.promise;
+        }
+        const standings = [mockStandingsRow(`Team of ${seasonId}`)];
+        return { data: { league: { season: { standings } } } };
+      }),
+    );
+    await page.goto(`${LEAGUE}?tab=table`);
+    const season = page.getByRole("combobox", { name: "Season" });
+    await expect(page.getByText("Team of 72")).toBeVisible();
+    await waitUntilLive(season);
+
+    await season.click();
+    await page.getByRole("option", { name: "Autumn 2026" }).click();
+    await isAsked.promise;
+    await expect(page.getByRole("status").getByText("Loading…")).toBeAttached();
+    await expect(page.getByText("Team of 72")).toBeVisible();
+    await expect(page.getByText("Content updated")).toHaveCount(0);
+
+    mayAnswer.resolve();
+    await expect(page.getByText("Team of 71")).toBeVisible();
+    await expect(page.getByText("Content updated")).toHaveCount(1);
+  });
+
   test("a season without games and teams says so", async ({ unauthenticatedPage: page, next }) => {
     answerLeague(next);
     answerSeason(next, { games: [], standings: [], teams: [] });
