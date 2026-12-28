@@ -13,7 +13,7 @@ const { authExchange, readToken, notFound, clientProps } = vi.hoisted(() => ({
 
 vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
-vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("next/navigation", () => ({ notFound, useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
