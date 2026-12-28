@@ -3,7 +3,8 @@
 import { FollowButton } from "@/components/profile/follow-button";
 import { FollowsYouBadge } from "@/components/profile/follows-you-badge";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { useRef } from "react";
 import type { UserSearchResultFragment } from "./user-search-result.generated";
 
 interface UserSearchResultProps {
@@ -19,9 +20,17 @@ export function userSearchResultId(userId: string) {
 export function UserSearchResult({ user, isAuthenticated, readAgain }: UserSearchResultProps) {
   const showFollowControls =
     isAuthenticated && user.viewerFollowsUser !== null;
+  const router = useRouter();
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  function handleFollowChange() {
+    const isRowGone = !rowRef.current;
+    if (isRowGone) router.refresh();
+  }
 
   return (
     <div
+      ref={rowRef}
       id={userSearchResultId(user.id)}
       className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted"
     >
@@ -40,7 +49,7 @@ export function UserSearchResult({ user, isAuthenticated, readAgain }: UserSearc
       {showFollowControls && (
         <div className="flex shrink-0 items-center gap-2">
           {user.userFollowsViewer === true && <FollowsYouBadge />}
-          <FollowButton user={user} readAgain={readAgain} />
+          <FollowButton user={user} onFollowChange={handleFollowChange} readAgain={readAgain} />
         </div>
       )}
     </div>

@@ -819,4 +819,20 @@ describe("FollowListDialog", () => {
       expect(mockReadFollowers).toHaveBeenCalledTimes(2);
     });
   });
+
+  it("has the page that is open now read again when Undo follows somebody after somebody else's list was left", async () => {
+    mockUnfollowUser.mockResolvedValueOnce(unfollowed(true));
+    mockFollowUser.mockResolvedValue(followed);
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada"], null, true));
+    const { unmount } = await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await press("Unfollow Ada");
+    expect(mockRefresh).not.toHaveBeenCalled();
+    unmount();
+
+    await undoFromToast();
+
+    expect(mockFollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+    expect(mockRefresh).toHaveBeenCalledOnce();
+  });
 });

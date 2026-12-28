@@ -290,8 +290,8 @@ function FollowRow({
 
   function handleFollowChange(follow: Follow) {
     setFollow(follow);
-    if (isOwnProfile) router.refresh();
     const isRowGone = !rowRef.current;
+    if (isOwnProfile || isRowGone) router.refresh();
     if (isRowGone) onReadAgain();
   }
 
