@@ -1,4 +1,4 @@
-# From the backend at 6037d2e73276a958167bb172cbe0e8758a2a47b7
+# From the backend at 0f25baec5b09e11fc1d320121896022d26723d8e
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -906,7 +906,11 @@ input AddGameMediaLinkInput {
 }
 
 type AddGameMediaLinkResponse {
-  gameMedia: GameMedia!
+  """
+  Null if the link was already in the game and Game.media leaves its item out for you, because you and the person who
+  added it are in a block (either of you blocked the other).
+  """
+  gameMedia: GameMedia
 }
 
 union AddGameMediaLinkResult =
@@ -6809,8 +6813,8 @@ type Mutation {
   """
   Add an external link (URL) as a GameMedia item to a game.
   Phase 2 of the Add Link flow -- call resolveUrl first to obtain the preview.
-  Refused for the same reasons as resolveUrl, and the URL is checked again. A URL that is already in the game returns
-  its existing item.
+  Refused for the same reasons as resolveUrl, and the URL is checked again. A URL that is already in the game is
+  not added again and returns its existing item, if Game.media shows it to you.
   """
   addGameMediaLink(input: AddGameMediaLinkInput!): AddGameMediaLinkResult!
   """
