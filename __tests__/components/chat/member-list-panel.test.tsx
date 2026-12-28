@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { type ComponentProps, type ReactNode, useImperativeHandle, useState } from "react";
 import { stubEndOfListInView } from "../../helpers/intersection-observer";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
@@ -503,6 +504,15 @@ describe("adding people", () => {
       ],
     },
   };
+
+  it("keeps who was chosen after a press outside", async () => {
+    await chooseTwo();
+
+    pressOutsideDialog();
+
+    expect(choose("9")).toHaveAttribute("aria-pressed", "true");
+    expect(choose("10")).toHaveAttribute("aria-pressed", "true");
+  });
 
   it.each(["Close", "Cancel"])("forgets who was chosen when it is closed with %s", async (closeButton) => {
     const { dialog } = await chooseTwo();

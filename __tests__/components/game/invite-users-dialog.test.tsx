@@ -7,6 +7,7 @@ import type { GameInvitationFragment } from "@/components/game/invite-users-dial
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { foundPeople } from "../../helpers/found-users";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 
 const { mockReadInvitations, mockSendInvitations, mockCancelInvitation, mockSearchUsers } =
   vi.hoisted(() => ({
@@ -180,6 +181,18 @@ describe("InviteUsersDialog", () => {
 
     const dialogElement = await screen.findByRole("dialog");
     expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading…");
+  });
+
+  it("stays open after a press outside, and closes by the X", async () => {
+    const onOpenChange = vi.fn();
+    render(dialog(true, onOpenChange));
+    await screen.findByText("Carol King");
+
+    pressOutsideDialog();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    pressButton("Close");
+    expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([false]);
   });
 
   it("searches after typing and stages a picked user", async () => {
