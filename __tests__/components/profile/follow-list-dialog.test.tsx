@@ -829,6 +829,31 @@ describe("FollowListDialog", () => {
       expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
     });
 
+    it("shows an undone unfollow in the list that was opened again meanwhile", async () => {
+      mockUnfollowUser.mockResolvedValueOnce(unfollowed(true));
+      mockFollowUser.mockResolvedValue(followed);
+      mockReadFollowing
+        .mockResolvedValueOnce(page(["Ada", "Grace"], null, true))
+        .mockResolvedValueOnce(page(["Grace"], null, true))
+        .mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+      const own = { isOwnProfile: true, type: "following" } as const;
+      const { rerender } = await renderDialog(own);
+      await screen.findByRole("link", { name: "Ada" });
+      await press("Unfollow Ada");
+      rerender(dialog({ ...own, open: false }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      rerender(dialog(own));
+      await screen.findByRole("link", { name: "Grace" });
+      expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+      mockRefresh.mockClear();
+
+      await undoFromToast();
+
+      expect(mockFollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
+      expect(mockRefresh).toHaveBeenCalledOnce();
+    });
+
     it("shows an undone unfollow in a row that was read again meanwhile", async () => {
       mockUnfollowUser.mockResolvedValueOnce(unfollowed(true)).mockResolvedValueOnce(refused);
       mockFollowUser.mockResolvedValue(followed);
