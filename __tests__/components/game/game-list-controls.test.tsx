@@ -97,6 +97,17 @@ it("sorts by start date when the address asks for a distance, which this list do
 });
 
 it.each([
+  { sortField: "START_DATE", sortDir: "ASC", name: "Oldest First" },
+  { sortField: "START_DATE", sortDir: "DESC", name: "Newest First" },
+  { sortField: "GAME_STATUS", sortDir: "ASC", name: "Ascending" },
+  { sortField: "GAME_STATUS", sortDir: "DESC", name: "Descending" },
+])("calls the direction $sortDir of $sortField $name", ({ sortField, sortDir, name }) => {
+  openAt(`sortField=${sortField}&sortDir=${sortDir}`);
+
+  expect(screen.getByRole("button", { name })).toBeInTheDocument();
+});
+
+it.each([
   {
     choice: "the direction",
     press: () => fireEvent.click(screen.getByTitle("Newest First")),

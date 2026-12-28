@@ -229,8 +229,14 @@
         "GAME_STATUS": "Status"
       },
       "direction": {
-        "ASC": "Oldest First",
-        "DESC": "Newest First"
+        "START_DATE": {
+          "ASC": "Oldest First",
+          "DESC": "Newest First"
+        },
+        "GAME_STATUS": {
+          "ASC": "Ascending",
+          "DESC": "Descending"
+        }
       }
     },
     "discover": {

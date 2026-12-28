@@ -1,6 +1,6 @@
 "use client";
 
-import { GameListSortFields } from "@/components/game/game-list-search";
+import { type GameListSearch, GameListSortFields } from "@/components/game/game-list-search";
 import { ChoiceLoading } from "@/components/playground/choice-loading";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -14,12 +14,11 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SortDirection } from "@/graphql/enums.generated";
 import { useLatestParams } from "@/hooks/use-latest-params";
-import type { GameSortParams } from "@/lib/types/game";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface GameListSortProps {
-  currentSort: GameSortParams;
+  currentSort: GameListSearch["sort"];
   myGames: boolean;
   myGamesFilter?: string;
 }
@@ -103,7 +102,7 @@ export function GameListSort({
                   : SortDirection.ASC,
             })
           }
-          title={t(`game.sort.direction.${currentSort.direction}`)}
+          title={t(`game.sort.direction.${currentSort.field}.${currentSort.direction}`)}
         >
           {currentSort.direction === "ASC" ? (
             <ArrowUp className="h-4 w-4" />

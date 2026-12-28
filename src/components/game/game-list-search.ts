@@ -9,7 +9,7 @@ export interface GameListSearch {
   filters: GameFilterInput;
   statusChoice: StatusChoice | null;
   myGamesFilter: string | undefined;
-  sort: GameSortParams;
+  sort: GameSortParams & { field: (typeof GameListSortFields)[number] };
 }
 
 export function gameListSearchOf(
