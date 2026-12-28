@@ -1119,3 +1119,29 @@ describe("signing out while an action is still running", () => {
     expect(await read()).toEqual({ kind: "noSession" });
   });
 });
+
+describe("when Keycloak was down while the server started", () => {
+  it("sends a read with a stored token, nothing once it has expired, and sends again when Keycloak is back", async () => {
+    const jar = await signedIn();
+    const stored = newestToken();
+    keycloak.available = false;
+    await loadAuth(keycloak);
+    const { authRequest } = await import("@/lib/graphql/request");
+    const read = async () => {
+      const { result } = await runServerAction(jar, () =>
+        authRequest(MeDocument).catch((error: unknown) => error),
+      );
+      return result;
+    };
+
+    expect(await read()).toEqual({ data: {} });
+    travel(5 * MINUTE);
+    expect(await read()).toEqual(new Error(UNAVAILABLE));
+    expect(received).toEqual([`Bearer ${stored}`]);
+
+    keycloak.available = true;
+    expect(await read()).toEqual({ data: {} });
+    expect(received).toEqual([`Bearer ${stored}`, `Bearer ${newestToken()}`]);
+    expect(newestToken()).not.toBe(stored);
+  });
+});
