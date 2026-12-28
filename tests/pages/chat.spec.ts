@@ -599,6 +599,49 @@ test.describe("Chat Page", () => {
     await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
   });
 
+  test("on a phone the browser's Back leaves the chats after a chat that was read again was reopened with Forward", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    answerFeed(next, []);
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({ id: "room-1" }),
+        messages: [mockTextMessage({ id: "own", content: "Own", user: CHAT_CURRENT_USER })],
+      },
+    ]);
+    next.onFetch(
+      answer(DeleteChatMessageDocument, () => ({
+        data: { deleteChatMessage: { __typename: "RefusedError" as const, reference: "refused" } },
+      })),
+    );
+    const row = roomInList(page, "Chat number 1");
+    const message = page.locator("#message-own");
+    await page.goto("/en");
+    await page.getByRole("link", { name: "Messages", exact: true }).click();
+    await waitUntilLive(row);
+    await row.click();
+    await message.getByRole("button", { name: "More options" }).press("Enter");
+    await page.getByRole("menuitem", { name: "Delete" }).press("Enter");
+    const question = page.getByRole("alertdialog");
+    await question.getByRole("button", { name: "Delete" }).press("Enter");
+    // React closes the question in the same step in which Next shows the page it has read again.
+    await expect(question).toHaveCount(0);
+
+    await page.goBack();
+    await expect(row).toBeVisible();
+    await page.goForward();
+    await expect(message).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(row).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/chat$/);
+    await page.goBack();
+
+    await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
+  });
+
   test("the Messages tab closes the open chat on a phone, as Back does, and leaves it open beside the list", async ({
     authenticatedPage: page,
     next,

@@ -475,14 +475,6 @@ class FakeIntersectionObserver {
   disconnect() {}
 }
 
-function chatLayout(rooms: ChatRoomNode[], hasMore: boolean) {
-  return (
-    <NextIntlClientProvider locale="en" messages={messages} timeZone="America/New_York">
-      <ChatLayout firstPage={page(rooms, hasMore)} currentUserId={me.id} />
-    </NextIntlClientProvider>
-  );
-}
-
 function renderLayout({
   rooms = [alpha, bravo, charlie],
   hasMore = false,
@@ -490,7 +482,12 @@ function renderLayout({
   wrapper = undefined as typeof StrictMode | undefined,
 } = {}) {
   if (roomInAddress) window.history.replaceState(null, "", `/en/chat?room=${roomInAddress}`);
-  return render(chatLayout(rooms, hasMore), { wrapper });
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="America/New_York">
+      <ChatLayout firstPage={page(rooms, hasMore)} currentUserId={me.id} />
+    </NextIntlClientProvider>,
+    { wrapper },
+  );
 }
 
 async function openRoom(roomId: string) {
@@ -1559,23 +1556,6 @@ describe("ChatLayout address", () => {
 
     await waitFor(() => expect(window.history.state).toBe("the list's entry"));
     expect(address()).toBe("/en/chat");
-  });
-
-  it("goes back to the list's entry from a chat that was read again, left with Back and reopened with Forward", async () => {
-    window.history.pushState("the list's entry", "");
-    const { rerender } = renderLayout();
-    fireEvent.click(roomButton("Bravo"));
-    window.history.replaceState(null, "", address());
-    rerender(chatLayout([alpha, bravo, charlie], false));
-
-    act(() => window.history.back());
-    await waitFor(() => expect(address()).toBe("/en/chat"));
-    act(() => window.history.forward());
-    await waitFor(() => expect(address()).toBe("/en/chat?room=r-bravo"));
-    fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-
-    await waitFor(() => expect(address()).toBe("/en/chat"));
-    expect(window.history.state).toBe("the list's entry");
   });
 
   it("goes back one step when a chat is closed twice before the browser has gone back", async () => {
