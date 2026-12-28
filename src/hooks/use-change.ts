@@ -1,7 +1,7 @@
 import { usePageSubject } from "@/components/auth/page-person";
 import { announceWhile } from "@/components/playground/send-status";
 import { toast } from "@/components/ui/toast";
-import { focusedControl } from "@/lib/focused-control";
+import { focusedControl, isFocusLost } from "@/lib/focused-control";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
 import { useTranslations } from "next-intl";
 import { unstable_rethrow } from "next/navigation";
@@ -66,7 +66,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
 
   useEffect(() => {
     // The browser takes the focus from a control that is disabled while the change is sent.
-    if (isSaving || document.activeElement !== document.body) return;
+    if (isSaving || !isFocusLost()) return;
     if (sentFrom.current instanceof HTMLElement) sentFrom.current.focus({ preventScroll: true });
   }, [isSaving]);
 

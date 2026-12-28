@@ -3,6 +3,7 @@
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographyMuted } from "@/components/ui/typography";
+import { isFocusLost } from "@/lib/focused-control";
 import {
   STAT_CATEGORIES,
   type StatCategoryKey,
@@ -175,7 +176,7 @@ function GridTable<K extends StatCategoryKey>({
   });
 
   const takeBackLostFocus = useEffectEvent(() => {
-    if (!holdsFocus.current || document.activeElement !== document.body) return;
+    if (!holdsFocus.current || !isFocusLost()) return;
     const open = activeCell.openCell();
     if (open) activeCell.stopEditing(open);
     focusCell(activeCell.get());

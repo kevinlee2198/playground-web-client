@@ -16,6 +16,7 @@ import { type ChatRoomEvent, useChatEvents } from "@/hooks/use-chat-events";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
+import { isFocusLost } from "@/lib/focused-control";
 import { MessageSquarePlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -77,8 +78,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     if (shownBefore === selectedRoomId) return;
     shownRoomIdRef.current = selectedRoomId;
 
-    const focused = document.activeElement;
-    if (focused !== document.body && focused?.checkVisibility()) return;
+    if (!isFocusLost() && document.activeElement?.checkVisibility()) return;
     if (selectedRoomId) {
       focusHeading(conversationId);
     } else {

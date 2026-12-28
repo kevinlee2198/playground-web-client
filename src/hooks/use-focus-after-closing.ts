@@ -1,4 +1,5 @@
 import { focusHeading } from "@/lib/focus-heading";
+import { isFocusLost } from "@/lib/focused-control";
 import { useEffect, useRef, type RefObject } from "react";
 
 export function useFocusAfterClosing(
@@ -11,7 +12,7 @@ export function useFocusAfterClosing(
   useEffect(() => {
     const hasClosed = wasOpen.current && !isOpen;
     wasOpen.current = isOpen;
-    if (!hasClosed || document.activeElement !== document.body) return;
+    if (!hasClosed || !isFocusLost()) return;
     if (openerRef.current) openerRef.current.focus();
     else if (idWithoutOpener) focusHeading(idWithoutOpener);
   }, [isOpen, idWithoutOpener]);

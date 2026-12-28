@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadError } from "@/components/playground/load-error";
+import { isFocusLost } from "@/lib/focused-control";
 import { useLayoutEffect, useRef, type ComponentProps } from "react";
 
 export function LoadMoreError(props: ComponentProps<typeof LoadError>) {
@@ -8,7 +9,7 @@ export function LoadMoreError(props: ComponentProps<typeof LoadError>) {
   const takesFocus = useRef(false);
 
   useLayoutEffect(() => {
-    if (document.activeElement === document.body) takesFocus.current = true;
+    if (isFocusLost()) takesFocus.current = true;
     if (takesFocus.current) ref.current?.querySelector("button")?.focus();
   }, []);
 
