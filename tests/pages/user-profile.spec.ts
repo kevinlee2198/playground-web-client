@@ -319,7 +319,7 @@ test.describe("User Profile Page", () => {
     next.onFetch(
       answer(ProfileGamesDocument, () =>
         backendDown
-          ? { data: null }
+          ? new Response(null, { status: 503 })
           : { data: { games: mockGameList(historyGames) } },
       ),
     );
