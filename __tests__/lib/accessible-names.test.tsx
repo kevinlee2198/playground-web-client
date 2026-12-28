@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { type AnyFieldApi, useForm } from "@tanstack/react-form";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { useEffect, type ComponentProps, type ReactElement } from "react";
 import { expect, it, vi } from "vitest";
@@ -23,7 +24,13 @@ import { NotificationItem } from "@/components/notification/notification-item";
 import Footer from "@/components/playground/footer";
 import { TabBar } from "@/components/playground/tab-bar";
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import {
+  FormComboboxField,
+  FormDateTimeField,
+  FormSelectField,
+  FormTextField,
+} from "@/components/ui/form-field";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Toaster, toast } from "@/components/ui/toast";
 
@@ -38,6 +45,7 @@ const translated = {
       declinePerson: "{name} ablehnen",
       close: "Schließen",
     },
+    labels: { ...common.labels, required: "(Pflichtfeld)", noResults: "Nichts gefunden." },
   },
   follow: { ...follow, requests: { ...follow.requests, approvePerson: "{name} annehmen" } },
   nav: { ...nav, label: "Hauptnavigation", footer: { ...nav.footer, label: "Fußzeile" } },
@@ -77,6 +85,11 @@ function ToasterWithMessage() {
   return <Toaster />;
 }
 
+function OneFieldForm({ renderField }: { renderField: (field: AnyFieldApi) => ReactElement }) {
+  const form = useForm({ defaultValues: { sport: "2026-12-16T19:13" } });
+  return <form.Field name="sport">{renderField}</form.Field>;
+}
+
 function renderTranslated(element: ReactElement) {
   render(
     <NextIntlClientProvider locale="en" messages={translated} timeZone="UTC">
@@ -107,4 +120,47 @@ it.each([
   renderTranslated(element);
 
   expect(screen.getByRole("button", { name: "Schließen" })).toBeInTheDocument();
+});
+
+it("takes the text of a dialog footer's Close from the messages", () => {
+  renderTranslated(
+    <Dialog open>
+      <DialogContent showCloseButton={false}>
+        <DialogFooter showCloseButton />
+      </DialogContent>
+    </Dialog>,
+  );
+
+  expect(screen.getByRole("button", { name: "Schließen" })).toBeInTheDocument();
+});
+
+const sports = [{ value: "TENNIS", label: "Tennis" }];
+
+it.each<[string, (field: AnyFieldApi) => ReactElement]>([
+  ["text", (field) => <FormTextField field={field} label="Sport" required />],
+  ["select", (field) => <FormSelectField field={field} label="Sport" options={sports} required />],
+  ["search", (field) => <FormComboboxField field={field} label="Sport" options={sports} required />],
+  [
+    "date",
+    (field) => <FormDateTimeField field={field} label="Sport" timeLabel="Time" required />,
+  ],
+])("takes the word for a required %s field from the messages", (_what, renderField) => {
+  renderTranslated(<OneFieldForm renderField={renderField} />);
+
+  expect(screen.getByLabelText(/^Sport\*? ?\(Pflichtfeld\)$/)).toBeInTheDocument();
+});
+
+it("takes the sentence of a search field that finds nothing from the messages", async () => {
+  renderTranslated(
+    <OneFieldForm
+      renderField={(field) => <FormComboboxField field={field} label="Sport" options={sports} />}
+    />,
+  );
+
+  fireEvent.input(screen.getByRole("combobox"), {
+    target: { value: "zzz" },
+    inputType: "insertText",
+  });
+
+  expect(await screen.findByText("Nichts gefunden.")).toBeInTheDocument();
 });

@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { useForm } from "@tanstack/react-form";
 import { describe, expect, it } from "vitest";
 import { FormComboboxField } from "@/components/ui/form-field";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const SPORTS = ["Not set", "Baseball", "Basketball", "Football", "Tennis"].map((label) => ({
   value: label.toUpperCase(),
@@ -18,7 +19,7 @@ function SportForm() {
 }
 
 function renderBox() {
-  render(<SportForm />);
+  renderWithMessages(<SportForm />);
   const box = screen.getByRole("combobox", { name: "Sport" });
   box.focus();
   return box;

@@ -30,7 +30,7 @@ import { deviceTimeZone, useViewerTimeZone } from "@/hooks/use-viewer-time-zone"
 import { formatLocalDateTime, localDateTimeIn } from "@/lib/game-date";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 export function toFieldErrors(errors: ReadonlyArray<unknown>) {
@@ -40,6 +40,17 @@ export function toFieldErrors(errors: ReadonlyArray<unknown>) {
     }
     return { message: String(e) };
   });
+}
+
+function RequiredMark() {
+  const t = useTranslations("common.labels");
+
+  return (
+    <>
+      <span className="ml-1 text-destructive" aria-hidden="true">*</span>
+      <span className="sr-only"> {t("required")}</span>
+    </>
+  );
 }
 
 interface FormTextFieldProps {
@@ -67,7 +78,7 @@ export function FormTextField({
     <Field data-invalid={isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
-        {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
+        {required && <RequiredMark />}
       </FieldLabel>
       <Input
         id={field.name}
@@ -173,7 +184,7 @@ export function FormSelectField({
     >
       <FieldLabel htmlFor={field.name}>
         {label}
-        {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
+        {required && <RequiredMark />}
       </FieldLabel>
       <Select
         value={selectedOptionValue(options, field.state.value)}
@@ -209,7 +220,6 @@ interface FormComboboxFieldProps {
   disabled?: boolean;
   placeholder?: string;
   options: { value: string; label: string }[];
-  emptyMessage?: string;
 }
 
 export function FormComboboxField({
@@ -219,8 +229,8 @@ export function FormComboboxField({
   disabled,
   placeholder,
   options,
-  emptyMessage = "No results found.",
 }: FormComboboxFieldProps) {
+  const t = useTranslations("common.labels");
   const selectedOption =
     options.find((opt) => opt.value === field.state.value) ?? null;
 
@@ -232,7 +242,7 @@ export function FormComboboxField({
     <Field data-invalid={isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
-        {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
+        {required && <RequiredMark />}
       </FieldLabel>
       <Combobox
         value={selectedOption}
@@ -254,7 +264,7 @@ export function FormComboboxField({
           showTrigger
         />
         <ComboboxContent>
-          <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
+          <ComboboxEmpty>{t("noResults")}</ComboboxEmpty>
           <ComboboxList>
             {(opt: (typeof options)[number]) => (
               <ComboboxItem key={opt.value} value={opt}>
@@ -328,7 +338,7 @@ export function FormDateTimeField({
     >
       <FieldLabel id={`${field.name}-label`} htmlFor={field.name}>
         {label}
-        {required && <><span className="ml-1 text-destructive" aria-hidden="true">*</span><span className="sr-only"> (required)</span></>}
+        {required && <RequiredMark />}
       </FieldLabel>
       <Popover>
         <PopoverTrigger
