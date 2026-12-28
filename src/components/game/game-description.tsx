@@ -25,7 +25,7 @@ export function GameDescription({ description }: GameDescriptionProps) {
   return (
     <div className="flex flex-col items-center gap-1 w-full max-w-prose text-center">
       <div id="game-description" ref={textRef} className={cn(!expanded && "line-clamp-2")}>
-        <TypographyMuted className="text-pretty">
+        <TypographyMuted className="text-pretty wrap-anywhere">
           {description}
         </TypographyMuted>
       </div>

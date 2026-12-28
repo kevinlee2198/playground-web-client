@@ -238,7 +238,7 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
         </TypographyMuted>
       )}
       {content.title && <TypographySmall>{content.title}</TypographySmall>}
-      <TypographyP as="span" className="block text-sm">
+      <TypographyP as="span" className="block text-sm wrap-anywhere">
         {content.body}
       </TypographyP>
       <TypographyMuted as="span" className="mt-1 block text-xs">

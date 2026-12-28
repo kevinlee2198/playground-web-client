@@ -253,10 +253,10 @@ export function MessageBubble({
       <MessageContent>
         {isGroupStart && (
           <MessageHeader className="gap-2">
-            <span className="font-semibold text-foreground">
+            <span className="truncate font-semibold text-foreground">
               {displayName}
             </span>
-            <span>{time}</span>
+            <span className="shrink-0">{time}</span>
           </MessageHeader>
         )}
 

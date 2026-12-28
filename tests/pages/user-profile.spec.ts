@@ -476,21 +476,22 @@ test.describe("User Profile Page", () => {
     await expect(field).toHaveValue("I play on Sundays");
   });
 
-  test("on a phone one very long word in a biography, shown or edited, does not widen the page", async ({
+  test("on a phone one very long word in a name or a biography, shown or edited, does not widen the page", async ({
     authenticatedPage: page,
     next,
   }) => {
+    const displayName = "W".repeat(50);
     const biography = "x".repeat(480);
     const widthOutOfView = () =>
       page.locator("html").evaluate((html) => html.scrollWidth - html.clientWidth);
     await page.setViewportSize({ width: 375, height: 667 });
     answerProfileGames(next);
-    answerProfile(next, { biography });
+    answerProfile(next, { displayName, biography });
     await page.goto("/en/user/otheruser");
     await expect(page.getByText(biography)).toBeVisible();
     expect(await widthOutOfView()).toBe(0);
 
-    answerOwnProfile(next, { biography });
+    answerOwnProfile(next, { displayName, biography });
     await page.goto("/en/user/testuser");
     const editBiography = page.getByRole("button", { name: "Edit biography" });
     await waitUntilLive(editBiography);

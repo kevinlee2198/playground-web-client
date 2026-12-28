@@ -71,7 +71,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
         </div>
 
         {game.gameStatus === GameStatus.SCHEDULED && matchup ? (
-          <TypographyLarge className="text-2xl font-bold font-heading text-pretty text-center">
+          <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty text-center wrap-anywhere">
             {matchup}
           </TypographyLarge>
         ) : null}

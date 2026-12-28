@@ -44,16 +44,16 @@ export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProp
           {user.canUpdate ? (
             <>
               <EditableDisplayName displayName={user.displayName} />
-              <p className="text-muted-foreground">@{user.username}</p>
+              <p className="text-muted-foreground wrap-anywhere">{`@${user.username}`}</p>
               <EditableBiography biography={user.biography} />
             </>
           ) : (
             <>
               <div>
-                <h1 className="text-3xl font-bold tracking-tight">
+                <h1 className="text-3xl font-bold tracking-tight wrap-anywhere">
                   {user.displayName}
                 </h1>
-                <p className="text-muted-foreground">@{user.username}</p>
+                <p className="text-muted-foreground wrap-anywhere">{`@${user.username}`}</p>
               </div>
               {user.biography && (
                 <p className="leading-7 text-sm wrap-anywhere">{user.biography}</p>

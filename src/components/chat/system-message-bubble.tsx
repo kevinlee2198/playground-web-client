@@ -13,7 +13,7 @@ export function SystemMessageBubble({ message }: SystemMessageBubbleProps) {
 
   return (
     <Marker className="justify-center py-2">
-      <MarkerContent className="flex-none italic">
+      <MarkerContent className="text-center italic">
         {t.has(message.__typename)
           ? t(message.__typename, { name: message.member.displayName })
           : null}
