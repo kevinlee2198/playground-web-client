@@ -125,6 +125,7 @@ export function GameParticipants({
       <Dialog
         open={showAddTeamDialog}
         onOpenChange={isAddingTeam ? undefined : setShowAddTeamDialog}
+        disablePointerDismissal
       >
         <DialogContent
           finalFocus={() =>
@@ -138,6 +139,7 @@ export function GameParticipants({
             change={addTeamChange}
             gameId={game.id}
             onSuccess={() => setShowAddTeamDialog(false)}
+            onCancel={() => setShowAddTeamDialog(false)}
           />
         </DialogContent>
       </Dialog>

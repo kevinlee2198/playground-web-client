@@ -298,6 +298,36 @@ test.describe("League Page", () => {
     expect(asked).toEqual([undefined, "cursor-20"]);
   });
 
+  test("on a phone of 320 pixels, a long name of the chosen season ends in an ellipsis, and the list shows it whole", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const name = "The season of the Northside Wanderers and Friends in 2027";
+    answerLeague(next, {
+      seasons: {
+        edges: [{ node: { id: "71", name } }, { node: { id: "70", name: "Spring 2026" } }],
+      },
+    });
+    answerSeason(next);
+    await page.goto(LEAGUE);
+    await expect(page.getByRole("link", { name: /Reds/ })).toBeVisible();
+
+    const chosen = page.getByRole("combobox", { name: "Season" }).getByText(name);
+    // Browsers draw the ellipsis only in a block, not in a flex box.
+    await expect(chosen).toHaveCSS("display", "block");
+    await expect(chosen).toHaveCSS("text-overflow", "ellipsis");
+    await expect(chosen).toHaveCSS("white-space", "nowrap");
+    expect(await chosen.evaluate((text) => text.scrollWidth > text.clientWidth)).toBe(true);
+
+    const select = page.getByRole("combobox", { name: "Season" });
+    await waitUntilLive(select);
+    await select.click();
+    const row = page.getByRole("option", { name });
+    await expect(row).toBeVisible();
+    expect(await row.evaluate((option) => option.scrollWidth <= option.clientWidth)).toBe(true);
+  });
+
   test("everything fits on a phone of 320 pixels, also with long names", async ({
     unauthenticatedPage: page,
     next,

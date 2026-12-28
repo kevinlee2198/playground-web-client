@@ -59,7 +59,11 @@ export function InviteUsersDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={isSending || isCancelling ? undefined : onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={isSending || isCancelling ? undefined : onOpenChange}
+      disablePointerDismissal
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle id={titleId}>{t("inviteUsers")}</DialogTitle>

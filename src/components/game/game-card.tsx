@@ -132,7 +132,7 @@ export function GameCard({
 
   return (
     <Link href={`/game/${game.id}`} className="block contain-inline-size group/game-card">
-      <article
+      <div
         className={cn(
           "relative overflow-hidden rounded-2xl bg-card text-card-foreground shadow-card transition-[transform,box-shadow] duration-[var(--duration-normal)] ease-[var(--ease-default)] touch-manipulation",
           "group-hover/game-card:-translate-y-0.5 group-hover/game-card:shadow-card-hover",
@@ -234,7 +234,7 @@ export function GameCard({
             ) : null}
           </div>
         </div>
-      </article>
+      </div>
     </Link>
   );
 }

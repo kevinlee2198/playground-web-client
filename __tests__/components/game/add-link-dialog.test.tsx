@@ -14,6 +14,7 @@ import { AddLinkDialog } from "@/components/game/add-link-dialog";
 import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
 import { toast } from "@/components/ui/toast";
 import type { MediaSource, MediaType } from "@/graphql/enums.generated";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Resolved = Awaited<ReturnType<typeof resolveUrl>>;
@@ -201,6 +202,16 @@ describe("AddLinkDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
     fireEvent.keyDown(linkField(), { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalled();
+  });
+
+  it("stays open after a press outside, and closes by Cancel", () => {
+    renderWithMessages(dialog());
+
+    pressOutsideDialog();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it("drops the preview of the link before while another one is checked", async () => {

@@ -184,7 +184,7 @@ export function FormSelectField({
         disabled={disabled}
         items={options}
       >
-        <SelectTrigger className="w-full">
+        <SelectTrigger id={field.name} className="w-full">
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>

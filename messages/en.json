@@ -226,8 +226,7 @@
       "title": "Sort",
       "field": {
         "START_DATE": "Start Date",
-        "GAME_STATUS": "Status",
-        "DISTANCE": "Distance"
+        "GAME_STATUS": "Status"
       },
       "direction": {
         "ASC": "Oldest First",

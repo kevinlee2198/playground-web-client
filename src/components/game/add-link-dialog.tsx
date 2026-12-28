@@ -108,6 +108,7 @@ export function AddLinkDialog({
       open={open}
       onOpenChange={isPending ? undefined : onOpenChange}
       onOpenChangeComplete={handleOpenChangeComplete}
+      disablePointerDismissal
     >
       <DialogContent finalFocus={finalFocus}>
         <DialogHeader>

@@ -361,7 +361,11 @@ export function MemberListPanel({
         </SheetContent>
       </Sheet>
 
-      <Dialog open={addDialogOpen} onOpenChange={handleAddDialogOpenChange}>
+      <Dialog
+        open={addDialogOpen}
+        onOpenChange={handleAddDialogOpenChange}
+        disablePointerDismissal
+      >
         <DialogContent finalFocus={focusAfterDialog}>
           <DialogHeader>
             <DialogTitle>{t("add")}</DialogTitle>

@@ -1,23 +1,30 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/components/game/add-team-form", () => ({
   AddTeamForm: ({
     change: [, send],
     onSuccess,
-  }: Pick<Parameters<typeof AddTeamForm>[0], "change" | "onSuccess">) => (
-    <button
-      type="button"
-      onClick={() =>
-        send((owner) => addTeamParticipant(owner, { requestId: "1", gameId: "1", name: "Reds" }), {
-          worked: onSuccess,
-          input: vi.fn(),
-        })
-      }
-    >
-      Save
-    </button>
+    onCancel,
+  }: Pick<Parameters<typeof AddTeamForm>[0], "change" | "onSuccess" | "onCancel">) => (
+    <>
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          send(
+            (owner) => addTeamParticipant(owner, { requestId: "1", gameId: "1", name: "Reds" }),
+            { worked: onSuccess, input: vi.fn() },
+          )
+        }
+      >
+        Save
+      </button>
+    </>
   ),
 }));
 
@@ -399,6 +406,17 @@ describe("GameParticipants changes", () => {
       title: "That's no longer possible. This page now shows the latest.",
       type: "error",
     });
+  });
+
+  it("keeps the add-team dialog open after a press outside, and closes it by Cancel", async () => {
+    renderParticipants(all);
+    press("Add Team");
+
+    pressOutsideDialog();
+    expect(screen.getByRole("dialog", { name: "Add Team" })).toBeInTheDocument();
+
+    press("Cancel");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("keeps the add-team dialog open while it is saving, and closes it when the last team was added", async () => {

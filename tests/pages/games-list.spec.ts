@@ -64,14 +64,14 @@ test.describe("Games List Page", () => {
     await expect(btn).toHaveAttribute("href", /\/game$/);
   });
 
-  test("authenticated: game cards render with mock data", async ({
+  test("authenticated: a card is a link named by the game it shows", async ({
     authenticatedPage,
     next,
   }) => {
     answerGames(next);
     await authenticatedPage.goto("/en/games");
     await expect(
-      authenticatedPage.getByText("Test City, TS").first(),
+      authenticatedPage.getByRole("link", { name: /Basketball · 5v5.*Test City, TS/ }),
     ).toBeVisible();
   });
 
