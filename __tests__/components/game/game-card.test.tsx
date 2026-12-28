@@ -24,6 +24,7 @@ vi.mock("next-intl", async (importOriginal) => ({
 }));
 
 import { GameCard } from "@/components/game/game-card";
+import type { GameCardFragment } from "@/components/game/game-card.generated";
 import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import { pointsScore } from "../../../tests/fixtures/mock-data/games";
@@ -247,9 +248,34 @@ describe("GameCard", () => {
     expect(link).toHaveAttribute("href", "/game/1");
   });
 
-  it("shows location in meta row for completed games", () => {
-    renderWithMessages(<GameCard game={basketballGameCard()} />);
-    expect(screen.getByText("Los Angeles, CA")).toBeInTheDocument();
+  it.each<[string, GameCardFragment["place"], number | null, string | undefined]>([
+    [
+      "a name and a city",
+      { name: "Riverside Park", address: { city: "Los Angeles", state: "CA" } },
+      null,
+      "Riverside Park · Los Angeles, CA",
+    ],
+    [
+      "a name, a city and a distance",
+      { name: "Riverside Park", address: { city: "Los Angeles", state: "CA" } },
+      1609.344,
+      "Riverside Park · Los Angeles, CA · 1.0 mi",
+    ],
+    [
+      "no name",
+      { name: null, address: { city: "Los Angeles", state: "CA" } },
+      null,
+      "Los Angeles, CA",
+    ],
+    ["only a city", { name: null, address: { city: "Berlin", state: null } }, null, "Berlin"],
+    ["typed words", { name: "Mike's garage", address: null }, null, "Mike's garage"],
+    ["no place", null, null, undefined],
+  ])("says where a game with %s is played", (_what, place, distance, text) => {
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ place })} distance={distance} />,
+    );
+    const row = container.querySelector(".lucide-map-pin")?.parentElement;
+    expect(row?.textContent?.replaceAll("\u00a0", " ")).toBe(text);
   });
 
   it("applies the sport wash to the card", () => {

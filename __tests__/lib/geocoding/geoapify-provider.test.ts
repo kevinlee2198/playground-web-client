@@ -68,11 +68,13 @@ it.each([
       result_type: "amenity",
     },
     street: "Broadway",
+    name: "Example Park",
   },
-])("maps $kind", async ({ result, street }) => {
+])("maps $kind", async ({ result, street, name }) => {
   expect(await search({ ...inTacoma, ...result, place_id: "place-1" })).toEqual([
     {
       id: "place-1",
+      name,
       displayName: result.formatted,
       address: { ...savedInTacoma, street },
       coordinates: { latitude: 47.25, longitude: -122.44 },
@@ -93,6 +95,15 @@ it("maps a city, which has no street, state or postcode of its own", async () =>
 
   expect(city.displayName).toBe("Berlin, Germany");
   expect(city.address).toEqual({ city: "Berlin", country: "Germany" });
+});
+
+it.each([
+  ["street", { name: "Broadway", street: "Broadway" }],
+  ["city", { name: "Tacoma" }],
+])("keeps no name that only repeats the %s", async (_part, result) => {
+  const [place] = await search({ ...inTacoma, ...result, place_id: "place-5" });
+
+  expect(place.name).toBeUndefined();
 });
 
 it("leaves out a result without a city or a country, which a game cannot be saved with", async () => {

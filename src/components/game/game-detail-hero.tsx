@@ -1,6 +1,7 @@
 "use client";
 
 import { GameDescription } from "@/components/game/game-description";
+import { GamePlace } from "@/components/game/game-place";
 import { GameRulesLine } from "@/components/game/game-rules-line";
 import { GameTime } from "@/components/game/game-time";
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
@@ -17,9 +18,8 @@ import {
   getSportWashClass,
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { formatAddress } from "@/lib/location-utils";
 import { cn } from "@/lib/utils";
-import { Calendar, Lock, MapPin } from "lucide-react";
+import { Calendar, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface GameDetailHeroProps {
@@ -39,7 +39,6 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
 
   const gameTime = <GameTime game={game} style="hero" />;
   const recordedBy = game.recording?.recordedBy ?? null;
-  const locationText = game.location ? formatAddress(game.location.address) : null;
 
   return (
     <section
@@ -85,44 +84,38 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
 
         <GameRulesLine sportType={game.sportType} metadata={game.metadata} />
 
-        <div className="flex flex-wrap items-center justify-center gap-4">
-          {game.gameStatus !== GameStatus.SCHEDULED ? (
-            <TypographyMuted className="flex flex-col items-center justify-center gap-1 text-center sm:flex-row">
-              <span>
-                <Calendar className="mr-1 inline size-3.5" aria-hidden="true" />
-                {game.recording
-                  ? t.rich("game.recorded.played", { time: () => gameTime })
-                  : gameTime}
-              </span>
-              {recordedBy ? (
-                <>
-                  <span aria-hidden="true" className="hidden sm:inline">
-                    ·
-                  </span>
-                  <span className="max-w-full wrap-anywhere">
-                    {t.rich("game.recorded.recordedBy", {
-                      username: recordedBy.username,
-                      link: (chunks) => (
-                        <Link
-                          href={`/user/${recordedBy.username}`}
-                          className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {chunks}
-                        </Link>
-                      ),
-                    })}
-                  </span>
-                </>
-              ) : null}
-            </TypographyMuted>
-          ) : null}
-          {locationText ? (
-            <TypographyMuted className="flex items-center gap-1 min-w-0">
-              <MapPin className="size-3.5 shrink-0" />
-              <span className="truncate">{locationText}</span>
-            </TypographyMuted>
-          ) : null}
-        </div>
+        {game.gameStatus !== GameStatus.SCHEDULED ? (
+          <TypographyMuted className="flex flex-col items-center justify-center gap-1 text-center sm:flex-row">
+            <span>
+              <Calendar className="mr-1 inline size-3.5" aria-hidden="true" />
+              {game.recording
+                ? t.rich("game.recorded.played", { time: () => gameTime })
+                : gameTime}
+            </span>
+            {recordedBy ? (
+              <>
+                <span aria-hidden="true" className="hidden sm:inline">
+                  ·
+                </span>
+                <span className="max-w-full wrap-anywhere">
+                  {t.rich("game.recorded.recordedBy", {
+                    username: recordedBy.username,
+                    link: (chunks) => (
+                      <Link
+                        href={`/user/${recordedBy.username}`}
+                        className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {chunks}
+                      </Link>
+                    ),
+                  })}
+                </span>
+              </>
+            ) : null}
+          </TypographyMuted>
+        ) : null}
+
+        <GamePlace game={game} />
       </div>
     </section>
   );

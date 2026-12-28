@@ -32,7 +32,7 @@ vi.mock("@/components/game/game-stats", async () => {
       return (
         <>
           <p>
-            {`${game.gameStatus} at ${game.location?.name}, failed: ${failed}, Alice's aces: ${aces}`}
+            {`${game.gameStatus} at ${game.place?.name}, failed: ${failed}, Alice's aces: ${aces}`}
           </p>
           <p>{`entry: ${cellState(entering, "7", "aces", undefined)}`}</p>
           <button onClick={() => enter("TENNIS", "7", "aces", 4)}>Enter aces</button>
@@ -94,7 +94,8 @@ const alice: UserRef = {
 function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment["participant"]): GameDetailFragment {
   return {
     id: "1",
-    location: { id: "place-1", name: "Harbor Courts" },
+    place: { name: "Harbor Courts", address: null, coordinates: null },
+    court: null,
     revision: 5,
     sportType: "TENNIS",
     metadata: {
@@ -280,9 +281,9 @@ describe("GameDetailClient swaps", () => {
 
   it("keeps nothing of the game before", () => {
     render(client(at(5)));
-    const { location: _location, ...withoutLocation } = at(6);
+    const { place: _place, ...withoutPlace } = at(6);
 
-    act(() => live().onGame(withoutLocation as GameDetailFragment));
+    act(() => live().onGame(withoutPlace as GameDetailFragment));
 
     expect(shown()).toMatch(/^COMPLETE at undefined/);
   });

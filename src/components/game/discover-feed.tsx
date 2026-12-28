@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { OwnPlaceInput } from "@/graphql/inputs.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { StatusChoice } from "@/lib/constants";
-import type { LocationValue } from "@/lib/types/location";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -116,13 +116,9 @@ export function DiscoverFeed({
     router.push(addressWith({ gameStatus }));
   }
 
-  function handleLocationSelect(loc: LocationValue) {
-    if (loc.coordinates) {
-      updateLocationInUrl(
-        loc.coordinates.latitude,
-        loc.coordinates.longitude,
-        loc.displayName,
-      );
+  function handleLocationSelect({ coordinates }: OwnPlaceInput, displayName: string) {
+    if (coordinates) {
+      updateLocationInUrl(coordinates.latitude, coordinates.longitude, displayName);
     }
     setShowLocationSearch(false);
   }

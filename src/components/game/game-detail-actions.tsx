@@ -231,11 +231,12 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           <UpdateGameForm
             change={updateChange}
             gameId={game.id}
-            isStartEditable={game.recording === null}
+            isRecorded={game.recording !== null}
             currentLocalStart={game.localStart}
             metadata={game.metadata}
             sportType={game.sportType}
-            currentLocation={game.location}
+            currentPlace={game.place}
+            currentCourt={game.court}
             currentVisibility={game.visibility}
             currentStatEntryMode={game.statEntryMode}
             onSuccess={() => setShowUpdateDialog(false)}

@@ -4,6 +4,7 @@ import type { GeocodeSuggestion } from "./types";
 interface GeoapifyResult {
   place_id: string;
   formatted: string;
+  name?: string;
   housenumber?: string;
   street?: string;
   city?: string;
@@ -18,7 +19,7 @@ const AUTOCOMPLETE_URL = "https://api.geoapify.com/v1/geocode/autocomplete";
 const TIME_LIMIT_MS = 10_000;
 
 function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
-  const { housenumber, street, city, state, postcode, country } = result;
+  const { name, housenumber, street, city, state, postcode, country } = result;
 
   if (!city || !country) {
     return null;
@@ -26,6 +27,7 @@ function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
 
   return {
     id: result.place_id,
+    name: name === street || name === city ? undefined : name,
     displayName: result.formatted,
     address: {
       street: housenumber && street ? `${housenumber} ${street}` : street,

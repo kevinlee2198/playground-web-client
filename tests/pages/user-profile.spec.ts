@@ -637,7 +637,7 @@ test.describe("User Profile Page", () => {
           {
             message: "part of it failed",
             locations: [],
-            path: ["games", "edges", 0, "node", "location"],
+            path: ["games", "edges", 0, "node", "place"],
             extensions: { classification: "INTERNAL_ERROR" },
           },
         ],
