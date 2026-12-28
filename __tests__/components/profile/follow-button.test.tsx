@@ -181,6 +181,29 @@ describe("FollowButton", () => {
     expectState("Requested");
   });
 
+  it("shows what came of a press although a new read arrived before the answer", async () => {
+    const answer = Promise.withResolvers<Followed>();
+    vi.mocked(followUser).mockReturnValue(answer.promise);
+    const { rerender } = renderWithMessages(<FollowButton user={stranger} />);
+    await press();
+
+    rerender(<FollowButton user={{ ...stranger }} />);
+    await act(async () => answer.resolve(followed));
+
+    expectState("Following");
+  });
+
+  it("shows Following after Undo, also when the person was read again in between", async () => {
+    vi.mocked(unfollowUser).mockResolvedValue(unfollowed(true));
+    const { rerender } = renderWithMessages(<FollowButton user={followedPerson} />);
+    await press();
+
+    rerender(<FollowButton user={{ ...stranger }} />);
+    await pressUndo();
+
+    expectState("Following");
+  });
+
   it("waits without showing the new state, sends nothing more, and keeps the focus", async () => {
     const answer = Promise.withResolvers<Unfollowed>();
     vi.mocked(unfollowUser).mockReturnValue(answer.promise);

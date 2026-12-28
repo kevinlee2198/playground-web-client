@@ -23,13 +23,16 @@ interface FollowButtonProps {
 export function FollowButton({ user, onFollowChange, readAgain }: FollowButtonProps) {
   const t = useTranslations("follow");
   const [isPending, send] = useChange();
-  const [changed, setChanged] = useState<{ of: FollowStateFragment; now: Follow } | null>(null);
+  const [shown, setShown] = useState<{ of: FollowStateFragment; now: Follow }>({
+    of: user,
+    now: user,
+  });
+  if (shown.of !== user) setShown({ of: user, now: user });
   const [isHovered, setIsHovered] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
   const { displayName } = user;
-  const { viewerFollowsUser, viewerSentFollowRequest } =
-    changed?.of === user ? changed.now : user;
+  const { viewerFollowsUser, viewerSentFollowRequest } = shown.now;
 
   useEffect(() => {
     if (!announcement) return;
@@ -38,7 +41,7 @@ export function FollowButton({ user, onFollowChange, readAgain }: FollowButtonPr
   }, [announcement]);
 
   function show(now: Follow) {
-    setChanged({ of: user, now });
+    setShown(({ of }) => ({ of, now }));
     onFollowChange?.(now);
   }
 
