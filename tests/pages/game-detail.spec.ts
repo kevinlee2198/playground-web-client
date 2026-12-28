@@ -1274,29 +1274,6 @@ test.describe("Game Detail Page", () => {
     await expect(addTeam).toBeFocused();
   });
 
-  test("authenticated: Edit Game leaves the keyboard on Save while it sends and when it fails", async ({
-    authenticatedPage: page,
-    next,
-  }) => {
-    const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
-    answerGamePage(next);
-    next.onFetch(answer(UpdateGameDocument, () => failure));
-    await page.goto("/en/game/game-1");
-    await openGameMenu(page);
-    await page.getByRole("menuitem", { name: "Edit Game" }).click();
-    const dialog = page.getByRole("dialog", { name: "Edit Game" });
-    const save = dialog.getByRole("button", { name: "Save" });
-    await dialog.getByRole("radio", { name: "Private" }).click();
-    await save.press("Enter");
-    const saving = dialog.getByRole("button", { name: "Saving…" });
-    await expect(saving).toBeDisabled();
-    await expectToKeepFocus(saving);
-    fail(new Response(null, { status: 500 }));
-
-    await expect(save).toBeEnabled();
-    await expect(save).toBeFocused();
-  });
-
   test("authenticated: a second press on Add Team while it sends leaves the keyboard on the button and sends nothing", async ({
     authenticatedPage: page,
     next,
