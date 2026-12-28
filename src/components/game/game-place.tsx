@@ -2,14 +2,13 @@
 
 import { MapCredit } from "@/components/location/map-credit";
 import { TypographyMuted } from "@/components/ui/typography";
+import type { CoordinatesInput } from "@/graphql/inputs.generated";
 import { formatAddress } from "@/lib/place";
 import { MapPin } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { GamePlaceFragment } from "./game-place.generated";
 
-type Coordinates = NonNullable<NonNullable<GamePlaceFragment["place"]>["coordinates"]>;
-
-function directionsUrl({ latitude, longitude }: Coordinates): string {
+function directionsUrl({ latitude, longitude }: CoordinatesInput): string {
   const params = new URLSearchParams({ api: "1", destination: `${latitude},${longitude}` });
   return `https://www.google.com/maps/dir/?${params}`;
 }

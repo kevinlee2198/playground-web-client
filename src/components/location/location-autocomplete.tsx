@@ -53,8 +53,7 @@ export function LocationAutocomplete({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const lastPicked = useRef(value);
 
-  const [searchText, setSearchText] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
+  const [typedText, setTypedText] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -68,7 +67,7 @@ export function LocationAutocomplete({
   } = useLocationSearch();
 
   const shownPlace = value ? formatPlace(value) : "";
-  const inputValue = isTyping ? searchText : shownPlace;
+  const inputValue = typedText ?? shownPlace;
 
   const options: Option[] = suggestions.map((suggestion) => ({
     id: suggestion.id,
@@ -79,11 +78,11 @@ export function LocationAutocomplete({
       coordinates: suggestion.coordinates,
     },
   }));
-  if (allowsTyped && searchText.trim() !== "") {
+  if (allowsTyped && typedText?.trim()) {
     options.push({
       id: AS_TYPED,
-      label: t("useAsTyped", { text: searchText }),
-      place: { name: searchText },
+      label: t("useAsTyped", { text: typedText }),
+      place: { name: typedText },
     });
   }
   const activeIndex = options.findIndex((option) => option.id === activeId);
@@ -106,8 +105,7 @@ export function LocationAutocomplete({
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     const text = allowsTyped ? e.target.value.slice(0, MAX_NAME_LENGTH) : e.target.value;
-    setSearchText(text);
-    setIsTyping(true);
+    setTypedText(text);
     setActiveId(null);
     setIsOpen(allowsTyped ? text.trim() !== "" : text.length >= 4);
     search(text);
@@ -123,8 +121,7 @@ export function LocationAutocomplete({
   }
 
   function showValue() {
-    setIsTyping(false);
-    setSearchText("");
+    setTypedText(null);
     setIsOpen(false);
     setActiveId(null);
     clearSuggestions();
@@ -148,7 +145,7 @@ export function LocationAutocomplete({
     switch (e.key) {
       case "ArrowDown":
         e.preventDefault();
-        setActiveId(options.at(Math.min(activeIndex + 1, options.length - 1))?.id ?? null);
+        setActiveId(options[Math.min(activeIndex + 1, options.length - 1)]?.id ?? null);
         break;
       case "ArrowUp":
         e.preventDefault();
@@ -298,6 +295,7 @@ export function LocationAutocomplete({
             {options.map((option, index) => {
               const optionId = `${listboxId}-option-${index}`;
               const isActive = index === activeIndex;
+              const isAsTyped = option.id === AS_TYPED;
               return (
                 <li
                   key={option.id}
@@ -311,8 +309,8 @@ export function LocationAutocomplete({
                     isActive
                       ? "bg-accent text-accent-foreground"
                       : "hover:bg-accent hover:text-accent-foreground",
-                    option.id === AS_TYPED && "sticky -bottom-1 border-t",
-                    option.id === AS_TYPED && !isActive && "bg-popover",
+                    isAsTyped && "sticky -bottom-1 border-t",
+                    isAsTyped && !isActive && "bg-popover",
                   )}
                   onMouseDown={(e) => {
                     e.preventDefault();
@@ -322,7 +320,7 @@ export function LocationAutocomplete({
                   <TypographySmall
                     className={cn(
                       "block font-normal leading-snug",
-                      option.id === AS_TYPED ? "line-clamp-2 wrap-anywhere" : "truncate",
+                      isAsTyped ? "line-clamp-2 wrap-anywhere" : "truncate",
                     )}
                   >
                     {option.label}
