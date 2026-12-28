@@ -22,6 +22,21 @@ type SetCookies = [name: string, cookie: CookieAttributes][];
 
 const handleI18nRouting = createMiddleware(routing);
 
+function isMalformed({ nextUrl }: NextRequest) {
+  try {
+    decodeURIComponent(nextUrl.pathname);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function withPercentSignsEscaped({ url }: NextRequest) {
+  const address = new URL(url);
+  address.pathname = address.pathname.replaceAll("%", "%25");
+  return address;
+}
+
 // Through the handler, not auth.api: in a proxy nextCookies() would write with cookies(),
 // and Next then replaces the response's Set-Cookie headers (the locale cookie) with those.
 async function callAuth(request: NextRequest, path: string, init: RequestInit = {}) {
@@ -103,6 +118,9 @@ export default async function proxy(request: NextRequest) {
   if (request.method === "POST" && /^\/\[locale\](\/|$)/.test(request.nextUrl.pathname)) {
     return NextResponse.next();
   }
+
+  // Next answers an address it cannot decode, such as /en/100%, with a bare 500, also after a rewrite.
+  if (isMalformed(request)) return NextResponse.redirect(withPercentSignsEscaped(request));
 
   const renewed =
     request.method === "GET" && getSessionCookie(request) ? await renewAuthCookies(request) : [];

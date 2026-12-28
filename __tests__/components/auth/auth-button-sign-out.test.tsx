@@ -29,9 +29,11 @@ vi.mock("@/lib/auth-client", () => ({
   useSession: () => session,
 }));
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
+  Link: ({
+    children,
+    onNavigate: _onNavigate,
+    ...props
+  }: React.ComponentProps<"a"> & { onNavigate: () => void }) => <a {...props}>{children}</a>,
 }));
 
 import AuthButton from "@/components/auth/auth-button";
@@ -89,7 +91,7 @@ it("a person whose read fails keeps Sign Out", async () => {
 
   const signOutItem = await openMenu();
   expect(screen.queryByText("View Profile")).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
 
   await act(async () => fireEvent.click(signOutItem));
 
@@ -375,7 +377,10 @@ it("links to the profile when the current user can be read", async () => {
   await open();
   await openMenu();
 
-  expect(screen.getByRole("link", { name: "View Profile" })).toHaveAttribute("href", "/user/tess");
+  expect(screen.getByRole("menuitem", { name: "View Profile" })).toHaveAttribute(
+    "href",
+    "/user/tess",
+  );
 });
 
 it("shows the name of the session, not the person before, when the read for another person fails", async () => {

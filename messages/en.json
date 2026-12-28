@@ -15,7 +15,8 @@
       "loadMore": "Load More",
       "close": "Close",
       "moreOptions": "More options",
-      "transferOwnership": "Transfer Ownership"
+      "transferOwnership": "Transfer Ownership",
+      "returnHome": "Return Home"
     },
     "pending": {
       "loading": "Loading…",
@@ -45,6 +46,7 @@
     "errors": {
       "loadError": "Something went wrong",
       "pageNotLoaded": "This page couldn't load.",
+      "pageNotFound": "Page not found",
       "signInToSee": "Sign in to see this.",
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",

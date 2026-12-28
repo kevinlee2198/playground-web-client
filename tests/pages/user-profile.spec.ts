@@ -785,6 +785,35 @@ test.describe("User Profile Page", () => {
     await expect(dialog.getByRole("button", { name: /follow/i })).toHaveCount(0);
   });
 
+  test("a follower pressed with Ctrl opens in a new tab and leaves the followers open", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    answerProfile(next, { followerCount: 1 });
+    next.onFetch(
+      answer(FollowersDocument, () => ({
+        data: { user: { followers: buildConnection([mockFollow("11", "Ada Lovelace", null)]) } },
+      })),
+    );
+    answerProfileGames(next);
+    await page.goto("/en/user/otheruser");
+    await openFollowList(page, "1 Followers");
+    const dialog = page.getByRole("dialog", { name: "Followers" });
+    const links = dialog.getByRole("link");
+    await expect(links).toHaveCount(2);
+
+    for (const link of await links.all()) {
+      const opened = page.context().waitForEvent("page");
+      await link.click({ modifiers: ["ControlOrMeta"] });
+      await expect(await opened).toHaveURL(/\/en\/user\/ada$/);
+      await expect(dialog).toBeVisible();
+    }
+
+    await links.last().click();
+    await expect(page).toHaveURL(/\/en\/user\/ada$/);
+    await expect(dialog).toHaveCount(0);
+  });
+
   test("the end of the box loads more followers, and following one does not wait for them", async ({
     authenticatedPage,
     next,
