@@ -1,6 +1,4 @@
-import { readFor, readRoute } from "@/lib/graphql/read-for";
-import { BlockedUsersDocument, type BlockedUsersQueryVariables } from "./blocked-users.generated";
+import { readRoute } from "@/lib/graphql/read-for";
+import { loadBlockedUsers } from "./load-blocked-users";
 
-export const GET = readRoute((variables: BlockedUsersQueryVariables) =>
-  readFor("person", BlockedUsersDocument, variables, ({ blockedUsers }) => blockedUsers),
-);
+export const GET = readRoute(loadBlockedUsers);

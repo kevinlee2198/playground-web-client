@@ -145,7 +145,7 @@ const ANSWERS: Record<string, object> = {
   UserPreferences: FAILED,
   BlockedUsers: { data: { blockedUsers: BLOCKED } },
   FollowRequests: { data: { followRequests: EMPTY } },
-  ChatViewer: { data: { me: { id: "1" } } },
+  ViewerId: { data: { me: { id: "1" } } },
   ChatRooms: { data: { chatRooms: EMPTY } },
 };
 
@@ -175,7 +175,7 @@ it("the privacy page reads nothing once the session is gone", async () => {
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
 });
 
-it.each(["ChatViewer", "ChatRooms"])(
+it.each(["ViewerId", "ChatRooms"])(
   "the chat page says that it couldn't load when %s fails",
   async (operation) => {
     readToken.mockResolvedValue(SIGNED_IN);

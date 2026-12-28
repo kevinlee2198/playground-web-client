@@ -13,3 +13,15 @@ fragment ChatRoomMemberRow on ChatRoomMember {
   canRemove: can(action: REMOVE)
   canChangeRole: can(action: CHANGE_ROLE)
 }
+
+fragment ChatRoomMemberPage on ChatRoomMemberConnection {
+  edges {
+    node {
+      ...ChatRoomMemberRow
+    }
+  }
+  pageInfo {
+    hasNextPage
+    endCursor
+  }
+}

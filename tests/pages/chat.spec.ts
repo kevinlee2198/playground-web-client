@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
-import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
+import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import { ChatMessagesDocument } from "@/app/api/read/chat-messages/chat-messages.generated";
 import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
 import { ChatRoomMembersDocument } from "@/app/api/read/chat-room-members/chat-room-members.generated";
@@ -25,7 +25,6 @@ import { serveChatEvents } from "../fixtures/chat-events";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import {
   answerChatPage,
-  answerChatViewer,
   answerConversations,
   answerMarkingAsRead,
   answerSending,
@@ -44,6 +43,7 @@ import {
 } from "../fixtures/mock-data/chat";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
+import { answerViewer } from "../fixtures/viewer-answers";
 
 function failSending(next: NextFixture) {
   next.onFetch(answer(SendChatMessageDocument, () => new Response(null, { status: 500 })));
@@ -302,7 +302,7 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerChatViewer(next);
+    answerViewer(next);
     next.onFetch(answer(ChatRoomsDocument, () => new Response(null, { status: 500 })));
     await authenticatedPage.goto("/en/chat");
     await expect(
@@ -317,7 +317,7 @@ test.describe("Chat Page", () => {
   }) => {
     let firstPageRequests = 0;
     let requests = 0;
-    answerChatViewer(next);
+    answerViewer(next);
     next.onFetch(
       answer(ChatRoomsDocument, ({ after }) => {
         if (!after) {
@@ -344,7 +344,7 @@ test.describe("Chat Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerChatViewer(next);
+    answerViewer(next);
     next.onFetch(
       answer(ChatRoomsDocument, ({ after }) => ({
         data: {
@@ -419,7 +419,7 @@ test.describe("Chat Page", () => {
       })),
     );
     next.onFetch(
-      answer(ChatViewerDocument, () => {
+      answer(ViewerIdDocument, () => {
         pageReads += 1;
         return { data: { me: { id: CHAT_CURRENT_USER.id } } };
       }),
@@ -459,7 +459,7 @@ test.describe("Chat Page", () => {
       })),
     );
     next.onFetch(
-      answer(ChatViewerDocument, async () => {
+      answer(ViewerIdDocument, async () => {
         if (hasPicked) await leftTheChat.promise;
         return { data: { me: { id: CHAT_CURRENT_USER.id } } };
       }),
@@ -492,7 +492,7 @@ test.describe("Chat Page", () => {
     next,
   }) => {
     const rooms = [chatNumber(1)];
-    answerChatViewer(next);
+    answerViewer(next);
     next.onFetch(
       answer(ChatRoomsDocument, () => ({ data: { chatRooms: buildConnection(rooms) } })),
     );
@@ -710,7 +710,7 @@ test.describe("Chat Page", () => {
   test("sending a message does not wait for more chats", async ({ authenticatedPage, next }) => {
     const nextPageAsked = Promise.withResolvers<void>();
     const nextPageGate = Promise.withResolvers<void>();
-    answerChatViewer(next);
+    answerViewer(next);
     next.onFetch(
       answer(ChatRoomsDocument, async ({ after }) => {
         if (!after) return firstOfTwoPages();
@@ -1822,7 +1822,7 @@ test.describe("Chat Page", () => {
     const rooms = [chatNumber(1), chatNumber(2), chatNumber(3)];
     const conversation = greetingIn({ id: "room-1", name: "Chat number 1" });
     const missed = mockTextMessage({ id: "msg-missed", content: "Sent while you were away" });
-    answerChatViewer(next);
+    answerViewer(next);
     next.onFetch(
       answer(ChatRoomsDocument, () => ({ data: { chatRooms: buildConnection(rooms) } })),
     );

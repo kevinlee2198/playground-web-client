@@ -1,11 +1,4 @@
-import { readFor, readRoute } from "@/lib/graphql/read-for";
-import { FeedGamesDocument, type FeedGamesQueryVariables } from "./feed-games.generated";
+import { readRoute } from "@/lib/graphql/read-for";
+import { loadFeedGames } from "./load-feed-games";
 
-export const GET = readRoute((variables: FeedGamesQueryVariables) =>
-  readFor(
-    "person",
-    FeedGamesDocument,
-    variables,
-    ({ followingActivityFeed }) => followingActivityFeed,
-  ),
-);
+export const GET = readRoute(loadFeedGames);
