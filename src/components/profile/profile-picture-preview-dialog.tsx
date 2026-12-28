@@ -32,7 +32,7 @@ export function ProfilePicturePreviewDialog({
   const [isLoaded, setIsLoaded] = useState(false);
 
   return (
-    <Dialog open onOpenChange={isUploading ? undefined : onClose}>
+    <Dialog open onOpenChange={isUploading ? undefined : onClose} disablePointerDismissal>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("preview.title")}</DialogTitle>

@@ -162,7 +162,9 @@ export function DiscoverFeed({
         {showDistancePresets && hasLocation && (
           <DistancePresets
             selected={chosen.distanceMiles}
-            onSelect={(miles) => changeParams({ radius: String(miles) })}
+            onSelect={(miles) => {
+              if (miles !== chosen.distanceMiles) changeParams({ radius: String(miles) });
+            }}
           />
         )}
       </div>

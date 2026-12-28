@@ -21,7 +21,7 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { cache, Suspense, type ReactNode } from "react";
+import { cache, Fragment, Suspense, type ReactNode } from "react";
 import {
   LeaguePageDocument,
   SeasonStandingsDocument,
@@ -114,8 +114,8 @@ async function renderLeague(
 
 function seasonPart(seasonId: string, part: ReactNode) {
   return (
-    <Suspense key={seasonId} fallback={<SeasonPartSkeleton />}>
-      {part}
+    <Suspense fallback={<SeasonPartSkeleton />}>
+      <Fragment key={seasonId}>{part}</Fragment>
     </Suspense>
   );
 }

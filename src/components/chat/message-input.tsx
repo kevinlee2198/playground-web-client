@@ -7,7 +7,7 @@ import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import { getMaxSizeLabel, validateFile } from "@/lib/upload-validation";
 import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { type Ref, useId } from "react";
 import { ChatAttachmentMenu } from "./chat-attachment-menu";
 import { ChatAttachmentPreview } from "./chat-attachment-preview";
 import { messageToSend } from "./chat-utils";
@@ -28,9 +28,10 @@ interface MessageInputProps {
   unsent: UnsentByRoom;
   onSend: (message: OutgoingMessage) => Promise<boolean>;
   readOnly: boolean;
+  fieldRef?: Ref<HTMLTextAreaElement>;
 }
 
-export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputProps) {
+export function MessageInput({ roomId, unsent, onSend, readOnly, fieldRef }: MessageInputProps) {
   const t = useTranslations("chat.message");
   const tCommon = useTranslations("common");
   const errorId = useId();
@@ -113,6 +114,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
 
         {readOnly && !trimmed ? null : (
           <MessageTextarea
+            ref={fieldRef}
             value={text}
             onChange={(e) => unsent.change(roomId, { text: e.target.value })}
             onKeyDown={handleKeyDown}

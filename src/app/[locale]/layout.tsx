@@ -4,7 +4,7 @@ import Footer from "@/components/playground/footer";
 import { Navbar } from "@/components/playground/navbar";
 import { NewGameFab } from "@/components/playground/new-game-fab";
 import { ScrollDirectionProvider } from "@/components/playground/scroll-direction-provider";
-import { SendStatus } from "@/components/playground/send-status";
+import { StatusLine } from "@/components/playground/status-line";
 import { SkipNavLink } from "@/components/playground/skip-nav-link";
 import { TabBar } from "@/components/playground/tab-bar";
 import { Toaster } from "@/components/ui/toast";
@@ -89,7 +89,7 @@ export default async function RootLayout({
                 <Footer />
                 <NewGameFab />
                 <Toaster />
-                <SendStatus />
+                <StatusLine />
               </ScrollDirectionProvider>
             </ThemeProvider>
           </MessageFallbackProvider>

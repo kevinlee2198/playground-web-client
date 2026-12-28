@@ -136,6 +136,20 @@ it.each([
   expect(push).toHaveBeenCalledExactlyOnceWith(address, { scroll: false });
 });
 
+it.each([
+  { control: "Sport Type", shown: "Tennis" },
+  { control: "Status", shown: "Live" },
+  { control: "Sort", shown: "Start Date" },
+])("reads nothing when the $shown that is shown under $control is chosen", async ({ control, shown }) => {
+  openAt("sportType=TENNIS&gameStatus=IN_PROGRESS");
+
+  fireEvent.click(screen.getByRole("combobox", { name: control }));
+  pick(await screen.findByRole("option", { name: shown }));
+
+  await waitFor(() => expect(screen.queryByRole("option")).not.toBeInTheDocument());
+  expect(push).not.toHaveBeenCalled();
+});
+
 it("adds a choice to those whose list is still loading, and shows them all", async () => {
   const listArrives = Promise.withResolvers<void>();
   push.mockReturnValue(listArrives.promise);

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/app/[locale]/upload/actions", () => ({
@@ -140,6 +141,17 @@ describe("a new profile photo", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Upload photo" })).toHaveFocus());
     expect(requestProfilePictureUpload).not.toHaveBeenCalled();
     expect(shownPicture()).toBe("https://s3.example.com/old.png");
+  });
+
+  it("keeps the chosen picture after a press outside, and drops it by Cancel", async () => {
+    const { container } = renderWithMessages(avatar(image("old")));
+    const { picture } = await choose(container);
+
+    pressOutsideDialog();
+    expect(screen.getByRole("dialog")).toContainElement(picture);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("sends nothing before the preview shows the picture", async () => {

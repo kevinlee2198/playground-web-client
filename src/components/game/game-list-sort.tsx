@@ -75,7 +75,9 @@ export function GameListSort({
           </div>
           <Select
             value={currentSort.field}
-            onValueChange={(sortField) => changeParams({ sortField })}
+            onValueChange={(sortField) => {
+              if (sortField !== currentSort.field) changeParams({ sortField });
+            }}
             items={sortOptions}
           >
             <SelectTrigger id="sort-field">

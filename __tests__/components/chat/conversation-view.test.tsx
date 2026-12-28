@@ -26,7 +26,7 @@ import { markChatRoomRead, sendMessage } from "@/components/chat/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { createUnsentByRoom } from "@/components/chat/unsent";
-import { SendStatus } from "@/components/playground/send-status";
+import { StatusLine } from "@/components/playground/status-line";
 import { toast } from "@/components/ui/toast";
 import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import { uploadToS3 } from "@/lib/s3-upload";
@@ -149,7 +149,7 @@ describe("ConversationView refused media", () => {
     onTestFinished(() => void vi.useRealTimers());
     const answer = Promise.withResolvers<Sent>();
     vi.mocked(sendMessage).mockReturnValue(answer.promise);
-    renderWithMessages(<SendStatus />);
+    renderWithMessages(<StatusLine />);
 
     await pressSend();
     act(() => vi.advanceTimersByTime(300));

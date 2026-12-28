@@ -9,7 +9,7 @@ const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast } }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
-import { SendStatus } from "@/components/playground/send-status";
+import { StatusLine } from "@/components/playground/status-line";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useChange } from "@/hooks/use-change";
 import type { Outcome, Owner } from "@/lib/graphql/change";
@@ -272,7 +272,7 @@ describe("useChange", () => {
     endGame.mockReturnValue(answer.promise);
     renderWithMessages(
       <>
-        <SendStatus />
+        <StatusLine />
         <Dialog open>
           <DialogContent showCloseButton={false}>
             <EndGame />

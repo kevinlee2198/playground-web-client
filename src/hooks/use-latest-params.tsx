@@ -7,6 +7,7 @@ import {
   startTransition,
   useContext,
   useOptimistic,
+  useState,
   useTransition,
   type ReactNode,
 } from "react";
@@ -20,6 +21,7 @@ interface LatestParams {
   latestParams: URLSearchParams;
   changeParams: ChangeParams;
   isOpening: boolean;
+  hasOpened: boolean;
 }
 
 const LatestParamsContext = createContext<LatestParams | null>(null);
@@ -29,6 +31,7 @@ export function LatestParamsProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [latestParams, setLatestParams] = useOptimistic<URLSearchParams>(useSearchParams());
   const [isOpening, startOpening] = useTransition();
+  const [hasOpened, setHasOpened] = useState(false);
 
   const changeParams: ChangeParams = (changes, navigate = "push") => {
     const params = new URLSearchParams(latestParams);
@@ -39,6 +42,8 @@ export function LatestParamsProvider({ children }: { children: ReactNode }) {
         params.delete(key);
       }
     }
+    if (params.toString() === latestParams.toString()) return;
+
     // Next.js drops a navigation still under way when another starts, also for pushState. The push
     // takes its place: a replace would overwrite the page the person came from.
     const step = isOpening ? "push" : navigate;
@@ -50,13 +55,14 @@ export function LatestParamsProvider({ children }: { children: ReactNode }) {
     } else {
       startOpening(() => {
         setLatestParams(params);
+        setHasOpened(true);
         return router[step](`${pathname}?${params}`, { scroll: false });
       });
     }
   };
 
   return (
-    <LatestParamsContext value={{ latestParams, changeParams, isOpening }}>
+    <LatestParamsContext value={{ latestParams, changeParams, isOpening, hasOpened }}>
       {children}
     </LatestParamsContext>
   );
