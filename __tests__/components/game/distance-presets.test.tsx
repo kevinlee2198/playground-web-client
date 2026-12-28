@@ -21,10 +21,9 @@ describe("DistancePresets", () => {
     expect(screen.getByText("50 mi")).toBeInTheDocument();
   });
 
-  it("highlights the selected preset", () => {
+  it("says which preset is selected", () => {
     render(<DistancePresets selected={25} onSelect={() => {}} />);
-    const btn25 = screen.getByText("25 mi").closest("button");
-    expect(btn25).toHaveAttribute("data-selected", "true");
+    expect(screen.getByRole("button", { pressed: true })).toHaveTextContent("25 mi");
   });
 
   it("calls onSelect when a preset is clicked", () => {

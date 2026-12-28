@@ -58,6 +58,15 @@ it("names every filter and the sort by its label", () => {
   expect(screen.getByRole("combobox", { name: "Sort" })).toHaveTextContent("Start Date");
 });
 
+it.each([
+  { search: "myGames=true", chosen: "All" },
+  { search: "myGames=true&myGamesFilter=managing", chosen: "Managing" },
+])("says that $chosen of my games is chosen", ({ search, chosen }) => {
+  openAt(search);
+
+  expect(screen.getByRole("button", { pressed: true })).toHaveTextContent(chosen);
+});
+
 it("offers every status under one word each, and puts the choice in the address", async () => {
   openAt("");
 

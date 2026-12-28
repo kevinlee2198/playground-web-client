@@ -51,16 +51,20 @@ export function GameListSort({
 
       {myGames && (
         <div className="flex flex-wrap gap-2">
-          {(["all", "managing", "invited"] as const).map((filter) => (
-            <Button
-              key={filter}
-              variant={(!myGamesFilter && filter === "all") || myGamesFilter === filter ? "default" : "outline"}
-              size="sm"
-              onClick={() => changeParams({ myGamesFilter: filter === "all" ? null : filter })}
-            >
-              {t(`game.myGamesFilter.${filter}`)}
-            </Button>
-          ))}
+          {(["all", "managing", "invited"] as const).map((filter) => {
+            const isChosen = (myGamesFilter || "all") === filter;
+            return (
+              <Button
+                key={filter}
+                variant={isChosen ? "default" : "outline"}
+                size="sm"
+                aria-pressed={isChosen}
+                onClick={() => changeParams({ myGamesFilter: filter === "all" ? null : filter })}
+              >
+                {t(`game.myGamesFilter.${filter}`)}
+              </Button>
+            );
+          })}
         </div>
       )}
 

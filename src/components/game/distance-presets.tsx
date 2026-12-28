@@ -24,7 +24,7 @@ export function DistancePresets({ selected, onSelect }: DistancePresetsProps) {
           variant={selected === miles ? "default" : "outline"}
           size="sm"
           className="shrink-0 tabular-nums"
-          data-selected={selected === miles}
+          aria-pressed={selected === miles}
           onClick={() => onSelect(miles)}
         >
           {t("game.discover.distancePresets.miles", { distance: miles })}
