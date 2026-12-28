@@ -20,7 +20,6 @@ import {
   MessageFooter,
   MessageHeader,
 } from "@/components/ui/message";
-import { Textarea } from "@/components/ui/textarea";
 import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import type { UserChatMessage } from "@/lib/types/chat-guards";
@@ -33,6 +32,7 @@ import { formatMessageTime, messageToSend } from "./chat-utils";
 import { MessageActionsMenu } from "./message-actions-menu";
 import type { ChatResourceFragment } from "./message-bubble.generated";
 import { getReplyPreviewContent } from "./message-preview-utils";
+import { MessageTextarea } from "./message-textarea";
 import { ReplyPreview } from "./reply-preview";
 
 function MediaContent({ resource }: { resource: ChatResourceFragment }) {
@@ -181,7 +181,7 @@ export function MessageBubble({
       if (isEditing) {
         return (
           <div className="flex flex-col gap-2">
-            <Textarea
+            <MessageTextarea
               value={editContent}
               onChange={(e) => {
                 setEditContent(e.target.value);
@@ -192,7 +192,6 @@ export function MessageBubble({
               aria-label={t("editMessage")}
               aria-invalid={isOverLimit || undefined}
               aria-describedby={isOverLimit ? errorId : undefined}
-              className="max-h-40 min-h-[60px] w-full resize-none"
               autoFocus
             />
             {isOverLimit && (

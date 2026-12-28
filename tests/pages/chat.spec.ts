@@ -1436,6 +1436,31 @@ test.describe("Chat Page", () => {
     await expect(await editOwnMessage(page, word)).toBeInViewport({ ratio: 1 });
   });
 
+  test("in a very short window a long message leaves the newest one in view, and an edit fits", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const long = "word ".repeat(400);
+    await openOwnMessageOnAPhone(page, next, "Hello from me");
+    const field = page.getByPlaceholder("Type a message…");
+    const height = async (box: Locator) => (await box.boundingBox())!.height;
+    await field.fill(long);
+    expect(await height(field)).toBe(160);
+
+    await page.setViewportSize({ width: 375, height: 330 });
+    await expect.soft(page.getByText("Hello from me")).toBeInViewport({ ratio: 1 });
+    await expect.soft(field).toBeInViewport({ ratio: 1 });
+
+    await field.fill("");
+    const edit = await editOwnMessage(page, "Hello from me");
+    await edit.fill(long);
+    await expect.soft(edit).toBeInViewport({ ratio: 1 });
+    await expect.soft(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
+
+    await edit.press("Escape");
+    await expect(field).toBeInViewport({ ratio: 1 });
+  });
+
   test("sending a photo from far up brings the reader to it", async ({
     authenticatedPage,
     next,
