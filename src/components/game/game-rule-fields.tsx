@@ -51,18 +51,18 @@ export function GameRulesSection({ open, onOpenChange, children }: GameRulesSect
 interface GameRuleFieldProps {
   field: AnyFieldApi;
   rule: SportRule;
-  disabled: boolean;
+  isSaving: boolean;
 }
 
-export function GameRuleField({ field, rule, disabled }: GameRuleFieldProps) {
+export function GameRuleField({ field, rule, isSaving }: GameRuleFieldProps) {
   const t = useTranslations();
   const label = t(`game.form.${rule.name}`);
 
   switch (rule.kind) {
     case "number":
-      return <FormTextField field={field} label={label} type="number" disabled={disabled} />;
+      return <FormTextField field={field} label={label} type="number" readOnly={isSaving} />;
     case "switch":
-      return <FormSwitchField field={field} label={label} disabled={disabled} />;
+      return <FormSwitchField field={field} label={label} disabled={isSaving} />;
     case "choice": {
       const options = [
         { value: null, label: t("common.labels.notSet") },
@@ -81,7 +81,7 @@ export function GameRuleField({ field, rule, disabled }: GameRuleFieldProps) {
           <Select<number | PickleballScoringType>
             value={selectedOptionValue(options, field.state.value)}
             onValueChange={(value) => field.handleChange(value ?? undefined)}
-            disabled={disabled}
+            disabled={isSaving}
             items={options}
           >
             <SelectTrigger id={field.name} className="w-full">

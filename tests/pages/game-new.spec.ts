@@ -1,6 +1,7 @@
 import { CreateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { Page } from "@playwright/test";
+import { expectToKeepFocus } from "../fixtures/focus";
 import { answerGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { openWithoutSession } from "../fixtures/sign-in-state";
@@ -145,6 +146,49 @@ test.describe("Create Game Page", () => {
     const complaint = authenticatedPage.getByRole("main").getByRole("alert");
     await expect(complaint).toHaveText("Enter a whole number from 1 to 99.");
     await expect(complaint).toBeInViewport({ ratio: 1 });
+  });
+
+  test("authenticated: the keyboard stays where the game was sent from, and nothing is sent twice", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    let requests = 0;
+    let answered = Promise.withResolvers<Response>();
+    next.onFetch(
+      answer(CreateGameDocument, () => {
+        requests += 1;
+        return answered.promise;
+      }),
+    );
+    await page.route("**/api/geocode/search?*", (route) =>
+      route.fulfill({ json: { suggestions: [] } }),
+    );
+    await page.goto("/en/game");
+    await choose(page, "Select a sport", "Baseball");
+    const where = page.getByRole("combobox", { name: "Where?" });
+    await where.pressSequentially("Riverside");
+    await where.press("Enter");
+    await page.getByRole("button", { name: "Game Rules" }).click();
+    const create = page.getByRole("button", { name: "Create Game" });
+
+    const places = [
+      page.getByRole("combobox", { name: /^Sport/ }),
+      where,
+      page.getByRole("textbox", { name: "Court or field" }),
+      page.getByRole("spinbutton", { name: "Number of Innings" }),
+      page.locator("button[type=submit]").filter({ hasText: /^(Create Game|Saving…)$/ }),
+    ];
+    for (const [sentBefore, place] of places.entries()) {
+      answered = Promise.withResolvers<Response>();
+      await place.press("Enter");
+      await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      await expectToKeepFocus(place);
+      await page.keyboard.press("Enter");
+      answered.resolve(new Response(null, { status: 500 }));
+      await expect(create).toBeEnabled();
+      await expect(place).toBeFocused();
+      expect(requests).toBe(sentBefore + 1);
+    }
   });
 
   test("authenticated: on a phone, typed words stay in reach below the found places, and the court is next", async ({

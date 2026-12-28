@@ -15,13 +15,13 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 beforeEach(() => searchAnswers());
 
-function field(disabled: boolean) {
+function field(readOnly: boolean) {
   return (
-    <LocationAutocomplete value={null} onSelect={vi.fn()} onClear={vi.fn()} disabled={disabled} />
+    <LocationAutocomplete value={null} onSelect={vi.fn()} onClear={vi.fn()} readOnly={readOnly} />
   );
 }
 
-it("offers no suggestion while it is disabled", () => {
+it("offers no suggestion while it is read-only", () => {
   const { rerender } = renderWithMessages(field(false));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
   expect(screen.getByRole("option", { name: BOSTON_COMMON })).toBeInTheDocument();

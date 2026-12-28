@@ -26,6 +26,7 @@ import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.gen
 import type { SaveGameScoreInput, UpdateGameInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { openWithoutSession } from "../fixtures/sign-in-state";
+import { expectToKeepFocus } from "../fixtures/focus";
 import { waitUntilLive } from "../fixtures/live-control";
 import {
   answerGamePage,
@@ -1228,13 +1229,19 @@ test.describe("Game Detail Page", () => {
     });
   }
 
-  test("authenticated: a failed Add Team leaves the keyboard where it was, and a good one takes it back to the opener", async ({
+  test("authenticated: Add Team leaves the keyboard where it is while it sends and when it fails, and a good one takes it back to the opener", async ({
     authenticatedPage: page,
     next,
   }) => {
     const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
+    let failed = 0;
     answerGamePage(next, { participants: buildConnection([mockTeam()]) });
-    next.onFetch(answer(AddGameParticipantDocument, () => failure));
+    next.onFetch(
+      answer(AddGameParticipantDocument, () => {
+        failed += 1;
+        return failure;
+      }),
+    );
     await page.goto("/en/game/game-1");
     const addTeam = page.getByRole("button", { name: "Add Team" });
     await waitUntilLive(addTeam);
@@ -1244,9 +1251,14 @@ test.describe("Game Detail Page", () => {
     await name.fill("Reds");
     await name.press("Enter");
     await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    await expectToKeepFocus(name);
+    await page.keyboard.type("x");
+    await page.keyboard.press("Enter");
     fail(new Response(null, { status: 500 }));
-    await expect(name).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: "Add Team" })).toBeEnabled();
     await expect(name).toBeFocused();
+    await expect(name).toHaveValue("Reds");
+    expect(failed).toBe(1);
 
     next.onFetch(
       answer(AddGameParticipantDocument, () => ({
@@ -1260,7 +1272,7 @@ test.describe("Game Detail Page", () => {
     await expect(addTeam).toBeFocused();
   });
 
-  test("authenticated: a failed Edit Game leaves the keyboard on Save", async ({
+  test("authenticated: Edit Game leaves the keyboard on Save while it sends and when it fails", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -1274,7 +1286,9 @@ test.describe("Game Detail Page", () => {
     const save = dialog.getByRole("button", { name: "Save" });
     await dialog.getByRole("radio", { name: "Private" }).click();
     await save.press("Enter");
-    await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    const saving = dialog.getByRole("button", { name: "Saving…" });
+    await expect(saving).toBeDisabled();
+    await expectToKeepFocus(saving);
     fail(new Response(null, { status: 500 }));
 
     await expect(save).toBeEnabled();

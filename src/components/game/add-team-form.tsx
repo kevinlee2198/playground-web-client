@@ -86,7 +86,7 @@ export function AddTeamForm({
             field={field}
             label={t("game.participants.teamName")}
             required
-            disabled={isPending}
+            readOnly={isPending}
             placeholder={t("game.participants.teamNamePlaceholder")}
           />
         )}
@@ -97,7 +97,7 @@ export function AddTeamForm({
           <FormTextareaField
             field={field}
             label={t("game.participants.teamDescription")}
-            disabled={isPending}
+            readOnly={isPending}
             placeholder={t("game.participants.teamDescriptionPlaceholder")}
             rows={3}
           />
@@ -108,7 +108,7 @@ export function AddTeamForm({
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
           {t("common.actions.cancel")}
         </Button>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending} focusableWhenDisabled>
           {isPending
             ? t("common.pending.saving")
             : t("game.participants.addTeam")}
