@@ -33,7 +33,7 @@ export default async function AboutPage() {
   const tHero = await getTranslations("pages.home.hero");
 
   return (
-    <main>
+    <>
       <section className="relative bg-accent py-16 sm:py-24">
         <Image
           src="/playground-logo.svg"
@@ -109,6 +109,6 @@ export default async function AboutPage() {
           </div>
         </div>
       </section>
-    </main>
+    </>
   );
 }

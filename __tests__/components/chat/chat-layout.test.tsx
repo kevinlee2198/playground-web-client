@@ -162,13 +162,18 @@ vi.mock("@/components/chat/member-list-panel", () => ({
 }));
 vi.mock("@/components/chat/create-chat-room-dialog", () => ({
   CreateChatRoomDialog: ({
+    open,
     onRoomCreated,
   }: {
+    open: boolean;
     onRoomCreated: (room: ChatRoomNode) => void;
   }) => (
-    <button type="button" onClick={() => onRoomCreated(mocks.createdRoom.current!)}>
-      Finish creating
-    </button>
+    <>
+      {open ? <div role="dialog" aria-label="New Chat" /> : null}
+      <button type="button" onClick={() => onRoomCreated(mocks.createdRoom.current!)}>
+        Finish creating
+      </button>
+    </>
   ),
 }));
 vi.mock("@/components/chat/message-list", () => ({
@@ -735,6 +740,22 @@ describe("ChatLayout dots", () => {
 
     emit(sent(unread(alpha), text("a2", "alpha news", 0)));
     expect(roomsWithADot()).toEqual(["Alpha"]);
+  });
+
+  it("does not take the second tap of a double tap on Back for a press on New Chat, which appears there", async () => {
+    await openRoom("r-alpha");
+    const pressedAt = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(pressedAt);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    const newChat = screen.getByRole("button", { name: "New Chat" });
+
+    clock.mockReturnValue(pressedAt + 300);
+    fireEvent.click(newChat);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    clock.mockReturnValue(pressedAt + 1000);
+    fireEvent.click(newChat);
+    expect(screen.getByRole("dialog", { name: "New Chat" })).toBeInTheDocument();
   });
 });
 

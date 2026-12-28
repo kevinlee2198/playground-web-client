@@ -1,6 +1,7 @@
 "use client";
 
 import { useCurrentUser } from "@/components/auth/current-user";
+import { tellCurrentTabPressed } from "@/hooks/use-current-tab-press";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { useUnreadChats } from "@/hooks/use-unread-chats";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -92,6 +93,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
               onClick={(e) => {
                 if (isHere) {
                   e.preventDefault();
+                  tellCurrentTabPressed();
                   window.scrollTo({
                     top: 0,
                     behavior: prefersReducedMotion() ? "auto" : "smooth",

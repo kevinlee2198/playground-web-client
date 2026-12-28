@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/empty";
 import { type ChatRoomEvent, useChatEvents } from "@/hooks/use-chat-events";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
+import { useCurrentTabPress } from "@/hooks/use-current-tab-press";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
 import { isFocusLost } from "@/lib/focused-control";
@@ -31,6 +32,8 @@ interface ChatLayoutProps {
   firstPage: ChatRoomsPage;
   currentUserId: string;
 }
+
+const DOUBLE_TAP_MS = 500;
 
 function withRoom(rooms: ChatRoomEdge[], room: ChatRoomNode): ChatRoomEdge[] {
   const entry = { node: room };
@@ -55,6 +58,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const [selectedRoomId, setSelectedRoomId] = useState(roomInAddress);
   const [unsent] = useState(createUnsentByRoom);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const backPressedAtRef = useRef(-Infinity);
 
   const { rooms, more, listRead, changeRooms, readAgain: readListAgain } = useChatRooms(firstPage);
   const [reading, setReading] = useState(0);
@@ -144,6 +148,21 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     }
   };
 
+  const pressBack = () => {
+    backPressedAtRef.current = performance.now();
+    closeRoom();
+  };
+
+  const pressNewChat = () => {
+    const isDoubleTapOnBack = performance.now() - backPressedAtRef.current < DOUBLE_TAP_MS;
+    if (!isDoubleTapOnBack) setCreateDialogOpen(true);
+  };
+
+  useCurrentTabPress(() => {
+    const isListOnScreen = document.getElementById(listId)?.checkVisibility();
+    if (!isListOnScreen) closeRoom();
+  });
+
   const removeRoom = (roomId: string) => {
     takeOffTheList(roomId);
     if (roomId === selectedRoomIdRef.current) closeRoom();
@@ -210,7 +229,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
               selectedRoomId={selectedRoomId}
               currentUserId={currentUserId}
               onSelectRoom={setSelectedRoomId}
-              onNewChatClick={() => setCreateDialogOpen(true)}
+              onNewChatClick={pressNewChat}
             />
           </div>
         </div>
@@ -227,7 +246,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
               roomId={selectedRoomId}
               currentUserId={currentUserId}
               unsent={unsent}
-              onBack={closeRoom}
+              onBack={pressBack}
               onLeft={() => removeRoom(selectedRoomId)}
               onGone={() => takeOffTheList(selectedRoomId)}
               onReadAgain={readAgain}

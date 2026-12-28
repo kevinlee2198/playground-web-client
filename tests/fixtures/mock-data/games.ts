@@ -54,12 +54,9 @@ function ownerCan({
   const hasStarted = isInProgress || isComplete || isFinalized;
   const isSingles = (Object.values(metadata) as unknown[]).includes("SINGLES");
   const isFull = participants.edges.length >= 2;
-  const viewerPlays = participants.edges.some(
-    ({ node }) =>
-      node.__typename === "IndividualParticipant" &&
-      node.participant?.__typename === "User" &&
-      node.participant.id === TEST_BACKEND_USER_ID,
-  );
+  const viewerPlays = participants.edges
+    .flatMap(({ node }) => (node.__typename === "TeamInstance" ? node.roster : [node.participant]))
+    .some((player) => player?.__typename === "User" && player.id === TEST_BACKEND_USER_ID);
   return {
     ...nothingAllowed,
     canUpdate: !isOff,
@@ -76,6 +73,7 @@ function ownerCan({
     canAddMedia: hasStarted,
     canModerateMedia: true,
     canJoin: isSingles && !isFull && !viewerPlays && isPlanned && !isOff && !isFinalized,
+    canLeave: viewerPlays,
   };
 }
 

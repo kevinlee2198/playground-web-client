@@ -36,7 +36,7 @@ async function renderFeed() {
 
   if (feed.kind !== "loaded") {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-8">
+      <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="rounded-lg border border-destructive bg-destructive/10 p-6 text-center">
           <TypographyP className="text-lg font-semibold text-destructive">
             {t("feed.error")}
@@ -48,12 +48,12 @@ async function renderFeed() {
             {t("common.actions.retry")}
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-8">
+    <div className="mx-auto max-w-2xl px-4 py-8">
       <div className="mb-6">
         <TypographyH1 className="text-3xl">{t("feed.title")}</TypographyH1>
       </div>
@@ -87,7 +87,7 @@ async function renderFeed() {
       ) : (
         <ActivityFeed firstPage={feed.data} />
       )}
-    </main>
+    </div>
   );
 }
 
@@ -100,7 +100,7 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
   if (games.kind !== "loaded") return <PageNotLoaded />;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <IntegratedHero>
         <LatestParamsProvider>
           <DiscoverFeed
@@ -111,6 +111,6 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
           />
         </LatestParamsProvider>
       </IntegratedHero>
-    </main>
+    </div>
   );
 }

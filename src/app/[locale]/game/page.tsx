@@ -15,13 +15,13 @@ export default function CreateGamePage() {
     const t = await getTranslations();
 
     return (
-      <main className="mx-auto max-w-2xl px-4 py-8">
+      <div className="mx-auto max-w-2xl px-4 py-8">
         <div className="mb-6">
           <BackButton label={t("game.detail.backToGames")} />
         </div>
         <TypographyH1 className="mb-8">{t("game.actions.create")}</TypographyH1>
         <CreateGameForm startDate={new Date()} />
-      </main>
+      </div>
     );
   });
 }
