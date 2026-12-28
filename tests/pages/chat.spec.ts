@@ -245,6 +245,27 @@ async function typeAndSend(page: Page, text: string) {
   await page.getByRole("button", { name: "Send" }).click();
 }
 
+async function openOwnMessageOnAPhone(page: Page, next: NextFixture, content: string) {
+  answerChatPage(next, { rooms: [mockChatRoomListNode({ id: "room-own" })] });
+  answerConversations(next, [
+    {
+      room: mockChatRoomDetail({ id: "room-own" }),
+      messages: [mockTextMessage({ content, user: CHAT_CURRENT_USER })],
+    },
+  ]);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openChatUntilRead(page, "room-own");
+}
+
+async function editOwnMessage(page: Page, content: string) {
+  const messages = page.getByLabel("Messages");
+  await messages.getByRole("button", { name: "More options" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Edit" }).press("Enter");
+  const edit = messages.getByRole("textbox");
+  await expect(edit).toHaveValue(content);
+  return edit;
+}
+
 async function pressHomeRightAfterTheNextAutomaticScroll(
   viewport: Locator,
   firstSmoothScrollStep: number,
@@ -1344,6 +1365,27 @@ test.describe("Chat Page", () => {
       const tops = [(await field.boundingBox())!.y, (await send.boundingBox())!.y];
       expect(Math.min(...tops)).toBeGreaterThanOrEqual(y + height);
     }).toPass({ timeout: 4000 });
+  });
+
+  test("on a phone a message that is too long, new or edited, leaves its reason and the button in view", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const tooLong = "word ".repeat(1001);
+    const reason = page.getByText("Must be 5,000 characters or less");
+    await openOwnMessageOnAPhone(page, next, "Hello from me");
+
+    const field = page.getByPlaceholder("Type a message…");
+    await field.fill(tooLong);
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+
+    await field.fill("");
+    const edit = await editOwnMessage(page, "Hello from me");
+    await edit.fill(tooLong);
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
   });
 
   test("sending a photo from far up brings the reader to it", async ({

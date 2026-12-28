@@ -188,7 +188,7 @@ export function MessageBubble({
                 onEditChange(e.target.value);
               }}
               onKeyDown={handleKeyDown}
-              className="min-h-[60px] w-full resize-none"
+              className="max-h-40 min-h-[60px] w-full resize-none"
               autoFocus
             />
             {isOverLimit && (

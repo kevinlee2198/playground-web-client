@@ -116,7 +116,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
             aria-label={readOnly ? t("unsent") : undefined}
             readOnly={readOnly}
             disabled={isSending}
-            className={cn("min-h-[60px] resize-none", readOnly && "bg-muted/50")}
+            className={cn("max-h-40 min-h-[60px] resize-none", readOnly && "bg-muted/50")}
           />
         )}
 
