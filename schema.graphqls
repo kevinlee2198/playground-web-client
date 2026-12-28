@@ -1,4 +1,4 @@
-# From the backend at 84a727e2d5d40671089b0992714d2b6274ec050a
+# From the backend at 6d17907ef099f9bd14d23ded60e1a59f806eb70f
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -12,7 +12,10 @@ enum Action {
   UNFINALIZE_RESULTS
   MANAGE_EDITORS
   INVITE
+  """Add, move and remove other people, and remove teams. Stays true when the game is full."""
   ADD_PARTICIPANTS
+  """Add a team to a team game. False when the game has two."""
+  ADD_TEAM
   """The statistics of every player."""
   ENTER_STATS
   """The viewer's own statistics."""
@@ -1524,6 +1527,7 @@ input GameSortInput {
 Add a team instance to a game.
 Use for team sports (5v5 basketball, doubles tennis, football).
 It takes nobody who is already on another team of the game, and no more people than the team size.
+Refused when the game has two teams.
 """
 input AddTeamInstanceInput {
   """Made by the app when the form opens. Sending it again returns the team that was created the first time."""
@@ -6746,8 +6750,8 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the game is gone, cancelled, forfeited or takes the other kind of participant, the caller may not add one
-  of the accounts, one of them took itself off a game whose result was entered after it was played, both singles sides of
-  such a game are taken, or the Game's League or Group is archived.
+  of the accounts, one of them took itself off a game whose result was entered after it was played, both sides of
+  the game are taken, or the Game's League or Group is archived.
   Someone who is in the singles game already counts as added.
   """
   addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
