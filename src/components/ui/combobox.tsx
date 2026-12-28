@@ -74,15 +74,17 @@ function ComboboxInput({
   showClear?: boolean;
 }) {
   return (
-    <InputGroup className={cn("w-auto", className)}>
+    <InputGroup
+      className={cn(
+        "w-auto has-[input[readonly]]:opacity-50 has-[input[readonly]]:**:cursor-not-allowed",
+        className,
+      )}
+    >
       <ComboboxPrimitive.Input
         render={<InputGroupInput disabled={disabled} />}
         {...props}
       />
-      <InputGroupAddon
-        align="inline-end"
-        className="group-has-[input[readonly]]/input-group:opacity-50"
-      >
+      <InputGroupAddon align="inline-end">
         {showTrigger && (
           <InputGroupButton
             size="icon-xs"
