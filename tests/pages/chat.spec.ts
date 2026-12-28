@@ -1454,7 +1454,7 @@ test.describe("Chat Page", () => {
     await expect(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
   });
 
-  test("on a phone one very long word, sent, typed or edited, stays inside the window", async ({
+  test("on a phone one very long word, sent, typed or edited, stays inside the window, in a field as wide as before", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -1463,8 +1463,10 @@ test.describe("Chat Page", () => {
     await expect(page.getByText(word)).toBeInViewport({ ratio: 1 });
 
     const field = page.getByPlaceholder("Type a message…");
+    const widthWhenEmpty = (await field.boundingBox())!.width;
     await field.fill(word);
     await expect(field).toBeInViewport({ ratio: 1 });
+    expect((await field.boundingBox())!.width).toBe(widthWhenEmpty);
     await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
 
     await field.fill("");

@@ -502,7 +502,7 @@ test.describe("User Profile Page", () => {
   });
 
   for (const width of [375, 1280]) {
-    test(`at ${width}px the field of an empty biography is as wide as that of a long one`, async ({
+    test(`at ${width}px the field of an empty biography is as wide as that of a long one, and higher than one line`, async ({
       authenticatedPage: page,
       next,
     }) => {
@@ -514,12 +514,12 @@ test.describe("User Profile Page", () => {
       await waitUntilLive(editBiography);
       await editBiography.press("Enter");
       const field = page.getByRole("textbox", { name: "Edit biography" });
-      const fieldWidth = async () => (await field.boundingBox())!.width;
-      const widthWhenEmpty = await fieldWidth();
+      const whenEmpty = (await field.boundingBox())!;
 
       await field.fill("word ".repeat(100));
 
-      expect(widthWhenEmpty).toBe(await fieldWidth());
+      expect((await field.boundingBox())!.width).toBe(whenEmpty.width);
+      expect(whenEmpty.height).toBeGreaterThanOrEqual(64);
     });
   }
 
