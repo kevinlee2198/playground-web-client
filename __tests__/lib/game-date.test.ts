@@ -121,7 +121,7 @@ describe("game-date", () => {
   });
 
   it.each([
-    ["on another clock","America/Los_Angeles", inNewYorkInJuly, "4:00 PM"],
+    ["on another clock", "America/Los_Angeles", inNewYorkInJuly, "4:00 PM"],
     ["on another day", "Asia/Tokyo", inNewYorkInJuly, "Jul 5, 8:00 AM"],
     ["in the same zone", "America/New_York", inNewYorkInJuly, null],
     ["in another zone with the same clock", "America/Toronto", inNewYorkInJuly, null],

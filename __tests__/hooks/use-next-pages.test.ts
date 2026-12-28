@@ -104,7 +104,7 @@ it("shows an entry once that comes again on a later page, and goes on after that
   expect(readPage.mock.calls).toEqual([["after-a-2"], ["after-a-1"], ["after-a-2"]]);
 });
 
-it("leaves a new list alone when the list before it asks for more too late",async () => {
+it("leaves a new list alone when the list before it asks for more too late", async () => {
   readPage.mockResolvedValueOnce(lastPage("old-2"));
   const { result, rerender } = renderList(listOf("old-1"));
   const loadOldNextPage = result.current.loadNextPage;
