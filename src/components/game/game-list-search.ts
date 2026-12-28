@@ -3,6 +3,8 @@ import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { isKnownSport, type StatusChoice, StatusChoices, StatusesByChoice } from "@/lib/constants";
 import type { GameSortParams } from "@/lib/types/game";
 
+export const GameListSortFields = [GameSortField.START_DATE, GameSortField.GAME_STATUS] as const;
+
 export interface GameListSearch {
   filters: GameFilterInput;
   statusChoice: StatusChoice | null;
@@ -36,7 +38,7 @@ export function gameListSearchOf(
       typeof queryParams.myGamesFilter === "string" ? queryParams.myGamesFilter : undefined,
     sort: {
       field:
-        Object.values(GameSortField).find((field) => field === queryParams.sortField) ??
+        GameListSortFields.find((field) => field === queryParams.sortField) ??
         GameSortField.START_DATE,
       direction:
         Object.values(SortDirection).find((direction) => direction === queryParams.sortDir) ??

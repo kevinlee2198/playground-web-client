@@ -1,5 +1,6 @@
 "use client";
 
+import { GameListSortFields } from "@/components/game/game-list-search";
 import { ChoiceLoading } from "@/components/playground/choice-loading";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import { SortDirection } from "@/graphql/enums.generated";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import type { GameSortParams } from "@/lib/types/game";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -21,19 +22,17 @@ interface GameListSortProps {
   currentSort: GameSortParams;
   myGames: boolean;
   myGamesFilter?: string;
-  hasLocation?: boolean;
 }
 
 export function GameListSort({
   currentSort,
   myGames,
   myGamesFilter,
-  hasLocation = false,
 }: GameListSortProps) {
   const t = useTranslations();
   const { changeParams } = useLatestParams();
 
-  const sortOptions = Object.values(GameSortField).map((field) => ({
+  const sortOptions = GameListSortFields.map((field) => ({
     value: field,
     label: t(`game.sort.field.${field}`),
   }));
@@ -80,13 +79,11 @@ export function GameListSort({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {sortOptions
-                .filter(({ value }) => hasLocation || value !== GameSortField.DISTANCE)
-                .map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
+              {sortOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>

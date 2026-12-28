@@ -36,13 +36,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.discover.distancePresets.label",
-      "game.sort.field.DISTANCE",
-    ],
-    reason: "a filter; a backend sort field",
-  },
-  {
-    keys: [
       "media.addLinkDialog.resolve",
       "media.addLinkDialog.previewTitle",
     ],

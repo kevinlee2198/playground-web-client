@@ -74,6 +74,19 @@ it("offers every status under one word each, and puts the choice in the address"
   expect(push).toHaveBeenCalledWith("/games?gameStatus=COMPLETE", { scroll: false });
 });
 
+it("sorts by start date when the address asks for a distance, which this list does not have", async () => {
+  openAt("sortField=DISTANCE");
+
+  const sort = screen.getByRole("combobox", { name: "Sort" });
+  expect(sort).toHaveTextContent("Start Date");
+  fireEvent.click(sort);
+  await screen.findByRole("option", { name: "Status" });
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+    "Start Date",
+    "Status",
+  ]);
+});
+
 it.each([
   {
     choice: "the direction",
