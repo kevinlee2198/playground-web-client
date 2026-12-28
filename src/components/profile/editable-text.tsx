@@ -33,6 +33,7 @@ interface Draft {
   openedWith: string;
   text: string;
   isInvalid: boolean;
+  wasSent: boolean;
 }
 
 interface EditableTextProps {
@@ -74,7 +75,7 @@ export function EditableText({
   }, [isEditing]);
 
   function open() {
-    setDraft({ openedWith: stored, text: stored, isInvalid: false });
+    setDraft({ openedWith: stored, text: stored, isInvalid: false, wasSent: false });
     setAnnouncement("");
   }
 
@@ -87,13 +88,15 @@ export function EditableText({
     if (!draft) return;
 
     const text = draft.text.trim();
-    if (draft.text === draft.openedWith || text === draft.openedWith) return close();
+    const isUnchanged = draft.text === draft.openedWith || text === draft.openedWith;
+    if (isUnchanged && !draft.wasSent) return close();
     if (!isValid(text)) {
       setDraft({ ...draft, isInvalid: true });
       event.currentTarget.querySelector<HTMLElement>("input, textarea")?.focus();
       return;
     }
 
+    setDraft({ ...draft, wasSent: true });
     send((owner) => updateUser(owner, inputOf(text)), {
       worked: () => {
         close();

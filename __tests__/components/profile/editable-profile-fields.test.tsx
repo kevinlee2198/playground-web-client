@@ -84,6 +84,20 @@ describe("editing a text", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
+  it("sends the old text typed back after a failed save, which may have been stored", async () => {
+    vi.mocked(updateUser).mockResolvedValueOnce({ kind: "failed" });
+    renderWithMessages(<EditableDisplayName displayName="Before" />);
+    const field = open(label);
+    type(field, "After");
+    await save();
+
+    type(field, "Before");
+    await save();
+
+    expect(updateUser).toHaveBeenLastCalledWith("me", { displayName: "Before" });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   it("keeps what is being typed when the page is read again, and Cancel shows the new text", () => {
     const { rerender } = renderWithMessages(<EditableDisplayName displayName="Before" />);
     const field = open(label);
