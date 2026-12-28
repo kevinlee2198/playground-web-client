@@ -4,11 +4,17 @@ import type { ReactElement, ReactNode } from "react";
 import { getMessageFallback } from "@/i18n/message-fallback";
 import messages from "../../messages/en.json";
 
-export function WithMessages({ children }: { children: ReactNode }) {
+export function WithMessages({
+  texts = messages,
+  children,
+}: {
+  texts?: typeof messages;
+  children: ReactNode;
+}) {
   return (
     <NextIntlClientProvider
       locale="en"
-      messages={messages}
+      messages={texts}
       timeZone="UTC"
       getMessageFallback={getMessageFallback}
     >
@@ -17,6 +23,8 @@ export function WithMessages({ children }: { children: ReactNode }) {
   );
 }
 
-export function renderWithMessages(ui: ReactElement): RenderResult {
-  return render(ui, { wrapper: WithMessages });
+export function renderWithMessages(ui: ReactElement, texts = messages): RenderResult {
+  return render(ui, {
+    wrapper: ({ children }) => <WithMessages texts={texts}>{children}</WithMessages>,
+  });
 }

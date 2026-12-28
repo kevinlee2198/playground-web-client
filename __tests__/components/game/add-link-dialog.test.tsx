@@ -14,6 +14,7 @@ import { AddLinkDialog } from "@/components/game/add-link-dialog";
 import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
 import { toast } from "@/components/ui/toast";
 import type { MediaSource, MediaType } from "@/graphql/enums.generated";
+import messages from "../../../messages/en.json";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -249,6 +250,17 @@ describe("AddLinkDialog", () => {
     expect(screen.getByText("Sample Video Title")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();
     expect(sayingAdding).not.toContain(true);
+  });
+
+  it("names the picture of a link without a title from the messages", async () => {
+    vi.mocked(resolveUrl).mockResolvedValue(resolved({ title: null }));
+    const texts = structuredClone(messages);
+    Object.assign(texts.media.addLinkDialog, { previewImage: "[link picture]" });
+    renderWithMessages(dialog(), texts);
+
+    pressPreview();
+
+    expect(await screen.findByRole("img", { name: "[link picture]" })).toBeInTheDocument();
   });
 
   it("keeps the URL and the preview until the dialog has closed", async () => {

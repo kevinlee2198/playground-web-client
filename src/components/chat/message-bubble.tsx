@@ -35,6 +35,8 @@ import { getReplyPreviewContent } from "./message-preview-utils";
 import { ReplyPreview } from "./reply-preview";
 
 function MediaContent({ resource }: { resource: ChatResourceFragment }) {
+  const tCommon = useTranslations("common");
+
   if (resource.__typename === "ImageResource") {
     return (
       <a
@@ -61,7 +63,7 @@ function MediaContent({ resource }: { resource: ChatResourceFragment }) {
         className="max-h-64 max-w-full rounded-md"
         src={resource.downloadUrl}
       >
-        Your browser does not support the video element.
+        {tCommon("errors.videoNotSupported")}
       </video>
     );
   }

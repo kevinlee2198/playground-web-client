@@ -60,6 +60,7 @@ function VideoMediaItem({
   media: GameMedia_VideoMedia_Fragment;
 }) {
   const t = useTranslations("media");
+  const tCommon = useTranslations("common");
   const labels = useVideoLabels(media.title, media.source);
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -110,7 +111,7 @@ function VideoMediaItem({
         src={media.url}
         onEnded={() => setIsPlaying(false)}
       >
-        Your browser does not support the video element.
+        {tCommon("errors.videoNotSupported")}
       </video>
     );
   }

@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { MessageBubble } from "@/components/chat/message-bubble";
 import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
+import messages from "../../../messages/en.json";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
@@ -21,6 +22,7 @@ const photoWithoutFile: ChatMessage_MediaChatMessage_Fragment = {
 function show(
   message: ComponentProps<typeof MessageBubble>["message"],
   props: Partial<ComponentProps<typeof MessageBubble>> = {},
+  texts = messages,
 ) {
   renderWithMessages(
     <MessageBubble
@@ -40,6 +42,7 @@ function show(
       onScrollToReply={vi.fn()}
       {...props}
     />,
+    texts,
   );
 }
 
@@ -61,6 +64,22 @@ it("says that a photo's file is missing, and keeps its caption", () => {
 
   expect(screen.getByText("This file is no longer available.")).toBeInTheDocument();
   expect(screen.getByText("The new court")).toBeInTheDocument();
+});
+
+it("takes the words for a browser that cannot play a video from the messages", () => {
+  const texts = structuredClone(messages);
+  Object.assign(texts.common.errors, { videoNotSupported: "[no video]" });
+  const video = {
+    __typename: "FileResource",
+    filename: "dunk.mp4",
+    size: 1,
+    mimeType: "video/mp4",
+    downloadUrl: "https://files.example.com/dunk.mp4",
+  } as const;
+
+  show({ ...photoWithoutFile, resource: video }, {}, texts);
+
+  expect(document.querySelector("video")).toHaveTextContent("[no video]");
 });
 
 it.each([
