@@ -220,7 +220,11 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
         onOpenChange={setShowInviteDialog}
       />
 
-      <Dialog open={showUpdateDialog} onOpenChange={isUpdating ? undefined : setShowUpdateDialog}>
+      <Dialog
+        open={showUpdateDialog}
+        onOpenChange={isUpdating ? undefined : setShowUpdateDialog}
+        disablePointerDismissal
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("game.actions.edit")}</DialogTitle>

@@ -622,6 +622,41 @@ test.describe("Game Detail Page", () => {
     expect(sent).toEqual([{ id: "game-1", localStart: "2031-03-05T14:30" }]);
   });
 
+  test("authenticated: a press outside closes the calendar and leaves the edit dialog with what was entered", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next);
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: "Edit Game" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Game" });
+    const chosen = dialog.getByRole("radio", { name: "Private" });
+    const start = dialog.getByRole("button", { name: /Start Date/ });
+    const time = page.getByLabel("Start Time");
+    await chosen.click();
+
+    await start.click();
+    await expect(time).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(time).toHaveCount(0);
+    await page.mouse.click(5, 5);
+    await expect(chosen).toBeChecked();
+
+    await start.click();
+    await expect(time).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(time).toHaveCount(0);
+    await expect(chosen).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: "Edit Game" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
   for (const { list, title, answerAfter } of DIALOG_READS) {
     test(`authenticated: starting the game does not wait for the list of ${list}`, async ({
       authenticatedPage,
