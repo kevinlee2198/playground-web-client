@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
-import { answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { mockFoundUsers } from "../fixtures/mock-data/search";
 import { answerPrivacyPage } from "../fixtures/settings-answers";
@@ -103,7 +103,7 @@ test("[CRITICAL] Sign Out always gets to Keycloak", async ({
   context,
   next,
 }) => {
-  answerPublicHome(next);
+  answerGames(next);
   const searching = Promise.withResolvers<void>();
   const answered = Promise.withResolvers<void>();
   next.onFetch(
@@ -141,7 +141,7 @@ test("[CRITICAL] after Sign Out no other tab shows the person's page", async ({
   context,
   next,
 }) => {
-  answerPublicHome(next);
+  answerGames(next);
   await signInAt(SETTINGS, page);
   const otherTab = await context.newPage();
   await openTab(otherTab);
@@ -181,7 +181,7 @@ test("a page that was loading during Sign Out is loaded anew", async ({
   context,
   next,
 }) => {
-  answerPublicHome(next);
+  answerGames(next);
   answerPrivacyPage(next);
   await signInAt(SETTINGS, page);
   const held = Promise.withResolvers<void>();
@@ -210,7 +210,7 @@ test("[CRITICAL] a session that ran out leaves the page alone, also when somebod
   context,
   next,
 }) => {
-  answerPublicHome(next);
+  answerGames(next);
   await signInAt(SEARCH, page);
   const field = await typeSomething(page);
   await context.clearCookies();
@@ -292,7 +292,7 @@ test("a Sign Out that does not finish, with nobody here any more: Sign In has th
   context,
   next,
 }) => {
-  answerPublicHome(next);
+  answerGames(next);
   await signInAt("/en/resource/about", page);
   await page.route("**/api/auth/sign-out", (route) => route.fulfill({ status: 500 }));
   await context.clearCookies();

@@ -1,0 +1,5 @@
+query Games($input: GameFilterInput!, $sort: [GameSortInput!]!, $after: String) {
+  games(input: $input, sort: $sort, first: 20, after: $after) {
+    ...GameList
+  }
+}

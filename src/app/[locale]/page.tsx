@@ -1,8 +1,11 @@
-import { FeedGamesDocument } from "@/app/api/read/feed-games/feed-games.generated";
+import { loadFeedGames } from "@/app/api/read/feed-games/load-feed-games";
+import { loadDiscoverGames } from "@/app/api/read/games/load-games";
 import { DiscoverFeed } from "@/components/game/discover-feed";
+import { discoverSearchOf } from "@/components/game/discover-search";
 import { ActivityFeed } from "@/components/feed/activity-feed";
 import { IntegratedHero } from "@/components/home/integrated-hero";
 import { pageFor } from "@/components/playground/page-for";
+import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {
   Empty,
@@ -13,21 +16,10 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { TypographyH1, TypographyP } from "@/components/ui/typography";
-import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
-import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { Link } from "@/i18n/navigation";
-import { FeedStatusChoices, isKnownSport, StatusesByChoice } from "@/lib/constants";
-import { readFor } from "@/lib/graphql/read-for";
-import { request } from "@/lib/graphql/request";
-import {
-  milesToMeters,
-  parseLocationParams,
-  parseRadiusParam,
-} from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import { HomeGamesDocument } from "./home.generated";
 
 interface HomePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -39,12 +31,7 @@ export default function HomePage({ searchParams }: HomePageProps) {
 
 async function renderFeed() {
   const t = await getTranslations();
-  const feed = await readFor(
-    "person",
-    FeedGamesDocument,
-    {},
-    ({ followingActivityFeed }) => followingActivityFeed,
-  );
+  const feed = await loadFeedGames({});
 
   if (feed.kind !== "loaded") {
     return (
@@ -104,87 +91,19 @@ async function renderFeed() {
 }
 
 async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
-  const queryParams = await searchParams;
-  const t = await getTranslations();
-
-  const parsedLocation = parseLocationParams(queryParams);
-  const distanceMiles = parseRadiusParam(queryParams.radius);
-  const hasNearLocation = !!parsedLocation;
-
-  const validSportType = isKnownSport(queryParams.sportType)
-    ? queryParams.sportType
-    : undefined;
-
-  const statusChoice =
-    FeedStatusChoices.find((choice) => choice === queryParams.gameStatus) ?? null;
-  const gameStatuses = statusChoice ? StatusesByChoice[statusChoice] : undefined;
-
-  const lookbackDays = statusChoice === GameStatus.COMPLETE ? 30 : 7;
-  const startAfterDate = new Date();
-  startAfterDate.setDate(startAfterDate.getDate() - lookbackDays);
-
-  const thirtyDaysOut = new Date();
-  thirtyDaysOut.setDate(thirtyDaysOut.getDate() + 30);
-
-  const filters: GameFilterInput = {
-    startAfter: startAfterDate.toISOString(),
-    sportType: validSportType,
-    gameStatuses,
-    nearLocation: parsedLocation
-      ? {
-          latitude: parsedLocation.latitude,
-          longitude: parsedLocation.longitude,
-          radiusMeters: milesToMeters(distanceMiles),
-        }
-      : undefined,
-  };
-
-  if (!parsedLocation) {
-    filters.startBefore = thirtyDaysOut.toISOString();
-  }
-
-  const sortField = hasNearLocation
-    ? GameSortField.DISTANCE
-    : GameSortField.START_DATE;
-  const sortDirection = hasNearLocation
-    ? SortDirection.ASC
-    : SortDirection.DESC;
-
-  const { data } = await request(HomeGamesDocument, {
-    input: filters,
-    sort: [{ field: sortField, direction: sortDirection }],
+  const search = discoverSearchOf(await searchParams);
+  const games = await loadDiscoverGames({
+    input: search.initialFilters,
+    sort: [search.initialSort],
   });
-  const games = data?.games;
-
-  if (!games) {
-    return (
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-lg border border-destructive bg-destructive/10 p-6 text-center">
-          <TypographyP className="text-lg font-semibold text-destructive">
-            {t("game.errors.loadError")}
-          </TypographyP>
-          <Link
-            href="/"
-            className={cn(buttonVariants({ variant: "outline" }), "mt-4")}
-          >
-            {t("common.actions.retry")}
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  if (games.kind !== "loaded") return <PageNotLoaded />;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <IntegratedHero>
         <DiscoverFeed
-          firstPage={games}
-          initialFilters={filters}
-          statusChoice={statusChoice}
-          initialSort={{ field: sortField, direction: sortDirection }}
-          locationName={parsedLocation?.locationName ?? null}
-          hasLocation={hasNearLocation}
-          distanceMiles={distanceMiles}
+          firstPage={games.data}
+          {...search}
           showDistancePresets={false}
           showInlineCta={true}
         />

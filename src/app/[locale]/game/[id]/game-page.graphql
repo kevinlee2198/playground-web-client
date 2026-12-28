@@ -2,22 +2,7 @@ query GamePage($id: ID!) {
   game(id: $id) {
     ...GameWithStats
     media(first: 12) {
-      edges {
-        cursor
-        node {
-          ...GameMedia
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
+      ...GameMediaPage
     }
-  }
-}
-
-query GamePageViewer {
-  me {
-    id
   }
 }

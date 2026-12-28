@@ -5,16 +5,15 @@ import { withStats } from "../fixtures/game-answers";
 import { mockGame } from "../fixtures/mock-data/games";
 
 test.describe("Error page", () => {
-  test("Try again fetches the page again once the backend recovers", async ({
+  test("Try again fetches the page again once it can be drawn", async ({
     unauthenticatedPage,
     next,
   }) => {
-    let backendDown = true;
+    const game = withStats(mockGame(), {});
+    let isBroken = true;
     next.onFetch(
       answer(GamePageDocument, () =>
-        backendDown
-          ? new Response(null, { status: 503 })
-          : { data: { game: withStats(mockGame(), {}) } },
+        isBroken ? Response.json({ data: { game: { ...game, media: null } } }) : { data: { game } },
       ),
     );
 
@@ -22,7 +21,7 @@ test.describe("Error page", () => {
     const failure = unauthenticatedPage.getByRole("heading", { name: "Something went wrong" });
     await expect(failure).toBeVisible();
 
-    backendDown = false;
+    isBroken = false;
     await unauthenticatedPage.getByRole("button", { name: "Try again" }).click();
 
     await expect(unauthenticatedPage.getByRole("button", { name: "Back to Games" })).toBeVisible();

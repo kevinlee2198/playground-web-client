@@ -1,12 +1,12 @@
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerFeed, answerGames } from "../fixtures/game-list-answers";
 
 test.describe("Navbar", () => {
   test("[CRITICAL] unauthenticated: logo visible and links home", async ({
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     const logo = unauthenticatedPage.getByRole("link", {
       name: /playground/i,
@@ -18,7 +18,7 @@ test.describe("Navbar", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("button", { name: /sign in/i }),
@@ -29,7 +29,7 @@ test.describe("Navbar", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("link", { name: "Create Game" }),
@@ -61,7 +61,7 @@ test.describe("Navbar", () => {
   });
 
   test("desktop: search bar is visible", async ({ unauthenticatedPage, next }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage

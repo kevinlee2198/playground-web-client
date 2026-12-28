@@ -1,6 +1,7 @@
 "use client";
 
 import { readDiscoverGames } from "@/app/api/read/discover-games/read-discover-games";
+import type { DiscoverSearch } from "@/components/game/discover-search";
 import { DistancePresets } from "@/components/game/distance-presets";
 import { GameCardGrid, gameCardId } from "@/components/game/game-card-grid";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
@@ -13,25 +14,17 @@ import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
-import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useUserLocation } from "@/hooks/use-user-location";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import type { StatusChoice } from "@/lib/constants";
 import type { LocationValue } from "@/lib/types/location";
-import type { GameSortParams } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-interface DiscoverFeedProps {
+interface DiscoverFeedProps extends DiscoverSearch {
   firstPage: GameListFragment;
-  initialFilters: GameFilterInput;
-  statusChoice: StatusChoice | null;
-  initialSort: GameSortParams;
-  locationName: string | null;
-  hasLocation: boolean;
-  distanceMiles: number;
   showDistancePresets?: boolean;
   showInlineCta?: boolean;
   showFollowing?: boolean;

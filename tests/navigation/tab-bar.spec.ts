@@ -3,7 +3,7 @@ import { UnreadChatsDocument } from "@/hooks/unread-chats.generated";
 import { answerChatPage, answerConversations } from "../fixtures/chat-answers";
 import { serveChatEvents } from "../fixtures/chat-events";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerFeed, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerFeed, answerGames } from "../fixtures/game-list-answers";
 import { mockChatRoomDetail, mockChatRoomListNode, mockTextMessage } from "../fixtures/mock-data/chat";
 
 function messagesTab(page: Page) {
@@ -17,7 +17,7 @@ test.describe("Tab Bar", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("link", { name: "Feed" }),

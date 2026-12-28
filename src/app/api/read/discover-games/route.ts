@@ -1,6 +1,4 @@
-import { readFor, readRoute } from "@/lib/graphql/read-for";
-import { MoreDiscoverGamesDocument, type MoreDiscoverGamesQueryVariables } from "./discover-games.generated";
+import { readRoute } from "@/lib/graphql/read-for";
+import { loadDiscoverGames } from "../games/load-games";
 
-export const GET = readRoute((variables: MoreDiscoverGamesQueryVariables) =>
-  readFor("anyone", MoreDiscoverGamesDocument, variables, ({ games }) => games),
-);
+export const GET = readRoute(loadDiscoverGames);

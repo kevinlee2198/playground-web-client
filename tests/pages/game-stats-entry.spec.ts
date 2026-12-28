@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { GamePageDocument, GamePageViewerDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import {
   SaveBasketballStatsDocument,
   type SaveBasketballStatsMutationVariables,
@@ -19,6 +19,7 @@ import {
 } from "../fixtures/mock-data/games";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 import { expect, test } from "../fixtures/test-fixtures";
+import { answerViewer } from "../fixtures/viewer-answers";
 
 type Save = SaveBasketballStatsMutationVariables["input"];
 
@@ -52,9 +53,7 @@ async function openGame(
       return { data: { game: withStats(game, { BASKETBALL: [...rows.values()] }) } };
     }),
   );
-  next.onFetch(
-    answer(GamePageViewerDocument, () => ({ data: { me: { id: TEST_BACKEND_USER_ID } } })),
-  );
+  answerViewer(next);
   await page.goto("/en/game/game-entry");
   const grid = page.getByRole("grid", { name: "Home" });
 

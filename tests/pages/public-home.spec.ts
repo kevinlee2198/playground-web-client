@@ -1,17 +1,16 @@
 import { expect } from "@playwright/test";
 import { test } from "../fixtures/test-fixtures";
-import { MoreDiscoverGamesDocument } from "@/app/api/read/discover-games/discover-games.generated";
-import { HomeGamesDocument } from "@/app/[locale]/home.generated";
+import { GamesDocument } from "@/app/api/read/games/games.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
-import { answerPublicHome } from "../fixtures/game-list-answers";
+import { answerGames } from "../fixtures/game-list-answers";
 
 test.describe("Unauthenticated Home Page", () => {
   test("[CRITICAL] shows hero tagline and description", async ({
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByText("Where Friends Come to Play"),
@@ -25,7 +24,7 @@ test.describe("Unauthenticated Home Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("button", { name: "All Sports" }),
@@ -42,7 +41,7 @@ test.describe("Unauthenticated Home Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByRole("button", { name: "Upcoming" }),
@@ -59,7 +58,7 @@ test.describe("Unauthenticated Home Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en?sportType=BASKETBALL");
     await expect(
       unauthenticatedPage.getByRole("button", { name: "Basketball" }),
@@ -73,7 +72,7 @@ test.describe("Unauthenticated Home Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en?gameStatus=SCHEDULED");
     await expect(
       unauthenticatedPage.getByRole("button", { name: "Upcoming" }),
@@ -85,7 +84,7 @@ test.describe("Unauthenticated Home Page", () => {
     next,
   }) => {
     next.onFetch(
-      answer(HomeGamesDocument, ({ input }) => ({
+      answer(GamesDocument, ({ input }) => ({
         data: {
           games: mockGameList(
             input.gameStatuses?.join() === "COMPLETE,FINALIZED,FORFEITED"
@@ -105,7 +104,7 @@ test.describe("Unauthenticated Home Page", () => {
   });
 
   test("shows Get Started link", async ({ unauthenticatedPage, next }) => {
-    answerPublicHome(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en");
     await expect(
       unauthenticatedPage.getByText("Get Started"),
@@ -117,25 +116,19 @@ test.describe("Unauthenticated Home Page", () => {
     next,
   }) => {
     next.onFetch(
-      answer(HomeGamesDocument, () => ({
-        data: {
-          games: {
-            ...mockGameList(),
-            pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
+      answer(GamesDocument, ({ after }, headers) => {
+        const isNextPage = after === "cursor-1" && !headers.has("authorization");
+        return {
+          data: {
+            games: isNextPage
+              ? mockGameList([mockGameCard({ id: "game-2" })])
+              : {
+                  ...mockGameList(),
+                  pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
+                },
           },
-        },
-      })),
-    );
-    next.onFetch(
-      answer(MoreDiscoverGamesDocument, ({ after }, headers) => ({
-        data: {
-          games: mockGameList(
-            after === "cursor-1" && !headers.has("authorization")
-              ? [mockGameCard({ id: "game-2" })]
-              : [],
-          ),
-        },
-      })),
+        };
+      }),
     );
     await unauthenticatedPage.goto("/en");
     const secondGame = unauthenticatedPage.locator("main a[href$='/game/game-2']");
@@ -150,17 +143,17 @@ test.describe("Unauthenticated Home Page", () => {
   }) => {
     let requests = 0;
     next.onFetch(
-      answer(HomeGamesDocument, () => ({
-        data: {
-          games: {
-            ...mockGameList([mockGameCard({ id: "game-1" })]),
-            pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
-          },
-        },
-      })),
-    );
-    next.onFetch(
-      answer(MoreDiscoverGamesDocument, () => {
+      answer(GamesDocument, ({ after }) => {
+        if (!after) {
+          return {
+            data: {
+              games: {
+                ...mockGameList([mockGameCard({ id: "game-1" })]),
+                pageInfo: { hasNextPage: true, endCursor: "cursor-1" },
+              },
+            },
+          };
+        }
         requests += 1;
         return requests === 1
           ? new Response(null, { status: 500 })

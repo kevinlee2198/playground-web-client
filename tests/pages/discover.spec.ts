@@ -3,14 +3,9 @@ import { authCookieDefaults, forgeSessionDataCookie } from "../fixtures/auth.fix
 import { answer } from "../fixtures/graphql-mock";
 import { emptyConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
-import { MoreDiscoverGamesDocument } from "@/app/api/read/discover-games/discover-games.generated";
-import { MoreMyGamesDocument } from "@/app/api/read/my-games/my-games.generated";
+import { GamesDocument } from "@/app/api/read/games/games.generated";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
-import {
-  DiscoverGamesDocument,
-  FilteredGamesDocument,
-} from "@/app/[locale]/games/games-page.generated";
-import { answerDiscover, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerGames } from "../fixtures/game-list-answers";
 
 test.describe("Discover Feed", () => {
   test.describe("Public Home Page (unauthenticated)", () => {
@@ -18,7 +13,7 @@ test.describe("Discover Feed", () => {
       unauthenticatedPage,
       next,
     }) => {
-      answerPublicHome(next);
+      answerGames(next);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" }),
@@ -29,7 +24,7 @@ test.describe("Discover Feed", () => {
       unauthenticatedPage,
       next,
     }) => {
-      answerPublicHome(next);
+      answerGames(next);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText("Test City, TS").first(),
@@ -40,7 +35,7 @@ test.describe("Discover Feed", () => {
       unauthenticatedPage,
       next,
     }) => {
-      answerPublicHome(next, []);
+      answerGames(next, []);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText(/no.*game/i),
@@ -48,7 +43,7 @@ test.describe("Discover Feed", () => {
     });
 
     test("renders location indicator", async ({ unauthenticatedPage, next }) => {
-      answerPublicHome(next);
+      answerGames(next);
       await unauthenticatedPage.goto("/en");
       await expect(
         unauthenticatedPage.getByText(/games everywhere|finding your location/i),
@@ -59,7 +54,7 @@ test.describe("Discover Feed", () => {
       unauthenticatedPage,
       next,
     }) => {
-      answerPublicHome(next);
+      answerGames(next);
       await unauthenticatedPage.goto("/en?lat=30.27&lng=-97.74&loc=Austin%2C+TX");
       await expect(
         unauthenticatedPage.getByText("Austin, TX"),
@@ -72,7 +67,7 @@ test.describe("Discover Feed", () => {
       authenticatedPage,
       next,
     }) => {
-      answerDiscover(next);
+      answerGames(next);
       await authenticatedPage.goto("/en/games?tab=discover");
       await expect(
         authenticatedPage.getByRole("tab", { name: /discover/i }),
@@ -83,7 +78,7 @@ test.describe("Discover Feed", () => {
       authenticatedPage,
       next,
     }) => {
-      answerDiscover(next);
+      answerGames(next);
       await authenticatedPage.goto("/en/games?tab=discover");
       await expect(
         authenticatedPage.getByText("Test City, TS").first(),
@@ -94,7 +89,7 @@ test.describe("Discover Feed", () => {
       authenticatedPage,
       next,
     }) => {
-      answerDiscover(next);
+      answerGames(next);
       await authenticatedPage.goto("/en/games?tab=discover");
       await expect(
         authenticatedPage.getByText(/games everywhere|finding your location/i),
@@ -108,8 +103,12 @@ test.describe("Discover Feed", () => {
       const release = Promise.withResolvers<void>();
       const listFor = (statuses: unknown) => (statuses ? "live" : "all");
       next.onFetch(
-        answer(DiscoverGamesDocument, ({ input }) => {
+        answer(GamesDocument, async ({ input, after }) => {
           const list = listFor(input.gameStatuses);
+          if (after) {
+            if (list === "all") await release.promise;
+            return { data: { games: mockGameList([mockGameCard({ id: `${list}-2` })]) } };
+          }
           return {
             data: {
               games: {
@@ -118,13 +117,6 @@ test.describe("Discover Feed", () => {
               },
             },
           };
-        }),
-      );
-      next.onFetch(
-        answer(MoreDiscoverGamesDocument, async ({ input }) => {
-          const list = listFor(input.gameStatuses);
-          if (list === "all") await release.promise;
-          return { data: { games: mockGameList([mockGameCard({ id: `${list}-2` })]) } };
         }),
       );
       const lateAnswer = authenticatedPage.waitForResponse((response) => {
@@ -163,7 +155,8 @@ test.describe("Discover Feed", () => {
     }) => {
       let firstPageReads = 0;
       next.onFetch(
-        answer(DiscoverGamesDocument, () => {
+        answer(GamesDocument, ({ after }) => {
+          if (after) return { data: { games: mockGameList([mockGameCard({ id: "all-2" })]) } };
           firstPageReads += 1;
           return {
             data: {
@@ -174,11 +167,6 @@ test.describe("Discover Feed", () => {
             },
           };
         }),
-      );
-      next.onFetch(
-        answer(MoreDiscoverGamesDocument, () => ({
-          data: { games: mockGameList([mockGameCard({ id: "all-2" })]) },
-        })),
       );
       next.onFetch(
         answer(NotificationsDocument, () => ({ data: { notifications: emptyConnection() } })),
@@ -227,25 +215,20 @@ test.describe("Discover Feed", () => {
 
     test("loads more of my games, and only mine", async ({ authenticatedPage, next }) => {
       next.onFetch(
-        answer(FilteredGamesDocument, () => ({
-          data: {
-            games: {
-              ...mockGameList([mockGameCard({ id: "mine-1" })]),
-              pageInfo: { hasNextPage: true, endCursor: "after-mine-1" },
+        answer(GamesDocument, ({ input, after }, headers) => {
+          const isNextPage =
+            input.myGames && after === "after-mine-1" && headers.has("authorization");
+          return {
+            data: {
+              games: isNextPage
+                ? mockGameList([mockGameCard({ id: "mine-2" })])
+                : {
+                    ...mockGameList([mockGameCard({ id: "mine-1" })]),
+                    pageInfo: { hasNextPage: true, endCursor: "after-mine-1" },
+                  },
             },
-          },
-        })),
-      );
-      next.onFetch(
-        answer(MoreMyGamesDocument, ({ input, after }, headers) => ({
-          data: {
-            games: mockGameList(
-              input.myGames && after === "after-mine-1" && headers.has("authorization")
-                ? [mockGameCard({ id: "mine-2" })]
-                : [],
-            ),
-          },
-        })),
+          };
+        }),
       );
 
       await authenticatedPage.goto("/en/games?tab=my&myGames=true");

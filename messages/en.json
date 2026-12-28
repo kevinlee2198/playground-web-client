@@ -314,7 +314,6 @@
       "showLess": "Show less"
     },
     "errors": {
-      "loadError": "Failed to load games",
       "checkGame": "Check the date and time."
     },
     "endOfList": "You've reached the end",
