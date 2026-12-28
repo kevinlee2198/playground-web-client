@@ -110,9 +110,6 @@ test.describe("Create Game Page", () => {
 
     await start.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: /previous month/i })).toBeFocused();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
     await expect(marked()).toBeFocused();
     await page.keyboard.press("ArrowRight");
     date.setUTCDate(date.getUTCDate() + 1);

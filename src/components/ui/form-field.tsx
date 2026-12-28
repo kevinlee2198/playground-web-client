@@ -316,6 +316,7 @@ export function FormDateTimeField({
   const isInBrowser = useViewerTimeZone() !== null;
   const value: string = field.state.value;
   const day = value.slice(0, 10);
+  const shownDay = new Date(`${day}T12:00`);
 
   return (
     <Field
@@ -349,13 +350,14 @@ export function FormDateTimeField({
         <PopoverContent className="w-auto p-0" align="start">
           <Calendar
             mode="single"
-            selected={new Date(`${day}T12:00`)}
+            selected={shownDay}
             onSelect={(date) => {
               if (!date) return;
               const pickedDay = localDateTimeIn(date, deviceTimeZone()).slice(0, 10);
               field.handleChange(`${pickedDay}${value.slice(10)}`);
             }}
             disabled={disabled}
+            autoFocus
           />
           <div className="border-t p-3">
             <Input
