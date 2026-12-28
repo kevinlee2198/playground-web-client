@@ -9,12 +9,18 @@ vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUser
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",
-  Link: ({ children, onClick, ...props }: ComponentProps<"a">) => (
+  Link: ({
+    children,
+    onClick,
+    onNavigate,
+    ...props
+  }: ComponentProps<"a"> & { onNavigate: () => void }) => (
     <a
       {...props}
       onClick={(event) => {
         event.preventDefault();
         onClick?.(event);
+        onNavigate();
       }}
     >
       {children}

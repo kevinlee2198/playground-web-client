@@ -311,7 +311,7 @@ function FollowRow({
       <Link
         href={`/user/${user.username}`}
         className="shrink-0"
-        onClick={onClose}
+        onNavigate={onClose}
       >
         <Avatar>
           {user.profilePicture?.__typename === "ImageResource" &&
@@ -331,7 +331,7 @@ function FollowRow({
         <Link
           href={`/user/${user.username}`}
           className="truncate font-medium text-sm hover:underline"
-          onClick={onClose}
+          onNavigate={onClose}
         >
           {user.displayName}
         </Link>

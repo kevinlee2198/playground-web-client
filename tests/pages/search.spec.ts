@@ -334,6 +334,30 @@ test.describe("Search Page", () => {
     await expect(box).toHaveValue("ali");
   });
 
+  test("a suggestion pressed with Ctrl opens in a new tab and leaves the list open", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    answerSearches(next);
+    const box = await openAboutWithRecentSearches(page, ["carol"]);
+    const carol = page.getByRole("option", { name: "carol" });
+    const allResults = page.getByRole("option", { name: "View all results" });
+
+    await box.click();
+    const carolTab = page.context().waitForEvent("page");
+    await carol.click({ modifiers: ["ControlOrMeta"] });
+    await expect(await carolTab).toHaveURL(/\/en\/search\?q=carol$/);
+    await expect(carol).toBeVisible();
+    await expect(box).toHaveValue("");
+
+    await box.fill("ali");
+    const resultsTab = page.context().waitForEvent("page");
+    await allResults.click({ modifiers: ["ControlOrMeta"] });
+    await expect(await resultsTab).toHaveURL(/\/en\/search\?q=ali$/);
+    await expect(allResults).toBeVisible();
+    await expect(box).toHaveValue("ali");
+  });
+
   test("the recent searches can be cleared with the keyboard", async ({
     unauthenticatedPage: page,
   }) => {

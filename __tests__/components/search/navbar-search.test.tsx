@@ -16,7 +16,22 @@ vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUser
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",
-  Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
+  Link: ({
+    children,
+    onClick,
+    onNavigate,
+    ...props
+  }: ComponentProps<"a"> & { onNavigate: () => void }) => (
+    <a
+      {...props}
+      onClick={(event) => {
+        onClick?.(event);
+        onNavigate();
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 
 import { NavbarSearch } from "@/components/search/navbar-search";

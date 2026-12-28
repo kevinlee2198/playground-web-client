@@ -10,18 +10,17 @@ import { SearchSkeletons } from "./search-skeletons";
 
 interface SearchOptionProps {
   href: string;
-  onClick: () => void;
+  onNavigate: () => void;
   className: string;
   children: ReactNode;
 }
 
-function SearchOption({ href, onClick, className, children }: SearchOptionProps) {
+function SearchOption({ href, onNavigate, className, children }: SearchOptionProps) {
   return (
     <Autocomplete.Item
       value={href}
-      render={<Link href={href} />}
+      render={<Link href={href} onNavigate={onNavigate} />}
       tabIndex={-1}
-      onClick={onClick}
       className={cn(
         "flex px-4 outline-none transition-colors hover:bg-muted data-highlighted:bg-muted",
         className,
@@ -92,7 +91,7 @@ export function SearchList({ box }: { box: SearchBox }) {
               <SearchOption
                 key={query}
                 href={searchHref(query)}
-                onClick={() => box.chooseRecent(query)}
+                onNavigate={() => box.chooseRecent(query)}
                 className="min-h-13 items-center gap-2"
               >
                 <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -109,7 +108,7 @@ export function SearchList({ box }: { box: SearchBox }) {
             <SearchOption
               key={node.id}
               href={userHref(node.username)}
-              onClick={box.chooseResult}
+              onNavigate={box.chooseResult}
               className="flex-col py-2.5"
             >
               <TypographySmall as="span" className="truncate leading-5">
@@ -122,7 +121,7 @@ export function SearchList({ box }: { box: SearchBox }) {
           ))}
           <SearchOption
             href={searchHref(box.searchedText)}
-            onClick={box.chooseResult}
+            onNavigate={box.chooseResult}
             className="items-center justify-center py-2.5 max-lg:min-h-11"
           >
             <TypographySmall as="span" className="leading-5 text-primary">

@@ -1,5 +1,7 @@
 import { test, expect } from "../fixtures/test-fixtures";
+import { accountMenu } from "../fixtures/app-bar";
 import { answerFeed, answerGames } from "../fixtures/game-list-answers";
+import { waitUntilLive } from "../fixtures/live-control";
 
 test.describe("Navbar", () => {
   test("[CRITICAL] unauthenticated: logo visible and links home", async ({
@@ -94,5 +96,23 @@ test.describe("Navbar", () => {
     await expect(
       authenticatedPage.locator('[data-slot="dropdown-menu-item"]', { hasText: /sign out/i }),
     ).toBeVisible();
+  });
+
+  test("Settings in the account menu opens in a new tab with Ctrl, which leaves the menu open, and here with Enter", async ({
+    authenticatedPage: page,
+  }) => {
+    await page.goto("/en/resource/about");
+    await waitUntilLive(accountMenu(page));
+    await accountMenu(page).click();
+    const settings = page.getByRole("menuitem", { name: "Settings" });
+
+    const newTab = page.context().waitForEvent("page");
+    await settings.click({ modifiers: ["ControlOrMeta"] });
+    await expect(await newTab).toHaveURL(/\/en\/settings\/display$/);
+    await expect(settings).toBeVisible();
+
+    await settings.press("Enter");
+    await expect(page).toHaveURL(/\/en\/settings\/display$/);
+    await expect(settings).toHaveCount(0);
   });
 });

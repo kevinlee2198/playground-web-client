@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LogOut, Settings, User } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { Link } from "@/i18n/navigation";
 
 interface UserAvatarMenuProps {
@@ -26,6 +26,8 @@ interface UserAvatarMenuProps {
 
 export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuProps) {
   const t = useTranslations();
+  const [isOpen, setIsOpen] = useState(false);
+  const close = () => setIsOpen(false);
 
   const getInitials = (): string => {
     if (user.name) {
@@ -42,7 +44,7 @@ export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuPro
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger
         render={
           <button
@@ -62,21 +64,20 @@ export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuPro
       />
       <DropdownMenuContent align="end" className="w-48">
         {user.username ? (
-          <DropdownMenuItem>
-            <Link
-              href={`/user/${user.username}`}
-              className="flex items-center"
-            >
-              <User className="mr-2 h-4 w-4" />
-              {t("profile.viewProfile")}
-            </Link>
+          <DropdownMenuItem
+            closeOnClick={false}
+            render={<Link href={`/user/${user.username}`} onNavigate={close} />}
+          >
+            <User className="mr-2 h-4 w-4" />
+            {t("profile.viewProfile")}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem>
-          <Link href="/settings" className="flex items-center">
-            <Settings className="mr-2 h-4 w-4" />
-            {t("profile.settings")}
-          </Link>
+        <DropdownMenuItem
+          closeOnClick={false}
+          render={<Link href="/settings" onNavigate={close} />}
+        >
+          <Settings className="mr-2 h-4 w-4" />
+          {t("profile.settings")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
