@@ -43,7 +43,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function SendStatus() {
+export function StatusLine() {
   const t = useTranslations("common");
   const isSending = useSyncExternalStore(
     subscribe,

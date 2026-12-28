@@ -12,7 +12,7 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 import { ChosenContent } from "@/components/playground/choice-loading";
-import { SendStatus } from "@/components/playground/send-status";
+import { StatusLine } from "@/components/playground/status-line";
 import { LatestParamsProvider, useLatestParams } from "@/hooks/use-latest-params";
 
 const UPDATED = "Content updated";
@@ -59,7 +59,7 @@ beforeEach(() => {
   renderWithMessages(
     <>
       <Page />
-      <SendStatus />
+      <StatusLine />
     </>,
   );
 });

@@ -1,4 +1,4 @@
-import { announceWhile, SendStatus } from "@/components/playground/send-status";
+import { announceWhile, StatusLine } from "@/components/playground/status-line";
 import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -16,7 +16,7 @@ afterEach(() => {
 it("speaks up when sending takes longer than a moment, until the last send has ended", async () => {
   const first = Promise.withResolvers<void>();
   const second = Promise.withResolvers<void>();
-  renderWithMessages(<SendStatus />);
+  renderWithMessages(<StatusLine />);
 
   act(() => {
     void announceWhile(first.promise);

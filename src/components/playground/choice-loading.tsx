@@ -1,6 +1,6 @@
 "use client";
 
-import { announceUpdate } from "@/components/playground/send-status";
+import { announceUpdate } from "@/components/playground/status-line";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { NOTICED_AFTER_MS, useLastsLonger } from "@/hooks/use-lasts-longer";
 import { useLatestParams } from "@/hooks/use-latest-params";

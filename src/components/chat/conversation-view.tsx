@@ -8,7 +8,7 @@ import {
 import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { usePageSubject } from "@/components/auth/page-person";
 import { LoadError } from "@/components/playground/load-error";
-import { announceWhile } from "@/components/playground/send-status";
+import { announceWhile } from "@/components/playground/status-line";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";

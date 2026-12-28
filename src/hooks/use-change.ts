@@ -1,5 +1,5 @@
 import { usePageSubject } from "@/components/auth/page-person";
-import { announceWhile } from "@/components/playground/send-status";
+import { announceWhile } from "@/components/playground/status-line";
 import { toast } from "@/components/ui/toast";
 import { focusedControl, isFocusLost } from "@/lib/focused-control";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
