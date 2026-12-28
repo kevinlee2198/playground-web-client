@@ -744,16 +744,17 @@ describe("ChatLayout dots", () => {
 
   it("does not take the second tap of a double tap on Back for a press on New Chat, which appears there", async () => {
     await openRoom("r-alpha");
+    const pressedAt = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(pressedAt);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     const newChat = screen.getByRole("button", { name: "New Chat" });
 
+    clock.mockReturnValue(pressedAt + 300);
     fireEvent.click(newChat);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    const aSecondLater = performance.now() + 1000;
-    const clock = vi.spyOn(performance, "now").mockReturnValue(aSecondLater);
+    clock.mockReturnValue(pressedAt + 1000);
     fireEvent.click(newChat);
-    clock.mockRestore();
     expect(screen.getByRole("dialog", { name: "New Chat" })).toBeInTheDocument();
   });
 });
