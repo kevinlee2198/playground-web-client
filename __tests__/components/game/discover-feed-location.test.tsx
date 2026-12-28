@@ -22,19 +22,22 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 
 import { DiscoverFeed } from "@/components/game/discover-feed";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const feed = () => (
-  <DiscoverFeed
-    firstPage={{ edges: [], pageInfo: { hasNextPage: false, endCursor: null } }}
-    initialFilters={{}}
-    statusChoice={null}
-    initialSort={{ field: GameSortField.START_DATE, direction: SortDirection.DESC }}
-    locationName={null}
-    hasLocation={false}
-    distanceMiles={25}
-  />
+  <LatestParamsProvider>
+    <DiscoverFeed
+      firstPage={{ edges: [], pageInfo: { hasNextPage: false, endCursor: null } }}
+      initialFilters={{}}
+      statusChoice={null}
+      initialSort={{ field: GameSortField.START_DATE, direction: SortDirection.DESC }}
+      locationName={null}
+      hasLocation={false}
+      distanceMiles={25}
+    />
+  </LatestParamsProvider>
 );
 
 const getCurrentPosition = vi.fn<(found: PositionCallback) => void>();
@@ -65,7 +68,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps the filters chosen while the browser still asks for the location, even before their games have loaded", async () => {
+it("keeps the filters chosen while the browser still asks for the location, and the way back, even before their games have loaded", async () => {
   const gamesArrive = Promise.withResolvers<void>();
   push.mockReturnValue(gamesArrive.promise);
   renderWithMessages(feed());
@@ -78,10 +81,11 @@ it("keeps the filters chosen while the browser still asks for the location, even
   });
 
   await answerWithLocation();
-  expect(replace).toHaveBeenCalledExactlyOnceWith(
+  expect(push).toHaveBeenLastCalledWith(
     "/?sportType=TENNIS&gameStatus=COMPLETE&lat=30.2672&lng=-97.7431",
     { scroll: false },
   );
+  expect(replace).not.toHaveBeenCalled();
   await act(async () => gamesArrive.resolve());
 });
 

@@ -29,6 +29,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { DiscoverFeed } from "@/components/game/discover-feed";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 
 const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 
@@ -43,16 +44,18 @@ function renderFeed(
 ) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <DiscoverFeed
-        firstPage={{ edges, pageInfo }}
-        initialFilters={{}}
-        statusChoice={statusChoice}
-        initialSort={sort}
-        locationName={null}
-        hasLocation={false}
-        distanceMiles={25}
-        showFollowing={showFollowing}
-      />
+      <LatestParamsProvider>
+        <DiscoverFeed
+          firstPage={{ edges, pageInfo }}
+          initialFilters={{}}
+          statusChoice={statusChoice}
+          initialSort={sort}
+          locationName={null}
+          hasLocation={false}
+          distanceMiles={25}
+          showFollowing={showFollowing}
+        />
+      </LatestParamsProvider>
     </NextIntlClientProvider>,
   );
 }

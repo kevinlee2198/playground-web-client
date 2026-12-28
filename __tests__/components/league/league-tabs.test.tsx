@@ -1,0 +1,57 @@
+import { act, fireEvent, screen } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const push = vi.hoisted(() => vi.fn());
+
+vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => "/league/7",
+  useRouter: () => ({ push }),
+}));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("season=72") }));
+
+import { LeagueTabs } from "@/components/league/league-tabs";
+import { SeasonSelect } from "@/components/league/season-select";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+
+const pushState = vi.spyOn(window.history, "pushState");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  renderWithMessages(
+    <LatestParamsProvider>
+      <SeasonSelect
+        seasons={[
+          { id: "72", name: "Spring 2027" },
+          { id: "71", name: "Autumn 2026" },
+        ]}
+        seasonId="72"
+      />
+      <LeagueTabs games="the games" table="the table" teams="the teams" />
+    </LatestParamsProvider>,
+  );
+});
+
+it("opens a tab without reading the page again", () => {
+  fireEvent.click(screen.getByRole("tab", { name: "Table" }));
+
+  expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?season=72&tab=table");
+  expect(push).not.toHaveBeenCalled();
+});
+
+it("opens the chosen season on the tab pressed while it is loading", async () => {
+  const seasonArrives = Promise.withResolvers<void>();
+  push.mockReturnValue(seasonArrives.promise);
+
+  fireEvent.click(screen.getByRole("combobox", { name: "Season" }));
+  const autumn = await screen.findByRole("option", { name: "Autumn 2026" });
+  fireEvent.pointerDown(autumn, { pointerType: "mouse" });
+  fireEvent.click(autumn);
+  fireEvent.click(screen.getByRole("tab", { name: "Table" }));
+
+  expect(screen.getByRole("combobox", { name: "Season" })).toHaveTextContent("Autumn 2026");
+  expect(screen.getByRole("tab", { name: "Table" })).toHaveAttribute("aria-selected", "true");
+  expect(push).toHaveBeenLastCalledWith("/league/7?season=71&tab=table", { scroll: false });
+  expect(pushState).not.toHaveBeenCalled();
+  await act(async () => seasonArrives.resolve());
+});

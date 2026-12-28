@@ -20,6 +20,9 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
   useRouter: vi.fn(),
 }));
+vi.mock("@/hooks/use-latest-params", () => ({
+  LatestParamsProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/feed/activity-feed", () => ({ ActivityFeed: () => null }));
 vi.mock("@/components/home/integrated-hero", () => ({
   IntegratedHero: ({ children }: { children: React.ReactNode }) => children,

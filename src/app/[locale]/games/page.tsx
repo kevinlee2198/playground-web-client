@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/empty";
 import { TypographyH1 } from "@/components/ui/typography";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { Link } from "@/i18n/navigation";
 import { Gamepad2 } from "lucide-react";
 import type { Metadata } from "next";
@@ -57,11 +58,13 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
         </Link>
       </div>
 
-      <GamePageTabs activeTab={activeTab} />
+      <LatestParamsProvider>
+        <GamePageTabs activeTab={activeTab} />
 
-      {activeTab === "discover"
-        ? await renderDiscover(queryParams)
-        : await renderMyGames(queryParams)}
+        {activeTab === "discover"
+          ? await renderDiscover(queryParams)
+          : await renderMyGames(queryParams)}
+      </LatestParamsProvider>
     </main>
   );
 }
