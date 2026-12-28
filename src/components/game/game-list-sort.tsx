@@ -1,8 +1,8 @@
 "use client";
 
+import { ChoiceLoading } from "@/components/playground/choice-loading";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { LoadingStatus } from "@/components/ui/loading-status";
 import {
   Select,
   SelectContent,
@@ -22,7 +22,6 @@ interface GameListSortProps {
   myGames: boolean;
   myGamesFilter?: string;
   hasLocation?: boolean;
-  isLoading: boolean;
 }
 
 export function GameListSort({
@@ -30,7 +29,6 @@ export function GameListSort({
   myGames,
   myGamesFilter,
   hasLocation = false,
-  isLoading,
 }: GameListSortProps) {
   const t = useTranslations();
   const { changeParams } = useLatestParams();
@@ -71,7 +69,7 @@ export function GameListSort({
         <div className="flex-1 min-w-[200px] space-y-2">
           <div className="flex h-4 items-center gap-2">
             <Label>{t("game.sort.title")}</Label>
-            <LoadingStatus loading={isLoading} label={t("common.pending.loading")} />
+            <ChoiceLoading />
           </div>
           <Select
             value={currentSort.field}

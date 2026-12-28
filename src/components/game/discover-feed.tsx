@@ -9,6 +9,7 @@ import { LocationIndicator } from "@/components/game/location-indicator";
 import { SportFilterPills } from "@/components/game/sport-filter-pills";
 import { StatusFilterChips } from "@/components/game/status-filter-chips";
 import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
+import { ChoiceLoading, ChosenContent } from "@/components/playground/choice-loading";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
@@ -190,41 +191,46 @@ export function DiscoverFeed({
           selected={chosen.initialFilters.sportType ?? null}
           onSelect={(sportType) => changeParams({ sportType })}
         />
-        <StatusFilterChips
-          selected={chosen.statusChoice}
-          onSelect={(gameStatus) => changeParams({ gameStatus })}
-        />
+        <div className="flex items-center gap-2">
+          <StatusFilterChips
+            selected={chosen.statusChoice}
+            onSelect={(gameStatus) => changeParams({ gameStatus })}
+          />
+          <ChoiceLoading />
+        </div>
       </div>
 
       {showInlineCta && <GetStartedLink />}
 
-      {edges.length === 0 ? (
-        <div className="py-12 text-center">
-          <TypographyP className="text-lg font-semibold text-muted-foreground">
-            {buildEmptyMessage()}
-          </TypographyP>
-          <TypographyMuted className="mt-2">
-            {buildEmptyDescription()}
-          </TypographyMuted>
-        </div>
-      ) : (
-        <>
-          <GameCardGrid
-            edges={showInlineCta ? edges.slice(0, 4) : edges}
-            showFollowing={showFollowing}
-          />
-          {showInlineCta && edges.length >= 4 && <InlineCta />}
-          {showInlineCta && edges.length > 4 && (
-            <GameCardGrid edges={edges.slice(4)} showFollowing={showFollowing} />
-          )}
+      <ChosenContent className="space-y-4">
+        {edges.length === 0 ? (
+          <div className="py-12 text-center">
+            <TypographyP className="text-lg font-semibold text-muted-foreground">
+              {buildEmptyMessage()}
+            </TypographyP>
+            <TypographyMuted className="mt-2">
+              {buildEmptyDescription()}
+            </TypographyMuted>
+          </div>
+        ) : (
+          <>
+            <GameCardGrid
+              edges={showInlineCta ? edges.slice(0, 4) : edges}
+              showFollowing={showFollowing}
+            />
+            {showInlineCta && edges.length >= 4 && <InlineCta />}
+            {showInlineCta && edges.length > 4 && (
+              <GameCardGrid edges={edges.slice(4)} showFollowing={showFollowing} />
+            )}
 
-          <EndOfList
-            {...endOfList}
-            headingId={gameCardId(edges[edges.length - 1].node.id)}
-            closingText={t("game.noGamesDescription")}
-          />
-        </>
-      )}
+            <EndOfList
+              {...endOfList}
+              headingId={gameCardId(edges[edges.length - 1].node.id)}
+              closingText={t("game.noGamesDescription")}
+            />
+          </>
+        )}
+      </ChosenContent>
     </div>
   );
 }
