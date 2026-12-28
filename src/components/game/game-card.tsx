@@ -207,7 +207,7 @@ export function GameCard({
               />
             </div>
           ) : (
-            <p className="font-heading text-lg font-bold text-pretty">
+            <p className="font-heading text-lg font-bold text-pretty wrap-anywhere">
               {headline}
             </p>
           )}

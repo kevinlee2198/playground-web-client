@@ -1,3 +1,4 @@
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import {
   isSystemChatMessage,
   isUserChatMessage,
@@ -104,6 +105,11 @@ export function formatRelativeTime(
     });
     return dateFormatter.format(date);
   }
+}
+
+export function messageToSend(typed: string) {
+  const trimmed = typed.trim();
+  return { trimmed, isOverLimit: trimmed.length > CHAT_MESSAGE_MAX_LENGTH };
 }
 
 export function getChatRoomDisplayName(

@@ -20,7 +20,7 @@ export function EditableDisplayName({ displayName }: { displayName: string }) {
         <Input {...field} className="text-3xl font-bold tracking-tight h-auto py-1 px-2" />
       )}
     >
-      <h1 className="text-3xl font-bold tracking-tight">{displayName}</h1>
+      <h1 className="text-3xl font-bold tracking-tight wrap-anywhere">{displayName}</h1>
     </EditableText>
   );
 }

@@ -137,7 +137,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             field={field}
             label={t("game.form.sportType")}
             required
-            disabled={isPending}
+            readOnly={isPending}
             placeholder={t("game.form.selectSport")}
             options={sportTypeOptions.map((sport) => ({
               value: sport,
@@ -154,7 +154,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
               field={field}
               label={t("game.form.sportFormat")}
               required
-              disabled={isPending || !selectedSportType}
+              readOnly={isPending}
               placeholder={t("game.form.selectFormat")}
               options={availableFormats.map((fmt) => ({
                 value: fmt,
@@ -185,7 +185,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             visibility={visibility}
             onPlaceChange={(changed) => form.setFieldValue("place", changed)}
             onCourtChange={(changed) => form.setFieldValue("court", changed)}
-            disabled={isPending}
+            readOnly={isPending}
           />
         )}
       </form.Subscribe>
@@ -214,14 +214,14 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         <GameRulesSection open={areRulesOpen} onOpenChange={setAreRulesOpen}>
           {rules.map((rule) => (
             <form.Field key={rule.name} name={`rules.${rule.name}`}>
-              {(field) => <GameRuleField field={field} rule={rule} disabled={isPending} />}
+              {(field) => <GameRuleField field={field} rule={rule} isSaving={isPending} />}
             </form.Field>
           ))}
         </GameRulesSection>
       )}
 
       <div className="flex justify-end gap-3 pt-2">
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending} focusableWhenDisabled>
           {isPending ? t("common.pending.saving") : t("game.actions.create")}
         </Button>
       </div>

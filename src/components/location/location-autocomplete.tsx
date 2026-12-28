@@ -33,7 +33,7 @@ interface LocationAutocompleteProps {
   value: OwnPlaceInput | null;
   onSelect: (place: OwnPlaceInput, displayName: string) => void;
   onClear: () => void;
-  disabled?: boolean;
+  readOnly?: boolean;
 }
 
 export function LocationAutocomplete({
@@ -43,7 +43,7 @@ export function LocationAutocomplete({
   value,
   onSelect,
   onClear,
-  disabled = false,
+  readOnly = false,
 }: LocationAutocompleteProps) {
   const t = useTranslations("location");
   const tCommon = useTranslations("common");
@@ -178,7 +178,7 @@ export function LocationAutocomplete({
 
   const showDropdown =
     isOpen &&
-    !disabled &&
+    !readOnly &&
     (options.length > 0 || isLoading || error !== null || hasSearched);
 
   useEffect(() => {
@@ -218,7 +218,7 @@ export function LocationAutocomplete({
           value={inputValue}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          disabled={disabled}
+          readOnly={readOnly}
         />
 
         {value !== null && (
@@ -233,7 +233,7 @@ export function LocationAutocomplete({
                 "disabled:pointer-events-none disabled:opacity-50",
               )}
               onClick={handleClear}
-              disabled={disabled}
+              disabled={readOnly}
             >
               <X className="size-4" aria-hidden="true" />
             </button>

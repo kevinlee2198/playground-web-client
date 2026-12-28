@@ -188,7 +188,7 @@ export function AddLinkDialog({
                     // eslint-disable-next-line @next/next/no-img-element -- thumbnailUrl comes from user-supplied link preview metadata on arbitrary third-party hosts; cannot be pre-configured in images.remotePatterns
                     <img
                       src={preview.thumbnailUrl}
-                      alt={preview.title ?? "Link preview"}
+                      alt={preview.title ?? t("addLinkDialog.previewImage")}
                       className="h-16 w-16 flex-shrink-0 rounded object-cover"
                     />
                   ) : (

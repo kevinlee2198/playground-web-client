@@ -22,6 +22,7 @@ import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { serveChatEvents } from "../fixtures/chat-events";
+import { expectToKeepFocus } from "../fixtures/focus";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import {
   answerChatPage,
@@ -243,6 +244,27 @@ async function scrollUpWithTheWheel(viewport: Locator, pixels: number) {
 async function typeAndSend(page: Page, text: string) {
   await page.getByPlaceholder("Type a message…").fill(text);
   await page.getByRole("button", { name: "Send" }).click();
+}
+
+async function openOwnMessageOnAPhone(page: Page, next: NextFixture, content: string) {
+  answerChatPage(next, { rooms: [mockChatRoomListNode({ id: "room-own" })] });
+  answerConversations(next, [
+    {
+      room: mockChatRoomDetail({ id: "room-own" }),
+      messages: [mockTextMessage({ content, user: CHAT_CURRENT_USER })],
+    },
+  ]);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await openChatUntilRead(page, "room-own");
+}
+
+async function editOwnMessage(page: Page, content: string) {
+  const messages = page.getByLabel("Messages");
+  await messages.getByRole("button", { name: "More options" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Edit" }).press("Enter");
+  const edit = messages.getByRole("textbox");
+  await expect(edit).toHaveValue(content);
+  return edit;
 }
 
 async function pressHomeRightAfterTheNextAutomaticScroll(
@@ -1269,7 +1291,7 @@ test.describe("Chat Page", () => {
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await typeAndSend(authenticatedPage, "A slow send");
-    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeDisabled();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).not.toBeEditable();
     await waitForAnimationFrames(viewport, 2);
     await scrollUpWithTheWheel(viewport, 1000);
     const readerPosition = await distanceFromTop(viewport);
@@ -1278,6 +1300,36 @@ test.describe("Chat Page", () => {
     await expect(viewport.getByText("A slow send")).toBeAttached();
     await waitForAnimationFrames(viewport, 3);
     expect(await distanceFromTop(viewport)).toBe(readerPosition);
+  });
+
+  test("the keyboard stays where a message was sent from, and nothing is sent twice", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await openOwnMessageOnAPhone(page, next, "Hello from me");
+    const field = page.getByPlaceholder("Type a message…");
+    const send = page.getByRole("button", { name: "Send" });
+
+    for (const place of [field, send]) {
+      const answered = Promise.withResolvers<Response>();
+      let requests = 0;
+      next.onFetch(
+        answer(SendChatMessageDocument, () => {
+          requests += 1;
+          return answered.promise;
+        }),
+      );
+      await field.fill("On my way");
+      await place.press("Enter");
+      await expect(field).not.toBeEditable();
+      await expectToKeepFocus(place);
+      await page.keyboard.press("Enter");
+      answered.resolve(new Response(null, { status: 500 }));
+      await expect(field).toBeEditable();
+      await expect(place).toBeFocused();
+      await expect(field).toHaveValue("On my way");
+      expect(requests).toBe(1);
+    }
   });
 
   test("the Send button's spinner is the same size as its send icon", async ({
@@ -1344,6 +1396,44 @@ test.describe("Chat Page", () => {
       const tops = [(await field.boundingBox())!.y, (await send.boundingBox())!.y];
       expect(Math.min(...tops)).toBeGreaterThanOrEqual(y + height);
     }).toPass({ timeout: 4000 });
+  });
+
+  test("on a phone a message that is too long, new or edited, leaves its reason and the button in view", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const tooLong = "word ".repeat(1001);
+    const reason = page.getByText("Must be 5,000 characters or less");
+    await openOwnMessageOnAPhone(page, next, "Hello from me");
+
+    const field = page.getByPlaceholder("Type a message…");
+    await field.fill(tooLong);
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+
+    await field.fill("");
+    const edit = await editOwnMessage(page, "Hello from me");
+    await edit.fill(tooLong);
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await expect(reason).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("on a phone one very long word, sent, typed or edited, stays inside the window", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const word = "x".repeat(480);
+    await openOwnMessageOnAPhone(page, next, word);
+    await expect(page.getByText(word)).toBeInViewport({ ratio: 1 });
+
+    const field = page.getByPlaceholder("Type a message…");
+    await field.fill(word);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+
+    await field.fill("");
+    await expect(await editOwnMessage(page, word)).toBeInViewport({ ratio: 1 });
   });
 
   test("sending a photo from far up brings the reader to it", async ({

@@ -48,6 +48,7 @@
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
       "invalidFile": "This file can't be used. Choose another one.",
+      "videoNotSupported": "Your browser does not support the video element.",
       "required": "Required",
       "tooLong": "Must be {max, number} characters or less",
       "numberRange": "Enter a whole number from {min, number} to {max, number}."
@@ -811,7 +812,8 @@
       "resolving": "Resolving link…",
       "confirm": "Add",
       "adding": "Adding…",
-      "previewTitle": "Preview"
+      "previewTitle": "Preview",
+      "previewImage": "Link preview"
     },
     "errors": {
       "linkNotOpened": "We couldn't open this link. Check it and try again."

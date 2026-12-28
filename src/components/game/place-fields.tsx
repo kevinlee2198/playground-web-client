@@ -16,7 +16,7 @@ interface PlaceFieldsProps {
   visibility: GameVisibility;
   onPlaceChange: (place: OwnPlaceInput | null) => void;
   onCourtChange: (court: string) => void;
-  disabled: boolean;
+  readOnly: boolean;
 }
 
 export function PlaceFields({
@@ -26,7 +26,7 @@ export function PlaceFields({
   visibility,
   onPlaceChange,
   onCourtChange,
-  disabled,
+  readOnly,
 }: PlaceFieldsProps) {
   const t = useTranslations("game.form");
 
@@ -50,7 +50,7 @@ export function PlaceFields({
             onPlaceChange(null);
             onCourtChange("");
           }}
-          disabled={disabled}
+          readOnly={readOnly}
         />
         {hint && <FieldDescription id="place-hint">{hint}</FieldDescription>}
       </Field>
@@ -66,7 +66,7 @@ export function PlaceFields({
             placeholder={t("courtExample")}
             value={court}
             onChange={({ target }) => onCourtChange(target.value)}
-            disabled={disabled}
+            readOnly={readOnly}
           />
         </Field>
       )}

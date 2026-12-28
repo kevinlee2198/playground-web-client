@@ -11,6 +11,7 @@ import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ChatAttachmentMenu } from "./chat-attachment-menu";
 import { ChatAttachmentPreview } from "./chat-attachment-preview";
+import { messageToSend } from "./chat-utils";
 import { getMessagePreviewContent } from "./message-preview-utils";
 import { ReplyPreview } from "./reply-preview";
 import { type UnsentByRoom, useUnsent } from "./unsent";
@@ -44,8 +45,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
       : tCommon("errors.fileTooLarge", { limit: getMaxSizeLabel(chosen.type) });
   }
 
-  const trimmed = text.trim();
-  const isOverLimit = text.length > CHAT_MESSAGE_MAX_LENGTH;
+  const { trimmed, isOverLimit } = messageToSend(text);
   const attachmentError = file && fileError(file);
   const canSend =
     !isSending &&
@@ -114,9 +114,8 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
             onKeyDown={handleKeyDown}
             placeholder={file ? t("captionPlaceholder") : t("placeholder")}
             aria-label={readOnly ? t("unsent") : undefined}
-            readOnly={readOnly}
-            disabled={isSending}
-            className={cn("min-h-[60px] resize-none", readOnly && "bg-muted/50")}
+            readOnly={readOnly || isSending}
+            className={cn("max-h-40 min-h-[60px] resize-none", readOnly && "bg-muted/50")}
           />
         )}
 
@@ -124,6 +123,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
           <Button
             onClick={handleSend}
             disabled={!canSend}
+            focusableWhenDisabled
             size="icon"
             className="h-[60px] w-[60px] shrink-0"
             aria-label={t("send")}

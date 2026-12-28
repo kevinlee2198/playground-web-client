@@ -28,13 +28,15 @@ import { cn, getInitials } from "@/lib/utils";
 import { Download, FileIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { formatMessageTime } from "./chat-utils";
+import { formatMessageTime, messageToSend } from "./chat-utils";
 import { MessageActionsMenu } from "./message-actions-menu";
 import type { ChatResourceFragment } from "./message-bubble.generated";
 import { getReplyPreviewContent } from "./message-preview-utils";
 import { ReplyPreview } from "./reply-preview";
 
 function MediaContent({ resource }: { resource: ChatResourceFragment }) {
+  const tCommon = useTranslations("common");
+
   if (resource.__typename === "ImageResource") {
     return (
       <a
@@ -61,7 +63,7 @@ function MediaContent({ resource }: { resource: ChatResourceFragment }) {
         className="max-h-64 max-w-full rounded-md"
         src={resource.downloadUrl}
       >
-        Your browser does not support the video element.
+        {tCommon("errors.videoNotSupported")}
       </video>
     );
   }
@@ -146,18 +148,13 @@ export function MessageBubble({
   const initials = getInitials(message.user);
   const time = formatMessageTime(message.createdDate, locale, timeLabels);
 
-  const isOverLimit = editContent.length > CHAT_MESSAGE_MAX_LENGTH;
+  const { trimmed, isOverLimit } = messageToSend(editContent);
   const canSaveEdit = canSendMessage && !isSavingEdit && !isOverLimit;
 
   const handleSaveEdit = () => {
     if (!canSaveEdit) return;
-    const trimmedContent = editContent.trim();
-    if (
-      trimmedContent &&
-      isTextMessage &&
-      trimmedContent !== message.content
-    ) {
-      onSaveEdit(trimmedContent);
+    if (trimmed && isTextMessage && trimmed !== message.content) {
+      onSaveEdit(trimmed);
     } else {
       onCancelEdit();
     }
@@ -188,7 +185,7 @@ export function MessageBubble({
                 onEditChange(e.target.value);
               }}
               onKeyDown={handleKeyDown}
-              className="min-h-[60px] w-full resize-none"
+              className="max-h-40 min-h-[60px] w-full resize-none"
               autoFocus
             />
             {isOverLimit && (
@@ -256,15 +253,15 @@ export function MessageBubble({
       <MessageContent>
         {isGroupStart && (
           <MessageHeader className="gap-2">
-            <span className="font-semibold text-foreground">
+            <span className="truncate font-semibold text-foreground">
               {displayName}
             </span>
-            <span>{time}</span>
+            <span className="shrink-0">{time}</span>
           </MessageHeader>
         )}
 
         <Bubble
-          variant={isOwn ? "default" : "muted"}
+          variant={isOwn && !isEditing ? "default" : "muted"}
           align={isOwn ? "end" : "start"}
         >
           <BubbleContent className={cn(isDeleted && "italic opacity-70")}>

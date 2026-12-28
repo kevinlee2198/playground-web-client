@@ -148,8 +148,27 @@ describe("MessageInput length", () => {
   it("takes a message of exactly the limit", () => {
     show({ text: longest });
 
-    expect(send()).toBeEnabled();
+    expect(send()).not.toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByText(/characters/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["message", null],
+    ["caption", photo()],
+  ])("does not count the spaces around a %s, which are not sent", async (_what, file) => {
+    onSend.mockResolvedValue(true);
+    show({ text: ` ${longest}\n`, file });
+
+    expect(screen.queryByText(/characters/)).not.toBeInTheDocument();
+    await act(async () => pressSend());
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: longest }));
+  });
+
+  it("does not send a message of only spaces", () => {
+    show({ text: " \n " });
+
+    expect(send()).toHaveAttribute("aria-disabled", "true");
   });
 
   it.each([
@@ -158,7 +177,7 @@ describe("MessageInput length", () => {
   ])("says how long a %s may be when it is longer", (_what, file) => {
     show({ text: `${longest}x`, file });
 
-    expect(send()).toBeDisabled();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
   });
 });

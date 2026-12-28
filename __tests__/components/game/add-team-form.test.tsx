@@ -153,10 +153,10 @@ describe("AddTeamForm", () => {
     fireEvent.change(name, { target: { value: "Reds" } });
     fireEvent.click(submit);
     await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
-    await waitFor(() => expect(submit).toBeEnabled());
+    await waitFor(() => expect(submit).not.toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(submit);
     await waitFor(() => expect(name).toHaveValue(""));
-    await waitFor(() => expect(submit).toBeEnabled());
+    await waitFor(() => expect(submit).not.toHaveAttribute("aria-disabled", "true"));
     fireEvent.change(name, { target: { value: "Blues" } });
     fireEvent.click(submit);
     await waitFor(() => expect(addTeamParticipant).toHaveBeenCalledTimes(3));

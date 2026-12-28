@@ -208,7 +208,7 @@ export function UpdateGameForm({
             visibility={visibility}
             onPlaceChange={(changed) => form.setFieldValue("place", changed)}
             onCourtChange={(changed) => form.setFieldValue("court", changed)}
-            disabled={isPending}
+            readOnly={isPending}
           />
         )}
       </form.Subscribe>
@@ -237,7 +237,7 @@ export function UpdateGameForm({
         <GameRulesSection open={areRulesOpen} onOpenChange={setAreRulesOpen}>
           {rules.map((rule) => (
             <form.Field key={rule.name} name={`rules.${rule.name}`}>
-              {(field) => <GameRuleField field={field} rule={rule} disabled={isPending} />}
+              {(field) => <GameRuleField field={field} rule={rule} isSaving={isPending} />}
             </form.Field>
           ))}
         </GameRulesSection>
@@ -259,7 +259,7 @@ export function UpdateGameForm({
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
           {t("common.actions.cancel")}
         </Button>
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" disabled={isPending} focusableWhenDisabled>
           {isPending ? t("common.pending.saving") : t("common.actions.save")}
         </Button>
       </div>

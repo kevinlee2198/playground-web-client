@@ -57,7 +57,7 @@ interface FormTextFieldProps {
   field: AnyFieldApi;
   label: string;
   required?: boolean;
-  disabled?: boolean;
+  readOnly?: boolean;
   placeholder?: string;
   type?: string;
 }
@@ -66,7 +66,7 @@ export function FormTextField({
   field,
   label,
   required,
-  disabled,
+  readOnly,
   placeholder,
   type,
 }: FormTextFieldProps) {
@@ -94,7 +94,7 @@ export function FormTextField({
             field.handleChange(target.value);
           }
         }}
-        disabled={disabled}
+        readOnly={readOnly}
         placeholder={placeholder}
         aria-invalid={isInvalid}
         aria-describedby={isInvalid && errorId}
@@ -109,7 +109,7 @@ export function FormTextField({
 interface FormTextareaFieldProps {
   field: AnyFieldApi;
   label: string;
-  disabled?: boolean;
+  readOnly?: boolean;
   placeholder?: string;
   rows?: number;
   footer?: ReactNode;
@@ -118,7 +118,7 @@ interface FormTextareaFieldProps {
 export function FormTextareaField({
   field,
   label,
-  disabled,
+  readOnly,
   placeholder,
   rows,
   footer,
@@ -138,7 +138,7 @@ export function FormTextareaField({
         value={field.state.value}
         onBlur={field.handleBlur}
         onChange={(e) => field.handleChange(e.target.value)}
-        disabled={disabled}
+        readOnly={readOnly}
         placeholder={placeholder}
         rows={rows}
       />
@@ -217,7 +217,7 @@ interface FormComboboxFieldProps {
   field: AnyFieldApi;
   label: string;
   required?: boolean;
-  disabled?: boolean;
+  readOnly?: boolean;
   placeholder?: string;
   options: { value: string; label: string }[];
 }
@@ -226,7 +226,7 @@ export function FormComboboxField({
   field,
   label,
   required,
-  disabled,
+  readOnly,
   placeholder,
   options,
 }: FormComboboxFieldProps) {
@@ -251,7 +251,7 @@ export function FormComboboxField({
           field.handleChange(val?.value ?? null);
           field.handleBlur();
         }}
-        disabled={disabled}
+        readOnly={readOnly}
         items={options}
         autoHighlight
       >
