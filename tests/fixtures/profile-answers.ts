@@ -15,7 +15,7 @@ export function answerOwnProfile(
   next: NextFixture,
   overrides?: Parameters<typeof mockOwnProfile>[0],
 ) {
-  next.onFetch(answer(ProfilePageDocument, () => ({ data: { user: mockOwnProfile(overrides) } })));
+  answerProfile(next, mockOwnProfile(overrides));
 }
 
 export function noProfile(

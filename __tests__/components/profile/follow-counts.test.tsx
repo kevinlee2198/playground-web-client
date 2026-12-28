@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { ProfileHeaderFragment } from "@/components/profile/profile-header.generated";
 import type { FollowStateChange } from "@/lib/types/follow";
 
 vi.mock("@/components/profile/follow-list-dialog", () => ({
@@ -45,6 +44,7 @@ vi.mock("@/components/profile/editable-biography", () => ({
 import { FollowCounts } from "@/components/profile/follow-counts";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ProfileInteractiveSection } from "@/components/profile/profile-interactive-section";
+import { mockProfile } from "../../../tests/fixtures/mock-data/user";
 
 function withIntl(children: React.ReactNode) {
   return (
@@ -140,27 +140,10 @@ describe("ProfileInteractiveSection counts", () => {
 });
 
 describe("ProfileHeader counts", () => {
-  async function header(user: Partial<ProfileHeaderFragment>, isAuthenticated: boolean) {
+  async function header(user: Parameters<typeof mockProfile>[0], isAuthenticated: boolean) {
     return withIntl(
       await ProfileHeader({
-        user: {
-          id: "7",
-          username: "ada",
-          firstName: null,
-          lastName: null,
-          displayName: "Ada",
-          biography: null,
-          profilePicture: null,
-          followerCount: 3,
-          followingCount: 5,
-          viewerFollowsUser: null,
-          userFollowsViewer: null,
-          viewerSentFollowRequest: null,
-          profileVisible: true,
-          canUpdate: false,
-          canSendMessage: false,
-          ...user,
-        },
+        user: mockProfile({ followerCount: 3, followingCount: 5, ...user }),
         isAuthenticated,
       }),
     );
