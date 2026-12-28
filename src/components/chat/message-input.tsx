@@ -114,8 +114,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
             onKeyDown={handleKeyDown}
             placeholder={file ? t("captionPlaceholder") : t("placeholder")}
             aria-label={readOnly ? t("unsent") : undefined}
-            readOnly={readOnly}
-            disabled={isSending}
+            readOnly={readOnly || isSending}
             className={cn("max-h-40 min-h-[60px] resize-none", readOnly && "bg-muted/50")}
           />
         )}
@@ -124,6 +123,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
           <Button
             onClick={handleSend}
             disabled={!canSend}
+            focusableWhenDisabled
             size="icon"
             className="h-[60px] w-[60px] shrink-0"
             aria-label={t("send")}

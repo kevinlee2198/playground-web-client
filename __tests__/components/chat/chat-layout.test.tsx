@@ -1466,12 +1466,12 @@ describe("ChatLayout what was not sent", () => {
 
     await backAndOpen("Alpha");
     expect(field()).toHaveValue("see you at six");
-    expect(field()).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(field()).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
 
     await act(async () => answer.resolve(workedWith(text("a2", "see you at six"))));
     expect(field()).toHaveValue("");
-    expect(field()).toBeEnabled();
+    expect(field()).not.toHaveAttribute("readonly");
   });
 
   it("forgets a chat's text when the person is no longer in it", async () => {

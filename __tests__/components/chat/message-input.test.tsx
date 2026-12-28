@@ -148,7 +148,7 @@ describe("MessageInput length", () => {
   it("takes a message of exactly the limit", () => {
     show({ text: longest });
 
-    expect(send()).toBeEnabled();
+    expect(send()).not.toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByText(/characters/)).not.toBeInTheDocument();
   });
 
@@ -168,7 +168,7 @@ describe("MessageInput length", () => {
   it("does not send a message of only spaces", () => {
     show({ text: " \n " });
 
-    expect(send()).toBeDisabled();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
   });
 
   it.each([
@@ -177,7 +177,7 @@ describe("MessageInput length", () => {
   ])("says how long a %s may be when it is longer", (_what, file) => {
     show({ text: `${longest}x`, file });
 
-    expect(send()).toBeDisabled();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
   });
 });

@@ -22,6 +22,7 @@ import type { ChatRoomRole } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { serveChatEvents } from "../fixtures/chat-events";
+import { expectToKeepFocus } from "../fixtures/focus";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import {
   answerChatPage,
@@ -1290,7 +1291,7 @@ test.describe("Chat Page", () => {
     const viewport = await openRoomWithOlderHistory(authenticatedPage);
 
     await typeAndSend(authenticatedPage, "A slow send");
-    await expect(authenticatedPage.getByPlaceholder("Type a message…")).toBeDisabled();
+    await expect(authenticatedPage.getByPlaceholder("Type a message…")).not.toBeEditable();
     await waitForAnimationFrames(viewport, 2);
     await scrollUpWithTheWheel(viewport, 1000);
     const readerPosition = await distanceFromTop(viewport);
@@ -1299,6 +1300,36 @@ test.describe("Chat Page", () => {
     await expect(viewport.getByText("A slow send")).toBeAttached();
     await waitForAnimationFrames(viewport, 3);
     expect(await distanceFromTop(viewport)).toBe(readerPosition);
+  });
+
+  test("the keyboard stays where a message was sent from, and nothing is sent twice", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await openOwnMessageOnAPhone(page, next, "Hello from me");
+    const field = page.getByPlaceholder("Type a message…");
+    const send = page.getByRole("button", { name: "Send" });
+
+    for (const place of [field, send]) {
+      const answered = Promise.withResolvers<Response>();
+      let requests = 0;
+      next.onFetch(
+        answer(SendChatMessageDocument, () => {
+          requests += 1;
+          return answered.promise;
+        }),
+      );
+      await field.fill("On my way");
+      await place.press("Enter");
+      await expect(field).not.toBeEditable();
+      await expectToKeepFocus(place);
+      await page.keyboard.press("Enter");
+      answered.resolve(new Response(null, { status: 500 }));
+      await expect(field).toBeEditable();
+      await expect(place).toBeFocused();
+      await expect(field).toHaveValue("On my way");
+      expect(requests).toBe(1);
+    }
   });
 
   test("the Send button's spinner is the same size as its send icon", async ({
