@@ -26,6 +26,7 @@ import { markChatRoomRead, sendMessage } from "@/components/chat/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { createUnsentByRoom } from "@/components/chat/unsent";
+import { SendStatus } from "@/components/playground/send-status";
 import { toast } from "@/components/ui/toast";
 import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import { uploadToS3 } from "@/lib/s3-upload";
@@ -141,6 +142,18 @@ describe("ConversationView refused media", () => {
         requestId: expect.any(String),
       },
     });
+  });
+
+  it("tells a screen reader that a message is being sent", async () => {
+    const answer = Promise.withResolvers<Sent>();
+    vi.mocked(sendMessage).mockReturnValue(answer.promise);
+    renderWithMessages(<SendStatus />);
+
+    await pressSend();
+    expect(screen.getByText("Sending…")).toBeInTheDocument();
+
+    await act(async () => answer.resolve(unusableFile));
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
   });
 
   it("keeps the photo and its caption when the server finds that the file can't be used", async () => {

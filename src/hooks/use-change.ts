@@ -1,4 +1,5 @@
 import { usePageSubject } from "@/components/auth/page-person";
+import { announceWhile } from "@/components/playground/send-status";
 import { toast } from "@/components/ui/toast";
 import { focusedControl } from "@/lib/focused-control";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
@@ -89,7 +90,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
     }
 
     startTransition(async () => {
-      const outcome = await outcomeOf(() => action(owner));
+      const outcome = await announceWhile(() => outcomeOf(() => action(owner)));
       if (outcome.kind === "worked") {
         sentFrom.current = null;
         const { data } = outcome;

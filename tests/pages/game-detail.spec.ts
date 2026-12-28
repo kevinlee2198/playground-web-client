@@ -1251,11 +1251,13 @@ test.describe("Game Detail Page", () => {
     await name.fill("Reds");
     await name.press("Enter");
     await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    await expect(page.getByText("Sending…")).toBeAttached();
     await expectToKeepFocus(name);
     await page.keyboard.type("x");
     await page.keyboard.press("Enter");
     fail(new Response(null, { status: 500 }));
     await expect(dialog.getByRole("button", { name: "Add Team" })).toBeEnabled();
+    await expect(page.getByText("Sending…")).not.toBeAttached();
     await expect(name).toBeFocused();
     await expect(name).toHaveValue("Reds");
     expect(failed).toBe(1);

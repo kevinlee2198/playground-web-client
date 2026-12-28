@@ -9,6 +9,8 @@ const { addToast } = vi.hoisted(() => ({ addToast: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast } }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
+import { SendStatus } from "@/components/playground/send-status";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useChange } from "@/hooks/use-change";
 import type { Outcome, Owner } from "@/lib/graphql/change";
 
@@ -261,6 +263,30 @@ describe("useChange", () => {
 
     await act(async () => answer.resolve({ kind: "failed" }));
     expect(button()).toBeEnabled();
+  });
+
+  it("tells a screen reader that a change is being sent, also from an open dialog", async () => {
+    const answer = Promise.withResolvers<Outcome<Link, Refused>>();
+    endGame.mockReturnValue(answer.promise);
+    renderWithMessages(
+      <>
+        <SendStatus />
+        <Dialog open>
+          <DialogContent showCloseButton={false}>
+            <EndGame />
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
+
+    await act(async () => fireEvent.click(button()));
+    const said = screen.getByText("Sending…");
+    expect(said).toHaveAttribute("aria-live", "polite");
+    expect(said.closest("[aria-hidden=true]")).toBeNull();
+
+    await act(async () => answer.resolve({ kind: "failed" }));
+    expect(said).toBeEmptyDOMElement();
   });
 
   it("sends once while saving, although the control is not disabled", async () => {

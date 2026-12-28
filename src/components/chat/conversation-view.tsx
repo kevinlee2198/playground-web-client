@@ -8,6 +8,7 @@ import {
 import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { usePageSubject } from "@/components/auth/page-person";
 import { LoadError } from "@/components/playground/load-error";
+import { announceWhile } from "@/components/playground/send-status";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
@@ -310,7 +311,7 @@ export function ConversationView({
 
   const handleSend = async (message: OutgoingMessage) => {
     messageListRef.current?.scrollToNewest();
-    const outcome = await outcomeOf(() => sendTextOrFile(message));
+    const outcome = await announceWhile(() => outcomeOf(() => sendTextOrFile(message)));
     if (outcome.kind === "worked") {
       addSent(outcome.data.chatMessage);
       return true;
