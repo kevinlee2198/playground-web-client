@@ -12,17 +12,18 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import { useOpenList } from "@/hooks/use-open-list";
+import type { ChangeParams } from "@/hooks/use-latest-params";
 import type { GameSortParams } from "@/lib/types/game";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 
 interface GameListSortProps {
   currentSort: GameSortParams;
   myGames: boolean;
   myGamesFilter?: string;
   hasLocation?: boolean;
+  changeParams: ChangeParams;
+  isLoading: boolean;
 }
 
 export function GameListSort({
@@ -30,46 +31,18 @@ export function GameListSort({
   myGames,
   myGamesFilter,
   hasLocation = false,
+  changeParams,
+  isLoading,
 }: GameListSortProps) {
   const t = useTranslations();
-  const searchParams = useSearchParams();
-  const [isSlow, openList] = useOpenList();
 
   const sortOptions = Object.values(GameSortField).map((field) => ({
     value: field,
     label: t(`game.sort.field.${field}`),
   }));
 
-  const updateParam = (key: string, value: string | null) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === null) {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
-    openList(params);
-  };
-
-  const toggleMyGames = (value: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === "my") {
-      params.set("myGames", "true");
-    } else {
-      params.delete("myGames");
-      params.delete("myGamesFilter");
-    }
-    openList(params);
-  };
-
-  const updateMyGamesFilter = (filter: string) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (filter === "all") {
-      params.delete("myGamesFilter");
-    } else {
-      params.set("myGamesFilter", filter);
-    }
-    openList(params);
-  };
+  const toggleMyGames = (value: string) =>
+    changeParams(value === "my" ? { myGames: "true" } : { myGames: null, myGamesFilter: null });
 
   return (
     <div className="mb-6 space-y-4">
@@ -87,7 +60,7 @@ export function GameListSort({
               key={filter}
               variant={(!myGamesFilter && filter === "all") || myGamesFilter === filter ? "default" : "outline"}
               size="sm"
-              onClick={() => updateMyGamesFilter(filter)}
+              onClick={() => changeParams({ myGamesFilter: filter === "all" ? null : filter })}
             >
               {t(`game.myGamesFilter.${filter}`)}
             </Button>
@@ -99,11 +72,11 @@ export function GameListSort({
         <div className="flex-1 min-w-[200px] space-y-2">
           <div className="flex h-4 items-center gap-2">
             <Label>{t("game.sort.title")}</Label>
-            <LoadingStatus loading={isSlow} label={t("common.pending.loading")} />
+            <LoadingStatus loading={isLoading} label={t("common.pending.loading")} />
           </div>
           <Select
             value={currentSort.field}
-            onValueChange={(value) => updateParam("sortField", value)}
+            onValueChange={(sortField) => changeParams({ sortField })}
             items={sortOptions}
           >
             <SelectTrigger>
@@ -125,12 +98,12 @@ export function GameListSort({
           variant="outline"
           size="icon"
           onClick={() =>
-            updateParam(
-              "sortDir",
-              currentSort.direction === SortDirection.ASC
-                ? SortDirection.DESC
-                : SortDirection.ASC,
-            )
+            changeParams({
+              sortDir:
+                currentSort.direction === SortDirection.ASC
+                  ? SortDirection.DESC
+                  : SortDirection.ASC,
+            })
           }
           title={t(`game.sort.direction.${currentSort.direction}`)}
         >

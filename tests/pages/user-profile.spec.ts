@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect } from "../fixtures/test-fixtures";
 import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
@@ -897,40 +897,79 @@ test.describe("User Profile Page", () => {
     await expect(unfollow).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("removing a follower from the keyboard goes on to the next one, and the count behind the list follows", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    let followerCount = 2;
-    next.onFetch(
-      answer(ProfilePageDocument, () => ({ data: { user: mockOwnProfile({ followerCount }) } })),
-    );
-    next.onFetch(
-      answer(RemoveFollowerDocument, ({ input }) => {
-        expect(input).toEqual({ userId: "11" });
-        followerCount = 1;
-        return { data: { removeFollower: { __typename: "RemoveFollowerResponse" as const } } };
-      }),
-    );
-    next.onFetch(
-      answer(FollowersDocument, () => ({
-        data: {
-          user: {
-            followers: buildConnection([mockFollow("11", "Ada"), mockFollow("12", "Grace")]),
-          },
-        },
-      })),
-    );
-    answerProfileGames(next);
-    await authenticatedPage.goto("/en/user/testuser");
-    await openFollowList(authenticatedPage, "2 Followers");
-    const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+  for (const { device, press } of [
+    { device: "the keyboard", press: (control: Locator) => control.press("Enter") },
+    { device: "the mouse", press: (control: Locator) => control.click() },
+  ]) {
+    for (const { speed, isMenuStillClosing } of [
+      { speed: "before its menu has closed", isMenuStillClosing: true },
+      { speed: "after its menu has closed", isMenuStillClosing: false },
+    ]) {
+      test(`a follower removed with ${device}, gone ${speed}, leaves the focus in the list, and the count behind it follows`, async ({
+        authenticatedPage: page,
+        next,
+      }) => {
+        let followerCount = 3;
+        let mayAnswer = Promise.withResolvers<void>();
+        next.onFetch(
+          answer(ProfilePageDocument, () => ({
+            data: { user: mockOwnProfile({ followerCount }) },
+          })),
+        );
+        next.onFetch(
+          answer(RemoveFollowerDocument, async () => {
+            await mayAnswer.promise;
+            followerCount -= 1;
+            return { data: { removeFollower: { __typename: "RemoveFollowerResponse" as const } } };
+          }),
+        );
+        next.onFetch(
+          answer(FollowersDocument, () => ({
+            data: {
+              user: {
+                followers: buildConnection([
+                  mockFollow("11", "Ada"),
+                  mockFollow("12", "Grace"),
+                  mockFollow("13", "Edith"),
+                ]),
+              },
+            },
+          })),
+        );
+        answerProfileGames(next);
+        await page.goto("/en/user/testuser");
+        await openFollowList(page, "3 Followers");
+        const dialog = page.getByRole("dialog", { name: "Followers" });
+        const menuButton = (name: string) =>
+          dialog.getByRole("button", { name: `More options for ${name}` });
+        const menu = page.getByRole("menu");
+        if (isMenuStillClosing) {
+          await page.addStyleTag({
+            content: "[role=menu][data-closed] { animation-duration: 60s !important; }",
+          });
+        }
 
-    await dialog.getByRole("button", { name: "More options for Ada" }).press("Enter");
-    await authenticatedPage.getByRole("menuitem", { name: "Remove" }).press("Enter");
+        async function remove(name: string) {
+          mayAnswer = Promise.withResolvers<void>();
+          await press(menuButton(name));
+          await press(menu.getByRole("menuitem", { name: "Remove" }));
+          if (isMenuStillClosing) await expect(menu).toHaveAttribute("data-closed");
+          else await expect(menu).toHaveCount(0);
+          mayAnswer.resolve();
+          await expect(dialog.getByRole("link", { name })).toHaveCount(0);
+        }
 
-    await expect(dialog.getByRole("link", { name: "Ada" })).toHaveCount(0);
-    await expect(dialog.getByRole("button", { name: "More options for Grace" })).toBeFocused();
-    await expect(countBehindDialog(authenticatedPage, "1 Followers")).toBeVisible();
-  });
+        await remove("Ada");
+        await expect(menuButton("Grace")).toBeFocused();
+        await expect(countBehindDialog(page, "2 Followers")).toBeVisible();
+
+        await remove("Edith");
+        await expect(menuButton("Grace")).toBeFocused();
+
+        await remove("Grace");
+        await expect(dialog.getByRole("heading", { name: "Followers" })).toBeFocused();
+        await expect(countBehindDialog(page, "0 Followers")).toBeVisible();
+      });
+    }
+  }
 });

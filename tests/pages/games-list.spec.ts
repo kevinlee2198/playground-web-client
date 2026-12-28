@@ -9,6 +9,11 @@ import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
+async function chooseSport(page: Page, name: string) {
+  await page.getByRole("main").getByRole("combobox").first().click();
+  await page.getByRole("option", { name }).click({ scroll: "none" });
+}
+
 test.describe("Games List Page", () => {
   test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
@@ -203,20 +208,62 @@ test.describe("Games List Page", () => {
     expect(Math.abs((await placeOnScreen()) - place)).toBeLessThan(1);
   });
 
+  test("authenticated: every choice counts, also one made while the list for the last one is loading", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    let mayAnswer: PromiseWithResolvers<void> | null = null;
+    next.onFetch(
+      answer(GamesDocument, async ({ input, sort }) => {
+        const search = `${input.sportType ?? "every"}-${[sort].flat()[0]?.direction}`;
+        await mayAnswer?.promise;
+        return { data: { games: mockGameList([mockGameCard({ id: search })]) } };
+      }),
+    );
+    const listFor = (search: string) => page.locator(`main a[href$='/game/${search}']`);
+    const loading = page.getByRole("main").getByRole("status").getByText("Loading…");
+    await page.goto("/en/games");
+    await waitUntilLive(page.getByRole("button", { name: "Newest First" }));
+
+    mayAnswer = Promise.withResolvers<void>();
+    await chooseSport(page, "Tennis");
+    await page.getByRole("button", { name: "Newest First" }).click();
+    await expect(loading).toHaveCount(1);
+    await expect(listFor("every-DESC")).toBeVisible();
+    mayAnswer.resolve();
+    await expect(listFor("TENNIS-ASC")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/games\?sportType=TENNIS&sortDir=ASC$/);
+    await expect(loading).toHaveCount(0);
+
+    mayAnswer = Promise.withResolvers<void>();
+    await chooseSport(page, "Soccer");
+    await chooseSport(page, "Tennis");
+    await page.getByRole("button", { name: "Oldest First" }).click();
+    await expect(loading).toHaveCount(1);
+    await expect(listFor("TENNIS-ASC")).toBeVisible();
+    mayAnswer.resolve();
+    await expect(listFor("TENNIS-DESC")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/games\?sportType=TENNIS&sortDir=DESC$/);
+
+    await page.goBack();
+    await expect(listFor("TENNIS-ASC")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Oldest First" })).toBeVisible();
+    await page.goBack();
+    await expect(listFor("every-DESC")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/games$/);
+  });
+
   for (const { choice, choose } of [
     {
       choice: "a sport",
-      choose: async (page: Page) => {
-        await page.getByRole("main").getByRole("combobox").first().click();
-        await page.getByRole("option", { name: "Tennis" }).click({ scroll: "none" });
-      },
+      choose: (page: Page) => chooseSport(page, "Tennis"),
     },
     {
       choice: "another direction",
       choose: (page: Page) => page.getByRole("button", { name: "Newest First" }).click(),
     },
   ]) {
-    test(`authenticated: while the list for ${choice} is loading, the page says so and stays as it is`, async ({
+    test(`authenticated: while the list for ${choice} is loading, the page says so and nothing moves`, async ({
       authenticatedPage: page,
       next,
     }) => {
@@ -236,16 +283,21 @@ test.describe("Games List Page", () => {
       await waitUntilLive(page.getByRole("button", { name: "Newest First" }));
       await expect(loading).toHaveCount(0);
       const controls = page.getByRole("main").getByRole("combobox");
-      const boxes = () =>
+      const places = () =>
         Promise.all(
-          [shownList, controls.first(), controls.last()].map((element) => element.boundingBox()),
+          [shownList, controls.first(), controls.last()].map((element) =>
+            element.evaluate((shown) => {
+              const { x, y } = shown.getBoundingClientRect();
+              return { x, y };
+            }),
+          ),
         );
-      const before = await boxes();
+      const before = await places();
 
       await choose(page);
 
       await expect(loading).toHaveCount(1);
-      expect(await boxes()).toEqual(before);
+      expect(await places()).toEqual(before);
 
       mayAnswer.resolve();
       await expect(page.locator("main a[href$='/game/chosen']")).toBeVisible();

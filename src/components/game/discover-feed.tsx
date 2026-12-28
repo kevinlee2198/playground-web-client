@@ -1,7 +1,7 @@
 "use client";
 
 import { readDiscoverGames } from "@/app/api/read/discover-games/read-discover-games";
-import type { DiscoverSearch } from "@/components/game/discover-search";
+import { type DiscoverSearch, discoverSearchOf } from "@/components/game/discover-search";
 import { DistancePresets } from "@/components/game/distance-presets";
 import { GameCardGrid, gameCardId } from "@/components/game/game-card-grid";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
@@ -12,15 +12,12 @@ import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
-import type { SportType } from "@/graphql/enums.generated";
 import type { GameListFragment } from "@/graphql/game-list.generated";
 import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import { useLatestParams } from "@/hooks/use-latest-params";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useUserLocation } from "@/hooks/use-user-location";
-import { usePathname, useRouter } from "@/i18n/navigation";
-import type { StatusChoice } from "@/lib/constants";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 interface DiscoverFeedProps extends DiscoverSearch {
@@ -37,42 +34,19 @@ export function DiscoverFeed({
   initialSort,
   locationName,
   hasLocation,
-  distanceMiles,
   showDistancePresets = false,
   showInlineCta = false,
   showFollowing = false,
 }: DiscoverFeedProps) {
   const t = useTranslations();
   const tSports = useTranslations("sports");
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const latestParams = useRef<URLSearchParams>(searchParams);
-  useEffect(() => {
-    latestParams.current = searchParams;
-  }, [searchParams]);
-
-  function addressWith(changes: Record<string, string | null>) {
-    const params = new URLSearchParams(latestParams.current);
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) {
-        params.set(key, value);
-      } else {
-        params.delete(key);
-      }
-    }
-    latestParams.current = params;
-    return `${pathname}?${params.toString()}`;
-  }
+  const { latestParams, changeParams } = useLatestParams();
+  const chosen = discoverSearchOf(Object.fromEntries(latestParams));
 
   const { completed: detectionCompleted } = useUserLocation({
     skip: hasLocation,
     onFound: ({ latitude, longitude, locationName: loc }) =>
-      router.replace(
-        addressWith({ lat: latitude.toFixed(4), lng: longitude.toFixed(4), loc }),
-        { scroll: false },
-      ),
+      changeParams({ lat: latitude.toFixed(4), lng: longitude.toFixed(4), loc }, "replace"),
   });
 
   const isMounted = useSyncExternalStore(
@@ -96,39 +70,19 @@ export function DiscoverFeed({
     readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
   );
 
-  function pushAddressWith(changes: Record<string, string | null>) {
-    router.push(addressWith(changes), { scroll: false });
-  }
-
-  function updateLocationInUrl(lat: number, lng: number, loc: string) {
-    pushAddressWith({ lat: lat.toFixed(4), lng: lng.toFixed(4), loc });
-  }
-
-  function clearLocationInUrl() {
-    pushAddressWith({ lat: null, lng: null, loc: null, radius: null });
-  }
-
-  function updateRadiusInUrl(miles: number) {
-    pushAddressWith({ radius: String(miles) });
-  }
-
-  function updateSportTypeInUrl(sportType: SportType | null) {
-    pushAddressWith({ sportType });
-  }
-
-  function updateStatusChoiceInUrl(gameStatus: StatusChoice | null) {
-    pushAddressWith({ gameStatus });
-  }
-
   function handleLocationSelect({ coordinates }: OwnPlaceInput, displayName: string) {
     if (coordinates) {
-      updateLocationInUrl(coordinates.latitude, coordinates.longitude, displayName);
+      changeParams({
+        lat: coordinates.latitude.toFixed(4),
+        lng: coordinates.longitude.toFixed(4),
+        loc: displayName,
+      });
     }
     setShowLocationSearch(false);
   }
 
   function handleLocationClear() {
-    clearLocationInUrl();
+    changeParams({ lat: null, lng: null, loc: null, radius: null });
     setShowLocationSearch(false);
   }
 
@@ -206,8 +160,8 @@ export function DiscoverFeed({
         />
         {showDistancePresets && hasLocation && (
           <DistancePresets
-            selected={distanceMiles}
-            onSelect={updateRadiusInUrl}
+            selected={chosen.distanceMiles}
+            onSelect={(miles) => changeParams({ radius: String(miles) })}
           />
         )}
       </div>
@@ -233,12 +187,12 @@ export function DiscoverFeed({
 
       <div className="flex flex-col gap-3">
         <SportFilterPills
-          selected={activeSportType}
-          onSelect={updateSportTypeInUrl}
+          selected={chosen.initialFilters.sportType ?? null}
+          onSelect={(sportType) => changeParams({ sportType })}
         />
         <StatusFilterChips
-          selected={statusChoice}
-          onSelect={updateStatusChoiceInUrl}
+          selected={chosen.statusChoice}
+          onSelect={(gameStatus) => changeParams({ gameStatus })}
         />
       </div>
 
