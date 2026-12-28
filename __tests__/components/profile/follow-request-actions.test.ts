@@ -17,7 +17,6 @@ import { refresh } from "next/cache";
 import {
   approveFollowRequest,
   declineFollowRequest,
-  cancelFollowRequest,
 } from "@/components/profile/follow-request-actions";
 
 function mockMutateSuccess(
@@ -75,17 +74,6 @@ const actions = [
       { type: "FollowRequestNotFoundError", message: "Follow request not found" },
     ],
     unexpectedMessage: "Failed to decline follow request",
-  },
-  {
-    name: "cancelFollowRequest",
-    fn: cancelFollowRequest,
-    key: "cancelFollowRequest",
-    successTypeName: "CancelFollowRequestResponse",
-    successFields: { id: "req-3" },
-    unionErrors: [
-      { type: "FollowRequestNotFoundError", message: "Follow request not found" },
-    ],
-    unexpectedMessage: "Failed to cancel follow request",
   },
 ] as const;
 
@@ -155,7 +143,7 @@ describe.each(actions)(
   },
 );
 
-describe.each(actions.filter(({ name }) => name !== "cancelFollowRequest"))(
+describe.each(actions)(
   "$name and the page",
   ({ fn, key, successTypeName, successFields }) => {
     it("reads the page again when it worked, and not when it did not", async () => {
@@ -173,12 +161,3 @@ describe.each(actions.filter(({ name }) => name !== "cancelFollowRequest"))(
     });
   },
 );
-
-describe("cancelFollowRequest and the page", () => {
-  it("cancelling leaves the page alone", async () => {
-    mockMutateSuccess("cancelFollowRequest", "CancelFollowRequestResponse", { id: "req-3" });
-
-    expect(await cancelFollowRequest("req-3")).toEqual({ success: true });
-    expect(refresh).not.toHaveBeenCalled();
-  });
-});

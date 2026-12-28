@@ -2,11 +2,8 @@ import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({
-  followUser: vi.fn(),
-  unfollowUser: vi.fn(),
-}));
-vi.mock("@/components/profile/follow-request-actions", () => ({ cancelFollowRequest: vi.fn() }));
+vi.mock("@/components/profile/actions", () => ({}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -28,6 +25,7 @@ it("shows Requested for someone the viewer has already asked to follow", () => {
         viewerFollowsUser: false,
         userFollowsViewer: false,
         viewerSentFollowRequest: { id: "9" },
+        canSendMessage: false,
       }}
     />,
   );

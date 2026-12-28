@@ -13,10 +13,7 @@ beforeEach(() => {
 
 describe("requests without a typed document match the schema", () => {
   it.each<[string, () => Promise<unknown>]>([
-    ["followUser", () => user.followUser("1")],
-    ["unfollowUser", () => user.unfollowUser("1")],
     ["removeFollower", () => user.removeFollower("1")],
-    ["blockUser", () => user.blockUser("1")],
     ["unblockUser", () => user.unblockUser("1")],
   ])("the mutation of %s", async (_name, send) => {
     await send();

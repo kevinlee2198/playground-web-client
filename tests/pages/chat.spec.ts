@@ -1735,7 +1735,7 @@ test.describe("Chat Page", () => {
       answer(SearchUsersDocument, () => ({
         data: {
           searchUsers: mockFoundUsers([
-            mockFoundUser({ ...past, viewerFollowsUser: true, userFollowsViewer: true }),
+            mockFoundUser({ ...past, canSendMessage: true }),
           ]),
         },
       })),

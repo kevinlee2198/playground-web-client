@@ -88,6 +88,11 @@ export function MutualFollowSelector({
     searchBoxRef.current?.focus();
   }
 
+  function searchFromTheBox() {
+    search.searchAgain();
+    focusSearchBox();
+  }
+
   function remove(userId: string) {
     onChosenChange(chosen.filter(({ id }) => id !== userId));
   }
@@ -102,8 +107,8 @@ export function MutualFollowSelector({
       );
     }
 
-    const isFromMutualFollows = !("viewerFollowsUser" in user);
-    if (isFromMutualFollows || (user.viewerFollowsUser && user.userFollowsViewer)) {
+    const isFromMutualFollows = !("canSendMessage" in user);
+    if (isFromMutualFollows || user.canSendMessage) {
       const isChosen = chosen.some(({ id }) => id === user.id);
       return (
         <label className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
@@ -127,15 +132,11 @@ export function MutualFollowSelector({
           </TypographyMuted>
         </PersonName>
         <FollowButton
-          userId={user.id}
-          displayName={user.displayName}
-          initialViewerFollowsUser={user.viewerFollowsUser ?? false}
-          initialViewerSentFollowRequest={user.viewerSentFollowRequest}
-          onFollowChange={(change) => {
-            if (change.type !== "followed") return;
-            search.searchAgain();
-            focusSearchBox();
+          user={user}
+          onFollowChange={({ viewerFollowsUser }) => {
+            if (viewerFollowsUser) searchFromTheBox();
           }}
+          readAgain={searchFromTheBox}
         />
       </div>
     );

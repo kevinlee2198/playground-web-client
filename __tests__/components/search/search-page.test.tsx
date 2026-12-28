@@ -14,8 +14,8 @@ const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
 
 vi.mock("@/lib/graphql/read-for", () => ({ readFor }));
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
-vi.mock("@/components/profile/follow-request-actions", () => ({ cancelFollowRequest: vi.fn() }));
+vi.mock("@/components/profile/actions", () => ({}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/playground/page-for", () => ({
   pageFor: (_needs: string, render: (viewer: typeof page.viewer) => Promise<ReactNode>) =>
     render(page.viewer),

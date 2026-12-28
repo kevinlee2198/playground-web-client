@@ -3,106 +3,12 @@
 import { BIOGRAPHY_MAX_LENGTH } from "@/lib/constants";
 import {
   errorFragment,
-  followUserStateFragment,
   invalidInputErrorFragment,
 } from "@/lib/graphql-fragments";
 import { authMutate } from "@/lib/graphql-request";
 import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-
-interface FollowUserState {
-  id: string;
-  viewerFollowsUser: boolean;
-  userFollowsViewer: boolean;
-  viewerSentFollowRequest: { id: string } | null;
-  followerCount: number;
-  followingCount: number;
-}
-
-export type FollowUserResult =
-  | { success: true; type: "followed"; user: FollowUserState }
-  | { success: true; type: "requested"; requestId: string }
-  | { success: false; errorType: string; message: string };
-
-export async function followUser(userId: string): Promise<FollowUserResult> {
-  try {
-    const response = await authMutate({
-      followUser: {
-        __args: { input: { userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "FollowUserResponse",
-            user: followUserStateFragment,
-          },
-          {
-            __typeName: "FollowRequestSentResponse",
-            followRequest: { id: true },
-          },
-          {
-            __typeName: "FollowRequestAlreadyExistsError",
-            requestId: true,
-            message: true,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const data = response.data.followUser;
-
-    if (data.__typename === "FollowUserResponse") {
-      return { success: true, type: "followed", user: data.user };
-    }
-
-    if (data.__typename === "FollowRequestSentResponse") {
-      return { success: true, type: "requested", requestId: data.followRequest.id };
-    }
-
-    if (data.__typename === "FollowRequestAlreadyExistsError") {
-      return { success: true, type: "requested", requestId: data.requestId };
-    }
-
-    return { success: false, errorType: data.__typename, message: data.message ?? "Failed to follow user" };
-  } catch {
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to follow user" };
-  }
-}
-
-export async function unfollowUser(userId: string) {
-  try {
-    const response = await authMutate({
-      unfollowUser: {
-        __args: { input: { userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "UnfollowUserResponse",
-            user: followUserStateFragment,
-            wasMutualFollow: true,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.unfollowUser, "UnfollowUserResponse");
-    if (!result.success) return result;
-
-    return { success: true, user: result.data.user, wasMutualFollow: result.data.wasMutualFollow };
-  } catch {
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to unfollow user" };
-  }
-}
 
 export async function removeFollower(userId: string) {
   try {
@@ -130,35 +36,6 @@ export async function removeFollower(userId: string) {
     return { success: true, userId: result.data.userId };
   } catch {
     return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to remove follower" };
-  }
-}
-
-export async function blockUser(userId: string) {
-  try {
-    const response = await authMutate({
-      blockUser: {
-        __args: { input: { userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "BlockUserResponse",
-            userId: true,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.blockUser, "BlockUserResponse");
-    if (!result.success) return result;
-
-    return { success: true, userId: result.data.userId };
-  } catch {
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to block user" };
   }
 }
 

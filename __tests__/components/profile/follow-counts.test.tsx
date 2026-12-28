@@ -1,29 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { FollowStateChange } from "@/lib/types/follow";
 
 vi.mock("@/components/profile/follow-list-dialog", () => ({
   FollowListDialog: () => null,
 }));
 
-vi.mock("@/components/profile/follow-actions", () => ({
-  FollowActions: ({
-    onFollowChange,
-  }: {
-    onFollowChange: (change: FollowStateChange) => void;
-  }) => (
-    <>
-      <button type="button" onClick={() => onFollowChange({ type: "followed" })}>
-        stub follow
-      </button>
-      <button type="button" onClick={() => onFollowChange({ type: "unfollowed" })}>
-        stub unfollow
-      </button>
-    </>
-  ),
-}));
+vi.mock("@/components/profile/follow-actions", () => ({ FollowActions: () => null }));
 
 vi.mock("next-intl/server", async () => {
   const { createTranslator } = await import("next-intl");
@@ -43,7 +27,6 @@ vi.mock("@/components/profile/editable-biography", () => ({
 
 import { FollowCounts } from "@/components/profile/follow-counts";
 import { ProfileHeader } from "@/components/profile/profile-header";
-import { ProfileInteractiveSection } from "@/components/profile/profile-interactive-section";
 import { mockProfile } from "../../../tests/fixtures/mock-data/user";
 
 function withIntl(children: React.ReactNode) {
@@ -59,22 +42,6 @@ function countButtons() {
     screen.queryByRole("button", { name: /Followers/ }),
     screen.queryByRole("button", { name: /Following/ }),
   ];
-}
-
-function section(profileVisible: boolean) {
-  return withIntl(
-    <ProfileInteractiveSection
-      userId="7"
-      displayName="Ada"
-      initialFollowerCount={3}
-      initialFollowingCount={5}
-      initialViewerFollowsUser={false}
-      initialUserFollowsViewer={false}
-      initialViewerSentFollowRequest={null}
-      profileVisible={profileVisible}
-      isOwnProfile={false}
-    />,
-  );
 }
 
 describe("FollowCounts", () => {
@@ -113,29 +80,6 @@ describe("FollowCounts", () => {
     expect(screen.getByText("Followers")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("Following")).toBeInTheDocument();
-  });
-});
-
-describe("ProfileInteractiveSection counts", () => {
-  it("are buttons while the server says the profile is visible, and plain text otherwise", () => {
-    const { rerender } = render(section(true));
-
-    for (const button of countButtons()) expect(button).toBeInTheDocument();
-
-    rerender(section(false));
-
-    for (const button of countButtons()) expect(button).not.toBeInTheDocument();
-    expect(screen.getByText("Followers")).toBeInTheDocument();
-  });
-
-  it("follow what the person just did", () => {
-    render(section(true));
-
-    fireEvent.click(screen.getByRole("button", { name: "stub follow" }));
-    expect(screen.getByRole("button", { name: "4 Followers" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "stub unfollow" }));
-    expect(screen.getByRole("button", { name: "3 Followers" })).toBeInTheDocument();
   });
 });
 

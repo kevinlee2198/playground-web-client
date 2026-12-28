@@ -1,0 +1,5 @@
+fragment FollowActions on User {
+  ...FollowState
+  userFollowsViewer
+  canSendMessage: can(action: SEND_MESSAGE)
+}

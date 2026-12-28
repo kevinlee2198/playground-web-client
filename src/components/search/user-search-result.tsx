@@ -39,12 +39,7 @@ export function UserSearchResult({ user, isAuthenticated }: UserSearchResultProp
       {showFollowControls && (
         <div className="flex shrink-0 items-center gap-2">
           {user.userFollowsViewer === true && <FollowsYouBadge />}
-          <FollowButton
-            userId={user.id}
-            displayName={user.displayName}
-            initialViewerFollowsUser={user.viewerFollowsUser!}
-            initialViewerSentFollowRequest={user.viewerSentFollowRequest}
-          />
+          <FollowButton user={user} />
         </div>
       )}
     </div>

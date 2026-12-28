@@ -710,6 +710,7 @@ test.describe("Game Detail Page", () => {
                 viewerFollowsUser: false,
                 userFollowsViewer: false,
                 viewerSentFollowRequest: null,
+                canSendMessage: false,
               },
             ]),
           },

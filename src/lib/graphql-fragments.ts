@@ -1,12 +1,3 @@
-export const followUserStateFragment = {
-  id: true,
-  viewerFollowsUser: true,
-  userFollowsViewer: true,
-  viewerSentFollowRequest: { id: true },
-  followerCount: true,
-  followingCount: true,
-};
-
 /**
  * Catch-all fragment for the Error interface in union result types.
  * Every error type implements this interface, so this matches all errors.

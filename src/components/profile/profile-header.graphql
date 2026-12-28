@@ -1,16 +1,11 @@
 fragment ProfileHeader on User {
   ...ProfileAvatar
+  ...FollowActions
   id
   username
   biography
   followerCount
   followingCount
-  viewerFollowsUser
-  userFollowsViewer
-  viewerSentFollowRequest {
-    id
-  }
   profileVisible
   canUpdate: can(action: UPDATE)
-  canSendMessage: can(action: SEND_MESSAGE)
 }

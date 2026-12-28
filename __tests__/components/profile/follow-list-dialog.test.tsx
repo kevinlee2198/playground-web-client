@@ -24,9 +24,14 @@ const {
 
 vi.mock("@/app/[locale]/user/[username]/actions", () => ({
   removeFollower: mockRemoveFollower,
+}));
+
+vi.mock("@/components/profile/actions", () => ({
   followUser: mockFollowUser,
   unfollowUser: mockUnfollowUser,
 }));
+
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 
 vi.mock("@/app/api/read/followers/read-followers", () => ({
   readFollowers: mockReadFollowers,
@@ -34,10 +39,6 @@ vi.mock("@/app/api/read/followers/read-followers", () => ({
 
 vi.mock("@/app/api/read/following/read-following", () => ({
   readFollowing: mockReadFollowing,
-}));
-
-vi.mock("@/components/profile/follow-request-actions", () => ({
-  cancelFollowRequest: vi.fn(),
 }));
 
 vi.mock("@/components/ui/toast", () => ({
@@ -162,19 +163,10 @@ async function removeFollowerNamed(name: string) {
 }
 
 function unfollowed(wasMutualFollow: boolean) {
-  return {
-    success: true,
-    user: {
-      id: "1",
-      viewerFollowsUser: false,
-      userFollowsViewer: wasMutualFollow,
-      viewerSentFollowRequest: null,
-      followerCount: 0,
-      followingCount: 0,
-    },
-    wasMutualFollow,
-  };
+  return { kind: "worked", data: { __typename: "UnfollowUserResponse", wasMutualFollow } };
 }
+
+const followed = { kind: "worked", data: { __typename: "FollowUserResponse" } };
 
 async function undoFromToast() {
   const undo = mockToastAdd.mock.calls.at(-1)?.[0].actionProps.onClick as () => void;
@@ -439,7 +431,7 @@ describe("FollowListDialog", () => {
     const firstPage = page(["Ada"], "c1");
     if (firstPage.kind === "loaded") firstPage.data.edges[0].node.user.userFollowsViewer = true;
     mockReadFollowers.mockResolvedValueOnce(firstPage).mockReturnValueOnce(nextPage.promise);
-    mockFollowUser.mockResolvedValueOnce({ success: true, type: "followed" });
+    mockFollowUser.mockResolvedValueOnce(followed);
 
     await renderDialog();
     expect(await screen.findByText("Follows you")).toBeInTheDocument();
@@ -452,6 +444,28 @@ describe("FollowListDialog", () => {
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
     expect(screen.queryByText("Follows you")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
+  });
+
+  it("reads the list again when following is refused, with the focus on the title", async () => {
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada", "Grace"]))
+      .mockResolvedValueOnce(page(["Grace"]));
+    mockFollowUser.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    await renderDialog();
+    const follow = await screen.findByRole("button", { name: "Follow Ada" });
+    follow.focus();
+
+    await act(async () => {
+      fireEvent.click(follow);
+    });
+
+    expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Followers" })).toHaveFocus();
+    expectLastRead(mockReadFollowers, null);
   });
 
   it("moves focus to the next row, else the previous, else the title, after removing a follower", async () => {
@@ -615,19 +629,6 @@ describe("FollowListDialog", () => {
   });
 
   describe("unfollowing on your own Following list", () => {
-    const followed = {
-      success: true,
-      type: "followed",
-      user: {
-        id: "1",
-        viewerFollowsUser: true,
-        userFollowsViewer: true,
-        viewerSentFollowRequest: null,
-        followerCount: 1,
-        followingCount: 1,
-      },
-    };
-
     async function openOwnFollowing() {
       mockReadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
       await renderDialog({ isOwnProfile: true, type: "following" });
@@ -672,7 +673,10 @@ describe("FollowListDialog", () => {
 
     it("shows Requested when following a now-private account again from the row", async () => {
       mockUnfollowUser.mockResolvedValue(unfollowed(false));
-      mockFollowUser.mockResolvedValue({ success: true, type: "requested", requestId: "r1" });
+      mockFollowUser.mockResolvedValue({
+        kind: "worked",
+        data: { __typename: "FollowRequestSentResponse", followRequest: { id: "r1" } },
+      });
       await openOwnFollowing();
 
       await press("Unfollow Ada");

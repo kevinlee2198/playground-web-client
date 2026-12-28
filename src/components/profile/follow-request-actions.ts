@@ -54,16 +54,6 @@ export async function approveFollowRequest(requestId: string): Promise<FollowReq
   return result;
 }
 
-export async function cancelFollowRequest(requestId: string): Promise<FollowRequestActionResult> {
-  return executeFollowRequestAction(
-    "cancelFollowRequest",
-    "CancelFollowRequestResponse",
-    requestId,
-    { id: true },
-    "Failed to cancel follow request",
-  );
-}
-
 export async function declineFollowRequest(requestId: string): Promise<FollowRequestActionResult> {
   const result = await executeFollowRequestAction(
     "declineFollowRequest",

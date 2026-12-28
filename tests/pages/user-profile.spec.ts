@@ -6,16 +6,25 @@ import { ProfilePageDocument } from "@/app/[locale]/user/[username]/profile-page
 import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
 import { FollowingDocument } from "@/app/api/read/following/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
+import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
+import {
+  BlockUserDocument,
+  FollowUserDocument,
+  UnfollowUserDocument,
+} from "@/components/profile/actions.generated";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { mockBlockedUser } from "../fixtures/mock-data/blocked-users";
 import { mockImageResource } from "../fixtures/mock-data/chat";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 import { mockUserRef } from "../fixtures/mock-data/games";
+import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { mockOwnProfile, mockProfile } from "../fixtures/mock-data/user";
 import { answerOwnProfile, answerProfile, noProfile } from "../fixtures/profile-answers";
+import { answerPrivacyPage } from "../fixtures/settings-answers";
 import { OTHER_USER_ID } from "../fixtures/test-ids";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
@@ -29,6 +38,38 @@ function answerGamesOnlyWithAuth(next: NextFixture) {
       data: { games: mockGameList(headers.has("authorization") ? historyGames : []) },
     })),
   );
+}
+
+function answerSearchForOtherUser(next: NextFixture) {
+  const person = mockFoundUser({
+    id: OTHER_USER_ID,
+    username: "otheruser",
+    displayName: "Other User",
+  });
+  next.onFetch(
+    answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([person]) } })),
+  );
+}
+
+function answerBlock(next: NextFixture) {
+  next.onFetch(
+    answer(BlockUserDocument, ({ input }) => {
+      expect(input).toEqual({ userId: OTHER_USER_ID });
+      next.onFetch(answer(ProfilePageDocument, () => noProfile("NOT_FOUND"), { optional: true }));
+      return { data: { blockUser: { __typename: "BlockUserResponse" as const } } };
+    }),
+  );
+  answerPrivacyPage(next, [mockBlockedUser({ id: OTHER_USER_ID, displayName: "Other User" })]);
+}
+
+async function blockOtherUser(page: Page) {
+  await page.getByRole("main").getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Block User" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Block Other User?" })
+    .getByRole("button", { name: "Block User" })
+    .click();
+  await expect(page).toHaveURL(/\/en\/settings\/privacy$/);
 }
 
 function editName(page: Page) {
@@ -142,6 +183,164 @@ test.describe("User Profile Page", () => {
       ).toBeVisible({ timeout: 1000 });
     }).toPass();
     await expect(message).toBeFocused();
+  });
+
+  test("a refused direct chat shows that the follow has ended, also after going away and back", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerProfile(next, { viewerFollowsUser: true, userFollowsViewer: true, canSendMessage: true });
+    answerProfileGames(next);
+    next.onFetch(
+      answer(CreateDirectMessageDocument, () => {
+        answerProfile(next, { viewerFollowsUser: false, userFollowsViewer: true });
+        return {
+          data: {
+            createDirectMessage: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    answerSearchForOtherUser(next);
+    await page.goto("/en/search?q=other");
+    const main = page.getByRole("main");
+    const person = main.getByRole("link", { name: "Other User" });
+    await person.click();
+    const message = main.getByRole("button", { name: "Message" });
+    const follow = main.getByRole("button", { name: "Follow Other User", exact: true });
+    await expect(message).not.toHaveAttribute("aria-disabled", "true");
+    await expect(follow).toHaveCount(0);
+
+    await message.click();
+
+    await expect(follow).toBeVisible();
+    await expect(message).toHaveAttribute("aria-disabled", "true");
+
+    await page.goBack();
+    await person.click();
+
+    await expect(follow).toBeVisible();
+    await expect(message).toHaveAttribute("aria-disabled", "true");
+    await expect(main.getByText("No games yet.")).toBeVisible();
+  });
+
+  test("following a private person who lets you in shows their games, and unfollowing hides them", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const hidden = {
+      viewerFollowsUser: false,
+      profileVisible: false,
+      gameHistoryVisible: false,
+      followerCount: 3,
+    };
+    const letIn = { viewerFollowsUser: true, followerCount: 4 };
+    answerProfile(next, hidden);
+    answerProfileGames(next);
+    next.onFetch(
+      answer(FollowUserDocument, () => {
+        answerProfile(next, letIn);
+        return { data: { followUser: { __typename: "FollowUserResponse" as const } } };
+      }),
+    );
+    next.onFetch(
+      answer(UnfollowUserDocument, () => {
+        answerProfile(next, hidden);
+        return {
+          data: {
+            unfollowUser: { __typename: "UnfollowUserResponse" as const, wasMutualFollow: false },
+          },
+        };
+      }),
+    );
+    await page.goto("/en/user/otheruser");
+    const main = page.getByRole("main");
+    const notice = main.getByRole("heading", { name: "This account is private" });
+    const follow = main.getByRole("button", { name: "Follow Other User", exact: true });
+    const unfollow = main.getByRole("button", { name: "Unfollow Other User" });
+    const followers = main.getByRole("button", { name: /Followers/ });
+    await waitUntilLive(follow);
+    await expect(notice).toBeVisible();
+
+    await follow.click();
+
+    await expect(main.getByText("No games yet.")).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect(followers).toHaveText(/^4\s*Followers$/);
+
+    await unfollow.click();
+
+    await expect(notice).toBeVisible();
+    await expect(main.getByText("No games yet.")).toHaveCount(0);
+    await expect(followers).toHaveCount(0);
+    await expect(main.getByText("3", { exact: true })).toBeVisible();
+    await expect(follow).toBeEnabled();
+  });
+
+  test("blocking ends in the privacy settings with the person listed, and Back skips their profile", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerProfile(next);
+    answerProfileGames(next);
+    answerSearchForOtherUser(next);
+    answerBlock(next);
+    next.onFetch(
+      answerGraphQL(({ field }) =>
+        field === "unblockUser"
+          ? {
+              data: { unblockUser: { __typename: "UnblockUserResponse", userId: OTHER_USER_ID } },
+            }
+          : undefined,
+      ),
+    );
+    await page.goto("/en/search?q=other");
+    const main = page.getByRole("main");
+    const person = main.getByRole("link", { name: "Other User" });
+    await person.click();
+    await blockOtherUser(page);
+
+    const row = page.getByRole("listitem").filter({ hasText: "Other User" });
+    await expect(row).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await row.getByRole("button", { name: "Unblock" }).click();
+    await expect(page.getByText("You haven't blocked anyone")).toBeVisible();
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(/\/en\/search\?q=other$/);
+    await expect(person).toBeVisible();
+  });
+
+  test("an earlier visit to the profile of a person blocked since does not come back with Back", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerProfile(next);
+    answerProfileGames(next);
+    answerSearchForOtherUser(next);
+    answerBlock(next);
+    await page.goto("/en/search?q=other");
+    const main = page.getByRole("main");
+    await main.getByRole("link", { name: "Other User" }).click();
+    await expect(main.getByText("No games yet.")).toBeVisible();
+    await page
+      .getByRole("navigation", { name: "Footer" })
+      .getByRole("link", { name: "About" })
+      .click();
+    await expect(page).toHaveURL(/\/en\/resource\/about$/);
+    await page.getByRole("navigation").getByPlaceholder("Search users…").click();
+    await page.keyboard.type("other");
+    await page.getByRole("option", { name: "Other User" }).click();
+    await blockOtherUser(page);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/en\/resource\/about$/);
+    await page.goBack();
+
+    await expect(page).toHaveURL(/\/en\/user\/otheruser$/);
+    await expect(page.getByText("User not found")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Other User" })).toHaveCount(0);
   });
 
   test("[CRITICAL] authenticated own profile: renders with edit, and no Follow, Message or Block", async ({
@@ -462,17 +661,9 @@ test.describe("User Profile Page", () => {
     const release = Promise.withResolvers<void>();
     answerProfile(next, { followerCount: 23 });
     next.onFetch(
-      answerGraphQL(({ field }) => {
-        if (field === "followUser") {
-          return {
-            data: {
-              followUser: {
-                __typename: "FollowUserResponse",
-                user: { ...mockFollow("20", "Follower 20", true).user, followerCount: 1, followingCount: 0 },
-              },
-            },
-          };
-        }
+      answer(FollowUserDocument, ({ input }) => {
+        expect(input).toEqual({ userId: "20" });
+        return { data: { followUser: { __typename: "FollowUserResponse" as const } } };
       }),
     );
     next.onFetch(
@@ -581,38 +772,22 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    const followState = (viewerFollowsUser: boolean) => ({
-      id: "11",
-      viewerFollowsUser,
-      userFollowsViewer: false,
-      viewerSentFollowRequest: null,
-      followerCount: 1,
-      followingCount: 1,
-    });
+    const unfollowMayAnswer = Promise.withResolvers<void>();
     answerOwnProfile(next, { followingCount: 1 });
     next.onFetch(
-      answerGraphQL(async ({ field }) => {
-        if (field === "unfollowUser") {
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          return {
-            data: {
-              unfollowUser: {
-                __typename: "UnfollowUserResponse",
-                user: followState(false),
-                wasMutualFollow: false,
-              },
-            },
-          };
-        }
-        if (field === "followUser") {
-          return {
-            data: {
-              followUser: { __typename: "FollowUserResponse", user: followState(true) },
-            },
-          };
-        }
-        return { data: {} };
+      answer(UnfollowUserDocument, async () => {
+        await unfollowMayAnswer.promise;
+        return {
+          data: {
+            unfollowUser: { __typename: "UnfollowUserResponse" as const, wasMutualFollow: false },
+          },
+        };
       }),
+    );
+    next.onFetch(
+      answer(FollowUserDocument, () => ({
+        data: { followUser: { __typename: "FollowUserResponse" as const } },
+      })),
     );
     next.onFetch(
       answer(FollowingDocument, () => ({
@@ -627,8 +802,10 @@ test.describe("User Profile Page", () => {
     const follow = dialog.getByRole("button", { name: "Follow Ada" });
 
     await unfollow.click();
-    await expect(follow).toBeDisabled();
-    await expect(follow).toHaveCSS("pointer-events", "none");
+    await expect(unfollow).toBeDisabled();
+    await expect(unfollow).toHaveCSS("pointer-events", "none");
+    await expect(unfollow).toHaveAttribute("aria-pressed", "true");
+    unfollowMayAnswer.resolve();
     await expect(follow).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.getByRole("link", { name: "Ada" })).toBeVisible();
 

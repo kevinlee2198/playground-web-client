@@ -24,6 +24,7 @@ export function found(username: string, displayName: string, endCursor: string |
     viewerFollowsUser: false,
     userFollowsViewer: false,
     viewerSentFollowRequest: null,
+    canSendMessage: false,
   });
   return {
     kind,

@@ -1,446 +1,273 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { startTransition } from "react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-const { mockFollowUser, mockUnfollowUser, mockCancelFollowRequest, mockToast } = vi.hoisted(() => {
-  const mockFollowUser = vi.fn();
-  const mockUnfollowUser = vi.fn();
-  const mockCancelFollowRequest = vi.fn();
-  const mockToast = { add: vi.fn(), close: vi.fn() };
-  return { mockFollowUser, mockUnfollowUser, mockCancelFollowRequest, mockToast };
+vi.mock("@/components/profile/actions", () => ({
+  followUser: vi.fn(),
+  unfollowUser: vi.fn(),
+  cancelFollowRequest: vi.fn(),
+}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
+
+import { cancelFollowRequest, followUser, unfollowUser } from "@/components/profile/actions";
+import { FollowButton } from "@/components/profile/follow-button";
+import type { FollowStateFragment } from "@/components/profile/follow-button.generated";
+import { toast } from "@/components/ui/toast";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+
+type Followed = Awaited<ReturnType<typeof followUser>>;
+type Unfollowed = Awaited<ReturnType<typeof unfollowUser>>;
+
+const REFUSED = "That's no longer possible. This page now shows the latest.";
+
+const stranger: FollowStateFragment = {
+  id: "1",
+  displayName: "Alice",
+  viewerFollowsUser: false,
+  viewerSentFollowRequest: null,
+};
+const followedPerson = { ...stranger, viewerFollowsUser: true };
+const askedPerson = { ...stranger, viewerSentFollowRequest: { id: "req-1" } };
+
+const followed: Followed = { kind: "worked", data: { __typename: "FollowUserResponse" } };
+const requested: Followed = {
+  kind: "worked",
+  data: { __typename: "FollowRequestSentResponse", followRequest: { id: "req-2" } },
+};
+const refused = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+} as const;
+
+function unfollowed(wasMutualFollow = false): Unfollowed {
+  return { kind: "worked", data: { __typename: "UnfollowUserResponse", wasMutualFollow } };
+}
+
+function button() {
+  return screen.getByRole("button");
+}
+
+async function press() {
+  await act(async () => fireEvent.click(button()));
+}
+
+async function pressUndo() {
+  await act(async () =>
+    vi.mocked(toast.add).mock.calls[0][0].actionProps?.onClick?.({} as never),
+  );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(followUser).mockResolvedValue(followed);
+  vi.mocked(unfollowUser).mockResolvedValue(unfollowed());
+  vi.mocked(cancelFollowRequest).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "CancelFollowRequestResponse" },
+  });
 });
 
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string, params?: Record<string, string>) => {
-    const map: Record<string, string> = {
-      follow: "Follow",
-      following: "Following",
-      unfollow: "Unfollow",
-      requested: "Requested",
-      error: "Something went wrong. Please try again.",
-      undo: "Undo",
-      requestCancelled: "Follow request cancelled",
-    };
-    if (key === "unfollowedUndo" && params?.name) {
-      return `Unfollowed ${params.name}. You can no longer message each other.`;
-    }
-    if (key === "nowFollowing" && params?.name) {
-      return `Now following ${params.name}`;
-    }
-    if (key === "unfollowedName" && params?.name) {
-      return `Unfollowed ${params.name}`;
-    }
-    if (key === "cancelRequest" && params?.name) {
-      return `Cancel follow request for ${params.name}`;
-    }
-    if (key === "requestSent" && params?.name) {
-      return `Follow request sent to ${params.name}`;
-    }
-    return map[key] ?? key;
-  },
-}));
-
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({
-  followUser: (...args: unknown[]) => mockFollowUser(...args),
-  unfollowUser: (...args: unknown[]) => mockUnfollowUser(...args),
-}));
-
-vi.mock("@/components/profile/follow-request-actions", () => ({
-  cancelFollowRequest: (...args: unknown[]) => mockCancelFollowRequest(...args),
-}));
-
-vi.mock("@/components/ui/toast", () => ({
-  toast: mockToast,
-}));
-
-import { FollowButton } from "@/components/profile/follow-button";
-
-function makeFollowResponse(overrides: { viewerFollowsUser?: boolean } = {}) {
-  return {
-    success: true,
-    type: "followed" as const,
-    user: {
-      viewerFollowsUser: true,
-      viewerSentFollowRequest: null,
-      ...overrides,
-    },
-  };
-}
-
-function makeUnfollowResponse(overrides: { viewerFollowsUser?: boolean; wasMutualFollow?: boolean } = {}) {
-  const { wasMutualFollow = false, ...userOverrides } = overrides;
-  return {
-    success: true,
-    user: {
-      viewerFollowsUser: false,
-      ...userOverrides,
-    },
-    wasMutualFollow,
-  };
-}
-
-const defaultProps = {
-  userId: "1",
-  displayName: "Alice",
-  initialViewerFollowsUser: false,
+const states = {
+  Follow: { person: stranger, name: "Follow Alice", pressed: "false" },
+  Following: { person: followedPerson, name: "Unfollow Alice", pressed: "true" },
+  Requested: { person: askedPerson, name: "Cancel follow request for Alice", pressed: null },
 };
 
+function expectState(text: keyof typeof states) {
+  expect(button()).toHaveTextContent(new RegExp(`^${text}$`));
+  expect(button()).toHaveAccessibleName(states[text].name);
+  expect(button().getAttribute("aria-pressed")).toBe(states[text].pressed);
+}
+
 describe("FollowButton", () => {
-  it('renders "Follow" when initialViewerFollowsUser is false', () => {
-    render(<FollowButton {...defaultProps} />);
+  it.each(["Follow", "Following", "Requested"] as const)("shows %s as the server says", (text) => {
+    renderWithMessages(<FollowButton user={states[text].person} />);
 
-    const button = screen.getByRole("button", { name: /Follow Alice/i });
-    expect(button).toBeInTheDocument();
-    expect(button).toHaveTextContent("Follow");
-    expect(button).toHaveAttribute("aria-pressed", "false");
+    expectState(text);
   });
 
-  it('renders "Following" when initialViewerFollowsUser is true', () => {
-    render(
-      <FollowButton {...defaultProps} initialViewerFollowsUser={true} />,
-    );
+  it.each([
+    {
+      press: "Follow",
+      outcome: followed,
+      shows: "Following",
+      says: "Now following Alice",
+      now: { viewerFollowsUser: true, viewerSentFollowRequest: null },
+    },
+    {
+      press: "Follow",
+      outcome: requested,
+      shows: "Requested",
+      says: "Follow request sent to Alice",
+      now: { viewerFollowsUser: false, viewerSentFollowRequest: { id: "req-2" } },
+    },
+    {
+      press: "Following",
+      outcome: unfollowed(),
+      shows: "Follow",
+      says: "Unfollowed Alice",
+      now: { viewerFollowsUser: false, viewerSentFollowRequest: null },
+    },
+    {
+      press: "Requested",
+      outcome: undefined,
+      shows: "Follow",
+      says: "Follow request cancelled",
+      now: { viewerFollowsUser: false, viewerSentFollowRequest: null },
+    },
+  ] as const)(
+    "pressing $press shows $shows, says so to a screen reader and tells its parent",
+    async ({ press: before, outcome, shows, says, now }) => {
+      if (before === "Follow") vi.mocked(followUser).mockResolvedValue(outcome);
+      const onFollowChange = vi.fn();
+      renderWithMessages(
+        <FollowButton user={states[before].person} onFollowChange={onFollowChange} />,
+      );
 
-    const button = screen.getByRole("button", { name: /Unfollow Alice/i });
-    expect(button).toBeInTheDocument();
-    expect(button).toHaveTextContent("Following");
-    expect(button).toHaveAttribute("aria-pressed", "true");
-  });
+      await press();
 
-  it('renders "Requested" when initialViewerSentFollowRequest is set', () => {
-    render(
+      expectState(shows);
+      expect(screen.getByRole("status")).toHaveTextContent(says);
+      expect(onFollowChange).toHaveBeenCalledExactlyOnceWith(now);
+      expect(toast.add).not.toHaveBeenCalled();
+    },
+  );
+
+  it("still says what came of it when the page took long to read itself again", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const pageRead = Promise.withResolvers<void>();
+    renderWithMessages(
       <FollowButton
-        {...defaultProps}
-        initialViewerSentFollowRequest={{ id: "req-1" }}
+        user={stranger}
+        onFollowChange={() => startTransition(() => pageRead.promise)}
       />,
     );
 
-    const button = screen.getByRole("button", { name: /Cancel follow request for Alice/i });
-    expect(button).toBeInTheDocument();
-    expect(button).toHaveTextContent("Requested");
-    expect(button).not.toHaveAttribute("aria-pressed");
+    await press();
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    await act(async () => pageRead.resolve());
+    expect(screen.getByRole("status")).toHaveTextContent("Now following Alice");
+
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it("disables the button during pending state without dropping keyboard focus", async () => {
-    let resolveFollow!: (value: unknown) => void;
-    mockFollowUser.mockReturnValue(
-      new Promise((resolve) => {
-        resolveFollow = resolve;
+  it("sends each action for the page's person, about the right thing", async () => {
+    const { rerender } = renderWithMessages(<FollowButton user={stranger} />);
+    await press();
+    rerender(<FollowButton user={followedPerson} />);
+    await press();
+    rerender(<FollowButton user={askedPerson} />);
+    await press();
+
+    expect(followUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+    expect(unfollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+    expect(cancelFollowRequest).toHaveBeenCalledExactlyOnceWith("me", "req-1");
+  });
+
+  it("shows what a new read says, not what the button changed before", async () => {
+    const { rerender } = renderWithMessages(<FollowButton user={stranger} />);
+    await press();
+    expectState("Following");
+
+    rerender(<FollowButton user={{ ...stranger }} />);
+    expectState("Follow");
+
+    rerender(<FollowButton user={askedPerson} />);
+    expectState("Requested");
+  });
+
+  it("waits without showing the new state, sends nothing more, and keeps the focus", async () => {
+    const answer = Promise.withResolvers<Unfollowed>();
+    vi.mocked(unfollowUser).mockReturnValue(answer.promise);
+    renderWithMessages(<FollowButton user={followedPerson} />);
+    button().focus();
+
+    await press();
+    await press();
+
+    expectState("Following");
+    expect(button()).toHaveAttribute("aria-disabled", "true");
+    expect(button()).toHaveFocus();
+    expect(unfollowUser).toHaveBeenCalledOnce();
+
+    await act(async () => answer.resolve(unfollowed()));
+
+    expectState("Follow");
+    expect(button()).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it.each([
+    { text: "Follow", action: followUser },
+    { text: "Following", action: unfollowUser },
+    { text: "Requested", action: cancelFollowRequest },
+  ] as const)(
+    "a refusal leaves $text, says the shared sentence and has the list read again",
+    async ({ text, action }) => {
+      vi.mocked(action).mockResolvedValue(refused);
+      const onFollowChange = vi.fn();
+      const readAgain = vi.fn();
+      renderWithMessages(
+        <FollowButton
+          user={states[text].person}
+          onFollowChange={onFollowChange}
+          readAgain={readAgain}
+        />,
+      );
+
+      await press();
+
+      expectState(text);
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: REFUSED, type: "error" });
+      expect(readAgain).toHaveBeenCalledOnce();
+      expect(onFollowChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("offers Undo after a mutual follow ended, and Undo follows again", async () => {
+    vi.mocked(unfollowUser).mockResolvedValue(unfollowed(true));
+    vi.mocked(toast.add).mockReturnValue("toast-1");
+    renderWithMessages(<FollowButton user={followedPerson} />);
+
+    await press();
+
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        title: "Unfollowed Alice. You can no longer message each other.",
+        timeout: 5000,
+        actionProps: expect.objectContaining({ children: "Undo" }),
       }),
     );
 
-    render(<FollowButton {...defaultProps} />);
+    await pressUndo();
 
-    const button = screen.getByRole("button", { name: /Follow Alice/i });
-    fireEvent.click(button);
-
-    await waitFor(() => {
-      expect(button).toHaveAttribute("aria-disabled", "true");
-    });
-    expect(button).not.toHaveAttribute("disabled");
-    fireEvent.click(button);
-    expect(mockFollowUser).toHaveBeenCalledTimes(1);
-
-    await act(async () => resolveFollow(makeFollowResponse()));
-
-    expect(button).not.toHaveAttribute("aria-disabled", "true");
-  });
-
-  it("calls followUser server action when clicked in Follow state", async () => {
-    mockFollowUser.mockResolvedValue(makeFollowResponse());
-
-    render(<FollowButton {...defaultProps} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockFollowUser).toHaveBeenCalledWith("1");
-    });
-  });
-
-  it("calls unfollowUser server action when clicked in Following state", async () => {
-    mockUnfollowUser.mockResolvedValue(makeUnfollowResponse());
-
-    render(
-      <FollowButton {...defaultProps} initialViewerFollowsUser={true} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockUnfollowUser).toHaveBeenCalledWith("1");
-    });
-  });
-
-  it("calls cancelFollowRequest when clicking Requested button", async () => {
-    mockCancelFollowRequest.mockResolvedValue({ success: true });
-
-    render(
-      <FollowButton
-        {...defaultProps}
-        initialViewerSentFollowRequest={{ id: "req-1" }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Cancel follow request for Alice/i }));
-
-    await waitFor(() => {
-      expect(mockCancelFollowRequest).toHaveBeenCalledWith("req-1");
-    });
-  });
-
-  it("shows undo toast when unfollow breaks a mutual follow", async () => {
-    mockUnfollowUser.mockResolvedValue(
-      makeUnfollowResponse({ wasMutualFollow: true }),
-    );
-
-    render(
-      <FollowButton {...defaultProps} initialViewerFollowsUser={true} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "Unfollowed Alice. You can no longer message each other.",
-          timeout: 5000,
-          actionProps: expect.objectContaining({
-            children: "Undo",
-          }),
-        }),
-      );
-    });
-  });
-
-  it("closes the toast and re-follows when Undo is clicked", async () => {
-    mockToast.add.mockReturnValue("toast-1");
-    mockUnfollowUser.mockResolvedValue(
-      makeUnfollowResponse({ wasMutualFollow: true }),
-    );
-    mockFollowUser.mockResolvedValue(makeFollowResponse());
-
-    render(
-      <FollowButton {...defaultProps} initialViewerFollowsUser={true} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalled();
-    });
-
-    const { actionProps } = mockToast.add.mock.calls[0][0];
-    await act(async () => {
-      actionProps.onClick();
-    });
-
-    expect(mockToast.close).toHaveBeenCalledWith("toast-1");
-    await waitFor(() => {
-      expect(mockFollowUser).toHaveBeenCalledWith("1");
-    });
+    expect(toast.close).toHaveBeenCalledExactlyOnceWith("toast-1");
+    expect(followUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+    expectState("Following");
   });
 
   it("keeps showing Following when Undo fails after the button already followed again", async () => {
-    mockUnfollowUser.mockResolvedValue(makeUnfollowResponse({ wasMutualFollow: true }));
-    mockFollowUser
-      .mockResolvedValueOnce(makeFollowResponse())
-      .mockResolvedValueOnce({ success: false, errorType: "UNEXPECTED_ERROR", message: "Failed to follow user" });
+    vi.mocked(unfollowUser).mockResolvedValue(unfollowed(true));
+    vi.mocked(followUser)
+      .mockResolvedValueOnce(followed)
+      .mockResolvedValueOnce({ kind: "failed" });
+    renderWithMessages(<FollowButton user={followedPerson} />);
 
-    render(<FollowButton {...defaultProps} initialViewerFollowsUser={true} />);
+    await press();
+    await press();
+    await pressUndo();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
-    });
-    const { actionProps } = mockToast.add.mock.calls[0][0];
-    await act(async () => {
-      actionProps.onClick();
-    });
-
-    expect(mockFollowUser).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("button", { name: /Unfollow Alice/i })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  });
-
-  it("does not show undo toast when unfollow does not break mutual follow", async () => {
-    mockUnfollowUser.mockResolvedValue(
-      makeUnfollowResponse({ wasMutualFollow: false }),
-    );
-
-    render(
-      <FollowButton {...defaultProps} initialViewerFollowsUser={true} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockUnfollowUser).toHaveBeenCalledWith("1");
-    });
-
-    expect(mockToast.add).not.toHaveBeenCalled();
-  });
-
-  it("transitions to Requested state when followUser returns a request", async () => {
-    mockFollowUser.mockResolvedValue({
-      success: true,
-      type: "requested",
-      requestId: "req-2",
-    });
-
-    render(<FollowButton {...defaultProps} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
-
-    await waitFor(() => {
-      const button = screen.getByRole("button");
-      expect(button).toHaveTextContent("Requested");
-    });
-  });
-
-  it("calls onFollowChange with type 'followed' when follow succeeds", async () => {
-    mockFollowUser.mockResolvedValue(makeFollowResponse());
-    const onFollowChange = vi.fn();
-
-    render(
-      <FollowButton {...defaultProps} onFollowChange={onFollowChange} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
-
-    await waitFor(() => {
-      expect(onFollowChange).toHaveBeenCalledWith({ type: "followed" });
-    });
-  });
-
-  it("calls onFollowChange with type 'unfollowed' when unfollow succeeds", async () => {
-    mockUnfollowUser.mockResolvedValue(makeUnfollowResponse());
-    const onFollowChange = vi.fn();
-
-    render(
-      <FollowButton
-        {...defaultProps}
-        initialViewerFollowsUser={true}
-        onFollowChange={onFollowChange}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-
-    await waitFor(() => {
-      expect(onFollowChange).toHaveBeenCalledWith({ type: "unfollowed" });
-    });
-  });
-
-  it("calls onFollowChange with type 'requested' when follow creates a request", async () => {
-    mockFollowUser.mockResolvedValue({
-      success: true,
-      type: "requested",
-      requestId: "req-3",
-    });
-    const onFollowChange = vi.fn();
-
-    render(
-      <FollowButton {...defaultProps} onFollowChange={onFollowChange} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
-
-    await waitFor(() => {
-      expect(onFollowChange).toHaveBeenCalledWith({ type: "requested", requestId: "req-3" });
-    });
-  });
-
-  it("calls onFollowChange with type 'cancelled' when cancel succeeds", async () => {
-    mockCancelFollowRequest.mockResolvedValue({ success: true });
-    const onFollowChange = vi.fn();
-
-    render(
-      <FollowButton
-        {...defaultProps}
-        initialViewerSentFollowRequest={{ id: "req-1" }}
-        onFollowChange={onFollowChange}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Cancel follow request for Alice/i }));
-
-    await waitFor(() => {
-      expect(onFollowChange).toHaveBeenCalledWith({ type: "cancelled" });
-    });
-  });
-
-  it("reverts to Follow state and shows error toast when follow fails", async () => {
-    mockFollowUser.mockResolvedValue({ success: false });
-
-    render(<FollowButton {...defaultProps} />);
-
-    fireEvent.click(screen.getByRole("button", { name: /Follow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith({ title: "Something went wrong. Please try again.", type: "error" });
-    });
-
-    const button = screen.getByRole("button");
-    expect(button).toHaveTextContent("Follow");
-    expect(button).toHaveAttribute("aria-pressed", "false");
-  });
-
-  it("reverts to Following state and shows error toast when unfollow fails", async () => {
-    mockUnfollowUser.mockResolvedValue({ success: false });
-
-    render(
-      <FollowButton {...defaultProps} initialViewerFollowsUser={true} />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Unfollow Alice/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith({ title: "Something went wrong. Please try again.", type: "error" });
-    });
-
-    const button = screen.getByRole("button");
-    expect(button).toHaveTextContent("Following");
-    expect(button).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("reverts to Requested state when cancel fails", async () => {
-    mockCancelFollowRequest.mockResolvedValue({ success: false });
-
-    render(
-      <FollowButton
-        {...defaultProps}
-        initialViewerSentFollowRequest={{ id: "req-1" }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Cancel follow request for Alice/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith(
-        expect.objectContaining({ type: "error" }),
-      );
-    });
-
-    const button = screen.getByRole("button");
-    expect(button).toHaveTextContent("Requested");
+    expect(followUser).toHaveBeenCalledTimes(2);
+    expectState("Following");
   });
 
   it("has min-w-[6rem] class for layout stability", () => {
-    render(<FollowButton {...defaultProps} />);
+    renderWithMessages(<FollowButton user={stranger} />);
 
-    const button = screen.getByRole("button");
-    expect(button).toHaveClass("min-w-[6rem]");
-  });
-
-  it("includes a visually-hidden live region for screen reader announcements", () => {
-    const { container } = render(<FollowButton {...defaultProps} />);
-
-    const liveRegion = container.querySelector("[aria-live='polite']");
-    expect(liveRegion).toBeInTheDocument();
-    expect(liveRegion).toHaveAttribute("role", "status");
-    expect(liveRegion).toHaveClass("sr-only");
+    expect(button()).toHaveClass("min-w-[6rem]");
   });
 });

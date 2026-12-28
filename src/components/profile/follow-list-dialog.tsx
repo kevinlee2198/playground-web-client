@@ -26,7 +26,6 @@ import { TypographyMuted } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
-import type { FollowStateChange } from "@/lib/types/follow";
 import { MoreVertical, UserMinus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
@@ -38,7 +37,7 @@ import {
   useTransition,
 } from "react";
 import { toast } from "@/components/ui/toast";
-import { FollowButton } from "./follow-button";
+import { type Follow, FollowButton } from "./follow-button";
 import type { FollowListUserFragment } from "./follow-list-dialog.generated";
 import { FollowsYouBadge } from "./follows-you-badge";
 
@@ -67,6 +66,12 @@ export function FollowListDialog({
 }: FollowListDialogProps) {
   const t = useTranslations("follow");
   const titleId = useId();
+  const [reading, setReading] = useState(0);
+
+  function readAgain() {
+    focusHeading(titleId);
+    setReading((count) => count + 1);
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,11 +84,12 @@ export function FollowListDialog({
 
         <ScrollArea className="max-h-[60vh]">
           <FollowList
-            key={`${userId}:${type}`}
+            key={`${userId}:${type}:${reading}`}
             userId={userId}
             type={type}
             isOwnProfile={isOwnProfile}
             titleId={titleId}
+            onReadAgain={readAgain}
             onClose={() => onOpenChange(false)}
           />
         </ScrollArea>
@@ -97,6 +103,7 @@ interface FollowListProps {
   type: "followers" | "following";
   isOwnProfile: boolean;
   titleId: string;
+  onReadAgain: () => void;
   onClose: () => void;
 }
 
@@ -105,6 +112,7 @@ function FollowList({
   type,
   isOwnProfile,
   titleId,
+  onReadAgain,
   onClose,
 }: FollowListProps) {
   const t = useTranslations("follow");
@@ -187,23 +195,11 @@ function FollowList({
     });
   }
 
-  function handleFollowChange(itemUserId: string, change: FollowStateChange) {
-    if (change.type !== "followed" && change.type !== "unfollowed") return;
-
-    const nowFollowing = change.type === "followed";
+  function handleFollowChange(itemUserId: string, follow: Follow) {
     setEdges((shown) =>
       shown.map((edge) =>
         edge.node.user.id === itemUserId
-          ? {
-              node: {
-                ...edge.node,
-                user: {
-                  ...edge.node.user,
-                  viewerFollowsUser: nowFollowing,
-                  ...(nowFollowing ? { viewerSentFollowRequest: null } : {}),
-                },
-              },
-            }
+          ? { node: { ...edge.node, user: { ...edge.node.user, ...follow } } }
           : edge,
       ),
     );
@@ -300,13 +296,9 @@ function FollowList({
 
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 <FollowButton
-                  userId={user.id}
-                  displayName={user.displayName}
-                  initialViewerFollowsUser={user.viewerFollowsUser ?? false}
-                  initialViewerSentFollowRequest={user.viewerSentFollowRequest}
-                  onFollowChange={(change) =>
-                    handleFollowChange(user.id, change)
-                  }
+                  user={user}
+                  onFollowChange={(follow) => handleFollowChange(user.id, follow)}
+                  readAgain={onReadAgain}
                 />
 
                 {isOwnProfile && type === "followers" ? (

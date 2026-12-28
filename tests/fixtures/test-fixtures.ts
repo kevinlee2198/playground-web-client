@@ -4,8 +4,8 @@ import type { Page } from "@playwright/test";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { setAuthCookies } from "./auth.fixture";
 import { defaultFetchHandler } from "./graphql-handlers";
-import { answer, answerGraphQL, trackAnswers } from "./graphql-mock";
-import { mockCurrentUser, mockMeResponse } from "./mock-data/me";
+import { answer, trackAnswers } from "./graphql-mock";
+import { mockCurrentUser } from "./mock-data/me";
 
 type TestFixtures = {
   defaultBackend: void;
@@ -47,13 +47,5 @@ export const test = base.extend<TestFixtures>({
     await use(page);
   },
 });
-
-export function withMeGuardMap(responseMap: Record<string, unknown>) {
-  return answerGraphQL(({ field }) => {
-    if (field === "me") return mockMeResponse();
-    if (field && field in responseMap) return responseMap[field];
-    return { data: {} };
-  });
-}
 
 export { expect };

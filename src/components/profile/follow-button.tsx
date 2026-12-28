@@ -1,166 +1,120 @@
 "use client";
 
-import {
-  followUser,
-  unfollowUser,
-} from "@/app/[locale]/user/[username]/actions";
-import { cancelFollowRequest } from "@/components/profile/follow-request-actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import type { FollowStateChange } from "@/lib/types/follow";
-import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "@/components/ui/toast";
+import { useChange } from "@/hooks/use-change";
+import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { cancelFollowRequest, followUser, unfollowUser } from "./actions";
+import type { FollowStateFragment } from "./follow-button.generated";
 
-type FollowButtonState =
-  | { type: "not-following" }
-  | { type: "requested"; requestId: string }
-  | { type: "following" };
+export type Follow = Pick<FollowStateFragment, "viewerFollowsUser" | "viewerSentFollowRequest">;
+
+const FOLLOWING: Follow = { viewerFollowsUser: true, viewerSentFollowRequest: null };
+const NOT_FOLLOWING: Follow = { viewerFollowsUser: false, viewerSentFollowRequest: null };
 
 interface FollowButtonProps {
-  userId: string;
-  displayName: string;
-  initialViewerFollowsUser: boolean;
-  initialViewerSentFollowRequest?: { id: string } | null;
-  onFollowChange?: (change: FollowStateChange) => void;
+  user: FollowStateFragment;
+  onFollowChange?: (follow: Follow) => void;
+  readAgain?: () => void;
 }
 
-export function FollowButton({
-  userId,
-  displayName,
-  initialViewerFollowsUser,
-  initialViewerSentFollowRequest = null,
-  onFollowChange,
-}: FollowButtonProps) {
+export function FollowButton({ user, onFollowChange, readAgain }: FollowButtonProps) {
   const t = useTranslations("follow");
-  const [isPending, startTransition] = useTransition();
-  const [state, setState] = useState<FollowButtonState>(() => {
-    if (initialViewerSentFollowRequest) {
-      return { type: "requested", requestId: initialViewerSentFollowRequest.id };
-    }
-    return initialViewerFollowsUser
-      ? { type: "following" }
-      : { type: "not-following" };
-  });
+  const [isPending, send] = useChange();
+  const [changed, setChanged] = useState<{ of: FollowStateFragment; now: Follow } | null>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
-  const announcementTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { displayName } = user;
+  const { viewerFollowsUser, viewerSentFollowRequest } =
+    changed?.of === user ? changed.now : user;
 
   useEffect(() => {
-    return () => {
-      if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
-    };
-  }, []);
+    if (!announcement) return;
+    const timer = setTimeout(() => setAnnouncement(""), 1000);
+    return () => clearTimeout(timer);
+  }, [announcement]);
 
-  function announce(message: string) {
-    if (announcementTimerRef.current) clearTimeout(announcementTimerRef.current);
-    setAnnouncement(message);
-    announcementTimerRef.current = setTimeout(() => setAnnouncement(""), 1000);
+  function show(now: Follow) {
+    setChanged({ of: user, now });
+    onFollowChange?.(now);
   }
 
-  function executeFollow() {
-    startTransition(async () => {
-      const result = await followUser(userId);
-
-      if (!result.success) {
-        toast.add({ title: t("error"), type: "error" });
-        return;
-      }
-
-      if (result.type === "followed") {
-        setState({ type: "following" });
-        announce(t("nowFollowing", { name: displayName }));
-        onFollowChange?.({ type: "followed" });
-      } else {
-        setState({ type: "requested", requestId: result.requestId });
-        announce(t("requestSent", { name: displayName }));
-        onFollowChange?.({ type: "requested", requestId: result.requestId });
-      }
-    });
-  }
-
-  function handleUnfollow() {
-    const previousState = state;
-    setState({ type: "not-following" });
-    setIsHovered(false);
-
-    startTransition(async () => {
-      const result = await unfollowUser(userId);
-
-      if (result.success) {
-        setState(result.user.viewerFollowsUser ? { type: "following" } : { type: "not-following" });
-        onFollowChange?.({ type: "unfollowed" });
-
-        if (result.wasMutualFollow) {
-          const toastId = toast.add({
-            title: t("unfollowedUndo", { name: displayName }),
-            timeout: 5000,
-            actionProps: {
-              children: t("undo"),
-              onClick: () => {
-                toast.close(toastId);
-                executeFollow();
-              },
-            },
-          });
+  function follow() {
+    send((owner) => followUser(owner, user.id), {
+      worked: (data) => {
+        if (data.__typename === "FollowUserResponse") {
+          show(FOLLOWING);
+          setAnnouncement(t("nowFollowing", { name: displayName }));
         } else {
-          announce(t("unfollowedName", { name: displayName }));
+          show({ ...NOT_FOLLOWING, viewerSentFollowRequest: data.followRequest });
+          setAnnouncement(t("requestSent", { name: displayName }));
         }
-      } else {
-        setState(previousState);
-        toast.add({ title: t("error"), type: "error" });
-      }
+      },
+      readAgain,
     });
   }
 
-  function handleCancelRequest() {
-    const previousState = state;
-    setState({ type: "not-following" });
+  function unfollow() {
+    setIsHovered(false);
+    send((owner) => unfollowUser(owner, user.id), {
+      worked: ({ wasMutualFollow }) => {
+        show(NOT_FOLLOWING);
+        if (!wasMutualFollow) {
+          setAnnouncement(t("unfollowedName", { name: displayName }));
+          return;
+        }
+        const toastId = toast.add({
+          title: t("unfollowedUndo", { name: displayName }),
+          timeout: 5000,
+          actionProps: {
+            children: t("undo"),
+            onClick: () => {
+              toast.close(toastId);
+              follow();
+            },
+          },
+        });
+      },
+      readAgain,
+    });
+  }
 
-    startTransition(async () => {
-      if (previousState.type !== "requested") return;
-
-      const result = await cancelFollowRequest(previousState.requestId);
-
-      if (result.success) {
-        announce(t("requestCancelled"));
-        onFollowChange?.({ type: "cancelled" });
-      } else {
-        setState(previousState);
-        toast.add({ title: t("error"), type: "error" });
-      }
+  function cancelRequest(requestId: string) {
+    send((owner) => cancelFollowRequest(owner, requestId), {
+      worked: () => {
+        show(NOT_FOLLOWING);
+        setAnnouncement(t("requestCancelled"));
+      },
+      readAgain,
     });
   }
 
   function getButtonText(): string {
-    if (state.type === "not-following") return t("follow");
-    if (state.type === "requested") return t("requested");
+    if (viewerSentFollowRequest) return t("requested");
+    if (!viewerFollowsUser) return t("follow");
     if (isHovered) return t("unfollow");
     return t("following");
   }
 
   function getButtonVariant(): "default" | "destructive" | "outline" {
-    if (state.type === "not-following") return "default";
-    if (state.type === "requested") return "outline";
+    if (viewerSentFollowRequest) return "outline";
+    if (!viewerFollowsUser) return "default";
     if (isHovered) return "destructive";
     return "outline";
   }
 
   function handleClick() {
-    if (state.type === "not-following") executeFollow();
-    else if (state.type === "requested") handleCancelRequest();
-    else handleUnfollow();
+    if (viewerSentFollowRequest) cancelRequest(viewerSentFollowRequest.id);
+    else if (viewerFollowsUser) unfollow();
+    else follow();
   }
 
   function getAriaLabel(): string {
-    if (state.type === "requested") {
-      return t("cancelRequest", { name: displayName });
-    }
-    if (state.type === "following") {
-      return `${t("unfollow")} ${displayName}`;
-    }
-    return `${t("follow")} ${displayName}`;
+    if (viewerSentFollowRequest) return t("cancelRequest", { name: displayName });
+    return `${viewerFollowsUser ? t("unfollow") : t("follow")} ${displayName}`;
   }
 
   return (
@@ -175,7 +129,7 @@ export function FollowButton({
         disabled={isPending}
         focusableWhenDisabled
         aria-label={getAriaLabel()}
-        aria-pressed={state.type === "requested" ? undefined : state.type === "following"}
+        aria-pressed={viewerSentFollowRequest ? undefined : (viewerFollowsUser ?? false)}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         className="min-w-[6rem]"

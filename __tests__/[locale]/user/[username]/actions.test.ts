@@ -16,10 +16,7 @@ vi.mock("next/cache", () => ({
 
 import { revalidatePath } from "next/cache";
 import {
-  followUser,
-  unfollowUser,
   removeFollower,
-  blockUser,
   unblockUser,
   updateUser,
 } from "@/app/[locale]/user/[username]/actions";
@@ -61,137 +58,6 @@ function getMutationInput(key: string): Record<string, unknown> {
   const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
   return (callArg[key] as { __args: { input: Record<string, unknown> } }).__args.input;
 }
-
-const mockUserFollowData = {
-  id: "2",
-  viewerFollowsUser: true,
-  userFollowsViewer: false,
-  followerCount: 42,
-  followingCount: 10,
-};
-
-describe("followUser", () => {
-  it("returns success with user data on success", async () => {
-    mockMutateSuccess("followUser", "FollowUserResponse", {
-      user: mockUserFollowData,
-    });
-
-    const result = await followUser("2");
-
-    expect(result).toEqual({ success: true, type: "followed", user: mockUserFollowData });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("passes userId in mutation input", async () => {
-    mockMutateSuccess("followUser", "FollowUserResponse", {
-      user: mockUserFollowData,
-    });
-
-    await followUser("123");
-
-    const mutInput = getMutationInput("followUser");
-    expect(mutInput).toEqual({ userId: "123" });
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Unauthorized");
-
-    const result = await followUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Unauthorized",
-    });
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("followUser", "CannotFollowSelfError", "Cannot follow yourself");
-
-    const result = await followUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: "CannotFollowSelfError",
-      message: "Cannot follow yourself",
-    });
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await followUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to follow user",
-    });
-  });
-});
-
-describe("unfollowUser", () => {
-  const unfollowUserData = {
-    ...mockUserFollowData,
-    viewerFollowsUser: false,
-    followerCount: 41,
-  };
-
-  it("returns success with user data and wasMutualFollow on success", async () => {
-    mockMutateSuccess("unfollowUser", "UnfollowUserResponse", {
-      user: unfollowUserData,
-      wasMutualFollow: true,
-    });
-
-    const result = await unfollowUser("2");
-
-    expect(result).toEqual({ success: true, user: unfollowUserData, wasMutualFollow: true });
-  });
-
-  it("passes userId in mutation input", async () => {
-    mockMutateSuccess("unfollowUser", "UnfollowUserResponse", {
-      user: unfollowUserData,
-      wasMutualFollow: false,
-    });
-
-    await unfollowUser("456");
-
-    const mutInput = getMutationInput("unfollowUser");
-    expect(mutInput).toEqual({ userId: "456" });
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("Not following");
-
-    const result = await unfollowUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "Not following",
-    });
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("unfollowUser", "NotFollowingError", "You are not following this user");
-
-    const result = await unfollowUser("2");
-
-    expect(result).toEqual(mutationErrorShape("NotFollowingError", "You are not following this user"));
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await unfollowUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to unfollow user",
-    });
-  });
-});
 
 describe("removeFollower", () => {
   it("returns success with userId on success", async () => {
@@ -245,65 +111,6 @@ describe("removeFollower", () => {
       errorType: MutationErrorType.UNEXPECTED_ERROR,
       message: "Failed to remove follower",
     });
-  });
-});
-
-describe("blockUser", () => {
-  it("returns success with userId on success", async () => {
-    mockMutateSuccess("blockUser", "BlockUserResponse", {
-      userId: "2",
-    });
-
-    const result = await blockUser("2");
-
-    expect(result).toEqual({ success: true, userId: "2" });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("passes userId in mutation input", async () => {
-    mockMutateSuccess("blockUser", "BlockUserResponse", {
-      userId: "789",
-    });
-
-    await blockUser("789");
-
-    const mutInput = getMutationInput("blockUser");
-    expect(mutInput).toEqual({ userId: "789" });
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("User not found");
-
-    const result = await blockUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "User not found",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("blockUser", "CannotBlockSelfError", "Cannot block yourself");
-
-    const result = await blockUser("2");
-
-    expect(result).toEqual(mutationErrorShape("CannotBlockSelfError", "Cannot block yourself"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await blockUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to block user",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

@@ -24,8 +24,7 @@ const {
 vi.mock("@/app/api/read/mutual-follows/read-mutual-follows", () => ({ readMutualFollows }));
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/components/chat/actions", () => ({ createDirectMessage, createGroupChat }));
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
-vi.mock("@/components/profile/follow-request-actions", () => ({ cancelFollowRequest: vi.fn() }));
+vi.mock("@/components/profile/actions", () => ({}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast, close: vi.fn() } }));
 
 import { CreateChatRoomDialog } from "@/components/chat/create-chat-room-dialog";
@@ -57,7 +56,7 @@ function answerPages(...pages: (typeof anna)[][]) {
   });
 }
 
-function foundBen(userFollowsViewer: boolean) {
+function foundBen(canSendMessage: boolean) {
   return foundPeople({
     id: ben.id,
     username: ben.username,
@@ -65,8 +64,9 @@ function foundBen(userFollowsViewer: boolean) {
     firstName: null,
     lastName: null,
     viewerFollowsUser: true,
-    userFollowsViewer,
+    userFollowsViewer: canSendMessage,
     viewerSentFollowRequest: null,
+    canSendMessage,
   } satisfies UserSearchResultFragment);
 }
 

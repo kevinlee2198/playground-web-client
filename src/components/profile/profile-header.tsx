@@ -3,10 +3,10 @@ import { getInitials } from "@/lib/utils";
 import { getTranslations } from "next-intl/server";
 import { EditableBiography } from "./editable-biography";
 import { EditableDisplayName } from "./editable-display-name";
+import { FollowActions } from "./follow-actions";
 import { FollowCounts } from "./follow-counts";
 import { ProfileAvatar } from "./profile-avatar";
 import type { ProfileHeaderFragment } from "./profile-header.generated";
-import { ProfileInteractiveSection } from "./profile-interactive-section";
 
 interface ProfileHeaderProps {
   user: ProfileHeaderFragment;
@@ -65,19 +65,7 @@ export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProp
             </>
           )}
 
-          {!user.canUpdate && isAuthenticated ? (
-            <ProfileInteractiveSection
-              userId={user.id}
-              displayName={user.displayName}
-              initialFollowerCount={user.followerCount}
-              initialFollowingCount={user.followingCount}
-              initialViewerFollowsUser={user.viewerFollowsUser ?? false}
-              initialUserFollowsViewer={user.userFollowsViewer ?? false}
-              initialViewerSentFollowRequest={user.viewerSentFollowRequest}
-              profileVisible={user.profileVisible}
-              isOwnProfile={false}
-            />
-          ) : (
+          <div className="flex flex-col gap-4">
             <FollowCounts
               userId={user.id}
               followerCount={user.followerCount}
@@ -85,7 +73,8 @@ export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProp
               isOwnProfile={user.canUpdate}
               listsVisible={user.profileVisible}
             />
-          )}
+            {!user.canUpdate && isAuthenticated ? <FollowActions user={user} /> : null}
+          </div>
         </div>
       </div>
 

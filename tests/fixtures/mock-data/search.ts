@@ -13,6 +13,7 @@ export function mockFoundUser(
     viewerFollowsUser: null,
     userFollowsViewer: null,
     viewerSentFollowRequest: null,
+    canSendMessage: false,
     ...overrides,
   };
 }
