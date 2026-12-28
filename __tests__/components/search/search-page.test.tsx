@@ -220,7 +220,7 @@ it("shows how you follow a person as the newest search says, also when both sear
   expect(screen.getByRole("button", { name: "Unfollow Alice" })).toBeInTheDocument();
 });
 
-it("has the page that is open now read again when Undo follows somebody after the search was left", async () => {
+it("has the page that is open now read again when the search is left after a change, and when Undo follows somebody after that", async () => {
   page.viewer = { name: "Me" };
   vi.mocked(unfollowUser).mockResolvedValue({
     kind: "worked",
@@ -237,13 +237,14 @@ it("has the page that is open now read again when Undo follows somebody after th
   await press("Unfollow Alice");
   expect(router.refresh).not.toHaveBeenCalled();
   unmount();
+  expect(router.refresh).toHaveBeenCalledOnce();
 
   await act(async () =>
     vi.mocked(toast.add).mock.calls[0][0].actionProps?.onClick?.({} as never),
   );
 
   expect(followUser).toHaveBeenCalledExactlyOnceWith("me", "alice");
-  expect(router.refresh).toHaveBeenCalledOnce();
+  expect(router.refresh).toHaveBeenCalledTimes(2);
 });
 
 it("loads more of the search that is shown while another text stands in the box", async () => {

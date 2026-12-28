@@ -5,8 +5,10 @@ import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.
 import { LoadMore } from "@/components/playground/load-more";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useNextPages } from "@/hooks/use-next-pages";
+import { useRouter } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
+import { useEffect, useRef } from "react";
 import { UserSearchResult, userSearchResultId } from "./user-search-result";
 
 interface SearchResultsListProps {
@@ -23,6 +25,16 @@ export function SearchResultsList({
   isAuthenticated,
 }: SearchResultsListProps) {
   const t = useTranslations("search");
+  const router = useRouter();
+  const hasFollowChangedRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      // After Back, Next shows a page as it was read, which was before the change.
+      if (hasFollowChangedRef.current) router.refresh();
+    },
+    [router],
+  );
 
   const { edges, hasNextPage, isPending, failure, loadNextPage } = useNextPages(
     firstPage,
@@ -47,6 +59,9 @@ export function SearchResultsList({
             key={edge.node.id}
             user={edge.node}
             isAuthenticated={isAuthenticated}
+            onFollowChange={() => {
+              hasFollowChangedRef.current = true;
+            }}
             readAgain={() => focusHeading(headingId)}
           />
         ))}

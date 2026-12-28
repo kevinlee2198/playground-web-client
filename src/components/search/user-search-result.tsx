@@ -10,6 +10,7 @@ import type { UserSearchResultFragment } from "./user-search-result.generated";
 interface UserSearchResultProps {
   user: UserSearchResultFragment;
   isAuthenticated: boolean;
+  onFollowChange: () => void;
   readAgain?: () => void;
 }
 
@@ -17,13 +18,19 @@ export function userSearchResultId(userId: string) {
   return `user-search-result-${userId}`;
 }
 
-export function UserSearchResult({ user, isAuthenticated, readAgain }: UserSearchResultProps) {
+export function UserSearchResult({
+  user,
+  isAuthenticated,
+  onFollowChange,
+  readAgain,
+}: UserSearchResultProps) {
   const showFollowControls =
     isAuthenticated && user.viewerFollowsUser !== null;
   const router = useRouter();
   const rowRef = useRef<HTMLDivElement>(null);
 
   function handleFollowChange() {
+    onFollowChange();
     const isRowGone = !rowRef.current;
     if (isRowGone) router.refresh();
   }
