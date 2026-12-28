@@ -178,7 +178,10 @@ describe("MessageInput length", () => {
     show({ text: `${longest}x`, file });
 
     expect(send()).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toBeInvalid();
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
+      "Must be 5,000 characters or less",
+    );
   });
 });
 

@@ -12,6 +12,7 @@ import { Edit, MoreHorizontal, Reply, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface MessageActionsMenuProps {
+  ref: React.Ref<HTMLButtonElement>;
   onReply?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -19,6 +20,7 @@ interface MessageActionsMenuProps {
 }
 
 export function MessageActionsMenu({
+  ref,
   onReply,
   onEdit,
   onDelete,
@@ -32,6 +34,7 @@ export function MessageActionsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        ref={ref}
         render={
           <Button
             variant="ghost"

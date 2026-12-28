@@ -501,6 +501,24 @@ test.describe("User Profile Page", () => {
     expect(await widthOutOfView()).toBe(0);
   });
 
+  test("on a phone a long biography scrolls in its own field, with its count and Save in view", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    answerOwnProfile(next, { biography: "word ".repeat(1200).trim() });
+    answerProfileGames(next);
+    await page.goto("/en/user/testuser");
+    const editBiography = page.getByRole("button", { name: "Edit biography" });
+    await waitUntilLive(editBiography);
+    await editBiography.press("Enter");
+
+    const field = page.getByRole("textbox", { name: "Edit biography" });
+    await expect.soft(field).toBeInViewport({ ratio: 1 });
+    await expect.soft(page.getByText("5,999 / 6,000")).toBeInViewport({ ratio: 1 });
+    await expect.soft(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
+  });
+
   test("authenticated other profile: renders with Follow, Message and Block, and no edit", async ({
     authenticatedPage,
     next,

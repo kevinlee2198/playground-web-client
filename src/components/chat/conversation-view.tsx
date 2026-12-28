@@ -381,7 +381,7 @@ export function ConversationView({
       id={id}
       role="region"
       aria-label={t("conversation")}
-      className="flex flex-1 flex-col overflow-hidden outline-none"
+      className="group/conversation flex flex-1 flex-col overflow-hidden outline-none"
     >
       <ConversationHeader
         room={room ?? null}

@@ -5,18 +5,11 @@ import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import type { UpdateUserInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
+import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { cn } from "@/lib/utils";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  type ChangeEvent,
-  type ReactNode,
-  type SubmitEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type ChangeEvent, type ReactNode, type SubmitEvent, useId, useState } from "react";
 import { updateUser } from "./actions";
 
 interface TextFieldProps {
@@ -63,16 +56,8 @@ export function EditableText({
   const [isSaving, send] = useChange();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const editButtonRef = useRef<HTMLButtonElement>(null);
-  const wasEditing = useRef(false);
+  const editButtonRef = useFocusAfterClosing(draft !== null);
   const invalidMessageId = useId();
-  const isEditing = draft !== null;
-
-  useEffect(() => {
-    const hasClosed = wasEditing.current && !isEditing;
-    wasEditing.current = isEditing;
-    if (hasClosed && document.activeElement === document.body) editButtonRef.current?.focus();
-  }, [isEditing]);
 
   function open() {
     setDraft({ openedWith: stored, text: stored, isInvalid: false, wasSent: false });

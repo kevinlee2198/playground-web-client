@@ -1,18 +1,18 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
-import { TypographyMuted } from "@/components/ui/typography";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import { getMaxSizeLabel, validateFile } from "@/lib/upload-validation";
-import { cn } from "@/lib/utils";
 import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 import { ChatAttachmentMenu } from "./chat-attachment-menu";
 import { ChatAttachmentPreview } from "./chat-attachment-preview";
 import { messageToSend } from "./chat-utils";
 import { getMessagePreviewContent } from "./message-preview-utils";
+import { MessageTextarea } from "./message-textarea";
 import { ReplyPreview } from "./reply-preview";
 import { type UnsentByRoom, useUnsent } from "./unsent";
 
@@ -33,6 +33,7 @@ interface MessageInputProps {
 export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputProps) {
   const t = useTranslations("chat.message");
   const tCommon = useTranslations("common");
+  const errorId = useId();
 
   const held = useUnsent(unsent, roomId, (held) => held);
   const { text, file, replyTo, isSending } = held;
@@ -76,7 +77,10 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
   if (readOnly && !trimmed && !file) return null;
 
   return (
-    <div data-slot="message-input" className="border-t bg-background p-4">
+    <div
+      data-slot="message-input"
+      className="border-t bg-background p-4 short-window:py-2 short-window:not-focus-within:group-has-[[data-slot=bubble]_textarea]/conversation:hidden"
+    >
       {replyTo && (
         <div className="mb-2">
           <ReplyPreview
@@ -108,14 +112,16 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
         )}
 
         {readOnly && !trimmed ? null : (
-          <Textarea
+          <MessageTextarea
             value={text}
             onChange={(e) => unsent.change(roomId, { text: e.target.value })}
             onKeyDown={handleKeyDown}
             placeholder={file ? t("captionPlaceholder") : t("placeholder")}
             aria-label={readOnly ? t("unsent") : undefined}
+            aria-invalid={isOverLimit || undefined}
+            aria-describedby={isOverLimit ? errorId : undefined}
             readOnly={readOnly || isSending}
-            className={cn("max-h-40 min-h-[60px] resize-none", readOnly && "bg-muted/50")}
+            className={readOnly ? "bg-muted/50" : undefined}
           />
         )}
 
@@ -134,9 +140,9 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
       </div>
 
       {isOverLimit && (
-        <TypographyMuted className="mt-1 text-destructive">
+        <FieldError id={errorId} className="mt-1">
           {tCommon("errors.tooLong", { max: CHAT_MESSAGE_MAX_LENGTH })}
-        </TypographyMuted>
+        </FieldError>
       )}
     </div>
   );
