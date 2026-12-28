@@ -1,4 +1,4 @@
-# From the backend at 8b010430ad17a8a916eac5bc4d6d6d560debdae3
+# From the backend at 3e4c33ac933071f64aa221f8335ed04c017e02a7
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -5374,7 +5374,7 @@ type GameRescheduledNotification implements Notification & Node {
   previousStartDate: DateTime
 }
 
-"""#10 — A league game you play in was cancelled."""
+"""#10 — A planned game you play in was cancelled."""
 type GameCancelledNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
@@ -6793,6 +6793,7 @@ type Mutation {
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
   """
   Cancel a SCHEDULED game. Owner, editor, group admin (group games) or league admin (league games).
+  Each account that plays in it, except the one that cancelled it, is told with a GameCancelledNotification.
   Refused when the game is not SCHEDULED, the caller is none of these, or its League or Group is archived.
   """
   cancelGame(input: CancelGameInput!): CancelGameResult!
