@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
-import { NotificationEventsDocument } from "@/hooks/notification-events.generated";
+import type { NotificationEntryFragment } from "@/features/notifications/notification-item.generated";
+import { NotificationEventsDocument } from "@/features/notifications/notification-events.generated";
 import { serveLiveEvents } from "./live-events";
 
 export async function serveNotificationEvents(page: Page) {

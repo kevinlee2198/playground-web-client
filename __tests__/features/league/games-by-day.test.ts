@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { gamesByDay } from "@/components/league/games-by-day";
+import { gamesByDay } from "@/features/league/games-by-day";
 import { mockSeasonGame } from "../../../tests/fixtures/mock-data/league";
 
 function idsByDay(games: Parameters<typeof gamesByDay>[0]) {

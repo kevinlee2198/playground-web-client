@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { SeasonTeams } from "@/components/league/season-teams";
+import { SeasonTeams } from "@/features/league/season-teams";
 
 it.each([
   ["a hex code", "#d02020", "background-color:#d02020"],

@@ -1,7 +1,7 @@
-import type { LeaguePageQuery } from "@/app/[locale]/league/[id]/(public)/league-page.generated";
-import type { SeasonGamesQuery } from "@/app/api/read/season-games/season-games.generated";
-import type { SeasonGameFragment } from "@/components/league/season-games.generated";
-import type { StandingsRowFragment } from "@/components/league/standings-table.generated";
+import type { LeaguePageQuery } from "@/features/league/league-page.generated";
+import type { SeasonGamesQuery } from "@/features/league/reads/season-games.generated";
+import type { SeasonGameFragment } from "@/features/league/season-games.generated";
+import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
 import { startInNewYork } from "./games";
 
 type SeasonGameSide = SeasonGameFragment["participants"]["edges"][number]["node"];

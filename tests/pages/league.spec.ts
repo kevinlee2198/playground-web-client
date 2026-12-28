@@ -3,8 +3,8 @@ import {
   LeaguePageDocument,
   SeasonStandingsDocument,
   SeasonTeamsDocument,
-} from "@/app/[locale]/league/[id]/(public)/league-page.generated";
-import { SeasonGamesDocument } from "@/app/api/read/season-games/season-games.generated";
+} from "@/features/league/league-page.generated";
+import { SeasonGamesDocument } from "@/features/league/reads/season-games.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { answerLeague, answerSeason } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";

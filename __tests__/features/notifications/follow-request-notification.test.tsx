@@ -47,11 +47,11 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-import { NotificationItem } from "@/components/notification/notification-item";
+import { NotificationItem } from "@/features/notifications/notification-item";
 import type {
   NotificationEntry_FollowRequestApprovedNotification_Fragment as FollowRequestApprovedNotification,
   NotificationEntry_FollowRequestReceivedNotification_Fragment as FollowRequestReceivedNotification,
-} from "@/components/notification/notification-item.generated";
+} from "@/features/notifications/notification-item.generated";
 
 const WORKED = { kind: "worked", data: {} };
 const readAgain = vi.fn();

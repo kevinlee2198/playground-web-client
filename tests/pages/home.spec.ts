@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures/test-fixtures";
-import { FeedGamesDocument } from "@/app/api/read/feed-games/feed-games.generated";
+import { FeedGamesDocument } from "@/features/home/reads/feed-games.generated";
 import { answerFeed, answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";

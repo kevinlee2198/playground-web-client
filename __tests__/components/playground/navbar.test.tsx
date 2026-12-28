@@ -43,7 +43,7 @@ vi.mock("next/image", () => ({
 vi.mock("@/components/auth/auth-button", () => ({
   default: () => <div data-testid="auth-button" />,
 }));
-vi.mock("@/components/notification/notification-bell", () => ({
+vi.mock("@/features/notifications/notification-bell", () => ({
   NotificationBell: () => <div data-testid="notification-bell" />,
 }));
 vi.mock("@/components/search/mobile-search-overlay", () => ({

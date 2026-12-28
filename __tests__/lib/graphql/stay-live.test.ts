@@ -8,8 +8,8 @@ vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: { subject: "person", session: { id: "1" } } }),
 }));
 
-import { NotificationEventsDocument } from "@/hooks/notification-events.generated";
-import { useNotificationEvents } from "@/hooks/use-notification-events";
+import { NotificationEventsDocument } from "@/features/notifications/notification-events.generated";
+import { useNotificationEvents } from "@/features/notifications/use-notification-events";
 import { useUnreadChats } from "@/hooks/use-unread-chats";
 import { stayLive } from "@/lib/graphql/stay-live";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";

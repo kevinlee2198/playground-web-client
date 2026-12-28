@@ -1,5 +1,5 @@
-import type { NotificationsQueryVariables } from "@/app/api/read/notifications/notifications.generated";
-import { readNotifications } from "@/app/api/read/notifications/read-notifications";
+import type { NotificationsQueryVariables } from "@/features/notifications/reads/notifications.generated";
+import { readNotifications } from "@/features/notifications/reads/read-notifications";
 import { useIsPageVisible } from "@/hooks/use-is-page-visible";
 import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";

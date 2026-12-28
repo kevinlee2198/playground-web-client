@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { StandingsTable } from "@/components/league/standings-table";
+import { StandingsTable } from "@/features/league/standings-table";
 import { mockStandingsRow } from "../../../tests/fixtures/mock-data/league";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
