@@ -40,7 +40,7 @@ export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProp
           </Avatar>
         )}
 
-        <div className="flex flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
+        <div className="flex w-full flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
           {user.canUpdate ? (
             <>
               <EditableDisplayName displayName={user.displayName} />

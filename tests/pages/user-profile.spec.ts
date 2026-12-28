@@ -501,6 +501,28 @@ test.describe("User Profile Page", () => {
     expect(await widthOutOfView()).toBe(0);
   });
 
+  for (const width of [375, 1280]) {
+    test(`at ${width}px the field of an empty biography is as wide as that of a long one`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      await page.setViewportSize({ width, height: 667 });
+      answerOwnProfile(next, { biography: null });
+      answerProfileGames(next);
+      await page.goto("/en/user/testuser");
+      const editBiography = page.getByRole("button", { name: "Edit biography" });
+      await waitUntilLive(editBiography);
+      await editBiography.press("Enter");
+      const field = page.getByRole("textbox", { name: "Edit biography" });
+      const fieldWidth = async () => (await field.boundingBox())!.width;
+      const widthWhenEmpty = await fieldWidth();
+
+      await field.fill("word ".repeat(100));
+
+      expect(widthWhenEmpty).toBe(await fieldWidth());
+    });
+  }
+
   test("on a phone a long biography scrolls in its own field, with its count and Save in view", async ({
     authenticatedPage: page,
     next,
