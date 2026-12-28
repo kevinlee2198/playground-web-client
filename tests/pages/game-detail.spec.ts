@@ -7,7 +7,10 @@ import {
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
 import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
-import { AddUserToTeamInstanceDocument } from "@/app/[locale]/game/game-participants.generated";
+import {
+  AddGameParticipantDocument,
+  AddUserToTeamInstanceDocument,
+} from "@/app/[locale]/game/game-participants.generated";
 import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import type {
   GameStatus,
@@ -582,6 +585,32 @@ test.describe("Game Detail Page", () => {
     const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
     await dialog.getByRole("radio", { name: "Private" }).click();
     await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test("authenticated: on a phone the messages about failed saves can all be read and leave the buttons of a tall edit dialog free", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next);
+    next.onFetch(answer(UpdateGameDocument, () => new Response(null, { status: 500 })));
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: /edit game/i }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Game" });
+    const save = dialog.getByRole("button", { name: "Save" });
+    await dialog.getByRole("radio", { name: "Private" }).click();
+    await save.click();
+
+    const messages = page.getByRole("dialog", { name: "Something went wrong. Try again." });
+    await expect(messages).toHaveCount(1);
+    await save.click();
+    await expect(messages).toHaveCount(2);
+    await messages.first().hover();
+    await expect(messages.first()).toBeInViewport({ ratio: 1 });
+    await expect(messages.last()).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
   });
 
@@ -1165,6 +1194,38 @@ test.describe("Game Detail Page", () => {
     ).toBeVisible();
     await expect(joinButton).toHaveCount(0);
   });
+
+  for (const width of [375, 1280]) {
+    test(`authenticated: at ${width} px the message about a failed Add Team lies over the dialog, which stays in use`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      answerGamePage(next, { participants: buildConnection([mockTeam()]) });
+      next.onFetch(answer(AddGameParticipantDocument, () => new Response(null, { status: 500 })));
+      await page.setViewportSize({ width, height: 667 });
+      await page.goto("/en/game/game-1");
+      const addTeam = page.getByRole("button", { name: "Add Team" });
+      await waitUntilLive(addTeam);
+      await addTeam.click();
+      const dialog = page.getByRole("dialog", { name: "Add Team" });
+      const name = dialog.getByLabel("Team Name");
+      const submit = dialog.getByRole("button", { name: "Add Team" });
+      await name.fill("Reds");
+      await submit.click();
+
+      const message = page
+        .getByRole("region", { name: "Notifications" })
+        .getByRole("dialog", { name: "Something went wrong. Try again." });
+      await message.click();
+      await expect(message).toBeInViewport({ ratio: 1 });
+      await message.getByRole("button", { name: "Close" }).click();
+
+      await expect(message).toHaveCount(0);
+      await expect(name).toHaveValue("Reds");
+      await name.fill("Blues");
+      await expect(name).toHaveValue("Blues");
+    });
+  }
 
   test("authenticated: a person who may join no team sees no Join and no reason", async ({
     authenticatedPage: page,
