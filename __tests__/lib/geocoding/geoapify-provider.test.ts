@@ -115,6 +115,34 @@ it("leaves out a result without a city or a country, which a game cannot be save
   ).toEqual([]);
 });
 
+it.each([
+  { part: "name", result: { name: "n" }, limit: 200, kept: "n" },
+  { part: "street", result: { street: "s" }, limit: 200, kept: "s" },
+  { part: "state", result: { state: "s" }, limit: 100, kept: "s" },
+  { part: "postalCode", result: { postcode: "9" }, limit: 20, kept: "9" },
+])("leaves out a $part that is longer than a game can be saved with", async ({ part, result, limit, kept }) => {
+  const [key] = Object.keys(result);
+  const [longest, tooLong] = await search(
+    { ...inTacoma, place_id: "place-6", [key]: kept.repeat(limit) },
+    { ...inTacoma, place_id: "place-7", [key]: kept.repeat(limit + 1) },
+  );
+
+  expect({ ...longest.address, name: longest.name }).toHaveProperty(part, kept.repeat(limit));
+  expect({ ...tooLong.address, name: tooLong.name }).toEqual({
+    ...savedInTacoma,
+    [part]: undefined,
+  });
+});
+
+it.each(["city", "country"])("leaves out a result whose %s is too long", async (part) => {
+  const found = await search(
+    { ...inTacoma, place_id: "place-8", [part]: "c".repeat(100) },
+    { ...inTacoma, place_id: "place-9", [part]: "c".repeat(101) },
+  );
+
+  expect(found.map(({ id }) => id)).toEqual(["place-8"]);
+});
+
 it("answers with an empty list when nothing is found", async () => {
   expect(await search()).toEqual([]);
 });

@@ -12,12 +12,12 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import { PLACE_NAME_MAX_LENGTH } from "@/lib/constants";
 import { formatPlace } from "@/lib/place";
 import { cn } from "@/lib/utils";
 import { MapCredit } from "./map-credit";
 import { useLocationSearch } from "./use-location-search";
 
-const MAX_NAME_LENGTH = 200;
 const AS_TYPED = "as-typed";
 
 interface Option {
@@ -105,7 +105,7 @@ export function LocationAutocomplete({
   }, [isOpen]);
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const text = allowsTyped ? e.target.value.slice(0, MAX_NAME_LENGTH) : e.target.value;
+    const text = allowsTyped ? e.target.value.slice(0, PLACE_NAME_MAX_LENGTH) : e.target.value;
     setTypedText(text);
     setActiveId(null);
     setIsOpen(allowsTyped ? text.trim() !== "" : text.length >= 4);

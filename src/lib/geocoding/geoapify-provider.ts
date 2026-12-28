@@ -1,3 +1,4 @@
+import { PLACE_NAME_MAX_LENGTH } from "@/lib/constants";
 import type { GeocodingProvider } from "./geocode-provider";
 import type { GeocodeSuggestion } from "./types";
 
@@ -18,8 +19,14 @@ interface GeoapifyResult {
 const AUTOCOMPLETE_URL = "https://api.geoapify.com/v1/geocode/autocomplete";
 const TIME_LIMIT_MS = 10_000;
 
+function ifWithin(limit: number, text: string | undefined): string | undefined {
+  return text && text.length <= limit ? text : undefined;
+}
+
 function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
-  const { name, housenumber, street, city, state, postcode, country } = result;
+  const { name, housenumber, street, state, postcode } = result;
+  const city = ifWithin(100, result.city);
+  const country = ifWithin(100, result.country);
 
   if (!city || !country) {
     return null;
@@ -27,13 +34,13 @@ function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
 
   return {
     id: result.place_id,
-    name: name === street || name === city ? undefined : name,
+    name: name === street || name === city ? undefined : ifWithin(PLACE_NAME_MAX_LENGTH, name),
     displayName: result.formatted,
     address: {
-      street: housenumber && street ? `${housenumber} ${street}` : street,
+      street: ifWithin(200, housenumber && street ? `${housenumber} ${street}` : street),
       city,
-      state,
-      postalCode: postcode,
+      state: ifWithin(100, state),
+      postalCode: ifWithin(20, postcode),
       country,
     },
     coordinates: { latitude: result.lat, longitude: result.lon },
