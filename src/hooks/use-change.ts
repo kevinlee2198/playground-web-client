@@ -3,7 +3,7 @@ import { toast } from "@/components/ui/toast";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
 import { useTranslations } from "next-intl";
 import { unstable_rethrow } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 
 type ErrorWithoutInput = ChangeError & { __typename: "RefusedError" | "RateLimitedError" };
 
@@ -60,6 +60,13 @@ export function useChange(): [isSaving: boolean, send: Send] {
   const t = useTranslations("common.outcomes");
   const owner = usePageSubject();
   const [isSaving, startTransition] = useTransition();
+  const sentFrom = useRef<Element | null>(null);
+
+  useEffect(() => {
+    // The browser takes the focus from a control that is disabled while the change is sent.
+    if (isSaving || document.activeElement !== document.body) return;
+    if (sentFrom.current instanceof HTMLElement) sentFrom.current.focus({ preventScroll: true });
+  }, [isSaving]);
 
   function say(sentence: Sentence) {
     toast.add({ title: t(sentence), type: "error" });
@@ -74,6 +81,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
     }: { worked?: (data: TData) => void; input?: () => void; readAgain?: () => void } = {},
   ) {
     if (isSaving) return;
+    sentFrom.current = document.activeElement;
 
     function startReading() {
       readAgain?.();
@@ -82,6 +90,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
     startTransition(async () => {
       const outcome = await outcomeOf(() => action(owner));
       if (outcome.kind === "worked") {
+        sentFrom.current = null;
         const { data } = outcome;
         return startTransition(() => worked?.(data));
       }
