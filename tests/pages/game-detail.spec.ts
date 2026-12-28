@@ -207,7 +207,7 @@ test.describe("Game Detail Page", () => {
     await expect(failure).toHaveCount(0);
   });
 
-  test("authenticated: game location is displayed", async ({
+  test("authenticated: the place of a game is displayed", async ({
     authenticatedPage,
     next,
   }) => {

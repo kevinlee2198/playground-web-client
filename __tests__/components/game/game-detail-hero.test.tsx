@@ -125,23 +125,63 @@ describe("GameDetailHero", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders venue and date metadata", () => {
-    renderHero({
-      location: {
-        id: "1",
-        name: null,
-        address: { street: null, city: "Los Angeles", state: "CA", postalCode: null, country: "US" },
-        coordinates: null,
-      },
+  describe("the place", () => {
+    const address = {
+      street: "123 Main St",
+      city: "Los Angeles",
+      state: "CA",
+      postalCode: "90001",
+      country: "US",
+    };
+    const coordinates = { latitude: 34.05, longitude: -118.24 };
+
+    it("shows the name with the court, the address, the way there and the map's credit", () => {
+      renderHero({
+        place: { name: "Riverside Park", address, coordinates },
+        court: "Court 3",
+      });
+
+      expect(screen.getByText("Riverside Park · Court 3")).toBeInTheDocument();
+      expect(screen.getByText("123 Main St, Los Angeles, CA, 90001, US")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Directions" })).toHaveAttribute(
+        "href",
+        "https://www.google.com/maps/dir/?api=1&destination=34.05%2C-118.24",
+      );
+      expect(screen.getByRole("link", { name: /OpenStreetMap/ })).toBeInTheDocument();
     });
 
-    expect(screen.getByText("Los Angeles, CA, US")).toBeInTheDocument();
-  });
+    it("shows the court and the address of a place without a name", () => {
+      renderHero({ place: { name: null, address, coordinates }, court: "Court 3" });
 
-  it("does not render location without a location", () => {
-    renderHero();
+      expect(screen.getByText("Court 3")).toBeInTheDocument();
+      expect(screen.getByText("123 Main St, Los Angeles, CA, 90001, US")).toBeInTheDocument();
+    });
 
-    expect(screen.queryByTestId("map-pin")).not.toBeInTheDocument();
+    it("shows typed words, without a way there or a credit", () => {
+      renderHero({ place: { name: "Mike's garage", address: null, coordinates: null } });
+
+      expect(screen.getByText("Mike's garage")).toBeInTheDocument();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("shows only the city when nothing else is known", () => {
+      renderHero({
+        place: {
+          name: null,
+          address: { street: null, city: "Los Angeles", state: "CA", postalCode: null, country: "US" },
+          coordinates: null,
+        },
+      });
+
+      expect(screen.getByText("Los Angeles, CA, US")).toBeInTheDocument();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("shows nothing without a place", () => {
+      const { container } = renderHero();
+
+      expect(container.querySelector(".lucide-map-pin")).not.toBeInTheDocument();
+    });
   });
 
   it("applies sport wash background for basketball", () => {

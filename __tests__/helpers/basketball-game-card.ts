@@ -25,9 +25,7 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
     visibility: GameVisibility.PUBLIC,
     viewerInvitation: null,
     viewerFollowingUsers: { nodes: [] },
-    location: {
-      address: { city: "Los Angeles", state: "CA", country: "US" },
-    },
+    place: { name: null, address: { city: "Los Angeles", state: "CA" } },
     participants: {
       edges: [
         {

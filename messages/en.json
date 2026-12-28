@@ -144,6 +144,7 @@
       "FORFEITED": "Forfeited"
     },
     "yourTime": "{time} your time",
+    "directions": "Directions",
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",

@@ -14,6 +14,7 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import type { GeocodeSuggestion } from "@/lib/geocoding/types";
 import type { LocationValue } from "@/lib/types/location";
 import { cn } from "@/lib/utils";
+import { MapCredit } from "./map-credit";
 import { useLocationSearch } from "./use-location-search";
 
 interface LocationAutocompleteProps {
@@ -31,19 +32,6 @@ function suggestionToLocationValue(
     coordinates: suggestion.coordinates,
     displayName: suggestion.displayName,
   };
-}
-
-function CreditLink({ href, children }: { href: string; children: string }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="rounded py-2 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {children}
-    </a>
-  );
 }
 
 export function LocationAutocomplete({
@@ -303,17 +291,7 @@ export function LocationAutocomplete({
             })}
           </ul>
 
-          {suggestions.length > 0 && (
-            <TypographyMuted className="flex flex-wrap gap-x-1.5 border-t px-3 text-xs">
-              <CreditLink href="https://www.openstreetmap.org/copyright">
-                {t("credit")}
-              </CreditLink>
-              <span aria-hidden="true" className="py-2">·</span>
-              <CreditLink href="https://www.geoapify.com/">
-                {t("poweredBy")}
-              </CreditLink>
-            </TypographyMuted>
-          )}
+          {suggestions.length > 0 && <MapCredit className="border-t px-3" />}
         </div>
       )}
     </div>

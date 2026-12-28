@@ -30,14 +30,6 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
 
-function getLocationText({
-  address: { city, state, country },
-}: NonNullable<GameCardFragment["location"]>): string {
-  if (city) return state ? `${city}, ${state}` : city;
-  if (state) return `${state}, ${country}`;
-  return country;
-}
-
 interface GameCardProps {
   game: GameCardFragment;
   distance?: number | null;
@@ -45,6 +37,7 @@ interface GameCardProps {
   viewerPlayed?: boolean;
 }
 
+const DOT = "\u00a0·\u00a0";
 const RECENT_FINAL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function GameCard({
@@ -71,9 +64,11 @@ export function GameCard({
     );
 
   const participants = game.participants.edges.map((e) => e.node);
-  const locationText = game.location ? getLocationText(game.location) : null;
+  const placeName = game.place?.name;
+  const { city, state } = game.place?.address ?? {};
   const distanceText =
     distance != null && distance > 0 ? formatDistance(distance) : null;
+  const whereabouts = [state ? `${city}, ${state}` : city, distanceText].filter(Boolean).join(DOT);
   const sportFormat = getFormatFromMetadata(game.metadata);
   const knownSport = isKnownSport(game.sportType);
   const sportFgClass = getSportFgClass(game.sportType);
@@ -223,13 +218,16 @@ export function GameCard({
                 {metaDate}
               </TypographyMuted>
             ) : null}
-            {locationText || distanceText ? (
+            {placeName || whereabouts ? (
               <TypographyMuted className="flex items-center gap-1 min-w-0">
                 <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">
-                  {locationText && distanceText
-                    ? <>{locationText}{" · "}<span className="tabular-nums">{distanceText}</span></>
-                    : locationText ?? <span className="tabular-nums">{distanceText}</span>}
+                <span className="flex min-w-0">
+                  {placeName ? <span className="truncate">{placeName}</span> : null}
+                  {whereabouts ? (
+                    <span className="max-w-full shrink-0 truncate tabular-nums">
+                      {placeName ? `${DOT}${whereabouts}` : whereabouts}
+                    </span>
+                  ) : null}
                 </span>
               </TypographyMuted>
             ) : null}

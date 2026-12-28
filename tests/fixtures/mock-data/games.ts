@@ -102,8 +102,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     visibility: "PUBLIC",
     statEntryMode: "OPEN",
     viewerInvitation: null,
-    location: {
-      id: "location-1",
+    place: {
       name: "Test Court",
       address: {
         street: null,
@@ -114,6 +113,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
       },
       coordinates: null,
     },
+    court: null,
     participants: emptyConnection(),
     media: emptyConnection(),
     ...overrides,

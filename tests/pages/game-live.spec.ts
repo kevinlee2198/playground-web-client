@@ -162,7 +162,8 @@ test("an event changes the date, the place, the description and who may see the 
     description: "Moved indoors",
     ...startInNewYork("2027-01-15T12:00:00Z"),
     visibility: "PRIVATE",
-    location: null,
+    place: null,
+    court: null,
   });
 
   await expect(main.getByText("Moved indoors")).toBeVisible();
@@ -230,8 +231,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
     ...startInNewYork("2027-01-15T12:00:00Z"),
     statEntryMode: "MANAGER_ONLY",
     viewerInvitation: null,
-    location: {
-      id: "location-2",
+    place: {
       name: "Harbor Gym",
       address: {
         street: null,

@@ -43,9 +43,7 @@ fragment GameDetail on Game {
   viewerInvitation {
     ...InvitationActionCard
   }
-  location {
-    ...LocationFields
-  }
+  ...GamePlace
 }
 
 fragment GameWithStats on Game {
