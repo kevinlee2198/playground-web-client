@@ -14,13 +14,15 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({
     children,
     href,
+    onNavigate,
     ...props
   }: {
     children: ReactNode;
     href: string;
+    onNavigate: (event: { preventDefault: () => void }) => void;
     [key: string]: unknown;
   }) => (
-    <a href={href} {...props}>
+    <a href={href} onClick={onNavigate} {...props}>
       {children}
     </a>
   ),

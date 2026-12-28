@@ -5,10 +5,15 @@ import { expect, it } from "vitest";
 
 const SRC_DIR = path.resolve(import.meta.dirname, "../../src");
 
-it("only the layout has a main landmark, so that no page or loading state adds a second one", () => {
-  const withMain = globSync("**/*.tsx", { cwd: SRC_DIR }).filter((file) =>
-    /<main\b|["'`]main["'`]/.test(readFileSync(path.join(SRC_DIR, file), "utf8")),
+const OUTSIDE_THE_LAYOUT = ["app/global-error.tsx", "app/not-found.tsx"];
+
+it("the layout has the one main landmark of every page inside it, and each page outside it has one of its own", () => {
+  const mains = globSync("**/*.tsx", { cwd: SRC_DIR }).flatMap((file) =>
+    Array.from(
+      readFileSync(path.join(SRC_DIR, file), "utf8").matchAll(/<main\b|["'`]main["'`]/g),
+      () => file,
+    ),
   );
 
-  expect(withMain).toEqual(["app/[locale]/layout.tsx"]);
+  expect(mains.toSorted()).toEqual(["app/[locale]/layout.tsx", ...OUTSIDE_THE_LAYOUT]);
 });

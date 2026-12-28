@@ -29,39 +29,44 @@ export default function GlobalError({ error, retry }: Props): ReactNode {
       <body
         style={{
           fontFamily: "system-ui, -apple-system, sans-serif",
-          display: "flex",
-          minHeight: "100vh",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "1rem",
           margin: 0,
           backgroundColor: "#faf3e6",
           color: "#1a1a1a",
         }}
       >
-        <h1 style={{ fontSize: "1.5rem", fontWeight: 700, marginBottom: "0.5rem" }}>
-          Something went wrong
-        </h1>
-        <p style={{ color: "#666", marginBottom: "1.5rem" }}>
-          An unexpected error occurred. Please try again.
-        </p>
-        <button
-          type="button"
-          onClick={retry}
+        <main
           style={{
-            padding: "0.5rem 1.5rem",
-            fontSize: "0.875rem",
-            fontWeight: 500,
-            borderRadius: "0.375rem",
-            border: "none",
-            cursor: "pointer",
-            backgroundColor: "#1a1a1a",
-            color: "#fff",
+            display: "flex",
+            minHeight: "100vh",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
           }}
         >
-          Try again
-        </button>
+          <h1 style={{ fontSize: "1.5rem", fontWeight: 700, marginBottom: "0.5rem" }}>
+            Something went wrong
+          </h1>
+          <p style={{ color: "#666", marginBottom: "1.5rem" }}>
+            An unexpected error occurred. Please try again.
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            style={{
+              padding: "0.5rem 1.5rem",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              borderRadius: "0.375rem",
+              border: "none",
+              cursor: "pointer",
+              backgroundColor: "#1a1a1a",
+              color: "#fff",
+            }}
+          >
+            Try again
+          </button>
+        </main>
       </body>
     </html>
   );
