@@ -4,22 +4,28 @@ import { addTeamParticipant } from "@/app/[locale]/game/participant-actions";
 import { Button } from "@/components/ui/button";
 import { FormTextareaField, FormTextField } from "@/components/ui/form-field";
 import type { useChange } from "@/hooks/use-change";
+import type { Translator } from "@/i18n/translator";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { z } from "zod";
 
-const addTeamSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Required")
-    .max(255, "Team name must be 255 characters or less"),
-  description: z
-    .string()
-    .max(1000, "Description must be 1000 characters or less"),
-});
+const NAME_MAX_LENGTH = 255;
+const DESCRIPTION_MAX_LENGTH = 1000;
+
+function addTeamSchema(t: Translator) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, t("common.errors.required"))
+      .max(NAME_MAX_LENGTH, t("common.errors.tooLong", { max: NAME_MAX_LENGTH })),
+    description: z
+      .string()
+      .max(DESCRIPTION_MAX_LENGTH, t("common.errors.tooLong", { max: DESCRIPTION_MAX_LENGTH })),
+  });
+}
 
 interface AddTeamFormProps {
   change: ReturnType<typeof useChange>;
@@ -43,7 +49,7 @@ export function AddTeamForm({
       description: "",
     },
     validators: {
-      onBlur: addTeamSchema,
+      onBlur: addTeamSchema(t),
     },
     onSubmit: ({ value }) => {
       send(
@@ -81,7 +87,7 @@ export function AddTeamForm({
             label={t("game.participants.teamName")}
             required
             disabled={isPending}
-            placeholder="Enter team name"
+            placeholder={t("game.participants.teamNamePlaceholder")}
           />
         )}
       </form.Field>
@@ -92,7 +98,7 @@ export function AddTeamForm({
             field={field}
             label={t("game.participants.teamDescription")}
             disabled={isPending}
-            placeholder="Enter team description (optional)"
+            placeholder={t("game.participants.teamDescriptionPlaceholder")}
             rows={3}
           />
         )}

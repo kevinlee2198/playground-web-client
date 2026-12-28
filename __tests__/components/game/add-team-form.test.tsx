@@ -27,9 +27,9 @@ function Form() {
   );
 }
 
-function renderForm() {
+function renderForm(texts = messages) {
   render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale="en" messages={texts}>
       <Form />
     </NextIntlClientProvider>,
   );
@@ -56,6 +56,31 @@ describe("AddTeamForm", () => {
 
     expect(await screen.findByText("Required")).toBeInTheDocument();
     expect(addTeamParticipant).not.toHaveBeenCalled();
+  });
+
+  it("takes its placeholders and complaints from the messages", async () => {
+    const texts = structuredClone(messages);
+    Object.assign(texts.common.errors, {
+      required: "[required]",
+      tooLong: "[at most {max, number}]",
+    });
+    Object.assign(texts.game.participants, {
+      teamNamePlaceholder: "[name]",
+      teamDescriptionPlaceholder: "[description]",
+    });
+    const { name, description } = renderForm(texts);
+
+    expect(name).toHaveAttribute("placeholder", "[name]");
+    expect(description).toHaveAttribute("placeholder", "[description]");
+
+    fireEvent.blur(name);
+    expect(await screen.findByText("[required]")).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: "a".repeat(256) } });
+    fireEvent.blur(name);
+    expect(await screen.findByText("[at most 255]")).toBeInTheDocument();
+    fireEvent.change(description, { target: { value: "a".repeat(1001) } });
+    fireEvent.blur(description);
+    expect(await screen.findByText("[at most 1,000]")).toBeInTheDocument();
   });
 
   it("sends the name without surrounding spaces", async () => {

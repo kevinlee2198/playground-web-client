@@ -46,6 +46,8 @@
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
       "invalidFile": "This file can't be used. Choose another one.",
+      "required": "Required",
+      "tooLong": "Must be {max, number} characters or less",
       "numberRange": "Enter a whole number from {min, number} to {max, number}."
     },
     "outcomes": {
@@ -199,7 +201,9 @@
       "joinGame": "Join Game",
       "leaveGame": "Leave Game",
       "teamName": "Team Name",
+      "teamNamePlaceholder": "Enter team name",
       "teamDescription": "Team Description",
+      "teamDescriptionPlaceholder": "Enter team description (optional)",
       "leaveTeamStatsWarning": "If you have recorded stats in this game, they will move with you to your new team. Are you sure you want to leave?",
       "teamOptions": "Team options",
       "noMembersYet": "This team is waiting for members",
