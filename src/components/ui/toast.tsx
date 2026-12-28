@@ -20,9 +20,20 @@ function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
 }
 
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+  const { toasts, close } = ToastPrimitive.useToastManager()
+
+  const keepEscapeFromDialog = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape") return
+    event.stopPropagation()
+    if (event.target !== event.currentTarget) return
+    const front = toasts.find((item) => item.transitionStatus !== "ending")
+    if (front) close(front.id)
+  }
+
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
+      onKeyDown={keepEscapeFromDialog}
       className={cn(
         "pointer-events-none fixed inset-x-4 bottom-4 z-60 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
         "max-lg:in-[body:has([data-slot=tab-bar])]:bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]",
