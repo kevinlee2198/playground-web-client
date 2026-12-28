@@ -1134,8 +1134,15 @@ describe("ChatLayout what was not sent", () => {
     await act(async () => fireEvent.click(roomButton(name)));
   }
 
-  async function backAndOpen(name: string) {
+  async function goBack() {
     press("Back");
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Thread" })).not.toBeInTheDocument(),
+    );
+  }
+
+  async function backAndOpen(name: string) {
+    await goBack();
     await pick(name);
   }
 
@@ -1209,7 +1216,7 @@ describe("ChatLayout what was not sent", () => {
     await backAndOpen("Bravo");
     expect(screen.getByRole("button", { name: "Remove reply" })).toBeInTheDocument();
 
-    press("Back");
+    await goBack();
     emit(edited({ ...text("b1", ""), content: null, deletedDate: "2026-01-02T00:00:00Z" }, bravo));
     await pick("Bravo");
     expect(screen.getByText("This message was deleted")).toBeInTheDocument();
@@ -1500,8 +1507,9 @@ describe("ChatLayout what was not sent", () => {
 });
 
 describe("ChatLayout address", () => {
-  it("names the open chat, and no chat once it is closed, in one history entry", async () => {
+  it("names the open chat in one entry after the list's, and goes back to the list's once it is closed", async () => {
     mocks.createdRoom.current = listRoom("r-echo", "Echo");
+    window.history.pushState("the list's entry", "");
     renderLayout();
     const historyEntries = window.history.length;
 
@@ -1510,10 +1518,37 @@ describe("ChatLayout address", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Finish creating" }));
     expect(address()).toBe("/en/chat?room=r-echo");
+    expect(window.history).toHaveLength(historyEntries + 1);
 
     emit(memberRemoved(mocks.createdRoom.current, me));
+    await waitFor(() => expect(address()).toBe("/en/chat"));
+    expect(window.history.state).toBe("the list's entry");
+  });
+
+  it("still goes back to the list's entry after the page was read again, which clears the entry's state", async () => {
+    window.history.pushState("the list's entry", "");
+    renderLayout();
+    fireEvent.click(roomButton("Bravo"));
+    window.history.replaceState(null, "", address());
+
+    emit(memberRemoved(bravo, me));
+
+    await waitFor(() => expect(window.history.state).toBe("the list's entry"));
     expect(address()).toBe("/en/chat");
-    expect(window.history).toHaveLength(historyEntries);
+  });
+
+  it("goes back one step when a chat is closed twice before the browser has gone back", async () => {
+    const back = vi.spyOn(window.history, "back");
+    window.history.pushState("the list's entry", "");
+    renderLayout();
+    fireEvent.click(roomButton("Bravo"));
+
+    emit(memberRemoved(bravo, me));
+    emit(memberRemoved(bravo, me));
+
+    await waitFor(() => expect(window.history.state).toBe("the list's entry"));
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
   });
 
   it("opens the chat of the address when the list does not have it", async () => {

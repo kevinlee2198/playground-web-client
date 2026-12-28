@@ -598,6 +598,17 @@ describe("UpdateGameForm", () => {
   });
 });
 
+it("keeps Save focusable while it sends", async () => {
+  mockUpdateGame.mockReturnValue(new Promise(() => {}));
+  renderForm();
+  choose("Private");
+  press("Save");
+
+  const saving = await screen.findByRole("button", { name: "Saving…" });
+  expect(saving).toHaveAttribute("aria-disabled", "true");
+  expect(saving).not.toHaveAttribute("disabled");
+});
+
 describe("UpdateGameForm with something wrong", () => {
   it.each(["0", "2.5", "100"])("opens the folded options at %s, and keeps the entries", async (typed) => {
     renderForm();

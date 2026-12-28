@@ -21,7 +21,7 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { cache, Fragment, Suspense, type ReactNode } from "react";
+import { cache, Suspense, type ReactNode } from "react";
 import {
   LeaguePageDocument,
   SeasonStandingsDocument,
@@ -100,9 +100,9 @@ async function renderLeague(
 
         {season ? (
           <LeagueTabs
-            games={seasonPart(season.id, <GamesPart leagueId={league.id} seasonId={season.id} />)}
-            table={seasonPart(season.id, <TablePart leagueId={league.id} seasonId={season.id} />)}
-            teams={seasonPart(season.id, <TeamsPart leagueId={league.id} seasonId={season.id} />)}
+            games={seasonPart(<GamesPart leagueId={league.id} seasonId={season.id} />)}
+            table={seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />)}
+            teams={seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />)}
           />
         ) : (
           <NothingYet missing="games" />
@@ -112,17 +112,13 @@ async function renderLeague(
   );
 }
 
-function seasonPart(seasonId: string, part: ReactNode) {
-  return (
-    <Suspense fallback={<SeasonPartSkeleton />}>
-      <Fragment key={seasonId}>{part}</Fragment>
-    </Suspense>
-  );
+function seasonPart(part: ReactNode) {
+  return <Suspense fallback={<SeasonPartSkeleton />}>{part}</Suspense>;
 }
 
 async function GamesPart({ leagueId, seasonId }: SeasonPartProps) {
   const games = await loadSeasonGames({ leagueId, seasonId });
-  if (games.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (games.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
   if (games.data.edges.length === 0) return <NothingYet missing="games" />;
   return <SeasonGames leagueId={leagueId} seasonId={seasonId} firstPage={games.data} />;
 }
@@ -134,7 +130,7 @@ async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
     { leagueId, seasonId },
     ({ league }) => league?.season?.standings,
   );
-  if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
   if (standings.data.length === 0) return <NothingYet missing="teams" />;
   return <StandingsTable rows={standings.data} />;
 }
@@ -146,7 +142,7 @@ async function TeamsPart({ leagueId, seasonId }: SeasonPartProps) {
     { leagueId, seasonId },
     ({ league }) => league?.season?.teams,
   );
-  if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
   if (teams.data.edges.length === 0) return <NothingYet missing="teams" />;
   return <SeasonTeams teams={teams.data.edges.map(({ node }) => node)} />;
 }

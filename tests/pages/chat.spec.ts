@@ -565,6 +565,40 @@ test.describe("Chat Page", () => {
     await expect(message).toBeVisible();
   });
 
+  test("on a phone the browser's Back closes the opened chat and shows the list, and then leaves the chats", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    answerFeed(next, []);
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const row = roomInList(page, "Chat number 1");
+    const message = messageIn(page, "Chat number 1");
+    await page.goto("/en");
+    await page.getByRole("link", { name: "Messages", exact: true }).click();
+    await waitUntilLive(row);
+    await row.press("Enter");
+    await expect(message).toBeVisible();
+
+    await page.goBack();
+    await expect(row).toBeVisible();
+    await expect(message).toBeHidden();
+    await expect(page).toHaveURL(/\/en\/chat$/);
+    await expect(page.locator("#chat-room-1")).toBeFocused();
+
+    await page.goForward();
+    await expect(message).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/chat\?room=room-1$/);
+
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(row).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/chat$/);
+
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
+  });
+
   test("on a phone a photo that was not sent shows its picture again after Back", async ({
     authenticatedPage,
     next,
@@ -1420,7 +1454,7 @@ test.describe("Chat Page", () => {
     await expect(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
   });
 
-  test("on a phone one very long word, sent, typed or edited, stays inside the window", async ({
+  test("on a phone one very long word, sent, typed or edited, stays inside the window, in a field as wide as before", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -1429,8 +1463,10 @@ test.describe("Chat Page", () => {
     await expect(page.getByText(word)).toBeInViewport({ ratio: 1 });
 
     const field = page.getByPlaceholder("Type a message…");
+    const widthWhenEmpty = (await field.boundingBox())!.width;
     await field.fill(word);
     await expect(field).toBeInViewport({ ratio: 1 });
+    expect((await field.boundingBox())!.width).toBe(widthWhenEmpty);
     await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
 
     await field.fill("");
