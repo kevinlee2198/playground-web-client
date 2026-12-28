@@ -9,7 +9,7 @@ const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
   page: { viewer: null as { name: string } | null },
   readFor: vi.fn<(...args: unknown[]) => Promise<SearchAnswer>>(),
   readSearchUsers: vi.fn<(variables: unknown) => Promise<SearchAnswer>>(),
-  router: { replace: vi.fn() },
+  router: { replace: vi.fn(), refresh: vi.fn() },
 }));
 
 vi.mock("@/lib/graphql/read-for", () => ({ readFor }));
@@ -124,6 +124,15 @@ it("searches the text in the box, also when it was typed before the page was rea
 
   expect(router.replace).toHaveBeenCalledExactlyOnceWith("/search?q=bob");
   expect(searchBox()).toHaveValue("bob");
+});
+
+it("reads the page again when the same text is searched again", async () => {
+  await openAli();
+
+  await press("Search");
+
+  expect(router.refresh).toHaveBeenCalledOnce();
+  expect(router.replace).not.toHaveBeenCalled();
 });
 
 it("goes nowhere without a text", async () => {
