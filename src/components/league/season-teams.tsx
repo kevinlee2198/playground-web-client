@@ -3,6 +3,10 @@ import type { SeasonTeamFragment } from "./season-teams.generated";
 
 const HEX_CODE_OR_NAME = /^(#[0-9a-f]{3,8}|[a-z]+)$/i;
 
+function markStyle(color: string | null) {
+  return color && HEX_CODE_OR_NAME.test(color) ? { backgroundColor: color } : undefined;
+}
+
 export function SeasonTeams({ teams }: { teams: SeasonTeamFragment[] }) {
   return (
     <ul className="grid gap-2 sm:grid-cols-2">
@@ -14,7 +18,7 @@ export function SeasonTeams({ teams }: { teams: SeasonTeamFragment[] }) {
           <span
             aria-hidden="true"
             className="size-5 shrink-0 rounded-full border bg-muted"
-            style={color && HEX_CODE_OR_NAME.test(color) ? { backgroundColor: color } : undefined}
+            style={markStyle(color)}
           />
           <TypographyP className="min-w-0 font-medium wrap-anywhere">{name}</TypographyP>
         </li>

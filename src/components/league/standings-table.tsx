@@ -15,6 +15,21 @@ const NUMBER_CELL = "px-1.5 text-right tabular-nums sm:px-3";
 const WIDE_SCREEN_ONLY = "hidden sm:table-cell";
 const COUNTS = ["gamesPlayed", "wins", "ties", "losses"] as const;
 
+interface NumberHeadProps {
+  short: string;
+  full: string;
+  className?: string;
+}
+
+function NumberHead({ short, full, className }: NumberHeadProps) {
+  return (
+    <TableHead className={cn(NUMBER_CELL, className)}>
+      <span aria-hidden="true">{short}</span>
+      <span className="sr-only">{full}</span>
+    </TableHead>
+  );
+}
+
 export function StandingsTable({ rows }: { rows: StandingsRowFragment[] }) {
   const t = useTranslations("leagues.table");
   const format = useFormatter();
@@ -24,21 +39,16 @@ export function StandingsTable({ rows }: { rows: StandingsRowFragment[] }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className={NUMBER_CELL}>
-              <span aria-hidden="true">#</span>
-              <span className="sr-only">{t("rank")}</span>
-            </TableHead>
+            <NumberHead short="#" full={t("rank")} />
             <TableHead>{t("team")}</TableHead>
             {COUNTS.map((count) => (
-              <TableHead key={count} className={NUMBER_CELL}>
-                <span aria-hidden="true">{t(`short.${count}`)}</span>
-                <span className="sr-only">{t(`full.${count}`)}</span>
-              </TableHead>
+              <NumberHead key={count} short={t(`short.${count}`)} full={t(`full.${count}`)} />
             ))}
-            <TableHead className={cn(NUMBER_CELL, WIDE_SCREEN_ONLY)}>
-              <span aria-hidden="true">{t("short.winPct")}</span>
-              <span className="sr-only">{t("full.winPct")}</span>
-            </TableHead>
+            <NumberHead
+              short={t("short.winPct")}
+              full={t("full.winPct")}
+              className={WIDE_SCREEN_ONLY}
+            />
           </TableRow>
         </TableHeader>
         <TableBody>

@@ -15,8 +15,9 @@ import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
 import { readFor } from "@/lib/graphql/read-for";
-import { CalendarDays, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, Users } from "lucide-react";
 import type { Metadata } from "next";
+import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type ReactNode } from "react";
@@ -102,7 +103,7 @@ async function renderLeague(
           teams={seasonPart(season.id, <TeamsPart leagueId={league.id} seasonId={season.id} />)}
         />
       ) : (
-        <NothingYet icon={CalendarDays} title={t("leagues.games.none")} />
+        <NothingYet missing="games" />
       )}
     </div>
   );
@@ -117,15 +118,13 @@ function seasonPart(seasonId: string, part: ReactNode) {
 }
 
 async function GamesPart({ leagueId, seasonId }: SeasonPartProps) {
-  const t = await getTranslations("leagues.games");
   const games = await loadSeasonGames({ leagueId, seasonId });
   if (games.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
-  if (games.data.edges.length === 0) return <NothingYet icon={CalendarDays} title={t("none")} />;
+  if (games.data.edges.length === 0) return <NothingYet missing="games" />;
   return <SeasonGames leagueId={leagueId} seasonId={seasonId} firstPage={games.data} />;
 }
 
 async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
-  const t = await getTranslations("leagues.teams");
   const standings = await readFor(
     "anyone",
     SeasonStandingsDocument,
@@ -133,12 +132,11 @@ async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
     ({ league }) => league?.season?.standings,
   );
   if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
-  if (standings.data.length === 0) return <NothingYet icon={Users} title={t("none")} />;
+  if (standings.data.length === 0) return <NothingYet missing="teams" />;
   return <StandingsTable rows={standings.data} />;
 }
 
 async function TeamsPart({ leagueId, seasonId }: SeasonPartProps) {
-  const t = await getTranslations("leagues.teams");
   const teams = await readFor(
     "anyone",
     SeasonTeamsDocument,
@@ -146,18 +144,21 @@ async function TeamsPart({ leagueId, seasonId }: SeasonPartProps) {
     ({ league }) => league?.season?.teams,
   );
   if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
-  if (teams.data.edges.length === 0) return <NothingYet icon={Users} title={t("none")} />;
+  if (teams.data.edges.length === 0) return <NothingYet missing="teams" />;
   return <SeasonTeams teams={teams.data.edges.map(({ node }) => node)} />;
 }
 
-function NothingYet({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+function NothingYet({ missing }: { missing: "games" | "teams" }) {
+  const t = useTranslations("leagues");
+  const Icon = missing === "games" ? CalendarDays : Users;
+
   return (
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <Icon />
         </EmptyMedia>
-        <EmptyTitle className="font-display font-semibold">{title}</EmptyTitle>
+        <EmptyTitle className="font-display font-semibold">{t(`${missing}.none`)}</EmptyTitle>
       </EmptyHeader>
     </Empty>
   );
