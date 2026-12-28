@@ -7,7 +7,7 @@ import {
 import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
-import type { GameVisibility } from "@/graphql/enums.generated";
+import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
 import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-document";
 import type { Person } from "./people";
@@ -84,17 +84,19 @@ export function as(person: Person) {
       return chatRoom.id;
     },
 
+    addTeam,
+
     async makeGame({
-      visibility,
       isStarted = false,
-    }: { visibility?: GameVisibility; isStarted?: boolean } = {}) {
+      ...input
+    }: Partial<CreateGameInput> & { isStarted?: boolean } = {}) {
       const { game } = await send(person, CreateGameDocument, {
         input: {
           requestId: randomUUID(),
           sport: { basketball: { format: "FIVE_ON_FIVE" } },
           localStart: new Date(Date.now() + ONE_DAY_MS).toISOString().slice(0, 16),
           timeZone: "UTC",
-          visibility,
+          ...input,
         },
       });
       const sides = [await addTeam(game.id), await addTeam(game.id)] as const;
