@@ -51,7 +51,7 @@ export function EditableBiography({ biography }: { biography: string | null }) {
       className="w-full items-start [&>svg]:mt-0.5"
     >
       {biography ? (
-        <p className="leading-7 text-sm">{biography}</p>
+        <p className="leading-7 text-sm wrap-anywhere">{biography}</p>
       ) : (
         <p className="text-muted-foreground text-sm italic">{t("placeholder")}</p>
       )}

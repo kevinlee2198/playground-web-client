@@ -1388,6 +1388,23 @@ test.describe("Chat Page", () => {
     await expect(page.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
   });
 
+  test("on a phone one very long word, sent, typed or edited, stays inside the window", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const word = "x".repeat(480);
+    await openOwnMessageOnAPhone(page, next, word);
+    await expect(page.getByText(word)).toBeInViewport({ ratio: 1 });
+
+    const field = page.getByPlaceholder("Type a message…");
+    await field.fill(word);
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+
+    await field.fill("");
+    await expect(await editOwnMessage(page, word)).toBeInViewport({ ratio: 1 });
+  });
+
   test("sending a photo from far up brings the reader to it", async ({
     authenticatedPage,
     next,

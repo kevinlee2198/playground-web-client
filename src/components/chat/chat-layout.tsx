@@ -176,7 +176,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
         </div>
 
         <div
-          className={`flex-1 ${
+          className={`min-w-0 flex-1 ${
             selectedRoomId ? "flex" : "hidden md:flex"
           } flex-col`}
         >

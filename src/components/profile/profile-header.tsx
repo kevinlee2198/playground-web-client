@@ -56,7 +56,7 @@ export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProp
                 <p className="text-muted-foreground">@{user.username}</p>
               </div>
               {user.biography && (
-                <p className="leading-7 text-sm">{user.biography}</p>
+                <p className="leading-7 text-sm wrap-anywhere">{user.biography}</p>
               )}
             </>
           )}
