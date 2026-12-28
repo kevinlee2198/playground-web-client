@@ -79,7 +79,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
   return (
     <div
       data-slot="message-input"
-      className="border-t bg-background p-4 [@media(max-height:30rem)]:py-2 [@media(max-height:30rem)]:group-has-[[data-slot=bubble]_textarea]/conversation:hidden"
+      className="border-t bg-background p-4 short-window:py-2 short-window:group-has-[[data-slot=bubble]_textarea]/conversation:hidden"
     >
       {replyTo && (
         <div className="mb-2">

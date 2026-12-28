@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant short-window (@media (max-height: 30rem));
 
 @theme inline {
   --font-sans: var(--font-sans);
