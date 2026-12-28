@@ -9,13 +9,14 @@ import type { UserSearchResultFragment } from "./user-search-result.generated";
 interface UserSearchResultProps {
   user: UserSearchResultFragment;
   isAuthenticated: boolean;
+  readAgain?: () => void;
 }
 
 export function userSearchResultId(userId: string) {
   return `user-search-result-${userId}`;
 }
 
-export function UserSearchResult({ user, isAuthenticated }: UserSearchResultProps) {
+export function UserSearchResult({ user, isAuthenticated, readAgain }: UserSearchResultProps) {
   const showFollowControls =
     isAuthenticated && user.viewerFollowsUser !== null;
 
@@ -39,7 +40,7 @@ export function UserSearchResult({ user, isAuthenticated }: UserSearchResultProp
       {showFollowControls && (
         <div className="flex shrink-0 items-center gap-2">
           {user.userFollowsViewer === true && <FollowsYouBadge />}
-          <FollowButton user={user} />
+          <FollowButton user={user} readAgain={readAgain} />
         </div>
       )}
     </div>

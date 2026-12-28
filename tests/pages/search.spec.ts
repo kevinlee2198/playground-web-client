@@ -165,6 +165,45 @@ test.describe("Search Page", () => {
     expect(asked).toEqual([undefined, "after-20"]);
   });
 
+  test("a refused follow on the second page starts the list again, with the focus on the title", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const [ada, ben] = [alice, bob].map((person) => ({
+      ...person,
+      viewerFollowsUser: false,
+      userFollowsViewer: false,
+    }));
+    next.onFetch(
+      answer(SearchUsersDocument, ({ after }) => ({
+        data: {
+          searchUsers: after
+            ? mockFoundUsers([ben])
+            : {
+                ...mockFoundUsers([ada]),
+                pageInfo: { hasNextPage: true, endCursor: "after-alice" },
+              },
+        },
+      })),
+    );
+    next.onFetch(
+      answer(FollowUserDocument, () => ({
+        data: { followUser: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      })),
+    );
+    await page.goto("/en/search?q=people");
+    const main = page.getByRole("main");
+    const loadMore = main.getByRole("button", { name: "Load More" });
+    await waitUntilLive(loadMore);
+    await loadMore.click();
+
+    await main.getByRole("button", { name: "Follow Bob" }).press("Enter");
+
+    await expect(main.getByText("Bob", { exact: true })).toHaveCount(0);
+    await expect(loadMore).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Search" })).toBeFocused();
+  });
+
   test("a search from the navbar shows its results and its text in the box", async ({
     unauthenticatedPage: page,
     next,
