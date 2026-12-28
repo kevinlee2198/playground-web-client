@@ -1,4 +1,4 @@
-# From the backend at 7a5bf759de2c7cd2b3b385fdfcf8c50746e6544e
+# From the backend at 6037d2e73276a958167bb172cbe0e8758a2a47b7
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -6416,7 +6416,8 @@ input CoordinatesInput {
 
 type Query {
   """
-  Get a user by ID or username. Not found when there is no such user, or one of you has blocked the other.
+  Get a user by ID or username. Null, with a NOT_FOUND error, when there is no such user or one of you has blocked the
+  other.
   """
   user(input: QueryUserInput!): User
   """
@@ -8750,7 +8751,7 @@ type UnfollowUserResponse {
 }
 
 type RemoveFollowerResponse {
-    """The ID of the removed follower."""
+    """The ID of the person who does not follow you now."""
     userId: ID!
 }
 
@@ -8768,7 +8769,7 @@ input UnblockUserInput {
 }
 
 type UnblockUserResponse {
-    """The ID of the unblocked user."""
+    """The ID of the person you do not block now."""
     userId: ID!
 }
 
@@ -8878,10 +8879,12 @@ Fields not specified will not be updated.
 input UpdateUserInput {
     """
     Omit to leave unchanged. Setting to null will clear the biography.
+    At most 6000 characters; more is rejected with a BAD_REQUEST error.
     """
     biography: String
     """
     Omit to leave unchanged. Cannot be set to null.
+    At most 50 characters and not only spaces; anything else is rejected with a BAD_REQUEST error.
     """
     displayName: String
 }
