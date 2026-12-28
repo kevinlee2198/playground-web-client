@@ -38,6 +38,14 @@ it("offers every status under one word each, and puts the choice in the address"
   expect(push).toHaveBeenCalledWith("/games?gameStatus=COMPLETE", { scroll: false });
 });
 
+it("keeps the reader's place when the filters are cleared", () => {
+  renderWithMessages(<GameListFilters currentFilters={{}} statusChoice="COMPLETE" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+
+  expect(push).toHaveBeenCalledWith("/games?", { scroll: false });
+});
+
 it.each([
   { field: "startAfter", button: 0, moment: "2026-07-04T04:00:00.000Z", edge: "start" },
   { field: "startBefore", button: 1, moment: "2026-07-05T03:59:59.999Z", edge: "end" },

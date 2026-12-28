@@ -47,7 +47,7 @@ export function GameListSort({
     } else {
       params.set(key, value);
     }
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   const toggleMyGames = (value: string) => {
@@ -58,7 +58,7 @@ export function GameListSort({
       params.delete("myGames");
       params.delete("myGamesFilter");
     }
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   const updateMyGamesFilter = (filter: string) => {
@@ -68,7 +68,7 @@ export function GameListSort({
     } else {
       params.set("myGamesFilter", filter);
     }
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   return (
