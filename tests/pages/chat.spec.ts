@@ -599,6 +599,44 @@ test.describe("Chat Page", () => {
     await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
   });
 
+  test("the Messages tab closes the open chat on a phone, as Back does, and leaves it open beside the list", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    answerFeed(next, []);
+    answerChatPage(next, { rooms: [chatNumber(1)] });
+    answerConversations(next, [greetingIn({ id: "room-1", name: "Chat number 1" })]);
+    const row = roomInList(page, "Chat number 1");
+    const message = messageIn(page, "Chat number 1");
+    const messagesTab = page.getByRole("link", { name: "Messages", exact: true });
+    await page.goto("/en");
+    await messagesTab.click();
+    await waitUntilLive(row);
+    await row.click();
+    await expect(message).toBeVisible();
+
+    await messagesTab.click();
+    await expect(row).toBeVisible();
+    await expect(message).toBeHidden();
+    await expect(page).toHaveURL(/\/en\/chat$/);
+
+    await page.goForward();
+    await expect(message).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await expect(row).toBeVisible();
+    await messagesTab.press("Enter");
+    await expectToKeepFocus(messagesTab);
+    await expect(message).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/chat\?room=room-1$/);
+
+    await page.setViewportSize({ width: 375, height: 667 });
+    await messagesTab.click();
+    await expect(page).toHaveURL(/\/en\/chat$/);
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Activity Feed" })).toBeVisible();
+  });
+
   test("on a phone a photo that was not sent shows its picture again after Back", async ({
     authenticatedPage,
     next,

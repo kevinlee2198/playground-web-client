@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/empty";
 import { type ChatRoomEvent, useChatEvents } from "@/hooks/use-chat-events";
 import { useChatRooms } from "@/hooks/use-chat-rooms";
+import { useCurrentTabPress } from "@/hooks/use-current-tab-press";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
 import { isFocusLost } from "@/lib/focused-control";
@@ -143,6 +144,11 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
       setSelectedRoomId(null);
     }
   };
+
+  useCurrentTabPress(() => {
+    const isListOnScreen = document.getElementById(listId)?.checkVisibility();
+    if (!isListOnScreen) closeRoom();
+  });
 
   const removeRoom = (roomId: string) => {
     takeOffTheList(roomId);
