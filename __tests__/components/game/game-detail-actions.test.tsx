@@ -49,15 +49,15 @@ vi.mock("@/components/game/manage-editors-dialog", () => ({
 
 vi.mock("@/components/game/update-game-form", () => ({
   UpdateGameForm: ({
-    isStartEditable,
+    isRecorded,
     currentLocalStart,
     change: [, send],
   }: Pick<
     Parameters<typeof UpdateGameForm>[0],
-    "isStartEditable" | "currentLocalStart" | "change"
+    "isRecorded" | "currentLocalStart" | "change"
   >) => (
     <div data-testid="update-form">
-      {isStartEditable ? "Start editable" : "Start fixed"} {currentLocalStart}
+      {isRecorded ? "Start fixed" : "Start editable"} {currentLocalStart}
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}

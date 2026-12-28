@@ -98,7 +98,7 @@ function form(overrides: Partial<FormProps> = {}) {
   return (
     <Form
       gameId="1"
-      isStartEditable
+      isRecorded={false}
       currentLocalStart="2026-07-04T19:00"
       metadata={basketball}
       sportType={SportType.BASKETBALL}
@@ -398,7 +398,7 @@ describe("UpdateGameForm's start date", () => {
   });
 
   it("is not offered for a game recorded after it was played", async () => {
-    renderForm({ isStartEditable: false });
+    renderForm({ isRecorded: true });
     expect(screen.queryByRole("button", { name: /Start Date/ })).toBeNull();
     changePeriods("2");
 
@@ -495,6 +495,13 @@ describe("UpdateGameForm's place and court", () => {
     expect(where()).toHaveAccessibleDescription(PICK);
 
     choose("Private");
+    expect(where()).not.toHaveAccessibleDescription();
+  });
+
+  it("ask for no place on the map in a game recorded after it was played, which nobody nearby can find", () => {
+    renderForm({ isRecorded: true });
+    typePlace("The usual spot");
+
     expect(where()).not.toHaveAccessibleDescription();
   });
 });

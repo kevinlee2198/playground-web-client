@@ -231,7 +231,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
           <UpdateGameForm
             change={updateChange}
             gameId={game.id}
-            isStartEditable={game.recording === null}
+            isRecorded={game.recording !== null}
             currentLocalStart={game.localStart}
             metadata={game.metadata}
             sportType={game.sportType}

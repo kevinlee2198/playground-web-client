@@ -12,6 +12,7 @@ const MAX_COURT_LENGTH = 50;
 interface PlaceFieldsProps {
   place: OwnPlaceInput | null;
   court: string;
+  isRecorded?: boolean;
   visibility: GameVisibility;
   onPlaceChange: (place: OwnPlaceInput | null) => void;
   onCourtChange: (court: string) => void;
@@ -21,6 +22,7 @@ interface PlaceFieldsProps {
 export function PlaceFields({
   place,
   court,
+  isRecorded = false,
   visibility,
   onPlaceChange,
   onCourtChange,
@@ -30,7 +32,8 @@ export function PlaceFields({
 
   let hint: string | null = null;
   if (place && visibility !== GameVisibility.PRIVATE) {
-    hint = place.address ? t("addressIsPublic") : t("pickForPeopleNearby");
+    if (place.address) hint = t("addressIsPublic");
+    else if (!isRecorded) hint = t("pickForPeopleNearby");
   }
 
   return (

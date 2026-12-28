@@ -26,7 +26,7 @@ import { VisibilityRadioGroup } from "./visibility-radio-group";
 interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
   gameId: string;
-  isStartEditable: boolean;
+  isRecorded: boolean;
   currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
@@ -123,7 +123,7 @@ function metadataInput(
 export function UpdateGameForm({
   change: [isPending, send],
   gameId,
-  isStartEditable,
+  isRecorded,
   currentLocalStart,
   metadata,
   sportType,
@@ -181,7 +181,7 @@ export function UpdateGameForm({
       }}
       className="space-y-4"
     >
-      {isStartEditable && (
+      {!isRecorded && (
         <form.Field name="localStart">
           {(field) => (
             <FormDateTimeField
@@ -200,6 +200,7 @@ export function UpdateGameForm({
           <PlaceFields
             place={place}
             court={court}
+            isRecorded={isRecorded}
             visibility={visibility}
             onPlaceChange={(changed) => form.setFieldValue("place", changed)}
             onCourtChange={(changed) => form.setFieldValue("court", changed)}
