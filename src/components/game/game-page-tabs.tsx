@@ -32,7 +32,7 @@ export function GamePageTabs({ activeTab }: GamePageTabsProps) {
     >
       <TabsList className="grid w-full max-w-md grid-cols-2">
         <TabsTrigger value="discover">{t("game.discover.title")}</TabsTrigger>
-        <TabsTrigger value="my">{t("game.myGames")}</TabsTrigger>
+        <TabsTrigger value="my">{t("game.browse")}</TabsTrigger>
       </TabsList>
     </Tabs>
   );
