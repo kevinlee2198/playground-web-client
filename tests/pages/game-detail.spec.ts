@@ -588,7 +588,7 @@ test.describe("Game Detail Page", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("authenticated: on a phone the message about a failed save leaves the buttons of a tall edit dialog free", async ({
+  test("authenticated: on a phone the messages about failed saves can all be read and leave the buttons of a tall edit dialog free", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -603,12 +603,15 @@ test.describe("Game Detail Page", () => {
     await dialog.getByRole("radio", { name: "Private" }).click();
     await save.click();
 
-    const message = page.getByRole("dialog", { name: "Something went wrong. Try again." });
-    await expect(message).toBeInViewport({ ratio: 1 });
-    await expect(save).toBeEnabled();
-    await save.click({ trial: true });
-    await dialog.getByRole("button", { name: "Cancel" }).click({ trial: true });
-    await message.click({ trial: true, timeout: 2000 });
+    const messages = page.getByRole("dialog", { name: "Something went wrong. Try again." });
+    await expect(messages).toHaveCount(1);
+    await save.click();
+    await expect(messages).toHaveCount(2);
+    await messages.first().hover();
+    await expect(messages.first()).toBeInViewport({ ratio: 1 });
+    await expect(messages.last()).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("authenticated: another day and time are chosen in the edit dialog with the keyboard", async ({

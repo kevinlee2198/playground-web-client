@@ -28,6 +28,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
         "max-lg:in-[body:has([data-slot=tab-bar])]:bottom-[calc(4rem+env(safe-area-inset-bottom)+1rem)]",
         "max-lg:[body:has([data-slot=new-game])_&]:bottom-[calc(4rem+env(safe-area-inset-bottom)+5.5rem)]",
         "max-lg:[body:has([data-slot=message-input])_&]:bottom-[calc(4rem+env(safe-area-inset-bottom)+6.75rem)]",
+        "[--unfold:-1] [body:has([data-slot$=-overlay][data-open])_&]:[--unfold:1]",
         "[body:has([data-slot$=-overlay][data-open])_&]:bottom-[calc(100%-1rem-var(--toast-frontmost-height,4rem))]!",
         className
       )}
@@ -42,7 +43,7 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
       data-slot="toast"
       className={cn(
         "group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-2xl border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]",
+        "[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc((var(--toast-offset-y)+var(--toast-index)*var(--gap))*var(--unfold)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]",
         "h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--toast-swipe-movement-y)-(var(--toast-index)*var(--peek))-(var(--shrink)*var(--height))))_scale(var(--scale))] [transition:transform_500ms_cubic-bezier(0.22,1,0.36,1),opacity_500ms,height_150ms]",
         "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
         "data-expanded:h-(--toast-height) data-expanded:[transform:translateX(var(--toast-swipe-movement-x))_translateY(var(--offset-y))]",
