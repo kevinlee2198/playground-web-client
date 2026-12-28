@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -56,4 +56,16 @@ it.each([
   expect(renderToString(<WithMessages>{filtered}</WithMessages>)).not.toContain("2026");
   renderWithMessages(filtered);
   expect(screen.getByRole("button", { name: "July 4, 2026" })).toBeInTheDocument();
+});
+
+it("opens the calendar with the focus on a day, which the arrow keys move", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-10T16:00:00Z") });
+  renderWithMessages(<GameListFilters currentFilters={{}} statusChoice={null} />);
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Pick a date" })[0]);
+  const today = await screen.findByRole("button", { name: /July 10th, 2026/ });
+  await waitFor(() => expect(today).toHaveFocus());
+  fireEvent.keyDown(today, { key: "ArrowDown" });
+
+  expect(screen.getByRole("button", { name: /July 17th, 2026/ })).toHaveFocus();
 });
