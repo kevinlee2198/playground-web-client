@@ -1,5 +1,6 @@
 "use client";
 
+import { NOTICED_AFTER_MS, useLastsLonger } from "@/hooks/use-lasts-longer";
 import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 
@@ -34,10 +35,11 @@ export function SendStatus() {
     () => sendsRunning > 0,
     () => false,
   );
+  const isSlow = useLastsLonger(isSending, NOTICED_AFTER_MS);
 
   return (
     <div aria-live="polite" className="sr-only">
-      {isSending ? t("sending") : null}
+      {isSlow ? t("sending") : null}
     </div>
   );
 }

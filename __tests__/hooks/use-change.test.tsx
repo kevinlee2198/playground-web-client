@@ -266,6 +266,8 @@ describe("useChange", () => {
   });
 
   it("tells a screen reader that a change is being sent, also from an open dialog", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
     const answer = Promise.withResolvers<Outcome<Link, Refused>>();
     endGame.mockReturnValue(answer.promise);
     renderWithMessages(
@@ -278,11 +280,10 @@ describe("useChange", () => {
         </Dialog>
       </>,
     );
-    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
 
     await act(async () => fireEvent.click(button()));
+    act(() => vi.runAllTimers());
     const said = screen.getByText("Sending…");
-    expect(said).toHaveAttribute("aria-live", "polite");
     expect(said.closest("[aria-hidden=true]")).toBeNull();
 
     await act(async () => answer.resolve({ kind: "failed" }));

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/components/chat/actions", () => ({
@@ -145,11 +145,14 @@ describe("ConversationView refused media", () => {
   });
 
   it("tells a screen reader that a message is being sent", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     const answer = Promise.withResolvers<Sent>();
     vi.mocked(sendMessage).mockReturnValue(answer.promise);
     renderWithMessages(<SendStatus />);
 
     await pressSend();
+    act(() => vi.advanceTimersByTime(300));
     expect(screen.getByText("Sending…")).toBeInTheDocument();
 
     await act(async () => answer.resolve(unusableFile));
