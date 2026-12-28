@@ -8,7 +8,7 @@ import { GameStatus } from "@/graphql/enums.generated";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
 import { hasResult } from "@/lib/constants";
-import { formatGameDate } from "@/lib/game-date";
+import { formatGameDate, isDateOnly } from "@/lib/game-date";
 import { useFormatter, useTranslations } from "next-intl";
 import { gamesByDay } from "./games-by-day";
 import type { SeasonGameFragment } from "./season-games.generated";
@@ -52,9 +52,11 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
       className="flex touch-manipulation items-center gap-3 rounded-xl border bg-card p-3 text-card-foreground transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <div className="w-24 shrink-0">
-        <TypographyMuted className="tabular-nums">
-          <GameTime game={game} style="clock" />
-        </TypographyMuted>
+        {isDateOnly(game) ? null : (
+          <TypographyMuted className="tabular-nums">
+            <GameTime game={game} style="clock" />
+          </TypographyMuted>
+        )}
         {status ? <TypographyMuted className="text-xs">{status}</TypographyMuted> : null}
       </div>
       <div className="min-w-0 flex-1 space-y-1">

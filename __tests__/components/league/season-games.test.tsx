@@ -60,6 +60,19 @@ describe("a game of the season", () => {
     expect(link).toHaveAccessibleName(`7:20 PM ${text}`);
   });
 
+  it("does not repeat the day of a game that was saved without a time", () => {
+    stubIntersectionObserver();
+    const sides = [mockSide("Reds", 3), mockSide("Blues", 1)];
+    renderGames(
+      mockSeasonGames([
+        mockSeasonGame({ gameStatus: GameStatus.FINALIZED, startDay: "2027-01-05", sides }),
+      ]),
+    );
+
+    expect(screen.getByRole("region", { name: "Tuesday, Jan 5, 2027" })).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAccessibleName("Final Reds 3 Blues 1");
+  });
+
   it("shows the sets won in a sport with sets", () => {
     stubIntersectionObserver();
     const sides = [3, 1].map((setsWon) => ({
