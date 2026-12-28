@@ -45,6 +45,7 @@ function renderItem(overrides: Partial<AddedToGameNotification> = {}) {
       startDate: "2026-11-21T11:00:00Z",
       localStart: "2026-11-22T00:00",
       startDay: "2026-11-22",
+      startedAt: null,
       timeZone: "Pacific/Auckland",
     },
     addedBy: { displayName: "Alice" },
@@ -77,6 +78,7 @@ describe("AddedToGameNotification", () => {
         startDate: "2026-11-23T03:00:00Z",
         localStart: "2026-11-22T22:00",
         startDay: null,
+        startedAt: null,
         timeZone: "America/New_York",
       },
     });

@@ -35,11 +35,36 @@ it("asks for the nearest games, however far ahead, when it has a location", () =
   });
 });
 
-it("asks for the finished games of the last 30 days", () => {
-  expect(askedFor({ gameStatus: "COMPLETE" }).filters).toMatchObject({
+it("asks for planned games in the same days as for all games", () => {
+  expect(askedFor({ gameStatus: "SCHEDULED" }).filters).toEqual({
+    startAfter: "2026-06-08T12:00:00.000Z",
+    startBefore: "2026-07-15T12:00:00.000Z",
+    gameStatuses: ["SCHEDULED"],
+  });
+});
+
+it("asks for the finished games of the last 30 days, also one with its planned day ahead", () => {
+  expect(askedFor({ gameStatus: "COMPLETE" }).filters).toEqual({
     startAfter: "2026-05-16T12:00:00.000Z",
     gameStatuses: ["COMPLETE", "FINALIZED", "FORFEITED"],
   });
+});
+
+it("asks for every live game, whatever its planned day", () => {
+  const nearLocation = { latitude: 30.27, longitude: -97.74, radiusMeters: 16093.44 };
+
+  expect(askedFor({ gameStatus: "IN_PROGRESS" }).filters).toEqual({
+    gameStatuses: ["IN_PROGRESS"],
+  });
+  expect(
+    askedFor({
+      gameStatus: "IN_PROGRESS",
+      sportType: "TENNIS",
+      lat: "30.27",
+      lng: "-97.74",
+      radius: "10",
+    }).filters,
+  ).toEqual({ gameStatuses: ["IN_PROGRESS"], sportType: "TENNIS", nearLocation });
 });
 
 it("takes CANCELLED, which no chip shows, for no filter", () => {

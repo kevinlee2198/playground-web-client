@@ -99,6 +99,7 @@ function form(overrides: Partial<FormProps> = {}) {
     <Form
       gameId="1"
       isRecorded={false}
+      isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
       metadata={basketball}
       sportType={SportType.BASKETBALL}
@@ -397,8 +398,8 @@ describe("UpdateGameForm's start date", () => {
     expect(await savedInput()).toEqual({ id: "1", localStart });
   });
 
-  it("is not offered for a game recorded after it was played", async () => {
-    renderForm({ isRecorded: true });
+  it("is not offered when it is fixed", async () => {
+    renderForm({ isStartFixed: true });
     expect(screen.queryByRole("button", { name: /Start Date/ })).toBeNull();
     changePeriods("2");
 

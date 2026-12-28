@@ -5,20 +5,26 @@ import { useNextPages } from "@/hooks/use-next-pages";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { stubIntersectionObserver } from "../helpers/intersection-observer";
 
-type Page = Parameters<typeof useNextPages<string>>[0];
+type Edge = { node: { id: string } };
+type Page = Parameters<typeof useNextPages<Edge>>[0];
 type Answer = ReadResult<Page>;
 
 const readPage = vi.fn<(after: string) => Promise<Answer>>();
 
-function listOf(id: string): Page {
-  return { edges: [id], pageInfo: { hasNextPage: true, endCursor: `after-${id}` } };
+function listOf(...ids: string[]): Page {
+  return {
+    edges: ids.map((id) => ({ node: { id } })),
+    pageInfo: { hasNextPage: true, endCursor: `after-${ids.at(-1)}` },
+  };
 }
 
-function lastPage(id: string): Answer {
-  return {
-    kind: "loaded",
-    data: { edges: [id], pageInfo: { hasNextPage: false, endCursor: `after-${id}` } },
-  };
+function lastPage(...ids: string[]): Answer {
+  const { edges, pageInfo } = listOf(...ids);
+  return { kind: "loaded", data: { edges, pageInfo: { ...pageInfo, hasNextPage: false } } };
+}
+
+function idsOf(edges: Edge[]) {
+  return edges.map(({ node }) => node.id);
 }
 
 function renderList(firstPage: Page) {
@@ -39,7 +45,7 @@ it("leaves a new list alone when a page arrives for the list before it", async (
 
   await act(async () => late.resolve(lastPage("old-2")));
 
-  expect(result.current.edges).toEqual(["new-1"]);
+  expect(idsOf(result.current.edges)).toEqual(["new-1"]);
   expect(result.current.hasNextPage).toBe(true);
 });
 
@@ -60,7 +66,7 @@ it("loads the next page of a new list while the request of the list before it is
   expect(result.current.failure).toBeNull();
 
   await act(async () => newAnswer.resolve(lastPage("new-2")));
-  expect(result.current.edges).toEqual(["new-1", "new-2"]);
+  expect(idsOf(result.current.edges)).toEqual(["new-1", "new-2"]);
   expect(result.current.isPending).toBe(false);
 });
 
@@ -78,7 +84,24 @@ it("adds the next page once when a list comes back while its first request is st
   await act(async () => first.resolve(lastPage("a-2")));
   await act(async () => second.resolve(lastPage("a-2")));
 
-  expect(result.current.edges).toEqual(["a-1", "a-2"]);
+  expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2"]);
+});
+
+it("shows an entry once that comes again on a later page, and goes on after that page", async () => {
+  readPage
+    .mockResolvedValueOnce({ kind: "loaded", data: listOf("a-3", "a-1") })
+    .mockResolvedValueOnce({ kind: "loaded", data: listOf("a-2") })
+    .mockResolvedValueOnce(lastPage("a-4"));
+  const { result } = renderList(listOf("a-1", "a-2"));
+  const loadNextPage = () => act(async () => result.current.loadNextPage());
+
+  await loadNextPage();
+  expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2", "a-3"]);
+  await loadNextPage();
+  await loadNextPage();
+
+  expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2", "a-3", "a-4"]);
+  expect(readPage.mock.calls).toEqual([["after-a-2"], ["after-a-1"], ["after-a-2"]]);
 });
 
 it("leaves a new list alone when the list before it asks for more too late", async () => {
@@ -89,7 +112,7 @@ it("leaves a new list alone when the list before it asks for more too late", asy
 
   await act(async () => loadOldNextPage());
 
-  expect(result.current.edges).toEqual(["new-1"]);
+  expect(idsOf(result.current.edges)).toEqual(["new-1"]);
 });
 
 it("keeps the list when the first page is a new object with the same edges", async () => {
@@ -100,7 +123,7 @@ it("keeps the list when the first page is a new object with the same edges", asy
 
   rerender({ ...firstPage });
 
-  expect(result.current.edges).toEqual(["a-1", "a-2"]);
+  expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2"]);
 });
 
 it("goes on from the last page it loaded, also after a failure, and stops at the end", async () => {
@@ -113,11 +136,11 @@ it("goes on from the last page it loaded, also after a failure, and stops at the
 
   await loadNextPage();
   await loadNextPage();
-  expect(result.current.edges).toEqual(["a-1", "a-2"]);
+  expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2"]);
   await loadNextPage();
   await loadNextPage();
 
-  expect(result.current.edges).toEqual(["a-1", "a-2", "a-3"]);
+  expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2", "a-3"]);
   expect(result.current.hasNextPage).toBe(false);
   expect(readPage.mock.calls).toEqual([["after-a-1"], ["after-a-2"], ["after-a-2"]]);
 });
@@ -143,7 +166,7 @@ it.each([
 
     await act(async () => retry.resolve(lastPage("a-2")));
     expect(result.current.failure).toBeNull();
-    expect(result.current.edges).toEqual(["a-1", "a-2"]);
+    expect(idsOf(result.current.edges)).toEqual(["a-1", "a-2"]);
   },
 );
 

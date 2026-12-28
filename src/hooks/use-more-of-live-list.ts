@@ -1,25 +1,12 @@
 import type { ReadResult } from "@/lib/graphql/read-for";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { MorePages, Page } from "./use-next-pages";
+import type { MorePages } from "./use-next-pages";
 
 interface PageRequest {
   after: string;
   isPending: boolean;
   failure: MorePages["failure"];
-}
-
-export function withNextPage<TEdge extends { node: { id: string } }>(
-  shown: Page<TEdge>,
-  after: string,
-  page: Page<TEdge>,
-): Page<TEdge> {
-  if (shown.pageInfo.endCursor !== after) return shown;
-  const ids = new Set(shown.edges.map(({ node }) => node.id));
-  return {
-    edges: [...shown.edges, ...page.edges.filter(({ node }) => !ids.has(node.id))],
-    pageInfo: page.pageInfo,
-  };
 }
 
 export function useMoreOfLiveList(

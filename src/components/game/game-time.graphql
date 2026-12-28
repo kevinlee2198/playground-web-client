@@ -1,6 +1,11 @@
-fragment GameTime on Game {
+fragment GamePlan on Game {
   startDate
   localStart
   startDay
   timeZone
+}
+
+fragment GameTime on Game {
+  ...GamePlan
+  startedAt
 }

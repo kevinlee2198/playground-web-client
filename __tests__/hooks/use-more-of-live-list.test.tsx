@@ -1,7 +1,8 @@
 import { act, fireEvent, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EndOfList } from "@/components/playground/end-of-list";
-import { useMoreOfLiveList, withNextPage } from "@/hooks/use-more-of-live-list";
+import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
+import { withNextPage } from "@/hooks/use-next-pages";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { stubIntersectionObserver } from "../helpers/intersection-observer";
 import { renderWithMessages } from "../helpers/render-with-messages";

@@ -111,6 +111,19 @@ describe("GameDetailHero", () => {
     );
   });
 
+  it("shows the real start as soon as an update says that the game has started", () => {
+    const planned = basketballGameDetail({ gameStatus: GameStatus.SCHEDULED });
+    const { container, rerender } = render(<GameDetailHero game={planned} />);
+
+    rerender(
+      <GameDetailHero
+        game={{ ...planned, gameStatus: GameStatus.IN_PROGRESS, startedAt: "2026-03-09T23:05:00Z" }}
+      />,
+    );
+
+    expect(container.querySelector("time")).toHaveTextContent(/^Monday, Mar 9, 2026, 7:05\sPM EDT$/);
+  });
+
   it("renders matchup headline for SCHEDULED game", () => {
     renderHero({ gameStatus: GameStatus.SCHEDULED });
 
