@@ -49,15 +49,15 @@ vi.mock("@/components/game/manage-editors-dialog", () => ({
 
 vi.mock("@/components/game/update-game-form", () => ({
   UpdateGameForm: ({
-    isRecorded,
+    isStartFixed,
     currentLocalStart,
     change: [, send],
   }: Pick<
     Parameters<typeof UpdateGameForm>[0],
-    "isRecorded" | "currentLocalStart" | "change"
+    "isStartFixed" | "currentLocalStart" | "change"
   >) => (
     <div data-testid="update-form">
-      {isRecorded ? "Start fixed" : "Start editable"} {currentLocalStart}
+      {isStartFixed ? "Start fixed" : "Start editable"} {currentLocalStart}
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
@@ -314,14 +314,19 @@ describe("GameDetailActions", () => {
   });
 
   it.each([
-    ["editable for a planned game", null, "Start editable"],
+    ["editable for a planned game", {}, "Start editable"],
     [
       "fixed for a game recorded after it was played",
-      { recordedBy: null },
+      { recording: { recordedBy: null } },
       "Start fixed",
     ],
-  ])("keeps the start date %s", (_what, recording, shown) => {
-    render(<GameDetailActions game={makeGame({ recording, canUpdate: true })} />);
+    [
+      "fixed for a started game, which shows its real start",
+      { gameStatus: GameStatus.IN_PROGRESS, startedAt: "2026-03-10T19:40:00Z" },
+      "Start fixed",
+    ],
+  ])("keeps the start date %s", (_what, game, shown) => {
+    render(<GameDetailActions game={makeGame({ ...game, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 

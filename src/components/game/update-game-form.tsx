@@ -27,6 +27,7 @@ interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
   gameId: string;
   isRecorded: boolean;
+  isStartFixed: boolean;
   currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
@@ -125,6 +126,7 @@ export function UpdateGameForm({
   change: [isPending, send],
   gameId,
   isRecorded,
+  isStartFixed,
   currentLocalStart,
   metadata,
   sportType,
@@ -183,7 +185,7 @@ export function UpdateGameForm({
       }}
       className="space-y-4"
     >
-      {!isRecorded && (
+      {!isStartFixed && (
         <form.Field name="localStart">
           {(field) => (
             <FormDateTimeField
