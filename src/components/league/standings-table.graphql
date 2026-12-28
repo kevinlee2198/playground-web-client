@@ -1,0 +1,12 @@
+fragment StandingsRow on StandingRow {
+  rank
+  team {
+    id
+    name
+  }
+  gamesPlayed
+  wins
+  ties
+  losses
+  winPct
+}

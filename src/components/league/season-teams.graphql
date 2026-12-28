@@ -1,0 +1,5 @@
+fragment SeasonTeam on LeagueTeam {
+  id
+  name
+  color
+}

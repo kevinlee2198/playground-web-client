@@ -31,7 +31,7 @@ function plainSpaces(text: string | null) {
 
 function formatAll(timeZone: string, game: GameDateSource): Record<GameDateStyle, string> {
   const format = createFormatter({ locale: "en", timeZone });
-  const styles: GameDateStyle[] = ["card", "hero", "short", "notification"];
+  const styles: GameDateStyle[] = ["card", "hero", "short", "notification", "day", "clock"];
   return Object.fromEntries(
     styles.map((style) => [style, formatGameDate(format, game, style).replace(/\s+/g, " ")]),
   ) as Record<GameDateStyle, string>;
@@ -56,6 +56,8 @@ describe("game-date", () => {
         hero: "Sunday, Nov 22, 2026",
         short: "Nov 22",
         notification: "Nov 22, 2026",
+        day: "Sunday, Nov 22, 2026",
+        clock: "Nov 22",
       });
       for (const text of Object.values(formatted)) {
         expect(text).not.toMatch(/\d:\d\d/);
@@ -70,6 +72,8 @@ describe("game-date", () => {
         hero: "Saturday, Jul 4, 2026, 7:00 PM EDT",
         short: "Jul 4 · 7:00 PM",
         notification: "Jul 4, 2026",
+        day: "Saturday, Jul 4, 2026",
+        clock: "7:00 PM",
       });
     }
   });

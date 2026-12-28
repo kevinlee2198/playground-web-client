@@ -191,6 +191,20 @@ describe("TabBar", () => {
     expect(gamesLink).toHaveAttribute("aria-current", "page");
   });
 
+  it("marks Games on a league's page, and leads from there to the games", () => {
+    setupAuthenticated("/league/7");
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+
+    renderInApp(<TabBar signedInOnServer />);
+
+    const gamesLink = screen.getByRole("link", { name: "Games" });
+    expect(gamesLink).toHaveAttribute("aria-current", "true");
+    expect(fireEvent.click(gamesLink)).toBe(true);
+    expect(scrollTo).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   describe("tapping the tab of the current page", () => {
     function emulateReducedMotion(reduce: boolean): void {
       vi.stubGlobal(

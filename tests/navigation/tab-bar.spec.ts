@@ -4,6 +4,8 @@ import { answerChatPage, answerConversations } from "../fixtures/chat-answers";
 import { serveChatEvents } from "../fixtures/chat-events";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerGames } from "../fixtures/game-list-answers";
+import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockChatRoomDetail, mockChatRoomListNode, mockTextMessage } from "../fixtures/mock-data/chat";
 
 function messagesTab(page: Page) {
@@ -73,6 +75,26 @@ test.describe("Tab Bar", () => {
     const feedTab = authenticatedPage.getByRole("link", { name: "Feed" });
     await expect(feedTab).toBeVisible();
     await expect(feedTab).toHaveAttribute("aria-current", "page");
+  });
+
+  test("authenticated: Games is marked on a league's page and leads to the games", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerLeague(next);
+    answerSeason(next);
+    answerGames(next);
+    await authenticatedPage.goto("/en/league/7");
+    const gamesTab = authenticatedPage
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Games" });
+    await expect(gamesTab).toHaveAttribute("aria-current", "true");
+    await waitUntilLive(gamesTab);
+
+    await gamesTab.click();
+
+    await expect(authenticatedPage).toHaveURL(/\/en\/games$/);
+    await expect(authenticatedPage.locator("main a[href$='/game/game-1']")).toBeVisible();
   });
 
   test("the number of unread chats shows on every page and goes when they are read elsewhere", async ({

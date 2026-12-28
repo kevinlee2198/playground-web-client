@@ -1,0 +1,28 @@
+fragment SeasonGame on Game {
+  id
+  ...GameTime
+  gameStatus
+  participants(first: 2) {
+    edges {
+      node {
+        __typename
+        id
+        ... on TeamInstance {
+          name
+        }
+        score {
+          __typename
+          ... on PointsScore {
+            points
+          }
+          ... on SetsScore {
+            setsWon
+          }
+          ... on TennisScore {
+            setsWon
+          }
+        }
+      }
+    }
+  }
+}
