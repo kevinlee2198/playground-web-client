@@ -118,7 +118,7 @@ function seasonPart(part: ReactNode) {
 
 async function GamesPart({ leagueId, seasonId }: SeasonPartProps) {
   const games = await loadSeasonGames({ leagueId, seasonId });
-  if (games.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (games.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
   if (games.data.edges.length === 0) return <NothingYet missing="games" />;
   return <SeasonGames leagueId={leagueId} seasonId={seasonId} firstPage={games.data} />;
 }
@@ -130,7 +130,7 @@ async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
     { leagueId, seasonId },
     ({ league }) => league?.season?.standings,
   );
-  if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
   if (standings.data.length === 0) return <NothingYet missing="teams" />;
   return <StandingsTable rows={standings.data} />;
 }
@@ -142,7 +142,7 @@ async function TeamsPart({ leagueId, seasonId }: SeasonPartProps) {
     { leagueId, seasonId },
     ({ league }) => league?.season?.teams,
   );
-  if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
   if (teams.data.edges.length === 0) return <NothingYet missing="teams" />;
   return <SeasonTeams teams={teams.data.edges.map(({ node }) => node)} />;
 }

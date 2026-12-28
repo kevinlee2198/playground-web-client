@@ -35,3 +35,16 @@ it("announces the failure anew when the next address cannot be loaded either, an
   expect(screen.getByRole("alert")).not.toBe(alert);
   expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
 });
+
+it("keeps the announced failure when only the address changes, on a page that names what the failure changes with", () => {
+  address.search = new URLSearchParams("tab=games");
+  const { rerender } = renderWithMessages(<PageLoadError headingId="section" changesWith="72" />);
+  const alert = screen.getByRole("alert");
+
+  address.search = new URLSearchParams("tab=table");
+  rerender(<PageLoadError headingId="section" changesWith="72" />);
+  expect(screen.getByRole("alert")).toBe(alert);
+
+  rerender(<PageLoadError headingId="section" changesWith="71" />);
+  expect(screen.getByRole("alert")).not.toBe(alert);
+});
