@@ -1,7 +1,7 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { BlockedUsersDocument } from "@/app/api/read/blocked-users/blocked-users.generated";
-import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
-import { UserPreferencesDocument } from "@/app/[locale]/settings/settings.generated";
+import { BlockedUsersDocument } from "@/features/people/reads/blocked-users.generated";
+import { FollowRequestsDocument } from "@/features/people/reads/follow-requests.generated";
+import { UserPreferencesDocument } from "@/features/settings/settings.generated";
 import { answer } from "./graphql-mock";
 import { mockBlockedUsersResponse } from "./mock-data/blocked-users";
 import { mockFollowRequestsResponse } from "./mock-data/follow-requests";

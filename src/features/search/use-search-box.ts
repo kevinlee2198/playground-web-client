@@ -1,5 +1,5 @@
 import { useRecentSearches } from "@/hooks/use-recent-searches";
-import { useSearchResults } from "@/hooks/use-search-results";
+import { useSearchResults } from "@/features/search/use-search-results";
 import { getPathname, useRouter } from "@/i18n/navigation";
 import type { Autocomplete } from "@base-ui/react/autocomplete";
 import { useLocale } from "next-intl";

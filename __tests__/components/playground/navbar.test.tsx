@@ -46,10 +46,10 @@ vi.mock("@/components/auth/auth-button", () => ({
 vi.mock("@/features/notifications/notification-bell", () => ({
   NotificationBell: () => <div data-testid="notification-bell" />,
 }));
-vi.mock("@/components/search/mobile-search-overlay", () => ({
+vi.mock("@/features/search/mobile-search-overlay", () => ({
   MobileSearchOverlay: () => <div data-testid="mobile-search-overlay" />,
 }));
-vi.mock("@/components/search/navbar-search", () => ({
+vi.mock("@/features/search/navbar-search", () => ({
   NavbarSearch: () => <div data-testid="navbar-search" />,
 }));
 

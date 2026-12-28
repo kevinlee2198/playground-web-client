@@ -4,7 +4,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubEndOfListInView, stubIntersectionObserver } from "../../helpers/intersection-observer";
-import type { readFollowers } from "@/app/api/read/followers/read-followers";
+import type { readFollowers } from "@/features/people/reads/read-followers";
 
 const {
   mockReadFollowers,
@@ -24,7 +24,7 @@ const {
   mockRefresh: vi.fn(),
 }));
 
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   followUser: mockFollowUser,
   unfollowUser: mockUnfollowUser,
   removeFollower: mockRemoveFollower,
@@ -32,11 +32,11 @@ vi.mock("@/components/profile/actions", () => ({
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 
-vi.mock("@/app/api/read/followers/read-followers", () => ({
+vi.mock("@/features/people/reads/read-followers", () => ({
   readFollowers: mockReadFollowers,
 }));
 
-vi.mock("@/app/api/read/following/read-following", () => ({
+vi.mock("@/features/people/reads/read-following", () => ({
   readFollowing: mockReadFollowing,
 }));
 
@@ -61,7 +61,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-import { FollowListDialog } from "@/components/profile/follow-list-dialog";
+import { FollowListDialog } from "@/features/people/follow-list-dialog";
 
 type FollowListAnswer = Awaited<ReturnType<typeof readFollowers>>;
 

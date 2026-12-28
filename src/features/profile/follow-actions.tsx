@@ -23,10 +23,10 @@ import { useRouter } from "@/i18n/navigation";
 import { Ban, MoreVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { blockUser } from "./actions";
+import { blockUser } from "@/features/people/actions";
 import type { FollowActionsFragment } from "./follow-actions.generated";
-import { FollowButton } from "./follow-button";
-import { FollowsYouBadge } from "./follows-you-badge";
+import { FollowButton } from "@/features/people/follow-button";
+import { FollowsYouBadge } from "@/features/people/follows-you-badge";
 
 interface FollowActionsProps {
   user: FollowActionsFragment;

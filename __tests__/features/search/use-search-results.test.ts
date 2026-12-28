@@ -1,15 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { found, foundPeople, type SearchAnswer } from "../helpers/found-users";
+import { found, foundPeople, type SearchAnswer } from "../../helpers/found-users";
 
 const { readSearchUsers } = vi.hoisted(() => ({
   readSearchUsers: vi.fn<(variables: unknown, signal: AbortSignal) => Promise<SearchAnswer>>(),
 }));
 
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 
-import { useSearchResults } from "@/hooks/use-search-results";
+import { useSearchResults } from "@/features/search/use-search-results";
 
 const ali = found("alice", "Alice");
 const bob = found("bob", "Bob");

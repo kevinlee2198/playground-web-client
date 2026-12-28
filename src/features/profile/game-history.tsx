@@ -1,4 +1,4 @@
-import type { ProfileGamesQuery } from "@/app/[locale]/user/[username]/profile-games.generated";
+import type { ProfileGamesQuery } from "@/features/profile/profile-games.generated";
 import { GameCard } from "@/components/game/game-card";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { buttonVariants } from "@/components/ui/button-variants";

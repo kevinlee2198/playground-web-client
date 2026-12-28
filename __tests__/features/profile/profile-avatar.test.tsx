@@ -24,8 +24,8 @@ import {
   deleteResource,
   requestProfilePictureUpload,
 } from "@/app/[locale]/upload/actions";
-import { ProfileAvatar } from "@/components/profile/profile-avatar";
-import type { ProfileAvatarFragment } from "@/components/profile/profile-avatar.generated";
+import { ProfileAvatar } from "@/features/profile/profile-avatar";
+import type { ProfileAvatarFragment } from "@/features/profile/profile-avatar.generated";
 import { toast } from "@/components/ui/toast";
 import { uploadToS3 } from "@/lib/s3-upload";
 

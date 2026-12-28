@@ -1,7 +1,7 @@
 "use client";
 
-import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
-import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.generated";
+import { readSearchUsers } from "@/features/search/reads/read-search-users";
+import type { SearchUsersQuery } from "@/features/search/reads/search-users.generated";
 import { LoadMore } from "@/components/playground/load-more";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useNextPages } from "@/hooks/use-next-pages";

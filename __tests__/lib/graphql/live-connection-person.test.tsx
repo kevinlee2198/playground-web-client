@@ -32,10 +32,10 @@ vi.mock("@/features/notifications/reads/read-notifications", () => ({
   readNotifications: async () => ({ kind: "failed" }),
 }));
 vi.mock("@/features/notifications/actions", () => ({ markNotificationsRead: vi.fn() }));
-vi.mock("@/components/profile/actions", () => ({}));
+vi.mock("@/features/people/actions", () => ({}));
 vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
-vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));
-vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
+vi.mock("@/features/search/navbar-search", () => ({ NavbarSearch: () => null }));
+vi.mock("@/features/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
 import { PagePerson } from "@/components/auth/page-person";
 import { Navbar } from "@/components/playground/navbar";

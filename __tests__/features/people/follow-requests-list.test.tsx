@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FollowRequestsQuery } from "@/app/api/read/follow-requests/follow-requests.generated";
+import type { FollowRequestsQuery } from "@/features/people/reads/follow-requests.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -15,9 +15,9 @@ const { readFollowRequests, approve, decline, toast } = vi.hoisted(() => ({
   toast: { add: vi.fn() },
 }));
 
-vi.mock("@/app/api/read/follow-requests/read-follow-requests", () => ({ readFollowRequests }));
+vi.mock("@/features/people/reads/read-follow-requests", () => ({ readFollowRequests }));
 
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   approveFollowRequest: approve,
   declineFollowRequest: decline,
 }));
@@ -44,7 +44,7 @@ vi.mock("@/components/ui/user-avatar", () => ({
   getInitials: () => "AB",
 }));
 
-import { FollowRequestsList } from "@/components/profile/follow-requests-list";
+import { FollowRequestsList } from "@/features/people/follow-requests-list";
 
 const WORKED = { kind: "worked", data: {} };
 const lastPage = { hasNextPage: false, endCursor: null };

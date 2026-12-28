@@ -1,4 +1,4 @@
-import type { PreferencesFieldsFragment } from "@/app/[locale]/settings/settings.generated";
+import type { PreferencesFieldsFragment } from "@/features/settings/settings.generated";
 
 export function mockPreferencesResponse(
   overrides?: Partial<PreferencesFieldsFragment>,

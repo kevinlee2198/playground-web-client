@@ -1,4 +1,4 @@
-import type { ProfilePageQuery } from "@/app/[locale]/user/[username]/profile-page.generated";
+import type { ProfilePageQuery } from "@/features/profile/profile-page.generated";
 import { TEST_USER } from "../auth.fixture";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
 

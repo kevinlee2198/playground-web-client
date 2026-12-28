@@ -1,5 +1,5 @@
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { searchHref, userHref, type SearchBox } from "@/hooks/use-search-box";
+import { searchHref, userHref, type SearchBox } from "@/features/search/use-search-box";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { Autocomplete } from "@base-ui/react/autocomplete";

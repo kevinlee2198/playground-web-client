@@ -1,5 +1,5 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
+import { ProfileGamesDocument } from "@/features/profile/profile-games.generated";
 import { FeedGamesDocument } from "@/features/home/reads/feed-games.generated";
 import { GamesDocument } from "@/app/api/read/games/games.generated";
 import type { GameCardFragment } from "@/components/game/game-card.generated";

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { BlockedUsersQuery } from "@/app/api/read/blocked-users/blocked-users.generated";
+import type { BlockedUsersQuery } from "@/features/people/reads/blocked-users.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -14,12 +14,12 @@ const { readBlockedUsers, unblockUser, toast } = vi.hoisted(() => ({
   toast: { add: vi.fn() },
 }));
 
-vi.mock("@/app/api/read/blocked-users/read-blocked-users", () => ({ readBlockedUsers }));
-vi.mock("@/components/profile/actions", () => ({ unblockUser }));
+vi.mock("@/features/people/reads/read-blocked-users", () => ({ readBlockedUsers }));
+vi.mock("@/features/people/actions", () => ({ unblockUser }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
 
-import { BlockedUsersList } from "@/app/[locale]/settings/blocked/blocked-users-list";
+import { BlockedUsersList } from "@/features/people/blocked-users-list";
 
 const NOBODY_BLOCKED = "You haven't blocked anyone";
 const WORKED = { kind: "worked", data: { __typename: "UnblockUserResponse" } };

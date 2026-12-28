@@ -1,9 +1,9 @@
 import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
-import { GameHistory } from "@/components/profile/game-history";
+import { GameHistory } from "@/features/profile/game-history";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
-import { ProfileHeader } from "@/components/profile/profile-header";
+import { ProfileHeader } from "@/features/profile/profile-header";
 import {
   Empty,
   EmptyDescription,
@@ -21,8 +21,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { cache, Suspense } from "react";
-import { ProfileGamesDocument } from "./profile-games.generated";
-import { ProfilePageDocument } from "./profile-page.generated";
+import { ProfileGamesDocument } from "@/features/profile/profile-games.generated";
+import { ProfilePageDocument } from "@/features/profile/profile-page.generated";
 
 interface PageProps {
   params: Promise<{ locale: string; username: string }>;

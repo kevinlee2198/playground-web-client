@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
 
-vi.mock("@/components/profile/actions", () => ({ followUser: vi.fn(), blockUser: vi.fn() }));
+vi.mock("@/features/people/actions", () => ({ followUser: vi.fn(), blockUser: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
@@ -11,8 +11,8 @@ vi.mock("@/components/chat/message-button", () => ({
   MessageButton: ({ whyNot }: { whyNot?: string }) => <p>{whyNot ?? "can write"}</p>,
 }));
 
-import { blockUser, followUser } from "@/components/profile/actions";
-import { FollowActions } from "@/components/profile/follow-actions";
+import { blockUser, followUser } from "@/features/people/actions";
+import { FollowActions } from "@/features/profile/follow-actions";
 import { toast } from "@/components/ui/toast";
 import { mockProfile } from "../../../tests/fixtures/mock-data/user";
 import { renderWithMessages } from "../../helpers/render-with-messages";

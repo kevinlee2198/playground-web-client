@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MutualFollowsQuery } from "@/app/api/read/mutual-follows/mutual-follows.generated";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import type { UserRefFragment } from "@/graphql/user.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
@@ -16,8 +16,8 @@ const { readMutualFollows, readSearchUsers, followUser } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/api/read/mutual-follows/read-mutual-follows", () => ({ readMutualFollows }));
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
-vi.mock("@/components/profile/actions", () => ({ followUser }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/people/actions", () => ({ followUser }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 

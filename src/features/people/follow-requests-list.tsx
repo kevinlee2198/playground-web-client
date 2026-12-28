@@ -1,7 +1,7 @@
 "use client";
 
-import type { FollowRequestsQuery } from "@/app/api/read/follow-requests/follow-requests.generated";
-import { readFollowRequests } from "@/app/api/read/follow-requests/read-follow-requests";
+import type { FollowRequestsQuery } from "@/features/people/reads/follow-requests.generated";
+import { readFollowRequests } from "@/features/people/reads/read-follow-requests";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { getInitials } from "@/components/ui/user-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";

@@ -1,7 +1,7 @@
 "use client";
 
-import { readFollowers } from "@/app/api/read/followers/read-followers";
-import { readFollowing } from "@/app/api/read/following/read-following";
+import { readFollowers } from "@/features/people/reads/read-followers";
+import { readFollowing } from "@/features/people/reads/read-following";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { LoadError } from "@/components/playground/load-error";
 import { getInitials } from "@/components/ui/user-avatar";

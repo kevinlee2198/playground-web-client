@@ -18,7 +18,7 @@ import type { UpdateUserPreferencesInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { useTranslations } from "next-intl";
 import { useOptimistic } from "react";
-import { updatePreferences } from "../actions";
+import { updatePreferences } from "./actions";
 
 interface PrivacySettingsFormProps {
   profileVisibility: ProfileVisibility;

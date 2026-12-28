@@ -1,5 +1,5 @@
-import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.generated";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import type { SearchUsersQuery } from "@/features/search/reads/search-users.generated";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 
 export function mockFoundUser(
   overrides?: Partial<UserSearchResultFragment>,

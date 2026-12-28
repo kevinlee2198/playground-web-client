@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchBox } from "@/hooks/use-search-box";
+import { useSearchBox } from "@/features/search/use-search-box";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useRef, useState, type FocusEvent } from "react";
 import { SearchField } from "./search-field";

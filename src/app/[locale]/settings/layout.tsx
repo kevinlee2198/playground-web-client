@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SettingsSidebarNav } from "./settings-sidebar-nav";
+import { SettingsSidebarNav } from "@/features/settings/settings-sidebar-nav";
 
 export const metadata: Metadata = {
   title: "Settings | Playground",

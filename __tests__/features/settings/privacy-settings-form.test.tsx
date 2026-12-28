@@ -1,12 +1,12 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
-vi.mock("@/app/[locale]/settings/actions", () => ({ updatePreferences: vi.fn() }));
+vi.mock("@/features/settings/actions", () => ({ updatePreferences: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { updatePreferences } from "@/app/[locale]/settings/actions";
-import { PrivacySettingsForm } from "@/app/[locale]/settings/privacy/privacy-settings-form";
+import { updatePreferences } from "@/features/settings/actions";
+import { PrivacySettingsForm } from "@/features/settings/privacy-settings-form";
 import { toast } from "@/components/ui/toast";
 import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { pickOption } from "../../helpers/pick-option";

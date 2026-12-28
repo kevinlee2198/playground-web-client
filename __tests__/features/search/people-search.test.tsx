@@ -6,10 +6,10 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { readSearchUsers } = vi.hoisted(() => ({ readSearchUsers: vi.fn() }));
 
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 
-import { PeopleSearch } from "@/components/search/people-search";
-import { useSearchResults } from "@/hooks/use-search-results";
+import { PeopleSearch } from "@/features/search/people-search";
+import { useSearchResults } from "@/features/search/use-search-results";
 
 function Search() {
   const [text, setText] = useState("");

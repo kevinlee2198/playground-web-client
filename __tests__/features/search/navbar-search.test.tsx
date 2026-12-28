@@ -12,7 +12,7 @@ const { readSearchUsers, router } = vi.hoisted(() => ({
   router: { push: vi.fn() },
 }));
 
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",
@@ -34,7 +34,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-import { NavbarSearch } from "@/components/search/navbar-search";
+import { NavbarSearch } from "@/features/search/navbar-search";
 
 const followedLink = vi.fn();
 

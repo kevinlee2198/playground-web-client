@@ -1,9 +1,9 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { Fragment, StrictMode, type ComponentProps, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
-import { found, foundPeople, type SearchAnswer } from "../../helpers/found-users";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
+import { found, foundPeople, type SearchAnswer } from "../helpers/found-users";
+import { renderWithMessages } from "../helpers/render-with-messages";
 
 const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
   page: { viewer: null as { name: string } | null },
@@ -13,8 +13,8 @@ const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/graphql/read-for", () => ({ readFor }));
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
-vi.mock("@/components/profile/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/people/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/playground/page-for", () => ({
@@ -28,7 +28,7 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
 
 import SearchPage from "@/app/[locale]/search/page";
-import { followUser, unfollowUser } from "@/components/profile/actions";
+import { followUser, unfollowUser } from "@/features/people/actions";
 import { toast } from "@/components/ui/toast";
 
 const FAILED: SearchAnswer = { kind: "failed" };

@@ -2,13 +2,13 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/components/profile/actions", () => ({ updateUser: vi.fn() }));
+vi.mock("@/features/people/actions", () => ({ updateUser: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { updateUser } from "@/components/profile/actions";
-import { EditableBiography } from "@/components/profile/editable-biography";
-import { EditableDisplayName } from "@/components/profile/editable-display-name";
+import { updateUser } from "@/features/people/actions";
+import { EditableBiography } from "@/features/profile/editable-biography";
+import { EditableDisplayName } from "@/features/profile/editable-display-name";
 import { toast } from "@/components/ui/toast";
 
 type Answer = Awaited<ReturnType<typeof updateUser>>;

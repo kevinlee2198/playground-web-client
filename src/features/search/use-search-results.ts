@@ -1,5 +1,5 @@
-import { readSearchUsers } from "@/app/api/read/search-users/read-search-users";
-import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.generated";
+import { readSearchUsers } from "@/features/search/reads/read-search-users";
+import type { SearchUsersQuery } from "@/features/search/reads/search-users.generated";
 import { useDebounce } from "@/hooks/use-debounce";
 import { useEffect, useState } from "react";
 

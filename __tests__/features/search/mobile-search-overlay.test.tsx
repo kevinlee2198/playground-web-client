@@ -5,7 +5,7 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { router } = vi.hoisted(() => ({ router: { push: vi.fn() } }));
 
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers: vi.fn() }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
   getPathname: () => "/en/search",
@@ -28,7 +28,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-import { MobileSearchOverlay } from "@/components/search/mobile-search-overlay";
+import { MobileSearchOverlay } from "@/features/search/mobile-search-overlay";
 
 const onOpenChange = vi.fn();
 

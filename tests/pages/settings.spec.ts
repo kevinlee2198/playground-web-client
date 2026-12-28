@@ -1,7 +1,7 @@
 import {
   UpdateUserPreferencesDocument,
   UserPreferencesDocument,
-} from "@/app/[locale]/settings/settings.generated";
+} from "@/features/settings/settings.generated";
 import type { ProfileVisibility } from "@/graphql/enums.generated";
 import { accountMenu, signInInTheBar } from "../fixtures/app-bar";
 import { answer } from "../fixtures/graphql-mock";

@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { EditableBiography } from "./editable-biography";
 import { EditableDisplayName } from "./editable-display-name";
 import { FollowActions } from "./follow-actions";
-import { FollowCounts } from "./follow-counts";
+import { FollowCounts } from "@/features/people/follow-counts";
 import { ProfileAvatar } from "./profile-avatar";
 import type { ProfileHeaderFragment } from "./profile-header.generated";
 

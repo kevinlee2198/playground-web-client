@@ -1,5 +1,5 @@
 import type { NotificationEntry_FollowRequestReceivedNotification_Fragment as FollowRequestNotification } from "@/features/notifications/notification-item.generated";
-import type { FollowRequestItemFragment } from "@/components/profile/follow-requests-list.generated";
+import type { FollowRequestItemFragment } from "@/features/people/follow-requests-list.generated";
 import { FOLLOW_REQUESTER_USER_ID } from "../test-ids";
 import { buildConnection } from "./connection";
 

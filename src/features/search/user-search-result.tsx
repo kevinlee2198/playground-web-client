@@ -1,7 +1,7 @@
 "use client";
 
-import { FollowButton } from "@/components/profile/follow-button";
-import { FollowsYouBadge } from "@/components/profile/follows-you-badge";
+import { FollowButton } from "@/features/people/follow-button";
+import { FollowsYouBadge } from "@/features/people/follows-you-badge";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useRef } from "react";

@@ -3,11 +3,11 @@ import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 
-vi.mock("@/components/profile/follow-list-dialog", () => ({
+vi.mock("@/features/people/follow-list-dialog", () => ({
   FollowListDialog: () => null,
 }));
 
-vi.mock("@/components/profile/follow-actions", () => ({ FollowActions: () => null }));
+vi.mock("@/features/profile/follow-actions", () => ({ FollowActions: () => null }));
 
 vi.mock("next-intl/server", async () => {
   const { createTranslator } = await import("next-intl");
@@ -17,16 +17,16 @@ vi.mock("next-intl/server", async () => {
   };
 });
 
-vi.mock("@/components/profile/profile-avatar", () => ({ ProfileAvatar: () => null }));
-vi.mock("@/components/profile/editable-display-name", () => ({
+vi.mock("@/features/profile/profile-avatar", () => ({ ProfileAvatar: () => null }));
+vi.mock("@/features/profile/editable-display-name", () => ({
   EditableDisplayName: () => null,
 }));
-vi.mock("@/components/profile/editable-biography", () => ({
+vi.mock("@/features/profile/editable-biography", () => ({
   EditableBiography: () => null,
 }));
 
-import { FollowCounts } from "@/components/profile/follow-counts";
-import { ProfileHeader } from "@/components/profile/profile-header";
+import { FollowCounts } from "@/features/people/follow-counts";
+import { ProfileHeader } from "@/features/profile/profile-header";
 import { mockProfile } from "../../../tests/fixtures/mock-data/user";
 
 function withIntl(children: React.ReactNode) {

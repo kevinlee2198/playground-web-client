@@ -7,8 +7,8 @@ import {
 } from "@/app/[locale]/game/actions";
 import { readGameMembers } from "@/app/api/read/game-members/read-game-members";
 import { LoadError } from "@/components/playground/load-error";
-import { PeopleSearch } from "@/components/search/people-search";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import { PeopleSearch } from "@/features/search/people-search";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +34,7 @@ import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameRole } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { useSearchResults } from "@/hooks/use-search-results";
+import { useSearchResults } from "@/features/search/use-search-results";
 import { getFullName } from "@/lib/utils";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";

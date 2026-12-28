@@ -15,7 +15,7 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-import { GameHistory } from "@/components/profile/game-history";
+import { GameHistory } from "@/features/profile/game-history";
 
 const lastPage = { hasNextPage: false };
 

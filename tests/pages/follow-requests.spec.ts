@@ -3,13 +3,13 @@ import { answerProfileGames } from "../fixtures/game-list-answers";
 import {
   FollowRequestsDocument,
   type FollowRequestsQueryVariables,
-} from "@/app/api/read/follow-requests/follow-requests.generated";
+} from "@/features/people/reads/follow-requests.generated";
 import {
   ApproveFollowRequestDocument,
   CancelFollowRequestDocument,
   DeclineFollowRequestDocument,
   FollowUserDocument,
-} from "@/components/profile/actions.generated";
+} from "@/features/people/actions.generated";
 import { answer } from "../fixtures/graphql-mock";
 import {
   mockFollowRequest,

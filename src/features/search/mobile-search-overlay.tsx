@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, DialogClose, DialogPortal, DialogTitle } from "@/components/ui/dialog";
-import { useSearchBox } from "@/hooks/use-search-box";
+import { useSearchBox } from "@/features/search/use-search-box";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { useTranslations } from "next-intl";

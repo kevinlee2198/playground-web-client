@@ -1,9 +1,9 @@
 "use client";
 
-import type { BlockedUsersQuery } from "@/app/api/read/blocked-users/blocked-users.generated";
-import { readBlockedUsers } from "@/app/api/read/blocked-users/read-blocked-users";
+import type { BlockedUsersQuery } from "@/features/people/reads/blocked-users.generated";
+import { readBlockedUsers } from "@/features/people/reads/read-blocked-users";
 import { EndOfList } from "@/components/playground/end-of-list";
-import { unblockUser } from "@/components/profile/actions";
+import { unblockUser } from "@/features/people/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";

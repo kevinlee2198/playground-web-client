@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { foundPeople } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -23,9 +23,9 @@ const {
 }));
 
 vi.mock("@/app/api/read/mutual-follows/read-mutual-follows", () => ({ readMutualFollows }));
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/components/chat/actions", () => ({ createDirectMessage, createGroupChat }));
-vi.mock("@/components/profile/actions", () => ({}));
+vi.mock("@/features/people/actions", () => ({}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast, close: vi.fn() } }));
 
 import { CreateChatRoomDialog } from "@/components/chat/create-chat-room-dialog";

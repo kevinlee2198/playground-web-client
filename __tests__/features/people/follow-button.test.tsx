@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { startTransition } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   followUser: vi.fn(),
   unfollowUser: vi.fn(),
   cancelFollowRequest: vi.fn(),
@@ -10,9 +10,9 @@ vi.mock("@/components/profile/actions", () => ({
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 
-import { cancelFollowRequest, followUser, unfollowUser } from "@/components/profile/actions";
-import { FollowButton } from "@/components/profile/follow-button";
-import type { FollowStateFragment } from "@/components/profile/follow-button.generated";
+import { cancelFollowRequest, followUser, unfollowUser } from "@/features/people/actions";
+import { FollowButton } from "@/features/people/follow-button";
+import type { FollowStateFragment } from "@/features/people/follow-button.generated";
 import { toast } from "@/components/ui/toast";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 

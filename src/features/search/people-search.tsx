@@ -1,9 +1,9 @@
 import { LoadError } from "@/components/playground/load-error";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { useSearchResults } from "@/hooks/use-search-results";
+import type { useSearchResults } from "@/features/search/use-search-results";
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
