@@ -43,7 +43,7 @@ function roomInLocation() {
   return new URLSearchParams(window.location.search).get("room") || null;
 }
 
-function isOpenedFromList() {
+function isMarkedOpenedFromList() {
   return window.history.state?.isOpenedFromList === true;
 }
 
@@ -64,6 +64,8 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   );
 
   const selectedRoomIdRef = useRef(selectedRoomId);
+  // Next drops the mark in the history entry whenever it reads the page again.
+  const isOpenedFromListRef = useRef(false);
   useEffect(() => {
     const openBefore = selectedRoomIdRef.current;
     // Next shows an empty page after Back when the address was written on mount.
@@ -75,18 +77,24 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
     const address = selectedRoomId ? `${chatPath}?room=${selectedRoomId}` : chatPath;
     if (openBefore) {
-      window.history.replaceState({ isOpenedFromList: isOpenedFromList() }, "", address);
+      window.history.replaceState({ isOpenedFromList: isOpenedFromListRef.current }, "", address);
     } else {
+      isOpenedFromListRef.current = true;
       window.history.pushState({ isOpenedFromList: true }, "", address);
     }
   }, [selectedRoomId, chatPath]);
 
   useEffect(() => {
+    isOpenedFromListRef.current = isMarkedOpenedFromList();
     const followAddress = () => {
+      isOpenedFromListRef.current = isMarkedOpenedFromList();
       if (window.location.pathname === chatPath) setSelectedRoomId(roomInLocation());
     };
     window.addEventListener("popstate", followAddress);
-    return () => window.removeEventListener("popstate", followAddress);
+    return () => {
+      isOpenedFromListRef.current = false;
+      window.removeEventListener("popstate", followAddress);
+    };
   }, [chatPath]);
 
   const listId = useId();
@@ -128,8 +136,12 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   };
 
   const closeRoom = () => {
-    if (isOpenedFromList()) window.history.back();
-    else setSelectedRoomId(null);
+    if (isOpenedFromListRef.current) {
+      isOpenedFromListRef.current = false;
+      window.history.back();
+    } else {
+      setSelectedRoomId(null);
+    }
   };
 
   const removeRoom = (roomId: string) => {

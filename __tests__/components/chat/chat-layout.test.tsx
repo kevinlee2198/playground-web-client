@@ -1525,6 +1525,32 @@ describe("ChatLayout address", () => {
     expect(window.history.state).toBe("the list's entry");
   });
 
+  it("still goes back to the list's entry after the page was read again, which clears the entry's state", async () => {
+    window.history.pushState("the list's entry", "");
+    renderLayout();
+    fireEvent.click(roomButton("Bravo"));
+    window.history.replaceState(null, "", address());
+
+    emit(memberRemoved(bravo, me));
+
+    await waitFor(() => expect(window.history.state).toBe("the list's entry"));
+    expect(address()).toBe("/en/chat");
+  });
+
+  it("goes back one step when a chat is closed twice before the browser has gone back", async () => {
+    const back = vi.spyOn(window.history, "back");
+    window.history.pushState("the list's entry", "");
+    renderLayout();
+    fireEvent.click(roomButton("Bravo"));
+
+    emit(memberRemoved(bravo, me));
+    emit(memberRemoved(bravo, me));
+
+    await waitFor(() => expect(window.history.state).toBe("the list's entry"));
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+  });
+
   it("opens the chat of the address when the list does not have it", async () => {
     const thread = await openRoom("r-fox");
 
