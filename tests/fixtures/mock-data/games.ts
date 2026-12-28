@@ -8,6 +8,7 @@ import type {
   SideScore_TennisScore_Fragment,
 } from "@/graphql/game.generated";
 import { localDateTimeIn } from "@/lib/game-date";
+import { TEST_BACKEND_USER_ID } from "../test-ids";
 import { buildConnection, emptyConnection } from "./connection";
 
 export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
@@ -53,6 +54,12 @@ function ownerCan({
   const hasStarted = isInProgress || isComplete || isFinalized;
   const isSingles = (Object.values(metadata) as unknown[]).includes("SINGLES");
   const isFull = participants.edges.length >= 2;
+  const viewerPlays = participants.edges.some(
+    ({ node }) =>
+      node.__typename === "IndividualParticipant" &&
+      node.participant?.__typename === "User" &&
+      node.participant.id === TEST_BACKEND_USER_ID,
+  );
   return {
     ...nothingAllowed,
     canUpdate: !isOff,
@@ -68,7 +75,7 @@ function ownerCan({
     canEnterStats: hasStarted,
     canAddMedia: hasStarted,
     canModerateMedia: true,
-    canJoin: isSingles && !isFull && isPlanned && !isOff && !isFinalized,
+    canJoin: isSingles && !isFull && !viewerPlays && isPlanned && !isOff && !isFinalized,
   };
 }
 
