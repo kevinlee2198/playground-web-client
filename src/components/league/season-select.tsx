@@ -27,7 +27,7 @@ export function SeasonSelect({ seasons, seasonId }: SeasonSelectProps) {
         onValueChange={(season) => changeParams({ season })}
         items={seasons.map(({ id, name }) => ({ value: id, label: name }))}
       >
-        <SelectTrigger aria-label={t("season")} className="min-w-0">
+        <SelectTrigger aria-label={t("season")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
