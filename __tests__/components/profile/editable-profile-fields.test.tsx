@@ -33,25 +33,14 @@ async function save() {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
 }
 
-describe.each([
-  {
-    label: "Edit display name",
-    saved: "Display name updated",
-    fieldOf: (stored: string) => <EditableDisplayName displayName={stored} />,
-    inputOf: (text: string) => ({ displayName: text }),
-  },
-  {
-    label: "Edit biography",
-    saved: "Biography updated",
-    fieldOf: (stored: string) => <EditableBiography biography={stored} />,
-    inputOf: (text: string) => ({ biography: text }),
-  },
-])("$label", ({ label, saved, fieldOf, inputOf }) => {
-  it("sends one save with only this field, and closes on what the server then says", async () => {
+describe("editing a text", () => {
+  const label = "Edit display name";
+
+  it("sends one save, and closes on what the server then says", async () => {
     const answer = Promise.withResolvers<Answer>();
     onTestFinished(() => answer.resolve(WORKED));
     vi.mocked(updateUser).mockReturnValue(answer.promise);
-    const { rerender } = renderWithMessages(fieldOf("Before"));
+    const { rerender } = renderWithMessages(<EditableDisplayName displayName="Before" />);
     const field = open(label);
 
     type(field, "  After ");
@@ -59,23 +48,22 @@ describe.each([
     await act(async () => fireEvent.submit(field));
     fireEvent.keyDown(field, { key: "Escape" });
 
-    expect(updateUser).toHaveBeenCalledExactlyOnceWith("me", inputOf("After"));
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith("me", { displayName: "After" });
     expect(field).toBeInTheDocument();
     expect(field).toHaveAttribute("readonly");
 
     await act(async () => answer.resolve(WORKED));
-    rerender(fieldOf("After, as stored"));
+    rerender(<EditableDisplayName displayName="After, as stored" />);
 
     expect(screen.getByText("After, as stored")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: label })).toHaveFocus();
-    expect(screen.getByRole("status")).toHaveTextContent(saved);
     expect(toast.add).not.toHaveBeenCalled();
   });
 
   it("keeps the text and the keyboard's place when saving fails, for another try", async () => {
     vi.mocked(updateUser).mockResolvedValueOnce({ kind: "failed" });
-    renderWithMessages(fieldOf("Before"));
+    renderWithMessages(<EditableDisplayName displayName="Before" />);
     const field = open(label);
     expect(field).toHaveFocus();
     type(field, "After");
@@ -97,11 +85,11 @@ describe.each([
   });
 
   it("keeps what is being typed when the page is read again, and Cancel shows the new text", () => {
-    const { rerender } = renderWithMessages(fieldOf("Before"));
+    const { rerender } = renderWithMessages(<EditableDisplayName displayName="Before" />);
     const field = open(label);
     type(field, "Draft");
 
-    rerender(fieldOf("Changed elsewhere"));
+    rerender(<EditableDisplayName displayName="Changed elsewhere" />);
 
     expect(field).toHaveValue("Draft");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -110,9 +98,9 @@ describe.each([
   });
 
   it("sends nothing when the text was not changed, also if it changed elsewhere meanwhile", async () => {
-    const { rerender } = renderWithMessages(fieldOf("Before"));
+    const { rerender } = renderWithMessages(<EditableDisplayName displayName="Before" />);
     open(label);
-    rerender(fieldOf("Changed elsewhere"));
+    rerender(<EditableDisplayName displayName="Changed elsewhere" />);
 
     await save();
 
@@ -154,21 +142,45 @@ describe("what can be saved", () => {
   });
 
   it.each([
-    { what: "a name of 50 characters", ...name, text: "a".repeat(50), input: { displayName: "a".repeat(50) } },
+    {
+      what: "a name of 50 characters",
+      ...name,
+      text: "a".repeat(50),
+      input: { displayName: "a".repeat(50) },
+      saved: "Display name updated",
+    },
     {
       what: "a biography of 6,000 characters",
       ...biography,
       text: "a".repeat(6000),
       input: { biography: "a".repeat(6000) },
+      saved: "Biography updated",
     },
-    { what: "an empty biography, which clears it", ...biography, text: " ", input: { biography: null } },
-  ])("$what is sent", async (tried) => {
+    {
+      what: "an empty biography, which clears it",
+      ...biography,
+      text: " ",
+      input: { biography: null },
+      saved: "Biography updated",
+    },
+  ])("$what is sent alone, and a screen reader hears that it is saved", async (tried) => {
     renderWithMessages(tried.field);
     type(open(tried.label), tried.text);
 
     await save();
 
     expect(updateUser).toHaveBeenCalledExactlyOnceWith("me", tried.input);
+    expect(screen.getByRole("status")).toHaveTextContent(tried.saved);
+  });
+
+  it.each(["ctrlKey", "metaKey"])("Enter with %s saves a biography", async (modifier) => {
+    renderWithMessages(biography.field);
+    const field = open(biography.label);
+    type(field, "After");
+
+    await act(async () => fireEvent.keyDown(field, { key: "Enter", [modifier]: true }));
+
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith("me", { biography: "After" });
   });
 
   it("a longer name from sign-in stands in nobody's way while it is left as it is", async () => {

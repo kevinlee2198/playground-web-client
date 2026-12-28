@@ -12,8 +12,8 @@ export function EditableDisplayName({ displayName }: { displayName: string }) {
     <EditableText
       stored={displayName}
       label={t("editLabel")}
-      saved={t("saved")}
-      invalid={t("invalid", { max: DISPLAY_NAME_MAX_LENGTH })}
+      savedMessage={t("saved")}
+      invalidMessage={t("invalid", { max: DISPLAY_NAME_MAX_LENGTH })}
       isValid={(name) => name !== "" && name.length <= DISPLAY_NAME_MAX_LENGTH}
       inputOf={(name) => ({ displayName: name })}
       renderField={(field) => (

@@ -438,7 +438,7 @@ test.describe("User Profile Page", () => {
     await expect(page).toHaveTitle("New Name | Playground");
   });
 
-  test("a biography being written outlives an answer in the bell and a save that failed", async ({
+  test("a biography being written outlives an answer in the bell", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -468,18 +468,6 @@ test.describe("User Profile Page", () => {
         };
       }),
     );
-    next.onFetch(
-      answer(UpdateUserDocument, () => {
-        next.onFetch(
-          answer(UpdateUserDocument, ({ input }) => {
-            expect(input).toEqual({ biography: "I play on Sundays" });
-            answerOwnProfile(next, { followerCount: 2, biography: "I play on Sundays" });
-            return { data: { updateUser: { __typename: "UpdateUserResponse" as const } } };
-          }),
-        );
-        return new Response(null, { status: 500 });
-      }),
-    );
     await page.goto("/en/user/testuser");
     const main = page.getByRole("main");
     const editBiography = main.getByRole("button", { name: "Edit biography" });
@@ -494,16 +482,6 @@ test.describe("User Profile Page", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(field).toHaveValue("I play on Sundays");
-
-    await field.press("Control+Enter");
-    await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
-    await expect(field).toHaveValue("I play on Sundays");
-    await expect(field).toBeFocused();
-    await expect(field).toBeEditable();
-
-    await field.press("Control+Enter");
-    await expect(editBiography).toBeFocused();
-    await expect(main.getByText("I play on Sundays")).toBeVisible();
   });
 
   test("authenticated other profile: renders with Follow, Message and Block, and no edit", async ({

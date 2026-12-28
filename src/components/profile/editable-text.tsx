@@ -29,11 +29,17 @@ interface TextFieldProps {
   "aria-describedby": string | undefined;
 }
 
+interface Draft {
+  openedWith: string;
+  text: string;
+  isInvalid: boolean;
+}
+
 interface EditableTextProps {
   stored: string;
   label: string;
-  saved: string;
-  invalid: string;
+  savedMessage: string;
+  invalidMessage: string;
   isValid: (text: string) => boolean;
   inputOf: (text: string) => UpdateUserInput;
   renderField: (props: TextFieldProps) => ReactNode;
@@ -44,8 +50,8 @@ interface EditableTextProps {
 export function EditableText({
   stored,
   label,
-  saved,
-  invalid,
+  savedMessage,
+  invalidMessage,
   isValid,
   inputOf,
   renderField,
@@ -54,12 +60,11 @@ export function EditableText({
 }: EditableTextProps) {
   const t = useTranslations("common");
   const [isSaving, send] = useChange();
-  const [draft, setDraft] = useState<{ opened: string; text: string } | null>(null);
-  const [isInvalid, setIsInvalid] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  const invalidId = useId();
+  const invalidMessageId = useId();
   const isEditing = draft !== null;
 
   useEffect(() => {
@@ -69,13 +74,12 @@ export function EditableText({
   }, [isEditing]);
 
   function open() {
-    setDraft({ opened: stored, text: stored });
+    setDraft({ openedWith: stored, text: stored, isInvalid: false });
     setAnnouncement("");
   }
 
   function close() {
     setDraft(null);
-    setIsInvalid(false);
   }
 
   function save(event: SubmitEvent<HTMLFormElement>) {
@@ -83,9 +87,9 @@ export function EditableText({
     if (!draft) return;
 
     const text = draft.text.trim();
-    if (draft.text === draft.opened || text === draft.opened) return close();
+    if (draft.text === draft.openedWith || text === draft.openedWith) return close();
     if (!isValid(text)) {
-      setIsInvalid(true);
+      setDraft({ ...draft, isInvalid: true });
       event.currentTarget.querySelector<HTMLElement>("input, textarea")?.focus();
       return;
     }
@@ -93,7 +97,7 @@ export function EditableText({
     send((owner) => updateUser(owner, inputOf(text)), {
       worked: () => {
         close();
-        setAnnouncement(saved);
+        setAnnouncement(savedMessage);
       },
     });
   }
@@ -114,17 +118,15 @@ export function EditableText({
         >
           {renderField({
             value: draft.text,
-            onChange: (event) => {
-              setDraft({ ...draft, text: event.target.value });
-              setIsInvalid(false);
-            },
+            onChange: (event) =>
+              setDraft({ ...draft, text: event.target.value, isInvalid: false }),
             readOnly: isSaving,
             autoFocus: true,
             "aria-label": label,
-            "aria-invalid": isInvalid || undefined,
-            "aria-describedby": isInvalid ? invalidId : undefined,
+            "aria-invalid": draft.isInvalid || undefined,
+            "aria-describedby": draft.isInvalid ? invalidMessageId : undefined,
           })}
-          {isInvalid ? <FieldError id={invalidId}>{invalid}</FieldError> : null}
+          {draft.isInvalid ? <FieldError id={invalidMessageId}>{invalidMessage}</FieldError> : null}
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={isSaving} focusableWhenDisabled>
               {isSaving ? (

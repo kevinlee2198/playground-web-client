@@ -24,8 +24,8 @@ export function EditableBiography({ biography }: { biography: string | null }) {
     <EditableText
       stored={biography ?? ""}
       label={t("editLabel")}
-      saved={t("saved")}
-      invalid={t("invalid", { max: BIOGRAPHY_MAX_LENGTH })}
+      savedMessage={t("saved")}
+      invalidMessage={t("invalid", { max: BIOGRAPHY_MAX_LENGTH })}
       isValid={fits}
       inputOf={(text) => ({ biography: text || null })}
       renderField={(field) => {
