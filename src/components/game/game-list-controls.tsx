@@ -3,15 +3,11 @@
 import { GameListFilters } from "@/components/game/game-list-filters";
 import { gameListSearchOf } from "@/components/game/game-list-search";
 import { GameListSort } from "@/components/game/game-list-sort";
-import { useLastsLonger } from "@/hooks/use-lasts-longer";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import type { ReactNode } from "react";
 
-const SHOW_LOADING_AFTER_MS = 300;
-
 export function GameListControls({ children }: { children: ReactNode }) {
-  const { latestParams, isOpening } = useLatestParams();
-  const isSlow = useLastsLonger(isOpening, SHOW_LOADING_AFTER_MS);
+  const { latestParams } = useLatestParams();
   const { filters, statusChoice, myGamesFilter, sort } = gameListSearchOf(
     Object.fromEntries(latestParams),
   );
@@ -27,7 +23,6 @@ export function GameListControls({ children }: { children: ReactNode }) {
           currentSort={sort}
           myGames={filters.myGames === true}
           myGamesFilter={myGamesFilter}
-          isLoading={isSlow}
         />
         {children}
       </div>

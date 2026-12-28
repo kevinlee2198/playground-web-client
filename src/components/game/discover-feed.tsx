@@ -9,6 +9,7 @@ import { LocationIndicator } from "@/components/game/location-indicator";
 import { SportFilterPills } from "@/components/game/sport-filter-pills";
 import { StatusFilterChips } from "@/components/game/status-filter-chips";
 import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
+import { ChoiceLoading } from "@/components/playground/choice-loading";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
@@ -190,10 +191,13 @@ export function DiscoverFeed({
           selected={chosen.initialFilters.sportType ?? null}
           onSelect={(sportType) => changeParams({ sportType })}
         />
-        <StatusFilterChips
-          selected={chosen.statusChoice}
-          onSelect={(gameStatus) => changeParams({ gameStatus })}
-        />
+        <div className="flex items-center gap-2">
+          <StatusFilterChips
+            selected={chosen.statusChoice}
+            onSelect={(gameStatus) => changeParams({ gameStatus })}
+          />
+          <ChoiceLoading />
+        </div>
       </div>
 
       {showInlineCta && <GetStartedLink />}

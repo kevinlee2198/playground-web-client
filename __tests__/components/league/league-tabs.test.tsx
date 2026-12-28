@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const push = vi.hoisted(() => vi.fn());
@@ -32,6 +32,13 @@ beforeEach(() => {
   );
 });
 
+async function chooseAutumn() {
+  fireEvent.click(screen.getByRole("combobox", { name: "Season" }));
+  const autumn = await screen.findByRole("option", { name: "Autumn 2026" });
+  fireEvent.pointerDown(autumn, { pointerType: "mouse" });
+  fireEvent.click(autumn);
+}
+
 it("opens a tab without reading the page again", () => {
   fireEvent.click(screen.getByRole("tab", { name: "Table" }));
 
@@ -43,10 +50,7 @@ it("opens the chosen season on the tab pressed while it is loading", async () =>
   const seasonArrives = Promise.withResolvers<void>();
   push.mockReturnValue(seasonArrives.promise);
 
-  fireEvent.click(screen.getByRole("combobox", { name: "Season" }));
-  const autumn = await screen.findByRole("option", { name: "Autumn 2026" });
-  fireEvent.pointerDown(autumn, { pointerType: "mouse" });
-  fireEvent.click(autumn);
+  await chooseAutumn();
   fireEvent.click(screen.getByRole("tab", { name: "Table" }));
 
   expect(screen.getByRole("combobox", { name: "Season" })).toHaveTextContent("Autumn 2026");
@@ -54,4 +58,15 @@ it("opens the chosen season on the tab pressed while it is loading", async () =>
   expect(push).toHaveBeenLastCalledWith("/league/7?season=71&tab=table", { scroll: false });
   expect(pushState).not.toHaveBeenCalled();
   await act(async () => seasonArrives.resolve());
+});
+
+it("says that the chosen season is loading until it has arrived", async () => {
+  const seasonArrives = Promise.withResolvers<void>();
+  push.mockReturnValue(seasonArrives.promise);
+
+  await chooseAutumn();
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Loading…"));
+
+  await act(async () => seasonArrives.resolve());
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });

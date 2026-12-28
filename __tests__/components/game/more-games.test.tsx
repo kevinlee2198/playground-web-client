@@ -93,6 +93,10 @@ async function letTheObserverFire() {
   }
 }
 
+function endOfListStatus() {
+  return screen.getAllByRole("status").at(-1)!;
+}
+
 beforeEach(() => stubEndOfListInView());
 
 afterEach(() => {
@@ -172,7 +176,7 @@ describe.each(lists)("$name, when the next page fails", ({ readGames, list }) =>
     readGames.mockReturnValue(answer.promise);
     fireEvent.click(retry);
     await waitFor(() => expect(retry).toHaveAttribute("aria-busy", "true"));
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(endOfListStatus()).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
 
@@ -206,7 +210,7 @@ describe.each(lists)("$name, with the end of the list in view", ({ readGames, cl
   }
 
   async function changesWhileInView() {
-    const status = screen.getByRole("status");
+    const status = endOfListStatus();
     const statusTexts: (string | null)[] = [];
     const watcher = new MutationObserver(() => statusTexts.push(status.textContent));
     watcher.observe(status, { childList: true, characterData: true, subtree: true });
@@ -232,7 +236,7 @@ describe.each(lists)("$name, with the end of the list in view", ({ readGames, cl
     readGames.mockResolvedValueOnce(loaded(edgesOf("2"), pageInfo));
     renderWithMessages(list(edgesOf("1"), {}));
     await screen.findByText("Game 2");
-    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+    await waitFor(() => expect(endOfListStatus()).toBeEmptyDOMElement());
 
     expect(await changesWhileInView()).toEqual(nothing);
     expect(observersCreated()).toBe(1);
@@ -242,7 +246,7 @@ describe.each(lists)("$name, with the end of the list in view", ({ readGames, cl
     readGames.mockResolvedValueOnce({ kind: "failed" });
     renderWithMessages(list(edgesOf("1"), {}));
     await screen.findByRole("button", { name: "Try again" });
-    await waitFor(() => expect(screen.getByRole("status")).toBeEmptyDOMElement());
+    await waitFor(() => expect(endOfListStatus()).toBeEmptyDOMElement());
 
     expect(await changesWhileInView()).toEqual(nothing);
     expect(observersCreated()).toBe(1);
@@ -264,9 +268,7 @@ describe.each(lists)("$name, with the end of the list in view", ({ readGames, cl
     const answer = Promise.withResolvers<Answer>();
     readGames.mockReturnValueOnce(answer.promise);
     renderWithMessages(list(edgesOf("1"), {}));
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Loading…"),
-    );
+    await waitFor(() => expect(endOfListStatus()).toHaveTextContent("Loading…"));
 
     expect(await changesWhileInView()).toEqual(nothing);
     expect(observersCreated()).toBe(1);

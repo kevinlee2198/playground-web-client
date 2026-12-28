@@ -104,6 +104,18 @@ it("shows a choice at once, so a second press takes it back while its games are 
   await act(async () => gamesArrive.resolve());
 });
 
+it("says that the games for a choice are loading until they have arrived", async () => {
+  const gamesArrive = Promise.withResolvers<void>();
+  push.mockReturnValue(gamesArrive.promise);
+  renderWithMessages(feed());
+
+  fireEvent.click(screen.getByRole("button", { name: "Tennis" }));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Loading…"));
+
+  await act(async () => gamesArrive.resolve());
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+});
+
 it("adds the location to the address as it is when the location arrives", async () => {
   const { rerender } = renderWithMessages(feed());
   await browserAsks();

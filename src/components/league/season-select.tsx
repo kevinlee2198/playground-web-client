@@ -1,5 +1,6 @@
 "use client";
 
+import { ChoiceLoading } from "@/components/playground/choice-loading";
 import {
   Select,
   SelectContent,
@@ -20,21 +21,24 @@ export function SeasonSelect({ seasons, seasonId }: SeasonSelectProps) {
   const { latestParams, changeParams } = useLatestParams();
 
   return (
-    <Select
-      value={latestParams.get("season") || seasonId}
-      onValueChange={(season) => changeParams({ season })}
-      items={seasons.map(({ id, name }) => ({ value: id, label: name }))}
-    >
-      <SelectTrigger aria-label={t("season")} className="max-w-full min-w-0">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {seasons.map(({ id, name }) => (
-          <SelectItem key={id} value={id}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <div className="flex max-w-full items-center gap-2">
+      <Select
+        value={latestParams.get("season") || seasonId}
+        onValueChange={(season) => changeParams({ season })}
+        items={seasons.map(({ id, name }) => ({ value: id, label: name }))}
+      >
+        <SelectTrigger aria-label={t("season")} className="min-w-0">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {seasons.map(({ id, name }) => (
+            <SelectItem key={id} value={id}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <ChoiceLoading />
+    </div>
   );
 }
