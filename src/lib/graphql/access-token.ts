@@ -45,19 +45,6 @@ const globalStore = globalThis as {
 };
 const renderAnswers = (globalStore[RENDER_ANSWERS] ??= new WeakMap());
 
-export class SignedOutError extends Error {
-  readonly #session: string | null;
-
-  constructor(session: string | null) {
-    super("The session has ended");
-    this.#session = session;
-  }
-
-  get session() {
-    return this.#session;
-  }
-}
-
 export async function currentCookieHeaders(): Promise<Headers> {
   const pairs = (await cookies())
     .getAll()
