@@ -165,7 +165,7 @@ export function MessageBubble({
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSaveEdit();
-    } else if (e.key === "Escape") {
+    } else if (e.key === "Escape" && !isSavingEdit) {
       onCancelEdit();
     }
   };
@@ -207,7 +207,7 @@ export function MessageBubble({
               >
                 {tCommon("actions.save")}
               </Button>
-              <Button size="sm" variant="outline" onClick={onCancelEdit}>
+              <Button size="sm" variant="outline" onClick={onCancelEdit} disabled={isSavingEdit}>
                 {tCommon("actions.cancel")}
               </Button>
             </div>

@@ -142,10 +142,14 @@ it("keeps the words of an edit to read, but does not save them, where nothing ca
   expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
 });
 
-it("neither saves nor takes more text while an edit is being saved", () => {
-  const onSaveEdit = edit("Hello there", { isSavingEdit: true });
+it("neither saves, closes nor takes more text while an edit is being saved", () => {
+  const onCancelEdit = vi.fn();
+  const onSaveEdit = edit("Hello there", { isSavingEdit: true, onCancelEdit });
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
 
   expect(onSaveEdit).not.toHaveBeenCalled();
+  expect(onCancelEdit).not.toHaveBeenCalled();
   expect(screen.getByRole("textbox")).toHaveAttribute("readonly");
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
 });
