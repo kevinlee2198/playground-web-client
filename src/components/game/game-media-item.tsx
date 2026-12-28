@@ -76,7 +76,7 @@ function VideoMediaItem({
             // eslint-disable-next-line @next/next/no-img-element -- video thumbnail from third-party embed providers (YouTube, Vimeo, etc.); see embed-player.tsx for rationale
             <img
               src={media.thumbnailUrl}
-              alt={media.title ?? "Video thumbnail"}
+              alt={labels.name}
               loading="lazy"
               className="h-full w-full object-cover"
             />
