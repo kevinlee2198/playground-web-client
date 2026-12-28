@@ -21,13 +21,7 @@ export type Exchange<TResult> =
   | { kind: "unavailable" }
   | { kind: "unanswered"; reference: string | null };
 
-export type Auth = "none" | "optional" | "required" | { owner: string | null };
-
-export interface RequestOptions {
-  signal?: AbortSignal;
-  cache?: "force-cache" | "no-store";
-  next?: { revalidate?: false | 0 | number; tags?: string[] };
-}
+export type Auth = "optional" | "required" | { owner: string | null };
 
 interface RequestBody {
   query: string;
@@ -51,10 +45,7 @@ const PROBLEM_TYPE = "application/problem+json";
 async function permissionFor(auth: Auth, query: string): Promise<Permission> {
   const owner = typeof auth === "object" ? auth.owner : undefined;
   const needsSession = auth === "required" || owner != null || isMutation(query);
-  if (needsSession && (auth === "none" || owner === null)) {
-    return { kind: "signedOut", session: null };
-  }
-  if (auth === "none") return { kind: "send" };
+  if (needsSession && owner === null) return { kind: "signedOut", session: null };
 
   const result = await readToken();
   switch (result.kind) {
@@ -121,7 +112,7 @@ function logFailure({ operationName }: RequestBody, failure: string, cause: stri
 
 export async function exchange<TResult>(
   body: RequestBody,
-  { auth, signal, ...cacheOptions }: RequestOptions & { auth: Auth },
+  { auth }: { auth: Auth },
 ): Promise<Exchange<TResult>> {
   const limit = AbortSignal.timeout(TIME_LIMIT_MS);
   let shouldKeep = false;
@@ -132,8 +123,7 @@ export async function exchange<TResult>(
     keep = permission.keep;
 
     const response = await fetch(env.API_SERVER_URL + GRAPHQL_PATH, {
-      ...cacheOptions,
-      signal: signal ? AbortSignal.any([limit, signal]) : limit,
+      signal: limit,
       method: "POST",
       headers: {
         "Content-Type": "application/json",

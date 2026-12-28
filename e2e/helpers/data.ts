@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
+import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import {
   CreateGameDocument,
   StartGameDocument,
@@ -55,7 +55,7 @@ async function send<TResult, TVariables>(
 }
 
 async function idOf(person: Person) {
-  const { id } = await send(person, ChatViewerDocument, {});
+  const { id } = await send(person, ViewerIdDocument, {});
   return id;
 }
 

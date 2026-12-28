@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures/test-fixtures";
-import { DiscoverGamesDocument } from "@/app/[locale]/games/games-page.generated";
+import { GamesDocument } from "@/app/api/read/games/games.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameList } from "../fixtures/mock-data/game-cards";
@@ -12,7 +12,7 @@ test.describe("Discover Feed — browser geolocation", () => {
   }) => {
     const inputs: GameFilterInput[] = [];
     next.onFetch(
-      answer(DiscoverGamesDocument, ({ input }) => {
+      answer(GamesDocument, ({ input }) => {
         inputs.push(input);
         return { data: { games: mockGameList() } };
       }),

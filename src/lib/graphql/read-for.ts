@@ -15,7 +15,9 @@ export type ReadRoute<TVariables, TAnswer> = ((request: NextRequest) => Promise<
 };
 
 function saysNotFound({ extensions }: GraphQLError) {
-  return ["NOT_FOUND", "FORBIDDEN"].includes(parseClassification(extensions?.classification));
+  return ["NOT_FOUND", "FORBIDDEN", "BAD_REQUEST"].includes(
+    parseClassification(extensions?.classification),
+  );
 }
 
 export async function readFor<TResult, TVariables, TAnswer>(

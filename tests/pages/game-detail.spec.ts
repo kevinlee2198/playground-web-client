@@ -6,6 +6,7 @@ import {
   StartGameDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
+import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import { AddUserToTeamInstanceDocument } from "@/app/[locale]/game/game-participants.generated";
 import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import type {
@@ -27,12 +28,15 @@ import {
   answerMissingGamePage,
   answerVisitedGamePage,
   answerVisitedMissingGamePage,
+  withStats,
 } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { answerViewer } from "../fixtures/viewer-answers";
 import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
+  mockGame,
   mockIndividual,
   mockLoggedGame,
   mockTeam,
@@ -165,6 +169,42 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByText(/page not found/i),
     ).toBeVisible();
+  });
+
+  test("a game that could not be loaded offers to try again, and loads", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const game = withStats(mockGame(), {});
+    answerViewer(next);
+    let backendDown = true;
+    next.onFetch(
+      answer(GamePageDocument, () =>
+        backendDown
+          ? {
+              data: { game: null },
+              errors: [
+                {
+                  message: "No game",
+                  locations: [],
+                  path: ["game"],
+                  extensions: { classification: "INTERNAL_ERROR" },
+                },
+              ],
+            }
+          : { data: { game } },
+      ),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    const failure = authenticatedPage.getByRole("heading", { name: "This page couldn't load." });
+    await expect(failure).toBeVisible();
+    await expect(authenticatedPage.getByText(/page not found/i)).toHaveCount(0);
+
+    backendDown = false;
+    await authenticatedPage.getByRole("button", { name: "Try again" }).click();
+
+    await expect(authenticatedPage.getByText("Test City, TS, US").first()).toBeVisible();
+    await expect(failure).toHaveCount(0);
   });
 
   test("authenticated: game location is displayed", async ({

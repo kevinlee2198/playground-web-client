@@ -1,5 +1,4 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { ChatViewerDocument } from "@/app/[locale]/chat/chat-viewer.generated";
 import { ChatMessagesDocument } from "@/app/api/read/chat-messages/chat-messages.generated";
 import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
@@ -15,17 +14,13 @@ import {
   mockTextMessage,
 } from "./mock-data/chat";
 import { buildConnection } from "./mock-data/connection";
-import { TEST_BACKEND_USER_ID } from "./test-ids";
-
-export function answerChatViewer(next: NextFixture) {
-  next.onFetch(answer(ChatViewerDocument, () => ({ data: { me: { id: TEST_BACKEND_USER_ID } } })));
-}
+import { answerViewer } from "./viewer-answers";
 
 export function answerChatPage(
   next: NextFixture,
   { rooms = [mockChatRoomListNode()] }: { rooms?: ChatRoomNode[] } = {},
 ) {
-  answerChatViewer(next);
+  answerViewer(next);
   next.onFetch(answer(ChatRoomsDocument, () => ({ data: { chatRooms: buildConnection(rooms) } })));
 }
 

@@ -1,13 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { authRequest, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
-  authRequest: vi.fn(),
+const { authExchange, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
+  authExchange: vi.fn(),
   discoverFeed: vi.fn(),
   gameInfiniteList: vi.fn(),
 }));
 
-vi.mock("@/lib/graphql/request", () => ({ authRequest }));
+vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
 vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: null, isPending: true }),
@@ -35,59 +35,41 @@ vi.mock("@/components/game/game-infinite-list", () => ({
   },
 }));
 
-import {
-  DiscoverGamesDocument,
-  FilteredGamesDocument,
-} from "@/app/[locale]/games/games-page.generated";
 import GamesPage from "@/app/[locale]/games/page";
+import { GamesDocument } from "@/app/api/read/games/games.generated";
 import { basketballGameList } from "../../helpers/basketball-game-card";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const games = basketballGameList();
 
 async function openPage(searchParams: Record<string, string>) {
-  render(await GamesPage({ searchParams: Promise.resolve(searchParams) }));
+  renderWithMessages(<>{await GamesPage({ searchParams: Promise.resolve(searchParams) })}</>);
 }
 
 function sentVariables() {
-  return JSON.parse(JSON.stringify(authRequest.mock.lastCall![1]));
+  return JSON.parse(JSON.stringify(authExchange.mock.lastCall![1]));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  authRequest.mockResolvedValue({ data: { games } });
+  authExchange.mockResolvedValue({ kind: "answer", data: { games }, errors: [] });
 });
 
 describe("the discover tab", () => {
-  it("asks for games near a location, nearest first", async () => {
-    await openPage({ tab: "discover", lat: "30.27", lng: "-97.74", sportType: "TENNIS" });
+  it("shows the games it asked for", async () => {
+    await openPage({ tab: "discover", lat: "30.27", lng: "-97.74" });
 
-    expect(authRequest.mock.lastCall![0]).toBe(DiscoverGamesDocument);
-    expect(sentVariables()).toEqual({
-      input: {
-        startAfter: expect.any(String),
-        sportType: "TENNIS",
-        nearLocation: { latitude: 30.27, longitude: -97.74, radiusMeters: expect.any(Number) },
-      },
-      sort: [{ field: "DISTANCE", direction: "ASC" }],
-    });
+    const [document, { input, sort }] = authExchange.mock.lastCall!;
+    expect(document).toBe(GamesDocument);
+    expect(input.nearLocation).toMatchObject({ latitude: 30.27, longitude: -97.74 });
     expect(discoverFeed).toHaveBeenCalledWith(
-      expect.objectContaining({ firstPage: games, showFollowing: true }),
+      expect.objectContaining({
+        firstPage: games,
+        initialFilters: input,
+        initialSort: sort[0],
+        showFollowing: true,
+      }),
     );
-  });
-
-  it("takes CANCELLED, which no chip shows, for no filter", async () => {
-    await openPage({ tab: "discover", gameStatus: "CANCELLED" });
-
-    expect(sentVariables().input).not.toHaveProperty("gameStatuses");
-    expect(discoverFeed).toHaveBeenCalledWith(expect.objectContaining({ statusChoice: null }));
-  });
-
-  it("asks for the finished games of the last 30 days", async () => {
-    await openPage({ tab: "discover", gameStatus: "COMPLETE" });
-
-    const { startAfter, gameStatuses } = sentVariables().input;
-    expect(gameStatuses).toEqual(["COMPLETE", "FINALIZED", "FORFEITED"]);
-    expect((Date.now() - Date.parse(startAfter)) / 86_400_000).toBeCloseTo(30, 0);
   });
 });
 
@@ -113,7 +95,7 @@ describe("the games tab", () => {
   ])("turns the address %j into the filter %j", async (searchParams, input) => {
     await openPage(searchParams);
 
-    expect(authRequest.mock.lastCall![0]).toBe(FilteredGamesDocument);
+    expect(authExchange.mock.lastCall![0]).toBe(GamesDocument);
     expect(sentVariables()).toEqual({
       input,
       sort: [{ field: "START_DATE", direction: "DESC" }],
@@ -124,20 +106,15 @@ describe("the games tab", () => {
   });
 });
 
-describe.each(["discover", "my"])("the %s tab", (tab) => {
-  it("shows the games when errors came with them", async () => {
-    authRequest.mockResolvedValue({ data: { games }, errors: [{ message: "part of it failed" }] });
+it.each(["discover", "my"])(
+  "the %s tab says that its games could not be loaded, below the tabs",
+  async (tab) => {
+    authExchange.mockResolvedValue({ kind: "answer", data: null, errors: [{}] });
 
     await openPage({ tab });
 
-    expect(screen.getByText(tab === "discover" ? "discover" : "list")).toBeInTheDocument();
-  });
-
-  it("says the games could not be loaded when there is no data", async () => {
-    authRequest.mockResolvedValue({ data: null, errors: [{ message: "failed" }] });
-
-    await openPage({ tab });
-
-    expect(screen.getByText("game.errors.loadError")).toBeInTheDocument();
-  });
-});
+    expect(screen.getByRole("heading", { name: "nav.games" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  },
+);

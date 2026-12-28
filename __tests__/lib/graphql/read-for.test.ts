@@ -59,8 +59,9 @@ describe("readFor", () => {
     { reason: "no error", errors: [] },
     { reason: "NOT_FOUND", errors: errorsOf("NOT_FOUND") },
     { reason: "FORBIDDEN", errors: errorsOf("FORBIDDEN") },
+    { reason: "BAD_REQUEST, as for an id that cannot exist", errors: errorsOf("BAD_REQUEST") },
   ])(
-    "calls a missing field not found when the server gives no reason, or only NOT_FOUND and FORBIDDEN: $reason",
+    "calls a missing field not found when asking again would not help: $reason",
     async ({ errors }) => {
       mockFetch.mockResolvedValue(Response.json({ data: { game: null }, errors }));
 

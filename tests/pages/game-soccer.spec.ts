@@ -1,4 +1,4 @@
-import { GamePageDocument, GamePageViewerDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import {
   SaveSoccerStatsDocument,
   type SaveSoccerStatsMutationVariables,
@@ -9,8 +9,8 @@ import { waitUntilLive } from "../fixtures/live-control";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockSoccerStatsRow } from "../fixtures/mock-data/game-stats";
 import { mockGame, mockTeam, mockUserRef, pointsScore } from "../fixtures/mock-data/games";
-import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 import { expect, test } from "../fixtures/test-fixtures";
+import { answerViewer } from "../fixtures/viewer-answers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -47,9 +47,7 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
   next.onFetch(
     answer(GamePageDocument, () => ({ data: { game: withStats(game, { SOCCER: [row] }) } })),
   );
-  next.onFetch(
-    answer(GamePageViewerDocument, () => ({ data: { me: { id: TEST_BACKEND_USER_ID } } })),
-  );
+  answerViewer(next);
   next.onFetch(
     answer(SaveSoccerStatsDocument, ({ input }) => {
       saves.push(input.stats);

@@ -15,7 +15,6 @@ vi.mock("@/lib/graphql/access-token", () => ({
   readToken,
   currentSession: async () => ({ user: { id: "1" } }),
   currentCookieHeaders: async () => new Headers(),
-  SignedOutError: class extends Error {},
 }));
 vi.mock("@/lib/auth", () => ({ rememberSessionEnd: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({
@@ -104,18 +103,14 @@ describe("a person whose token cannot be fetched just now", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each<[string, () => Promise<ReactNode>]>([
-    ["games", () => GamesPage({ searchParams })],
+  it.each<[string, () => Promise<ReactNode>, string]>([
+    ["home", () => HomePage({ searchParams }), "Failed to load activity feed"],
+    ["games", () => GamesPage({ searchParams }), "Something went wrong"],
     [
       "game/[id]",
       () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }) }),
+      "This page couldn't load.",
     ],
-  ])("gets the error page on %s", async (_name, page) => {
-    await expect(page()).rejects.toThrow(/failed: unavailable$/);
-  });
-
-  it.each<[string, () => Promise<ReactNode>, string]>([
-    ["home", () => HomePage({ searchParams }), "Failed to load activity feed"],
     ["chat", ChatPage, "This page couldn't load."],
     ["user/[username]", openProfile, "This page couldn't load."],
     [
@@ -145,7 +140,7 @@ const ANSWERS: Record<string, object> = {
   UserPreferences: FAILED,
   BlockedUsers: { data: { blockedUsers: BLOCKED } },
   FollowRequests: { data: { followRequests: EMPTY } },
-  ChatViewer: { data: { me: { id: "1" } } },
+  ViewerId: { data: { me: { id: "1" } } },
   ChatRooms: { data: { chatRooms: EMPTY } },
 };
 
@@ -175,7 +170,7 @@ it("the privacy page reads nothing once the session is gone", async () => {
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
 });
 
-it.each(["ChatViewer", "ChatRooms"])(
+it.each(["ViewerId", "ChatRooms"])(
   "the chat page says that it couldn't load when %s fails",
   async (operation) => {
     readToken.mockResolvedValue(SIGNED_IN);

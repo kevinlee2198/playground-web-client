@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { BailoutToCSRError } from "next/dist/shared/lib/lazy-dynamic/bailout-to-csr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runWithFetchCache } from "../../helpers/next-request";
 
 const { readToken, currentCookieHeaders, rememberSessionEnd, fetchMock, keep } = vi.hoisted(() => ({
   readToken: vi.fn(),
@@ -169,19 +168,12 @@ describe("who is asking", () => {
     ["optional, a session", "optional", READ, ALICE, SENT],
     ["optional, a mutation, no session", "optional", SAVE, NO_SESSION, NOT_SENT],
     ["optional, a mutation, a session", "optional", SAVE, ALICE, SENT],
-    ["none, a mutation", "none", SAVE, ALICE, NOT_SENT],
   ] as const)("%s", async (_row, auth, body, session, [expected, sent]) => {
     readToken.mockResolvedValue(session);
 
     expect(await exchange(body, { auth })).toEqual(expected);
     expect(sentWith()).toEqual(sent);
     expect(rememberSessionEnd).not.toHaveBeenCalled();
-  });
-
-  it("none reads no session", async () => {
-    expect(await exchange(READ, { auth: "none" })).toEqual(ANSWER);
-    expect(sentWith()).toEqual([null]);
-    expect(readToken).not.toHaveBeenCalled();
   });
 
   it("a save for A with B's cookies is not sent", async () => {
@@ -281,33 +273,6 @@ describe("keeping the session", () => {
     await exchange(READ, required);
 
     expect(keep).not.toHaveBeenCalled();
-  });
-
-  it("stores nothing when the caller cancels", async () => {
-    const caller = new AbortController();
-    fetchMock.mockImplementation(async (_url, { signal }) => {
-      caller.abort();
-      throw signal.reason;
-    });
-
-    expect(await exchange(READ, { ...required, signal: caller.signal })).toEqual(UNANSWERED);
-    expect(keep).not.toHaveBeenCalled();
-  });
-
-  it("stores it when the caller cancels after the status has arrived", async () => {
-    const caller = new AbortController();
-    fetchMock.mockImplementation(async (_url, { signal }) => {
-      const body = new ReadableStream({
-        pull(controller) {
-          caller.abort();
-          controller.error(signal.reason);
-        },
-      });
-      return new Response(body, { headers: { "content-type": "application/json" } });
-    });
-
-    expect(await exchange(SAVE, { ...required, signal: caller.signal })).toEqual(UNANSWERED);
-    expect(keep).toHaveBeenCalledOnce();
   });
 
   it("stores it after a timeout before the answer", async () => {
@@ -424,18 +389,5 @@ describe("the time limit", () => {
     keep.mockImplementation(async () => runOut(limit));
 
     expect(await exchange(READ, required)).toEqual(ANSWER);
-  });
-
-  it("leaves a cached read cached", async () => {
-    const cached = { auth: "none", next: { revalidate: 60 } } as const;
-
-    const answers = await runWithFetchCache(fetchMock, async () => [
-      await exchange(READ, cached),
-      await exchange(READ, cached),
-    ]);
-
-    expect(answers).toEqual([ANSWER, ANSWER]);
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 });

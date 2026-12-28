@@ -2,7 +2,6 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   GamePageDocument,
   type GamePageQuery,
-  GamePageViewerDocument,
 } from "@/app/[locale]/game/[id]/game-page.generated";
 import type {
   GameDetailFragment,
@@ -14,16 +13,10 @@ import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
 import { answer } from "./graphql-mock";
 import { mockGameStats } from "./mock-data/game-stats";
 import { mockGame, type MockGame } from "./mock-data/games";
-import { TEST_BACKEND_USER_ID } from "./test-ids";
+import { answerViewer } from "./viewer-answers";
 
 function answerGame(next: NextFixture, game: GamePageQuery["game"]) {
   next.onFetch(answer(GamePageDocument, () => ({ data: { game } })));
-}
-
-function answerViewer(next: NextFixture) {
-  next.onFetch(
-    answer(GamePageViewerDocument, () => ({ data: { me: { id: TEST_BACKEND_USER_ID } } })),
-  );
 }
 
 export function answerVisitedMissingGamePage(next: NextFixture) {

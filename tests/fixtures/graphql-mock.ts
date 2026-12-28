@@ -1,8 +1,13 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import type { GraphQLResult } from "@/lib/graphql/request";
+import type { GraphQLError } from "@/lib/graphql/exchange";
 import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-document";
 
 export type FetchHandler = Parameters<NextFixture["onFetch"]>[0];
+
+export interface GraphQLResult<TResult> {
+  data: TResult | null;
+  errors?: GraphQLError[];
+}
 
 type GraphQLRequestBody = {
   operationName: string;

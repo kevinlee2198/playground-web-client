@@ -3,8 +3,7 @@ import {
   ProfilePageDocument,
   type ProfilePageQuery,
 } from "@/app/[locale]/user/[username]/profile-page.generated";
-import type { GraphQLResult } from "@/lib/graphql/request";
-import { answer } from "./graphql-mock";
+import { answer, type GraphQLResult } from "./graphql-mock";
 import { mockOwnProfile, mockProfile } from "./mock-data/user";
 
 export function answerProfile(next: NextFixture, overrides?: Parameters<typeof mockProfile>[0]) {

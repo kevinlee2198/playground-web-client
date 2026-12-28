@@ -10,7 +10,6 @@ vi.mock("@/lib/auth", () => ({ rememberSessionEnd: async () => {} }));
 vi.mock("@/lib/graphql/access-token", () => ({
   readToken: mockReadToken,
   currentCookieHeaders: async () => new Headers(),
-  SignedOutError: class extends Error {},
 }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 

@@ -1,5 +1,5 @@
-import { BlockedUsersDocument } from "@/app/api/read/blocked-users/blocked-users.generated";
-import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
+import { loadBlockedUsers } from "@/app/api/read/blocked-users/load-blocked-users";
+import { loadFollowRequests } from "@/app/api/read/follow-requests/load-follow-requests";
 import {
   TypographyH2,
   TypographyH3,
@@ -25,13 +25,8 @@ async function renderPrivacySettings() {
     getTranslations("block"),
     getTranslations("follow"),
     readFor("person", UserPreferencesDocument, {}, ({ me }) => me.preferences),
-    readFor("person", BlockedUsersDocument, {}, (data) => data.blockedUsers),
-    readFor(
-      "person",
-      FollowRequestsDocument,
-      {},
-      (data) => data.followRequests,
-    ),
+    loadBlockedUsers({}),
+    loadFollowRequests({}),
   ]);
 
   return (

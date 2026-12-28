@@ -1,6 +1,4 @@
-import { readFor, readRoute } from "@/lib/graphql/read-for";
-import { FollowRequestsDocument, type FollowRequestsQueryVariables } from "./follow-requests.generated";
+import { readRoute } from "@/lib/graphql/read-for";
+import { loadFollowRequests } from "./load-follow-requests";
 
-export const GET = readRoute((variables: FollowRequestsQueryVariables) =>
-  readFor("person", FollowRequestsDocument, variables, ({ followRequests }) => followRequests),
-);
+export const GET = readRoute(loadFollowRequests);

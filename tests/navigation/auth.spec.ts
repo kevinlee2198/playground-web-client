@@ -8,7 +8,7 @@ import {
   setAuthCookies,
 } from "../fixtures/auth.fixture";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answerDiscover, answerFeed, answerGames, answerPublicHome } from "../fixtures/game-list-answers";
+import { answerFeed, answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { settingsNav } from "../fixtures/settings-nav";
 import { letKeycloakAnswer, recordDocuments, signIn, signOut } from "../fixtures/sign-in";
@@ -22,7 +22,7 @@ test.describe("Signing in and out with Keycloak", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     answerFeed(next);
     await unauthenticatedPage.goto("/en");
 
@@ -32,7 +32,7 @@ test.describe("Signing in and out with Keycloak", () => {
   });
 
   test("signing out and signing in again right away", async ({ unauthenticatedPage, next }) => {
-    answerPublicHome(next);
+    answerGames(next);
     answerFeed(next);
     await unauthenticatedPage.goto("/en");
     await signIn(unauthenticatedPage);
@@ -46,7 +46,7 @@ test.describe("Signing in and out with Keycloak", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerDiscover(next);
+    answerGames(next);
     await unauthenticatedPage.goto("/en/games?tab=discover");
 
     await signIn(unauthenticatedPage, unauthenticatedPage.locator("#main-content"));
@@ -80,7 +80,7 @@ test.describe("Signing in and out with Keycloak", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     const main = unauthenticatedPage.locator("#main-content");
     const nav = settingsNav(unauthenticatedPage);
     await unauthenticatedPage.goto("/en/settings/display");
@@ -103,7 +103,7 @@ test.describe("Signing in and out with Keycloak", () => {
     context,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     answerFeed(next);
     await unauthenticatedPage.goto("/en");
     await signIn(unauthenticatedPage);
@@ -126,7 +126,7 @@ test.describe("Signing in and out with Keycloak", () => {
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
     answerFeed(next);
     next.onFetch(
       answer(CurrentUserDocument, () => new Response(null, { status: 401 })),
@@ -174,7 +174,7 @@ test.describe("Keycloak refuses the session, and the person follows a link", () 
     unauthenticatedPage,
     next,
   }) => {
-    answerPublicHome(next);
+    answerGames(next);
 
     const link = appBar(unauthenticatedPage).getByRole("link", { name: "Playground" });
     await link.focus();

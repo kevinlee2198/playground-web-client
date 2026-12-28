@@ -1,10 +1,9 @@
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { loadSearchUsers } from "@/app/api/read/search-users/load-search-users";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { SearchForm } from "@/components/search/search-form";
 import { SearchResultsList } from "@/components/search/search-results-list";
 import type { Viewer } from "@/lib/graphql/access-token";
-import { readFor } from "@/lib/graphql/read-for";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -28,14 +27,7 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
 
   const q = typeof queryParams.q === "string" ? queryParams.q.trim() : "";
 
-  const result = q
-    ? await readFor(
-        "anyone",
-        SearchUsersDocument,
-        { input: { query: q }, first: 20 },
-        ({ searchUsers }) => searchUsers,
-      )
-    : null;
+  const result = q ? await loadSearchUsers({ input: { query: q }, first: 20 }) : null;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

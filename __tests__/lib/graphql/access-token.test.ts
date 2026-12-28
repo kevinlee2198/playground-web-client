@@ -1,6 +1,6 @@
 // @vitest-environment node
 import "next/dist/server/node-environment-baseline";
-import { inspect, isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual } from "node:util";
 import { isDynamicServerError } from "next/dist/client/components/hooks-server-context";
 import { cookies, headers } from "next/headers";
 import { NextRequest } from "next/server";
@@ -55,7 +55,8 @@ const DOCUMENTS = [
 ] as const;
 
 const SECOND = 1000;
-const UNAVAILABLE = "GraphQL request Me failed: unavailable";
+const UNAVAILABLE = { kind: "unavailable" };
+const ANSWER = { kind: "answer", data: {}, errors: [] };
 
 const realFetch = globalThis.fetch;
 
@@ -67,7 +68,8 @@ let answerBackend: () => Response | Promise<Response>;
 let received: (string | null)[];
 
 const canStoreCookies = () => tokens.canStoreCookies();
-const send = () => requests.authRequest(MeDocument);
+const send = () => requests.authExchange(MeDocument, {}, { auth: "optional" });
+const leave = () => requests.authExchange(LeaveDocument, {}, { auth: "optional" });
 
 function signedIn() {
   return createSignedInJar(authModule.auth);
@@ -147,17 +149,6 @@ function jarWithCookie() {
   jar.absorb(new Headers({ "set-cookie": "kept=1" }));
   return jar;
 }
-
-describe("SignedOutError", () => {
-  it("gives the session to who asks for it and never prints it", () => {
-    const error = new tokens.SignedOutError("secret-session");
-
-    expect(error.session).toBe("secret-session");
-    expect(inspect(error, { showHidden: true })).not.toContain("secret-session");
-    expect(String(error)).not.toContain("secret-session");
-    expect(JSON.stringify(error)).not.toContain("secret-session");
-  });
-});
 
 describe("canStoreCookies", () => {
   it("tells where cookies can be stored", async () => {
@@ -346,7 +337,6 @@ describe("readToken", () => {
 
 describe("one answer for one render", () => {
   const settle = (work: Promise<unknown>) => work.catch((error: unknown) => error);
-  const leave = () => requests.authRequest(LeaveDocument);
   const countSessionReads = () => vi.spyOn(authModule.auth.api, "readStored");
   const tokenIn = (result: TokenResult | undefined) =>
     result?.kind === "token" ? result.token : null;
@@ -412,13 +402,12 @@ describe("one answer for one render", () => {
         token: await tokens.readToken(),
         session: await tokens.currentSession(),
         read: await send(),
-        left: await settle(leave()),
+        left: await leave(),
       }));
 
       expect(isDeepStrictEqual(token, { kind: "noSession" })).toBe(true);
       expect(session === null).toBe(true);
-      expect(left).toBeInstanceOf(tokens.SignedOutError);
-      expect((left as InstanceType<typeof tokens.SignedOutError>).session === null).toBe(true);
+      expect(isDeepStrictEqual(left, { kind: "signedOut", session: null })).toBe(true);
       expect(received).toEqual([null]);
     });
 
@@ -442,17 +431,14 @@ describe("one answer for one render", () => {
     const { result: rendered } = await runPageRender(jar.headers(), async () => ({
       token: await tokens.readToken(),
       name: (await tokens.currentSession())?.user.name,
-      failures: [await settle(send()), await settle(leave())],
+      failures: [await send(), await leave()],
     }));
     const { result: acted } = await runServerAction(jar, tokens.readToken);
 
     expect(await isUnavailableFor(rendered.token, jar)).toBe(true);
     expect(await isUnavailableFor(acted, jar)).toBe(true);
     expect(rendered.name).toBe("Test User");
-    expect(rendered.failures).toEqual([
-      new Error(UNAVAILABLE),
-      new Error("GraphQL request Leave failed: unavailable"),
-    ]);
+    expect(rendered.failures).toEqual([UNAVAILABLE, UNAVAILABLE]);
     expect(received).toEqual([]);
   });
 
@@ -463,7 +449,7 @@ describe("one answer for one render", () => {
     const { result: rendered } = await runPageRender(jar.headers(), async () => ({
       token: await tokens.readToken(),
       session: await settle(tokens.currentSession().then(() => "read")),
-      read: await settle(send()),
+      read: await send(),
     }));
     const { result: acted } = await runServerAction(jar, tokens.readToken);
 
@@ -472,7 +458,7 @@ describe("one answer for one render", () => {
       expect(isDeepStrictEqual(result, { kind: "unavailable", viewer: null })).toBe(true);
     }
     expect(session).toEqual(new Error("The session could not be read"));
-    expect(read).toEqual(new Error(UNAVAILABLE));
+    expect(read).toEqual(UNAVAILABLE);
     expect(received).toEqual([]);
   });
 
@@ -653,9 +639,7 @@ describe("where the new tokens go", () => {
   });
 });
 
-describe("authRequest", () => {
-  const settle = (work: Promise<unknown>) => work.catch((error: unknown) => error);
-
+describe("a request", () => {
   it("a refused session reads as nobody at /get-session afterwards, and no cookie is written", async () => {
     const jar = await signedInWithExpiredToken();
     keycloak.refuseRefresh = true;
@@ -663,7 +647,7 @@ describe("authRequest", () => {
       (await readSessionOverHttp(authModule.auth, jar.headers())).json();
     expect((await whoIsHere())?.subject === KEYCLOAK_STUB_PROFILE.sub).toBe(true);
 
-    const { responseHeaders } = await runServerAction(jar, () => send().catch(() => null));
+    const { responseHeaders } = await runServerAction(jar, send);
 
     expect(responseHeaders.has("set-cookie")).toBe(false);
     expect((await whoIsHere()) === null).toBe(true);
@@ -677,14 +661,14 @@ describe("authRequest", () => {
   it("sends nothing when the session is refused or the token cannot be fetched", async () => {
     keycloak.refuseRefresh = true;
     const refusedJar = await signedInWithExpiredToken();
-    const { result: refused } = await runServerAction(refusedJar, () => settle(send()));
-    expect(refused).toBeInstanceOf(tokens.SignedOutError);
+    const { result: refused } = await runServerAction(refusedJar, send);
+    expect(refused.kind).toBe("signedOut");
 
     keycloak.refuseRefresh = false;
     keycloak.failRefresh = REFRESH_OUTAGES[0][1];
     const jar = await signedInWithExpiredToken();
-    const { result: unavailable } = await runServerAction(jar, () => settle(send()));
-    expect(unavailable).toEqual(new Error(UNAVAILABLE));
+    const { result: unavailable } = await runServerAction(jar, send);
+    expect(unavailable).toEqual(UNAVAILABLE);
     expect(received).toEqual([]);
   });
 
@@ -695,21 +679,22 @@ describe("authRequest", () => {
     const jar = await signedIn();
     travel(minutes * MINUTE);
     breakCrypto(operation);
-    const { result, responseHeaders } = await runServerAction(jar, () => settle(send()));
-    expect(result).toBeInstanceOf(Error);
+    const { result, responseHeaders } = await runServerAction(jar, send);
+    expect(result).toEqual(UNAVAILABLE);
     expect(received).not.toContain(null);
     expect(responseHeaders.getSetCookie()).toEqual([]);
   });
 
   it("sends nothing with the tokens of the person who was signed in before", async () => {
     const jar = await mixTwoPeople(authModule, keycloak);
-    const { result } = await runServerAction(jar, () => settle(send()));
-    expect(result).toBeInstanceOf(tokens.SignedOutError);
+    const { result } = await runServerAction(jar, send);
+    expect(result.kind).toBe("signedOut");
     expect(received).toEqual([]);
   });
 
   describe.each(DOCUMENTS)("with %s", (_what, document) => {
-    const act = () => settle(requests.authRequest<unknown, { [key: string]: never }>(document));
+    const act = () =>
+      requests.authExchange<unknown, { [key: string]: never }>(document, {}, { auth: "optional" });
 
     async function expectNoCookie(jar: CookieJar) {
       const { responseHeaders, rendersPage } = await runServerAction(jar, act);
@@ -757,7 +742,7 @@ describe("authRequest", () => {
     const jar = await signedInWithExpiredToken();
     travel(5 * MINUTE);
     answerBackend = answer;
-    const { responseHeaders, rendersPage } = await runServerAction(jar, () => settle(send()));
+    const { responseHeaders, rendersPage } = await runServerAction(jar, send);
     expect(received).toEqual([`Bearer ${newestToken()}`]);
     expect(responseHeaders.getSetCookie()).toEqual([]);
     expect(rendersPage).toBe(false);
@@ -777,21 +762,16 @@ describe("authRequest", () => {
   ])("%s stores the renewed token, since the server accepted it", async (_why, answer) => {
     const jar = await signedInWithExpiredToken();
     answerBackend = answer;
-    await runServerAction(jar, () => settle(send()));
+    await runServerAction(jar, send);
     expect(await storedToken(jar)).toBe(newestToken());
   });
 
   it("a timeout stores the renewed token", async () => {
     const jar = await signedInWithExpiredToken();
-    const limit = new AbortController();
-    answerBackend = () => {
-      limit.abort(new DOMException("The time limit has passed", "TimeoutError"));
-      return Promise.reject(limit.signal.reason);
-    };
-    const { result } = await runServerAction(jar, () =>
-      settle(requests.authRequest(MeDocument, {}, { signal: limit.signal })),
-    );
-    expect(result).toMatchObject({ name: "TimeoutError" });
+    answerBackend = () =>
+      Promise.reject(new DOMException("The time limit has passed", "TimeoutError"));
+    const { result } = await runServerAction(jar, send);
+    expect(result).toEqual({ kind: "unanswered", reference: null });
     expect(await storedToken(jar)).toBe(newestToken());
   });
 
@@ -854,7 +834,7 @@ describe("authRequest", () => {
       answerAfter(9);
       fail();
       const { result, responseHeaders, rendersPage } = await runServerAction(jar, send);
-      expect(result).toEqual({ data: {} });
+      expect(result).toEqual(ANSWER);
       expect(responseHeaders.getSetCookie()).toEqual([]);
       expect(rendersPage).toBe(false);
     });
@@ -866,7 +846,7 @@ describe("authRequest", () => {
         travel(9 * SECOND);
         return new Response(null, { status: 401 });
       };
-      const { responseHeaders } = await runServerAction(jar, () => settle(send()));
+      const { responseHeaders } = await runServerAction(jar, send);
       expect(keycloak.refreshes).toBe(before);
       expect(responseHeaders.getSetCookie()).toEqual([]);
     });
@@ -876,7 +856,7 @@ describe("authRequest", () => {
       const before = keycloak.refreshes;
       answerAfter(9);
       const { result, responseHeaders } = await runPageRender(jar.headers(), send);
-      expect(result).toEqual({ data: {} });
+      expect(result).toEqual(ANSWER);
       expect(keycloak.refreshes).toBe(before);
       expect(responseHeaders.getSetCookie()).toEqual([]);
     });
@@ -886,8 +866,8 @@ describe("authRequest", () => {
     const jar = await signedInWithExpiredToken();
     answerBackend = () => Response.json({ data: { leave: true } });
     vi.spyOn(authModule.auth.api, "store").mockRejectedValueOnce(new Error("broken"));
-    const { result } = await runServerAction(jar, () => requests.authRequest(LeaveDocument));
-    expect(result).toEqual({ data: { leave: true } });
+    const { result } = await runServerAction(jar, leave);
+    expect(result).toEqual({ ...ANSWER, data: { leave: true } });
     expect(console.error).toHaveBeenCalledOnce();
   });
 });
@@ -1126,21 +1106,21 @@ describe("when Keycloak was down while the server started", () => {
     const stored = newestToken();
     keycloak.available = false;
     await loadAuth(keycloak);
-    const { authRequest } = await import("@/lib/graphql/request");
+    const { authExchange } = await import("@/lib/graphql/request");
     const read = async () => {
       const { result } = await runServerAction(jar, () =>
-        authRequest(MeDocument).catch((error: unknown) => error),
+        authExchange(MeDocument, {}, { auth: "optional" }),
       );
       return result;
     };
 
-    expect(await read()).toEqual({ data: {} });
+    expect(await read()).toEqual(ANSWER);
     travel(5 * MINUTE);
-    expect(await read()).toEqual(new Error(UNAVAILABLE));
+    expect(await read()).toEqual(UNAVAILABLE);
     expect(received).toEqual([`Bearer ${stored}`]);
 
     keycloak.available = true;
-    expect(await read()).toEqual({ data: {} });
+    expect(await read()).toEqual(ANSWER);
     expect(received).toEqual([`Bearer ${stored}`, `Bearer ${newestToken()}`]);
     expect(newestToken()).not.toBe(stored);
   });

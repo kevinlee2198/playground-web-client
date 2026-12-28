@@ -1,5 +1,0 @@
-query HomeGames($input: GameFilterInput!, $sort: [GameSortInput!]!) {
-  games(input: $input, sort: $sort, first: 20) {
-    ...GameList
-  }
-}

@@ -3,9 +3,9 @@ import { NEXT_STOPS } from "../../helpers/render-stops";
 import { NOBODY, SIGNED_IN, UNREADABLE, WITHOUT_TOKEN } from "../../helpers/token-results";
 import { unknownSport } from "../../helpers/unknown-sport";
 
-const { authRequest, readToken } = vi.hoisted(() => ({ authRequest: vi.fn(), readToken: vi.fn() }));
+const { authExchange, readToken } = vi.hoisted(() => ({ authExchange: vi.fn(), readToken: vi.fn() }));
 
-vi.mock("@/lib/graphql/request", () => ({ authRequest }));
+vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
@@ -30,7 +30,7 @@ const openMetadata = () =>
   generateMetadata({ params: Promise.resolve({ locale: "en", id: "1" }) });
 
 function metadataOf(game: unknown) {
-  authRequest.mockResolvedValue({ data: { game } });
+  authExchange.mockResolvedValue({ kind: "answer", data: { game }, errors: [] });
   return openMetadata();
 }
 
@@ -47,7 +47,7 @@ describe("game page metadata", () => {
         metadata: { __typename: "BasketballGameMetadata", basketballFormat: "FIVE_ON_FIVE" },
       }),
     ).toEqual({ title: "Basketball Game | Playground", description: "Basketball - 5v5" });
-    expect(authRequest).toHaveBeenCalledWith(GamePageDocument, { id: "1" });
+    expect(authExchange).toHaveBeenCalledWith(GamePageDocument, { id: "1" }, { auth: "optional" });
   });
 
   it("leaves out a format the app does not know", async () => {
@@ -73,22 +73,22 @@ describe("game page metadata", () => {
   });
 
   it("reads nothing when the session cannot be read", async () => {
-    authRequest.mockClear();
+    authExchange.mockClear();
     readToken.mockResolvedValue(UNREADABLE);
 
     expect(await openMetadata()).toEqual(HIDDEN);
-    expect(authRequest).not.toHaveBeenCalled();
+    expect(authExchange).not.toHaveBeenCalled();
   });
 
   it("falls back to the general title when the request fails", async () => {
     readToken.mockResolvedValue(WITHOUT_TOKEN);
-    authRequest.mockRejectedValue(new Error("500"));
+    authExchange.mockResolvedValue({ kind: "unavailable" });
 
     expect(await openMetadata()).toEqual({ title: "Game Details" });
   });
 
   it.each(NEXT_STOPS)("lets %s pass as the same object", async (_what, stop) => {
-    authRequest.mockRejectedValue(stop);
+    authExchange.mockRejectedValue(stop);
 
     expect(await openMetadata().catch((error: unknown) => error)).toBe(stop);
   });

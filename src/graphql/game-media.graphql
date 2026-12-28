@@ -12,3 +12,16 @@ fragment GameMedia on GameMedia {
     embedUrl
   }
 }
+
+fragment GameMediaPage on GameMediaConnection {
+  edges {
+    cursor
+    node {
+      ...GameMedia
+    }
+  }
+  pageInfo {
+    hasNextPage
+    endCursor
+  }
+}

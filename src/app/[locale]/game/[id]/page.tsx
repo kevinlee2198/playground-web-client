@@ -1,6 +1,8 @@
+import { loadViewerId } from "@/components/auth/load-viewer-id";
 import { BackButton } from "@/components/game/back-button";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
 import { pageFor } from "@/components/playground/page-for";
+import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import type { Viewer } from "@/lib/graphql/access-token";
@@ -8,8 +10,8 @@ import { asViewer } from "@/lib/graphql/as-viewer";
 import { userStatsOf } from "@/lib/stats/user-stats";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { notFound, unstable_rethrow } from "next/navigation";
-import { loadViewerId, loadVisibleGame } from "./load-game";
+import { notFound } from "next/navigation";
+import { loadVisibleGame } from "./load-game";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -21,26 +23,21 @@ export async function generateMetadata({
   const { id } = await params;
   const t = await getTranslations();
 
-  try {
-    const asked = await asViewer((viewer) => loadVisibleGame(id, viewer));
-    const game = asked.kind === "asked" ? asked.value : null;
-    if (!game) return { title: t("game.detailTitle"), robots: { index: false } };
-
-    if (isKnownSport(game.sportType)) {
-      const sportFormat = getFormatFromMetadata(game.metadata);
-      const sport = t(`sports.${game.sportType}`);
-      return {
-        title: `${sport} Game | Playground`,
-        description: sportFormat ? `${sport} - ${t(`sportFormats.${sportFormat}`)}` : sport,
-      };
-    }
-  } catch (error) {
-    unstable_rethrow(error);
-    console.error("Failed to fetch game for metadata:", error);
+  const asked = await asViewer((viewer) => loadVisibleGame(id, viewer));
+  const read = asked.kind === "asked" ? asked.value : null;
+  if (read?.kind === "failed") return { title: t("game.detailTitle") };
+  if (read?.kind !== "loaded") {
+    return { title: t("game.detailTitle"), robots: { index: false } };
   }
 
+  const { sportType, metadata } = read.data;
+  if (!isKnownSport(sportType)) return { title: t("game.detailTitle") };
+
+  const sportFormat = getFormatFromMetadata(metadata);
+  const sport = t(`sports.${sportType}`);
   return {
-    title: t("game.detailTitle"),
+    title: `${sport} Game | Playground`,
+    description: sportFormat ? `${sport} - ${t(`sportFormats.${sportFormat}`)}` : sport,
   };
 }
 
@@ -52,17 +49,18 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
   const { id } = await params;
   const t = await getTranslations();
 
-  const [loadedGame, currentUserId] = await Promise.all([
+  const [loadedGame, viewerId] = await Promise.all([
     loadVisibleGame(id, viewer),
     viewer ? loadViewerId() : null,
   ]);
 
-  if (!loadedGame) {
-    if (!viewer) return <SignInState />;
-    notFound();
+  if (loadedGame.kind === "notFound" && viewer) notFound();
+  if (loadedGame.kind === "notFound" || loadedGame.kind === "signIn") return <SignInState />;
+  if (loadedGame.kind === "failed" || (viewerId && viewerId.kind !== "loaded")) {
+    return <PageNotLoaded />;
   }
 
-  const { media, stats, ...game } = loadedGame;
+  const { media, stats, ...game } = loadedGame.data;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
@@ -75,7 +73,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
         initialMedia={media.edges}
         initialMediaPageInfo={media.pageInfo}
         initialStats={stats && userStatsOf(stats)}
-        currentUserId={currentUserId}
+        currentUserId={viewerId && viewerId.data}
       />
     </div>
   );

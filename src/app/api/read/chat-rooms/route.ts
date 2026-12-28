@@ -1,6 +1,4 @@
-import { readFor, readRoute } from "@/lib/graphql/read-for";
-import { ChatRoomsDocument, type ChatRoomsQueryVariables } from "./chat-rooms.generated";
+import { readRoute } from "@/lib/graphql/read-for";
+import { loadChatRooms } from "./load-chat-rooms";
 
-export const GET = readRoute((variables: ChatRoomsQueryVariables) =>
-  readFor("person", ChatRoomsDocument, variables, ({ chatRooms }) => chatRooms),
-);
+export const GET = readRoute(loadChatRooms);

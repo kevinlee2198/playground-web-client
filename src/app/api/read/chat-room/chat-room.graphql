@@ -10,15 +10,7 @@ query ChatRoom($id: ID!) {
     canModerateMessages: can(action: MODERATE_MESSAGES)
     canLeave: can(action: LEAVE)
     members(first: 50) {
-      edges {
-        node {
-          ...ChatRoomMemberRow
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
+      ...ChatRoomMemberPage
     }
   }
 }
