@@ -77,3 +77,12 @@ mutation DeclineFollowRequest($input: DeclineFollowRequestInput!) {
     }
   }
 }
+
+mutation UpdateUser($input: UpdateUserInput!) {
+  updateUser(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

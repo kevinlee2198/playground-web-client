@@ -6,14 +6,17 @@ import { ProfilePageDocument } from "@/app/[locale]/user/[username]/profile-page
 import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
 import { FollowingDocument } from "@/app/api/read/following/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
+import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
 import {
+  ApproveFollowRequestDocument,
   BlockUserDocument,
   FollowUserDocument,
   RemoveFollowerDocument,
   UnblockUserDocument,
   UnfollowUserDocument,
+  UpdateUserDocument,
 } from "@/components/profile/actions.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
@@ -391,6 +394,116 @@ test.describe("User Profile Page", () => {
 
     await expect(photo).toBeVisible();
     await expect(preview).toHaveCount(0);
+  });
+
+  test("a new name is entered with the keyboard alone, and shows once the page has it", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const pageAsked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    answerOwnProfile(next);
+    answerProfileGames(next);
+    next.onFetch(
+      answer(UpdateUserDocument, ({ input }) => {
+        expect(input).toEqual({ displayName: "New Name" });
+        next.onFetch(
+          answer(ProfilePageDocument, async () => {
+            pageAsked.resolve();
+            await release.promise;
+            return { data: { user: mockOwnProfile({ displayName: "New Name" }) } };
+          }),
+        );
+        return { data: { updateUser: { __typename: "UpdateUserResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/user/testuser");
+    const main = page.getByRole("main");
+    await waitUntilLive(editName(page));
+
+    await editName(page).press("Enter");
+    const field = main.getByRole("textbox", { name: "Edit display name" });
+    await expect(field).toBeFocused();
+    await field.fill("New Name");
+    await field.press("Enter");
+
+    await pageAsked.promise;
+    await expect(main.getByRole("button", { name: "Saving…" })).toBeVisible();
+    await expect(field).toHaveValue("New Name");
+    release.resolve();
+
+    await expect(main.getByRole("heading", { name: "New Name" })).toBeVisible();
+    await expect(field).toHaveCount(0);
+    await expect(editName(page)).toBeFocused();
+    await expect(page).toHaveTitle("New Name | Playground");
+  });
+
+  test("a biography being written outlives an answer in the bell and a save that failed", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerOwnProfile(next, { followerCount: 1 });
+    answerProfileGames(next);
+    next.onFetch(
+      answer(NotificationsDocument, () => ({
+        data: {
+          notifications: buildConnection([
+            {
+              __typename: "FollowRequestReceivedNotification" as const,
+              id: "notif-request",
+              isRead: true,
+              createdDate: "2026-12-26T09:00:00.123456Z",
+              requester: { username: "alice", displayName: "Alice" },
+              followRequest: { id: "request-alice" },
+            },
+          ]),
+        },
+      })),
+    );
+    next.onFetch(
+      answer(ApproveFollowRequestDocument, () => {
+        answerOwnProfile(next, { followerCount: 2 });
+        return {
+          data: { approveFollowRequest: { __typename: "ApproveFollowRequestResponse" as const } },
+        };
+      }),
+    );
+    next.onFetch(
+      answer(UpdateUserDocument, () => {
+        next.onFetch(
+          answer(UpdateUserDocument, ({ input }) => {
+            expect(input).toEqual({ biography: "I play on Sundays" });
+            answerOwnProfile(next, { followerCount: 2, biography: "I play on Sundays" });
+            return { data: { updateUser: { __typename: "UpdateUserResponse" as const } } };
+          }),
+        );
+        return new Response(null, { status: 500 });
+      }),
+    );
+    await page.goto("/en/user/testuser");
+    const main = page.getByRole("main");
+    const editBiography = main.getByRole("button", { name: "Edit biography" });
+    await waitUntilLive(editBiography);
+    await editBiography.press("Enter");
+    const field = main.getByRole("textbox", { name: "Edit biography" });
+    await field.fill("I play on Sundays");
+
+    await page.getByRole("button", { name: "Notifications" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Approve Alice" }).click();
+    await expect(countBehindDialog(page, "2 Followers")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(field).toHaveValue("I play on Sundays");
+
+    await field.press("Control+Enter");
+    await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
+    await expect(field).toHaveValue("I play on Sundays");
+    await expect(field).toBeFocused();
+    await expect(field).toBeEditable();
+
+    await field.press("Control+Enter");
+    await expect(editBiography).toBeFocused();
+    await expect(main.getByText("I play on Sundays")).toBeVisible();
   });
 
   test("authenticated other profile: renders with Follow, Message and Block, and no edit", async ({

@@ -43,13 +43,9 @@ export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProp
         <div className="flex flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
           {user.canUpdate ? (
             <>
-              <EditableDisplayName
-                initialDisplayName={user.displayName}
-              />
+              <EditableDisplayName displayName={user.displayName} />
               <p className="text-muted-foreground">@{user.username}</p>
-              <EditableBiography
-                initialBiography={user.biography}
-              />
+              <EditableBiography biography={user.biography} />
             </>
           ) : (
             <>

@@ -1,5 +1,6 @@
 "use server";
 
+import type { UpdateUserInput } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import { refresh } from "next/cache";
@@ -14,18 +15,25 @@ import {
   RemoveFollowerDocument,
   UnblockUserDocument,
   UnfollowUserDocument,
+  UpdateUserDocument,
+  type UpdateUserMutation,
+  type UpdateUserMutationVariables,
 } from "./actions.generated";
 
-type AnswersStillGiven = {
+type FollowAnswersStillGiven = {
   followUser: Exclude<
     FollowUserMutation["followUser"],
     { __typename: "FollowRequestAlreadyExistsError" }
   >;
 };
 
+type UpdateAnswersStillGiven = {
+  updateUser: Exclude<UpdateUserMutation["updateUser"], { __typename: "InvalidInputError" }>;
+};
+
 export async function followUser(owner: Owner, userId: string) {
   const document = FollowUserDocument as TypedDocument<
-    AnswersStillGiven,
+    FollowAnswersStillGiven,
     FollowUserMutationVariables
   >;
   return change(owner, document, { input: { userId } });
@@ -61,6 +69,16 @@ export async function approveFollowRequest(owner: Owner, requestId: string) {
 
 export async function declineFollowRequest(owner: Owner, requestId: string) {
   const outcome = await change(owner, DeclineFollowRequestDocument, { input: { requestId } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function updateUser(owner: Owner, input: UpdateUserInput) {
+  const document = UpdateUserDocument as TypedDocument<
+    UpdateAnswersStillGiven,
+    UpdateUserMutationVariables
+  >;
+  const outcome = await change(owner, document, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

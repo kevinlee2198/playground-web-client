@@ -20,13 +20,11 @@ const NO_READ_IN_A_TRANSITION = {
 };
 
 const STILL_ON_THE_OLD_REQUESTS = [
-  "__tests__/[locale]/user/[username]/actions.test.ts",
   "__tests__/helpers/schema-contract.ts",
   "__tests__/lib/graphql-fragments.test.ts",
   "__tests__/lib/graphql-request.test.ts",
-  "src/app/[locale]/user/[username]/actions.ts",
   "src/lib/graphql-request.ts",
-].map((file) => file.replace(/[[\]]/g, "\\$&"));
+];
 
 const NAVIGATE_IN_THE_LANGUAGE = [
   { name: "next/link", importNames: ["default"] },

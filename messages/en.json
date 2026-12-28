@@ -915,12 +915,14 @@
     "editProfile": "Edit Profile",
     "displayName": {
       "editLabel": "Edit display name",
-      "saved": "Display name updated"
+      "saved": "Display name updated",
+      "invalid": "Enter a name of up to {max, number} characters."
     },
     "biography": {
       "editLabel": "Edit biography",
       "placeholder": "Add a bio…",
       "saved": "Biography updated",
+      "invalid": "Enter a biography of up to {max, number} characters.",
       "characterCount": "{count} / {max} characters"
     },
     "message": "Message",
@@ -954,8 +956,7 @@
       }
     },
     "errors": {
-      "notFound": "User not found",
-      "loadError": "Failed to load profile"
+      "notFound": "User not found"
     },
     "privateProfile": {
       "title": "This account is private",
