@@ -39,6 +39,14 @@ function withRoom(rooms: ChatRoomEdge[], room: ChatRoomNode): ChatRoomEdge[] {
     : [...rooms, entry];
 }
 
+function roomInLocation() {
+  return new URLSearchParams(window.location.search).get("room") || null;
+}
+
+function isOpenedFromList() {
+  return window.history.state?.isOpenedFromList === true;
+}
+
 export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   const t = useTranslations("chat");
   const chatPath = getPathname({ href: "/chat", locale: useLocale() });
@@ -57,18 +65,29 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
   const selectedRoomIdRef = useRef(selectedRoomId);
   useEffect(() => {
+    const openBefore = selectedRoomIdRef.current;
     // Next shows an empty page after Back when the address was written on mount.
-    if (selectedRoomIdRef.current === selectedRoomId) return;
+    if (openBefore === selectedRoomId) return;
     selectedRoomIdRef.current = selectedRoomId;
 
     // After Back, React keeps this page until a pending transition ends.
-    if (window.location.pathname !== chatPath) return;
-    window.history.replaceState(
-      null,
-      "",
-      selectedRoomId ? `${chatPath}?room=${selectedRoomId}` : chatPath,
-    );
+    if (window.location.pathname !== chatPath || roomInLocation() === selectedRoomId) return;
+
+    const address = selectedRoomId ? `${chatPath}?room=${selectedRoomId}` : chatPath;
+    if (openBefore) {
+      window.history.replaceState({ isOpenedFromList: isOpenedFromList() }, "", address);
+    } else {
+      window.history.pushState({ isOpenedFromList: true }, "", address);
+    }
   }, [selectedRoomId, chatPath]);
+
+  useEffect(() => {
+    const followAddress = () => {
+      if (window.location.pathname === chatPath) setSelectedRoomId(roomInLocation());
+    };
+    window.addEventListener("popstate", followAddress);
+    return () => window.removeEventListener("popstate", followAddress);
+  }, [chatPath]);
 
   const listId = useId();
   const conversationId = useId();
@@ -108,9 +127,14 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
     unsent.forget(roomId);
   };
 
+  const closeRoom = () => {
+    if (isOpenedFromList()) window.history.back();
+    else setSelectedRoomId(null);
+  };
+
   const removeRoom = (roomId: string) => {
     takeOffTheList(roomId);
-    if (roomId === selectedRoomIdRef.current) setSelectedRoomId(null);
+    if (roomId === selectedRoomIdRef.current) closeRoom();
   };
 
   const handleRoomEvent = (event: ChatRoomEvent) => {
@@ -191,7 +215,7 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
               roomId={selectedRoomId}
               currentUserId={currentUserId}
               unsent={unsent}
-              onBack={() => setSelectedRoomId(null)}
+              onBack={closeRoom}
               onLeft={() => removeRoom(selectedRoomId)}
               onGone={() => takeOffTheList(selectedRoomId)}
               onReadAgain={readAgain}
