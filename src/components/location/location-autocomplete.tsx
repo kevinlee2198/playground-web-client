@@ -68,6 +68,7 @@ export function LocationAutocomplete({
 
   const shownPlace = value ? formatPlace(value) : "";
   const inputValue = typedText ?? shownPlace;
+  const placeholder = allowsTyped ? t("placePlaceholder") : t("searchPlaceholder");
 
   const options: Option[] = suggestions.map((suggestion) => ({
     id: suggestion.id,
@@ -213,7 +214,7 @@ export function LocationAutocomplete({
           aria-activedescendant={activeOptionId}
           aria-autocomplete="list"
           autoComplete="off"
-          placeholder={t("searchPlaceholder")}
+          placeholder={placeholder}
           value={inputValue}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
@@ -253,7 +254,7 @@ export function LocationAutocomplete({
           <ul
             id={listboxId}
             role="listbox"
-            aria-label={t("searchPlaceholder")}
+            aria-label={placeholder}
             className="max-h-60 overflow-auto py-1"
           >
             {isLoading && suggestions.length === 0 && (

@@ -130,6 +130,17 @@ describe("where typed words are a place", () => {
 
   const options = () => screen.getAllByRole("option").map(({ textContent }) => textContent);
 
+  it("asks for more than an address, which is all that is searched for elsewhere", () => {
+    renderWithMessages(
+      <>
+        <PlaceField />
+        {field(false)}
+      </>,
+    );
+    const texts = screen.getAllByRole("combobox").map((box) => box.getAttribute("placeholder"));
+    expect(texts).toEqual(["Park, gym or address…", "Search for an address…"]);
+  });
+
   it.each([
     ["from the first letter", { suggestions: [], hasSearched: false }, "g", []],
     ["while the search runs", { suggestions: [], isLoading: true }, "garage", ["Searching…"]],

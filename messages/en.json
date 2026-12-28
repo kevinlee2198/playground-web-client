@@ -1123,6 +1123,7 @@
   },
   "location": {
     "searchPlaceholder": "Search for an address\u2026",
+    "placePlaceholder": "Park, gym or address\u2026",
     "useAsTyped": "Use “{text}” as typed",
     "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
