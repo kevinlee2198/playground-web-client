@@ -6,7 +6,8 @@ import {
 import { createAnswerOrder } from "@/components/chat/answer-order";
 import { failureOf } from "@/lib/read-from";
 import { type Dispatch, type SetStateAction, useState } from "react";
-import { useMoreOfLiveList, withNextPage } from "./use-more-of-live-list";
+import { useMoreOfLiveList } from "./use-more-of-live-list";
+import { withNextPage } from "./use-next-pages";
 
 export interface ListRead {
   isReading: boolean;

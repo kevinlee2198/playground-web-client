@@ -25,7 +25,20 @@ interface ShownList<TEdge> extends Page<TEdge> {
   failure: MorePages["failure"];
 }
 
-export function useNextPages<TEdge>(
+export function withNextPage<TEdge extends { node: { id: string } }>(
+  shown: Page<TEdge>,
+  after: string,
+  page: Page<TEdge>,
+): Page<TEdge> {
+  if (shown.pageInfo.endCursor !== after) return shown;
+  const ids = new Set(shown.edges.map(({ node }) => node.id));
+  return {
+    edges: [...shown.edges, ...page.edges.filter(({ node }) => !ids.has(node.id))],
+    pageInfo: page.pageInfo,
+  };
+}
+
+export function useNextPages<TEdge extends { node: { id: string } }>(
   firstPage: Page<TEdge>,
   readPage: (after: string) => Promise<ReadResult<Page<TEdge>>>,
 ): NextPages<TEdge> {
@@ -64,8 +77,7 @@ export function useNextPages<TEdge>(
         }
         return {
           ...shown,
-          edges: [...shown.edges, ...result.data.edges],
-          pageInfo: result.data.pageInfo,
+          ...withNextPage(shown, nextCursor, result.data),
           request: null,
           failure: null,
         };
