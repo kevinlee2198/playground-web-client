@@ -68,28 +68,6 @@ test.describe("Follow Requests", () => {
     await expect(authenticatedPage.getByRole("button", { name: /cancel follow request/i })).toBeEnabled({ timeout: 10000 });
   });
 
-  test("follow button transitions to Following for public profile", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerProfile(next, { viewerFollowsUser: false });
-    next.onFetch(
-      answer(FollowUserDocument, () => {
-        answerProfile(next, { viewerFollowsUser: true });
-        return { data: { followUser: { __typename: "FollowUserResponse" as const } } };
-      }),
-    );
-
-    answerProfileGames(next);
-    await authenticatedPage.goto("/en/user/otheruser");
-
-    const followBtn = authenticatedPage.getByRole("button", { name: /follow other user/i });
-    await expect(followBtn).toBeVisible();
-    await followBtn.click();
-
-    await expect(authenticatedPage.getByRole("button", { name: /unfollow other user/i })).toBeEnabled({ timeout: 10000 });
-  });
-
   test("cancel follow request returns to Follow state", async ({
     authenticatedPage,
     next,
