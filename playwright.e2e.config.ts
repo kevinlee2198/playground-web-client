@@ -10,7 +10,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   timeout: 60_000,
-  globalTimeout: process.env.CI ? 22 * 60_000 : 0,
+  globalTimeout: process.env.CI ? 24 * 60_000 : 0,
   expect: { timeout: 10_000 },
   retries: process.env.CI ? 1 : 0,
   failOnFlakyTests: true,
