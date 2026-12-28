@@ -49,7 +49,7 @@ export function ProfilePicturePreviewDialog({
           />
         </div>
 
-        <div aria-live="polite" className="text-center text-sm text-muted-foreground">
+        <div className="text-center text-sm text-muted-foreground">
           {isUploading && tCommon("pending.uploading")}
         </div>
 
