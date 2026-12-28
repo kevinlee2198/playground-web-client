@@ -32,6 +32,7 @@ function renderParticipants(nodes: Participants["edges"][number]["node"][]) {
     participants,
     canJoin: true,
     canAddParticipants: true,
+    canAddTeam: true,
   });
   return renderWithMessages(<GameParticipants game={game} currentUserId="99" />);
 }

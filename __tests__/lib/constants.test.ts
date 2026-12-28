@@ -8,7 +8,6 @@ import {
   getFormats,
   getSportBgClass,
   getSportFgClass,
-  getSportMaxParticipants,
   getSportParticipationType,
   getSportWashClass,
   isKnownSport,
@@ -39,17 +38,13 @@ describe("a sport's format", () => {
     expect(getFormats(sport).toSorted()).toEqual(formats.map(({ name }) => name).toSorted());
   });
 
-  it("is played by two teams, or by two people in singles", () => {
+  it("is played by teams, or by people in singles", () => {
     const sides = Object.values(SportType).flatMap((sport) =>
-      getFormats(sport).map((format) => [
-        format,
-        getSportParticipationType(sport, format),
-        getSportMaxParticipants(sport, format),
-      ]),
+      getFormats(sport).map((format) => [format, getSportParticipationType(sport, format)]),
     );
 
     expect(sides).toEqual(
-      sides.map(([format]) => [format, format === "SINGLES" ? "INDIVIDUAL" : "TEAM", 2]),
+      sides.map(([format]) => [format, format === "SINGLES" ? "INDIVIDUAL" : "TEAM"]),
     );
   });
 
@@ -94,14 +89,13 @@ describe("values from a newer server", () => {
     expect(isKnownSport(undefined)).toBe(false);
   });
 
-  it("gives an unknown sport the neutral surface and the default sides", () => {
+  it("gives an unknown sport the neutral surface and teams", () => {
     const { sportType } = unknownSport;
 
     expect(getSportBgClass(sportType)).toBe("bg-card");
     expect(getSportWashClass(sportType)).toBe("bg-card");
     expect(getSportFgClass(sportType)).toBe("text-foreground");
     expect(getSportParticipationType(sportType, null)).toBe(ParticipationType.TEAM);
-    expect(getSportMaxParticipants(sportType, null)).toBe(2);
   });
 
   it("reads an unknown format or metadata type as no format", () => {

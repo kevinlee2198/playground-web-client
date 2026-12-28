@@ -10,7 +10,6 @@ import {
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographyH4 } from "@/components/ui/typography";
 import {
-  getSportMaxParticipants,
   getSportParticipationType,
   getFormatFromMetadata,
   isKnownSport,
@@ -46,9 +45,6 @@ export function GameParticipants({
     ? getSportParticipationType(game.sportType, sportFormat) === ParticipationType.TEAM
     : game.participants.edges.every((edge) => edge.node.__typename === "TeamInstance");
   const hasParticipants = game.participants.edges.length > 0;
-  const maxParticipants = getSportMaxParticipants(game.sportType, sportFormat);
-  // The backend's canAddParticipants stays true on a full game.
-  const atParticipantLimit = game.participants.edges.length >= maxParticipants;
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;
 
@@ -58,19 +54,16 @@ export function GameParticipants({
         <div id="participants-title" tabIndex={-1}>
           <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
         </div>
-        {knownSport &&
-          isTeamBased &&
-          !atParticipantLimit &&
-          game.canAddParticipants && (
-            <Button
-              ref={addTeamButtonRef}
-              variant="outline"
-              size="sm"
-              onClick={() => setShowAddTeamDialog(true)}
-            >
-              {t("game.participants.addTeam")}
-            </Button>
-          )}
+        {knownSport && isTeamBased && game.canAddTeam && (
+          <Button
+            ref={addTeamButtonRef}
+            variant="outline"
+            size="sm"
+            onClick={() => setShowAddTeamDialog(true)}
+          >
+            {t("game.participants.addTeam")}
+          </Button>
+        )}
       </div>
 
       {!hasParticipants && (
