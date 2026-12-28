@@ -113,7 +113,7 @@ export function LocationAutocomplete({
     if (!allowsTyped) return;
     if (text.trim() === "") {
       onClear();
-    } else if (lastPicked.current && text === formatPlace(lastPicked.current)) {
+    } else if (lastPicked.current && text.trim() === formatPlace(lastPicked.current)) {
       onSelect(lastPicked.current, text);
     } else {
       onSelect({ name: text }, text);
@@ -129,7 +129,7 @@ export function LocationAutocomplete({
 
   function handleSelect({ place, label }: Option) {
     showValue();
-    lastPicked.current = place;
+    if (place.address) lastPicked.current = place;
     onSelect(place, label);
   }
 

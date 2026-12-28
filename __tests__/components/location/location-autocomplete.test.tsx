@@ -221,6 +221,18 @@ describe("where typed words are a place", () => {
 
     type(BOSTON_COMMON);
     expect(place()).toEqual(bostonCommon);
+
+    type(`${BOSTON_COMMON} `);
+    expect(place()).toEqual(bostonCommon);
+  });
+
+  it("has the stored place again when its text comes back after the typed line was chosen", () => {
+    renderWithMessages(<PlaceField opened={bostonCommon} />);
+    type(`${BOSTON_COMMON}x`);
+    fireEvent.mouseDown(screen.getByRole("option", { name: /as typed$/ }));
+    type(BOSTON_COMMON);
+
+    expect(place()).toEqual(bostonCommon);
   });
 
   it.each(["", "   "])("has no place once the field is emptied to '%s'", (emptied) => {
