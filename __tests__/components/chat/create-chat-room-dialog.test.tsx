@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { foundPeople } from "../../helpers/found-users";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const {
@@ -303,6 +304,19 @@ it("sends another id after it was cancelled without an answer and opened again",
 
   const [first, second] = sentGroups();
   expect(second.requestId).not.toBe(first.requestId);
+});
+
+it("keeps the people and the name after a press outside", async () => {
+  answerPages([anna, ben]);
+  renderOpenDialog();
+  await choose("Anna Banks", "Ben Cole");
+  nameGroup("Sunday");
+
+  pressOutsideDialog();
+
+  expect(groupName()).toHaveValue("Sunday");
+  expect(chosenPerson("Anna Banks")).toBeInTheDocument();
+  expect(chosenPerson("Ben Cole")).toBeInTheDocument();
 });
 
 it("starts empty and with another id when it is opened again", async () => {

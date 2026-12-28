@@ -19,9 +19,12 @@ import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
 
 const onSuccess = vi.fn();
+const onCancel = vi.fn();
 
 function Form() {
-  return <AddTeamForm change={useChange()} gameId="7" onSuccess={onSuccess} />;
+  return (
+    <AddTeamForm change={useChange()} gameId="7" onSuccess={onSuccess} onCancel={onCancel} />
+  );
 }
 
 function renderForm() {
@@ -69,6 +72,15 @@ describe("AddTeamForm", () => {
         description: undefined,
       }),
     );
+  });
+
+  it("hands over on Cancel without calling the server", () => {
+    renderForm();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(addTeamParticipant).not.toHaveBeenCalled();
   });
 
   it("clears the entries and hands over once the team was added, without a message", async () => {
