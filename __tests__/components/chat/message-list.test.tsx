@@ -33,8 +33,8 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function showList(props: Partial<ComponentProps<typeof MessageList>>) {
-  renderWithMessages(
+function list(props: Partial<ComponentProps<typeof MessageList>>) {
+  return (
     <MessageList
       headingId="conversation"
       messages={[mine("m1", "First"), mine("m2", "Second")]}
@@ -55,8 +55,12 @@ function showList(props: Partial<ComponentProps<typeof MessageList>>) {
       onSaveEdit={vi.fn()}
       onCancelEdit={vi.fn()}
       {...props}
-    />,
+    />
   );
+}
+
+function showList(props: Partial<ComponentProps<typeof MessageList>>) {
+  return renderWithMessages(list(props));
 }
 
 it("offers to delete somebody else's message when the server lets the viewer", () => {
@@ -92,6 +96,26 @@ it("goes on with an edit that was left, in its own message, and tells what is ty
 
   expect(onEditChange).toHaveBeenCalledExactlyOnceWith("m2", "Better words");
   expect(onSaveEdit).toHaveBeenCalledExactlyOnceWith("m2", "Better words");
+});
+
+it("gives the keyboard back to the message's menu button when its edit closes", () => {
+  const { rerender } = showList({ editingMessageId: "m2" });
+  expect(screen.getByRole("textbox")).toHaveFocus();
+
+  rerender(list({ editingMessageId: null }));
+
+  const [, menuOfSecond] = screen.getAllByRole("button", { name: "More options" });
+  expect(menuOfSecond).toHaveFocus();
+});
+
+it("leaves the keyboard where the person went while an edit was being saved", () => {
+  const { rerender } = showList({ editingMessageId: "m2" });
+  const menuOfFirst = screen.getByRole("button", { name: "More options" });
+  menuOfFirst.focus();
+
+  rerender(list({ editingMessageId: null }));
+
+  expect(menuOfFirst).toHaveFocus();
 });
 
 it("tells the message being edited that an edit is being saved", () => {

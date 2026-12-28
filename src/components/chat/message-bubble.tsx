@@ -21,6 +21,7 @@ import {
   MessageHeader,
 } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
+import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import type { UserChatMessage } from "@/lib/types/chat-guards";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
@@ -136,6 +137,7 @@ export function MessageBubble({
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const errorId = useId();
+  const menuButtonRef = useFocusAfterClosing(isEditing);
   const timeLabels = {
     yesterdayWithTime: (time: string) => tTime("yesterdayWithTime", { time }),
   };
@@ -294,6 +296,7 @@ export function MessageBubble({
 
           {!isDeleted && !isEditing && (
             <MessageActionsMenu
+              ref={menuButtonRef}
               onReply={canSendMessage ? onReply : undefined}
               onEdit={
                 canSendMessage && isOwn && isTextMessage
