@@ -173,7 +173,8 @@ test.describe("Games List Page", () => {
     const place = await placeOnScreen();
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
-    await day.click();
+    // Playwright scrolls the page itself when it presses something that is still moving.
+    await day.click({ scroll: "none" });
 
     await expect(page.locator("main a[href$='/game/filtered-0']")).toBeAttached();
     expect(Math.abs((await placeOnScreen()) - place)).toBeLessThan(1);
