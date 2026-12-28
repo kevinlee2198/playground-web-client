@@ -3,6 +3,7 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   DeleteGameDocument,
   EndGameDocument,
+  FinalizeGameResultsDocument,
   StartGameDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
@@ -1226,6 +1227,78 @@ test.describe("Game Detail Page", () => {
       await expect(name).toHaveValue("Blues");
     });
   }
+
+  test("authenticated: a failed Add Team leaves the keyboard where it was, and a good one takes it back to the opener", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
+    answerGamePage(next, { participants: buildConnection([mockTeam()]) });
+    next.onFetch(answer(AddGameParticipantDocument, () => failure));
+    await page.goto("/en/game/game-1");
+    const addTeam = page.getByRole("button", { name: "Add Team" });
+    await waitUntilLive(addTeam);
+    await addTeam.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Add Team" });
+    const name = dialog.getByLabel("Team Name");
+    await name.fill("Reds");
+    await name.press("Enter");
+    await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    fail(new Response(null, { status: 500 }));
+    await expect(name).toBeEnabled();
+    await expect(name).toBeFocused();
+
+    next.onFetch(
+      answer(AddGameParticipantDocument, () => ({
+        data: {
+          addGameParticipant: { __typename: "AddGameParticipantResponse" as const },
+        },
+      })),
+    );
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(addTeam).toBeFocused();
+  });
+
+  test("authenticated: a failed Edit Game leaves the keyboard on Save", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
+    answerGamePage(next);
+    next.onFetch(answer(UpdateGameDocument, () => failure));
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: "Edit Game" }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Game" });
+    const save = dialog.getByRole("button", { name: "Save" });
+    await dialog.getByRole("radio", { name: "Private" }).click();
+    await save.press("Enter");
+    await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    fail(new Response(null, { status: 500 }));
+
+    await expect(save).toBeEnabled();
+    await expect(save).toBeFocused();
+  });
+
+  test("authenticated: a failed Confirm Results leaves the keyboard on the button of its menu", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
+    answerGamePage(next, { gameStatus: "COMPLETE" });
+    next.onFetch(answer(FinalizeGameResultsDocument, () => failure));
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: "Confirm Results" }).press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    const menuButton = page.getByRole("button", { name: "More options" });
+    await expect(menuButton).toBeDisabled();
+    fail(new Response(null, { status: 500 }));
+
+    await expect(menuButton).toBeEnabled();
+    await expect(menuButton).toBeFocused();
+  });
 
   test("authenticated: a person who may join no team sees no Join and no reason", async ({
     authenticatedPage: page,

@@ -34,7 +34,9 @@
       "you": "You",
       "yes": "Yes",
       "notSet": "Not set",
-      "new": "New"
+      "new": "New",
+      "required": "(required)",
+      "noResults": "No results found"
     },
     "success": {
       "ownershipTransferred": "Ownership transferred successfully"
@@ -884,7 +886,6 @@
     "lastMessageBy": "{name}: {message}",
     "findPeople": "Find people to message",
     "groupName": "Group Name",
-    "groupNameRequired": "Group name is required",
     "searchPeople": "Search people\u2026",
     "selectedCount": "{count, plural, one {# person} other {# people}} selected",
     "mostPeopleAtOnce": "You can choose up to {limit} people at once.",
@@ -909,8 +910,6 @@
       "fileAttachment": "[File]",
       "fileMissing": "This file is no longer available.",
       "captionPlaceholder": "Add a caption…",
-      "captionTooLong": "Caption is too long. Keep it under {limit} characters.",
-      "messageTooLong": "Message is too long. Keep it under {limit} characters.",
       "removeReply": "Remove reply",
       "unsent": "Unsent message"
     },
@@ -970,7 +969,6 @@
       "editLabel": "Edit biography",
       "placeholder": "Add a bio…",
       "saved": "Biography updated",
-      "invalid": "Enter a biography of up to {max, number} characters.",
       "characterCount": "{count} / {max} characters"
     },
     "message": "Message",
@@ -1139,7 +1137,6 @@
     "searchPlaceholder": "Search for an address\u2026",
     "placePlaceholder": "Park, gym or address\u2026",
     "useAsTyped": "Use “{text}” as typed",
-    "noResults": "No results found",
     "error": "Could not load suggestions. Check your connection and try again.",
     "clear": "Clear location",
     "credit": "Addresses: © OpenStreetMap contributors",

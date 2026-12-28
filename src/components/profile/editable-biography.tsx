@@ -18,6 +18,7 @@ function saveOnModifiedEnter(event: React.KeyboardEvent<HTMLTextAreaElement>) {
 
 export function EditableBiography({ biography }: { biography: string | null }) {
   const t = useTranslations("profile.biography");
+  const tCommon = useTranslations("common");
   const format = useFormatter();
 
   return (
@@ -25,7 +26,7 @@ export function EditableBiography({ biography }: { biography: string | null }) {
       stored={biography ?? ""}
       label={t("editLabel")}
       savedMessage={t("saved")}
-      invalidMessage={t("invalid", { max: BIOGRAPHY_MAX_LENGTH })}
+      invalidMessage={tCommon("errors.tooLong", { max: BIOGRAPHY_MAX_LENGTH })}
       isValid={fits}
       inputOf={(text) => ({ biography: text || null })}
       renderField={(field) => {

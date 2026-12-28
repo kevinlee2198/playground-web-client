@@ -289,7 +289,7 @@ export function LocationAutocomplete({
                 aria-disabled="true"
                 className="px-3 py-2"
               >
-                <TypographyMuted>{t("noResults")}</TypographyMuted>
+                <TypographyMuted>{tCommon("labels.noResults")}</TypographyMuted>
               </li>
             )}
 

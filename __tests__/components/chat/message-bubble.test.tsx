@@ -101,9 +101,7 @@ it("does not save an edit that is longer than the server takes, and says so", ()
 
   expect(onSaveEdit).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-  expect(
-    screen.getByText("Message is too long. Keep it under 5000 characters."),
-  ).toBeInTheDocument();
+  expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
 });
 
 it("keeps the words of an edit to read, but does not save them, where nothing can be sent", () => {

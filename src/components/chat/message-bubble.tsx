@@ -193,7 +193,7 @@ export function MessageBubble({
             />
             {isOverLimit && (
               <TypographyMuted className="text-destructive">
-                {t("messageTooLong", { limit: String(CHAT_MESSAGE_MAX_LENGTH) })}
+                {tCommon("errors.tooLong", { max: CHAT_MESSAGE_MAX_LENGTH })}
               </TypographyMuted>
             )}
             <div className="flex gap-2">

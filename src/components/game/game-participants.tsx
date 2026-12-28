@@ -47,6 +47,7 @@ export function GameParticipants({
     : game.participants.edges.every((edge) => edge.node.__typename === "TeamInstance");
   const hasParticipants = game.participants.edges.length > 0;
   const maxParticipants = getSportMaxParticipants(game.sportType, sportFormat);
+  // The backend's canAddParticipants stays true on a full game.
   const atParticipantLimit = game.participants.edges.length >= maxParticipants;
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;
@@ -115,7 +116,6 @@ export function GameParticipants({
           participants={game.participants.edges.map((edge) => edge.node)}
           gameId={game.id}
           currentUserId={currentUserId}
-          atParticipantLimit={atParticipantLimit}
           canJoin={knownSport && game.canJoin}
           canLeave={game.canLeave}
           canManageParticipants={game.canAddParticipants}

@@ -131,6 +131,11 @@ describe("GameParticipants Add Team", () => {
     renderParticipants({ canAddParticipants: true });
     expect(screen.getByText("Add Team")).toBeTruthy();
   });
+
+  it('hides "Add Team" once both sides are taken, although canAddParticipants stays true', () => {
+    renderParticipants({ canAddParticipants: true }, [myTeam, { ...bobsTeam, id: "8" }]);
+    expect(screen.queryByText("Add Team")).toBeNull();
+  });
 });
 
 describe("GameParticipants Leave team", () => {
@@ -190,7 +195,10 @@ describe("GameParticipants of a singles game", () => {
     expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name })]);
   });
 
-  it("offers no Join once two people play, even when canJoin", () => {
+  it.each([
+    { canJoin: true, offered: ["Join Game"] },
+    { canJoin: false, offered: [] },
+  ])("offers $offered to a third person when canJoin is $canJoin", ({ canJoin, offered }) => {
     renderParticipants({
       ...singles,
       participants: {
@@ -199,10 +207,10 @@ describe("GameParticipants of a singles game", () => {
           { node: mockIndividual({ id: "12", participant: { ...bob, id: "3" } }) },
         ],
       },
-      canJoin: true,
+      canJoin,
     });
 
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryAllByRole("button").map((button) => button.textContent)).toEqual(offered);
   });
 });
 

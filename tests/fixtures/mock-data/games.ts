@@ -41,7 +41,8 @@ function ownerCan({
   gameStatus,
   recording,
   metadata,
-}: Pick<MockGame, "gameStatus" | "recording" | "metadata">): MockAnswers {
+  participants,
+}: Pick<MockGame, "gameStatus" | "recording" | "metadata" | "participants">): MockAnswers {
   const isPlanned = recording === null;
   const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
   const isScheduled = gameStatus === "SCHEDULED";
@@ -50,6 +51,7 @@ function ownerCan({
   const isFinalized = gameStatus === "FINALIZED";
   const hasStarted = isInProgress || isComplete || isFinalized;
   const isSingles = (Object.values(metadata) as unknown[]).includes("SINGLES");
+  const isFull = participants.edges.length >= 2;
   return {
     ...nothingAllowed,
     canUpdate: !isOff,
@@ -64,7 +66,7 @@ function ownerCan({
     canEnterStats: hasStarted,
     canAddMedia: hasStarted,
     canModerateMedia: true,
-    canJoin: isSingles && isPlanned && !isOff && !isFinalized,
+    canJoin: isSingles && !isFull && isPlanned && !isOff && !isFinalized,
   };
 }
 

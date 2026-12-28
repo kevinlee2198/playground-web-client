@@ -1,13 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string) => key,
-}));
-
 import { MessageInput, type OutgoingMessage } from "@/components/chat/message-input";
 import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
 import { createUnsentByRoom, type Unsent } from "@/components/chat/unsent";
+import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 function textMessage(id: string, content: string): ChatMessage_TextChatMessage_Fragment {
   return {
@@ -30,12 +27,14 @@ const onSend = vi.fn<(message: OutgoingMessage) => Promise<boolean>>();
 function show(held: Partial<Unsent>, { readOnly = false } = {}) {
   const unsent = createUnsentByRoom();
   unsent.change("1", held);
-  render(<MessageInput roomId="1" unsent={unsent} onSend={onSend} readOnly={readOnly} />);
+  renderWithMessages(
+    <MessageInput roomId="1" unsent={unsent} onSend={onSend} readOnly={readOnly} />,
+  );
   return unsent;
 }
 
 function pressSend() {
-  fireEvent.click(screen.getByRole("button", { name: "send" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
 function photo() {
@@ -142,6 +141,28 @@ describe("MessageInput sending again", () => {
   });
 });
 
+describe("MessageInput length", () => {
+  const longest = "x".repeat(CHAT_MESSAGE_MAX_LENGTH);
+  const send = () => screen.getByRole("button", { name: "Send" });
+
+  it("takes a message of exactly the limit", () => {
+    show({ text: longest });
+
+    expect(send()).toBeEnabled();
+    expect(screen.queryByText(/characters/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["message", null],
+    ["caption", photo()],
+  ])("says how long a %s may be when it is longer", (_what, file) => {
+    show({ text: `${longest}x`, file });
+
+    expect(send()).toBeDisabled();
+    expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
+  });
+});
+
 describe("MessageInput where nothing can be sent", () => {
   it("shows nothing when nothing is unsent", () => {
     show({ replyTo: first }, { readOnly: true });
@@ -159,7 +180,7 @@ describe("MessageInput where nothing can be sent", () => {
   it("does not send with Enter", () => {
     show({ text: "Hi" }, { readOnly: true });
 
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "unsent" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Unsent message" }), { key: "Enter" });
 
     expect(onSend).not.toHaveBeenCalled();
   });
