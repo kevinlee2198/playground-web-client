@@ -135,9 +135,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
 
       {isOverLimit && (
         <TypographyMuted className="mt-1 text-destructive">
-          {file
-            ? t("captionTooLong", { limit: String(CHAT_MESSAGE_MAX_LENGTH) })
-            : t("messageTooLong", { limit: String(CHAT_MESSAGE_MAX_LENGTH) })}
+          {tCommon("errors.tooLong", { max: CHAT_MESSAGE_MAX_LENGTH })}
         </TypographyMuted>
       )}
     </div>

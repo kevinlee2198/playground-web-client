@@ -133,7 +133,7 @@ export function CreateChatRoomDialog({
                 aria-describedby={isNameMissing ? "group-name-error" : undefined}
               />
               {isNameMissing ? (
-                <FieldError id="group-name-error">{t("groupNameRequired")}</FieldError>
+                <FieldError id="group-name-error">{tCommon("errors.required")}</FieldError>
               ) : null}
             </Field>
           )}

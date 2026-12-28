@@ -157,7 +157,7 @@ describe("what can be saved", () => {
       what: "a biography of 6,001 characters, an emoji being two",
       ...biography,
       text: `${"🏀".repeat(3000)}a`,
-      sentence: "Enter a biography of up to 6,000 characters.",
+      sentence: "Must be 6,000 characters or less",
     },
   ])("$what is not sent, and one sentence says what to enter", async (tried) => {
     renderWithMessages(tried.field);

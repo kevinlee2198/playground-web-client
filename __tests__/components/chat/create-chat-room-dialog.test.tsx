@@ -349,14 +349,14 @@ it("asks at the field for the name of a group chat", async () => {
   await create();
 
   expect(groupName()).toBeInvalid();
-  expect(groupName()).toHaveAccessibleDescription("Group name is required");
+  expect(groupName()).toHaveAccessibleDescription("Required");
   expect(groupName()).toHaveFocus();
   expect(createGroupChat).not.toHaveBeenCalled();
   expect(addToast).not.toHaveBeenCalled();
 
   nameGroup("Sunday");
   expect(groupName()).toBeValid();
-  expect(screen.queryByText("Group name is required")).not.toBeInTheDocument();
+  expect(screen.queryByText("Required")).not.toBeInTheDocument();
 });
 
 it("stays open while the chat is being created", async () => {
