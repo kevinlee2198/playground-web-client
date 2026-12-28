@@ -51,6 +51,7 @@ describe("editing a text", () => {
     expect(updateUser).toHaveBeenCalledExactlyOnceWith("me", { displayName: "After" });
     expect(field).toBeInTheDocument();
     expect(field).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Saving…" })).toHaveAttribute("aria-disabled", "true");
 
     await act(async () => answer.resolve(WORKED));
     rerender(<EditableDisplayName displayName="After, as stored" />);
@@ -122,6 +123,27 @@ describe("editing a text", () => {
     expect(screen.getByText("Changed elsewhere")).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
+
+  it("does not take the keyboard from another field when a save ends", async () => {
+    const answer = Promise.withResolvers<Answer>();
+    onTestFinished(() => answer.resolve(WORKED));
+    vi.mocked(updateUser).mockReturnValue(answer.promise);
+    renderWithMessages(
+      <>
+        <EditableDisplayName displayName="Before" />
+        <EditableBiography biography={null} />
+      </>,
+    );
+    type(open(label), "After");
+    await save();
+    const biography = open("Edit biography");
+    expect(biography).toHaveFocus();
+
+    await act(async () => answer.resolve(WORKED));
+
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
+    expect(biography).toHaveFocus();
+  });
 });
 
 describe("what can be saved", () => {
@@ -130,11 +152,11 @@ describe("what can be saved", () => {
 
   it.each([
     { what: "a name of only spaces", ...name, text: " \u3000 ", sentence: "Enter a name of up to 50 characters." },
-    { what: "a name of 51 characters", ...name, text: "a".repeat(51), sentence: "Enter a name of up to 50 characters." },
+    { what: "a name of 51 characters, an emoji being two", ...name, text: `${"🏀".repeat(25)}a`, sentence: "Enter a name of up to 50 characters." },
     {
-      what: "a biography of 6,001 characters",
+      what: "a biography of 6,001 characters, an emoji being two",
       ...biography,
-      text: "a".repeat(6001),
+      text: `${"🏀".repeat(3000)}a`,
       sentence: "Enter a biography of up to 6,000 characters.",
     },
   ])("$what is not sent, and one sentence says what to enter", async (tried) => {
@@ -142,6 +164,7 @@ describe("what can be saved", () => {
     const field = open(tried.label);
     type(field, tried.text);
 
+    screen.getByRole("button", { name: "Save" }).focus();
     await save();
 
     expect(updateUser).not.toHaveBeenCalled();
