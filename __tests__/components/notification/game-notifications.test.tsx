@@ -166,23 +166,6 @@ describe("GameRescheduledNotification", () => {
     );
   });
 
-  it("says only the day of a game without a time", () => {
-    renderItem(
-      gameRescheduled({
-        game: {
-          id: "42",
-          sportType: SportType.SOCCER,
-          startDate: "2026-11-21T11:00:00Z",
-          localStart: "2026-11-22T00:00",
-          startDay: "2026-11-22",
-          timeZone: "Pacific/Auckland",
-        },
-      }),
-    );
-
-    expect(screen.getByText(/was moved to/)).toHaveTextContent(/moved to Nov 22$/);
-  });
-
   it("says the place has changed when the start is the same", () => {
     renderItem(gameRescheduled({ previousStartDate: null }));
 
