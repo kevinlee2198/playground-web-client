@@ -209,6 +209,13 @@ export const CHAT_PEOPLE_AT_ONCE_MAX = 100;
 export const DISPLAY_NAME_MAX_LENGTH = 50;
 export const BIOGRAPHY_MAX_LENGTH = 6000;
 export const PLACE_NAME_MAX_LENGTH = 200;
+export const ADDRESS_MAX_LENGTHS = {
+  street: 200,
+  city: 100,
+  state: 100,
+  postalCode: 20,
+  country: 100,
+} as const;
 
 export const ChatRoomRoleBadgeVariant = {
   OWNER: "default",

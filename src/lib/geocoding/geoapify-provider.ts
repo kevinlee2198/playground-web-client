@@ -1,4 +1,4 @@
-import { PLACE_NAME_MAX_LENGTH } from "@/lib/constants";
+import { ADDRESS_MAX_LENGTHS, PLACE_NAME_MAX_LENGTH } from "@/lib/constants";
 import type { GeocodingProvider } from "./geocode-provider";
 import type { GeocodeSuggestion } from "./types";
 
@@ -25,8 +25,8 @@ function ifWithin(limit: number, text: string | undefined): string | undefined {
 
 function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
   const { name, housenumber, street, state, postcode } = result;
-  const city = ifWithin(100, result.city);
-  const country = ifWithin(100, result.country);
+  const city = ifWithin(ADDRESS_MAX_LENGTHS.city, result.city);
+  const country = ifWithin(ADDRESS_MAX_LENGTHS.country, result.country);
 
   if (!city || !country) {
     return null;
@@ -37,10 +37,13 @@ function toSuggestion(result: GeoapifyResult): GeocodeSuggestion | null {
     name: name === street || name === city ? undefined : ifWithin(PLACE_NAME_MAX_LENGTH, name),
     displayName: result.formatted,
     address: {
-      street: ifWithin(200, housenumber && street ? `${housenumber} ${street}` : street),
+      street: ifWithin(
+        ADDRESS_MAX_LENGTHS.street,
+        housenumber && street ? `${housenumber} ${street}` : street,
+      ),
       city,
-      state: ifWithin(100, state),
-      postalCode: ifWithin(20, postcode),
+      state: ifWithin(ADDRESS_MAX_LENGTHS.state, state),
+      postalCode: ifWithin(ADDRESS_MAX_LENGTHS.postalCode, postcode),
       country,
     },
     coordinates: { latitude: result.lat, longitude: result.lon },
