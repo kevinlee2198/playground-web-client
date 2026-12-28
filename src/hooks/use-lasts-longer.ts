@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+export const NOTICED_AFTER_MS = 300;
+
 export function useLastsLonger(isGoingOn: boolean, ms: number): boolean {
   const [isLong, setIsLong] = useState(false);
 

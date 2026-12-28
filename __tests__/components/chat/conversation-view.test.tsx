@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/components/chat/actions", () => ({
@@ -26,6 +26,7 @@ import { markChatRoomRead, sendMessage } from "@/components/chat/actions";
 import { ConversationView } from "@/components/chat/conversation-view";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import { createUnsentByRoom } from "@/components/chat/unsent";
+import { SendStatus } from "@/components/playground/send-status";
 import { toast } from "@/components/ui/toast";
 import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import { uploadToS3 } from "@/lib/s3-upload";
@@ -141,6 +142,21 @@ describe("ConversationView refused media", () => {
         requestId: expect.any(String),
       },
     });
+  });
+
+  it("tells a screen reader that a message is being sent", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const answer = Promise.withResolvers<Sent>();
+    vi.mocked(sendMessage).mockReturnValue(answer.promise);
+    renderWithMessages(<SendStatus />);
+
+    await pressSend();
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByText("Sending…")).toBeInTheDocument();
+
+    await act(async () => answer.resolve(unusableFile));
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
   });
 
   it("keeps the photo and its caption when the server finds that the file can't be used", async () => {

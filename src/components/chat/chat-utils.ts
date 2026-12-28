@@ -1,3 +1,4 @@
+import type { Translator } from "@/i18n/translator";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import {
   isSystemChatMessage,
@@ -115,12 +116,13 @@ export function messageToSend(typed: string) {
 export function getChatRoomDisplayName(
   room: ChatRoomEntryFragment | OpenChatRoom,
   currentUserId: string,
+  t: Translator<"chat">,
 ): string {
   if (room.__typename === "GroupChatRoom") return room.name;
   const otherMember = room.members.edges.find(
     (e) => e.node.user.id !== currentUserId,
   );
-  if (!otherMember) return "Chat";
+  if (!otherMember) return t("unnamedRoom");
   return otherMember.node.user.displayName;
 }
 

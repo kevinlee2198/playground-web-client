@@ -900,7 +900,7 @@ test.describe("User Profile Page", () => {
 
     await unfollow.click();
     await expect(unfollow).toBeDisabled();
-    await expect(unfollow).toHaveCSS("pointer-events", "none");
+    await expect(unfollow).toHaveCSS("cursor", "not-allowed");
     await expect(unfollow).toHaveAttribute("aria-pressed", "true");
     unfollowMayAnswer.resolve();
     await expect(follow).toHaveAttribute("aria-pressed", "false");

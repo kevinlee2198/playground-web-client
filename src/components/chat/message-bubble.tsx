@@ -12,6 +12,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import {
   Message,
   MessageAvatar,
@@ -20,14 +21,13 @@ import {
   MessageHeader,
 } from "@/components/ui/message";
 import { Textarea } from "@/components/ui/textarea";
-import { TypographyMuted } from "@/components/ui/typography";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import type { UserChatMessage } from "@/lib/types/chat-guards";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
 import { cn, getInitials } from "@/lib/utils";
 import { Download, FileIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { formatMessageTime, messageToSend } from "./chat-utils";
 import { MessageActionsMenu } from "./message-actions-menu";
 import type { ChatResourceFragment } from "./message-bubble.generated";
@@ -135,6 +135,7 @@ export function MessageBubble({
   const tTime = useTranslations("chat.time");
   const tCommon = useTranslations("common");
   const locale = useLocale();
+  const errorId = useId();
   const timeLabels = {
     yesterdayWithTime: (time: string) => tTime("yesterdayWithTime", { time }),
   };
@@ -164,7 +165,7 @@ export function MessageBubble({
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSaveEdit();
-    } else if (e.key === "Escape") {
+    } else if (e.key === "Escape" && !isSavingEdit) {
       onCancelEdit();
     }
   };
@@ -185,19 +186,28 @@ export function MessageBubble({
                 onEditChange(e.target.value);
               }}
               onKeyDown={handleKeyDown}
+              readOnly={isSavingEdit}
+              aria-label={t("editMessage")}
+              aria-invalid={isOverLimit || undefined}
+              aria-describedby={isOverLimit ? errorId : undefined}
               className="max-h-40 min-h-[60px] w-full resize-none"
               autoFocus
             />
             {isOverLimit && (
-              <TypographyMuted className="text-destructive">
+              <FieldError id={errorId}>
                 {tCommon("errors.tooLong", { max: CHAT_MESSAGE_MAX_LENGTH })}
-              </TypographyMuted>
+              </FieldError>
             )}
             <div className="flex gap-2">
-              <Button size="sm" onClick={handleSaveEdit} disabled={!canSaveEdit}>
+              <Button
+                size="sm"
+                onClick={handleSaveEdit}
+                disabled={!canSaveEdit}
+                focusableWhenDisabled
+              >
                 {tCommon("actions.save")}
               </Button>
-              <Button size="sm" variant="outline" onClick={onCancelEdit}>
+              <Button size="sm" variant="outline" onClick={onCancelEdit} disabled={isSavingEdit}>
                 {tCommon("actions.cancel")}
               </Button>
             </div>

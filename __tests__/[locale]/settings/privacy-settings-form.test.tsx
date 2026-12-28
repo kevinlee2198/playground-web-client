@@ -133,8 +133,8 @@ it("a control cannot be changed again while it is saved, and another one can", a
   expect(updatePreferences).toHaveBeenLastCalledWith("alice", { profileVisibility: "PRIVATE" });
   expect(visibility()).toHaveAttribute("aria-readonly", "true");
 
-  await pickOption("Profile visibility", "Public");
-  expect(updatePreferences).toHaveBeenCalledTimes(2);
+  await press(visibility());
+  expect(visibility()).toHaveAttribute("aria-expanded", "false");
   expect(visibility()).toHaveTextContent("Private");
 });
 

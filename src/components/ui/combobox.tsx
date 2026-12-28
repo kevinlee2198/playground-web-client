@@ -13,7 +13,21 @@ import {
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 
-const Combobox = ComboboxPrimitive.Root;
+function Combobox<Value, Multiple extends boolean | undefined = false, Item = Value>({
+  onOpenChange,
+  ...props
+}: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
+  return (
+    <ComboboxPrimitive.Root
+      onOpenChange={(open, details) => {
+        // Base UI's readOnly locks the value but still opens the list.
+        if (open && props.readOnly) details.cancel();
+        else onOpenChange?.(open, details);
+      }}
+      {...props}
+    />
+  );
+}
 
 function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />;
@@ -61,7 +75,12 @@ function ComboboxInput({
   showClear?: boolean;
 }) {
   return (
-    <InputGroup className={cn("w-auto", className)}>
+    <InputGroup
+      className={cn(
+        "w-auto has-[input[readonly]]:opacity-50 has-[input[readonly]]:**:cursor-not-allowed",
+        className,
+      )}
+    >
       <ComboboxPrimitive.Input
         render={<InputGroupInput disabled={disabled} />}
         {...props}

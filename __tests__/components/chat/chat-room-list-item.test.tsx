@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
 import { ChatRoomListItem } from "@/components/chat/chat-room-list-item";
+import messages from "../../../messages/en.json";
 import { WithMessages } from "../../helpers/render-with-messages";
 
 const sam = { id: "2", displayName: "Sam" };
@@ -24,9 +25,9 @@ const room: ChatRoomNode = {
   },
 };
 
-function item(shown: ChatRoomNode) {
+function item(shown: ChatRoomNode, texts = messages) {
   return (
-    <WithMessages>
+    <WithMessages texts={texts}>
       <ChatRoomListItem
         room={shown}
         isSelected={false}
@@ -104,6 +105,15 @@ const direct: ChatRoomNode = {
   members: { edges: [{ node: { user: sam } }] },
   lastMessage: null,
 };
+
+it("takes the name of a chat without another person from the messages", () => {
+  const texts = structuredClone(messages);
+  Object.assign(texts.chat, { unnamedRoom: "[chat]" });
+
+  render(item({ ...direct, members: { edges: [] } }, texts));
+
+  expect(screen.getByRole("heading", { name: "[chat]" })).toBeInTheDocument();
+});
 
 it.each([
   ["names who wrote a group's last line", { ...room, lastMessage: samWrote }, "Sam: See you there"],

@@ -881,6 +881,7 @@
     "newChat": "New Chat",
     "conversations": "Conversations",
     "conversation": "Conversation",
+    "unnamedRoom": "Chat",
     "noConversation": "Select a conversation or start a new one",
     "noRooms": "No conversations yet.",
     "createFirst": "Start a conversation",
@@ -913,7 +914,8 @@
       "fileMissing": "This file is no longer available.",
       "captionPlaceholder": "Add a caption…",
       "removeReply": "Remove reply",
-      "unsent": "Unsent message"
+      "unsent": "Unsent message",
+      "editMessage": "Edit message"
     },
     "notices": {
       "originalNotAvailable": "That message isn't loaded yet. Scroll up to find it.",

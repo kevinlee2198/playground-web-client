@@ -1251,11 +1251,13 @@ test.describe("Game Detail Page", () => {
     await name.fill("Reds");
     await name.press("Enter");
     await expect(dialog.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    await expect(page.getByText("Sending…")).toBeAttached();
     await expectToKeepFocus(name);
     await page.keyboard.type("x");
     await page.keyboard.press("Enter");
     fail(new Response(null, { status: 500 }));
     await expect(dialog.getByRole("button", { name: "Add Team" })).toBeEnabled();
+    await expect(page.getByText("Sending…")).not.toBeAttached();
     await expect(name).toBeFocused();
     await expect(name).toHaveValue("Reds");
     expect(failed).toBe(1);
@@ -1293,6 +1295,39 @@ test.describe("Game Detail Page", () => {
 
     await expect(save).toBeEnabled();
     await expect(save).toBeFocused();
+  });
+
+  test("authenticated: a second press on Add Team while it sends leaves the keyboard on the button and sends nothing", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
+    let requests = 0;
+    answerGamePage(next, { participants: buildConnection([mockTeam()]) });
+    next.onFetch(
+      answer(AddGameParticipantDocument, () => {
+        requests += 1;
+        return failure;
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    const addTeam = page.getByRole("button", { name: "Add Team" });
+    await waitUntilLive(addTeam);
+    await addTeam.click();
+    const dialog = page.getByRole("dialog", { name: "Add Team" });
+    await dialog.getByLabel("Team Name").fill("Reds");
+    const submit = dialog.locator("button[type=submit]");
+    await submit.press("Enter");
+    await expect(submit).toHaveText("Saving…");
+    await expectToKeepFocus(submit);
+
+    await submit.click({ force: true });
+    await expectToKeepFocus(submit);
+
+    fail(new Response(null, { status: 500 }));
+    await expect(submit).toBeEnabled();
+    await expect(submit).toBeFocused();
+    expect(requests).toBe(1);
   });
 
   test("authenticated: a failed Confirm Results leaves the keyboard on the button of its menu", async ({

@@ -284,13 +284,13 @@ export function FormComboboxField({
 interface FormSwitchFieldProps {
   field: AnyFieldApi;
   label: string;
-  disabled?: boolean;
+  readOnly?: boolean;
 }
 
 export function FormSwitchField({
   field,
   label,
-  disabled,
+  readOnly,
 }: FormSwitchFieldProps) {
   return (
     <Field orientation="horizontal">
@@ -298,7 +298,7 @@ export function FormSwitchField({
         id={field.name}
         checked={field.state.value ?? false}
         onCheckedChange={(checked) => field.handleChange(checked)}
-        disabled={disabled}
+        readOnly={readOnly}
       />
       <div>
         <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
@@ -312,7 +312,7 @@ interface FormDateTimeFieldProps {
   label: string;
   timeLabel: string;
   required?: boolean;
-  disabled?: boolean;
+  readOnly?: boolean;
 }
 
 export function FormDateTimeField({
@@ -320,7 +320,7 @@ export function FormDateTimeField({
   label,
   timeLabel,
   required,
-  disabled,
+  readOnly,
 }: FormDateTimeFieldProps) {
   const format = useFormatter();
   const isInBrowser = useViewerTimeZone() !== null;
@@ -347,7 +347,8 @@ export function FormDateTimeField({
               id={field.name}
               aria-labelledby={`${field.name}-label ${field.name}-value`}
               variant="outline"
-              disabled={disabled}
+              disabled={readOnly}
+              focusableWhenDisabled
               className="w-full justify-start text-left font-normal"
             />
           }
@@ -367,14 +368,14 @@ export function FormDateTimeField({
               const pickedDay = localDateTimeIn(date, deviceTimeZone()).slice(0, 10);
               field.handleChange(`${pickedDay}${value.slice(10)}`);
             }}
-            disabled={disabled}
+            disabled={readOnly}
             autoFocus
           />
           <div className="border-t p-3">
             <Input
               type="time"
               aria-label={timeLabel}
-              disabled={disabled}
+              readOnly={readOnly}
               value={value.slice(11, 16)}
               onChange={(e) => {
                 if (!e.target.value) return;

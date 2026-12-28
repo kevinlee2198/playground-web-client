@@ -62,7 +62,7 @@ export function GameRuleField({ field, rule, isSaving }: GameRuleFieldProps) {
     case "number":
       return <FormTextField field={field} label={label} type="number" readOnly={isSaving} />;
     case "switch":
-      return <FormSwitchField field={field} label={label} disabled={isSaving} />;
+      return <FormSwitchField field={field} label={label} readOnly={isSaving} />;
     case "choice": {
       const options = [
         { value: null, label: t("common.labels.notSet") },
@@ -81,7 +81,7 @@ export function GameRuleField({ field, rule, isSaving }: GameRuleFieldProps) {
           <Select<number | PickleballScoringType>
             value={selectedOptionValue(options, field.state.value)}
             onValueChange={(value) => field.handleChange(value ?? undefined)}
-            disabled={isSaving}
+            readOnly={isSaving}
             items={options}
           >
             <SelectTrigger id={field.name} className="w-full">

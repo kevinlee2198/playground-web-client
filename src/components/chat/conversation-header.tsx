@@ -45,7 +45,7 @@ export function ConversationHeader({
         <>
           <div className="flex-1 truncate">
             <TypographyH5 as="h2" className="truncate">
-              {getChatRoomDisplayName(room, currentUserId)}
+              {getChatRoomDisplayName(room, currentUserId, t)}
             </TypographyH5>
           </div>
 
