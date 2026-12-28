@@ -1,6 +1,7 @@
 import { loadDiscoverGames, loadMyGames } from "@/app/api/read/games/load-games";
 import { DiscoverFeed } from "@/components/game/discover-feed";
 import { discoverSearchOf } from "@/components/game/discover-search";
+import { EveryGameLink } from "@/components/game/every-game-link";
 import { GameInfiniteList } from "@/components/game/game-infinite-list";
 import { GameListControls } from "@/components/game/game-list-controls";
 import { gameListSearchOf } from "@/components/game/game-list-search";
@@ -59,7 +60,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
       </div>
 
       <LatestParamsProvider>
-        <GamePageTabs activeTab={activeTab} />
+        <GamePageTabs />
 
         {activeTab === "discover"
           ? await renderDiscover(queryParams)
@@ -121,9 +122,7 @@ async function renderMyGames(queryParams: QueryParams) {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Link href="/games" className={buttonVariants()}>
-              {t("game.filters.clearFilters")}
-            </Link>
+            <EveryGameLink />
           </EmptyContent>
         </Empty>
       ) : (

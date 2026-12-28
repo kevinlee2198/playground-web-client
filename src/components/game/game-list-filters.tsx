@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { CalendarIcon, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-const HEADING_ID = "game-filters-heading";
+export const FILTERS_HEADING_ID = "game-filters-heading";
 
 interface GameListFiltersProps {
   currentFilters: GameFilterInput;
@@ -48,7 +48,7 @@ export function GameListFilters({
   const formatForViewer = useFormatForViewer();
 
   const clearFilters = () => {
-    focusHeading(HEADING_ID);
+    focusHeading(FILTERS_HEADING_ID);
     changeParams({
       sportType: null,
       gameStatus: null,
@@ -80,7 +80,7 @@ export function GameListFilters({
   return (
     <div className="rounded-lg border bg-card p-4 space-y-4">
       <div className="flex min-h-8 items-center justify-between">
-        <h3 id={HEADING_ID} className="font-semibold">{t("game.filters.title")}</h3>
+        <h3 id={FILTERS_HEADING_ID} className="font-semibold">{t("game.filters.title")}</h3>
         {hasActiveFilters && (
           <Button
             variant="ghost"

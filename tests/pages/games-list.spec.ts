@@ -253,6 +253,75 @@ test.describe("Games List Page", () => {
     await expect(page).toHaveURL(/\/en\/games$/);
   });
 
+  test("authenticated: a tab pressed while the list for a sport is loading keeps that sport", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    let mayAnswer: PromiseWithResolvers<void> | null = null;
+    next.onFetch(
+      answer(GamesDocument, async ({ input }) => {
+        const search = `${input.nearLocation ? "near" : "every"}-${input.sportType}`;
+        await mayAnswer?.promise;
+        return { data: { games: mockGameList([mockGameCard({ id: search })]) } };
+      }),
+    );
+    const listFor = (search: string) => page.locator(`main a[href$='/game/${search}']`);
+    const discover = page.getByRole("tab", { name: "Discover" });
+    const browse = page.getByRole("tab", { name: "Browse" });
+    const place = "lat=30.27&lng=-97.74&loc=Austin";
+    await page.goto(`/en/games?${place}`);
+    await expect(listFor("every-undefined")).toBeVisible();
+    await waitUntilLive(discover);
+
+    mayAnswer = Promise.withResolvers<void>();
+    await chooseSport(page, "Tennis");
+    await discover.click();
+    await expect(discover).toHaveAttribute("aria-selected", "true");
+    mayAnswer.resolve();
+    await expect(listFor("near-TENNIS")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/en/games\\?${place}&sportType=TENNIS&tab=discover$`));
+
+    mayAnswer = Promise.withResolvers<void>();
+    await page.getByRole("button", { name: "Soccer", exact: true }).click();
+    await browse.click();
+    await expect(browse).toHaveAttribute("aria-selected", "true");
+    mayAnswer.resolve();
+    await expect(listFor("every-SOCCER")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/en/games\\?${place}&sportType=SOCCER&tab=my$`));
+
+    await page.goBack();
+    await expect(listFor("near-TENNIS")).toBeVisible();
+    await expect(discover).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("authenticated: Clear Filters below an empty list shows every game, with the focus on the filters", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    let mayAnswer: PromiseWithResolvers<void> | null = null;
+    next.onFetch(
+      answer(GamesDocument, async ({ input, sort }) => {
+        const search = `${input.sportType ?? "every"}-${[sort].flat()[0]?.direction}`;
+        await mayAnswer?.promise;
+        const games = input.sportType ? [] : [mockGameCard({ id: search })];
+        return { data: { games: mockGameList(games) } };
+      }),
+    );
+    await page.goto("/en/games?sportType=TENNIS&myGames=true");
+    const clear = page.getByRole("link", { name: "Clear Filters" });
+    await waitUntilLive(clear);
+
+    mayAnswer = Promise.withResolvers<void>();
+    await clear.focus();
+    await clear.press("Enter");
+    await expect(page.getByRole("heading", { name: "Filters", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Newest First" }).click();
+    mayAnswer.resolve();
+
+    await expect(page.locator("main a[href$='/game/every-ASC']")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/games\?sortDir=ASC$/);
+  });
+
   for (const { choice, choose } of [
     {
       choice: "a sport",
