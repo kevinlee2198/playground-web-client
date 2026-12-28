@@ -1461,6 +1461,20 @@ test.describe("Chat Page", () => {
     await expect(field).toBeInViewport({ ratio: 1 });
   });
 
+  test("a window that becomes very short leaves the field a person types in, though an edit is open", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await openOwnMessageOnAPhone(page, next, "Hello from me");
+    await editOwnMessage(page, "Hello from me");
+    const field = page.getByPlaceholder("Type a message…");
+    await field.focus();
+    await page.setViewportSize({ width: 375, height: 330 });
+
+    await expectToKeepFocus(field);
+    await expect(field).toBeInViewport({ ratio: 1 });
+  });
+
   test("sending a photo from far up brings the reader to it", async ({
     authenticatedPage,
     next,
