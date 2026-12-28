@@ -124,7 +124,7 @@ async function renderUserProfile(params: PageProps["params"], viewer: Viewer | n
   const user = profile.data;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <ProfileHeader user={user} isAuthenticated={viewer !== null} />
 
       {!user.profileVisible ? (
@@ -136,6 +136,6 @@ async function renderUserProfile(params: PageProps["params"], viewer: Viewer | n
           <GameHistorySection userId={user.id} />
         </Suspense>
       )}
-    </main>
+    </div>
   );
 }

@@ -27,7 +27,7 @@ export default async function FaqPage() {
   const sports = format.list(Object.values(SportType).map((sport) => tSports(sport)));
 
   return (
-    <main>
+    <>
       <section className="bg-accent py-16 sm:py-24">
         <div className="mx-auto max-w-4xl px-6 text-center">
           <TypographyH1>{t("hero.title")}</TypographyH1>
@@ -53,6 +53,6 @@ export default async function FaqPage() {
           ))}
         </div>
       </section>
-    </main>
+    </>
   );
 }

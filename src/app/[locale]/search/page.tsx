@@ -30,7 +30,7 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
   const result = q ? await loadSearchUsers({ input: { query: q }, first: 20 }) : null;
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 id="search-heading" className="mb-6 text-3xl font-bold tracking-tight">
         {t("title")}
       </h1>
@@ -46,6 +46,6 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
         )}
         {result && result.kind !== "loaded" && <PageLoadError headingId="search-heading" />}
       </SearchForm>
-    </main>
+    </div>
   );
 }
