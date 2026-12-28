@@ -881,6 +881,7 @@
     "newChat": "New Chat",
     "conversations": "Conversations",
     "conversation": "Conversation",
+    "unnamedRoom": "Chat",
     "noConversation": "Select a conversation or start a new one",
     "noRooms": "No conversations yet.",
     "createFirst": "Start a conversation",

@@ -41,7 +41,7 @@ export function ChatRoomListItem({
     hoursAgo: (count: number) => tTime("hoursAgo", { count }),
   };
 
-  const displayName = getChatRoomDisplayName(room, currentUserId);
+  const displayName = getChatRoomDisplayName(room, currentUserId, t);
 
   const avatarFallback = displayName.charAt(0).toUpperCase();
 
