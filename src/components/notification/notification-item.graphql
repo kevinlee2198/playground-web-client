@@ -27,6 +27,7 @@ fragment NotificationEntry on Notification {
     game {
       id
       sportType
+      ...GameTime
     }
   }
   ... on AddedToGameNotification {

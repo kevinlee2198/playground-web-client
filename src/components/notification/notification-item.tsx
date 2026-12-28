@@ -81,6 +81,7 @@ function getNotificationContent(
         body: tNotif.rich("body.GameCancelledNotification", {
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
+          date: game ? formatGameDate(format, game, "short") : "",
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,

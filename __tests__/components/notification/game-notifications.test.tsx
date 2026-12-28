@@ -98,7 +98,14 @@ function gameCancelled(
     id: "notif-5",
     isRead: false,
     createdDate: new Date().toISOString(),
-    game: { id: "42", sportType: SportType.VOLLEYBALL },
+    game: {
+      id: "42",
+      sportType: SportType.VOLLEYBALL,
+      startDate: "2026-11-23T03:00:00Z",
+      localStart: "2026-11-22T22:00",
+      startDay: null,
+      timeZone: "America/New_York",
+    },
     ...overrides,
   };
 }
@@ -182,7 +189,9 @@ describe("GameRescheduledNotification", () => {
     expect(screen.getByText("Game Moved")).toBeInTheDocument();
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/game/42");
-    expect(link).toHaveTextContent("The place of a Soccer game you play in has changed");
+    expect(link).toHaveTextContent(
+      "The place of a Soccer game you play in on Nov 22 · 10:00 PM has changed",
+    );
   });
 
   it.each([
@@ -201,13 +210,15 @@ describe("GameRescheduledNotification", () => {
 });
 
 describe("GameCancelledNotification", () => {
-  it("names the sport and links to the game", () => {
+  it("names the sport, the day and the hour, and links to the game", () => {
     renderItem(gameCancelled());
 
     expect(screen.getByText("Game Cancelled")).toBeInTheDocument();
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/game/42");
-    expect(link).toHaveTextContent("A Volleyball game you play in was cancelled");
+    expect(link).toHaveTextContent(
+      "A Volleyball game you play in on Nov 22 · 10:00 PM was cancelled",
+    );
   });
 
   it("says a game was cancelled, without a link, when the game is gone", () => {
