@@ -10,6 +10,7 @@ const APP_DIR = path.resolve(import.meta.dirname, "../../src/app");
 
 const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/page.tsx": "anyone",
+  "[locale]/[...path]/page.tsx": { neither: "is every address no other page has" },
   "[locale]/chat/page.tsx": "person",
   "[locale]/game/page.tsx": "person",
   "[locale]/game/[id]/page.tsx": "anyone",
