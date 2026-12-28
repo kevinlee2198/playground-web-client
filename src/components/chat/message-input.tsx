@@ -1,14 +1,15 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { TypographyMuted } from "@/components/ui/typography";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import { getMaxSizeLabel, validateFile } from "@/lib/upload-validation";
 import { cn } from "@/lib/utils";
 import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useId } from "react";
 import { ChatAttachmentMenu } from "./chat-attachment-menu";
 import { ChatAttachmentPreview } from "./chat-attachment-preview";
 import { messageToSend } from "./chat-utils";
@@ -33,6 +34,7 @@ interface MessageInputProps {
 export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputProps) {
   const t = useTranslations("chat.message");
   const tCommon = useTranslations("common");
+  const errorId = useId();
 
   const held = useUnsent(unsent, roomId, (held) => held);
   const { text, file, replyTo, isSending } = held;
@@ -114,6 +116,8 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
             onKeyDown={handleKeyDown}
             placeholder={file ? t("captionPlaceholder") : t("placeholder")}
             aria-label={readOnly ? t("unsent") : undefined}
+            aria-invalid={isOverLimit || undefined}
+            aria-describedby={isOverLimit ? errorId : undefined}
             readOnly={readOnly || isSending}
             className={cn("max-h-40 min-h-[60px] resize-none", readOnly && "bg-muted/50")}
           />
@@ -134,9 +138,9 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
       </div>
 
       {isOverLimit && (
-        <TypographyMuted className="mt-1 text-destructive">
+        <FieldError id={errorId} className="mt-1">
           {tCommon("errors.tooLong", { max: CHAT_MESSAGE_MAX_LENGTH })}
-        </TypographyMuted>
+        </FieldError>
       )}
     </div>
   );

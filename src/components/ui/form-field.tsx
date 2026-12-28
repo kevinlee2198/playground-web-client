@@ -42,6 +42,17 @@ export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   });
 }
 
+function errorOf({ name, state: { meta } }: AnyFieldApi) {
+  const isInvalid = (meta.isTouched && meta.errors.length > 0) || undefined;
+  const id = `${name}-error`;
+
+  return {
+    isInvalid,
+    controlProps: { "aria-invalid": isInvalid, "aria-describedby": isInvalid && id },
+    sentence: isInvalid && <FieldError id={id} errors={toFieldErrors(meta.errors)} />,
+  };
+}
+
 function RequiredMark() {
   const t = useTranslations("common.labels");
 
@@ -70,12 +81,10 @@ export function FormTextField({
   placeholder,
   type,
 }: FormTextFieldProps) {
-  const isInvalid =
-    (field.state.meta.isTouched && field.state.meta.errors.length > 0) || undefined;
-  const errorId = `${field.name}-error`;
+  const error = errorOf(field);
 
   return (
-    <Field data-invalid={isInvalid}>
+    <Field data-invalid={error.isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <RequiredMark />}
@@ -96,12 +105,9 @@ export function FormTextField({
         }}
         readOnly={readOnly}
         placeholder={placeholder}
-        aria-invalid={isInvalid}
-        aria-describedby={isInvalid && errorId}
+        {...error.controlProps}
       />
-      {isInvalid && (
-        <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
-      )}
+      {error.sentence}
     </Field>
   );
 }
@@ -123,14 +129,10 @@ export function FormTextareaField({
   rows,
   footer,
 }: FormTextareaFieldProps) {
+  const error = errorOf(field);
+
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={error.isInvalid}>
       <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
       <Textarea
         id={field.name}
@@ -141,11 +143,10 @@ export function FormTextareaField({
         readOnly={readOnly}
         placeholder={placeholder}
         rows={rows}
+        {...error.controlProps}
       />
       {footer}
-      {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
-      )}
+      {error.sentence}
     </Field>
   );
 }
@@ -174,14 +175,10 @@ export function FormSelectField({
   placeholder,
   options,
 }: FormSelectFieldProps) {
+  const error = errorOf(field);
+
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={error.isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <RequiredMark />}
@@ -195,7 +192,7 @@ export function FormSelectField({
         disabled={disabled}
         items={options}
       >
-        <SelectTrigger id={field.name} className="w-full">
+        <SelectTrigger id={field.name} className="w-full" {...error.controlProps}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -206,9 +203,7 @@ export function FormSelectField({
           ))}
         </SelectContent>
       </Select>
-      {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
-      )}
+      {error.sentence}
     </Field>
   );
 }
@@ -233,13 +228,10 @@ export function FormComboboxField({
   const t = useTranslations("common.labels");
   const selectedOption =
     options.find((opt) => opt.value === field.state.value) ?? null;
-
-  const isInvalid =
-    (field.state.meta.isTouched && field.state.meta.errors.length > 0) || undefined;
-  const errorId = `${field.name}-error`;
+  const error = errorOf(field);
 
   return (
-    <Field data-invalid={isInvalid}>
+    <Field data-invalid={error.isInvalid}>
       <FieldLabel htmlFor={field.name}>
         {label}
         {required && <RequiredMark />}
@@ -258,8 +250,7 @@ export function FormComboboxField({
         <ComboboxInput
           id={field.name}
           placeholder={placeholder}
-          aria-invalid={isInvalid}
-          aria-describedby={isInvalid && errorId}
+          {...error.controlProps}
           showClear
           showTrigger
         />
@@ -274,9 +265,7 @@ export function FormComboboxField({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
-      {isInvalid && (
-        <FieldError id={errorId} errors={toFieldErrors(field.state.meta.errors)} />
-      )}
+      {error.sentence}
     </Field>
   );
 }
@@ -327,15 +316,10 @@ export function FormDateTimeField({
   const value: string = field.state.value;
   const day = value.slice(0, 10);
   const shownDay = new Date(`${day}T12:00`);
+  const error = errorOf(field);
 
   return (
-    <Field
-      data-invalid={
-        field.state.meta.isTouched && field.state.meta.errors.length > 0
-          ? true
-          : undefined
-      }
-    >
+    <Field data-invalid={error.isInvalid}>
       <FieldLabel id={`${field.name}-label`} htmlFor={field.name}>
         {label}
         {required && <RequiredMark />}
@@ -350,6 +334,7 @@ export function FormDateTimeField({
               disabled={readOnly}
               focusableWhenDisabled
               className="w-full justify-start text-left font-normal"
+              {...error.controlProps}
             />
           }
         >
@@ -385,9 +370,7 @@ export function FormDateTimeField({
           </div>
         </PopoverContent>
       </Popover>
-      {field.state.meta.isTouched && (
-        <FieldError errors={toFieldErrors(field.state.meta.errors)} />
-      )}
+      {error.sentence}
     </Field>
   );
 }
