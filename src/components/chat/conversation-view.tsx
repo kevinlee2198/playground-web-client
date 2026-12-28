@@ -17,6 +17,7 @@ import type { ChatRoomEvent } from "@/hooks/use-chat-events";
 import type { ListRead } from "@/hooks/use-chat-rooms";
 import { useConversationRoom } from "@/hooks/use-conversation-room";
 import { useConversationThread } from "@/hooks/use-conversation-thread";
+import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { useIsPageVisible } from "@/hooks/use-is-page-visible";
 import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
@@ -110,6 +111,7 @@ export function ConversationView({
   } = useConversationThread();
   const { edges: messages, pageInfo: messagesPageInfo } = thread;
   const editingMessageId = useUnsent(unsent, roomId, ({ edit }) => edit?.messageId ?? null);
+  const messageFieldRef = useFocusAfterClosing<HTMLTextAreaElement>(editingMessageId !== null, id);
   const [keptEdit] = useState(() => unsent.of(roomId).edit);
   const [lastFinished, setLastFinished] = useState<FinishedReading | null>(null);
   const isReading = lastFinished?.reading !== reading;
@@ -430,6 +432,7 @@ export function ConversationView({
             unsent={unsent}
             onSend={handleSend}
             readOnly={!room.canSendMessage}
+            fieldRef={messageFieldRef}
           />
           {room.canSendMessage ? null : (
             <DmDisabledBanner

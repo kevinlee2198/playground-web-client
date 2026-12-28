@@ -2,11 +2,11 @@ import { focusHeading } from "@/lib/focus-heading";
 import { isFocusLost } from "@/lib/focused-control";
 import { useEffect, useRef, type RefObject } from "react";
 
-export function useFocusAfterClosing(
+export function useFocusAfterClosing<T extends HTMLElement = HTMLButtonElement>(
   isOpen: boolean,
   idWithoutOpener?: string,
-): RefObject<HTMLButtonElement | null> {
-  const openerRef = useRef<HTMLButtonElement>(null);
+): RefObject<T | null> {
+  const openerRef = useRef<T>(null);
   const wasOpen = useRef(false);
 
   useEffect(() => {
