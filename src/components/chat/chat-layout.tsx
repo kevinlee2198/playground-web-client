@@ -144,7 +144,11 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <NotLive state={liveState} isSignedIn />
+      <NotLive
+        state={liveState}
+        isSignedIn
+        className="short-window:mb-0 short-window:py-0 short-window:*:min-h-0"
+      />
 
       <div className="flex min-h-0 flex-1">
         <div

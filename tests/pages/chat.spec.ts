@@ -19,6 +19,7 @@ import {
 } from "@/components/chat/actions.generated";
 import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
+import { ChatEventsDocument } from "@/hooks/chat-events.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { serveChatEvents } from "../fixtures/chat-events";
@@ -1459,6 +1460,35 @@ test.describe("Chat Page", () => {
 
     await edit.press("Escape");
     await expect(field).toBeInViewport({ ratio: 1 });
+  });
+
+  test("in a very short window a chat that is not live says so and still shows the newest message", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const chatEvents = await serveChatEvents(page);
+    answerChatPage(next);
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail(),
+        messages: [
+          mockTextMessage({ id: "first", content: "Who is in on Sunday?" }),
+          mockTextMessage({ id: "newest", content: "We need two more" }),
+        ],
+      },
+    ]);
+    await page.setViewportSize({ width: 375, height: 330 });
+    await openChatUntilRead(page, "room-1");
+
+    (await chatEvents.subscription(ChatEventsDocument)).fail("BAD_REQUEST");
+
+    const notLive = page.getByRole("status").filter({ hasText: "Live updates have stopped" });
+    await expect(notLive).toBeInViewport({ ratio: 1 });
+    await expect.soft(page.getByRole("button", { name: "Reload" })).toBeInViewport({ ratio: 1 });
+    await expect
+      .soft(page.getByLabel("Messages").getByText("We need two more"))
+      .toBeInViewport({ ratio: 1 });
+    await expect.soft(page.getByPlaceholder("Type a message…")).toBeInViewport({ ratio: 1 });
   });
 
   test("a window that becomes very short leaves the field a person types in, though an edit is open", async ({
