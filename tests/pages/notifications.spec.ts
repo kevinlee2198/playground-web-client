@@ -2,6 +2,10 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { ReadNotificationsDocument } from "@/components/notification/actions.generated";
+import {
+  ApproveFollowRequestDocument,
+  DeclineFollowRequestDocument,
+} from "@/components/profile/actions.generated";
 import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
@@ -33,6 +37,17 @@ const missed: NotificationEntryFragment = {
   createdDate: "2026-12-26T10:00:00.000789Z",
   follower: { username: "newcomer", displayName: "New Comer" },
 };
+
+function followRequest(name: string, requestId: string | null): NotificationEntryFragment {
+  return {
+    __typename: "FollowRequestReceivedNotification",
+    id: `notif-${name}`,
+    isRead: true,
+    createdDate: "2026-12-26T09:00:00.123456Z",
+    requester: { username: name.toLowerCase(), displayName: name },
+    followRequest: requestId ? { id: requestId } : null,
+  };
+}
 
 function read(notification: NotificationEntryFragment): NotificationEntryFragment {
   return { ...notification, isRead: true };
@@ -117,6 +132,50 @@ test.describe("Notifications", () => {
 
     await expect(marksOfNew).toHaveCount(3);
     expect(markedDates).toEqual([started.createdDate, missed.createdDate]);
+  });
+
+  test("a follow request is approved in the bell, and one withdrawn meanwhile is shown as gone", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const alice = followRequest("Alice", "request-alice");
+    let bob = followRequest("Bob", "request-bob");
+    answerNotifications(next, () => [alice, bob]);
+    next.onFetch(
+      answer(ApproveFollowRequestDocument, ({ input }, headers) => {
+        expect(input).toEqual({ requestId: "request-alice" });
+        expect(headers.has("authorization")).toBe(true);
+        return {
+          data: { approveFollowRequest: { __typename: "ApproveFollowRequestResponse" as const } },
+        };
+      }),
+    );
+    next.onFetch(
+      answer(DeclineFollowRequestDocument, ({ input }) => {
+        expect(input).toEqual({ requestId: "request-bob" });
+        bob = followRequest("Bob", null);
+        return {
+          data: {
+            declineFollowRequest: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+    const panel = authenticatedPage.getByRole("dialog");
+
+    await panel.getByRole("button", { name: "Approve Alice" }).click();
+    await expect(panel.getByText("Approved", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Approve Alice" })).toHaveCount(0);
+
+    await panel.getByRole("button", { name: "Decline Bob" }).click();
+    await expect(panel.getByText("Request no longer available")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Decline Bob" })).toHaveCount(0);
+    await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveText([
+      "That's no longer possible. This page now shows the latest.",
+    ]);
   });
 
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({

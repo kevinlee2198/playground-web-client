@@ -20,25 +20,3 @@ export function mockFollowRequest(
 export function mockFollowRequestsResponse(requests: FollowRequestItemFragment[] = []) {
   return { data: { followRequests: buildConnection(requests) } };
 }
-
-export function mockApproveFollowRequestResponse() {
-  return {
-    data: {
-      approveFollowRequest: {
-        __typename: "ApproveFollowRequestResponse",
-        follow: { id: "follow-1" },
-      },
-    },
-  };
-}
-
-export function mockDeclineFollowRequestResponse() {
-  return {
-    data: {
-      declineFollowRequest: {
-        __typename: "DeclineFollowRequestResponse",
-        id: "follow-req-1",
-      },
-    },
-  };
-}

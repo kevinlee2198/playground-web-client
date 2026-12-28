@@ -2,16 +2,19 @@
 
 import type { BlockedUsersQuery } from "@/app/api/read/blocked-users/blocked-users.generated";
 import { readBlockedUsers } from "@/app/api/read/blocked-users/read-blocked-users";
-import { unblockUser } from "@/app/[locale]/user/[username]/actions";
 import { EndOfList } from "@/components/playground/end-of-list";
+import { unblockUser } from "@/components/profile/actions";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
+import { useChange } from "@/hooks/use-change";
+import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { ShieldOff } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useState } from "react";
+
+const HEADING_ID = "blocked-users-heading";
 
 type BlockedUsers = BlockedUsersQuery["blockedUsers"];
 type BlockedUser = BlockedUsers["edges"][number]["node"];
@@ -23,28 +26,25 @@ interface BlockedUserItemProps {
 
 function BlockedUserItem({ user, onUnblocked }: BlockedUserItemProps) {
   const t = useTranslations("block");
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
+  const rowRef = useFocusAfterRow(HEADING_ID);
 
   const handleUnblock = () => {
-    startTransition(async () => {
-      const result = await unblockUser(user.id);
-      if (result.success) {
-        onUnblocked();
-        toast.add({ title: t("unblockSuccess"), type: "success" });
-      } else {
-        toast.add({ title: t("unblockError"), type: "error" });
-      }
-    });
+    send((owner) => unblockUser(owner, user.id), { worked: onUnblocked });
   };
 
   return (
-    <li className="flex items-center justify-between rounded-lg border px-4 py-3">
+    <li
+      ref={rowRef}
+      className="flex items-center justify-between rounded-lg border px-4 py-3"
+    >
       <TypographyP className="font-medium">{user.displayName}</TypographyP>
       <Button
         variant="outline"
         size="sm"
         onClick={handleUnblock}
         disabled={isPending}
+        focusableWhenDisabled
       >
         {isPending ? (
           <Spinner data-icon="inline-start" />
@@ -82,7 +82,7 @@ export function BlockedUsersList({ firstPage }: BlockedUsersListProps) {
           />
         ))}
       </ul>
-      <EndOfList {...endOfList} headingId="blocked-users-heading" />
+      <EndOfList {...endOfList} headingId={HEADING_ID} />
     </>
   );
 }

@@ -10,64 +10,6 @@ import { extractMutationResult, MutationErrorType } from "@/lib/graphql-result";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-export async function removeFollower(userId: string) {
-  try {
-    const response = await authMutate({
-      removeFollower: {
-        __args: { input: { userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "RemoveFollowerResponse",
-            userId: true,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.removeFollower, "RemoveFollowerResponse");
-    if (!result.success) return result;
-
-    return { success: true, userId: result.data.userId };
-  } catch {
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to remove follower" };
-  }
-}
-
-export async function unblockUser(userId: string) {
-  try {
-    const response = await authMutate({
-      unblockUser: {
-        __args: { input: { userId } },
-        __typename: true,
-        __on: [
-          {
-            __typeName: "UnblockUserResponse",
-            userId: true,
-          },
-          errorFragment,
-        ],
-      },
-    });
-
-    if (response.errors?.length > 0) {
-      return { success: false, errorType: MutationErrorType.GRAPHQL_ERROR, message: response.errors[0].message };
-    }
-
-    const result = extractMutationResult(response.data.unblockUser, "UnblockUserResponse");
-    if (!result.success) return result;
-
-    return { success: true, userId: result.data.userId };
-  } catch {
-    return { success: false, errorType: MutationErrorType.UNEXPECTED_ERROR, message: "Failed to unblock user" };
-  }
-}
-
 interface UpdateUserResult {
   success: boolean;
   user?: { id: string; displayName: string; biography: string | null };

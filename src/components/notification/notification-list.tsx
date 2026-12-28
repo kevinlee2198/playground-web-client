@@ -27,7 +27,7 @@ interface NotificationListProps {
   failed: "list" | "more" | null;
   hasNextPage: boolean;
   onLoadMore: () => void;
-  onRetry: () => void;
+  readAgain: () => void;
 }
 
 export function NotificationList({
@@ -39,7 +39,7 @@ export function NotificationList({
   failed,
   hasNextPage,
   onLoadMore,
-  onRetry,
+  readAgain,
 }: NotificationListProps) {
   const t = useTranslations("notifications");
 
@@ -61,7 +61,7 @@ export function NotificationList({
     return failed ? (
       <LoadError
         headingId={headingId}
-        onRetry={onRetry}
+        onRetry={readAgain}
         isLoading={isLoading}
         failure="failed"
       />
@@ -83,14 +83,18 @@ export function NotificationList({
     <div className="divide-y">
       {notifications.map((notification) => (
         <div key={notification.id} id={notificationEntryId(notification.id)}>
-          <NotificationItem notification={notification} isNew={newIds.has(notification.id)} />
+          <NotificationItem
+            notification={notification}
+            isNew={newIds.has(notification.id)}
+            readAgain={readAgain}
+          />
         </div>
       ))}
 
       {failed === "list" ? (
         <LoadError
           headingId={headingId}
-          onRetry={onRetry}
+          onRetry={readAgain}
           isLoading={isLoading}
           failure="failed"
         />

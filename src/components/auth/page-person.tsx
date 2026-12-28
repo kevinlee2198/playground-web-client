@@ -16,6 +16,8 @@ import { SigningOut } from "./signing-out";
 
 const PageSubjectContext = createContext<string | null>(null);
 
+export const PageSubjectProvider = PageSubjectContext.Provider;
+
 export function usePageSubject(): string | null {
   return useContext(PageSubjectContext);
 }
@@ -66,8 +68,8 @@ export function PagePerson({ subject, children }: PagePersonProps): ReactNode {
   }
 
   return (
-    <PageSubjectContext.Provider value={subject}>
+    <PageSubjectProvider value={subject}>
       {content()}
-    </PageSubjectContext.Provider>
+    </PageSubjectProvider>
   );
 }

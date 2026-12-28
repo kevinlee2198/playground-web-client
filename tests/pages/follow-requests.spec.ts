@@ -5,15 +5,15 @@ import {
   type FollowRequestsQueryVariables,
 } from "@/app/api/read/follow-requests/follow-requests.generated";
 import {
+  ApproveFollowRequestDocument,
   CancelFollowRequestDocument,
+  DeclineFollowRequestDocument,
   FollowUserDocument,
 } from "@/components/profile/actions.generated";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import {
   mockFollowRequest,
   mockFollowRequestsResponse,
-  mockApproveFollowRequestResponse,
-  mockDeclineFollowRequestResponse,
 } from "../fixtures/mock-data/follow-requests";
 import {
   answerBlockedUsers,
@@ -135,9 +135,29 @@ test.describe("Follow Requests", () => {
     await expect(authenticatedPage.getByText(/no pending follow requests/i)).toBeVisible({ timeout: 10000 });
   });
 
-  for (const { name, field, response } of [
-    { name: "Approve", field: "approveFollowRequest", response: mockApproveFollowRequestResponse() },
-    { name: "Decline", field: "declineFollowRequest", response: mockDeclineFollowRequestResponse() },
+  for (const { name, answerWith } of [
+    {
+      name: "Approve",
+      answerWith: (decide: () => void) =>
+        answer(ApproveFollowRequestDocument, ({ input }) => {
+          expect(input).toEqual({ requestId: "follow-req-1" });
+          decide();
+          return {
+            data: { approveFollowRequest: { __typename: "ApproveFollowRequestResponse" as const } },
+          };
+        }),
+    },
+    {
+      name: "Decline",
+      answerWith: (decide: () => void) =>
+        answer(DeclineFollowRequestDocument, ({ input }) => {
+          expect(input).toEqual({ requestId: "follow-req-1" });
+          decide();
+          return {
+            data: { declineFollowRequest: { __typename: "DeclineFollowRequestResponse" as const } },
+          };
+        }),
+    },
   ]) {
     test(`settings: ${name} removes the request, and it does not come back with the Back button`, async ({
       authenticatedPage,
@@ -152,10 +172,8 @@ test.describe("Follow Requests", () => {
         ),
       );
       next.onFetch(
-        answerGraphQL((operation) => {
-          if (operation.field !== field) return undefined;
+        answerWith(() => {
           decided = true;
-          return response;
         }),
       );
       const requester = authenticatedPage.getByText("Requester User");
@@ -177,6 +195,44 @@ test.describe("Follow Requests", () => {
       await expect(requester).toHaveCount(0);
     });
   }
+
+  test("settings: a request withdrawn meanwhile goes with one sentence, and the keyboard is at the next one", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const first = mockFollowRequest();
+    const second = mockFollowRequest({
+      id: "follow-req-2",
+      requester: { ...first.requester, id: "requester-2", displayName: "Second Person" },
+    });
+    let requests = [first, second];
+    answerPreferences(next);
+    answerBlockedUsers(next);
+    next.onFetch(answer(FollowRequestsDocument, () => mockFollowRequestsResponse(requests)));
+    next.onFetch(
+      answer(DeclineFollowRequestDocument, () => {
+        requests = [second];
+        return {
+          data: {
+            declineFollowRequest: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    await authenticatedPage.goto("/en/settings/privacy");
+    const decline = authenticatedPage.getByRole("button", { name: "Decline Requester User" });
+    await waitUntilLive(decline);
+
+    await decline.press("Enter");
+
+    await expect(authenticatedPage.getByText("Requester User")).toHaveCount(0);
+    await expect(
+      authenticatedPage.getByRole("button", { name: "Decline Second Person" }),
+    ).toBeFocused();
+    await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveText([
+      "That's no longer possible. This page now shows the latest.",
+    ]);
+  });
 
   test.describe("on a screen taller than the list", () => {
     test.use({ viewport: { width: 1280, height: 3000 } });

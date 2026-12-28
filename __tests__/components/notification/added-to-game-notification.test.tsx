@@ -20,7 +20,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-vi.mock("@/components/profile/follow-request-actions", () => ({
+vi.mock("@/components/profile/actions", () => ({
   approveFollowRequest: vi.fn(),
   declineFollowRequest: vi.fn(),
 }));
@@ -52,7 +52,7 @@ function renderItem(overrides: Partial<AddedToGameNotification> = {}) {
   };
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-      <NotificationItem notification={notification} isNew={false} />
+      <NotificationItem notification={notification} isNew={false} readAgain={vi.fn()} />
     </NextIntlClientProvider>,
   );
 }

@@ -13,7 +13,7 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 vi.mock("@/components/auth/current-user", () => ({ useCurrentUser: () => null }));
 vi.mock("@/hooks/use-unread-chats", () => ({ useUnreadChats: () => 0 }));
-vi.mock("@/components/profile/follow-request-actions", () => ({
+vi.mock("@/components/profile/actions", () => ({
   approveFollowRequest: vi.fn(),
   declineFollowRequest: vi.fn(),
 }));
@@ -66,6 +66,7 @@ const notification = (
       followRequest: { id: "request" },
     }}
     isNew
+    readAgain={vi.fn()}
   />
 );
 

@@ -11,9 +11,11 @@ import { CreateDirectMessageDocument } from "@/components/chat/actions.generated
 import {
   BlockUserDocument,
   FollowUserDocument,
+  RemoveFollowerDocument,
+  UnblockUserDocument,
   UnfollowUserDocument,
 } from "@/components/profile/actions.generated";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockBlockedUser } from "../fixtures/mock-data/blocked-users";
@@ -90,6 +92,7 @@ function mockFollow(id: string, displayName: string, viewerFollowsUser: boolean 
       viewerFollowsUser,
       userFollowsViewer: viewerFollowsUser === null ? null : false,
       viewerSentFollowRequest: null,
+      canUpdate: false,
     },
   };
 }
@@ -111,6 +114,10 @@ async function openFollowList(page: Page, count: string) {
   const button = page.getByRole("main").getByRole("button", { name: count });
   await waitUntilLive(button);
   await button.click();
+}
+
+function countBehindDialog(page: Page, count: string) {
+  return page.locator("main button", { hasText: count });
 }
 
 async function expectHiddenGameHistory(page: Page) {
@@ -286,13 +293,10 @@ test.describe("User Profile Page", () => {
     answerSearchForOtherUser(next);
     answerBlock(next);
     next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "unblockUser"
-          ? {
-              data: { unblockUser: { __typename: "UnblockUserResponse", userId: OTHER_USER_ID } },
-            }
-          : undefined,
-      ),
+      answer(UnblockUserDocument, ({ input }) => {
+        expect(input).toEqual({ userId: OTHER_USER_ID });
+        return { data: { unblockUser: { __typename: "UnblockUserResponse" as const } } };
+      }),
     );
     await page.goto("/en/search?q=other");
     const main = page.getByRole("main");
@@ -651,6 +655,7 @@ test.describe("User Profile Page", () => {
     await openFollowList(unauthenticatedPage, "1 Followers");
     const dialog = unauthenticatedPage.getByRole("dialog", { name: "Followers" });
     await expect(dialog.getByRole("link", { name: "Ada Lovelace" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /follow/i })).toHaveCount(0);
   });
 
   test("the end of the box loads more followers, and following one does not wait for them", async ({
@@ -773,10 +778,14 @@ test.describe("User Profile Page", () => {
     next,
   }) => {
     const unfollowMayAnswer = Promise.withResolvers<void>();
-    answerOwnProfile(next, { followingCount: 1 });
+    let followingCount = 1;
+    next.onFetch(
+      answer(ProfilePageDocument, () => ({ data: { user: mockOwnProfile({ followingCount }) } })),
+    );
     next.onFetch(
       answer(UnfollowUserDocument, async () => {
         await unfollowMayAnswer.promise;
+        followingCount = 0;
         return {
           data: {
             unfollowUser: { __typename: "UnfollowUserResponse" as const, wasMutualFollow: false },
@@ -785,9 +794,10 @@ test.describe("User Profile Page", () => {
       }),
     );
     next.onFetch(
-      answer(FollowUserDocument, () => ({
-        data: { followUser: { __typename: "FollowUserResponse" as const } },
-      })),
+      answer(FollowUserDocument, () => {
+        followingCount = 1;
+        return { data: { followUser: { __typename: "FollowUserResponse" as const } } };
+      }),
     );
     next.onFetch(
       answer(FollowingDocument, () => ({
@@ -808,9 +818,11 @@ test.describe("User Profile Page", () => {
     unfollowMayAnswer.resolve();
     await expect(follow).toHaveAttribute("aria-pressed", "false");
     await expect(dialog.getByRole("link", { name: "Ada" })).toBeVisible();
+    await expect(countBehindDialog(authenticatedPage, "0 Following")).toBeVisible();
 
     await follow.click();
     await expect(unfollow).toHaveAttribute("aria-pressed", "true");
+    await expect(countBehindDialog(authenticatedPage, "1 Following")).toBeVisible();
 
     await unfollow.press("Enter");
     await expect(follow).toBeEnabled();
@@ -821,5 +833,42 @@ test.describe("User Profile Page", () => {
     await expect(unfollow).toBeEnabled();
     await expect(unfollow).toBeFocused();
     await expect(unfollow).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("removing a follower from the keyboard goes on to the next one, and the count behind the list follows", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let followerCount = 2;
+    next.onFetch(
+      answer(ProfilePageDocument, () => ({ data: { user: mockOwnProfile({ followerCount }) } })),
+    );
+    next.onFetch(
+      answer(RemoveFollowerDocument, ({ input }) => {
+        expect(input).toEqual({ userId: "11" });
+        followerCount = 1;
+        return { data: { removeFollower: { __typename: "RemoveFollowerResponse" as const } } };
+      }),
+    );
+    next.onFetch(
+      answer(FollowersDocument, () => ({
+        data: {
+          user: {
+            followers: buildConnection([mockFollow("11", "Ada"), mockFollow("12", "Grace")]),
+          },
+        },
+      })),
+    );
+    answerProfileGames(next);
+    await authenticatedPage.goto("/en/user/testuser");
+    await openFollowList(authenticatedPage, "2 Followers");
+    const dialog = authenticatedPage.getByRole("dialog", { name: "Followers" });
+
+    await dialog.getByRole("button", { name: "More options for Ada" }).press("Enter");
+    await authenticatedPage.getByRole("menuitem", { name: "Remove" }).press("Enter");
+
+    await expect(dialog.getByRole("link", { name: "Ada" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "More options for Grace" })).toBeFocused();
+    await expect(countBehindDialog(authenticatedPage, "1 Followers")).toBeVisible();
   });
 });

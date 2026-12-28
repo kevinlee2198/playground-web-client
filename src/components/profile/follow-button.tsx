@@ -14,6 +14,12 @@ export type Follow = Pick<FollowStateFragment, "viewerFollowsUser" | "viewerSent
 const FOLLOWING: Follow = { viewerFollowsUser: true, viewerSentFollowRequest: null };
 const NOT_FOLLOWING: Follow = { viewerFollowsUser: false, viewerSentFollowRequest: null };
 
+export function useFollow(user: Follow): [follow: Follow, setFollow: (now: Follow) => void] {
+  const [shown, setShown] = useState({ of: user, now: user });
+  if (shown.of !== user) setShown({ of: user, now: user });
+  return [shown.now, (now) => setShown(({ of }) => ({ of, now }))];
+}
+
 interface FollowButtonProps {
   user: FollowStateFragment;
   onFollowChange?: (follow: Follow) => void;
@@ -23,16 +29,11 @@ interface FollowButtonProps {
 export function FollowButton({ user, onFollowChange, readAgain }: FollowButtonProps) {
   const t = useTranslations("follow");
   const [isPending, send] = useChange();
-  const [shown, setShown] = useState<{ of: FollowStateFragment; now: Follow }>({
-    of: user,
-    now: user,
-  });
-  if (shown.of !== user) setShown({ of: user, now: user });
+  const [{ viewerFollowsUser, viewerSentFollowRequest }, setFollow] = useFollow(user);
   const [isHovered, setIsHovered] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
   const { displayName } = user;
-  const { viewerFollowsUser, viewerSentFollowRequest } = shown.now;
 
   useEffect(() => {
     if (!announcement) return;
@@ -41,7 +42,7 @@ export function FollowButton({ user, onFollowChange, readAgain }: FollowButtonPr
   }, [announcement]);
 
   function show(now: Follow) {
-    setShown(({ of }) => ({ of, now }));
+    setFollow(now);
     onFollowChange?.(now);
   }
 

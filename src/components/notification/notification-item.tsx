@@ -1,18 +1,15 @@
 "use client";
 
-import {
-  approveFollowRequest,
-  declineFollowRequest,
-} from "@/components/profile/follow-request-actions";
+import { approveFollowRequest, declineFollowRequest } from "@/components/profile/actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/typography";
+import { useChange } from "@/hooks/use-change";
 import { Link } from "@/i18n/navigation";
 import type { Translator } from "@/i18n/translator";
 import { formatGameDate, type GameDateFormatter } from "@/lib/game-date";
 import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useState } from "react";
 import type { NotificationEntryFragment } from "./notification-item.generated";
 
 type FollowRequestAction = "approved" | "declined";
@@ -114,9 +111,10 @@ function getNotificationContent(
 interface NotificationItemProps {
   notification: NotificationEntryFragment;
   isNew: boolean;
+  readAgain: () => void;
 }
 
-export function NotificationItem({ notification, isNew }: NotificationItemProps) {
+export function NotificationItem({ notification, isNew, readAgain }: NotificationItemProps) {
   const tNotif = useTranslations("notifications.templates");
   const tSports = useTranslations("sports");
   const tFollow = useTranslations("follow.requests");
@@ -124,7 +122,7 @@ export function NotificationItem({ notification, isNew }: NotificationItemProps)
   const formatter = useFormatter();
   const now = useNow();
   const [requestAction, setRequestAction] = useState<FollowRequestAction | null>(null);
-  const [isActionPending, startActionTransition] = useTransition();
+  const [isActionPending, send] = useChange();
 
   const content = getNotificationContent(notification, tNotif, tSports, formatter);
 
@@ -132,17 +130,12 @@ export function NotificationItem({ notification, isNew }: NotificationItemProps)
     requestId: string,
     action: FollowRequestAction,
   ) {
-    const execute = action === "approved" ? approveFollowRequest : declineFollowRequest;
-    const errorKey = action === "approved" ? "approveError" : "declineError";
-
-    startActionTransition(async () => {
-      const result = await execute(requestId).catch(() => null);
-      if (result?.success) {
-        setRequestAction(action);
-      } else {
-        toast.add({ title: tFollow(errorKey), type: "error" });
-      }
-    });
+    const handlers = { worked: () => setRequestAction(action), readAgain };
+    if (action === "approved") {
+      send((owner) => approveFollowRequest(owner, requestId), handlers);
+    } else {
+      send((owner) => declineFollowRequest(owner, requestId), handlers);
+    }
   }
 
   const relativeTime = formatter.relativeTime(

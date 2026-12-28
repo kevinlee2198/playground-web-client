@@ -42,7 +42,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("@/app/api/read/notifications/read-notifications", () => ({ readNotifications }));
 vi.mock("@/components/notification/actions", () => ({ markNotificationsRead }));
-vi.mock("@/components/profile/follow-request-actions", () => ({
+vi.mock("@/components/profile/actions", () => ({
   approveFollowRequest,
   declineFollowRequest: vi.fn(),
 }));
@@ -695,9 +695,40 @@ describe("NotificationBell when no answer comes", () => {
     expectPageKept();
     expect(screen.getByRole("button", { name: "Approve Alice" })).toBeEnabled();
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-      title: "Failed to approve request",
+      title: "Something went wrong. Try again.",
       type: "error",
     });
+  });
+
+  it("approves as the bell's person", async () => {
+    readNotifications.mockResolvedValue(loaded([alice]));
+    approveFollowRequest.mockResolvedValue(WORKED);
+    await renderPage();
+    await pressBell();
+
+    await press("Approve Alice");
+
+    expect(approveFollowRequest).toHaveBeenCalledExactlyOnceWith("a", "request-alice");
+    expect(screen.getByText("Approved")).toBeInTheDocument();
+  });
+
+  it("shows that a request is gone when approving it is refused", async () => {
+    const gone = { ...alice, followRequest: null } as NotificationEntryFragment;
+    readNotifications
+      .mockResolvedValueOnce(loaded([alice, bob]))
+      .mockResolvedValueOnce(loaded([gone, bob]));
+    approveFollowRequest.mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    await renderPage();
+    await pressBell();
+
+    await press("Approve Alice");
+
+    expect(screen.getByText("Request no longer available")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve Alice" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve Bob" })).toBeEnabled();
   });
 });
 

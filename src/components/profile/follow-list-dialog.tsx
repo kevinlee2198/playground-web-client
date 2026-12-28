@@ -1,6 +1,5 @@
 "use client";
 
-import { removeFollower } from "@/app/[locale]/user/[username]/actions";
 import { readFollowers } from "@/app/api/read/followers/read-followers";
 import { readFollowing } from "@/app/api/read/following/read-following";
 import { EndOfList } from "@/components/playground/end-of-list";
@@ -23,27 +22,26 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyMuted } from "@/components/ui/typography";
-import { Link } from "@/i18n/navigation";
+import { useChange } from "@/hooks/use-change";
+import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
+import { type Page, useNextPages } from "@/hooks/use-next-pages";
+import { Link, useRouter } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
-import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import { MoreVertical, UserMinus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
-import { toast } from "@/components/ui/toast";
-import { type Follow, FollowButton } from "./follow-button";
+import { useEffect, useId, useRef, useState } from "react";
+import { removeFollower } from "./actions";
+import { type Follow, FollowButton, useFollow } from "./follow-button";
 import type { FollowListUserFragment } from "./follow-list-dialog.generated";
 import { FollowsYouBadge } from "./follows-you-badge";
 
 interface FollowEdge {
   node: { id: string; user: FollowListUserFragment };
 }
+
+type FollowListType = "followers" | "following";
+
+const READ = { followers: readFollowers, following: readFollowing };
 
 function followRowId(followId: string) {
   return `follow-${followId}`;
@@ -53,7 +51,7 @@ interface FollowListDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   userId: string;
-  type: "followers" | "following";
+  type: FollowListType;
   isOwnProfile: boolean;
 }
 
@@ -68,11 +66,6 @@ export function FollowListDialog({
   const titleId = useId();
   const [reading, setReading] = useState(0);
 
-  function readAgain() {
-    focusHeading(titleId);
-    setReading((count) => count + 1);
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -84,12 +77,13 @@ export function FollowListDialog({
 
         <ScrollArea className="max-h-[60vh]">
           <FollowList
-            key={`${userId}:${type}:${reading}`}
+            key={`${userId}:${type}`}
             userId={userId}
             type={type}
             isOwnProfile={isOwnProfile}
             titleId={titleId}
-            onReadAgain={readAgain}
+            reading={reading}
+            onReadAgain={() => setReading((count) => count + 1)}
             onClose={() => onOpenChange(false)}
           />
         </ScrollArea>
@@ -100,145 +94,69 @@ export function FollowListDialog({
 
 interface FollowListProps {
   userId: string;
-  type: "followers" | "following";
+  type: FollowListType;
   isOwnProfile: boolean;
   titleId: string;
   onReadAgain: () => void;
   onClose: () => void;
 }
 
-function FollowList({
-  userId,
-  type,
-  isOwnProfile,
-  titleId,
-  onReadAgain,
-  onClose,
-}: FollowListProps) {
-  const t = useTranslations("follow");
+interface FirstRead {
+  answered: number | null;
+  firstPage: Page<FollowEdge> | null;
+  failure: "signIn" | "notFound" | "failed" | null;
+}
+
+const NOTHING_READ: FirstRead = { answered: null, firstPage: null, failure: null };
+
+function FollowList({ reading, ...list }: FollowListProps & { reading: number }) {
+  const { userId, type, titleId, onReadAgain } = list;
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("profile.errors");
-  const [edges, setEdges] = useState<FollowEdge[]>([]);
-  const [pageInfo, setPageInfo] = useState<ForwardPageInfo | null>(null);
-  const [request, setRequest] = useState<{ after: string | null } | null>({ after: null });
-  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
-  const [isNotFound, setIsNotFound] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const contentRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const endOfListRef = useRef<HTMLDivElement>(null);
+  const [{ answered, firstPage, failure }, setRead] = useState(NOTHING_READ);
 
   useEffect(() => {
-    if (!request) return;
-
-    const reading = new AbortController();
-    const read = type === "followers" ? readFollowers : readFollowing;
-    void read({ userId, after: request.after }, reading.signal).then((result) => {
-      if (reading.signal.aborted) return;
-      setRequest(null);
-      if (result.kind === "loaded") {
-        setEdges((shown) => [...shown, ...result.data.edges]);
-        setPageInfo(result.data.pageInfo);
-        setFailure(null);
-      } else if (result.kind === "notFound") {
-        if (contentRef.current?.contains(document.activeElement)) focusHeading(titleId);
-        setEdges([]);
-        setPageInfo(null);
-        setFailure(null);
-        setIsNotFound(true);
-      } else {
-        setFailure(result.kind);
-      }
+    const request = new AbortController();
+    void READ[type]({ userId }, request.signal).then((result) => {
+      if (request.signal.aborted) return;
+      setRead((shown) => {
+        if (result.kind === "loaded") {
+          return { answered: reading, firstPage: result.data, failure: null };
+        }
+        return {
+          answered: reading,
+          firstPage: result.kind === "notFound" ? null : shown.firstPage,
+          failure: result.kind,
+        };
+      });
     });
-    return () => reading.abort();
-  }, [userId, type, request, titleId]);
+    return () => request.abort();
+  }, [userId, type, reading]);
 
-  const isReading = request !== null;
-  const nextCursor = pageInfo?.hasNextPage ? pageInfo.endCursor : null;
-
-  function readNext() {
-    if (!isReading) setRequest({ after: nextCursor });
-  }
-
-  const onEndInView = useEffectEvent(() => {
-    if (!failure) readNext();
-  });
-
-  useEffect(() => {
-    if (!nextCursor || !endOfListRef.current) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.at(-1)?.isIntersecting) onEndInView();
-      },
-      { scrollMargin: "100px" },
-    );
-    observer.observe(endOfListRef.current);
-
-    return () => observer.disconnect();
-  }, [nextCursor]);
-
-  function handleRemoveFollower(targetUserId: string, index: number) {
-    startTransition(async () => {
-      const result = await removeFollower(targetUserId);
-      if (result.success) {
-        const rows = listRef.current?.children;
-        const neighbour = rows?.[index + 1] ?? rows?.[index - 1];
-        const neighbourMenu = neighbour?.querySelector<HTMLElement>("[aria-haspopup=menu]");
-        if (neighbourMenu) neighbourMenu.focus();
-        else focusHeading(titleId);
-        setEdges((shown) => shown.filter(({ node }) => node.user.id !== targetUserId));
-        toast.add({ title: t("removeFollowerSuccess"), type: "success" });
-      } else {
-        toast.add({ title: t("removeFollowerError"), type: "error" });
-      }
-    });
-  }
-
-  function handleFollowChange(itemUserId: string, follow: Follow) {
-    setEdges((shown) =>
-      shown.map((edge) =>
-        edge.node.user.id === itemUserId
-          ? { node: { ...edge.node, user: { ...edge.node.user, ...follow } } }
-          : edge,
-      ),
-    );
-  }
-
-  const isFirstPageLoading = !pageInfo && !failure && !isNotFound;
-  const emptyMessage =
-    type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
+  const isLoading = !firstPage && !failure;
 
   return (
-    <div ref={contentRef}>
+    <>
       <div aria-live="polite">
-        {isFirstPageLoading ? (
+        {isLoading ? (
           <TypographyMuted className="sr-only">{tCommon("pending.loading")}</TypographyMuted>
         ) : null}
 
-        {isNotFound ? (
-          <div className="flex items-center justify-center py-8">
-            <TypographyMuted>{tErrors("notFound")}</TypographyMuted>
-          </div>
-        ) : null}
-
-        {pageInfo && edges.length === 0 && !nextCursor ? (
-          <div className="flex items-center justify-center py-8">
-            <TypographyMuted>{emptyMessage}</TypographyMuted>
-          </div>
+        {failure === "notFound" ? (
+          <TypographyMuted className="py-8 text-center">{tErrors("notFound")}</TypographyMuted>
         ) : null}
       </div>
 
-      {failure && !pageInfo ? (
+      {failure && failure !== "notFound" ? (
         <LoadError
           headingId={titleId}
-          onRetry={readNext}
-          isLoading={isReading}
+          onRetry={onReadAgain}
+          isLoading={answered !== reading}
           failure={failure}
         />
       ) : null}
 
-      {isFirstPageLoading ? (
+      {isLoading ? (
         <div className="flex flex-col gap-3 p-1">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3">
@@ -253,98 +171,196 @@ function FollowList({
         </div>
       ) : null}
 
-      {edges.length > 0 ? (
-        <ul ref={listRef} className="flex flex-col gap-1">
-          {edges.map(({ node: { id, user } }, index) => (
-            <li
+      {firstPage ? (
+        <FollowPages
+          {...list}
+          firstPage={firstPage}
+          onNotFound={() => setRead({ answered: reading, firstPage: null, failure: "notFound" })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+interface FollowPagesProps extends FollowListProps {
+  firstPage: Page<FollowEdge>;
+  onNotFound: () => void;
+}
+
+function FollowPages({
+  firstPage,
+  userId,
+  type,
+  isOwnProfile,
+  titleId,
+  onNotFound,
+  onReadAgain,
+  onClose,
+}: FollowPagesProps) {
+  const t = useTranslations("follow");
+  const pagesRef = useRef<HTMLDivElement>(null);
+  const { edges, ...endOfList } = useNextPages(firstPage, async (after) => {
+    const result = await READ[type]({ userId, after });
+    if (result.kind === "notFound") {
+      if (pagesRef.current?.contains(document.activeElement)) focusHeading(titleId);
+      onNotFound();
+    }
+    return result;
+  });
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const follows = edges.filter(({ node }) => !removedIds.includes(node.id));
+  const lastFollow = follows.at(-1)?.node;
+  const emptyMessage = type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
+
+  return (
+    <div ref={pagesRef}>
+      <div aria-live="polite">
+        {!lastFollow && !endOfList.hasNextPage ? (
+          <TypographyMuted className="py-8 text-center">{emptyMessage}</TypographyMuted>
+        ) : null}
+      </div>
+
+      {lastFollow ? (
+        <ul className="flex flex-col gap-1">
+          {follows.map(({ node: { id, user } }) => (
+            <FollowRow
               key={id}
               id={followRowId(id)}
-              className="flex min-h-[44px] flex-wrap items-center gap-3 rounded-md px-2 py-2"
-            >
-              <Link
-                href={`/user/${user.username}`}
-                className="shrink-0"
-                onClick={onClose}
-              >
-                <Avatar>
-                  {user.profilePicture?.__typename === "ImageResource" &&
-                  user.profilePicture.thumbnailUrl ? (
-                    <AvatarImage
-                      src={user.profilePicture.thumbnailUrl}
-                      alt={user.displayName}
-                    />
-                  ) : null}
-                  <AvatarFallback>
-                    {getInitials(user.displayName)}
-                  </AvatarFallback>
-                </Avatar>
-              </Link>
-
-              <div className="flex min-w-24 flex-1 flex-wrap items-center gap-x-2">
-                <Link
-                  href={`/user/${user.username}`}
-                  className="truncate font-medium text-sm hover:underline"
-                  onClick={onClose}
-                >
-                  {user.displayName}
-                </Link>
-                {user.userFollowsViewer &&
-                !user.viewerFollowsUser ? (
-                  <FollowsYouBadge className="shrink-0" />
-                ) : null}
-              </div>
-
-              <div className="ml-auto flex shrink-0 items-center gap-1">
-                <FollowButton
-                  user={user}
-                  onFollowChange={(follow) => handleFollowChange(user.id, follow)}
-                  readAgain={onReadAgain}
-                />
-
-                {isOwnProfile && type === "followers" ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t("moreOptionsFor", {
-                            name: user.displayName,
-                          })}
-                        />
-                      }
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          handleRemoveFollower(user.id, index)
-                        }
-                        disabled={isPending}
-                      >
-                        <UserMinus className="mr-2 h-4 w-4" />
-                        {tCommon("actions.remove")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </div>
-            </li>
+              user={user}
+              isOwnProfile={isOwnProfile}
+              isRemovable={isOwnProfile && type === "followers"}
+              titleId={titleId}
+              onRemoved={() => setRemovedIds((ids) => [...ids, id])}
+              onReadAgain={onReadAgain}
+              onClose={onClose}
+            />
           ))}
         </ul>
       ) : null}
 
-      {nextCursor ? (
+      {endOfList.hasNextPage ? (
         <EndOfList
-          hasNextPage
-          isPending={isReading}
-          failure={failure}
-          loadNextPage={readNext}
-          endOfListRef={endOfListRef}
-          headingId={edges.length > 0 ? followRowId(edges[edges.length - 1].node.id) : titleId}
+          {...endOfList}
+          headingId={lastFollow ? followRowId(lastFollow.id) : titleId}
         />
       ) : null}
     </div>
+  );
+}
+
+interface FollowRowProps {
+  id: string;
+  user: FollowListUserFragment;
+  isOwnProfile: boolean;
+  isRemovable: boolean;
+  titleId: string;
+  onRemoved: () => void;
+  onReadAgain: () => void;
+  onClose: () => void;
+}
+
+function FollowRow({
+  id,
+  user,
+  isOwnProfile,
+  isRemovable,
+  titleId,
+  onRemoved,
+  onReadAgain,
+  onClose,
+}: FollowRowProps) {
+  const t = useTranslations("follow");
+  const tCommon = useTranslations("common");
+  const router = useRouter();
+  const rowRef = useFocusAfterRow(titleId);
+  const [{ viewerFollowsUser }, setFollow] = useFollow(user);
+  const [isRemoving, send] = useChange();
+
+  function handleFollowChange(follow: Follow) {
+    setFollow(follow);
+    if (isOwnProfile) router.refresh();
+    const isRowGone = !rowRef.current;
+    if (isRowGone) onReadAgain();
+  }
+
+  function handleRemove() {
+    send((owner) => removeFollower(owner, user.id), { worked: onRemoved });
+  }
+
+  return (
+    <li
+      ref={rowRef}
+      id={id}
+      className="flex min-h-[44px] flex-wrap items-center gap-3 rounded-md px-2 py-2"
+    >
+      <Link
+        href={`/user/${user.username}`}
+        className="shrink-0"
+        onClick={onClose}
+      >
+        <Avatar>
+          {user.profilePicture?.__typename === "ImageResource" &&
+          user.profilePicture.thumbnailUrl ? (
+            <AvatarImage
+              src={user.profilePicture.thumbnailUrl}
+              alt={user.displayName}
+            />
+          ) : null}
+          <AvatarFallback>
+            {getInitials(user.displayName)}
+          </AvatarFallback>
+        </Avatar>
+      </Link>
+
+      <div className="flex min-w-24 flex-1 flex-wrap items-center gap-x-2">
+        <Link
+          href={`/user/${user.username}`}
+          className="truncate font-medium text-sm hover:underline"
+          onClick={onClose}
+        >
+          {user.displayName}
+        </Link>
+        {user.userFollowsViewer && !viewerFollowsUser ? (
+          <FollowsYouBadge className="shrink-0" />
+        ) : null}
+      </div>
+
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {viewerFollowsUser !== null && !user.canUpdate ? (
+          <FollowButton
+            user={user}
+            onFollowChange={handleFollowChange}
+            readAgain={onReadAgain}
+          />
+        ) : null}
+
+        {isRemovable ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("moreOptionsFor", {
+                    name: user.displayName,
+                  })}
+                />
+              }
+            >
+              <MoreVertical className="h-4 w-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                onClick={handleRemove}
+                disabled={isRemoving}
+              >
+                <UserMinus className="mr-2 h-4 w-4" />
+                {tCommon("actions.remove")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    </li>
   );
 }

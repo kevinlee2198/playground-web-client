@@ -971,8 +971,6 @@
     "followingLabel": "Following",
     "unfollowedUndo": "Unfollowed {name}. You can no longer message each other.",
     "undo": "Undo",
-    "removeFollowerSuccess": "Removed from your followers",
-    "removeFollowerError": "Failed to remove follower",
     "noFollowersYet": "No followers yet",
     "notFollowingAnyone": "Not following anyone yet",
     "nowFollowing": "Now following {name}",
@@ -990,9 +988,7 @@
       "approvePerson": "Approve {name}",
       "approved": "Approved",
       "declined": "Declined",
-      "notAvailable": "Request no longer available",
-      "approveError": "Failed to approve request",
-      "declineError": "Failed to decline request"
+      "notAvailable": "Request no longer available"
     }
   },
   "block": {
@@ -1000,8 +996,6 @@
     "unblockUser": "Unblock",
     "confirmTitle": "Block {name}?",
     "confirmDescription": "Blocking this user will prevent them from seeing your profile or contacting you.",
-    "unblockSuccess": "User unblocked",
-    "unblockError": "Failed to unblock user",
     "list": {
       "title": "Blocked users",
       "description": "Users you have blocked won't be able to see your profile or contact you.",

@@ -2,4 +2,5 @@ fragment FollowListUser on User {
   ...UserRef
   ...FollowState
   userFollowsViewer
+  canUpdate: can(action: UPDATE)
 }

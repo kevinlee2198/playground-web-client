@@ -41,3 +41,39 @@ mutation BlockUser($input: BlockUserInput!) {
     }
   }
 }
+
+mutation RemoveFollower($input: RemoveFollowerInput!) {
+  removeFollower(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation UnblockUser($input: UnblockUserInput!) {
+  unblockUser(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation ApproveFollowRequest($input: ApproveFollowRequestInput!) {
+  approveFollowRequest(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DeclineFollowRequest($input: DeclineFollowRequestInput!) {
+  declineFollowRequest(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

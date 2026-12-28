@@ -15,11 +15,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { revalidatePath } from "next/cache";
-import {
-  removeFollower,
-  unblockUser,
-  updateUser,
-} from "@/app/[locale]/user/[username]/actions";
+import { updateUser } from "@/app/[locale]/user/[username]/actions";
 import { mutationErrorShape } from "../../../helpers/mutation-error";
 import { validateOperation } from "../../../helpers/schema-contract";
 
@@ -40,16 +36,6 @@ function mockMutateGraphqlError(message: string) {
   });
 }
 
-function mockMutateUnionError(
-  key: string,
-  errorTypeName: string,
-  message: string,
-) {
-  mockAuthMutate.mockResolvedValueOnce({
-    data: { [key]: { __typename: errorTypeName, message } },
-  });
-}
-
 function mockMutateNetworkError() {
   mockAuthMutate.mockRejectedValueOnce(new Error("Network failure"));
 }
@@ -58,120 +44,6 @@ function getMutationInput(key: string): Record<string, unknown> {
   const callArg = mockAuthMutate.mock.calls[0][0] as Record<string, unknown>;
   return (callArg[key] as { __args: { input: Record<string, unknown> } }).__args.input;
 }
-
-describe("removeFollower", () => {
-  it("returns success with userId on success", async () => {
-    mockMutateSuccess("removeFollower", "RemoveFollowerResponse", {
-      userId: "3",
-    });
-
-    const result = await removeFollower("3");
-
-    expect(result).toEqual({ success: true, userId: "3" });
-  });
-
-  it("passes userId in mutation input", async () => {
-    mockMutateSuccess("removeFollower", "RemoveFollowerResponse", {
-      userId: "789",
-    });
-
-    await removeFollower("789");
-
-    const mutInput = getMutationInput("removeFollower");
-    expect(mutInput).toEqual({ userId: "789" });
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("User not found");
-
-    const result = await removeFollower("3");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "User not found",
-    });
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("removeFollower", "NotFollowerError", "User is not a follower");
-
-    const result = await removeFollower("3");
-
-    expect(result).toEqual(mutationErrorShape("NotFollowerError", "User is not a follower"));
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await removeFollower("3");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to remove follower",
-    });
-  });
-});
-
-describe("unblockUser", () => {
-  it("returns success with userId on success", async () => {
-    mockMutateSuccess("unblockUser", "UnblockUserResponse", {
-      userId: "2",
-    });
-
-    const result = await unblockUser("2");
-
-    expect(result).toEqual({ success: true, userId: "2" });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("passes userId in mutation input", async () => {
-    mockMutateSuccess("unblockUser", "UnblockUserResponse", {
-      userId: "999",
-    });
-
-    await unblockUser("999");
-
-    const mutInput = getMutationInput("unblockUser");
-    expect(mutInput).toEqual({ userId: "999" });
-  });
-
-  it("returns GRAPHQL_ERROR on top-level errors", async () => {
-    mockMutateGraphqlError("User not found");
-
-    const result = await unblockUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.GRAPHQL_ERROR,
-      message: "User not found",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns union error type on mutation error", async () => {
-    mockMutateUnionError("unblockUser", "UserNotBlockedError", "User is not blocked");
-
-    const result = await unblockUser("2");
-
-    expect(result).toEqual(mutationErrorShape("UserNotBlockedError", "User is not blocked"));
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it("returns UNEXPECTED_ERROR on network failure", async () => {
-    mockMutateNetworkError();
-
-    const result = await unblockUser("2");
-
-    expect(result).toEqual({
-      success: false,
-      errorType: MutationErrorType.UNEXPECTED_ERROR,
-      message: "Failed to unblock user",
-    });
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-});
 
 describe("updateUser", () => {
   const mockUser = { id: "1", displayName: "Alice", biography: "Hello" };

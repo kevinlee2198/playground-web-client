@@ -10,17 +10,19 @@ type Answer = ReadResult<BlockedUsers>;
 
 const { readBlockedUsers, unblockUser, toast } = vi.hoisted(() => ({
   readBlockedUsers: vi.fn<(variables: unknown) => Promise<Answer>>(),
-  unblockUser: vi.fn<(userId: string) => Promise<{ success: boolean }>>(),
+  unblockUser: vi.fn(),
   toast: { add: vi.fn() },
 }));
 
 vi.mock("@/app/api/read/blocked-users/read-blocked-users", () => ({ readBlockedUsers }));
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({ unblockUser }));
+vi.mock("@/components/profile/actions", () => ({ unblockUser }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
 
 import { BlockedUsersList } from "@/app/[locale]/settings/blocked/blocked-users-list";
 
 const NOBODY_BLOCKED = "You haven't blocked anyone";
+const WORKED = { kind: "worked", data: { __typename: "UnblockUserResponse" } };
 const lastPage = { hasNextPage: false, endCursor: null };
 const nextPage = { hasNextPage: true, endCursor: "cursor-1" };
 
@@ -44,9 +46,15 @@ function shownNames() {
   return screen.queryAllByRole("listitem").map((row) => within(row).getByText(/^Blocked/).textContent);
 }
 
-async function unblock(name: string) {
+function unblockButton(name: string) {
   const row = screen.getAllByRole("listitem").find((item) => within(item).queryByText(name));
-  await act(async () => fireEvent.click(within(row!).getByRole("button", { name: "Unblock" })));
+  return within(row!).getByRole("button", { name: "Unblock" });
+}
+
+async function unblock(name: string) {
+  const button = unblockButton(name);
+  button.focus();
+  await act(async () => fireEvent.click(button));
 }
 
 afterEach(() => {
@@ -85,7 +93,7 @@ it("keeps the list when the next page fails, and tries again, though every row a
   readBlockedUsers
     .mockResolvedValueOnce({ kind: "failed" })
     .mockResolvedValueOnce({ kind: "loaded", data: blocked([2]) });
-  unblockUser.mockResolvedValue({ success: true });
+  unblockUser.mockResolvedValue(WORKED);
   renderList(blocked([1], nextPage));
 
   await intersect();
@@ -106,11 +114,11 @@ it("keeps the list when the next page fails, and tries again, though every row a
 it("leaves an unblocked person out for good, and says so when nobody is left", async () => {
   const { intersect } = stubIntersectionObserver();
   readBlockedUsers.mockResolvedValueOnce({ kind: "loaded", data: blocked([3]) });
-  unblockUser.mockResolvedValue({ success: true });
+  unblockUser.mockResolvedValue(WORKED);
   renderList(blocked([1, 2], nextPage));
 
   await unblock("Blocked 1");
-  expect(unblockUser).toHaveBeenCalledExactlyOnceWith("user-1");
+  expect(unblockUser).toHaveBeenCalledExactlyOnceWith("me", "user-1");
   expect(shownNames()).toEqual(["Blocked 2"]);
 
   await intersect();
@@ -120,14 +128,33 @@ it("leaves an unblocked person out for good, and says so when nobody is left", a
   await unblock("Blocked 2");
   await unblock("Blocked 3");
   expect(screen.getByText(NOBODY_BLOCKED)).toBeInTheDocument();
+  expect(toast.add).not.toHaveBeenCalled();
 });
 
-it("keeps a person who could not be unblocked", async () => {
-  unblockUser.mockResolvedValue({ success: false });
+it("keeps a person who could not be unblocked, and the focus on their button", async () => {
+  unblockUser.mockResolvedValue({ kind: "failed" });
   renderList(blocked([1]));
 
   await unblock("Blocked 1");
 
-  expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: "Failed to unblock user", type: "error" });
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+    title: "Something went wrong. Try again.",
+    type: "error",
+  });
   expect(shownNames()).toEqual(["Blocked 1"]);
+  expect(unblockButton("Blocked 1")).toHaveFocus();
+});
+
+it("moves the focus to the next person, else to the one above, else to the heading", async () => {
+  unblockUser.mockResolvedValue(WORKED);
+  renderList(blocked([1, 2, 3]));
+
+  await unblock("Blocked 2");
+  expect(unblockButton("Blocked 3")).toHaveFocus();
+
+  await unblock("Blocked 3");
+  expect(unblockButton("Blocked 1")).toHaveFocus();
+
+  await unblock("Blocked 1");
+  expect(screen.getByRole("heading", { name: "Blocked users" })).toHaveFocus();
 });

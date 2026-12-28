@@ -25,7 +25,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/lib/graphql-fragments.test.ts",
   "__tests__/lib/graphql-request.test.ts",
   "src/app/[locale]/user/[username]/actions.ts",
-  "src/components/profile/follow-request-actions.ts",
   "src/lib/graphql-request.ts",
 ].map((file) => file.replace(/[[\]]/g, "\\$&"));
 
@@ -100,8 +99,6 @@ function refuseImports(...patterns) {
     ],
   };
 }
-
-const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -198,11 +195,7 @@ const eslintConfig = defineConfig([
     rules: refuseImports(NO_OWN_UPLOAD, NO_DATE_LIBRARY),
   },
   {
-    files: [
-      "src/hooks/use-next-pages.ts",
-      "src/hooks/use-more-of-live-list.ts",
-      FIRST_PAGE_IS_READ_IN_THE_BROWSER,
-    ],
+    files: ["src/hooks/use-next-pages.ts", "src/hooks/use-more-of-live-list.ts"],
     rules: { "no-restricted-globals": "off" },
   },
   {
