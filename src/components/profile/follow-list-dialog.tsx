@@ -296,7 +296,10 @@ function FollowRow({
   }
 
   function handleRemove() {
-    send((owner) => removeFollower(owner, user.id), { worked: onRemoved });
+    send((owner) => removeFollower(owner, user.id), {
+      worked: onRemoved,
+      readAgain: onReadAgain,
+    });
   }
 
   return (

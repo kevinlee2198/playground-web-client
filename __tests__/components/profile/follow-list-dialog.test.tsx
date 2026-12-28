@@ -555,6 +555,19 @@ describe("FollowListDialog", () => {
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
   });
 
+  it("reads the list again when removing a follower is refused", async () => {
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada", "Grace"]))
+      .mockResolvedValueOnce(page(["Grace"]));
+    await renderDialog({ isOwnProfile: true });
+    await screen.findByRole("link", { name: "Ada" });
+
+    await removeFollowerNamed("Ada", refused);
+
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+  });
+
   it("moves focus to the next row, else the previous, else the title, after removing a follower", async () => {
     mockReadFollowers.mockResolvedValueOnce(page(["Ada", "Grace", "Linus"]));
 
