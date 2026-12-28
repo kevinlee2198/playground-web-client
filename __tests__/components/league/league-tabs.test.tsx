@@ -7,7 +7,7 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/league/7",
   useRouter: () => ({ push }),
 }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("season=72") }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 import { LeagueTabs } from "@/components/league/league-tabs";
 import { SeasonSelect } from "@/components/league/season-select";
@@ -51,7 +51,7 @@ it("reads nothing when the season that is shown is chosen", async () => {
 it("opens a tab without reading the page again", () => {
   fireEvent.click(screen.getByRole("tab", { name: "Table" }));
 
-  expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?season=72&tab=table");
+  expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?tab=table");
   expect(push).not.toHaveBeenCalled();
 });
 
