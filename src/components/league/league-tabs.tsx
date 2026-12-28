@@ -1,6 +1,7 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChosenContent } from "@/components/playground/choice-loading";
+import { Tabs,TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -29,11 +30,13 @@ export function LeagueTabs(panels: Record<LeagueTab, ReactNode>) {
           </TabsTrigger>
         ))}
       </TabsList>
-      {TABS.map(({ value }) => (
-        <TabsContent key={value} value={value} keepMounted className="mt-4">
-          {panels[value]}
-        </TabsContent>
-      ))}
+      <ChosenContent>
+        {TABS.map(({ value }) => (
+          <TabsContent key={value} value={value} keepMounted className="mt-4">
+            {panels[value]}
+          </TabsContent>
+        ))}
+      </ChosenContent>
     </Tabs>
   );
 }

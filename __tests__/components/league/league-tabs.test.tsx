@@ -60,13 +60,17 @@ it("opens the chosen season on the tab pressed while it is loading", async () =>
   await act(async () => seasonArrives.resolve());
 });
 
-it("says that the chosen season is loading until it has arrived", async () => {
+it("says that the chosen season is loading, and marks the old one's games, until it has arrived", async () => {
   const seasonArrives = Promise.withResolvers<void>();
   push.mockReturnValue(seasonArrives.promise);
+  const content = screen.getByText("the games").closest("[aria-busy]");
+  expect(content).toHaveAttribute("aria-busy", "false");
 
   await chooseAutumn();
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Loading…"));
+  expect(content).toHaveAttribute("aria-busy", "true");
 
   await act(async () => seasonArrives.resolve());
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(content).toHaveAttribute("aria-busy", "false");
 });

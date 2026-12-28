@@ -146,10 +146,12 @@ it.each([
   await act(async () => fireEvent.click(screen.getByTitle("Newest First")));
   act(() => vi.advanceTimersByTime(after));
   expect(screen.getByRole("status").textContent).toBe(said);
+  expect(screen.getByText("the list")).toHaveAttribute("aria-busy", String(said !== ""));
 
   await act(async () => listArrives.resolve());
   act(() => vi.runAllTimers());
   expect(screen.getByRole("status").textContent).toBe("");
+  expect(screen.getByText("the list")).toHaveAttribute("aria-busy", "false");
 });
 
 it.each([

@@ -3,6 +3,7 @@
 import { GameListFilters } from "@/components/game/game-list-filters";
 import { gameListSearchOf } from "@/components/game/game-list-search";
 import { GameListSort } from "@/components/game/game-list-sort";
+import { ChosenContent } from "@/components/playground/choice-loading";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import type { ReactNode } from "react";
 
@@ -24,7 +25,7 @@ export function GameListControls({ children }: { children: ReactNode }) {
           myGames={filters.myGames === true}
           myGamesFilter={myGamesFilter}
         />
-        {children}
+        <ChosenContent>{children}</ChosenContent>
       </div>
     </div>
   );
