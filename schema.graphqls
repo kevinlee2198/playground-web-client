@@ -1,4 +1,4 @@
-# From the backend at 03f9814552fe98e8a2ec7b887a41f880b052e4c3
+# From the backend at 83139c359f9fe189325cdc30bad0075b87f5b1ee
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -14,7 +14,7 @@ enum Action {
   INVITE
   """Add, move and remove other people, and remove teams. Stays true when the game is full."""
   ADD_PARTICIPANTS
-  """Add a team to a team game. False when the game has two."""
+  """Add a team to a team game. False when the game has no room for another team."""
   ADD_TEAM
   """The statistics of every player."""
   ENTER_STATS
@@ -1321,8 +1321,12 @@ type Game implements Node {
   sportType: SportType!
   gameStatus: GameStatus!
   metadata: GameMetadata!
+  """
+  Where the game is played. Once the game is over, and at the latest a day after its planned end, people who are not in
+  it get only the city, the state and the country, and null when the place has no address.
+  """
   place: Place
-  """Where at the place, such as "Court 3". Null together with the place."""
+  """Where at the place, such as "Court 3". Null together with the place, and for whom the place is only a city."""
   court: String
   """
   Whether this game is open for anyone with a user account to join, or invite-only.
@@ -1467,6 +1471,15 @@ input GameFilterInput {
   """
   startBefore: DateTime
   """
+  Only games that are current from this moment on:
+  - every game that is IN_PROGRESS, however long ago it started;
+  - a SCHEDULED game whose startDate is at or after this moment;
+  - a game that is over (COMPLETE, FINALIZED, CANCELLED or FORFEITED) and whose endedAt is at or after this moment, or
+    startedAt when no end was entered, or startDate when no start was entered either. A game cancelled ahead of its date
+    is therefore listed until that date has passed.
+  """
+  activeAfter: DateTime
+  """
   Equals
   """
   sportType: SportType
@@ -1494,7 +1507,8 @@ input GameFilterInput {
   """
   Filter games by proximity to a geographic point.
   Only games with coordinates within the specified radius are returned.
-  Games without coordinates are excluded when this filter is active.
+  Games without coordinates are excluded when this filter is active, and so are games whose coordinates you may not see
+  (see Game.place).
   """
   nearLocation: NearLocationInput
 }
@@ -1527,7 +1541,7 @@ input GameSortInput {
 Add a team instance to a game.
 Use for team sports (5v5 basketball, doubles tennis, football).
 It takes nobody who is already on another team of the game, and no more people than the team size.
-Refused when the game has two teams.
+Refused when the game has no room for another team.
 """
 input AddTeamInstanceInput {
   """Made by the app when the form opens. Sending it again returns the team that was created the first time."""
@@ -1542,7 +1556,7 @@ input AddTeamInstanceInput {
 """
 Add an individual participant to a game.
 Use for individual sports (singles tennis, 3v3 basketball).
-Adding someone who is already in the game returns their participant. Refused when both sides are taken.
+Adding someone who is already in the game returns their participant. Refused when the game has no room for another person.
 """
 input AddIndividualParticipantInput {
   gameId: ID!
@@ -6750,8 +6764,8 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the game is gone, cancelled, forfeited or takes the other kind of participant, the caller may not add one
-  of the accounts, one of them took itself off a game whose result was entered after it was played, both sides of
-  the game are taken, or the Game's League or Group is archived.
+  of the accounts, one of them took itself off a game whose result was entered after it was played, the game
+  has no room for another team or person, or the Game's League or Group is archived.
   Someone who is in the singles game already counts as added.
   """
   addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
