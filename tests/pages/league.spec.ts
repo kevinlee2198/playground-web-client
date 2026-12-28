@@ -104,14 +104,19 @@ test.describe("League Page", () => {
     expect(looks[1]).toBe(looks[0]);
   });
 
-  test("a person who is signed in is told that the league, or its season, is not found", async ({
-    authenticatedPage: page,
+  test("a season that is not in the league is not found, for a visitor too", async ({
+    unauthenticatedPage: page,
     next,
   }) => {
     answerLeague(next);
     await page.goto(`${LEAGUE}?season=1`);
     await expect(page.getByText("Page not found")).toBeVisible();
+  });
 
+  test("a person who is signed in is told that the league is not found", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
     next.onFetch(answer(LeaguePageDocument, () => ({ data: { league: null } })));
     await page.goto(LEAGUE);
     await expect(page.getByText("Page not found")).toBeVisible();

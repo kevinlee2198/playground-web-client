@@ -68,15 +68,14 @@ async function renderLeague(
   const read = await readLeague(id);
   if (read.kind === "failed") return <PageNotLoaded />;
 
-  const league = read.kind === "loaded" ? read.data : null;
-  const seasons = league?.seasons.edges.map(({ node }) => node) ?? [];
-  const shownSeasonId = askedSeasonId || (league?.currentSeason?.id ?? seasons[0]?.id);
-  const season = seasons.find((one) => one.id === shownSeasonId);
+  if (read.kind === "notFound" && viewer) notFound();
+  if (read.kind !== "loaded") return <SignInState />;
 
-  if (!league || (askedSeasonId && !season)) {
-    if (viewer && read.kind !== "signIn") notFound();
-    return <SignInState />;
-  }
+  const league = read.data;
+  const seasons = league.seasons.edges.map(({ node }) => node);
+  const shownSeasonId = askedSeasonId || (league.currentSeason?.id ?? seasons[0]?.id);
+  const season = seasons.find((one) => one.id === shownSeasonId);
+  if (askedSeasonId && !season) notFound();
 
   const t = await getTranslations();
   return (
