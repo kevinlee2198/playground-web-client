@@ -122,18 +122,13 @@ function renderParticipants(...args: Parameters<typeof participants>) {
 }
 
 describe("GameParticipants Add Team", () => {
-  it('hides "Add Team" when canAddParticipants is false', () => {
-    renderParticipants({ canAddParticipants: false });
-    expect(screen.queryByText("Add Team")).toBeNull();
-  });
-
-  it('shows "Add Team" when canAddParticipants is true', () => {
-    renderParticipants({ canAddParticipants: true });
+  it('shows "Add Team" when canAddTeam is true', () => {
+    renderParticipants({ canAddTeam: true });
     expect(screen.getByText("Add Team")).toBeTruthy();
   });
 
-  it('hides "Add Team" once both sides are taken, although canAddParticipants stays true', () => {
-    renderParticipants({ canAddParticipants: true }, [myTeam, { ...bobsTeam, id: "8" }]);
+  it('hides "Add Team" when canAddTeam is false, although canAddParticipants is true', () => {
+    renderParticipants({ canAddParticipants: true, canAddTeam: false }, [myTeam]);
     expect(screen.queryByText("Add Team")).toBeNull();
   });
 });
@@ -267,7 +262,7 @@ describe("GameParticipants guests", () => {
 });
 
 describe("GameParticipants changes", () => {
-  const all = { canLeave: true, canAddParticipants: true };
+  const all = { canLeave: true, canAddParticipants: true, canAddTeam: true };
   const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const teamButtons = () =>
     screen.getAllByRole("button").filter((button) => button.textContent !== "Add Team");
@@ -436,7 +431,7 @@ describe("GameParticipants changes", () => {
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     const isOpenWhileSaving = screen.queryByRole("button", { name: "Save" }) !== null;
-    rerender(participants(all, [bobsTeam, { ...emptyTeam, id: "8" }]));
+    rerender(participants({ ...all, canAddTeam: false }, [bobsTeam, { ...emptyTeam, id: "8" }]));
     await act(async () =>
       answer.resolve({ kind: "worked", data: { __typename: "AddGameParticipantResponse" } }),
     );

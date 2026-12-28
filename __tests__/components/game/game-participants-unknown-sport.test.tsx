@@ -22,7 +22,10 @@ type Participants = GameDetailFragment["participants"];
 
 const teams = basketballGameDetail().participants;
 
-function renderParticipants(nodes: Participants["edges"][number]["node"][]) {
+function renderParticipants(
+  nodes: Participants["edges"][number]["node"][],
+  { canAddTeam = false } = {},
+) {
   const participants: Participants = {
     ...teams,
     edges: nodes.map((node) => ({ cursor: node.id, node })),
@@ -32,6 +35,7 @@ function renderParticipants(nodes: Participants["edges"][number]["node"][]) {
     participants,
     canJoin: true,
     canAddParticipants: true,
+    canAddTeam,
   });
   return renderWithMessages(<GameParticipants game={game} currentUserId="99" />);
 }
@@ -47,11 +51,12 @@ it("lists the individuals of an unknown sport as individuals, with no add or joi
   expectNoAddOrJoin();
 });
 
-it("lists the teams of an unknown sport as teams, with no add or join action", () => {
-  renderParticipants([mockTeam({ name: "Team Alpha", canJoin: true })]);
+it("lists the teams of an unknown sport as teams, with Add Team and no join action", () => {
+  renderParticipants([mockTeam({ name: "Team Alpha", canJoin: true })], { canAddTeam: true });
 
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
-  expectNoAddOrJoin();
+  expect(screen.getByRole("button", { name: "Add Team" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
 });
 
 it("says once that an unknown sport has no participants, with no add or join action", () => {

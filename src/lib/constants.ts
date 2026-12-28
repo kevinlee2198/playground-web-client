@@ -62,50 +62,39 @@ export type SportFormat = (typeof SportFormat)[keyof typeof SportFormat];
 
 interface SportFormatSettings {
   participation: ParticipationType;
-  maxParticipants: number;
 }
 
 /**
- * Configuration for each sport format including participation type and limits.
- * maxParticipants is the max number of teams (team sports) or individual users (individual sports).
+ * Configuration for each sport format including participation type.
  */
 export const SportFormatConfig = {
   FIVE_ON_FIVE: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   THREE_ON_THREE: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   FLAG_FOOTBALL: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   AMERICAN_FOOTBALL: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
-  SINGLES: { participation: ParticipationType.INDIVIDUAL, maxParticipants: 2 },
+  SINGLES: { participation: ParticipationType.INDIVIDUAL },
   DOUBLES: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   INDOOR: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   BEACH: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   SEVEN_ON_SEVEN: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
   ELEVEN_ON_ELEVEN: {
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
   },
 } as const satisfies Record<SportFormat, SportFormatSettings>;
 
@@ -117,7 +106,6 @@ export type SportScoreSettings =
 interface SportTypeSettings {
   formats: readonly SportFormat[];
   participation?: ParticipationType;
-  maxParticipants?: number;
   bgClass: string;
   fgClass: string;
   washClass: string;
@@ -128,7 +116,6 @@ export const SportTypeConfig = {
   BASEBALL: {
     formats: [],
     participation: ParticipationType.TEAM,
-    maxParticipants: 2,
     bgClass: "bg-sport-baseball",
     fgClass: "text-sport-baseball-foreground",
     washClass: "bg-linear-150 from-sport-baseball from-0% to-card to-58%",
@@ -287,12 +274,4 @@ export function getSportParticipationType(
 ): ParticipationType {
   if (format != null) return SportFormatConfig[format].participation;
   return knownSportSettings(sportType)?.participation ?? ParticipationType.TEAM;
-}
-
-export function getSportMaxParticipants(
-  sportType: SportType,
-  format: SportFormat | null,
-): number {
-  if (format != null) return SportFormatConfig[format].maxParticipants;
-  return knownSportSettings(sportType)?.maxParticipants ?? 2;
 }
