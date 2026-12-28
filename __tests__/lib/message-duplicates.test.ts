@@ -64,6 +64,13 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
+      "game.statusAriaLabel.CANCELLED",
+      "notifications.templates.title.GameCancelledNotification",
+    ],
+    reason: "the state a screen reader reads on a game; the title of a notification",
+  },
+  {
+    keys: [
       "game.visibility.name.PUBLIC",
       "settings.privacy.profileVisibilityOptions.PUBLIC",
     ],

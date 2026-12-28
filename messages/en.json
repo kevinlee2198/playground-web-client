@@ -1079,6 +1079,8 @@
       "title": {
         "NewFollowerNotification": "New Follower",
         "GameStartedNotification": "Game Started",
+        "GameRescheduledNotification": "Game Moved",
+        "GameCancelledNotification": "Game Cancelled",
         "AddedToGameNotification": "Added to a Game",
         "GameInvitationReceivedNotification": "Game Invitation",
         "FollowRequestReceivedNotification": "Follow Request",
@@ -1087,6 +1089,8 @@
       "body": {
         "NewFollowerNotification": "<link>{displayName}</link> started following you",
         "GameStartedNotification": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}",
+        "GameRescheduledNotification": "{changed, select, start {{hasGame, select, yes {A <link>{sportType}</link> game you play in was moved to {date}} other {A game you play in was moved to another time}}} other {The place of {hasGame, select, yes {a <link>{sportType}</link> game} other {a game}} you play in has changed}}",
+        "GameCancelledNotification": "{hasGame, select, yes {A <link>{sportType}</link> game you play in was cancelled} other {A game you play in was cancelled}}",
         "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
         "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
         "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",

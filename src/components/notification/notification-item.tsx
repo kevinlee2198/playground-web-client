@@ -60,6 +60,32 @@ function getNotificationContent(
         href: game ? `/game/${game.id}` : null,
       };
     }
+    case "GameRescheduledNotification": {
+      const { game, previousStartDate } = notification;
+      return {
+        title: tNotif("title.GameRescheduledNotification"),
+        body: tNotif.rich("body.GameRescheduledNotification", {
+          changed: previousStartDate ? "start" : "place",
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+          date: game ? formatGameDate(format, game, "short") : "",
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
+      };
+    }
+    case "GameCancelledNotification": {
+      const { game } = notification;
+      return {
+        title: tNotif("title.GameCancelledNotification"),
+        body: tNotif.rich("body.GameCancelledNotification", {
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
+      };
+    }
     case "AddedToGameNotification": {
       const { game, addedBy } = notification;
       return {
