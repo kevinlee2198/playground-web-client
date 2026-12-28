@@ -54,7 +54,7 @@ export function GameParticipants({
         <div id="participants-title" tabIndex={-1}>
           <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
         </div>
-        {knownSport && isTeamBased && game.canAddTeam && (
+        {game.canAddTeam && (
           <Button
             ref={addTeamButtonRef}
             variant="outline"
