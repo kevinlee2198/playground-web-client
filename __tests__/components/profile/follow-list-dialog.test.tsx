@@ -565,6 +565,18 @@ describe("FollowListDialog", () => {
     expect(liveRegionText()).not.toContain("Ada");
   });
 
+  it("announces an empty list where it said it was loading", async () => {
+    const firstPage = deferred();
+    mockReadFollowers.mockReturnValueOnce(firstPage.promise);
+    await renderDialog();
+    const liveRegion = screen.getByText("Loading…").closest("[aria-live]");
+
+    await act(async () => firstPage.resolve(page([])));
+
+    expect(liveRegion).toBeInTheDocument();
+    expect(liveRegion).toHaveTextContent("No followers yet");
+  });
+
   it("puts only rows inside the list", async () => {
     mockReadFollowers.mockResolvedValueOnce(page(["Ada"], "c1"));
 

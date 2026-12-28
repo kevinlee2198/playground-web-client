@@ -134,6 +134,7 @@ function FollowList({ reading, ...list }: FollowListProps & { reading: number })
   }, [userId, type, reading]);
 
   const isLoading = !firstPage && !failure;
+  const isEmpty = firstPage?.edges.length === 0 && !firstPage.pageInfo.hasNextPage;
 
   return (
     <>
@@ -145,6 +146,8 @@ function FollowList({ reading, ...list }: FollowListProps & { reading: number })
         {failure === "notFound" ? (
           <TypographyMuted className="py-8 text-center">{tErrors("notFound")}</TypographyMuted>
         ) : null}
+
+        {isEmpty ? <NobodyHere type={type} /> : null}
       </div>
 
       {failure && failure !== "notFound" ? (
@@ -171,7 +174,7 @@ function FollowList({ reading, ...list }: FollowListProps & { reading: number })
         </div>
       ) : null}
 
-      {firstPage ? (
+      {firstPage && !isEmpty ? (
         <FollowPages
           {...list}
           firstPage={firstPage}
@@ -179,6 +182,15 @@ function FollowList({ reading, ...list }: FollowListProps & { reading: number })
         />
       ) : null}
     </>
+  );
+}
+
+function NobodyHere({ type }: { type: FollowListType }) {
+  const t = useTranslations("follow");
+  return (
+    <TypographyMuted className="py-8 text-center">
+      {type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone")}
+    </TypographyMuted>
   );
 }
 
@@ -197,7 +209,6 @@ function FollowPages({
   onReadAgain,
   onClose,
 }: FollowPagesProps) {
-  const t = useTranslations("follow");
   const pagesRef = useRef<HTMLDivElement>(null);
   const { edges, ...endOfList } = useNextPages(firstPage, async (after) => {
     const result = await READ[type]({ userId, after });
@@ -210,14 +221,11 @@ function FollowPages({
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const follows = edges.filter(({ node }) => !removedIds.includes(node.id));
   const lastFollow = follows.at(-1)?.node;
-  const emptyMessage = type === "followers" ? t("noFollowersYet") : t("notFollowingAnyone");
 
   return (
     <div ref={pagesRef}>
       <div aria-live="polite">
-        {!lastFollow && !endOfList.hasNextPage ? (
-          <TypographyMuted className="py-8 text-center">{emptyMessage}</TypographyMuted>
-        ) : null}
+        {!lastFollow && !endOfList.hasNextPage ? <NobodyHere type={type} /> : null}
       </div>
 
       {lastFollow ? (
