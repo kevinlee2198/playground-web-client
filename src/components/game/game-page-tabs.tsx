@@ -1,34 +1,21 @@
 "use client";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useLatestParams } from "@/hooks/use-latest-params";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 
-interface GamePageTabsProps {
-  activeTab: string;
-}
-
-export function GamePageTabs({ activeTab }: GamePageTabsProps) {
+export function GamePageTabs() {
   const t = useTranslations();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { latestParams, changeParams } = useLatestParams();
 
   return (
     <Tabs
-      value={activeTab}
-      onValueChange={(value) => {
-        const params = new URLSearchParams(searchParams.toString());
-        params.set("tab", value as string);
-        if (value === "discover") {
-          params.delete("myGames");
-          params.delete("myGamesFilter");
-        } else {
-          params.delete("radius");
-        }
-        router.push(`${pathname}?${params.toString()}`, { scroll: false });
-      }}
+      value={latestParams.get("tab") === "discover" ? "discover" : "my"}
+      onValueChange={(tab) =>
+        changeParams(
+          tab === "discover" ? { tab, myGames: null, myGamesFilter: null } : { tab, radius: null },
+        )
+      }
     >
       <TabsList className="grid w-full max-w-md grid-cols-2">
         <TabsTrigger value="discover">{t("game.discover.title")}</TabsTrigger>

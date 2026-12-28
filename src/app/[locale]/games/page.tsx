@@ -1,6 +1,7 @@
 import { loadDiscoverGames, loadMyGames } from "@/app/api/read/games/load-games";
 import { DiscoverFeed } from "@/components/game/discover-feed";
 import { discoverSearchOf } from "@/components/game/discover-search";
+import { EveryGameLink } from "@/components/game/every-game-link";
 import { GameInfiniteList } from "@/components/game/game-infinite-list";
 import { GameListControls } from "@/components/game/game-list-controls";
 import { gameListSearchOf } from "@/components/game/game-list-search";
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/empty";
 import { TypographyH1 } from "@/components/ui/typography";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { Link } from "@/i18n/navigation";
 import { Gamepad2 } from "lucide-react";
 import type { Metadata } from "next";
@@ -44,7 +46,6 @@ export default function GamesPage({ searchParams }: PageProps) {
 async function renderGames(searchParams: PageProps["searchParams"]) {
   const queryParams = await searchParams;
   const t = await getTranslations();
-  const activeTab = queryParams.tab === "discover" ? "discover" : "my";
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -57,11 +58,13 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
         </Link>
       </div>
 
-      <GamePageTabs activeTab={activeTab} />
+      <LatestParamsProvider>
+        <GamePageTabs />
 
-      {activeTab === "discover"
-        ? await renderDiscover(queryParams)
-        : await renderMyGames(queryParams)}
+        {queryParams.tab === "discover"
+          ? await renderDiscover(queryParams)
+          : await renderMyGames(queryParams)}
+      </LatestParamsProvider>
     </main>
   );
 }
@@ -118,9 +121,7 @@ async function renderMyGames(queryParams: QueryParams) {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Link href="/games" className={buttonVariants()}>
-              {t("game.filters.clearFilters")}
-            </Link>
+            <EveryGameLink />
           </EmptyContent>
         </Empty>
       ) : (

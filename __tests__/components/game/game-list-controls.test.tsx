@@ -14,9 +14,14 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 
 import { GameListControls } from "@/components/game/game-list-controls";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
-const controls = <GameListControls>the list</GameListControls>;
+const controls = (
+  <LatestParamsProvider>
+    <GameListControls>the list</GameListControls>
+  </LatestParamsProvider>
+);
 
 function openAt(search: string) {
   address.search = new URLSearchParams(search);

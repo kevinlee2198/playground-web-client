@@ -1,0 +1,69 @@
+"use client";
+
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { useSearchParams } from "next/navigation";
+import {
+  createContext,
+  startTransition,
+  useContext,
+  useOptimistic,
+  useTransition,
+  type ReactNode,
+} from "react";
+
+type ChangeParams = (
+  changes: Record<string, string | null>,
+  navigate?: "push" | "replace" | "withoutReading",
+) => void;
+
+interface LatestParams {
+  latestParams: URLSearchParams;
+  changeParams: ChangeParams;
+  isOpening: boolean;
+}
+
+const LatestParamsContext = createContext<LatestParams | null>(null);
+
+export function LatestParamsProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [latestParams, setLatestParams] = useOptimistic<URLSearchParams>(useSearchParams());
+  const [isOpening, startOpening] = useTransition();
+
+  const changeParams: ChangeParams = (changes, navigate = "push") => {
+    const params = new URLSearchParams(latestParams);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) {
+        params.set(key, value);
+      } else {
+        params.delete(key);
+      }
+    }
+    // Next.js drops a navigation still under way when another starts, also for pushState. The push
+    // takes its place: a replace would overwrite the page the person came from.
+    const step = isOpening ? "push" : navigate;
+    if (step === "withoutReading") {
+      startTransition(() => {
+        setLatestParams(params);
+        window.history.pushState(null, "", `?${params}`);
+      });
+    } else {
+      startOpening(() => {
+        setLatestParams(params);
+        return router[step](`${pathname}?${params}`, { scroll: false });
+      });
+    }
+  };
+
+  return (
+    <LatestParamsContext value={{ latestParams, changeParams, isOpening }}>
+      {children}
+    </LatestParamsContext>
+  );
+}
+
+export function useLatestParams(): LatestParams {
+  const latest = useContext(LatestParamsContext);
+  if (!latest) throw new Error("useLatestParams needs a LatestParamsProvider around the page");
+  return latest;
+}

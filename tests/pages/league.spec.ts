@@ -9,6 +9,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { answerLeague, answerSeason } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import {
+  mockLeague,
   mockSeasonGame,
   mockSeasonGames,
   mockSide,
@@ -193,6 +194,55 @@ test.describe("League Page", () => {
     await expect(page.getByText("Team of 71")).toBeVisible();
     await expect(season).toContainText("Autumn 2026");
     await expect(page).toHaveURL(/\?tab=teams&season=71$/);
+  });
+
+  test("a tab pressed while the chosen season is loading keeps that season", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    const league = mockLeague({
+      currentSeason: { id: "72" },
+      seasons: {
+        edges: [
+          { node: { id: "72", name: "Spring 2027" } },
+          { node: { id: "71", name: "Autumn 2026" } },
+        ],
+      },
+    });
+    let mayAnswer: PromiseWithResolvers<void> | null = null;
+    next.onFetch(
+      answer(LeaguePageDocument, async () => {
+        await mayAnswer?.promise;
+        return { data: { league } };
+      }),
+    );
+    answerSeason(next, {}, "standings");
+    next.onFetch(
+      answer(SeasonStandingsDocument, ({ seasonId }) => {
+        const standings = [mockStandingsRow(`Team of ${seasonId}`)];
+        return { data: { league: { season: { standings } } } };
+      }),
+    );
+    await page.goto(LEAGUE);
+    const season = page.getByRole("combobox", { name: "Season" });
+    await waitUntilLive(season);
+    await expect(page.getByRole("tabpanel", { name: "Games" }).getByText("Reds")).toBeVisible();
+
+    mayAnswer = Promise.withResolvers<void>();
+    await season.click();
+    await page.getByRole("option", { name: "Autumn 2026" }).click({ scroll: "none" });
+    const table = await openTab(page, "Table");
+    await expect(season).toContainText("Autumn 2026");
+    mayAnswer.resolve();
+
+    await expect(table.getByText("Team of 71")).toBeVisible();
+    await expect(season).toContainText("Autumn 2026");
+    await expect(page).toHaveURL(/\/en\/league\/7\?season=71&tab=table$/);
+
+    await page.goBack();
+    await expect(page.getByRole("tabpanel", { name: "Games" })).toBeVisible();
+    await expect(season).toContainText("Spring 2027");
+    await expect(page).toHaveURL(/\/en\/league\/7$/);
   });
 
   test("a season without games and teams says so", async ({ unauthenticatedPage: page, next }) => {

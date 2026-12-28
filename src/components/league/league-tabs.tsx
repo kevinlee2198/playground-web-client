@@ -1,8 +1,8 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLatestParams } from "@/hooks/use-latest-params";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 const TABS = [
@@ -14,17 +14,13 @@ type LeagueTab = (typeof TABS)[number]["value"];
 
 export function LeagueTabs(panels: Record<LeagueTab, ReactNode>) {
   const t = useTranslations();
-  const searchParams = useSearchParams();
-  const asked = searchParams.get("tab");
+  const { latestParams, changeParams } = useLatestParams();
+  const asked = latestParams.get("tab");
 
   return (
     <Tabs
       value={TABS.find(({ value }) => value === asked)?.value ?? "games"}
-      onValueChange={(tab: LeagueTab) => {
-        const params = new URLSearchParams(searchParams);
-        params.set("tab", tab);
-        window.history.pushState(null, "", `?${params}`);
-      }}
+      onValueChange={(tab: LeagueTab) => changeParams({ tab }, "withoutReading")}
     >
       <TabsList className="grid w-full max-w-md grid-cols-3">
         {TABS.map(({ value, labelKey }) => (

@@ -27,6 +27,10 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
   useRouter: () => ({ refresh: vi.fn() }),
 }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("next-intl/server", () => import("../helpers/server-translations"));
 vi.mock("@/components/chat/chat-layout", () => ({ ChatLayout: () => null }));
 vi.mock("@/components/game/create-game-form", () => ({ CreateGameForm: () => null }));

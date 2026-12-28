@@ -16,6 +16,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { TypographyH1, TypographyP } from "@/components/ui/typography";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { Users } from "lucide-react";
@@ -101,12 +102,14 @@ async function renderPublicHome(searchParams: HomePageProps["searchParams"]) {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <IntegratedHero>
-        <DiscoverFeed
-          firstPage={games.data}
-          {...search}
-          showDistancePresets={false}
-          showInlineCta={true}
-        />
+        <LatestParamsProvider>
+          <DiscoverFeed
+            firstPage={games.data}
+            {...search}
+            showDistancePresets={false}
+            showInlineCta={true}
+          />
+        </LatestParamsProvider>
       </IntegratedHero>
     </main>
   );

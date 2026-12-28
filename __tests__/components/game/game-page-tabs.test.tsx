@@ -1,25 +1,45 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
-const push = vi.hoisted(() => vi.fn());
+const { push, address } = vi.hoisted(() => ({
+  push: vi.fn(),
+  address: { search: new URLSearchParams() },
+}));
 
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/games",
   useRouter: () => ({ push }),
 }));
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("tab=discover&sportType=TENNIS&radius=10"),
-}));
+vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 
 import { GamePageTabs } from "@/components/game/game-page-tabs";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-it("keeps the reader's place when another tab is chosen", () => {
-  renderWithMessages(<GamePageTabs activeTab="discover" />);
+beforeEach(() => {
+  push.mockReset();
+});
 
-  fireEvent.click(screen.getByRole("tab", { name: "Browse" }));
+it.each([
+  {
+    tab: "Browse",
+    shown: "tab=discover&sportType=TENNIS&radius=10",
+    opened: "/games?tab=my&sportType=TENNIS",
+  },
+  {
+    tab: "Discover",
+    shown: "sportType=TENNIS&myGames=true&myGamesFilter=managing",
+    opened: "/games?sportType=TENNIS&tab=discover",
+  },
+])("opens $tab at the reader's place, without what only the other tab has", ({ tab, shown, opened }) => {
+  address.search = new URLSearchParams(shown);
+  renderWithMessages(
+    <LatestParamsProvider>
+      <GamePageTabs />
+    </LatestParamsProvider>,
+  );
 
-  expect(push).toHaveBeenCalledExactlyOnceWith("/games?tab=my&sportType=TENNIS", {
-    scroll: false,
-  });
+  fireEvent.click(screen.getByRole("tab", { name: tab }));
+
+  expect(push).toHaveBeenCalledExactlyOnceWith(opened, { scroll: false });
 });

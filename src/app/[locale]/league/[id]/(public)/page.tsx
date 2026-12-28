@@ -12,6 +12,7 @@ import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
 import { readFor } from "@/lib/graphql/read-for";
@@ -83,28 +84,30 @@ async function renderLeague(
       <TypographyH1 id={HEADING_ID} className="text-left text-3xl wrap-anywhere">
         {league.name}
       </TypographyH1>
-      <div className="mt-2 mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-        <TypographyMuted className="flex items-center gap-1.5">
-          <SportIcon sportType={league.sportType} size="sm" />
-          {t(`sports.${league.sportType}`)}
-        </TypographyMuted>
-        {season &&
-          (seasons.length > 1 ? (
-            <SeasonSelect seasons={seasons} seasonId={season.id} />
-          ) : (
-            <TypographyMuted>{season.name}</TypographyMuted>
-          ))}
-      </div>
+      <LatestParamsProvider>
+        <div className="mt-2 mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+          <TypographyMuted className="flex items-center gap-1.5">
+            <SportIcon sportType={league.sportType} size="sm" />
+            {t(`sports.${league.sportType}`)}
+          </TypographyMuted>
+          {season &&
+            (seasons.length > 1 ? (
+              <SeasonSelect seasons={seasons} seasonId={season.id} />
+            ) : (
+              <TypographyMuted>{season.name}</TypographyMuted>
+            ))}
+        </div>
 
-      {season ? (
-        <LeagueTabs
-          games={seasonPart(season.id, <GamesPart leagueId={league.id} seasonId={season.id} />)}
-          table={seasonPart(season.id, <TablePart leagueId={league.id} seasonId={season.id} />)}
-          teams={seasonPart(season.id, <TeamsPart leagueId={league.id} seasonId={season.id} />)}
-        />
-      ) : (
-        <NothingYet missing="games" />
-      )}
+        {season ? (
+          <LeagueTabs
+            games={seasonPart(season.id, <GamesPart leagueId={league.id} seasonId={season.id} />)}
+            table={seasonPart(season.id, <TablePart leagueId={league.id} seasonId={season.id} />)}
+            teams={seasonPart(season.id, <TeamsPart leagueId={league.id} seasonId={season.id} />)}
+          />
+        ) : (
+          <NothingYet missing="games" />
+        )}
+      </LatestParamsProvider>
     </div>
   );
 }

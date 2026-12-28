@@ -19,6 +19,9 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
   useRouter: vi.fn(),
 }));
+vi.mock("@/hooks/use-latest-params", () => ({
+  LatestParamsProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/game/game-page-tabs", () => ({ GamePageTabs: () => null }));
 vi.mock("@/components/game/game-list-controls", () => ({
   GameListControls: ({ children }: { children: React.ReactNode }) => children,

@@ -38,6 +38,7 @@ vi.mock("next/navigation", () => ({
 
 import { DiscoverFeed } from "@/components/game/discover-feed";
 import { GameInfiniteList } from "@/components/game/game-infinite-list";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 
 const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };
 const nextPage = { hasNextPage: true, endCursor: "c-1" };
@@ -71,15 +72,17 @@ const lists = [
     readGames: readDiscoverGames,
     closingText: "Try adjusting your filters or create a new game.",
     list: (edges: Edges, filters: GameFilterInput) => (
-      <DiscoverFeed
-        firstPage={{ edges, pageInfo: nextPage }}
-        initialFilters={filters}
-        statusChoice={null}
-        initialSort={sort}
-        locationName={null}
-        hasLocation={false}
-        distanceMiles={25}
-      />
+      <LatestParamsProvider>
+        <DiscoverFeed
+          firstPage={{ edges, pageInfo: nextPage }}
+          initialFilters={filters}
+          statusChoice={null}
+          initialSort={sort}
+          locationName={null}
+          hasLocation={false}
+          distanceMiles={25}
+        />
+      </LatestParamsProvider>
     ),
   },
 ];
