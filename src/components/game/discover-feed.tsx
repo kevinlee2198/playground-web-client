@@ -1,7 +1,7 @@
 "use client";
 
 import { readDiscoverGames } from "@/app/api/read/discover-games/read-discover-games";
-import type { DiscoverSearch } from "@/components/game/discover-search";
+import { type DiscoverSearch, discoverSearchOf } from "@/components/game/discover-search";
 import { DistancePresets } from "@/components/game/distance-presets";
 import { GameCardGrid, gameCardId } from "@/components/game/game-card-grid";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
@@ -34,14 +34,14 @@ export function DiscoverFeed({
   initialSort,
   locationName,
   hasLocation,
-  distanceMiles,
   showDistancePresets = false,
   showInlineCta = false,
   showFollowing = false,
 }: DiscoverFeedProps) {
   const t = useTranslations();
   const tSports = useTranslations("sports");
-  const { changeParams } = useLatestParams();
+  const { latestParams, changeParams } = useLatestParams();
+  const chosen = discoverSearchOf(Object.fromEntries(latestParams));
 
   const { completed: detectionCompleted } = useUserLocation({
     skip: hasLocation,
@@ -160,7 +160,7 @@ export function DiscoverFeed({
         />
         {showDistancePresets && hasLocation && (
           <DistancePresets
-            selected={distanceMiles}
+            selected={chosen.distanceMiles}
             onSelect={(miles) => changeParams({ radius: String(miles) })}
           />
         )}
@@ -187,11 +187,11 @@ export function DiscoverFeed({
 
       <div className="flex flex-col gap-3">
         <SportFilterPills
-          selected={activeSportType}
+          selected={chosen.initialFilters.sportType ?? null}
           onSelect={(sportType) => changeParams({ sportType })}
         />
         <StatusFilterChips
-          selected={statusChoice}
+          selected={chosen.statusChoice}
           onSelect={(gameStatus) => changeParams({ gameStatus })}
         />
       </div>

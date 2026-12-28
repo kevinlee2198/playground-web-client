@@ -85,6 +85,21 @@ it("keeps the filters chosen while the browser still asks for the location, even
   await act(async () => gamesArrive.resolve());
 });
 
+it("shows a choice at once, so a second press takes it back while its games are loading", async () => {
+  const gamesArrive = Promise.withResolvers<void>();
+  push.mockReturnValue(gamesArrive.promise);
+  renderWithMessages(feed());
+  const live = screen.getByRole("button", { name: "Live" });
+
+  fireEvent.click(live);
+  expect(live).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(live);
+
+  expect(live).toHaveAttribute("aria-pressed", "false");
+  expect(push).toHaveBeenLastCalledWith("/?", { scroll: false });
+  await act(async () => gamesArrive.resolve());
+});
+
 it("adds the location to the address as it is when the location arrives", async () => {
   const { rerender } = renderWithMessages(feed());
   await browserAsks();
