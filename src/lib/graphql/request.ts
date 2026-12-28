@@ -35,7 +35,7 @@ export async function authExchange<TResult, TVariables>(
   return answer;
 }
 
-export function resultOf<TResult>(
+function resultOf<TResult>(
   answer: Exchange<TResult>,
   request: string,
   signal?: AbortSignal,

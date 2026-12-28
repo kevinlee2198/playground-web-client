@@ -19,7 +19,6 @@ import { exchange } from "@/lib/graphql/exchange";
 
 const READ = { query: "query Me{me{id}}", operationName: "Me" };
 const SAVE = { query: "mutation Leave{leave}", operationName: "Leave" };
-const OLD_SAVE = { query: "mutation { leave }" };
 const DATA = { me: { id: "1" } };
 
 const ALICE = {
@@ -164,7 +163,6 @@ describe("who is asking", () => {
     ["{ owner: null }, a read, a session", { owner: null }, READ, ALICE, SENT],
     ["{ owner: null }, a mutation, no session", { owner: null }, SAVE, NO_SESSION, NOT_SENT],
     ["{ owner: null }, a mutation, a session", { owner: null }, SAVE, ALICE, NOT_SENT],
-    ["{ owner: null }, an old mutation", { owner: null }, OLD_SAVE, ALICE, NOT_SENT],
     ["required, no session", "required", READ, NO_SESSION, NOT_SENT],
     ["required, a session", "required", READ, ALICE, SENT],
     ["optional, no session", "optional", READ, NO_SESSION, SENT_WITHOUT_TOKEN],
@@ -393,16 +391,6 @@ describe("the log", () => {
 
     expect(sentWith()).toEqual(["Bearer secret-token"]);
     expect(vi.mocked(console.error).mock.calls).toEqual([[line]]);
-  });
-
-  it("does without the name of an old request", async () => {
-    answerWith(reply(null, 500));
-
-    await exchange(OLD_SAVE, required);
-
-    expect(console.error).toHaveBeenCalledExactlyOnceWith(
-      "GraphQL request: unanswered (HTTP 500)",
-    );
   });
 
   it.each([

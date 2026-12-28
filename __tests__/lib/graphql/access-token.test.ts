@@ -427,7 +427,7 @@ describe("one answer for one render", () => {
       const jar = await open();
 
       const { result } = await runPageRender(jar.headers(), () =>
-        exchange({ query: MeDocument }, { auth: "required" }),
+        exchange({ query: MeDocument, operationName: "Me" }, { auth: "required" }),
       );
 
       expect(isDeepStrictEqual(result, { kind: "signedOut", session: null })).toBe(true);
@@ -594,8 +594,11 @@ describe("whose token it is", () => {
     const jar = await signedIn();
     await signInAsSecondPerson(authModule.auth, keycloak, jar);
     const saveFor = async (owner: string) =>
-      (await runServerAction(jar, () => exchange({ query: LeaveDocument }, { auth: { owner } })))
-        .result.kind;
+      (
+        await runServerAction(jar, () =>
+          exchange({ query: LeaveDocument, operationName: "Leave" }, { auth: { owner } }),
+        )
+      ).result.kind;
 
     expect(await saveFor(KEYCLOAK_STUB_PROFILE.sub)).toBe("someoneElse");
     expect(received).toEqual([]);

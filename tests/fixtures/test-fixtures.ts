@@ -3,7 +3,6 @@ import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { setAuthCookies } from "./auth.fixture";
-import { defaultFetchHandler } from "./graphql-handlers";
 import { answer, trackAnswers } from "./graphql-mock";
 import { mockCurrentUser } from "./mock-data/me";
 
@@ -16,7 +15,7 @@ type TestFixtures = {
 export const test = base.extend<TestFixtures>({
   next: async ({ next }, use, testInfo) => {
     const answers = trackAnswers();
-    next.onFetch(defaultFetchHandler);
+    next.onFetch(() => "continue");
     next.onFetch(answers.refuseUnanswered);
     next.onFetch(answer(CurrentUserDocument, () => ({ data: { me: mockCurrentUser() } })));
 
