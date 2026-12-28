@@ -11,10 +11,10 @@ function countSends(change: 1 | -1) {
   listeners.forEach((listener) => listener());
 }
 
-export async function announceWhile<T>(send: () => Promise<T>): Promise<T> {
+export async function announceWhile<T>(sending: Promise<T>): Promise<T> {
   countSends(1);
   try {
-    return await send();
+    return await sending;
   } finally {
     countSends(-1);
   }

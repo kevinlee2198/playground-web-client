@@ -90,7 +90,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
     }
 
     startTransition(async () => {
-      const outcome = await announceWhile(() => outcomeOf(() => action(owner)));
+      const outcome = await announceWhile(outcomeOf(() => action(owner)));
       if (outcome.kind === "worked") {
         sentFrom.current = null;
         const { data } = outcome;

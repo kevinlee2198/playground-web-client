@@ -311,7 +311,7 @@ export function ConversationView({
 
   const handleSend = async (message: OutgoingMessage) => {
     messageListRef.current?.scrollToNewest();
-    const outcome = await announceWhile(() => outcomeOf(() => sendTextOrFile(message)));
+    const outcome = await announceWhile(outcomeOf(() => sendTextOrFile(message)));
     if (outcome.kind === "worked") {
       addSent(outcome.data.chatMessage);
       return true;
