@@ -97,5 +97,5 @@ it("goes on with an edit that was left, in its own message, and tells what is ty
 it("tells the message being edited that an edit is being saved", () => {
   showList({ editingMessageId: "m2", isSavingEdit: true });
 
-  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
 });

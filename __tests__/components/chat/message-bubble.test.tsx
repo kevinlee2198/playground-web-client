@@ -119,8 +119,11 @@ it("does not save an edit that is longer than the server takes, and says so", ()
   const onSaveEdit = edit("x".repeat(CHAT_MESSAGE_MAX_LENGTH + 1));
 
   expect(onSaveEdit).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-  expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
+  const box = screen.getByRole("textbox");
+  expect.soft(box).toHaveAccessibleName("Edit message");
+  expect.soft(box).toBeInvalid();
+  expect.soft(box).toHaveAccessibleDescription("Must be 5,000 characters or less");
+  expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
 });
 
 it("does not count the spaces around an edit, which are not saved", () => {
@@ -136,12 +139,13 @@ it("keeps the words of an edit to read, but does not save them, where nothing ca
 
   expect(onSaveEdit).not.toHaveBeenCalled();
   expect(screen.getByRole("textbox")).toHaveValue("Hello there");
-  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
 });
 
-it("does not save while an edit is being saved", () => {
+it("neither saves nor takes more text while an edit is being saved", () => {
   const onSaveEdit = edit("Hello there", { isSavingEdit: true });
 
   expect(onSaveEdit).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(screen.getByRole("textbox")).toHaveAttribute("readonly");
+  expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
 });

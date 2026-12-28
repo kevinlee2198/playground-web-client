@@ -913,7 +913,8 @@
       "fileMissing": "This file is no longer available.",
       "captionPlaceholder": "Add a caption…",
       "removeReply": "Remove reply",
-      "unsent": "Unsent message"
+      "unsent": "Unsent message",
+      "editMessage": "Edit message"
     },
     "notices": {
       "originalNotAvailable": "That message isn't loaded yet. Scroll up to find it.",
