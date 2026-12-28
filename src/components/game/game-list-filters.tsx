@@ -183,6 +183,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
               <Calendar
                 mode="single"
                 selected={startAfterDate}
+                defaultMonth={startAfterDate}
                 onSelect={(date) =>
                   updateFilter("startAfter", date?.toISOString() || undefined)
                 }
@@ -217,6 +218,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
               <Calendar
                 mode="single"
                 selected={startBeforeDate}
+                defaultMonth={startBeforeDate}
                 onSelect={(date) =>
                   updateFilter("startBefore", date && endOfDay(date).toISOString())
                 }

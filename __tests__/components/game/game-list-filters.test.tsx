@@ -65,7 +65,10 @@ it.each([
   const filtered = <GameListFilters currentFilters={{ [field]: moment }} statusChoice={null} />;
   expect(renderToString(<WithMessages>{filtered}</WithMessages>)).not.toContain("2026");
   renderWithMessages(filtered);
-  expect(screen.getByRole("button", { name: "July 4, 2026" })).toBeInTheDocument();
+  vi.setSystemTime(new Date("2026-09-10T16:00:00Z"));
+  fireEvent.click(screen.getByRole("button", { name: "July 4, 2026" }));
+  const chosenDay = await screen.findByRole("button", { name: /July 4th, 2026, selected/ });
+  await waitFor(() => expect(chosenDay).toHaveFocus());
 });
 
 it("opens the calendar with the focus on a day, which the arrow keys move", async () => {
