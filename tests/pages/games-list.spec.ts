@@ -208,7 +208,7 @@ test.describe("Games List Page", () => {
       choice: "a sport",
       choose: async (page: Page) => {
         await page.getByRole("main").getByRole("combobox").first().click();
-        await page.getByRole("option", { name: "Tennis" }).click();
+        await page.getByRole("option", { name: "Tennis" }).click({ scroll: "none" });
       },
     },
     {
