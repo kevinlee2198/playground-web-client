@@ -994,6 +994,7 @@
   "block": {
     "blockUser": "Block User",
     "unblockUser": "Unblock",
+    "unblockPerson": "Unblock {name}",
     "confirmTitle": "Block {name}?",
     "confirmDescription": "Blocking this user will prevent them from seeing your profile or contacting you.",
     "list": {

@@ -48,7 +48,7 @@ function shownNames() {
 
 function unblockButton(name: string) {
   const row = screen.getAllByRole("listitem").find((item) => within(item).queryByText(name));
-  return within(row!).getByRole("button", { name: "Unblock" });
+  return within(row!).getByRole("button", { name: `Unblock ${name}` });
 }
 
 async function unblock(name: string) {

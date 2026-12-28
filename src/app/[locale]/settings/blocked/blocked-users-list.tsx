@@ -45,6 +45,7 @@ function BlockedUserItem({ user, onUnblocked }: BlockedUserItemProps) {
         onClick={handleUnblock}
         disabled={isPending}
         focusableWhenDisabled
+        aria-label={t("unblockPerson", { name: user.displayName })}
       >
         {isPending ? (
           <Spinner data-icon="inline-start" />
