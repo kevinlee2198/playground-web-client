@@ -460,6 +460,26 @@ describe("FollowListDialog", () => {
     expect(screen.getByRole("button", { name: "Follow Grace" })).toHaveFocus();
   });
 
+  it("keeps the list that was read again when a page asked for before answers not found", async () => {
+    const oldNextPage = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockReturnValueOnce(oldNextPage.promise)
+      .mockResolvedValueOnce(page(["Ada", "Grace"]));
+    mockFollowUser.mockResolvedValueOnce(refused);
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+    await press("Follow Ada");
+    expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
+
+    await act(async () => oldNextPage.resolve({ kind: "notFound" }));
+
+    expect(screen.queryByText("User not found")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow Ada" })).toHaveFocus();
+  });
+
   it("keeps the rows when the list could not be read again, and offers to try again", async () => {
     mockReadFollowers
       .mockResolvedValueOnce(page(["Ada"]))

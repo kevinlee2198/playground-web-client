@@ -210,9 +210,13 @@ function FollowPages({
   onClose,
 }: FollowPagesProps) {
   const pagesRef = useRef<HTMLDivElement>(null);
+  const shownFirstPageRef = useRef(firstPage);
+  useEffect(() => {
+    shownFirstPageRef.current = firstPage;
+  }, [firstPage]);
   const { edges, ...endOfList } = useNextPages(firstPage, async (after) => {
     const result = await READ[type]({ userId, after });
-    if (result.kind === "notFound") {
+    if (result.kind === "notFound" && shownFirstPageRef.current === firstPage) {
       if (pagesRef.current?.contains(document.activeElement)) focusHeading(titleId);
       onNotFound();
     }
