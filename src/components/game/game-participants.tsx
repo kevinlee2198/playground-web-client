@@ -40,10 +40,9 @@ export function GameParticipants({
   const addTeamButtonRef = useRef<HTMLButtonElement>(null);
 
   const sportFormat = getFormatFromMetadata(game.metadata);
-  const knownSport = isKnownSport(game.sportType);
-  const isTeamBased = knownSport
+  const isTeamBased = isKnownSport(game.sportType)
     ? getSportParticipationType(game.sportType, sportFormat) === ParticipationType.TEAM
-    : game.participants.edges.every((edge) => edge.node.__typename === "TeamInstance");
+    : game.participants.edges.some((edge) => edge.node.__typename === "TeamInstance");
   const hasParticipants = game.participants.edges.length > 0;
 
   const teamCount = isTeamBased ? game.participants.edges.length : 0;
@@ -66,7 +65,7 @@ export function GameParticipants({
         )}
       </div>
 
-      {!hasParticipants && (
+      {isTeamBased && !hasParticipants && (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -92,7 +91,7 @@ export function GameParticipants({
                   team={participant}
                   gameStatus={game.gameStatus}
                   currentUserId={currentUserId}
-                  canJoin={knownSport && participant.canJoin}
+                  canJoin={participant.canJoin}
                   canLeave={game.canLeave}
                   canManageParticipants={game.canAddParticipants}
                   participantIndex={index}
@@ -109,7 +108,7 @@ export function GameParticipants({
           participants={game.participants.edges.map((edge) => edge.node)}
           gameId={game.id}
           currentUserId={currentUserId}
-          canJoin={knownSport && game.canJoin}
+          canJoin={game.canJoin}
           canLeave={game.canLeave}
           canManageParticipants={game.canAddParticipants}
         />

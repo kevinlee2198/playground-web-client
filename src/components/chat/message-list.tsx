@@ -87,7 +87,7 @@ export function MessageList(props: MessageListProps) {
             <OlderMessagesLayer {...props} />
           </div>
           <MessageScrollerContent
-            className="gap-1 py-4"
+            className="gap-1 py-4 short-window:py-1"
             aria-busy={isLoadingOlder || undefined}
           >
             <MessageListInner {...props} viewportRef={viewportRef} />

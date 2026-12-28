@@ -91,7 +91,7 @@ export function EditableText({
   }
 
   return (
-    <div className="relative">
+    <div className="relative has-[textarea]:w-full">
       <span role="status" className="sr-only">
         {announcement}
       </span>

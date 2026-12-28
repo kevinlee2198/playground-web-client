@@ -3,11 +3,12 @@
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH1 } from "@/components/ui/typography";
 import { focusPageTitle } from "@/lib/focus-heading";
+import { isFocusLost } from "@/lib/focused-control";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef } from "react";
 
 function focusTitleIfLost() {
-  if (document.activeElement === document.body) focusPageTitle();
+  if (isFocusLost()) focusPageTitle();
 }
 
 export function PageNotLoaded() {

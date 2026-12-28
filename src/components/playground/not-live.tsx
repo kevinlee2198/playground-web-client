@@ -13,9 +13,10 @@ import { useTranslations } from "next-intl";
 interface NotLiveProps {
   state: LiveState;
   isSignedIn: boolean;
+  className?: string;
 }
 
-export function NotLive({ state, isSignedIn }: NotLiveProps) {
+export function NotLive({ state, isSignedIn, className }: NotLiveProps) {
   const t = useTranslations();
   const isRetryingLong = useLastsLonger(state.status === "retrying", SHOW_RETRYING_AFTER_MS);
   const isStopped = state.status === "stopped";
@@ -32,8 +33,10 @@ export function NotLive({ state, isSignedIn }: NotLiveProps) {
   return (
     <div
       className={cn(
-        shown !== null &&
+        shown !== null && [
           "mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-muted px-4 py-2",
+          className,
+        ],
       )}
     >
       <div role="status" className={cn(shown !== null && "flex min-h-9 items-center gap-2")}>

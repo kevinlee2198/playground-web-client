@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { signInWithKeycloak, useSession } from "@/lib/auth-client";
+import { isFocusLost } from "@/lib/focused-control";
 import { signOutEverywhere } from "@/lib/sign-out";
 import {
   askWhoIsHere,
@@ -24,7 +25,7 @@ import { useCurrentUser } from "./current-user";
 const SIGN_OUT_FAILED_TOAST = "sign-out-failed";
 
 function focusUnlessTaken(button: HTMLButtonElement | null) {
-  if (document.activeElement === document.body) button?.focus();
+  if (isFocusLost()) button?.focus();
 }
 
 export default function AuthButton() {

@@ -108,6 +108,22 @@ it("gives the keyboard back to the message's menu button when its edit closes", 
   expect(menuOfSecond).toHaveFocus();
 });
 
+it("keeps the keyboard at a message that was deleted while it was being edited", () => {
+  const { rerender } = showList({ editingMessageId: "m2" });
+  expect(screen.getByRole("textbox")).toHaveFocus();
+  const { node } = mine("m2", "Second");
+
+  rerender(
+    list({
+      messages: [mine("m1", "First"), { node: { ...node, deletedDate: "2026-07-04T02:05:00Z" } }],
+      editingMessageId: null,
+    }),
+  );
+
+  expect(document.activeElement).toHaveTextContent("This message was deleted");
+  expect(document.activeElement).toHaveAttribute("id", "message-m2");
+});
+
 it("leaves the keyboard where the person went while an edit was being saved", () => {
   const { rerender } = showList({ editingMessageId: "m2" });
   const menuOfFirst = screen.getByRole("button", { name: "More options" });

@@ -24,6 +24,7 @@ import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useMoreOfLiveList } from "@/hooks/use-more-of-live-list";
 import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import { focusHeading } from "@/lib/focus-heading";
+import { isFocusLost } from "@/lib/focused-control";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -128,7 +129,7 @@ export function MemberListPanel({
   const memberUserIds = members.edges.map((edge) => edge.node.user.id);
 
   const focusTitleIfFocusIsLost = useEffectEvent(() => {
-    if (open && document.activeElement === document.body) focusHeading(titleId);
+    if (open && isFocusLost()) focusHeading(titleId);
   });
   useLayoutEffect(() => focusTitleIfFocusIsLost(), [members.edges]);
 
