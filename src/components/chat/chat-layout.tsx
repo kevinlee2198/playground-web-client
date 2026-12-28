@@ -68,7 +68,6 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
   );
 
   const selectedRoomIdRef = useRef(selectedRoomId);
-  // Next drops the mark in the history entry whenever it reads the page again.
   const isOpenedFromListRef = useRef(false);
   useEffect(() => {
     const openBefore = selectedRoomIdRef.current;
@@ -100,6 +99,13 @@ export function ChatLayout({ firstPage, currentUserId }: ChatLayoutProps) {
       window.removeEventListener("popstate", followAddress);
     };
   }, [chatPath]);
+
+  // Next drops the mark in the history entry whenever it reads the page again.
+  useEffect(() => {
+    if (isOpenedFromListRef.current && !isMarkedOpenedFromList()) {
+      window.history.replaceState({ isOpenedFromList: true }, "");
+    }
+  }, [firstPage]);
 
   const listId = useId();
   const conversationId = useId();
