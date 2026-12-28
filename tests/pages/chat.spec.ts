@@ -166,12 +166,15 @@ function waitForAnimationFrames(viewport: Locator, count: number) {
 }
 
 async function openChatUntilRead(page: Page, roomId: string) {
+  const readsOnOpeningAndOnGoingLive = 2;
   let reads = 0;
-  page.on("response", (response) => {
-    if (response.url().includes("/api/read/chat-messages?")) reads += 1;
-  });
-  await page.goto(`/en/chat?room=${roomId}`);
-  await expect.poll(() => reads, "read on opening and when live updates start").toBe(2);
+  await Promise.all([
+    page.waitForResponse((response) => {
+      if (response.url().includes("/api/read/chat-messages?")) reads += 1;
+      return reads === readsOnOpeningAndOnGoingLive;
+    }),
+    page.goto(`/en/chat?room=${roomId}`),
+  ]);
 }
 
 async function openRoomWithOlderHistory(page: Page) {
