@@ -1,4 +1,4 @@
-# From the backend at 75cd7e10b3eaa5c4b653506d9ca3a47fe23367e9
+# From the backend at 8b010430ad17a8a916eac5bc4d6d6d560debdae3
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -1811,6 +1811,8 @@ input UpdateGameInput {
   """
   The day and clock time at the place. Omit to leave it unchanged. Null is refused.
   Refused on a game whose result was entered after it was played.
+  A game that has not started keeps its length: its end moves with its start. On any other game, a start after the end
+  is not accepted.
   When the place of a game that has not started changes to another time zone, the clock time stays.
   """
   localStart: LocalDateTime
@@ -5214,8 +5216,8 @@ extend type Mutation {
   return LeagueArchivedError; acceptInvitation and redeemInviteLink return
   InvitationOwnerArchivedError.
   Afterwards league competition writes return LeagueArchivedError: result
-  reports, confirmations, disputes and voids, scheduling, rescheduling,
-  forfeits, team-instance refreshes, and every season, team and player write.
+  reports, confirmations, disputes and voids, scheduling, forfeits,
+  team-instance refreshes, and every season, team and player write.
   Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
@@ -5361,15 +5363,15 @@ type GameScheduledNotification implements Notification & Node {
   game: Game
 }
 
-"""#9 — A league game you play in was rescheduled."""
+"""#9 — A planned game you play in was moved: to another start, to another place or court, or both."""
 type GameRescheduledNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
-  """The game, carrying its new start time. Null if deleted or no longer visible to you."""
+  """The game as it is now. Null if deleted or no longer visible to you."""
   game: Game
-  """The start time before the change."""
-  previousStartDate: DateTime!
+  """The start before the change. Null when only the place changed."""
+  previousStartDate: DateTime
 }
 
 """#10 — A league game you play in was cancelled."""
@@ -5803,13 +5805,6 @@ extend type Mutation {
   createScheduledGames(input: CreateScheduledGamesBatchInput!): CreateScheduledGamesBatchResult!
 
   """
-  Moves a SCHEDULED Game to a new start. Other states reject — once
-  a game starts, scheduling is no longer the right verb. League admins only.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  rescheduleGame(input: RescheduleGameInput!): RescheduleGameResult!
-
-  """
   Admin-forced forfeit. Sets `gameStatus = FORFEITED` and atomically writes a
   GameResult with the admin as both reporter and confirmer (bypassing the
   participant report → confirm flow). The `winnerTeamInstanceId` must belong
@@ -5853,12 +5848,6 @@ input CreateScheduledGamesBatchInput {
   games: [CreateScheduledGameInput!]!
 }
 
-input RescheduleGameInput {
-  gameId: ID!
-  """The new day and clock time at the place, as typed. Read in the game's timeZone."""
-  newLocalStart: LocalDateTime!
-}
-
 input ForfeitGameInput {
   gameId: ID!
   winnerTeamInstanceId: ID!
@@ -5869,10 +5858,6 @@ input RefreshTeamInstanceInput {
 }
 
 type CreateScheduledGameResponse {
-  game: Game!
-}
-
-type RescheduleGameResponse {
   game: Game!
 }
 
@@ -5939,14 +5924,6 @@ union CreateScheduledGameResult =
 union CreateScheduledGamesBatchResult =
     CreateScheduledGamesBatchResponse
   | BatchCapExceededError
-
-union RescheduleGameResult =
-    RescheduleGameResponse
-  | GameNotFoundError
-  | LeagueArchivedError
-  | InvalidGameStatusTransitionError
-  | InvalidScheduleInputError
-  | InsufficientLeagueRoleError
 
 union ForfeitGameResult =
     ForfeitGameResponse
@@ -6703,7 +6680,8 @@ type Mutation {
   """
   logGame(input: LogGameInput!): LogGameResult!
   """
-  Update a game.
+  Update a game. When a game that has not started gets another start, place or court, each account that plays in it,
+  except the one that changed it, is told with a GameRescheduledNotification.
   Refused when the game is gone, cancelled or forfeited, the caller may not edit it, its League or Group is archived,
   or the game does not take the setting.
   """
