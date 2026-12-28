@@ -137,7 +137,8 @@ export function MessageBubble({
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const errorId = useId();
-  const menuButtonRef = useFocusAfterClosing(isEditing);
+  const messageElementId = `message-${message.id}`;
+  const menuButtonRef = useFocusAfterClosing(isEditing, messageElementId);
   const timeLabels = {
     yesterdayWithTime: (time: string) => tTime("yesterdayWithTime", { time }),
   };
@@ -247,7 +248,7 @@ export function MessageBubble({
   return (
     <Message
       align={isOwn ? "end" : "start"}
-      id={`message-${message.id}`}
+      id={messageElementId}
       tabIndex={isDeleted ? -1 : undefined}
     >
       {!isOwn &&
