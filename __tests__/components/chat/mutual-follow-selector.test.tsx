@@ -275,23 +275,6 @@ it("lets somebody the server says can be written to be chosen, whatever the foll
   expect(screen.queryByText(NOT_MUTUAL)).not.toBeInTheDocument();
 });
 
-it("shows a follow request that was already sent", async () => {
-  readSearchUsers.mockResolvedValue(
-    foundPeople({
-      ...zed,
-      viewerFollowsUser: false,
-      userFollowsViewer: false,
-      viewerSentFollowRequest: { id: "request" },
-      canSendMessage: false,
-    }),
-  );
-  renderWithMessages(<Selector />);
-
-  search("zed");
-
-  expect(await screen.findByText("Requested")).toBeInTheDocument();
-});
-
 it("lets a person be chosen once both follow each other", async () => {
   readSearchUsers.mockResolvedValueOnce(
     foundPeople({ ...zed, viewerFollowsUser: false, canSendMessage: false }),

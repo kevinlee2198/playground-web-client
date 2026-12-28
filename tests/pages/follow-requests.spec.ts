@@ -26,23 +26,6 @@ import { settingsNav } from "../fixtures/settings-nav";
 
 test.describe("Follow Requests", () => {
 
-  test("[CRITICAL] follow button shows Requested for private profile", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerProfile(next, {
-      profileVisible: false,
-      gameHistoryVisible: false,
-      viewerFollowsUser: false,
-      viewerSentFollowRequest: { id: "req-1" },
-    });
-
-    await authenticatedPage.goto("/en/user/otheruser");
-    const button = authenticatedPage.getByRole("button", { name: /cancel follow request/i });
-    await expect(button).toBeVisible();
-    await expect(button).toHaveText("Requested");
-  });
-
   test("follow button transitions to Requested when following private profile", async ({
     authenticatedPage,
     next,

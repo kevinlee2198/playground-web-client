@@ -11,6 +11,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { mockFollowRequestNotification } from "../fixtures/mock-data/follow-requests";
 import { serveNotificationEvents } from "../fixtures/notification-events";
 
 const started: NotificationEntryFragment = {
@@ -38,14 +39,7 @@ const missed: NotificationEntryFragment = {
   follower: { username: "newcomer", displayName: "New Comer" },
 };
 
-const followRequest: NotificationEntryFragment = {
-  __typename: "FollowRequestReceivedNotification",
-  id: "notif-request",
-  isRead: true,
-  createdDate: "2026-12-26T09:00:00.123456Z",
-  requester: { username: "alice", displayName: "Alice" },
-  followRequest: { id: "request-alice" },
-};
+const followRequest = mockFollowRequestNotification();
 
 function read(notification: NotificationEntryFragment): NotificationEntryFragment {
   return { ...notification, isRead: true };

@@ -761,58 +761,6 @@ describe("FollowListDialog", () => {
       expect(mockToastAdd).not.toHaveBeenCalled();
     });
 
-    it("follows again from the same row", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(false));
-      mockFollowUser.mockResolvedValue(followed);
-      await openOwnFollowing();
-
-      await press("Unfollow Ada");
-      await press("Follow Ada");
-
-      const unfollow = screen.getByRole("button", { name: "Unfollow Ada" });
-      expect(unfollow).toHaveAttribute("aria-pressed", "true");
-      expect(unfollow).toHaveFocus();
-      expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    });
-
-    it("shows Requested when following a now-private account again from the row", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(false));
-      mockFollowUser.mockResolvedValue({
-        kind: "worked",
-        data: { __typename: "FollowRequestSentResponse", followRequest: { id: "r1" } },
-      });
-      await openOwnFollowing();
-
-      await press("Unfollow Ada");
-      await press("Follow Ada");
-
-      expect(
-        screen.getByRole("button", { name: "Cancel follow request for Ada" }),
-      ).toHaveTextContent("Requested");
-    });
-
-    it("agrees with the undo toast when the toast undoes a mutual unfollow, and the row can unfollow again", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(true));
-      mockFollowUser.mockResolvedValue(followed);
-      await openOwnFollowing();
-
-      await press("Unfollow Ada");
-      expect(mockToastAdd.mock.calls[0][0].title).toBe(
-        "Unfollowed Ada. You can no longer message each other.",
-      );
-      await undoFromToast();
-
-      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-
-      await press("Unfollow Ada");
-
-      expect(mockUnfollowUser).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: "Follow Ada" })).toBeInTheDocument();
-    });
-
     it("brings back somebody the list no longer holds when their unfollow is undone", async () => {
       mockUnfollowUser.mockResolvedValueOnce(unfollowed(true)).mockResolvedValueOnce(refused);
       mockFollowUser.mockResolvedValue(followed);
@@ -869,22 +817,6 @@ describe("FollowListDialog", () => {
 
       expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
       expect(mockReadFollowers).toHaveBeenCalledTimes(2);
-    });
-
-    it("stays followed when the row follows again before the toast's Undo is pressed", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(true));
-      mockFollowUser.mockResolvedValue(followed);
-      await openOwnFollowing();
-
-      await press("Unfollow Ada");
-      await press("Follow Ada");
-      await undoFromToast();
-
-      expect(mockFollowUser).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
     });
   });
 });

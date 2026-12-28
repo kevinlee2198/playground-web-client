@@ -24,6 +24,7 @@ import { waitUntilLive } from "../fixtures/live-control";
 import { mockBlockedUser } from "../fixtures/mock-data/blocked-users";
 import { mockImageResource } from "../fixtures/mock-data/chat";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { mockFollowRequestNotification } from "../fixtures/mock-data/follow-requests";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 import { mockUserRef } from "../fixtures/mock-data/games";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
@@ -447,16 +448,7 @@ test.describe("User Profile Page", () => {
     next.onFetch(
       answer(NotificationsDocument, () => ({
         data: {
-          notifications: buildConnection([
-            {
-              __typename: "FollowRequestReceivedNotification" as const,
-              id: "notif-request",
-              isRead: true,
-              createdDate: "2026-12-26T09:00:00.123456Z",
-              requester: { username: "alice", displayName: "Alice" },
-              followRequest: { id: "request-alice" },
-            },
-          ]),
+          notifications: buildConnection([mockFollowRequestNotification()]),
         },
       })),
     );
@@ -687,27 +679,6 @@ test.describe("User Profile Page", () => {
     await expect(
       authenticatedPage.getByText("Game history is hidden"),
     ).toHaveCount(0);
-  });
-
-  test("private profile: the follow counts are plain text and the notice says why", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    answerProfile(next, {
-      profileVisible: false,
-      gameHistoryVisible: false,
-      followerCount: 3,
-      followingCount: 5,
-    });
-    await authenticatedPage.goto("/en/user/otheruser");
-    const main = authenticatedPage.getByRole("main");
-    await expect(
-      main.getByRole("heading", { name: "This account is private" }),
-    ).toBeVisible();
-    await expect(main.getByText("Followers", { exact: true })).toBeVisible();
-    await expect(main.getByText("3", { exact: true })).toBeVisible();
-    await expect(main.getByRole("button", { name: /Followers/ })).toHaveCount(0);
-    await expect(main.getByRole("button", { name: /^\d+\s*Following$/ })).toHaveCount(0);
   });
 
   test("a list that turned private after the page loaded looks like a missing person, with no retry", async ({

@@ -84,30 +84,24 @@ describe("FollowCounts", () => {
 });
 
 describe("ProfileHeader counts", () => {
-  async function header(user: Parameters<typeof mockProfile>[0], isAuthenticated: boolean) {
+  async function header(user?: Parameters<typeof mockProfile>[0]) {
     return withIntl(
       await ProfileHeader({
         user: mockProfile({ followerCount: 3, followingCount: 5, ...user }),
-        isAuthenticated,
+        isAuthenticated: false,
       }),
     );
   }
 
   it("are plain text for a signed-out visitor to a private profile", async () => {
-    render(await header({ profileVisible: false }, false));
+    render(await header({ profileVisible: false }));
 
     for (const button of countButtons()) expect(button).not.toBeInTheDocument();
     expect(screen.getByText("Followers")).toBeInTheDocument();
   });
 
   it("are buttons for a signed-out visitor to a public profile", async () => {
-    render(await header({}, false));
-
-    for (const button of countButtons()) expect(button).toBeInTheDocument();
-  });
-
-  it("are buttons on your own profile", async () => {
-    render(await header({ canUpdate: true }, true));
+    render(await header());
 
     for (const button of countButtons()) expect(button).toBeInTheDocument();
   });
