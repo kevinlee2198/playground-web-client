@@ -3,6 +3,7 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   DeleteGameDocument,
   EndGameDocument,
+  FinalizeGameResultsDocument,
   StartGameDocument,
   UpdateGameDocument,
 } from "@/app/[locale]/game/game-lifecycle.generated";
@@ -1278,6 +1279,25 @@ test.describe("Game Detail Page", () => {
 
     await expect(save).toBeEnabled();
     await expect(save).toBeFocused();
+  });
+
+  test("authenticated: a failed Confirm Results leaves the keyboard on the button of its menu", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
+    answerGamePage(next, { gameStatus: "COMPLETE" });
+    next.onFetch(answer(FinalizeGameResultsDocument, () => failure));
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: "Confirm Results" }).press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    const menuButton = page.getByRole("button", { name: "More options" });
+    await expect(menuButton).toBeDisabled();
+    fail(new Response(null, { status: 500 }));
+
+    await expect(menuButton).toBeEnabled();
+    await expect(menuButton).toBeFocused();
   });
 
   test("authenticated: a person who may join no team sees no Join and no reason", async ({

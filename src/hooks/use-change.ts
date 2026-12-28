@@ -1,5 +1,6 @@
 import { usePageSubject } from "@/components/auth/page-person";
 import { toast } from "@/components/ui/toast";
+import { focusedControl } from "@/lib/focused-control";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
 import { useTranslations } from "next-intl";
 import { unstable_rethrow } from "next/navigation";
@@ -81,7 +82,7 @@ export function useChange(): [isSaving: boolean, send: Send] {
     }: { worked?: (data: TData) => void; input?: () => void; readAgain?: () => void } = {},
   ) {
     if (isSaving) return;
-    sentFrom.current = document.activeElement;
+    sentFrom.current = focusedControl();
 
     function startReading() {
       readAgain?.();

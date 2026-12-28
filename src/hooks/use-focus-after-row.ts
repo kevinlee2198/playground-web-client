@@ -1,11 +1,6 @@
 import { focusHeading } from "@/lib/focus-heading";
+import { focusedControl } from "@/lib/focused-control";
 import { useLayoutEffect, useRef, type RefObject } from "react";
-
-function focusedControl(): Element | null {
-  const focused = document.activeElement;
-  const menuButtonId = focused?.closest("[role=menu]")?.getAttribute("aria-labelledby");
-  return menuButtonId ? document.getElementById(menuButtonId) : focused;
-}
 
 export function useFocusAfterRow(headingId: string): RefObject<HTMLLIElement | null> {
   const rowRef = useRef<HTMLLIElement>(null);
