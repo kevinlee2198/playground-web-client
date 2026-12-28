@@ -1,4 +1,4 @@
-import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
+import { GameSortField, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import {
   FeedStatusChoices,
@@ -22,21 +22,13 @@ export interface DiscoverSearch {
   distanceMiles: number;
 }
 
+const RECENT_DAYS = 7;
+const DAYS_AHEAD_EVERYWHERE = 30;
+
 function daysFromNow(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date.toISOString();
-}
-
-function daysFor(statusChoice: StatusChoice | null, isNearby: boolean): GameFilterInput {
-  switch (statusChoice) {
-    case GameStatus.IN_PROGRESS:
-      return {};
-    case GameStatus.COMPLETE:
-      return { startAfter: daysFromNow(-30) };
-    default:
-      return { startAfter: daysFromNow(-7), startBefore: isNearby ? undefined : daysFromNow(30) };
-  }
 }
 
 export function discoverSearchOf(
@@ -49,7 +41,8 @@ export function discoverSearchOf(
 
   return {
     initialFilters: {
-      ...daysFor(statusChoice, location !== null),
+      activeAfter: daysFromNow(-RECENT_DAYS),
+      startBefore: location ? undefined : daysFromNow(DAYS_AHEAD_EVERYWHERE),
       sportType: isKnownSport(queryParams.sportType) ? queryParams.sportType : undefined,
       gameStatuses: statusChoice ? StatusesByChoice[statusChoice] : undefined,
       nearLocation: location

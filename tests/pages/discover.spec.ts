@@ -150,6 +150,30 @@ test.describe("Discover Feed", () => {
       await (await lateAnswer).finished();
     });
 
+    test("All and Final show a game by when it was last played, not by when it began", async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      next.onFetch(
+        answer(GamesDocument, ({ input }) => {
+          const list = input.gameStatuses ? "final" : "all";
+          const isByLastPlayed = input.activeAfter && !input.startAfter;
+          return {
+            data: {
+              games: mockGameList(isByLastPlayed ? [mockGameCard({ id: `${list}-1` })] : []),
+            },
+          };
+        }),
+      );
+      const card = (id: string) => page.locator(`main a[href$='/game/${id}']`);
+
+      await page.goto("/en/games?tab=discover&lat=30.27&lng=-97.74&loc=Austin");
+      await expect(card("all-1")).toBeVisible();
+
+      await page.getByRole("button", { name: "Final", exact: true }).click();
+      await expect(card("final-1")).toBeVisible();
+    });
+
     test("choosing a distance, a sport or a status keeps the reader's place", async ({
       authenticatedPage: page,
       next,
