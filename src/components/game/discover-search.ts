@@ -28,6 +28,17 @@ function daysFromNow(days: number) {
   return date.toISOString();
 }
 
+function daysFor(statusChoice: StatusChoice | null, isNearby: boolean): GameFilterInput {
+  switch (statusChoice) {
+    case GameStatus.IN_PROGRESS:
+      return {};
+    case GameStatus.COMPLETE:
+      return { startAfter: daysFromNow(-30) };
+    default:
+      return { startAfter: daysFromNow(-7), startBefore: isNearby ? undefined : daysFromNow(30) };
+  }
+}
+
 export function discoverSearchOf(
   queryParams: Record<string, string | string[] | undefined>,
 ): DiscoverSearch {
@@ -38,8 +49,7 @@ export function discoverSearchOf(
 
   return {
     initialFilters: {
-      startAfter: daysFromNow(statusChoice === GameStatus.COMPLETE ? -30 : -7),
-      startBefore: location ? undefined : daysFromNow(30),
+      ...daysFor(statusChoice, location !== null),
       sportType: isKnownSport(queryParams.sportType) ? queryParams.sportType : undefined,
       gameStatuses: statusChoice ? StatusesByChoice[statusChoice] : undefined,
       nearLocation: location
