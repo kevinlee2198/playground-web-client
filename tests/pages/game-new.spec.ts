@@ -97,6 +97,39 @@ test.describe("Create Game Page", () => {
     expect(sent.map(({ sport }) => sport)).toEqual([{ volleyball: { format: "BEACH" } }]);
   });
 
+  test("authenticated: the start date is chosen with the arrow keys, into the next month", async ({
+    authenticatedPage: page,
+  }) => {
+    await page.goto("/en/game");
+    const start = page.getByRole("button", { name: /Start Date/ });
+    await expect(start).toContainText(" at ");
+    const [shown] = (await page.locator("#localStart-value").innerText()).split(" at ");
+    const date = new Date(`${shown} UTC`);
+    const marked = () =>
+      page.locator(`td[data-day="${date.toISOString().slice(0, 10)}"]`).getByRole("button");
+
+    await start.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /previous month/i })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(marked()).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    date.setUTCDate(date.getUTCDate() + 1);
+    await expect(marked()).toBeFocused();
+    for (let week = 0; week < 5; week++) {
+      await page.keyboard.press("ArrowDown");
+      date.setUTCDate(date.getUTCDate() + 7);
+      await expect(marked()).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+
+    await expect(start).toContainText(
+      date.toLocaleDateString("en", { dateStyle: "long", timeZone: "UTC" }),
+    );
+    await expect(marked()).toBeFocused();
+  });
+
   test("authenticated: a wrong number in the folded options is shown where it was typed", async ({
     authenticatedPage,
   }) => {
