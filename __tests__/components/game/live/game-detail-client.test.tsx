@@ -234,9 +234,14 @@ describe("GameDetailClient invitation", () => {
     { who: "one team is open", game: teams(false, true), said: "join a team: true, join the game: false" },
     { who: "a singles game is open", game: { canJoin: true }, said: "join a team: false, join the game: true" },
     {
-      who: "the app does not know the sport and shows no way to join",
-      game: { ...teams(true), ...unknownSport, canJoin: true },
-      said: "join a team: false, join the game: false",
+      who: "one team is open in a sport the app does not know",
+      game: { ...teams(true), ...unknownSport },
+      said: "join a team: true, join the game: false",
+    },
+    {
+      who: "a singles game is open in a sport the app does not know",
+      game: { ...unknownSport, canJoin: true },
+      said: "join a team: false, join the game: true",
     },
   ])("tells the invitation card what the server allows when $who", ({ game, said }) => {
     render(client({ ...singlesGame(null), ...game, viewerInvitation }));

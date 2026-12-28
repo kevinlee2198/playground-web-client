@@ -24,7 +24,7 @@ const teams = basketballGameDetail().participants;
 
 function renderParticipants(
   nodes: Participants["edges"][number]["node"][],
-  { canAddTeam = false } = {},
+  answers: Pick<Partial<GameDetailFragment>, "canAddTeam" | "canJoin"> = {},
 ) {
   const participants: Participants = {
     ...teams,
@@ -33,35 +33,55 @@ function renderParticipants(
   const game = basketballGameDetail({
     ...unknownSport,
     participants,
-    canJoin: true,
     canAddParticipants: true,
-    canAddTeam,
+    ...answers,
   });
   return renderWithMessages(<GameParticipants game={game} currentUserId="99" />);
 }
 
-function expectNoAddOrJoin() {
-  expect(screen.queryByRole("button", { name: /add|join/i })).toBeNull();
+function offered() {
+  return screen
+    .queryAllByRole("button", { name: /add|join/i })
+    .map((button) => button.textContent);
 }
 
-it("lists the individuals of an unknown sport as individuals, with no add or join action", () => {
-  renderParticipants([mockIndividual({ participant: mockUserRef("1", "Alice") })]);
+it.each([
+  { canJoin: true, buttons: ["Join Game"] },
+  { canJoin: false, buttons: [] },
+])(
+  "lists the individuals of an unknown sport as individuals, and offers $buttons when canJoin is $canJoin",
+  ({ canJoin, buttons }) => {
+    renderParticipants([mockIndividual({ participant: mockUserRef("1", "Alice") })], { canJoin });
 
-  expect(screen.getByRole("link", { name: "Alice" })).toBeInTheDocument();
-  expectNoAddOrJoin();
-});
+    expect(screen.getByRole("link", { name: "Alice" })).toBeInTheDocument();
+    expect(offered()).toEqual(buttons);
+  },
+);
 
-it("lists the teams of an unknown sport as teams, with Add Team and no join action", () => {
-  renderParticipants([mockTeam({ name: "Team Alpha", canJoin: true })], { canAddTeam: true });
+it("lists the teams of an unknown sport as teams, with Add Team, and Join Team where it is open", () => {
+  renderParticipants(
+    [
+      mockTeam({ id: "a", name: "Team Alpha", roster: [mockUserRef("1", "Alice")], canJoin: true }),
+      mockTeam({ id: "b", name: "Team Beta", roster: [mockUserRef("2", "Bob")], canJoin: false }),
+    ],
+    { canAddTeam: true },
+  );
 
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Add Team" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /join/i })).toBeNull();
+  expect(screen.getByText("Team Beta")).toBeInTheDocument();
+  expect(offered()).toEqual(["Add Team", "Join Team"]);
 });
 
-it("says once that an unknown sport has no participants, with no add or join action", () => {
-  renderParticipants([]);
+it.each([
+  { answers: {}, buttons: [] },
+  { answers: { canAddTeam: true }, buttons: ["Add Team"] },
+  { answers: { canJoin: true }, buttons: ["Join Game"] },
+])(
+  "says once that an unknown sport has no participants, and offers $buttons when the server allows $answers",
+  ({ answers, buttons }) => {
+    renderParticipants([], answers);
 
-  expect(screen.getAllByText(/no participants/i)).toHaveLength(1);
-  expectNoAddOrJoin();
-});
+    expect(screen.getAllByText(/no participants/i)).toHaveLength(1);
+    expect(offered()).toEqual(buttons);
+  },
+);
