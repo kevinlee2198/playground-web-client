@@ -104,6 +104,14 @@ it("does not save an edit that is longer than the server takes, and says so", ()
   expect(screen.getByText("Must be 5,000 characters or less")).toBeInTheDocument();
 });
 
+it("does not count the spaces around an edit, which are not saved", () => {
+  const longest = "x".repeat(CHAT_MESSAGE_MAX_LENGTH);
+  const onSaveEdit = edit(`${longest} `);
+
+  expect(onSaveEdit).toHaveBeenCalledExactlyOnceWith(longest);
+  expect(screen.queryByText("Must be 5,000 characters or less")).not.toBeInTheDocument();
+});
+
 it("keeps the words of an edit to read, but does not save them, where nothing can be sent", () => {
   const onSaveEdit = edit("Hello there", { canSendMessage: false });
 

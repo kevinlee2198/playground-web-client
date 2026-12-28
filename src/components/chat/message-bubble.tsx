@@ -28,7 +28,7 @@ import { cn, getInitials } from "@/lib/utils";
 import { Download, FileIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { formatMessageTime } from "./chat-utils";
+import { formatMessageTime, messageToSend } from "./chat-utils";
 import { MessageActionsMenu } from "./message-actions-menu";
 import type { ChatResourceFragment } from "./message-bubble.generated";
 import { getReplyPreviewContent } from "./message-preview-utils";
@@ -146,18 +146,13 @@ export function MessageBubble({
   const initials = getInitials(message.user);
   const time = formatMessageTime(message.createdDate, locale, timeLabels);
 
-  const isOverLimit = editContent.length > CHAT_MESSAGE_MAX_LENGTH;
+  const { trimmed, isOverLimit } = messageToSend(editContent);
   const canSaveEdit = canSendMessage && !isSavingEdit && !isOverLimit;
 
   const handleSaveEdit = () => {
     if (!canSaveEdit) return;
-    const trimmedContent = editContent.trim();
-    if (
-      trimmedContent &&
-      isTextMessage &&
-      trimmedContent !== message.content
-    ) {
-      onSaveEdit(trimmedContent);
+    if (trimmed && isTextMessage && trimmed !== message.content) {
+      onSaveEdit(trimmed);
     } else {
       onCancelEdit();
     }

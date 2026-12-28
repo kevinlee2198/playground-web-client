@@ -11,6 +11,7 @@ import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ChatAttachmentMenu } from "./chat-attachment-menu";
 import { ChatAttachmentPreview } from "./chat-attachment-preview";
+import { messageToSend } from "./chat-utils";
 import { getMessagePreviewContent } from "./message-preview-utils";
 import { ReplyPreview } from "./reply-preview";
 import { type UnsentByRoom, useUnsent } from "./unsent";
@@ -44,8 +45,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly }: MessageInputP
       : tCommon("errors.fileTooLarge", { limit: getMaxSizeLabel(chosen.type) });
   }
 
-  const trimmed = text.trim();
-  const isOverLimit = text.length > CHAT_MESSAGE_MAX_LENGTH;
+  const { trimmed, isOverLimit } = messageToSend(text);
   const attachmentError = file && fileError(file);
   const canSend =
     !isSending &&

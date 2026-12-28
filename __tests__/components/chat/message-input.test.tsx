@@ -155,6 +155,25 @@ describe("MessageInput length", () => {
   it.each([
     ["message", null],
     ["caption", photo()],
+  ])("does not count the spaces around a %s, which are not sent", async (_what, file) => {
+    onSend.mockResolvedValue(true);
+    show({ text: ` ${longest}\n`, file });
+
+    expect(screen.queryByText(/characters/)).not.toBeInTheDocument();
+    await act(async () => pressSend());
+
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: longest }));
+  });
+
+  it("does not send a message of only spaces", () => {
+    show({ text: " \n " });
+
+    expect(send()).toBeDisabled();
+  });
+
+  it.each([
+    ["message", null],
+    ["caption", photo()],
   ])("says how long a %s may be when it is longer", (_what, file) => {
     show({ text: `${longest}x`, file });
 
