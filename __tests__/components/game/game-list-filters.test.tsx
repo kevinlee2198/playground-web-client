@@ -35,7 +35,7 @@ it("offers every status under one word each, and puts the choice in the address"
 
   fireEvent.pointerDown(final, { pointerType: "mouse" });
   fireEvent.click(final);
-  expect(push).toHaveBeenCalledWith("/games?gameStatus=COMPLETE");
+  expect(push).toHaveBeenCalledWith("/games?gameStatus=COMPLETE", { scroll: false });
 });
 
 it.each([
@@ -49,7 +49,9 @@ it.each([
   fireEvent.click(screen.getAllByRole("button", { name: "Pick a date" })[button]);
   fireEvent.click(await screen.findByRole("button", { name: /July 4th, 2026/ }));
 
-  expect(push).toHaveBeenCalledWith(`/games?${new URLSearchParams({ [field]: moment })}`);
+  expect(push).toHaveBeenCalledWith(`/games?${new URLSearchParams({ [field]: moment })}`, {
+    scroll: false,
+  });
   unmount();
 
   const filtered = <GameListFilters currentFilters={{ [field]: moment }} statusChoice={null} />;

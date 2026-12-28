@@ -52,7 +52,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
       params.delete(key);
     }
 
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   const clearFilters = () => {
