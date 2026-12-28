@@ -90,9 +90,9 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
                   ? t("nav.messagesWithNew", { number: newCountText(newChats) })
                   : undefined
               }
-              onClick={(e) => {
+              onNavigate={(event) => {
                 if (isHere) {
-                  e.preventDefault();
+                  event.preventDefault();
                   tellCurrentTabPressed();
                   window.scrollTo({
                     top: 0,

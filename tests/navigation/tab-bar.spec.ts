@@ -97,6 +97,30 @@ test.describe("Tab Bar", () => {
     await expect(authenticatedPage.locator("main a[href$='/game/game-1']")).toBeVisible();
   });
 
+  test("Messages pressed with Ctrl opens the chats in a new tab, and the open chat stays open", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    answerChatPage(next, { rooms: [mockChatRoomListNode({ id: "room-open" })] });
+    answerConversations(next, [
+      {
+        room: mockChatRoomDetail({ id: "room-open" }),
+        messages: [mockTextMessage({ content: "Are you coming?" })],
+      },
+    ]);
+    await page.goto("/en/chat?room=room-open");
+    const message = page.getByLabel("Messages").getByText("Are you coming?");
+    await expect(message).toBeVisible();
+
+    const newTab = page.context().waitForEvent("page");
+    await messagesTab(page).click({ modifiers: ["ControlOrMeta"] });
+
+    await expect(await newTab).toHaveURL(/\/en\/chat$/);
+    await expect(message).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/chat\?room=room-open$/);
+  });
+
   test("the number of unread chats shows on every page and goes when they are read elsewhere", async ({
     authenticatedPage,
     next,
