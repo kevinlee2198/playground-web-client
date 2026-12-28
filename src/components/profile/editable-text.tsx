@@ -9,13 +9,7 @@ import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { cn } from "@/lib/utils";
 import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
-import {
-  type ChangeEvent,
-  type ReactNode,
-  type SubmitEvent,
-  useId,
-  useState,
-} from "react";
+import { type ChangeEvent, type ReactNode, type SubmitEvent, useId, useState } from "react";
 import { updateUser } from "./actions";
 
 interface TextFieldProps {
