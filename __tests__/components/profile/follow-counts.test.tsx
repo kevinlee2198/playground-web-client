@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
+import type { ProfileHeaderFragment } from "@/components/profile/profile-header.generated";
 import type { FollowStateChange } from "@/lib/types/follow";
 
 vi.mock("@/components/profile/follow-list-dialog", () => ({
@@ -60,20 +61,17 @@ function countButtons() {
   ];
 }
 
-function section(props: {
-  profileVisibility: "PUBLIC" | "PRIVATE";
-  viewerFollowsUser: boolean;
-}) {
+function section(profileVisible: boolean) {
   return withIntl(
     <ProfileInteractiveSection
       userId="7"
       displayName="Ada"
       initialFollowerCount={3}
       initialFollowingCount={5}
-      initialViewerFollowsUser={props.viewerFollowsUser}
+      initialViewerFollowsUser={false}
       initialUserFollowsViewer={false}
       initialViewerSentFollowRequest={null}
-      profileVisibility={props.profileVisibility}
+      profileVisible={profileVisible}
       isOwnProfile={false}
     />,
   );
@@ -119,40 +117,30 @@ describe("FollowCounts", () => {
 });
 
 describe("ProfileInteractiveSection counts", () => {
-  it("are buttons on a public account the viewer does not follow", () => {
-    render(section({ profileVisibility: "PUBLIC", viewerFollowsUser: false }));
-
-    for (const button of countButtons()) expect(button).toBeInTheDocument();
-  });
-
-  it("are plain text on a private account until the viewer follows it", () => {
-    render(section({ profileVisibility: "PRIVATE", viewerFollowsUser: false }));
-
-    for (const button of countButtons()) expect(button).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "stub follow" }));
-
-    for (const button of countButtons()) expect(button).toBeInTheDocument();
-  });
-
-  it("turn to plain text when the viewer unfollows a private account", () => {
-    render(section({ profileVisibility: "PRIVATE", viewerFollowsUser: true }));
+  it("are buttons while the server says the profile is visible, and plain text otherwise", () => {
+    const { rerender } = render(section(true));
 
     for (const button of countButtons()) expect(button).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "stub unfollow" }));
+    rerender(section(false));
 
     for (const button of countButtons()) expect(button).not.toBeInTheDocument();
     expect(screen.getByText("Followers")).toBeInTheDocument();
   });
+
+  it("follow what the person just did", () => {
+    render(section(true));
+
+    fireEvent.click(screen.getByRole("button", { name: "stub follow" }));
+    expect(screen.getByRole("button", { name: "4 Followers" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "stub unfollow" }));
+    expect(screen.getByRole("button", { name: "3 Followers" })).toBeInTheDocument();
+  });
 });
 
 describe("ProfileHeader counts", () => {
-  async function header(props: {
-    profileVisibility: "PUBLIC" | "PRIVATE";
-    isOwnProfile: boolean;
-    isAuthenticated: boolean;
-  }) {
+  async function header(user: Partial<ProfileHeaderFragment>, isAuthenticated: boolean) {
     return withIntl(
       await ProfileHeader({
         user: {
@@ -163,40 +151,36 @@ describe("ProfileHeader counts", () => {
           displayName: "Ada",
           biography: null,
           profilePicture: null,
-          profileVisibility: props.profileVisibility,
           followerCount: 3,
           followingCount: 5,
           viewerFollowsUser: null,
           userFollowsViewer: null,
           viewerSentFollowRequest: null,
+          profileVisible: true,
+          canUpdate: false,
+          canSendMessage: false,
+          ...user,
         },
-        isOwnProfile: props.isOwnProfile,
-        isAuthenticated: props.isAuthenticated,
+        isAuthenticated,
       }),
     );
   }
 
   it("are plain text for a signed-out visitor to a private profile", async () => {
-    render(
-      await header({ profileVisibility: "PRIVATE", isOwnProfile: false, isAuthenticated: false }),
-    );
+    render(await header({ profileVisible: false }, false));
 
     for (const button of countButtons()) expect(button).not.toBeInTheDocument();
     expect(screen.getByText("Followers")).toBeInTheDocument();
   });
 
   it("are buttons for a signed-out visitor to a public profile", async () => {
-    render(
-      await header({ profileVisibility: "PUBLIC", isOwnProfile: false, isAuthenticated: false }),
-    );
+    render(await header({}, false));
 
     for (const button of countButtons()) expect(button).toBeInTheDocument();
   });
 
-  it("are buttons on your own private profile", async () => {
-    render(
-      await header({ profileVisibility: "PRIVATE", isOwnProfile: true, isAuthenticated: true }),
-    );
+  it("are buttons on your own profile", async () => {
+    render(await header({ canUpdate: true }, true));
 
     for (const button of countButtons()) expect(button).toBeInTheDocument();
   });

@@ -1,40 +1,19 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { ProfileVisibility } from "@/graphql/enums.generated";
-import { canSeeFullProfile } from "@/lib/types/follow";
-import type { Resource } from "@/lib/types/resource";
 import { getInitials } from "@/lib/utils";
 import { getTranslations } from "next-intl/server";
 import { EditableBiography } from "./editable-biography";
 import { EditableDisplayName } from "./editable-display-name";
 import { FollowCounts } from "./follow-counts";
 import { ProfileAvatar } from "./profile-avatar";
+import type { ProfileHeaderFragment } from "./profile-header.generated";
 import { ProfileInteractiveSection } from "./profile-interactive-section";
 
 interface ProfileHeaderProps {
-  user: {
-    id: string;
-    username: string;
-    firstName: string | null;
-    lastName: string | null;
-    displayName: string;
-    biography: string | null;
-    profilePicture?: Resource | null;
-    profileVisibility: ProfileVisibility;
-    followerCount: number;
-    followingCount: number;
-    viewerFollowsUser: boolean | null;
-    userFollowsViewer: boolean | null;
-    viewerSentFollowRequest: { id: string } | null;
-  };
-  isOwnProfile: boolean;
+  user: ProfileHeaderFragment;
   isAuthenticated: boolean;
 }
 
-export async function ProfileHeader({
-  user,
-  isOwnProfile,
-  isAuthenticated,
-}: ProfileHeaderProps) {
+export async function ProfileHeader({ user, isAuthenticated }: ProfileHeaderProps) {
   const t = await getTranslations("profile");
 
   const initials = getInitials(user);
@@ -47,16 +26,8 @@ export async function ProfileHeader({
   return (
     <section className="mb-8">
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-        {isOwnProfile ? (
-          <ProfileAvatar
-            user={{
-              id: user.id,
-              firstName: user.firstName,
-              lastName: user.lastName,
-              displayName: user.displayName,
-              profilePicture: user.profilePicture ?? null,
-            }}
-          />
+        {user.canUpdate ? (
+          <ProfileAvatar user={user} />
         ) : (
           <Avatar className="h-24 w-24 text-2xl sm:h-32 sm:w-32">
             <AvatarImage
@@ -70,7 +41,7 @@ export async function ProfileHeader({
         )}
 
         <div className="flex flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left">
-          {isOwnProfile ? (
+          {user.canUpdate ? (
             <>
               <EditableDisplayName
                 initialDisplayName={user.displayName}
@@ -94,7 +65,7 @@ export async function ProfileHeader({
             </>
           )}
 
-          {!isOwnProfile && isAuthenticated ? (
+          {!user.canUpdate && isAuthenticated ? (
             <ProfileInteractiveSection
               userId={user.id}
               displayName={user.displayName}
@@ -102,8 +73,8 @@ export async function ProfileHeader({
               initialFollowingCount={user.followingCount}
               initialViewerFollowsUser={user.viewerFollowsUser ?? false}
               initialUserFollowsViewer={user.userFollowsViewer ?? false}
-              initialViewerSentFollowRequest={user.viewerSentFollowRequest ?? null}
-              profileVisibility={user.profileVisibility}
+              initialViewerSentFollowRequest={user.viewerSentFollowRequest}
+              profileVisible={user.profileVisible}
               isOwnProfile={false}
             />
           ) : (
@@ -111,14 +82,14 @@ export async function ProfileHeader({
               userId={user.id}
               followerCount={user.followerCount}
               followingCount={user.followingCount}
-              isOwnProfile={isOwnProfile}
-              listsVisible={canSeeFullProfile(user, isOwnProfile)}
+              isOwnProfile={user.canUpdate}
+              listsVisible={user.profileVisible}
             />
           )}
         </div>
       </div>
 
-      {isOwnProfile && (
+      {user.canUpdate && (
         <span className="sr-only">{t("editProfile")}</span>
       )}
     </section>

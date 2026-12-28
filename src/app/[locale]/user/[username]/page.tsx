@@ -1,7 +1,8 @@
-import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
 import { GameHistory } from "@/components/profile/game-history";
 import { pageFor } from "@/components/playground/page-for";
+import { PageNotLoaded } from "@/components/playground/page-not-loaded";
+import { SignInState } from "@/components/playground/sign-in-state";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import {
   Empty,
@@ -13,37 +14,31 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import type { Viewer } from "@/lib/graphql/access-token";
-import { resourceFragment } from "@/lib/graphql-fragments";
-import { authQuery, query } from "@/lib/graphql-request";
+import { asViewer } from "@/lib/graphql/as-viewer";
 import { readFor } from "@/lib/graphql/read-for";
-import { authRequest } from "@/lib/graphql/request";
-import { canSeeFullProfile } from "@/lib/types/follow";
 import { EyeOff, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { cache, Suspense } from "react";
 import { ProfileGamesDocument } from "./profile-games.generated";
+import { ProfilePageDocument } from "./profile-page.generated";
 
 interface PageProps {
   params: Promise<{ locale: string; username: string }>;
 }
 
-const getCachedUserDisplayName = cache(async (username: string) => {
-  const response = await query({
-    user: {
-      __args: { input: { username } },
-      displayName: true,
-    },
-  });
-  return response.data?.user;
-});
+const readProfile = cache((username: string) =>
+  readFor("anyone", ProfilePageDocument, { username }, ({ user }) => user),
+);
 
 export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { username } = await params;
-  const user = await getCachedUserDisplayName(username);
+  const asked = await asViewer(() => readProfile(username));
+  const user =
+    asked.kind === "asked" && asked.value.kind === "loaded" ? asked.value.data : null;
 
   return {
     title: user ? `${user.displayName} | Playground` : "Profile | Playground",
@@ -53,31 +48,9 @@ export async function generateMetadata({
   };
 }
 
-function buildUserQuery(username: string) {
-  return {
-    user: {
-      __args: { input: { username } },
-      id: true,
-      username: true,
-      firstName: true,
-      lastName: true,
-      displayName: true,
-      biography: true,
-      profileVisibility: true,
-      profilePicture: resourceFragment,
-      followerCount: true,
-      followingCount: true,
-      viewerFollowsUser: true,
-      userFollowsViewer: true,
-      viewerSentFollowRequest: { id: true },
-      gameHistoryVisible: true,
-    },
-  };
-}
-
 async function GameHistorySection({ userId }: { userId: string }) {
-  const { data } = await authRequest(ProfileGamesDocument, { userId });
-  return <GameHistory games={data?.games ?? null} />;
+  const games = await readFor("anyone", ProfileGamesDocument, { userId }, (data) => data.games);
+  return <GameHistory games={games.kind === "loaded" ? games.data : null} />;
 }
 
 function GameHistorySkeleton() {
@@ -144,35 +117,17 @@ export default function UserProfilePage({ params }: PageProps) {
 
 async function renderUserProfile(params: PageProps["params"], viewer: Viewer | null) {
   const { username } = await params;
-  const isAuthenticated = viewer !== null;
-
-  const [currentUser, userResponse] = await Promise.all([
-    isAuthenticated ? readFor("person", CurrentUserDocument, {}, ({ me }) => me) : null,
-    isAuthenticated
-      ? authQuery(buildUserQuery(username))
-      : query(buildUserQuery(username)),
-  ]);
-
-  const isOwnProfile =
-    currentUser?.kind === "loaded" && currentUser.data.username === username;
-
-  const user = userResponse.data?.user;
-
-  if (!user) {
-    notFound();
-  }
-
-  const isPrivateProfile = !canSeeFullProfile(user, isOwnProfile);
+  const profile = await readProfile(username);
+  if (profile.kind === "notFound") notFound();
+  if (profile.kind === "signIn") return <SignInState />;
+  if (profile.kind === "failed") return <PageNotLoaded />;
+  const user = profile.data;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <ProfileHeader
-        user={user}
-        isOwnProfile={isOwnProfile}
-        isAuthenticated={isAuthenticated}
-      />
+      <ProfileHeader user={user} isAuthenticated={viewer !== null} />
 
-      {isPrivateProfile ? (
+      {!user.profileVisible ? (
         <PrivateProfileNotice />
       ) : !user.gameHistoryVisible ? (
         <HiddenGameHistory displayName={user.displayName} />

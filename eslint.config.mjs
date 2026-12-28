@@ -25,7 +25,6 @@ const STILL_ON_THE_OLD_REQUESTS = [
   "__tests__/lib/graphql-fragments.test.ts",
   "__tests__/lib/graphql-request.test.ts",
   "src/app/[locale]/user/[username]/actions.ts",
-  "src/app/[locale]/user/[username]/page.tsx",
   "src/components/profile/follow-request-actions.ts",
   "src/lib/graphql-request.ts",
 ].map((file) => file.replace(/[[\]]/g, "\\$&"));

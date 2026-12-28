@@ -48,12 +48,6 @@ export const test = base.extend<TestFixtures>({
   },
 });
 
-export function withMeGuard(responseFactory: () => unknown) {
-  return answerGraphQL(({ query }) =>
-    /\bme\s*\{/.test(query) ? mockMeResponse() : responseFactory(),
-  );
-}
-
 export function withMeGuardMap(responseMap: Record<string, unknown>) {
   return answerGraphQL(({ field }) => {
     if (field === "me") return mockMeResponse();

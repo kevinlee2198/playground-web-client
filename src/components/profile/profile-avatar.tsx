@@ -8,27 +8,17 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
-import type { Resource } from "@/lib/types/resource";
 import { uploadFile } from "@/lib/upload-file";
 import { getAcceptAttribute, validateFile } from "@/lib/upload-validation";
 import { getInitials } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import type { ProfileAvatarFragment } from "./profile-avatar.generated";
 import { ProfilePictureMenu } from "./profile-picture-menu";
 import { ProfilePicturePreviewDialog } from "./profile-picture-preview-dialog";
 import { RemovePictureDialog } from "./remove-picture-dialog";
 
-interface ProfileAvatarProps {
-  user: {
-    id: string;
-    firstName: string | null;
-    lastName: string | null;
-    displayName: string;
-    profilePicture: Resource | null;
-  };
-}
-
-export function ProfileAvatar({ user }: ProfileAvatarProps) {
+export function ProfileAvatar({ user }: { user: ProfileAvatarFragment }) {
   const { profilePicture } = user;
   const t = useTranslations("profile.picture");
   const tErrors = useTranslations("common.errors");

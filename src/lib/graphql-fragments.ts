@@ -1,24 +1,3 @@
-export const resourceFragment = {
-  __typename: true,
-  id: true,
-  filename: true,
-  size: true,
-  mimeType: true,
-  downloadUrl: true,
-  createdDate: true,
-  __on: [
-    {
-      __typeName: "ImageResource",
-      width: true,
-      height: true,
-      thumbnailUrl: true,
-    },
-    {
-      __typeName: "FileResource",
-    },
-  ],
-};
-
 export const followUserStateFragment = {
   id: true,
   viewerFollowsUser: true,

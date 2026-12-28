@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
+import { test, expect } from "../fixtures/test-fixtures";
 import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
-import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { ProfilePageDocument } from "@/app/[locale]/user/[username]/profile-page.generated";
 import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
 import { FollowingDocument } from "@/app/api/read/following/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
@@ -14,11 +14,8 @@ import { mockImageResource } from "../fixtures/mock-data/chat";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 import { mockUserRef } from "../fixtures/mock-data/games";
-import {
-  mockOwnUserResponse,
-  mockUserNotFoundResponse,
-  mockUserResponse,
-} from "../fixtures/mock-data/user";
+import { mockOwnProfile, mockProfile } from "../fixtures/mock-data/user";
+import { answerOwnProfile, answerProfile, noProfile } from "../fixtures/profile-answers";
 import { OTHER_USER_ID } from "../fixtures/test-ids";
 import { acceptUpload, pngFile } from "../fixtures/upload-answers";
 
@@ -34,14 +31,14 @@ function answerGamesOnlyWithAuth(next: NextFixture) {
   );
 }
 
-function hiddenHistoryHandler(userOverrides: Record<string, unknown> = {}) {
-  return withMeGuardMap({
-    user: mockUserResponse({ gameHistoryVisible: false, ...userOverrides }),
-  });
-}
-
 function editName(page: Page) {
   return page.getByRole("main").getByRole("button", { name: "Edit display name" });
+}
+
+function personButtons(page: Page, displayName: string) {
+  return [`Follow ${displayName}`, "Message", "More options"].map((name) =>
+    page.getByRole("main").getByRole("button", { name, exact: true }),
+  );
 }
 
 function mockFollow(id: string, displayName: string, viewerFollowsUser: boolean | null = false) {
@@ -81,17 +78,24 @@ async function expectHiddenGameHistory(page: Page) {
   await expect(
     page.getByText("Other User doesn't show their games on their profile."),
   ).toBeVisible();
+  await expect(page.getByText("This account is private")).toHaveCount(0);
 }
 
 test.describe("User Profile Page", () => {
-  test("[CRITICAL] unauthenticated: public profile renders", async ({
+  test("[CRITICAL] unauthenticated: public profile renders, without buttons for a person", async ({
     unauthenticatedPage,
     next,
   }) => {
+    answerProfile(next);
     answerProfileGames(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByRole("heading", { name: "Other User" })).toBeVisible();
     await expect(unauthenticatedPage.getByText("@otheruser")).toBeVisible();
+    await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
+    await expect(editName(unauthenticatedPage)).toHaveCount(0);
+    for (const button of personButtons(unauthenticatedPage, "Other User")) {
+      await expect(button).toHaveCount(0);
+    }
   });
 
   test("a refused direct chat shows that the person no longer follows back", async ({
@@ -100,11 +104,15 @@ test.describe("User Profile Page", () => {
   }) => {
     let userFollowsViewer = true;
     next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "user"
-          ? mockUserResponse({ viewerFollowsUser: true, userFollowsViewer })
-          : undefined,
-      ),
+      answer(ProfilePageDocument, () => ({
+        data: {
+          user: mockProfile({
+            viewerFollowsUser: true,
+            userFollowsViewer,
+            canSendMessage: userFollowsViewer,
+          }),
+        },
+      })),
     );
     answerProfileGames(next);
     next.onFetch(
@@ -136,30 +144,25 @@ test.describe("User Profile Page", () => {
     await expect(message).toBeFocused();
   });
 
-  test("[CRITICAL] authenticated own profile: renders with edit", async ({
+  test("[CRITICAL] authenticated own profile: renders with edit, and no Follow, Message or Block", async ({
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      answerGraphQL(({ query }) => {
-        if (/\buser\s*[\({]/.test(query)) return mockOwnUserResponse();
-        return { data: {} };
-      }),
-    );
+    answerOwnProfile(next);
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/testuser");
     await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
     await expect(editName(authenticatedPage)).toBeVisible();
+    await expect(authenticatedPage.getByText("No games yet.")).toBeVisible();
+    for (const button of personButtons(authenticatedPage, "Test User")) {
+      await expect(button).toHaveCount(0);
+    }
   });
 
   test("authenticated own profile: a new photo appears", async ({ authenticatedPage, next }) => {
     let profilePicture: ReturnType<typeof mockImageResource> | null = null;
     next.onFetch(
-      answerGraphQL(({ field }) =>
-        field === "user"
-          ? { data: { user: { ...mockOwnUserResponse().data.user, profilePicture } } }
-          : undefined,
-      ),
+      answer(ProfilePageDocument, () => ({ data: { user: mockOwnProfile({ profilePicture }) } })),
     );
     answerProfileGames(next);
     acceptUpload(next);
@@ -187,32 +190,88 @@ test.describe("User Profile Page", () => {
     await expect(preview).toHaveCount(0);
   });
 
-  test("a current user that cannot be read leaves the profile there, without editing", async ({
+  test("authenticated other profile: renders with Follow, Message and Block, and no edit", async ({
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(answerGraphQL(({ field }) => (field === "user" ? mockOwnUserResponse() : undefined)));
-    next.onFetch(answer(CurrentUserDocument, () => new Response(null, { status: 500 })));
-    answerProfileGames(next);
-    await authenticatedPage.goto("/en/user/testuser");
-    await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
-    await expect(editName(authenticatedPage)).toHaveCount(0);
-  });
-
-  test("authenticated other profile: renders", async ({
-    authenticatedPage,
-    next,
-  }) => {
+    answerProfile(next);
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(authenticatedPage.getByRole("heading", { name: "Other User" })).toBeVisible();
+    await expect(authenticatedPage.getByText("No games yet.")).toBeVisible();
+    for (const button of personButtons(authenticatedPage, "Other User")) {
+      await expect(button).toBeVisible();
+    }
+    await expect(editName(authenticatedPage)).toHaveCount(0);
+  });
+
+  test("the person is read once for the page and its title", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const asked: string[] = [];
+    next.onFetch(
+      answer(ProfilePageDocument, ({ username }) => {
+        asked.push(username);
+        return { data: { user: mockProfile() } };
+      }),
+    );
+    answerProfileGames(next);
+    await authenticatedPage.goto("/en/user/otheruser");
+    await expect(authenticatedPage.getByText("No games yet.")).toBeVisible();
+    await expect(authenticatedPage).toHaveTitle("Other User | Playground");
+    expect(asked).toEqual(["otheruser"]);
+  });
+
+  test("a hidden person looks like a missing one, and the page never names them", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    next.onFetch(
+      answer(ProfilePageDocument, ({ username }, headers) =>
+        username === "otheruser" && !headers.has("authorization")
+          ? { data: { user: mockProfile() } }
+          : noProfile("NOT_FOUND"),
+      ),
+    );
+
+    for (const username of ["otheruser", "doesnotexist"]) {
+      const response = await authenticatedPage.goto(`/en/user/${username}`);
+      await expect(authenticatedPage.getByText("User not found")).toBeVisible();
+      await expect(authenticatedPage).toHaveTitle("Profile | Playground");
+      expect((await response!.text()).includes("Other User")).toBe(false);
+    }
+  });
+
+  test("a profile that could not be loaded offers to try again, and loads", async ({
+    unauthenticatedPage,
+    next,
+  }) => {
+    let backendDown = true;
+    next.onFetch(
+      answer(ProfilePageDocument, () =>
+        backendDown ? noProfile("INTERNAL_ERROR") : { data: { user: mockProfile() } },
+      ),
+    );
+    answerProfileGames(next);
+    await unauthenticatedPage.goto("/en/user/otheruser");
+    const failure = unauthenticatedPage.getByRole("heading", { name: "This page couldn't load." });
+    await expect(failure).toBeVisible();
+    await expect(unauthenticatedPage.getByText("User not found")).toHaveCount(0);
+
+    backendDown = false;
+    await unauthenticatedPage.getByRole("button", { name: "Try again" }).click();
+
+    await expect(unauthenticatedPage.getByRole("heading", { name: "Other User" })).toBeVisible();
+    await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
+    await expect(failure).toHaveCount(0);
   });
 
   test("[CRITICAL] profile not found: shows 404", async ({
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(answerGraphQL(() => mockUserNotFoundResponse()));
+    next.onFetch(answer(ProfilePageDocument, () => noProfile("NOT_FOUND")));
     await unauthenticatedPage.goto("/en/user/doesnotexist");
     await expect(unauthenticatedPage.getByText("404")).toBeVisible();
     await expect(
@@ -221,6 +280,7 @@ test.describe("User Profile Page", () => {
   });
 
   test("game history section renders", async ({ unauthenticatedPage, next }) => {
+    answerProfile(next);
     answerProfileGames(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(
@@ -232,6 +292,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
+    answerProfile(next);
     answerGamesOnlyWithAuth(next);
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(
@@ -243,6 +304,7 @@ test.describe("User Profile Page", () => {
     unauthenticatedPage,
     next,
   }) => {
+    answerProfile(next);
     answerGamesOnlyWithAuth(next);
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expect(unauthenticatedPage.getByText("No games yet.")).toBeVisible();
@@ -252,6 +314,7 @@ test.describe("User Profile Page", () => {
     unauthenticatedPage,
     next,
   }) => {
+    answerProfile(next);
     let backendDown = true;
     next.onFetch(
       answer(ProfileGamesDocument, () =>
@@ -280,6 +343,7 @@ test.describe("User Profile Page", () => {
     unauthenticatedPage,
     next,
   }) => {
+    answerProfile(next);
     next.onFetch(
       answer(ProfileGamesDocument, () => ({
         data: { games: mockGameList(historyGames) },
@@ -303,7 +367,7 @@ test.describe("User Profile Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(hiddenHistoryHandler());
+    answerProfile(next, { gameHistoryVisible: false });
     await unauthenticatedPage.goto("/en/user/otheruser");
     await expectHiddenGameHistory(unauthenticatedPage);
   });
@@ -312,7 +376,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(hiddenHistoryHandler());
+    answerProfile(next, { gameHistoryVisible: false });
     await authenticatedPage.goto("/en/user/otheruser");
     await expectHiddenGameHistory(authenticatedPage);
   });
@@ -321,15 +385,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          profileVisibility: "PRIVATE",
-          viewerFollowsUser: false,
-          gameHistoryVisible: false,
-        }),
-      }),
-    );
+    answerProfile(next, { profileVisible: false, gameHistoryVisible: false });
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(
       authenticatedPage.getByText("This account is private"),
@@ -343,16 +399,12 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          profileVisibility: "PRIVATE",
-          viewerFollowsUser: false,
-          followerCount: 3,
-          followingCount: 5,
-        }),
-      }),
-    );
+    answerProfile(next, {
+      profileVisible: false,
+      gameHistoryVisible: false,
+      followerCount: 3,
+      followingCount: 5,
+    });
     await authenticatedPage.goto("/en/user/otheruser");
     const main = authenticatedPage.getByRole("main");
     await expect(
@@ -368,7 +420,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 3 }) }));
+    answerProfile(next, { followerCount: 3 });
     next.onFetch(answer(FollowersDocument, () => ({ data: { user: { followers: null } } })));
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
@@ -383,7 +435,7 @@ test.describe("User Profile Page", () => {
     unauthenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 1 }) }));
+    answerProfile(next, { followerCount: 1 });
     next.onFetch(
       answer(FollowersDocument, ({ userId }, headers) => {
         expect(userId).toBe(OTHER_USER_ID);
@@ -408,9 +460,9 @@ test.describe("User Profile Page", () => {
   }) => {
     const nextPagesAsked: string[] = [];
     const release = Promise.withResolvers<void>();
+    answerProfile(next, { followerCount: 23 });
     next.onFetch(
       answerGraphQL(({ field }) => {
-        if (field === "user") return mockUserResponse({ followerCount: 23 });
         if (field === "followUser") {
           return {
             data: {
@@ -457,7 +509,7 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(withMeGuardMap({ user: mockUserResponse({ followerCount: 21 }) }));
+    answerProfile(next, { followerCount: 21 });
     next.onFetch(
       answer(FollowersDocument, ({ after }) => ({
         data: { user: { followers: after ? mockFollowers(21, 21) : firstFollowersPage } },
@@ -484,8 +536,7 @@ test.describe("User Profile Page", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("a follower's buttons are inside the window", async ({ authenticatedPage, next }) => {
-      const own = mockOwnUserResponse();
-      next.onFetch(withMeGuardMap({ user: { data: { user: { ...own.data.user, followerCount: 1 } } } }));
+      answerOwnProfile(next, { followerCount: 1 });
       next.onFetch(
         answer(FollowersDocument, () => {
           const ada = mockFollow("11", "Ada Lovelace");
@@ -513,28 +564,12 @@ test.describe("User Profile Page", () => {
     });
   });
 
-  test("followed private profile with hidden history shows the hidden state, not the private notice", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    next.onFetch(
-      hiddenHistoryHandler({
-        profileVisibility: "PRIVATE",
-        viewerFollowsUser: true,
-      }),
-    );
-    await authenticatedPage.goto("/en/user/otheruser");
-    await expectHiddenGameHistory(authenticatedPage);
-    await expect(
-      authenticatedPage.getByText("This account is private"),
-    ).toHaveCount(0);
-  });
-
   test("a logged date-only history card shows its day without relative wording", async ({
     authenticatedPage,
     next,
   }) => {
     const { day, cardDate, game } = mockRecentDateOnlyGame();
+    answerProfile(next);
     answerProfileGames(next, [game]);
     await authenticatedPage.goto("/en/user/otheruser");
     const card = authenticatedPage.locator("main a[href$='/game/game-logged-1']");
@@ -554,12 +589,9 @@ test.describe("User Profile Page", () => {
       followerCount: 1,
       followingCount: 1,
     });
+    answerOwnProfile(next, { followingCount: 1 });
     next.onFetch(
       answerGraphQL(async ({ field }) => {
-        if (field === "user") {
-          const own = mockOwnUserResponse();
-          return { data: { user: { ...own.data.user, followingCount: 1 } } };
-        }
         if (field === "unfollowUser") {
           await new Promise((resolve) => setTimeout(resolve, 500));
           return {

@@ -1,7 +1,6 @@
 "use client";
 
-import type { ProfileVisibility } from "@/graphql/enums.generated";
-import { canSeeFullProfile, type FollowStateChange } from "@/lib/types/follow";
+import type { FollowStateChange } from "@/lib/types/follow";
 import { useState } from "react";
 import { FollowActions } from "./follow-actions";
 import { FollowCounts } from "./follow-counts";
@@ -14,7 +13,7 @@ interface ProfileInteractiveSectionProps {
   initialViewerFollowsUser: boolean;
   initialUserFollowsViewer: boolean;
   initialViewerSentFollowRequest: { id: string } | null;
-  profileVisibility: ProfileVisibility;
+  profileVisible: boolean;
   isOwnProfile: boolean;
 }
 
@@ -26,21 +25,16 @@ export function ProfileInteractiveSection({
   initialViewerFollowsUser,
   initialUserFollowsViewer,
   initialViewerSentFollowRequest,
-  profileVisibility,
+  profileVisible,
   isOwnProfile,
 }: ProfileInteractiveSectionProps) {
   const [followerCount, setFollowerCount] = useState(initialFollowerCount);
-  const [viewerFollowsUser, setViewerFollowsUser] = useState(
-    initialViewerFollowsUser,
-  );
 
   function handleFollowChange(change: FollowStateChange) {
     if (change.type === "followed") {
       setFollowerCount((prev) => prev + 1);
-      setViewerFollowsUser(true);
     } else if (change.type === "unfollowed") {
       setFollowerCount((prev) => prev - 1);
-      setViewerFollowsUser(false);
     }
   }
 
@@ -51,16 +45,13 @@ export function ProfileInteractiveSection({
         followerCount={followerCount}
         followingCount={initialFollowingCount}
         isOwnProfile={isOwnProfile}
-        listsVisible={canSeeFullProfile(
-          { profileVisibility, viewerFollowsUser },
-          isOwnProfile,
-        )}
+        listsVisible={profileVisible}
       />
       {!isOwnProfile ? (
         <FollowActions
           userId={userId}
           displayName={displayName}
-          viewerFollowsUser={viewerFollowsUser}
+          viewerFollowsUser={initialViewerFollowsUser}
           userFollowsViewer={initialUserFollowsViewer}
           initialViewerSentFollowRequest={initialViewerSentFollowRequest}
           onFollowChange={handleFollowChange}

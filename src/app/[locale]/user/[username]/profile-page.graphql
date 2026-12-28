@@ -1,0 +1,6 @@
+query ProfilePage($username: String!) {
+  user(input: { username: $username }) {
+    ...ProfileHeader
+    gameHistoryVisible
+  }
+}

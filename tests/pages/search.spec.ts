@@ -5,6 +5,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerProfileGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
+import { answerProfile } from "../fixtures/profile-answers";
 
 const alice = mockFoundUser({ id: "alice", username: "alice", displayName: "Alice" });
 const bob = mockFoundUser({ id: "bob", username: "bob", displayName: "Bob" });
@@ -297,6 +298,7 @@ test.describe("Search Page", () => {
     const viewport = { width: 390, height: 844 };
     await page.setViewportSize(viewport);
     answerFeed(next);
+    answerProfile(next, { username: "alice", displayName: "Alice" });
     answerProfileGames(next);
     answerSearches(next);
     await page.goto("/en");

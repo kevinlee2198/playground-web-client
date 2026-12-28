@@ -1,11 +1,10 @@
-import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
+import { test, expect, withMeGuardMap } from "../fixtures/test-fixtures";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import {
   FollowRequestsDocument,
   type FollowRequestsQueryVariables,
 } from "@/app/api/read/follow-requests/follow-requests.generated";
 import { answer, answerGraphQL } from "../fixtures/graphql-mock";
-import { mockUserResponse } from "../fixtures/mock-data/user";
 import {
   mockFollowRequest,
   mockFollowRequestSentResponse,
@@ -21,6 +20,7 @@ import {
   answerPrivacyPage,
 } from "../fixtures/settings-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { answerProfile } from "../fixtures/profile-answers";
 import { settingsNav } from "../fixtures/settings-nav";
 
 test.describe("Follow Requests", () => {
@@ -29,16 +29,12 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          profileVisibility: "PRIVATE",
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: { id: "req-1" },
-        }),
-        followUser: mockFollowRequestSentResponse(),
-      }),
-    );
+    answerProfile(next, {
+      profileVisible: false,
+      gameHistoryVisible: false,
+      viewerFollowsUser: false,
+      viewerSentFollowRequest: { id: "req-1" },
+    });
 
     await authenticatedPage.goto("/en/user/otheruser");
     const button = authenticatedPage.getByRole("button", { name: /cancel follow request/i });
@@ -50,16 +46,12 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          profileVisibility: "PRIVATE",
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: null,
-        }),
-        followUser: mockFollowRequestSentResponse(),
-      }),
-    );
+    answerProfile(next, {
+      profileVisible: false,
+      gameHistoryVisible: false,
+      viewerFollowsUser: false,
+    });
+    next.onFetch(withMeGuardMap({ followUser: mockFollowRequestSentResponse() }));
 
     await authenticatedPage.goto("/en/user/otheruser");
 
@@ -74,15 +66,8 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: null,
-        }),
-        followUser: mockFollowUserResponse(),
-      }),
-    );
+    answerProfile(next, { viewerFollowsUser: false });
+    next.onFetch(withMeGuardMap({ followUser: mockFollowUserResponse() }));
 
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
@@ -98,15 +83,8 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: { id: "req-1" },
-        }),
-        cancelFollowRequest: mockCancelFollowRequestResponse(),
-      }),
-    );
+    answerProfile(next, { viewerFollowsUser: false, viewerSentFollowRequest: { id: "req-1" } });
+    next.onFetch(withMeGuardMap({ cancelFollowRequest: mockCancelFollowRequestResponse() }));
 
     answerProfileGames(next);
     await authenticatedPage.goto("/en/user/otheruser");
@@ -122,13 +100,12 @@ test.describe("Follow Requests", () => {
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() => mockUserResponse({
-        profileVisibility: "PRIVATE",
-        viewerFollowsUser: false,
-        viewerSentFollowRequest: { id: "req-1" },
-      })),
-    );
+    answerProfile(next, {
+      profileVisible: false,
+      gameHistoryVisible: false,
+      viewerFollowsUser: false,
+      viewerSentFollowRequest: { id: "req-1" },
+    });
 
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(authenticatedPage.getByText(/this account is private/i)).toBeVisible();

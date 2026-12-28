@@ -1,48 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Viewer } from "@/lib/graphql/access-token";
 import { validateOperation } from "../helpers/schema-contract";
 
-const { query, authQuery, authMutate, exchange } = vi.hoisted(() => ({
-  query: vi.fn(),
-  authQuery: vi.fn(),
-  authMutate: vi.fn(),
-  exchange: vi.fn(),
-}));
+const { authMutate } = vi.hoisted(() => ({ authMutate: vi.fn() }));
 
-vi.mock("@/lib/graphql-request", () => ({ query, authQuery, authMutate }));
-vi.mock("@/lib/graphql/exchange", () => ({ exchange }));
-vi.mock("@/components/playground/page-for", () => ({
-  pageFor: (_needs: string, render: (viewer: Viewer) => Promise<unknown>) =>
-    render({ subject: "subject", session: "session", name: "Bob" }),
-}));
+vi.mock("@/lib/graphql-request", () => ({ authMutate }));
 
 import * as user from "@/app/[locale]/user/[username]/actions";
-import UserProfilePage, { generateMetadata } from "@/app/[locale]/user/[username]/page";
-
-const params = Promise.resolve({ locale: "en", username: "bob" });
 
 beforeEach(() => {
-  query.mockResolvedValue({ data: null, errors: [] });
-  authQuery.mockResolvedValue({ data: null, errors: [] });
   authMutate.mockResolvedValue({ data: null, errors: [{ message: "Not answered" }] });
-  exchange.mockResolvedValue({ kind: "answer", data: null, errors: [] });
 });
 
 describe("requests without a typed document match the schema", () => {
-  it("the title of the profile page", async () => {
-    await generateMetadata({ params });
-
-    expect(query).toHaveBeenCalledTimes(1);
-    expect(validateOperation("query", query.mock.calls[0][0])).toEqual([]);
-  });
-
-  it("the profile page", async () => {
-    await expect(UserProfilePage({ params })).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
-
-    expect(authQuery).toHaveBeenCalledTimes(1);
-    expect(validateOperation("query", authQuery.mock.calls[0][0])).toEqual([]);
-  });
-
   it.each<[string, () => Promise<unknown>]>([
     ["followUser", () => user.followUser("1")],
     ["unfollowUser", () => user.unfollowUser("1")],
