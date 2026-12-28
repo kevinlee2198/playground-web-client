@@ -244,6 +244,7 @@ export function GameDetailActions({ game }: GameDetailActionsProps) {
             currentVisibility={game.visibility}
             currentStatEntryMode={game.statEntryMode}
             onSuccess={() => setShowUpdateDialog(false)}
+            onCancel={() => setShowUpdateDialog(false)}
           />
         </DialogContent>
       </Dialog>

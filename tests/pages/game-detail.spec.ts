@@ -653,7 +653,7 @@ test.describe("Game Detail Page", () => {
 
     await openGameMenu(page);
     await page.getByRole("menuitem", { name: "Edit Game" }).click();
-    await dialog.getByRole("button", { name: "Close" }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
   });
 
