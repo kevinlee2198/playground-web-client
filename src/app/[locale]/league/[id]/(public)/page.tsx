@@ -88,11 +88,12 @@ async function renderLeague(
           <SportIcon sportType={league.sportType} size="sm" />
           {t(`sports.${league.sportType}`)}
         </TypographyMuted>
-        {season && seasons.length > 1 ? (
-          <SeasonSelect seasons={seasons} seasonId={season.id} />
-        ) : (
-          <TypographyMuted>{season?.name}</TypographyMuted>
-        )}
+        {season &&
+          (seasons.length > 1 ? (
+            <SeasonSelect seasons={seasons} seasonId={season.id} />
+          ) : (
+            <TypographyMuted>{season.name}</TypographyMuted>
+          ))}
       </div>
 
       {season ? (
