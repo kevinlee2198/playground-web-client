@@ -989,7 +989,7 @@
       "approvePerson": "Approve {name}",
       "approved": "Approved",
       "declined": "Declined",
-      "notAvailable": "Request no longer available"
+      "noLongerPending": "Already answered or withdrawn"
     }
   },
   "block": {

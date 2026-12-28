@@ -726,7 +726,7 @@ describe("NotificationBell when no answer comes", () => {
 
     await press("Approve Alice");
 
-    expect(screen.getByText("Request no longer available")).toBeInTheDocument();
+    expect(screen.getByText("Already answered or withdrawn")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve Alice" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve Bob" })).toBeEnabled();
   });

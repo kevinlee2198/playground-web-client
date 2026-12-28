@@ -25,6 +25,13 @@ function renderLink(chunks: React.ReactNode): React.ReactNode {
   return <strong className="font-semibold">{chunks}</strong>;
 }
 
+function focusEntryAfter(buttons: HTMLSpanElement) {
+  const entry = buttons.closest("a");
+  return () => {
+    if (buttons.contains(document.activeElement)) queueMicrotask(() => entry?.focus());
+  };
+}
+
 function getNotificationContent(
   notification: NotificationEntryFragment,
   tNotif: Translator<"notifications.templates">,
@@ -158,7 +165,7 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
     if (content.followRequest == null) {
       return (
         <TypographySmall className="mt-2 text-muted-foreground">
-          {tFollow("notAvailable")}
+          {tFollow("noLongerPending")}
         </TypographySmall>
       );
     }
@@ -172,10 +179,11 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
     }
 
     return (
-      <span className="mt-2 flex gap-2">
+      <span ref={focusEntryAfter} className="mt-2 flex gap-2">
         <Button
           size="sm"
           disabled={isActionPending}
+          focusableWhenDisabled
           aria-label={tFollow("approvePerson", { name: requesterName })}
           onClick={(e) => stopAndHandle(e, "approved")}
         >
@@ -185,6 +193,7 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
           size="sm"
           variant="outline"
           disabled={isActionPending}
+          focusableWhenDisabled
           aria-label={tCommon("actions.declinePerson", { name: requesterName })}
           onClick={(e) => stopAndHandle(e, "declined")}
         >

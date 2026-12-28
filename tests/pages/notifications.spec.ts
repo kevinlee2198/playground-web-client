@@ -2,7 +2,10 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { ReadNotificationsDocument } from "@/components/notification/actions.generated";
-import { ApproveFollowRequestDocument } from "@/components/profile/actions.generated";
+import {
+  ApproveFollowRequestDocument,
+  DeclineFollowRequestDocument,
+} from "@/components/profile/actions.generated";
 import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
@@ -129,7 +132,7 @@ test.describe("Notifications", () => {
     expect(markedDates).toEqual([started.createdDate, missed.createdDate]);
   });
 
-  test("a follow request is approved in the bell, which stays open", async ({
+  test("a follow request is approved in the bell, which stays open and keeps the keyboard at the entry", async ({
     authenticatedPage,
     next,
   }) => {
@@ -148,9 +151,46 @@ test.describe("Notifications", () => {
     await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
     const panel = authenticatedPage.getByRole("dialog");
 
-    await panel.getByRole("button", { name: "Approve Alice" }).click();
+    await panel.getByRole("button", { name: "Approve Alice" }).press("Enter");
     await expect(panel.getByText("Approved", { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Approve Alice" })).toHaveCount(0);
+    await expect(panel.getByRole("link", { name: /Approved$/ })).toBeFocused();
+  });
+
+  test("the keyboard stays on Decline when it failed, and goes to the entry when the request is gone", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let entry = followRequest;
+    let attempts = 0;
+    answerNotifications(next, () => [entry]);
+    next.onFetch(
+      answer(DeclineFollowRequestDocument, () => {
+        attempts += 1;
+        if (attempts === 1) return new Response(null, { status: 500 });
+        entry = { ...followRequest, followRequest: null };
+        return {
+          data: {
+            declineFollowRequest: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+    const panel = authenticatedPage.getByRole("dialog");
+    const decline = panel.getByRole("button", { name: "Decline Alice" });
+
+    await decline.press("Enter");
+    await expect(authenticatedPage.getByText("Something went wrong. Try again.")).toBeVisible();
+    await expect(decline).toBeEnabled();
+    await expect(decline).toBeFocused();
+
+    await authenticatedPage.keyboard.press("Enter");
+    await expect(
+      panel.getByRole("link", { name: /Already answered or withdrawn$/ }),
+    ).toBeFocused();
   });
 
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({

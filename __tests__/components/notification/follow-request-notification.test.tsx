@@ -181,10 +181,10 @@ describe("FollowRequestReceivedNotification", () => {
     },
   );
 
-  it("shows 'Request no longer available' when followRequest is null", () => {
+  it("says that the request was answered or withdrawn when followRequest is null", () => {
     renderReceived({ followRequest: null });
 
-    expect(screen.getByText("Request no longer available")).toBeInTheDocument();
+    expect(screen.getByText("Already answered or withdrawn")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approve/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Decline/i })).not.toBeInTheDocument();
   });
@@ -203,7 +203,7 @@ describe("FollowRequestReceivedNotification", () => {
     expect(stopPropagationSpy).toHaveBeenCalled();
   });
 
-  it("disables both buttons while action is pending", async () => {
+  it("keeps both buttons focusable, without effect, while action is pending", async () => {
     let resolveApprove!: (value: unknown) => void;
     mockApproveFollowRequest.mockReturnValue(
       new Promise((resolve) => {
@@ -219,9 +219,15 @@ describe("FollowRequestReceivedNotification", () => {
     fireEvent.click(approveButton);
 
     await waitFor(() => {
-      expect(approveButton).toBeDisabled();
+      expect(approveButton).toHaveAttribute("aria-disabled", "true");
     });
-    expect(declineButton).toBeDisabled();
+    expect(approveButton).not.toHaveAttribute("disabled");
+    expect(declineButton).toHaveAttribute("aria-disabled", "true");
+    expect(declineButton).not.toHaveAttribute("disabled");
+
+    const followsTheLink = fireEvent.click(declineButton);
+    expect(followsTheLink).toBe(false);
+    expect(mockDeclineFollowRequest).not.toHaveBeenCalled();
 
     resolveApprove(WORKED);
 
