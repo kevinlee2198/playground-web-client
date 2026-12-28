@@ -1,4 +1,4 @@
-# From the backend at 3420dca083f57db92b1a53f7bcb2640c6f860f4d
+# From the backend at f062f8b99ce724a7607d264b169a31152e5f3461
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -20,7 +20,7 @@ enum Action {
   ADD_MEDIA
   """Delete media that someone else added."""
   MODERATE_MEDIA
-  """Game: a singles game. TeamInstance: this team."""
+  """Game: a singles game. TeamInstance: this team. False when it is full."""
   JOIN
   LEAVE
   SEND_MESSAGE
@@ -1323,6 +1323,7 @@ type Game implements Node {
   court: String
   """
   Whether this game is open for anyone with a user account to join, or invite-only.
+  In a league's game the league fills the sides, whatever the visibility.
   """
   visibility: GameVisibility!
   """
@@ -1537,7 +1538,7 @@ input AddTeamInstanceInput {
 """
 Add an individual participant to a game.
 Use for individual sports (singles tennis, 3v3 basketball).
-Adding someone who is already in the game returns their participant.
+Adding someone who is already in the game returns their participant. Refused when both sides are taken.
 """
 input AddIndividualParticipantInput {
   gameId: ID!
@@ -6418,17 +6419,25 @@ input OwnPlaceInput {
   coordinates: CoordinatesInput
 }
 
-"""The city and the country may not be blank."""
+"""The city and the country may not be blank. An address that breaks this or a limit is rejected with a BAD_REQUEST error."""
 input AddressInput {
+  """At most 200 characters."""
   street: String
+  """At most 100 characters."""
   city: String!
+  """At most 100 characters."""
   state: String
+  """At most 20 characters."""
   postalCode: String
+  """At most 100 characters."""
   country: String!
 }
 
+"""A point outside these ranges is rejected with a BAD_REQUEST error."""
 input CoordinatesInput {
+  """From -90 to 90."""
   latitude: Float!
+  """From -180 to 180."""
   longitude: Float!
 }
 
