@@ -1,0 +1,101 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { readSeasonGames as ReadSeasonGames } from "@/app/api/read/season-games/read-season-games";
+import { GameStatus } from "@/graphql/enums.generated";
+import {
+  mockSeasonGame,
+  mockSeasonGames,
+  mockSide,
+} from "../../../tests/fixtures/mock-data/league";
+import { stubIntersectionObserver } from "../../helpers/intersection-observer";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+
+const { readSeasonGames } = vi.hoisted(() => ({ readSeasonGames: vi.fn<typeof ReadSeasonGames>() }));
+
+vi.mock("@/app/api/read/season-games/read-season-games", () => ({ readSeasonGames }));
+vi.mock("@/i18n/navigation", () => ({
+  Link: (props: React.ComponentProps<"a">) => <a {...props} />,
+}));
+
+import { SeasonGames } from "@/components/league/season-games";
+
+function renderGames(firstPage: Parameters<typeof SeasonGames>[0]["firstPage"]) {
+  renderWithMessages(<SeasonGames leagueId="7" seasonId="71" firstPage={firstPage} />);
+}
+
+afterEach(() => {
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("a game of the season", () => {
+  it.each([
+    ["planned", { gameStatus: GameStatus.SCHEDULED }, "Reds Blues"],
+    ["cancelled", { gameStatus: GameStatus.CANCELLED }, "Cancelled Reds Blues"],
+    ["live without a score", { gameStatus: GameStatus.IN_PROGRESS }, "Live Reds Blues"],
+    ["over without a score", { gameStatus: GameStatus.COMPLETE }, "No score yet Reds Blues"],
+    ["forfeited", { gameStatus: GameStatus.FORFEITED }, "Forfeited Reds Blues"],
+    [
+      "live",
+      { gameStatus: GameStatus.IN_PROGRESS, sides: [mockSide("Reds", 1), mockSide("Blues", 0)] },
+      "Live Reds 1 Blues 0",
+    ],
+    [
+      "over and not confirmed",
+      { gameStatus: GameStatus.COMPLETE, sides: [mockSide("Reds", 3), mockSide("Blues", 1)] },
+      "Not confirmed yet Reds 3 Blues 1",
+    ],
+    [
+      "a confirmed tie without goals",
+      { gameStatus: GameStatus.FINALIZED, sides: [mockSide("Reds", 0), mockSide("Blues", 0)] },
+      "Final Reds 0 Blues 0",
+    ],
+    ["of a team without a name", { sides: [mockSide(null), mockSide("Blues")] }, "Unnamed Team Blues"],
+  ])("%s says so", (_what, game, text) => {
+    stubIntersectionObserver();
+    renderGames(mockSeasonGames([mockSeasonGame({ startDate: "2027-01-06T00:20:00Z", ...game })]));
+
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/game-1");
+    expect(link).toHaveAccessibleName(`7:20 PM ${text}`);
+  });
+
+  it("shows the sets won in a sport with sets", () => {
+    stubIntersectionObserver();
+    const sides = [3, 1].map((setsWon) => ({
+      ...mockSide(`Team ${setsWon}`),
+      score: { __typename: "SetsScore" as const, setsWon },
+    }));
+    renderGames(mockSeasonGames([mockSeasonGame({ gameStatus: GameStatus.FINALIZED, sides })]));
+
+    expect(screen.getByRole("link")).toHaveAccessibleName("7:00 PM Final Team 3 3 Team 1 1");
+  });
+});
+
+it("continues a day on the next page under the same heading, and asks for that page once", async () => {
+  const { intersect, intersectIfObserved } = stubIntersectionObserver();
+  readSeasonGames.mockResolvedValue({
+    kind: "loaded",
+    data: mockSeasonGames([
+      mockSeasonGame({ id: "game-2", startDate: "2027-01-06T01:00:00Z" }),
+      mockSeasonGame({ id: "game-3", startDate: "2027-01-13T00:00:00Z" }),
+    ]),
+  });
+  renderGames(mockSeasonGames([mockSeasonGame()], "cursor-1"));
+
+  await intersect();
+  await waitFor(() => expect(screen.getAllByRole("link")).toHaveLength(3));
+  intersectIfObserved();
+
+  const days = screen.getAllByRole("region");
+  expect(days.map((day) => within(day).getByRole("heading", { level: 2 }).textContent)).toEqual([
+    "Tuesday, Jan 5, 2027",
+    "Tuesday, Jan 12, 2027",
+  ]);
+  expect(days.map((day) => within(day).getAllByRole("link").length)).toEqual([2, 1]);
+  expect(readSeasonGames).toHaveBeenCalledExactlyOnceWith({
+    leagueId: "7",
+    seasonId: "71",
+    after: "cursor-1",
+  });
+});

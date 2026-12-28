@@ -822,6 +822,39 @@
   "leagues": {
     "team": {
       "unnamed": "Unnamed Team"
+    },
+    "season": "Season",
+    "tabs": {
+      "table": "Table",
+      "teams": "Teams"
+    },
+    "games": {
+      "none": "The schedule is not out yet",
+      "notConfirmed": "Not confirmed yet",
+      "noScore": "No score yet"
+    },
+    "teams": {
+      "none": "No teams yet"
+    },
+    "table": {
+      "rank": "Place",
+      "team": "Team",
+      "short": {
+        "gamesPlayed": "P",
+        "wins": "W",
+        "ties": "T",
+        "losses": "L",
+        "winPct": "Win %"
+      },
+      "full": {
+        "gamesPlayed": "Games played",
+        "wins": "Won",
+        "ties": "Tied",
+        "losses": "Lost",
+        "winPct": "Win percentage"
+      },
+      "legend": "P: played, W: won, T: tied, L: lost",
+      "confirmedOnly": "Only confirmed results count."
     }
   },
   "chat": {

@@ -7,6 +7,7 @@ import { ChatRoomRole, GameInvitationStatus, GameRole, GameSortField, GameStatus
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
+import { mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
 let keycloak: KeycloakStub;
 let signedIn: CookieJar;
@@ -196,6 +197,7 @@ const follows = {
   edges: [{ node: { id: "21", user: { id: "11", displayName: "Ada" } } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const moreSeasonGames = mockSeasonGames();
 const moreMedia = {
   edges: [{ cursor: "cursor-13", node: { __typename: "ImageMedia", id: "13" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -239,6 +241,16 @@ it.each([
     data: { game: { media: moreMedia } },
     page: moreMedia,
     asksFor: "game(id:$gameId){media(first:12 after:$after){",
+  },
+  {
+    path: "season-games",
+    load: () => import("@/app/api/read/season-games/route"),
+    variables: { leagueId: "7", seasonId: "71", after: "cursor-20" },
+    data: { league: { season: { games: moreSeasonGames } } },
+    page: moreSeasonGames,
+    asksFor:
+      "league(idOrSlug:$leagueId){season(id:$seasonId){" +
+      "games(sort:SCHEDULED_AT_ASC first:20 after:$after){",
   },
 ])("$path gives a visitor the next page, without a token", async ({ data, page, asksFor, ...call }) => {
   const { result, sent } = await readAs(createCookieJar(), call, data);

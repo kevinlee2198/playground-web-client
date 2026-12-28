@@ -35,6 +35,7 @@ import ChatPage from "@/app/[locale]/chat/page";
 import GameDetailPage from "@/app/[locale]/game/[id]/page";
 import CreateGamePage from "@/app/[locale]/game/page";
 import GamesPage from "@/app/[locale]/games/page";
+import LeaguePage from "@/app/[locale]/league/[id]/(public)/page";
 import HomePage from "@/app/[locale]/page";
 import SearchPage from "@/app/[locale]/search/page";
 import DisplaySettingsPage from "@/app/[locale]/settings/display/page";
@@ -109,6 +110,11 @@ describe("a person whose token cannot be fetched just now", () => {
     [
       "game/[id]",
       () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }) }),
+      "This page couldn't load.",
+    ],
+    [
+      "league/[id]",
+      () => LeaguePage({ params: Promise.resolve({ locale: "en", id: "1" }), searchParams }),
       "This page couldn't load.",
     ],
     ["chat", ChatPage, "This page couldn't load."],

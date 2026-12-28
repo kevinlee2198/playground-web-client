@@ -1,0 +1,42 @@
+query LeaguePage($id: ID!) {
+  league(idOrSlug: $id) {
+    id
+    name
+    sportType
+    currentSeason {
+      id
+    }
+    seasons(first: 100) {
+      edges {
+        node {
+          id
+          name
+        }
+      }
+    }
+  }
+}
+
+query SeasonStandings($leagueId: ID!, $seasonId: ID!) {
+  league(idOrSlug: $leagueId) {
+    season(id: $seasonId) {
+      standings {
+        ...StandingsRow
+      }
+    }
+  }
+}
+
+query SeasonTeams($leagueId: ID!, $seasonId: ID!) {
+  league(idOrSlug: $leagueId) {
+    season(id: $seasonId) {
+      teams(first: 100) {
+        edges {
+          node {
+            ...SeasonTeam
+          }
+        }
+      }
+    }
+  }
+}

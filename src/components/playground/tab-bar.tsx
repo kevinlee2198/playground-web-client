@@ -22,11 +22,12 @@ interface TabItem {
   labelKey: "nav.feed" | "nav.games" | "nav.messages" | "nav.profile";
   href: string;
   icon: typeof Home;
+  alsoFor?: string;
 }
 
 const STATIC_TABS: TabItem[] = [
   { labelKey: "nav.feed", href: "/", icon: Home },
-  { labelKey: "nav.games", href: "/games", icon: Gamepad2 },
+  { labelKey: "nav.games", href: "/games", icon: Gamepad2, alsoFor: "/league" },
   { labelKey: "nav.messages", href: "/chat", icon: MessageCircle },
 ];
 
@@ -73,7 +74,8 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
       <div className="mx-auto flex max-w-7xl items-center lg:gap-1 lg:px-6">
         {tabs.map((tab) => {
           const isUnknownProfile = tab.labelKey === "nav.profile" && username == null;
-          const isActive = !isUnknownProfile && matchesRoute(pathname, tab.href);
+          const isHere = !isUnknownProfile && matchesRoute(pathname, tab.href);
+          const isActive = isHere || (!!tab.alsoFor && matchesRoute(pathname, tab.alsoFor));
           const newChats = tab.labelKey === "nav.messages" ? unreadChats : 0;
           const Icon = tab.icon;
 
@@ -81,14 +83,14 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
             <Link
               key={tab.labelKey}
               href={tab.href}
-              aria-current={isActive ? "page" : undefined}
+              aria-current={isHere ? "page" : isActive || undefined}
               aria-label={
                 newChats > 0
                   ? t("nav.messagesWithNew", { number: newCountText(newChats) })
                   : undefined
               }
               onClick={(e) => {
-                if (isActive) {
+                if (isHere) {
                   e.preventDefault();
                   window.scrollTo({
                     top: 0,
