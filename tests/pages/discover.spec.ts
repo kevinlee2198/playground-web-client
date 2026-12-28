@@ -202,15 +202,18 @@ test.describe("Discover Feed", () => {
       await expect(card("all-2")).toBeVisible();
     });
 
-    test("My Games tab is also accessible", async ({
+    test("each tab beside Discover has a name of its own", async ({
       authenticatedPage,
       next,
     }) => {
       answerGames(next);
       await authenticatedPage.goto("/en/games?tab=my");
-      await expect(
-        authenticatedPage.getByRole("tab", { name: /my games/i }).first(),
-      ).toBeVisible();
+      await expect(authenticatedPage.getByRole("tab")).toHaveText([
+        "Discover",
+        "Browse",
+        "All Games",
+        "My Games",
+      ]);
     });
 
     test("loads more of my games, and only mine", async ({ authenticatedPage, next }) => {

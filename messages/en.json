@@ -109,6 +109,7 @@
   },
   "game": {
     "winner": "Winner",
+    "browse": "Browse",
     "myGames": "My Games",
     "allGames": "All Games",
     "detailTitle": "Game Details",

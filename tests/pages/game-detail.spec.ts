@@ -585,6 +585,43 @@ test.describe("Game Detail Page", () => {
     await expect(dialog).toBeHidden();
   });
 
+  test("authenticated: another day and time are chosen in the edit dialog with the keyboard", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const sent: UpdateGameInput[] = [];
+    answerGamePage(next, { startDate: "2031-03-04T18:00:00Z" });
+    next.onFetch(
+      answer(UpdateGameDocument, ({ input }) => {
+        sent.push(input);
+        return { data: { updateGame: { __typename: "UpdateGameResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: /edit game/i }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Game" });
+    const start = dialog.getByRole("button", { name: /Start Date/ });
+    await expect(start).toContainText("March 4, 2031 at 1:00 PM");
+
+    await start.press("Enter");
+    await expect(page.getByRole("button", { name: /March 4th, 2031/ })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("button", { name: /March 5th, 2031/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(start).toContainText("March 5, 2031 at 1:00 PM");
+    const time = page.getByLabel("Start Time");
+    await time.fill("14:30");
+    await expect(start).toContainText("March 5, 2031 at 2:30 PM");
+    await page.keyboard.press("Escape");
+    await expect(time).toHaveCount(0);
+    await expect(start).toBeFocused();
+    await dialog.getByRole("button", { name: "Save" }).click();
+
+    await expect(dialog).toBeHidden();
+    expect(sent).toEqual([{ id: "game-1", localStart: "2031-03-05T14:30" }]);
+  });
+
   for (const { list, title, answerAfter } of DIALOG_READS) {
     test(`authenticated: starting the game does not wait for the list of ${list}`, async ({
       authenticatedPage,

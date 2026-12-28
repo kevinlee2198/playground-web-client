@@ -165,6 +165,36 @@ test.describe("Search Page", () => {
     expect(asked).toEqual([undefined, "after-20"]);
   });
 
+  test("a person followed from the search is still followed after Back", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const person = { ...bob, viewerFollowsUser: false, userFollowsViewer: false };
+    next.onFetch(
+      answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([person]) } })),
+    );
+    next.onFetch(
+      answer(FollowUserDocument, () => {
+        person.viewerFollowsUser = true;
+        return { data: { followUser: { __typename: "FollowUserResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/search?q=bob");
+    const main = page.getByRole("main");
+    const follow = main.getByRole("button", { name: "Follow Bob", exact: true });
+    await waitUntilLive(follow);
+    await follow.click();
+    await expect(main.getByRole("button", { name: "Unfollow Bob" })).toBeEnabled();
+
+    await page.getByRole("link", { name: "About", exact: true }).press("Enter");
+    await expect(page).toHaveURL(/\/en\/resource\/about$/);
+    await expect(main.getByText("Bob", { exact: true })).toHaveCount(0);
+    await page.goBack();
+
+    await expect(main.getByText("Bob", { exact: true })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Unfollow Bob" })).toBeVisible();
+  });
+
   test("a refused follow on the second page starts the list again, with the focus on the title", async ({
     authenticatedPage: page,
     next,

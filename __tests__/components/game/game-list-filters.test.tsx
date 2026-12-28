@@ -35,7 +35,15 @@ it("offers every status under one word each, and puts the choice in the address"
 
   fireEvent.pointerDown(final, { pointerType: "mouse" });
   fireEvent.click(final);
-  expect(push).toHaveBeenCalledWith("/games?gameStatus=COMPLETE");
+  expect(push).toHaveBeenCalledWith("/games?gameStatus=COMPLETE", { scroll: false });
+});
+
+it("keeps the reader's place when the filters are cleared", () => {
+  renderWithMessages(<GameListFilters currentFilters={{}} statusChoice="COMPLETE" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Clear Filters" }));
+
+  expect(push).toHaveBeenCalledWith("/games?", { scroll: false });
 });
 
 it.each([
@@ -49,13 +57,18 @@ it.each([
   fireEvent.click(screen.getAllByRole("button", { name: "Pick a date" })[button]);
   fireEvent.click(await screen.findByRole("button", { name: /July 4th, 2026/ }));
 
-  expect(push).toHaveBeenCalledWith(`/games?${new URLSearchParams({ [field]: moment })}`);
+  expect(push).toHaveBeenCalledWith(`/games?${new URLSearchParams({ [field]: moment })}`, {
+    scroll: false,
+  });
   unmount();
 
   const filtered = <GameListFilters currentFilters={{ [field]: moment }} statusChoice={null} />;
   expect(renderToString(<WithMessages>{filtered}</WithMessages>)).not.toContain("2026");
   renderWithMessages(filtered);
-  expect(screen.getByRole("button", { name: "July 4, 2026" })).toBeInTheDocument();
+  vi.setSystemTime(new Date("2026-09-10T16:00:00Z"));
+  fireEvent.click(screen.getByRole("button", { name: "July 4, 2026" }));
+  const chosenDay = await screen.findByRole("button", { name: /July 4th, 2026, selected/ });
+  await waitFor(() => expect(chosenDay).toHaveFocus());
 });
 
 it("opens the calendar with the focus on a day, which the arrow keys move", async () => {

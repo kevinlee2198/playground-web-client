@@ -52,7 +52,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
       params.delete(key);
     }
 
-    router.push(`${pathname}?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   const clearFilters = () => {
@@ -67,7 +67,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
     if (sortDir) newParams.set("sortDir", sortDir);
     if (myGames) newParams.set("myGames", myGames);
 
-    router.push(`${pathname}?${newParams.toString()}`);
+    router.push(`${pathname}?${newParams.toString()}`, { scroll: false });
   };
 
   const hasActiveFilters =
@@ -183,6 +183,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
               <Calendar
                 mode="single"
                 selected={startAfterDate}
+                defaultMonth={startAfterDate}
                 onSelect={(date) =>
                   updateFilter("startAfter", date?.toISOString() || undefined)
                 }
@@ -217,6 +218,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
               <Calendar
                 mode="single"
                 selected={startBeforeDate}
+                defaultMonth={startBeforeDate}
                 onSelect={(date) =>
                   updateFilter("startBefore", date && endOfDay(date).toISOString())
                 }

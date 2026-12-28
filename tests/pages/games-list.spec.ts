@@ -2,8 +2,11 @@ import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
+import { GamesDocument } from "@/app/api/read/games/games.generated";
 import { answerGames } from "../fixtures/game-list-answers";
-import { mockGameCard, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
+import { answer } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
+import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
 test.describe("Games List Page", () => {
   test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
@@ -140,6 +143,40 @@ test.describe("Games List Page", () => {
         .or(authenticatedPage.getByRole("button", { name: /sort/i }))
         .first(),
     ).toBeVisible();
+  });
+
+  test("authenticated: picking a day in the filters keeps the reader's place", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(
+      answer(GamesDocument, ({ input }) => ({
+        data: {
+          games: mockGameList(
+            Array.from({ length: 10 }, (_, i) =>
+              mockGameCard({ id: `${input.startBefore ? "filtered" : "every"}-${i}` }),
+            ),
+          ),
+        },
+      })),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/en/games");
+    const label = page.getByText("To", { exact: true });
+    const pickDate = page.getByRole("button", { name: "Pick a date" }).last();
+    await waitUntilLive(pickDate);
+    await label.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await pickDate.click();
+    const day = page.getByRole("gridcell").getByRole("button", { name: /15th/ });
+    await expect(day).toBeInViewport({ ratio: 1 });
+    const placeOnScreen = () => label.evaluate((element) => element.getBoundingClientRect().top);
+    const place = await placeOnScreen();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+    await day.click();
+
+    await expect(page.locator("main a[href$='/game/filtered-0']")).toBeAttached();
+    expect(Math.abs((await placeOnScreen()) - place)).toBeLessThan(1);
   });
 
   test("authenticated: filter sidebar visible on desktop", async ({
