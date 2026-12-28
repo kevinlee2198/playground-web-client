@@ -4,6 +4,7 @@ import { GameRole } from "@/graphql/enums.generated";
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
 import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
 import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
+import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { mockReadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSearchUsers } =
@@ -162,6 +163,18 @@ describe("ManageEditorsDialog", () => {
       { input: { query: "s" }, first: 10 },
       expect.any(AbortSignal),
     );
+  });
+
+  it("stays open after a press outside, and closes by the X", async () => {
+    const onOpenChange = vi.fn();
+    renderWithMessages(<ManageEditorsDialog gameId="7" open onOpenChange={onOpenChange} />);
+    await screen.findByText("Erin Editor");
+
+    pressOutsideDialog();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange.mock.calls.map(([open]) => open)).toEqual([false]);
   });
 
   it("adds a searched user as an editor and clears the search", async () => {
