@@ -148,13 +148,13 @@ test.describe("User Profile Page", () => {
     authenticatedPage,
     next,
   }) => {
-    answerOwnProfile(next);
+    answerOwnProfile(next, { username: "newname", displayName: "New Name" });
     answerProfileGames(next);
-    await authenticatedPage.goto("/en/user/testuser");
-    await expect(authenticatedPage.getByRole("heading", { name: "Test User" })).toBeVisible();
+    await authenticatedPage.goto("/en/user/newname");
+    await expect(authenticatedPage.getByRole("heading", { name: "New Name" })).toBeVisible();
     await expect(editName(authenticatedPage)).toBeVisible();
     await expect(authenticatedPage.getByText("No games yet.")).toBeVisible();
-    for (const button of personButtons(authenticatedPage, "Test User")) {
+    for (const button of personButtons(authenticatedPage, "New Name")) {
       await expect(button).toHaveCount(0);
     }
   });
