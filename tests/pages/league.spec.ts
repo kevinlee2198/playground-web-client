@@ -298,7 +298,7 @@ test.describe("League Page", () => {
     expect(asked).toEqual([undefined, "cursor-20"]);
   });
 
-  test("on a phone of 320 pixels, a long name of the chosen season ends in an ellipsis", async ({
+  test("on a phone of 320 pixels, a long name of the chosen season ends in an ellipsis, and the list shows it whole", async ({
     unauthenticatedPage: page,
     next,
   }) => {
@@ -319,6 +319,13 @@ test.describe("League Page", () => {
     await expect(chosen).toHaveCSS("text-overflow", "ellipsis");
     await expect(chosen).toHaveCSS("white-space", "nowrap");
     expect(await chosen.evaluate((text) => text.scrollWidth > text.clientWidth)).toBe(true);
+
+    const select = page.getByRole("combobox", { name: "Season" });
+    await waitUntilLive(select);
+    await select.click();
+    const row = page.getByRole("option", { name });
+    await expect(row).toBeVisible();
+    expect(await row.evaluate((option) => option.scrollWidth <= option.clientWidth)).toBe(true);
   });
 
   test("everything fits on a phone of 320 pixels, also with long names", async ({
