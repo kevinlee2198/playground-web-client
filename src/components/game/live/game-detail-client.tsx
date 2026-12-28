@@ -12,12 +12,7 @@ import { StatEntryProvider, useNewStatEntry } from "@/components/game/stats-grid
 import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
 import { NotLive } from "@/components/playground/not-live";
 import { useGameEvents } from "@/hooks/use-game-events";
-import {
-  getSportParticipationType,
-  isKnownSport,
-  getFormatFromMetadata,
-  ParticipationType,
-} from "@/lib/constants";
+import { isKnownSport } from "@/lib/constants";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameStatsSnapshot } from "@/lib/stats/categories";
 import type { GameMediaFragment } from "@/graphql/game-media.generated";
@@ -135,11 +130,10 @@ export function GameDetailClient({
 
   const canContribute = game.canAddMedia;
 
-  const sportFormat = getFormatFromMetadata(game.metadata);
-  const isTeamBased = isKnownSport(game.sportType)
-    ? getSportParticipationType(game.sportType, sportFormat) ===
-      ParticipationType.TEAM
-    : null;
+  const knownSport = isKnownSport(game.sportType);
+  const hasOpenTeam = game.participants.edges.some(
+    ({ node }) => node.__typename === "TeamInstance" && node.canJoin,
+  );
 
   return (
     <>
@@ -151,7 +145,8 @@ export function GameDetailClient({
         <InvitationActionCard
           invitation={game.viewerInvitation}
           isParticipant={isParticipant}
-          isTeamBased={isTeamBased}
+          canJoinTeam={knownSport && hasOpenTeam}
+          canJoinGame={knownSport && game.canJoin}
         />
       )}
 

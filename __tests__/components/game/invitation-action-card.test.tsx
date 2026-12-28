@@ -20,10 +20,19 @@ import { InvitationActionCard } from "@/components/game/invitation-action-card";
 
 const hiddenInviter = null as unknown as InvitationActionCardFragment["inviter"];
 
-function renderCard(invitation: InvitationActionCardFragment, isTeamBased: boolean | null = false) {
+function renderCard(
+  invitation: InvitationActionCardFragment,
+  mayJoin: { canJoinTeam?: boolean; canJoinGame?: boolean } = {},
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <InvitationActionCard invitation={invitation} isParticipant={false} isTeamBased={isTeamBased} />
+      <InvitationActionCard
+        invitation={invitation}
+        isParticipant={false}
+        canJoinTeam={false}
+        canJoinGame={false}
+        {...mayJoin}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -59,12 +68,24 @@ describe("InvitationActionCard", () => {
     expect(action).toHaveBeenCalledExactlyOnceWith("alice", "i1");
   });
 
-  it("does not tell an accepted invitee to join a game that offers no join action", () => {
+  it.each([
+    {
+      may: "join a team",
+      mayJoin: { canJoinTeam: true },
+      sentence: "Invitation accepted — join a team below to participate",
+    },
+    {
+      may: "join the game",
+      mayJoin: { canJoinGame: true },
+      sentence: "Invitation accepted — join the game below to participate",
+    },
+    { may: "not join by themselves", mayJoin: {}, sentence: "Invitation accepted" },
+  ])("says what is next to an accepted invitee who may $may", ({ mayJoin, sentence }) => {
     const { container } = renderCard(
       { id: "i1", status: GameInvitationStatus.ACCEPTED, inviter: hiddenInviter },
-      null,
+      mayJoin,
     );
 
-    expect(container).toBeEmptyDOMElement();
+    expect(container.textContent).toBe(sentence);
   });
 });

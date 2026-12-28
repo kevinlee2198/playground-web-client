@@ -821,7 +821,8 @@
     "chosen": "Chosen",
     "pendingTitle": "You've been invited!",
     "invitedBy": "Invited by {name}",
-    "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",
+    "accepted": "Invitation accepted",
+    "acceptedGuidanceTeam":"Invitation accepted \u2014 join a team below to participate",
     "acceptedGuidanceIndividual": "Invitation accepted \u2014 join the game below to participate",
     "notInvited": "Not invited: {names}"
   },

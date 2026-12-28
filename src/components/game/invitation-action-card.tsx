@@ -15,13 +15,15 @@ import type { InvitationActionCardFragment } from "./invitation-action-card.gene
 interface InvitationActionCardProps {
   invitation: InvitationActionCardFragment;
   isParticipant: boolean;
-  isTeamBased: boolean | null;
+  canJoinTeam: boolean;
+  canJoinGame: boolean;
 }
 
 export function InvitationActionCard({
   invitation,
   isParticipant,
-  isTeamBased,
+  canJoinTeam,
+  canJoinGame,
 }: InvitationActionCardProps) {
   const t = useTranslations("invitations");
   const tCommon = useTranslations("common");
@@ -76,16 +78,18 @@ export function InvitationActionCard({
     );
   }
 
-  if (invitation.status === GameInvitationStatus.ACCEPTED && isTeamBased !== null) {
+  function acceptedText(): string {
+    if (canJoinTeam) return t("acceptedGuidanceTeam");
+    if (canJoinGame) return t("acceptedGuidanceIndividual");
+    return t("accepted");
+  }
+
+  if (invitation.status === GameInvitationStatus.ACCEPTED) {
     return (
       <div className="mt-4 rounded-2xl border border-border bg-card px-4 py-3">
         <div className="flex items-center gap-3">
           <CheckCircle className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-          <TypographySmall>
-            {isTeamBased
-              ? t("acceptedGuidanceTeam")
-              : t("acceptedGuidanceIndividual")}
-          </TypographySmall>
+          <TypographySmall>{acceptedText()}</TypographySmall>
         </div>
       </div>
     );
