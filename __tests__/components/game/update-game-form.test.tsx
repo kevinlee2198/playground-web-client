@@ -10,6 +10,7 @@ import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameMetadataInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/lib/game-rules";
 import messages from "../../../messages/en.json";
+import { BOSTON_COMMON, bostonCommon } from "../../helpers/location-search";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
@@ -17,32 +18,13 @@ import { withoutRules } from "../../helpers/without-rules";
 
 const { mockUpdateGame } = vi.hoisted(() => ({ mockUpdateGame: vi.fn() }));
 
-const boston = {
-  address: { city: "Boston", country: "USA" },
-  coordinates: { latitude: 42.36, longitude: -71.06 },
-};
-
 vi.mock("@/app/[locale]/game/actions", () => ({ updateGame: mockUpdateGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/components/location/location-autocomplete", () => ({
-  LocationAutocomplete: ({
-    onSelect,
-    onClear,
-  }: {
-    onSelect: (value: unknown) => void;
-    onClear: () => void;
-  }) => (
-    <>
-      <button type="button" onClick={() => onSelect({ ...boston, displayName: "Boston, USA" })}>
-        Pick Boston
-      </button>
-      <button type="button" onClick={onClear}>
-        Clear location
-      </button>
-    </>
-  ),
-}));
+vi.mock(
+  "@/components/location/use-location-search",
+  () => import("../../helpers/location-search"),
+);
 
 import { UpdateGameForm } from "@/components/game/update-game-form";
 import { toast } from "@/components/ui/toast";
@@ -116,10 +98,12 @@ function form(overrides: Partial<FormProps> = {}) {
   return (
     <Form
       gameId="1"
-      isStartEditable
+      isRecorded={false}
       currentLocalStart="2026-07-04T19:00"
       metadata={basketball}
       sportType={SportType.BASKETBALL}
+      currentPlace={null}
+      currentCourt={null}
       currentVisibility={GameVisibility.PUBLIC}
       currentStatEntryMode={StatEntryMode.OPEN}
       {...overrides}
@@ -414,7 +398,7 @@ describe("UpdateGameForm's start date", () => {
   });
 
   it("is not offered for a game recorded after it was played", async () => {
-    renderForm({ isStartEditable: false });
+    renderForm({ isRecorded: true });
     expect(screen.queryByRole("button", { name: /Start Date/ })).toBeNull();
     changePeriods("2");
 
@@ -422,26 +406,103 @@ describe("UpdateGameForm's start date", () => {
   });
 });
 
-describe("UpdateGameForm's location", () => {
-  const currentLocation = {
-    id: "location-1",
-    name: null,
-    address: { street: null, city: "Denver", state: null, postalCode: null, country: "USA" },
-    coordinates: null,
+describe("UpdateGameForm's place and court", () => {
+  const atPark = {
+    currentPlace: {
+      name: "City Park",
+      address: { street: null, city: "Denver", state: null, postalCode: null, country: "USA" },
+      coordinates: { latitude: 39.74, longitude: -104.95 },
+    },
+    currentCourt: "Court 3",
   };
+  const where = () => screen.getByRole("combobox", { name: "Where?" });
+  const court = () => screen.getByRole("textbox", { name: "Court or field" });
 
-  it("is sent when another place was picked, without its label", async () => {
-    renderForm({ currentLocation });
-    press("Pick Boston");
+  function typePlace(text: string) {
+    fireEvent.change(where(), { target: { value: text } });
+  }
 
-    expect(await savedInput()).toEqual({ id: "1", location: boston });
+  it("open with what is stored, and are not sent when they did not change", async () => {
+    renderForm(atPark);
+    expect(where()).toHaveValue("City Park, Denver, USA");
+    expect(court()).toHaveValue("Court 3");
+    typePlace("City Park, Denver");
+    typePlace("City Park, Denver, USA");
+    choose("Private");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
 
-  it("is sent as null when it was cleared", async () => {
-    renderForm({ currentLocation });
-    press("Clear location");
+  it("are sent together when another place was picked, so that the court stays", async () => {
+    renderForm(atPark);
+    typePlace("Boston");
+    fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON }));
 
-    expect(await savedInput()).toEqual({ id: "1", location: null });
+    expect(await savedInput()).toEqual({
+      id: "1",
+      place: { own: bostonCommon },
+      court: "Court 3",
+    });
+  });
+
+  it("send the typed words when the text was changed after a pick", async () => {
+    renderForm(atPark);
+    typePlace("City Park, north side");
+
+    expect(await savedInput()).toEqual({
+      id: "1",
+      place: { own: { name: "City Park, north side" } },
+      court: "Court 3",
+    });
+  });
+
+  it("send null for a place that was taken away, and offer no court without one", async () => {
+    renderForm(atPark);
+    press("Clear location");
+    expect(screen.queryByLabelText("Court or field")).not.toBeInTheDocument();
+
+    expect(await savedInput()).toEqual({ id: "1", place: null });
+  });
+
+  it.each([
+    ["Court 4", "Court 4"],
+    ["", null],
+  ])("send only the court when it was changed to '%s'", async (typed, sent) => {
+    renderForm(atPark);
+    fireEvent.change(court(), { target: { value: typed } });
+
+    expect(await savedInput()).toEqual({ id: "1", court: sent });
+  });
+
+  const EVERYONE =
+    "Everyone can see this address. Make the game private to show it only to the people in it.";
+  const PICK = "Pick the park or an address so that people nearby can find this game.";
+
+  it("say that everyone can see the address, as soon as the game is not private", () => {
+    renderForm({ ...atPark, currentVisibility: GameVisibility.PRIVATE });
+    expect(where()).not.toHaveAccessibleDescription();
+
+    for (const name of ["Protected", "Public"]) {
+      choose(name);
+      expect(where()).toHaveAccessibleDescription(EVERYONE);
+    }
+  });
+
+  it("ask for a place on the map while there are only typed words, unless the game is private", () => {
+    renderForm();
+    expect(where()).not.toHaveAccessibleDescription();
+    typePlace("The usual spot");
+    expect(where()).toHaveAccessibleDescription(PICK);
+
+    choose("Private");
+    expect(where()).not.toHaveAccessibleDescription();
+  });
+
+  it("ask for no place on the map in a game recorded after it was played, which nobody nearby can find", () => {
+    renderForm({ isRecorded: true });
+    typePlace("The usual spot");
+
+    expect(where()).not.toHaveAccessibleDescription();
   });
 });
 
@@ -449,7 +510,8 @@ describe("UpdateGameForm", () => {
   it.each(Object.values(SportType))("shows what nobody chose for a %s game as not set, and sends only what was changed", async (sportType) => {
     renderForm({ sportType, metadata: withoutRules(OPENED[sportType]) });
     press("Game Rules");
-    for (const list of screen.queryAllByRole("combobox")) expect(list).toHaveTextContent("Not set");
+    const lists = screen.queryAllByRole("combobox").filter(({ id }) => id !== "place");
+    for (const list of lists) expect(list).toHaveTextContent("Not set");
     for (const number of screen.queryAllByRole("spinbutton")) expect(number).toHaveValue(null);
     choose("Private");
 
@@ -475,6 +537,7 @@ describe("UpdateGameForm", () => {
     renderForm({ onSuccess });
     choose("Private");
     choose("Public");
+    fireEvent.change(screen.getByRole("combobox", { name: "Where?" }), { target: { value: "Gym" } });
     press("Clear location");
     fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
     const time = await screen.findByLabelText("Start Time");

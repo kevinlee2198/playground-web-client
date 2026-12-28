@@ -13,11 +13,11 @@ fragment GameCard on Game {
   viewerFollowingUsers {
     ...FollowingAvatars
   }
-  location {
+  place {
+    name
     address {
       city
       state
-      country
     }
   }
   participants(first: 10) {

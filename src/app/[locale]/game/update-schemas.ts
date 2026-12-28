@@ -5,24 +5,28 @@ import {
 } from "@/graphql/enums.generated";
 import type {
   GameMetadataInput,
-  LocationInput,
+  PlaceInput,
   UpdateGameInput,
 } from "@/graphql/inputs.generated";
 import { z } from "zod";
 
-const locationSchema = z.strictObject({
-  name: z.string().nullish(),
-  address: z.strictObject({
-    street: z.string().nullish(),
-    city: z.string(),
-    state: z.string().nullish(),
-    postalCode: z.string().nullish(),
-    country: z.string(),
+const placeSchema = z.strictObject({
+  own: z.strictObject({
+    name: z.string().nullish(),
+    address: z
+      .strictObject({
+        street: z.string().nullish(),
+        city: z.string(),
+        state: z.string().nullish(),
+        postalCode: z.string().nullish(),
+        country: z.string(),
+      })
+      .nullish(),
+    coordinates: z
+      .strictObject({ latitude: z.number(), longitude: z.number() })
+      .nullish(),
   }),
-  coordinates: z
-    .strictObject({ latitude: z.number(), longitude: z.number() })
-    .nullish(),
-}) satisfies z.ZodType<LocationInput>;
+}) satisfies z.ZodType<PlaceInput>;
 
 type SettingsOf<Sport extends keyof GameMetadataInput> = NonNullable<GameMetadataInput[Sport]>;
 
@@ -82,7 +86,8 @@ export const updateGameSchema = z.strictObject({
   id: z.string().min(1),
   description: z.string().nullish(),
   localStart: z.string().optional(),
-  location: locationSchema.nullish(),
+  place: placeSchema.nullish(),
+  court: z.string().nullish(),
   metadata: gameMetadataSchema.optional(),
   visibility: z.enum(GameVisibility).optional(),
   statEntryMode: z.enum(StatEntryMode).optional(),

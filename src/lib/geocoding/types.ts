@@ -1,5 +1,6 @@
 export interface GeocodeSuggestion {
   id: string;
+  name?: string;
   displayName: string;
   address: {
     street?: string;

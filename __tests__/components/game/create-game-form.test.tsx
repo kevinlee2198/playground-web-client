@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/lib/game-rules";
+import { BOSTON_COMMON, bostonCommon } from "../../helpers/location-search";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 
@@ -13,25 +14,14 @@ const { mockCreateGame, push } = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-const place = {
-  address: { city: "Boston", country: "USA" },
-  coordinates: { latitude: 42.36, longitude: -71.06 },
-};
-
 vi.mock("@/app/[locale]/game/actions", () => ({ createGame: mockCreateGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
-vi.mock("@/components/location/location-autocomplete", () => ({
-  LocationAutocomplete: ({ onSelect }: { onSelect: (value: unknown) => void }) => (
-    <button
-      type="button"
-      onClick={() => onSelect({ ...place, displayName: "Boston, USA" })}
-    >
-      Pick Boston
-    </button>
-  ),
-}));
+vi.mock(
+  "@/components/location/use-location-search",
+  () => import("../../helpers/location-search"),
+);
 
 import { CreateGameForm } from "@/components/game/create-game-form";
 import { toast } from "@/components/ui/toast";
@@ -53,6 +43,11 @@ function openRules() {
 
 function type(label: RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function pickBostonCommon() {
+  type(/Where/, "Boston");
+  fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON }));
 }
 
 function flip(name: string) {
@@ -218,12 +213,36 @@ describe("CreateGameForm", () => {
     for (const number of numbers) expect(number).not.toHaveAttribute("placeholder");
   });
 
-  it("sends the address and the coordinates of the place, without its label", async () => {
+  it("sends the name, the address and the point of the picked place, and the court", async () => {
     renderForm();
     await choose("Select a sport", "Baseball");
-    fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
+    expect(screen.queryByLabelText("Court or field")).not.toBeInTheDocument();
+    pickBostonCommon();
+    type(/Court or field/, "Court 3");
 
-    expect((await createdInput()).location).toStrictEqual(place);
+    expect(await createdInput()).toMatchObject({ place: { own: bostonCommon }, court: "Court 3" });
+  });
+
+  it("sends the text left in the place field as it was typed", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    type(/Where/, "Mike's garage");
+
+    const { place, court } = await createdInput();
+    expect(place).toEqual({ own: { name: "Mike's garage" } });
+    expect(court).toBeUndefined();
+  });
+
+  it("sends no court once the place was taken away", async () => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    pickBostonCommon();
+    type(/Court or field/, "Court 3");
+    fireEvent.click(screen.getByRole("button", { name: "Clear location" }));
+
+    const { place, court } = await createdInput();
+    expect(place).toBeUndefined();
+    expect(court).toBeUndefined();
   });
 
   it("sends the start as it was typed, with the device's zone", async () => {
@@ -396,7 +415,7 @@ describe("CreateGameForm after the sport was changed", () => {
   it("leaves out the old sport's settings and keeps the rest", async () => {
     renderForm();
     fireEvent.click(screen.getByRole("radio", { name: "Private" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pick Boston" }));
+    pickBostonCommon();
     await choose("Select a sport", "Pickleball");
     openRules();
     await pickOption("Best Of", "3");
@@ -405,7 +424,7 @@ describe("CreateGameForm after the sport was changed", () => {
     await choose("Select a format", "Beach");
 
     const input = await createdInput();
-    expect(input).toMatchObject({ visibility: "PRIVATE", location: place });
+    expect(input).toMatchObject({ visibility: "PRIVATE", place: { own: bostonCommon } });
     expect(input.sport).toEqual({ volleyball: { format: "BEACH" } });
   });
 

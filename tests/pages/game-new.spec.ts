@@ -147,6 +147,65 @@ test.describe("Create Game Page", () => {
     await expect(complaint).toBeInViewport({ ratio: 1 });
   });
 
+  test("authenticated: on a phone, typed words stay in reach below the found places, and the court is next", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const sent: CreateGameInput[] = [];
+    answerGamePage(next, {
+      place: { name: "Mike's garage", address: null, coordinates: null },
+      court: "Side door",
+    });
+    next.onFetch(
+      answer(CreateGameDocument, ({ input }) => {
+        sent.push(input);
+        return {
+          data: { createGame: { __typename: "CreateGameResponse" as const, game: { id: "game-1" } } },
+        };
+      }),
+    );
+    await page.route("**/api/geocode/search?*", (route) =>
+      route.fulfill({
+        json: {
+          suggestions: Array.from({ length: 5 }, (_, index) => ({
+            id: `garage-${index}`,
+            displayName: `${index} Garage Road, a rather long street name, Test City, TS, US`,
+            address: { street: `${index} Garage Road`, city: "Test City", state: "TS", country: "US" },
+            coordinates: { latitude: 40, longitude: -70 },
+          })),
+        },
+      }),
+    );
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/en/game");
+    await choose(page, "Select a sport", "Baseball");
+    const where = page.getByRole("combobox", { name: "Where?" });
+    await where.pressSequentially("Mike's garage");
+    const asTyped = page.getByRole("option", { name: "Use “Mike's garage” as typed" });
+    await expect(page.getByRole("option")).toHaveCount(6);
+    await expect(asTyped).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+    await expect(asTyped).toHaveCount(0);
+    await expect(where).toHaveValue("Mike's garage");
+    await expect(page.getByText(/^Pick the park or an address/)).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const court = page.getByRole("textbox", { name: "Court or field" });
+    await expect(court).toBeFocused();
+    await court.pressSequentially("Side door");
+    expect(
+      await page.locator("html").evaluate((html) => html.scrollWidth - html.clientWidth),
+    ).toBe(0);
+    await page.getByRole("button", { name: "Create Game" }).click();
+
+    await expect(page).toHaveURL(/\/game\/game-1$/);
+    await expect(page.getByText("Mike's garage · Side door")).toBeVisible();
+    expect(sent.map(({ place, court }) => ({ place, court }))).toEqual([
+      { place: { own: { name: "Mike's garage" } }, court: "Side door" },
+    ]);
+  });
+
   test.describe("in another time zone than the server's", () => {
     test.use({ timezoneId: "Pacific/Kiritimati" });
 

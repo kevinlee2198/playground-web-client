@@ -1,9 +1,7 @@
 "use client";
 
 import { createGame } from "@/app/[locale]/game/actions";
-import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import {
   FormComboboxField,
   FormDateTimeField,
@@ -19,20 +17,20 @@ import {
   TennisFormat,
   VolleyballFormat,
 } from "@/graphql/enums.generated";
-import type { CreateGameInput, GameSportInput } from "@/graphql/inputs.generated";
+import type { CreateGameInput, GameSportInput, OwnPlaceInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
 import { type GameRules, getRules } from "@/lib/game-rules";
-import type { LocationValue } from "@/lib/types/location";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { createGameFormSchema, showFirstComplaint } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
+import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
 
@@ -79,7 +77,8 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
       format: undefined as SportFormat | undefined,
       localStart: localDateTimeIn(startDate, deviceTimeZone()),
       rules: {} as Partial<GameRules>,
-      location: undefined as LocationValue | undefined,
+      place: null as OwnPlaceInput | null,
+      court: "",
       visibility: GameVisibility.PUBLIC as GameVisibility,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
     },
@@ -91,10 +90,8 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         timeZone: deviceTimeZone(),
         visibility: value.visibility,
         statEntryMode: value.statEntryMode,
-        location: value.location && {
-          address: value.location.address,
-          coordinates: value.location.coordinates,
-        },
+        place: value.place ? { own: value.place } : undefined,
+        court: value.court || undefined,
         sport: sportInput(value.sportType, value.format, value.rules),
       };
 
@@ -180,6 +177,19 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         )}
       </form.Field>
 
+      <form.Subscribe selector={({ values }) => values}>
+        {({ place, court, visibility }) => (
+          <PlaceFields
+            place={place}
+            court={court}
+            visibility={visibility}
+            onPlaceChange={(changed) => form.setFieldValue("place", changed)}
+            onCourtChange={(changed) => form.setFieldValue("court", changed)}
+            disabled={isPending}
+          />
+        )}
+      </form.Subscribe>
+
       <form.Field name="visibility">
         {(field) => (
           <VisibilityRadioGroup
@@ -197,22 +207,6 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             onChange={field.handleChange}
             disabled={isPending}
           />
-        )}
-      </form.Field>
-
-      <form.Field name="location">
-        {(field) => (
-          <Field>
-            <FieldLabel htmlFor="location">
-              {t("game.form.location")}
-            </FieldLabel>
-            <LocationAutocomplete
-              value={field.state.value ?? null}
-              onSelect={(loc) => field.handleChange(loc)}
-              onClear={() => field.handleChange(undefined)}
-              disabled={isPending}
-            />
-          </Field>
         )}
       </form.Field>
 

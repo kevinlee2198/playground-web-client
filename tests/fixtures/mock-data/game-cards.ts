@@ -19,7 +19,7 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
     visibility: "PUBLIC",
     viewerInvitation: null,
     viewerFollowingUsers: { nodes: [] },
-    location: { address: { city: "Test City", state: "TS", country: "US" } },
+    place: { name: null, address: { city: "Test City", state: "TS" } },
     participants: { edges: [] },
     ...overrides,
   };

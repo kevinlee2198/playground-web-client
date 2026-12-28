@@ -74,10 +74,13 @@ const newGame: CreateGameInput = {
   localStart: START,
   timeZone: "America/New_York",
   sport: { basketball: { format: BasketballFormat.FIVE_ON_FIVE, periods: 4 } },
-  location: {
-    address: { city: "Boston", country: "USA" },
-    coordinates: { latitude: 42.36, longitude: -71.06 },
+  place: {
+    own: {
+      address: { city: "Boston", country: "USA" },
+      coordinates: { latitude: 42.36, longitude: -71.06 },
+    },
   },
+  court: "Court 3",
 };
 
 describeChange("createGame", {
@@ -117,7 +120,8 @@ describe("updateGame's input", () => {
       id: "7",
       localStart: undefined,
       description: undefined,
-      location: undefined,
+      place: undefined,
+      court: undefined,
       metadata: undefined,
       visibility: undefined,
       statEntryMode: undefined,
@@ -130,7 +134,8 @@ describe("updateGame's input", () => {
     const cleared = {
       id: "7",
       description: null,
-      location: null,
+      place: null,
+      court: null,
     };
 
     expect(await sentInput(cleared)).toStrictEqual(cleared);
@@ -169,17 +174,20 @@ describe("updateGame's input", () => {
       id: "7",
       localStart: START,
       description: "Bring water",
-      location: {
-        name: "Court 1",
-        address: {
-          street: "1 Main St",
-          city: "Boston",
-          state: null,
-          postalCode: "02108",
-          country: "USA",
+      place: {
+        own: {
+          name: "Boston Common",
+          address: {
+            street: "1 Main St",
+            city: "Boston",
+            state: null,
+            postalCode: "02108",
+            country: "USA",
+          },
+          coordinates: { latitude: 42.36, longitude: -71.06 },
         },
-        coordinates: { latitude: 42.36, longitude: -71.06 },
       },
+      court: "Court 3",
       metadata,
       visibility: GameVisibility.PRIVATE,
       statEntryMode: StatEntryMode.MANAGER_ONLY,
