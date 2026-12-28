@@ -172,7 +172,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
             label={t("game.form.startDate")}
             timeLabel={t("game.form.startTime")}
             required
-            disabled={isPending}
+            readOnly={isPending}
           />
         )}
       </form.Field>

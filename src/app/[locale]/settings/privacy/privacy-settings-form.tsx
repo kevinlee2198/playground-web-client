@@ -16,12 +16,9 @@ import { TypographyH3 } from "@/components/ui/typography";
 import { ProfileVisibility } from "@/graphql/enums.generated";
 import type { UpdateUserPreferencesInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
-import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useOptimistic } from "react";
 import { updatePreferences } from "../actions";
-
-const READ_ONLY = "data-readonly:cursor-not-allowed data-readonly:opacity-50";
 
 interface PrivacySettingsFormProps {
   profileVisibility: ProfileVisibility;
@@ -55,7 +52,7 @@ export function PrivacySettingsForm({
             readOnly={visibility.isSaving}
             items={visibilityOptions}
           >
-            <SelectTrigger id="profileVisibility" className={cn("w-full", READ_ONLY)}>
+            <SelectTrigger id="profileVisibility" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -80,7 +77,6 @@ export function PrivacySettingsForm({
             onCheckedChange={gameHistory.save}
             readOnly={gameHistory.isSaving}
             aria-describedby="showGameHistory-description"
-            className={READ_ONLY}
           />
           <div>
             <FieldLabel htmlFor="showGameHistory">{t("privacy.showGameHistory")}</FieldLabel>

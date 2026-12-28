@@ -13,7 +13,20 @@ import {
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 
-const Combobox = ComboboxPrimitive.Root;
+function Combobox<Value, Multiple extends boolean | undefined = false, Item = Value>({
+  onOpenChange,
+  ...props
+}: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
+  return (
+    <ComboboxPrimitive.Root
+      onOpenChange={(open, details) => {
+        if (open && props.readOnly) details.cancel();
+        else onOpenChange?.(open, details);
+      }}
+      {...props}
+    />
+  );
+}
 
 function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />;
@@ -66,7 +79,10 @@ function ComboboxInput({
         render={<InputGroupInput disabled={disabled} />}
         {...props}
       />
-      <InputGroupAddon align="inline-end">
+      <InputGroupAddon
+        align="inline-end"
+        className="group-has-[input[readonly]]/input-group:opacity-50"
+      >
         {showTrigger && (
           <InputGroupButton
             size="icon-xs"

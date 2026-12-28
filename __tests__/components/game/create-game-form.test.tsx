@@ -305,6 +305,41 @@ describe("CreateGameForm", () => {
     expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
   });
 
+  it("opens nothing and changes nothing while it is being sent, and leaves the keyboard where it is", async () => {
+    const answer = Promise.withResolvers<{ kind: "failed" }>();
+    mockCreateGame.mockReturnValue(answer.promise);
+    renderForm();
+    await choose("Select a sport", "Pickleball");
+    await choose("Select a format", "Singles");
+    openRules();
+    await createdInput();
+
+    const list = (name: RegExp | string) => screen.getByRole("combobox", { name });
+    for (const opener of [
+      list(/^Sport/),
+      list(/^Format/),
+      screen.getByRole("button", { name: /^Start Date/ }),
+      list("Best Of"),
+    ]) {
+      opener.focus();
+      expect.soft(opener).toHaveFocus();
+      fireEvent.click(opener);
+      fireEvent.keyDown(opener, { key: "ArrowDown" });
+      await act(async () => {});
+      expect.soft(opener).toHaveAttribute("aria-expanded", "false");
+      expect.soft(opener).toHaveFocus();
+    }
+    const winByTwo = screen.getByRole("switch", { name: "Win by Two" });
+    winByTwo.focus();
+    flip("Win by Two");
+    expect.soft(winByTwo).toHaveFocus();
+    expect.soft(winByTwo).not.toBeChecked();
+
+    await act(async () => answer.resolve({ kind: "failed" }));
+    fireEvent.click(list("Best Of"));
+    expect(await screen.findByRole("option", { name: "3" })).toBeInTheDocument();
+  });
+
   it("a new form has another request id", async () => {
     async function requestIdOfANewForm() {
       mockCreateGame.mockClear();
