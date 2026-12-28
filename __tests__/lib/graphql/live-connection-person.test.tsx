@@ -32,7 +32,7 @@ vi.mock("@/app/api/read/notifications/read-notifications", () => ({
   readNotifications: async () => ({ kind: "failed" }),
 }));
 vi.mock("@/components/notification/actions", () => ({ markNotificationsRead: vi.fn() }));
-vi.mock("@/components/profile/follow-request-actions", () => ({}));
+vi.mock("@/components/profile/actions", () => ({}));
 vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
 vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));
 vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));

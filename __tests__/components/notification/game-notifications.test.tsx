@@ -19,7 +19,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-vi.mock("@/components/profile/follow-request-actions", () => ({
+vi.mock("@/components/profile/actions", () => ({
   approveFollowRequest: vi.fn(),
   declineFollowRequest: vi.fn(),
 }));
@@ -37,7 +37,7 @@ import type {
 } from "@/components/notification/notification-item.generated";
 
 function renderItem(notification: NotificationEntryFragment) {
-  return renderWithMessages(<NotificationItem notification={notification} isNew />);
+  return renderWithMessages(<NotificationItem notification={notification} isNew readAgain={vi.fn()} />);
 }
 
 function gameStarted(

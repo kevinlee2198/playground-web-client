@@ -13,6 +13,7 @@ const {
   mockFollowUser,
   mockUnfollowUser,
   mockToastAdd,
+  mockRefresh,
 } = vi.hoisted(() => ({
   mockReadFollowers: vi.fn(),
   mockReadFollowing: vi.fn(),
@@ -20,13 +21,16 @@ const {
   mockFollowUser: vi.fn(),
   mockUnfollowUser: vi.fn(),
   mockToastAdd: vi.fn(),
+  mockRefresh: vi.fn(),
 }));
 
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({
-  removeFollower: mockRemoveFollower,
+vi.mock("@/components/profile/actions", () => ({
   followUser: mockFollowUser,
   unfollowUser: mockUnfollowUser,
+  removeFollower: mockRemoveFollower,
 }));
+
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 
 vi.mock("@/app/api/read/followers/read-followers", () => ({
   readFollowers: mockReadFollowers,
@@ -36,15 +40,12 @@ vi.mock("@/app/api/read/following/read-following", () => ({
   readFollowing: mockReadFollowing,
 }));
 
-vi.mock("@/components/profile/follow-request-actions", () => ({
-  cancelFollowRequest: vi.fn(),
-}));
-
 vi.mock("@/components/ui/toast", () => ({
   toast: { add: mockToastAdd, close: vi.fn() },
 }));
 
 vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: mockRefresh }),
   Link: ({
     href,
     children,
@@ -71,7 +72,7 @@ function deferred() {
 function page(
   names: string[],
   nextCursor: string | null = null,
-  viewerFollowsUser = false,
+  viewerFollowsUser: boolean | null = false,
 ): FollowListAnswer {
   return {
     kind: "loaded",
@@ -87,6 +88,7 @@ function page(
             viewerFollowsUser,
             userFollowsViewer: false,
             viewerSentFollowRequest: null,
+            canUpdate: false,
           },
         },
       })),
@@ -95,8 +97,8 @@ function page(
   };
 }
 
-function expectLastRead(read: typeof mockReadFollowers, after: string | null, userId = "7") {
-  expect(read).toHaveBeenLastCalledWith({ userId, after }, expect.any(AbortSignal));
+function expectFirstPageRead(read: typeof mockReadFollowers, userId = "7") {
+  expect(read).toHaveBeenLastCalledWith({ userId }, expect.any(AbortSignal));
 }
 
 interface DialogProps {
@@ -151,34 +153,39 @@ function nextFrame() {
   return act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 }
 
-async function removeFollowerNamed(name: string) {
-  let answer!: (value: { success: true }) => void;
-  mockRemoveFollower.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+async function removeFollowerNamed(name: string, outcome: unknown = removed) {
+  const answer = Promise.withResolvers<unknown>();
+  mockRemoveFollower.mockReturnValueOnce(answer.promise);
   fireEvent.click(screen.getByRole("button", { name: `More options for ${name}` }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   await nextFrame();
-  await act(async () => answer({ success: true }));
+  await act(async () => answer.resolve(outcome));
 }
 
 function unfollowed(wasMutualFollow: boolean) {
-  return {
-    success: true,
-    user: {
-      id: "1",
-      viewerFollowsUser: false,
-      userFollowsViewer: wasMutualFollow,
-      viewerSentFollowRequest: null,
-      followerCount: 0,
-      followingCount: 0,
-    },
-    wasMutualFollow,
-  };
+  return { kind: "worked", data: { __typename: "UnfollowUserResponse", wasMutualFollow } };
+}
+
+const followed = { kind: "worked", data: { __typename: "FollowUserResponse" } };
+const removed = { kind: "worked", data: { __typename: "RemoveFollowerResponse" } };
+const refused = {
+  kind: "refused",
+  error: { __typename: "RefusedError", reference: "reference-1" },
+};
+const REFUSED = "That's no longer possible. This page now shows the latest.";
+
+async function press(name: string) {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  await act(async () => {
+    fireEvent.click(button);
+  });
 }
 
 async function undoFromToast() {
-  const undo = mockToastAdd.mock.calls.at(-1)?.[0].actionProps.onClick as () => void;
-  await act(async () => undo());
+  const [{ actionProps }] = mockToastAdd.mock.calls.findLast(([shown]) => shown.actionProps)!;
+  await act(async () => actionProps.onClick());
 }
 
 describe("FollowListDialog", () => {
@@ -204,7 +211,7 @@ describe("FollowListDialog", () => {
     expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
     expect(mockReadFollowers).toHaveBeenCalledOnce();
-    expectLastRead(mockReadFollowers, null);
+    expectFirstPageRead(mockReadFollowers);
   });
 
   it("says nobody is there when the list is empty", async () => {
@@ -280,12 +287,10 @@ describe("FollowListDialog", () => {
     await renderDialog();
     await screen.findByRole("link", { name: "Ada" });
     await intersect();
-    const [endInView] = vi.mocked(IntersectionObserver).mock.lastCall!;
-    const entry = { isIntersecting: true } as IntersectionObserverEntry;
-    act(() => endInView([entry], {} as IntersectionObserver));
+    intersectIfObserved();
 
     expect(mockReadFollowers).toHaveBeenCalledTimes(2);
-    expectLastRead(mockReadFollowers, "c1");
+    expect(mockReadFollowers).toHaveBeenLastCalledWith({ userId: "7", after: "c1" });
     expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain("Loading…");
 
     await act(async () => nextPage.resolve(page(["Grace"])));
@@ -295,26 +300,6 @@ describe("FollowListDialog", () => {
       expect.stringContaining("Grace"),
     ]);
   });
-
-  it.each([
-    { reports: [false, true], reads: 2 },
-    { reports: [true, false], reads: 1 },
-  ])(
-    "goes by the newest of the reports that arrive together: $reports",
-    async ({ reports, reads }) => {
-      mockReadFollowers
-        .mockResolvedValueOnce(page(["Ada"], "c1"))
-        .mockReturnValue(new Promise(() => {}));
-      await renderDialog();
-      await screen.findByRole("link", { name: "Ada" });
-      const [report] = vi.mocked(IntersectionObserver).mock.lastCall!;
-      const entries = reports.map((isIntersecting) => ({ isIntersecting }));
-
-      act(() => report(entries as IntersectionObserverEntry[], {} as IntersectionObserver));
-
-      expect(mockReadFollowers).toHaveBeenCalledTimes(reads);
-    },
-  );
 
   it("offers a retry when loading fails, keeps it busy while it runs, and moves focus to the title", async () => {
     const retry = deferred();
@@ -331,7 +316,7 @@ describe("FollowListDialog", () => {
 
     expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");
     expect(mockReadFollowers).toHaveBeenCalledTimes(2);
-    expectLastRead(mockReadFollowers, null);
+    expectFirstPageRead(mockReadFollowers);
 
     await act(async () => retry.resolve(page(["Ada"])));
 
@@ -367,7 +352,7 @@ describe("FollowListDialog", () => {
     await pressTryAgain();
 
     expect(mockReadFollowers).toHaveBeenCalledTimes(3);
-    expectLastRead(mockReadFollowers, "c1");
+    expect(mockReadFollowers).toHaveBeenLastCalledWith({ userId: "7", after: "c1" });
 
     await act(async () => retry.resolve(page(["Grace"])));
 
@@ -391,7 +376,7 @@ describe("FollowListDialog", () => {
 
     expect(await screen.findByRole("link", { name: "Alan" })).toBeInTheDocument();
     expect(mockReadFollowers.mock.calls.map(([{ after }]) => after)).toEqual([
-      null,
+      undefined,
       "c1",
       "c1",
       "c2",
@@ -439,7 +424,7 @@ describe("FollowListDialog", () => {
     const firstPage = page(["Ada"], "c1");
     if (firstPage.kind === "loaded") firstPage.data.edges[0].node.user.userFollowsViewer = true;
     mockReadFollowers.mockResolvedValueOnce(firstPage).mockReturnValueOnce(nextPage.promise);
-    mockFollowUser.mockResolvedValueOnce({ success: true, type: "followed" });
+    mockFollowUser.mockResolvedValueOnce(followed);
 
     await renderDialog();
     expect(await screen.findByText("Follows you")).toBeInTheDocument();
@@ -452,6 +437,135 @@ describe("FollowListDialog", () => {
     expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
     expect(screen.queryByText("Follows you")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
+  });
+
+  it("reads the list again when following is refused, and keeps the rows and the focus meanwhile", async () => {
+    const newList = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada", "Grace"]))
+      .mockReturnValueOnce(newList.promise);
+    mockFollowUser.mockResolvedValueOnce(refused);
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+
+    await press("Follow Ada");
+
+    expect(mockToastAdd).toHaveBeenCalledExactlyOnceWith({ title: REFUSED, type: "error" });
+    expectFirstPageRead(mockReadFollowers);
+    expect(screen.getByRole("button", { name: "Follow Ada" })).toHaveFocus();
+
+    await act(async () => newList.resolve(page(["Grace"])));
+
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow Grace" })).toHaveFocus();
+  });
+
+  it("keeps the list that was read again when a page asked for before answers not found", async () => {
+    const oldNextPage = deferred();
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada"], "c1"))
+      .mockReturnValueOnce(oldNextPage.promise)
+      .mockResolvedValueOnce(page(["Ada", "Grace"]));
+    mockFollowUser.mockResolvedValueOnce(refused);
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await intersect();
+    await press("Follow Ada");
+    expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
+
+    await act(async () => oldNextPage.resolve({ kind: "notFound" }));
+
+    expect(screen.queryByText("User not found")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Follow Ada" })).toHaveFocus();
+  });
+
+  it("keeps the rows when the list could not be read again, and offers to try again", async () => {
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada"]))
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockResolvedValueOnce(page(["Grace"]));
+    mockFollowUser.mockResolvedValueOnce(refused);
+    await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+
+    await press("Follow Ada");
+    expect(screen.getByRole("link", { name: "Ada" })).toBeInTheDocument();
+    await pressTryAgain();
+
+    expect(await screen.findByRole("link", { name: "Grace" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("offers no Follow to a visitor", async () => {
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada", "Grace"], null, null));
+
+    await renderDialog();
+
+    expect(await screen.findByRole("link", { name: "Ada" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /follow/i })).not.toBeInTheDocument();
+  });
+
+  it("offers no Follow on the person's own row in somebody else's list", async () => {
+    const people = page(["Ada", "Myself"]);
+    if (people.kind === "loaded") people.data.edges[1].node.user.canUpdate = true;
+    mockReadFollowers.mockResolvedValueOnce(people);
+
+    await renderDialog();
+
+    expect(await screen.findByRole("link", { name: "Myself" })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /follow/i }).map((button) => button.ariaLabel),
+    ).toEqual(["Follow Ada"]);
+  });
+
+  it.each([
+    { whose: "one's own", isOwnProfile: true, refreshes: 1 },
+    { whose: "somebody else's", isOwnProfile: false, refreshes: 0 },
+  ])("following in $whose list reads the page behind it $refreshes times", async (list) => {
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada"]));
+    mockFollowUser.mockResolvedValueOnce(followed);
+    await renderDialog({ isOwnProfile: list.isOwnProfile });
+    await screen.findByRole("link", { name: "Ada" });
+
+    await press("Follow Ada");
+
+    expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
+    expect(mockRefresh).toHaveBeenCalledTimes(list.refreshes);
+    expect(mockReadFollowers).toHaveBeenCalledOnce();
+  });
+
+  it("removes a follower without a message, and keeps one who could not be removed", async () => {
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada", "Grace"]));
+    await renderDialog({ isOwnProfile: true });
+    await screen.findByRole("link", { name: "Ada" });
+
+    await removeFollowerNamed("Ada");
+
+    expect(mockRemoveFollower).toHaveBeenCalledExactlyOnceWith("me", "1");
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+    expect(mockToastAdd).not.toHaveBeenCalled();
+
+    await removeFollowerNamed("Grace", { kind: "failed" });
+
+    expect(mockToastAdd).toHaveBeenCalledExactlyOnceWith({
+      title: "Something went wrong. Try again.",
+      type: "error",
+    });
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
+  });
+
+  it("reads the list again when removing a follower is refused", async () => {
+    mockReadFollowers
+      .mockResolvedValueOnce(page(["Ada", "Grace"]))
+      .mockResolvedValueOnce(page(["Grace"]));
+    await renderDialog({ isOwnProfile: true });
+    await screen.findByRole("link", { name: "Ada" });
+
+    await removeFollowerNamed("Ada", refused);
+
+    expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Grace" })).toBeInTheDocument();
   });
 
   it("moves focus to the next row, else the previous, else the title, after removing a follower", async () => {
@@ -484,6 +598,18 @@ describe("FollowListDialog", () => {
     expect(liveRegionText()).not.toContain("Ada");
   });
 
+  it("announces an empty list where it said it was loading", async () => {
+    const firstPage = deferred();
+    mockReadFollowers.mockReturnValueOnce(firstPage.promise);
+    await renderDialog();
+    const liveRegion = screen.getByText("Loading…").closest("[aria-live]");
+
+    await act(async () => firstPage.resolve(page([])));
+
+    expect(liveRegion).toBeInTheDocument();
+    expect(liveRegion).toHaveTextContent("No followers yet");
+  });
+
   it("puts only rows inside the list", async () => {
     mockReadFollowers.mockResolvedValueOnce(page(["Ada"], "c1"));
 
@@ -501,7 +627,7 @@ describe("FollowListDialog", () => {
 
     const { rerender } = await renderDialog({ type: "followers" });
     rerender(dialog({ type: "following" }));
-    await waitFor(() => expectLastRead(mockReadFollowing, null));
+    await waitFor(() => expectFirstPageRead(mockReadFollowing));
 
     await act(async () => following.resolve(page(["Followee"])));
     await act(async () => followers.resolve(page(["Follower"])));
@@ -518,7 +644,7 @@ describe("FollowListDialog", () => {
 
     const { rerender } = await renderDialog({ type: "followers" });
     rerender(dialog({ type: "following" }));
-    await waitFor(() => expectLastRead(mockReadFollowing, null));
+    await waitFor(() => expectFirstPageRead(mockReadFollowing));
 
     await act(async () => followers.resolve(page(["Follower"])));
 
@@ -554,7 +680,7 @@ describe("FollowListDialog", () => {
 
     const { rerender } = await renderDialog({ userId: "1" });
     rerender(dialog({ userId: "2" }));
-    await waitFor(() => expectLastRead(mockReadFollowers, null, "2"));
+    await waitFor(() => expectFirstPageRead(mockReadFollowers, "2"));
 
     await act(async () => second.resolve({ kind: "notFound" }));
     await act(async () => first.resolve(page(["Ada"])));
@@ -615,31 +741,10 @@ describe("FollowListDialog", () => {
   });
 
   describe("unfollowing on your own Following list", () => {
-    const followed = {
-      success: true,
-      type: "followed",
-      user: {
-        id: "1",
-        viewerFollowsUser: true,
-        userFollowsViewer: true,
-        viewerSentFollowRequest: null,
-        followerCount: 1,
-        followingCount: 1,
-      },
-    };
-
     async function openOwnFollowing() {
       mockReadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
       await renderDialog({ isOwnProfile: true, type: "following" });
       await screen.findByRole("link", { name: "Ada" });
-    }
-
-    async function press(name: string) {
-      const button = screen.getByRole("button", { name });
-      button.focus();
-      await act(async () => {
-        fireEvent.click(button);
-      });
     }
 
     it("keeps the row, turns its button to Follow, and keeps focus and the announcement on it", async () => {
@@ -656,69 +761,78 @@ describe("FollowListDialog", () => {
       expect(mockToastAdd).not.toHaveBeenCalled();
     });
 
-    it("follows again from the same row", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(false));
+    it("brings back somebody the list no longer holds when their unfollow is undone", async () => {
+      mockUnfollowUser.mockResolvedValueOnce(unfollowed(true)).mockResolvedValueOnce(refused);
       mockFollowUser.mockResolvedValue(followed);
       await openOwnFollowing();
-
       await press("Unfollow Ada");
-      await press("Follow Ada");
+      mockReadFollowing.mockResolvedValueOnce(page(["Grace"], null, true));
+      await press("Unfollow Grace");
+      expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+      mockReadFollowing.mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
 
-      const unfollow = screen.getByRole("button", { name: "Unfollow Ada" });
-      expect(unfollow).toHaveAttribute("aria-pressed", "true");
-      expect(unfollow).toHaveFocus();
-      expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    });
-
-    it("shows Requested when following a now-private account again from the row", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(false));
-      mockFollowUser.mockResolvedValue({ success: true, type: "requested", requestId: "r1" });
-      await openOwnFollowing();
-
-      await press("Unfollow Ada");
-      await press("Follow Ada");
-
-      expect(
-        screen.getByRole("button", { name: "Cancel follow request for Ada" }),
-      ).toHaveTextContent("Requested");
-    });
-
-    it("agrees with the undo toast when the toast undoes a mutual unfollow, and the row can unfollow again", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(true));
-      mockFollowUser.mockResolvedValue(followed);
-      await openOwnFollowing();
-
-      await press("Unfollow Ada");
-      expect(mockToastAdd.mock.calls[0][0].title).toBe(
-        "Unfollowed Ada. You can no longer message each other.",
-      );
       await undoFromToast();
 
-      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-
-      await press("Unfollow Ada");
-
-      expect(mockUnfollowUser).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: "Follow Ada" })).toBeInTheDocument();
+      expect(mockFollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
     });
 
-    it("stays followed when the row follows again before the toast's Undo is pressed", async () => {
-      mockUnfollowUser.mockResolvedValue(unfollowed(true));
+    it("shows an undone unfollow in the list that was opened again meanwhile", async () => {
+      mockUnfollowUser.mockResolvedValueOnce(unfollowed(true));
       mockFollowUser.mockResolvedValue(followed);
-      await openOwnFollowing();
-
+      mockReadFollowing
+        .mockResolvedValueOnce(page(["Ada", "Grace"], null, true))
+        .mockResolvedValueOnce(page(["Grace"], null, true))
+        .mockResolvedValueOnce(page(["Ada", "Grace"], null, true));
+      const own = { isOwnProfile: true, type: "following" } as const;
+      const { rerender } = await renderDialog(own);
+      await screen.findByRole("link", { name: "Ada" });
       await press("Unfollow Ada");
-      await press("Follow Ada");
+      rerender(dialog({ ...own, open: false }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      rerender(dialog(own));
+      await screen.findByRole("link", { name: "Grace" });
+      expect(screen.queryByRole("link", { name: "Ada" })).not.toBeInTheDocument();
+      mockRefresh.mockClear();
+
       await undoFromToast();
 
-      expect(mockFollowUser).toHaveBeenCalledTimes(2);
-      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      expect(mockFollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
+      expect(mockRefresh).toHaveBeenCalledOnce();
     });
+
+    it("shows an undone unfollow in a row that was read again meanwhile", async () => {
+      mockUnfollowUser.mockResolvedValueOnce(unfollowed(true)).mockResolvedValueOnce(refused);
+      mockFollowUser.mockResolvedValue(followed);
+      mockReadFollowers
+        .mockResolvedValueOnce(page(["Ada", "Grace"], null, true))
+        .mockResolvedValueOnce(page(["Ada", "Grace"]));
+      await renderDialog({ isOwnProfile: true });
+      await screen.findByRole("link", { name: "Ada" });
+      await press("Unfollow Ada");
+      await press("Unfollow Grace");
+
+      await undoFromToast();
+
+      expect(screen.getByRole("button", { name: "Unfollow Ada" })).toBeInTheDocument();
+      expect(mockReadFollowers).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("has the page that is open now read again when Undo follows somebody after somebody else's list was left", async () => {
+    mockUnfollowUser.mockResolvedValueOnce(unfollowed(true));
+    mockFollowUser.mockResolvedValue(followed);
+    mockReadFollowers.mockResolvedValueOnce(page(["Ada"], null, true));
+    const { unmount } = await renderDialog();
+    await screen.findByRole("link", { name: "Ada" });
+    await press("Unfollow Ada");
+    expect(mockRefresh).not.toHaveBeenCalled();
+    unmount();
+
+    await undoFromToast();
+
+    expect(mockFollowUser).toHaveBeenCalledExactlyOnceWith("me", "1");
+    expect(mockRefresh).toHaveBeenCalledOnce();
   });
 });

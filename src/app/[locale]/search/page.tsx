@@ -46,6 +46,7 @@ async function renderSearch(searchParams: PageProps["searchParams"], viewer: Vie
         {result?.kind === "loaded" && (
           <SearchResultsList
             key={q}
+            headingId="search-heading"
             query={q}
             firstPage={result.data}
             isAuthenticated={viewer !== null}

@@ -1,0 +1,11 @@
+fragment ProfileHeader on User {
+  ...ProfileAvatar
+  ...FollowActions
+  id
+  username
+  biography
+  followerCount
+  followingCount
+  profileVisible
+  canUpdate: can(action: UPDATE)
+}

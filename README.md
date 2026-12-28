@@ -62,7 +62,7 @@ Users can friend other users, schedule sporting events like basketball games wit
 
 ## Server
 
-This webapp communicates with a spring boot server using GraphQL. Operations are `.graphql` files, sent with `authRequest` or `request` from `src/lib/graphql/request.ts`; see the GraphQL section of `CLAUDE.md`
+This webapp communicates with a spring boot server using GraphQL. Operations are `.graphql` files, sent with the helpers in `src/lib/graphql/`; see the GraphQL section of `CLAUDE.md`
 
 ## Development with Claude Code
 

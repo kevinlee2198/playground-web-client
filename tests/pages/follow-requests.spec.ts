@@ -1,19 +1,19 @@
-import { test, expect, withMeGuard, withMeGuardMap } from "../fixtures/test-fixtures";
+import { test, expect } from "../fixtures/test-fixtures";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import {
   FollowRequestsDocument,
   type FollowRequestsQueryVariables,
 } from "@/app/api/read/follow-requests/follow-requests.generated";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
-import { mockUserResponse } from "../fixtures/mock-data/user";
+import {
+  ApproveFollowRequestDocument,
+  CancelFollowRequestDocument,
+  DeclineFollowRequestDocument,
+  FollowUserDocument,
+} from "@/components/profile/actions.generated";
+import { answer } from "../fixtures/graphql-mock";
 import {
   mockFollowRequest,
-  mockFollowRequestSentResponse,
-  mockFollowUserResponse,
   mockFollowRequestsResponse,
-  mockApproveFollowRequestResponse,
-  mockDeclineFollowRequestResponse,
-  mockCancelFollowRequestResponse,
 } from "../fixtures/mock-data/follow-requests";
 import {
   answerBlockedUsers,
@@ -21,43 +21,24 @@ import {
   answerPrivacyPage,
 } from "../fixtures/settings-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { answerProfile } from "../fixtures/profile-answers";
 import { settingsNav } from "../fixtures/settings-nav";
 
 test.describe("Follow Requests", () => {
-
-  test("[CRITICAL] follow button shows Requested for private profile", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          profileVisibility: "PRIVATE",
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: { id: "req-1" },
-        }),
-        followUser: mockFollowRequestSentResponse(),
-      }),
-    );
-
-    await authenticatedPage.goto("/en/user/otheruser");
-    const button = authenticatedPage.getByRole("button", { name: /cancel follow request/i });
-    await expect(button).toBeVisible();
-    await expect(button).toHaveText("Requested");
-  });
 
   test("follow button transitions to Requested when following private profile", async ({
     authenticatedPage,
     next,
   }) => {
+    const hidden = { profileVisible: false, gameHistoryVisible: false, viewerFollowsUser: false };
+    answerProfile(next, hidden);
     next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          profileVisibility: "PRIVATE",
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: null,
-        }),
-        followUser: mockFollowRequestSentResponse(),
+      answer(FollowUserDocument, () => {
+        const followRequest = { id: "req-new" };
+        answerProfile(next, { ...hidden, viewerSentFollowRequest: followRequest });
+        return {
+          data: { followUser: { __typename: "FollowRequestSentResponse" as const, followRequest } },
+        };
       }),
     );
 
@@ -67,44 +48,21 @@ test.describe("Follow Requests", () => {
     await expect(followBtn).toBeVisible();
     await followBtn.click();
 
-    await expect(authenticatedPage.getByRole("button", { name: /cancel follow request/i })).toBeVisible({ timeout: 10000 });
-  });
-
-  test("follow button transitions to Following for public profile", async ({
-    authenticatedPage,
-    next,
-  }) => {
-    next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: null,
-        }),
-        followUser: mockFollowUserResponse(),
-      }),
-    );
-
-    answerProfileGames(next);
-    await authenticatedPage.goto("/en/user/otheruser");
-
-    const followBtn = authenticatedPage.getByRole("button", { name: /follow other user/i });
-    await expect(followBtn).toBeVisible();
-    await followBtn.click();
-
-    await expect(authenticatedPage.getByRole("button", { name: /unfollow other user/i })).toBeVisible({ timeout: 10000 });
+    await expect(authenticatedPage.getByRole("button", { name: /cancel follow request/i })).toBeEnabled({ timeout: 10000 });
   });
 
   test("cancel follow request returns to Follow state", async ({
     authenticatedPage,
     next,
   }) => {
+    answerProfile(next, { viewerFollowsUser: false, viewerSentFollowRequest: { id: "req-1" } });
     next.onFetch(
-      withMeGuardMap({
-        user: mockUserResponse({
-          viewerFollowsUser: false,
-          viewerSentFollowRequest: { id: "req-1" },
-        }),
-        cancelFollowRequest: mockCancelFollowRequestResponse(),
+      answer(CancelFollowRequestDocument, ({ input }) => {
+        expect(input).toEqual({ requestId: "req-1" });
+        answerProfile(next, { viewerFollowsUser: false });
+        return {
+          data: { cancelFollowRequest: { __typename: "CancelFollowRequestResponse" as const } },
+        };
       }),
     );
 
@@ -115,20 +73,19 @@ test.describe("Follow Requests", () => {
     await expect(requestedBtn).toBeVisible();
     await requestedBtn.click();
 
-    await expect(authenticatedPage.getByRole("button", { name: /follow other user/i })).toBeVisible({ timeout: 10000 });
+    await expect(authenticatedPage.getByRole("button", { name: /follow other user/i })).toBeEnabled({ timeout: 10000 });
   });
 
   test("[CRITICAL] private profile with pending request shows lock", async ({
     authenticatedPage,
     next,
   }) => {
-    next.onFetch(
-      withMeGuard(() => mockUserResponse({
-        profileVisibility: "PRIVATE",
-        viewerFollowsUser: false,
-        viewerSentFollowRequest: { id: "req-1" },
-      })),
-    );
+    answerProfile(next, {
+      profileVisible: false,
+      gameHistoryVisible: false,
+      viewerFollowsUser: false,
+      viewerSentFollowRequest: { id: "req-1" },
+    });
 
     await authenticatedPage.goto("/en/user/otheruser");
     await expect(authenticatedPage.getByText(/this account is private/i)).toBeVisible();
@@ -161,9 +118,29 @@ test.describe("Follow Requests", () => {
     await expect(authenticatedPage.getByText(/no pending follow requests/i)).toBeVisible({ timeout: 10000 });
   });
 
-  for (const { name, field, response } of [
-    { name: "Approve", field: "approveFollowRequest", response: mockApproveFollowRequestResponse() },
-    { name: "Decline", field: "declineFollowRequest", response: mockDeclineFollowRequestResponse() },
+  for (const { name, answerWith } of [
+    {
+      name: "Approve",
+      answerWith: (decide: () => void) =>
+        answer(ApproveFollowRequestDocument, ({ input }) => {
+          expect(input).toEqual({ requestId: "follow-req-1" });
+          decide();
+          return {
+            data: { approveFollowRequest: { __typename: "ApproveFollowRequestResponse" as const } },
+          };
+        }),
+    },
+    {
+      name: "Decline",
+      answerWith: (decide: () => void) =>
+        answer(DeclineFollowRequestDocument, ({ input }) => {
+          expect(input).toEqual({ requestId: "follow-req-1" });
+          decide();
+          return {
+            data: { declineFollowRequest: { __typename: "DeclineFollowRequestResponse" as const } },
+          };
+        }),
+    },
   ]) {
     test(`settings: ${name} removes the request, and it does not come back with the Back button`, async ({
       authenticatedPage,
@@ -178,10 +155,8 @@ test.describe("Follow Requests", () => {
         ),
       );
       next.onFetch(
-        answerGraphQL((operation) => {
-          if (operation.field !== field) return undefined;
+        answerWith(() => {
           decided = true;
-          return response;
         }),
       );
       const requester = authenticatedPage.getByText("Requester User");
@@ -203,6 +178,44 @@ test.describe("Follow Requests", () => {
       await expect(requester).toHaveCount(0);
     });
   }
+
+  test("settings: a request withdrawn meanwhile goes with one sentence, and the keyboard is at the next one", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const first = mockFollowRequest();
+    const second = mockFollowRequest({
+      id: "follow-req-2",
+      requester: { ...first.requester, id: "requester-2", displayName: "Second Person" },
+    });
+    let requests = [first, second];
+    answerPreferences(next);
+    answerBlockedUsers(next);
+    next.onFetch(answer(FollowRequestsDocument, () => mockFollowRequestsResponse(requests)));
+    next.onFetch(
+      answer(DeclineFollowRequestDocument, () => {
+        requests = [second];
+        return {
+          data: {
+            declineFollowRequest: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    await authenticatedPage.goto("/en/settings/privacy");
+    const decline = authenticatedPage.getByRole("button", { name: "Decline Requester User" });
+    await waitUntilLive(decline);
+
+    await decline.press("Enter");
+
+    await expect(authenticatedPage.getByText("Requester User")).toHaveCount(0);
+    await expect(
+      authenticatedPage.getByRole("button", { name: "Decline Second Person" }),
+    ).toBeFocused();
+    await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveText([
+      "That's no longer possible. This page now shows the latest.",
+    ]);
+  });
 
   test.describe("on a screen taller than the list", () => {
     test.use({ viewport: { width: 1280, height: 3000 } });

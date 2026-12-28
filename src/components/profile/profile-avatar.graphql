@@ -1,0 +1,13 @@
+fragment ProfileAvatar on User {
+  firstName
+  lastName
+  displayName
+  profilePicture {
+    __typename
+    id
+    downloadUrl
+    ... on ImageResource {
+      thumbnailUrl
+    }
+  }
+}

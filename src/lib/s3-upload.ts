@@ -1,4 +1,7 @@
-import type { UploadHeader } from "@/lib/types/resource";
+interface UploadHeader {
+  name: string;
+  value: string;
+}
 
 /**
  * Upload a file directly to S3 via a presigned PUT URL.

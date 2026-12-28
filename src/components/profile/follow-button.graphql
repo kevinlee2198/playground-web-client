@@ -1,0 +1,8 @@
+fragment FollowState on User {
+  id
+  displayName
+  viewerFollowsUser
+  viewerSentFollowRequest {
+    id
+  }
+}

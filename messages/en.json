@@ -915,12 +915,14 @@
     "editProfile": "Edit Profile",
     "displayName": {
       "editLabel": "Edit display name",
-      "saved": "Display name updated"
+      "saved": "Display name updated",
+      "invalid": "Enter a name of up to {max, number} characters."
     },
     "biography": {
       "editLabel": "Edit biography",
       "placeholder": "Add a bio…",
       "saved": "Biography updated",
+      "invalid": "Enter a biography of up to {max, number} characters.",
       "characterCount": "{count} / {max} characters"
     },
     "message": "Message",
@@ -954,8 +956,7 @@
       }
     },
     "errors": {
-      "notFound": "User not found",
-      "loadError": "Failed to load profile"
+      "notFound": "User not found"
     },
     "privateProfile": {
       "title": "This account is private",
@@ -969,11 +970,8 @@
     "followsYou": "Follows you",
     "followers": "Followers",
     "followingLabel": "Following",
-    "error": "Something went wrong. Please try again.",
     "unfollowedUndo": "Unfollowed {name}. You can no longer message each other.",
     "undo": "Undo",
-    "removeFollowerSuccess": "Removed from your followers",
-    "removeFollowerError": "Failed to remove follower",
     "noFollowersYet": "No followers yet",
     "notFollowingAnyone": "Not following anyone yet",
     "nowFollowing": "Now following {name}",
@@ -991,21 +989,15 @@
       "approvePerson": "Approve {name}",
       "approved": "Approved",
       "declined": "Declined",
-      "notAvailable": "Request no longer available",
-      "approveError": "Failed to approve request",
-      "declineError": "Failed to decline request"
+      "noLongerPending": "Already answered or withdrawn"
     }
   },
   "block": {
     "blockUser": "Block User",
     "unblockUser": "Unblock",
+    "unblockPerson": "Unblock {name}",
     "confirmTitle": "Block {name}?",
     "confirmDescription": "Blocking this user will prevent them from seeing your profile or contacting you.",
-    "success": "User blocked",
-    "unblockSuccess": "User unblocked",
-    "error": "Failed to process request",
-    "unblockError": "Failed to unblock user",
-    "cannotBlockSelf": "You cannot block yourself",
     "list": {
       "title": "Blocked users",
       "description": "Users you have blocked won't be able to see your profile or contact you.",

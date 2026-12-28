@@ -39,7 +39,11 @@ export function SearchForm({ query, children }: SearchFormProps) {
 
     setText(textInBox);
     setSubmittedQuery(trimmed);
-    startSearch(() => router.replace(`/search?q=${encodeURIComponent(trimmed)}`));
+    startSearch(() =>
+      trimmed === query
+        ? router.refresh()
+        : router.replace(`/search?q=${encodeURIComponent(trimmed)}`),
+    );
   }
 
   return (

@@ -9,7 +9,7 @@ type Kind = "action" | "read";
 
 const SRC = path.resolve(import.meta.dirname, "../../src");
 
-const READS = ["exchange", "authExchange", "readFor", "readToken", "query", "authQuery"];
+const READS = ["exchange", "authExchange", "readFor", "readToken"];
 
 const CHECKS_WHAT_WAS_ENTERED: Record<string, string[]> = {
   "app/[locale]/game/media-actions.ts": ["ResolveUrlDocument"],
@@ -126,13 +126,13 @@ describe("the check itself", () => {
     [
       "accepts the word as a variable",
       "action",
-      'import { search } from "./search"; const query = "a"; search(query);',
+      'import { search } from "./search"; const exchange = "a"; search(exchange);',
       [],
     ],
     [
       "accepts an import of a type",
       "action",
-      'import type { query } from "./search"; import { type exchange } from "./search";',
+      'import type { readFor } from "./search"; import { type exchange } from "./search";',
       [],
     ],
     ["refuses a mutation in a read route", "read", MUTATION, ["EndGameDocument"]],

@@ -5,11 +5,12 @@ import {
   type BlockedUsersQueryVariables,
 } from "@/app/api/read/blocked-users/blocked-users.generated";
 import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
+import { UnblockUserDocument } from "@/components/profile/actions.generated";
 import { waitUntilLive } from "../fixtures/live-control";
 import { settingsNav } from "../fixtures/settings-nav";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { answer, answerGraphQL } from "../fixtures/graphql-mock";
+import { answer } from "../fixtures/graphql-mock";
 import { mockBlockedUser, mockBlockedUsersResponse } from "../fixtures/mock-data/blocked-users";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockFollowRequestsResponse } from "../fixtures/mock-data/follow-requests";
@@ -38,12 +39,9 @@ function answerTwoPages(next: NextFixture, firstPageSize: number) {
     }),
   );
   next.onFetch(
-    answerGraphQL(({ field, query }) => {
-      if (field !== "unblockUser") return undefined;
-      unblocked.push(query);
-      return {
-        data: { unblockUser: { __typename: "UnblockUserResponse", userId: "unblocked" } },
-      };
+    answer(UnblockUserDocument, ({ input }) => {
+      unblocked.push(input.userId);
+      return { data: { unblockUser: { __typename: "UnblockUserResponse" as const } } };
     }),
   );
   return { asked, unblocked };
@@ -158,12 +156,10 @@ test.describe("Settings: Privacy & Blocked Users", () => {
       mockBlockedUser({ id: "blocked-2", displayName: "Second Person" }),
     ]);
     next.onFetch(
-      answerGraphQL(async ({ field, query }) => {
-        if (field !== "unblockUser") return undefined;
-        const userId = query.includes("blocked-1") ? "blocked-1" : "blocked-2";
-        unblocked.push(userId);
-        if (userId === "blocked-1") await finishFirst.promise;
-        return { data: { unblockUser: { __typename: "UnblockUserResponse", userId } } };
+      answer(UnblockUserDocument, async ({ input }) => {
+        unblocked.push(input.userId);
+        if (input.userId === "blocked-1") await finishFirst.promise;
+        return { data: { unblockUser: { __typename: "UnblockUserResponse" as const } } };
       }),
     );
     const sentFrom: string[] = [];
@@ -176,6 +172,9 @@ test.describe("Settings: Privacy & Blocked Users", () => {
 
     await unblock.first().click();
     await expect.poll(() => unblocked).toEqual(["blocked-1"]);
+    const secondAnswer = authenticatedPage.waitForResponse(
+      (response) => response.request().postData()?.includes("blocked-2") ?? false,
+    );
     await unblock.last().click();
     await expect(unblock.last()).toBeDisabled();
     await authenticatedPage
@@ -185,13 +184,10 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     await expect.poll(() => sentFrom).toEqual(["/en/settings/privacy", "/en/resource/about"]);
     finishFirst.resolve();
 
+    expect(await (await secondAnswer).text()).toContain('"kind":"worked"');
     await expect(
       authenticatedPage.getByRole("heading", { name: "Where Friends Come to Play" }),
     ).toBeVisible();
-    await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveText([
-      "User unblocked",
-      "User unblocked",
-    ]);
     expect(unblocked).toEqual(["blocked-1", "blocked-2"]);
   });
 
@@ -209,11 +205,11 @@ test.describe("Settings: Privacy & Blocked Users", () => {
     await fiftieth.row.scrollIntoViewIfNeeded();
     await fiftyFirst.unblock.click();
 
-    await expect(authenticatedPage.getByText("User unblocked")).toBeVisible();
     await expect(fiftyFirst.row).toHaveCount(0);
+    expect(unblocked).toEqual(["blocked-51"]);
+    await authenticatedPage.waitForLoadState("networkidle");
     await expect(fiftieth.row).toBeVisible();
     expect(asked).toEqual([{}, { after: "end-of-first-page" }]);
-    expect(unblocked).toEqual([expect.stringContaining("blocked-51")]);
   });
 
   test("the next page comes when the rows above it have been unblocked", async ({

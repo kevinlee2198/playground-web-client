@@ -1,10 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { FollowUserDocument } from "@/components/profile/actions.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerProfileGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
+import { answerProfile } from "../fixtures/profile-answers";
 
 const alice = mockFoundUser({ id: "alice", username: "alice", displayName: "Alice" });
 const bob = mockFoundUser({ id: "bob", username: "bob", displayName: "Bob" });
@@ -110,6 +113,95 @@ test.describe("Search Page", () => {
 
     await expect(main.getByText("Bob", { exact: true })).toBeVisible();
     await expect(main.getByText("Alice", { exact: true })).toBeVisible();
+  });
+
+  test("following somebody on the second page keeps both pages and the place", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const people = Array.from({ length: 40 }, (_, i) =>
+      mockFoundUser({
+        id: `person-${i + 1}`,
+        username: `person${i + 1}`,
+        displayName: `Person ${i + 1}`,
+        viewerFollowsUser: false,
+        userFollowsViewer: false,
+      }),
+    );
+    const asked: unknown[] = [];
+    next.onFetch(
+      answer(SearchUsersDocument, ({ after }) => {
+        asked.push(after);
+        const searchUsers = after
+          ? mockFoundUsers(people.slice(20))
+          : {
+              ...mockFoundUsers(people.slice(0, 20)),
+              pageInfo: { hasNextPage: true, endCursor: "after-20" },
+            };
+        return { data: { searchUsers } };
+      }),
+    );
+    next.onFetch(
+      answer(FollowUserDocument, ({ input }) => {
+        expect(input).toEqual({ userId: "person-35" });
+        return { data: { followUser: { __typename: "FollowUserResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/search?q=person");
+    const main = page.getByRole("main");
+    const loadMore = main.getByRole("button", { name: "Load More" });
+    await waitUntilLive(loadMore);
+    await loadMore.click();
+    const follow = main.getByRole("button", { name: "Follow Person 35", exact: true });
+    await follow.scrollIntoViewIfNeeded();
+    const place = await page.evaluate(() => window.scrollY);
+    expect(place).toBeGreaterThan(0);
+
+    await follow.click();
+
+    await expect(main.getByRole("button", { name: "Unfollow Person 35" })).toBeEnabled();
+    await expect(main.getByRole("link", { name: /^Person \d+/ })).toHaveCount(40);
+    expect(await page.evaluate(() => window.scrollY)).toBe(place);
+    expect(asked).toEqual([undefined, "after-20"]);
+  });
+
+  test("a refused follow on the second page starts the list again, with the focus on the title", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const [ada, ben] = [alice, bob].map((person) => ({
+      ...person,
+      viewerFollowsUser: false,
+      userFollowsViewer: false,
+    }));
+    next.onFetch(
+      answer(SearchUsersDocument, ({ after }) => ({
+        data: {
+          searchUsers: after
+            ? mockFoundUsers([ben])
+            : {
+                ...mockFoundUsers([ada]),
+                pageInfo: { hasNextPage: true, endCursor: "after-alice" },
+              },
+        },
+      })),
+    );
+    next.onFetch(
+      answer(FollowUserDocument, () => ({
+        data: { followUser: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      })),
+    );
+    await page.goto("/en/search?q=people");
+    const main = page.getByRole("main");
+    const loadMore = main.getByRole("button", { name: "Load More" });
+    await waitUntilLive(loadMore);
+    await loadMore.click();
+
+    await main.getByRole("button", { name: "Follow Bob" }).press("Enter");
+
+    await expect(main.getByText("Bob", { exact: true })).toHaveCount(0);
+    await expect(loadMore).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Search" })).toBeFocused();
   });
 
   test("a search from the navbar shows its results and its text in the box", async ({
@@ -297,6 +389,7 @@ test.describe("Search Page", () => {
     const viewport = { width: 390, height: 844 };
     await page.setViewportSize(viewport);
     answerFeed(next);
+    answerProfile(next, { username: "alice", displayName: "Alice" });
     answerProfileGames(next);
     answerSearches(next);
     await page.goto("/en");

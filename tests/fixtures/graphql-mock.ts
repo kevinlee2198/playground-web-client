@@ -5,16 +5,8 @@ import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-documen
 export type FetchHandler = Parameters<NextFixture["onFetch"]>[0];
 
 type GraphQLRequestBody = {
-  query: string;
-  operationName?: string;
+  operationName: string;
   variables?: Record<string, unknown>;
-};
-
-type GraphQLOperation = {
-  field: string | null;
-  query: string;
-  variables: Record<string, unknown> | undefined;
-  headers: Headers;
 };
 
 export type Answer = FetchHandler & {
@@ -23,13 +15,6 @@ export type Answer = FetchHandler & {
   used: boolean;
   failure: string | null;
 };
-
-function extractOperationField(queryString: string): string | null {
-  const match = queryString.match(
-    /(?:query|mutation)?\s*(?:\w+\s*)?\{[\s]*(\w+)/,
-  );
-  return match?.[1] ?? null;
-}
 
 function isGraphQLRequest(request: Request) {
   return (
@@ -51,21 +36,6 @@ function handleGraphQL(
       return new Response(String(error), { status: 500 });
     }
   };
-}
-
-export function answerGraphQL(
-  resolve: (operation: GraphQLOperation) => unknown,
-): FetchHandler {
-  return handleGraphQL(({ query, operationName, variables }, headers) =>
-    operationName
-      ? undefined
-      : resolve({
-          field: extractOperationField(query),
-          query,
-          variables,
-          headers,
-        }),
-  );
 }
 
 export function answer<TResult, TVariables>(
@@ -114,7 +84,6 @@ export function trackAnswers() {
 
   return {
     refuseUnanswered: handleGraphQL(({ operationName }) => {
-      if (!operationName) return undefined;
       unanswered.add(operationName);
       return new Response(`No answer for ${operationName}`, { status: 500 });
     }),

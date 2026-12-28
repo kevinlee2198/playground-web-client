@@ -1,0 +1,88 @@
+mutation FollowUser($input: FollowUserInput!) {
+  followUser(input: $input) {
+    __typename
+    ... on FollowRequestSentResponse {
+      followRequest {
+        id
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation UnfollowUser($input: UnfollowUserInput!) {
+  unfollowUser(input: $input) {
+    __typename
+    ... on UnfollowUserResponse {
+      wasMutualFollow
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation CancelFollowRequest($input: CancelFollowRequestInput!) {
+  cancelFollowRequest(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation BlockUser($input: BlockUserInput!) {
+  blockUser(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation RemoveFollower($input: RemoveFollowerInput!) {
+  removeFollower(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation UnblockUser($input: UnblockUserInput!) {
+  unblockUser(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation ApproveFollowRequest($input: ApproveFollowRequestInput!) {
+  approveFollowRequest(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DeclineFollowRequest($input: DeclineFollowRequestInput!) {
+  declineFollowRequest(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation UpdateUser($input: UpdateUserInput!) {
+  updateUser(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

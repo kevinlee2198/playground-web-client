@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../helpers/render-with-messages";
-import { NOBODY, SIGNED_IN, UNREADABLE, WITHOUT_TOKEN } from "../helpers/token-results";
+import { ENDED, NOBODY, SIGNED_IN, UNREADABLE, WITHOUT_TOKEN } from "../helpers/token-results";
 
 const { readToken, fetchMock, redirect } = vi.hoisted(() => ({
   readToken: vi.fn(),
@@ -14,9 +14,10 @@ vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }))
 vi.mock("@/lib/graphql/access-token", () => ({
   readToken,
   currentSession: async () => ({ user: { id: "1" } }),
+  currentCookieHeaders: async () => new Headers(),
   SignedOutError: class extends Error {},
 }));
-vi.mock("@/lib/auth", () => ({}));
+vi.mock("@/lib/auth", () => ({ rememberSessionEnd: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
   useSession: () => ({ data: null, isPending: true }),
@@ -49,6 +50,9 @@ const PAGES: [string, () => Promise<ReactNode>][] = [
   ["settings/display", DisplaySettingsPage],
   ["settings/privacy", PrivacySettingsPage],
 ];
+
+const openProfile = () =>
+  UserProfilePage({ params: Promise.resolve({ locale: "en", username: "bob" }) });
 
 async function open(page: () => Promise<ReactNode>) {
   renderWithMessages(<>{await page()}</>);
@@ -103,10 +107,6 @@ describe("a person whose token cannot be fetched just now", () => {
   it.each<[string, () => Promise<ReactNode>]>([
     ["games", () => GamesPage({ searchParams })],
     [
-      "user/[username]",
-      () => UserProfilePage({ params: Promise.resolve({ locale: "en", username: "bob" }) }),
-    ],
-    [
       "game/[id]",
       () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }) }),
     ],
@@ -117,6 +117,7 @@ describe("a person whose token cannot be fetched just now", () => {
   it.each<[string, () => Promise<ReactNode>, string]>([
     ["home", () => HomePage({ searchParams }), "Failed to load activity feed"],
     ["chat", ChatPage, "This page couldn't load."],
+    ["user/[username]", openProfile, "This page couldn't load."],
     [
       "search",
       () =>
@@ -155,6 +156,15 @@ function answerWith(answers: Record<string, object>) {
     Response.json(answers[operationIn(body)]),
   );
 }
+
+it("the profile page asks to sign in when the session ends before the person is read", async () => {
+  readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(ENDED);
+
+  await open(openProfile);
+
+  expect(signInState()).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
 
 it("the privacy page reads nothing once the session is gone", async () => {
   readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(NOBODY);

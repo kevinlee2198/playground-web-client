@@ -5,16 +5,19 @@ import type { SearchUsersQuery } from "@/app/api/read/search-users/search-users.
 import { LoadMore } from "@/components/playground/load-more";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { useNextPages } from "@/hooks/use-next-pages";
+import { focusHeading } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
 import { UserSearchResult, userSearchResultId } from "./user-search-result";
 
 interface SearchResultsListProps {
+  headingId: string;
   query: string;
   firstPage: SearchUsersQuery["searchUsers"];
   isAuthenticated: boolean;
 }
 
 export function SearchResultsList({
+  headingId,
   query,
   firstPage,
   isAuthenticated,
@@ -44,6 +47,7 @@ export function SearchResultsList({
             key={edge.node.id}
             user={edge.node}
             isAuthenticated={isAuthenticated}
+            readAgain={() => focusHeading(headingId)}
           />
         ))}
       </div>

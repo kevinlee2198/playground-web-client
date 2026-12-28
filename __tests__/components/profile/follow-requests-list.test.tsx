@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FollowRequestsQuery } from "@/app/api/read/follow-requests/follow-requests.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
@@ -8,30 +8,21 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 type FollowRequests = FollowRequestsQuery["followRequests"];
 type Answer = ReadResult<FollowRequests>;
 
-const {
-  readFollowRequests,
-  mockApproveFollowRequest,
-  mockDeclineFollowRequest,
-  mockToast,
-} = vi.hoisted(() => ({
+const { readFollowRequests, approve, decline, toast } = vi.hoisted(() => ({
   readFollowRequests: vi.fn<(variables: unknown) => Promise<Answer>>(),
-  mockApproveFollowRequest: vi.fn(),
-  mockDeclineFollowRequest: vi.fn(),
-  mockToast: { add: vi.fn() },
+  approve: vi.fn(),
+  decline: vi.fn(),
+  toast: { add: vi.fn() },
 }));
 
 vi.mock("@/app/api/read/follow-requests/read-follow-requests", () => ({ readFollowRequests }));
 
-vi.mock("@/components/profile/follow-request-actions", () => ({
-  approveFollowRequest: (...args: unknown[]) =>
-    mockApproveFollowRequest(...args),
-  declineFollowRequest: (...args: unknown[]) =>
-    mockDeclineFollowRequest(...args),
+vi.mock("@/components/profile/actions", () => ({
+  approveFollowRequest: approve,
+  declineFollowRequest: decline,
 }));
-
-vi.mock("@/components/ui/toast", () => ({
-  toast: mockToast,
-}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
+vi.mock("@/components/ui/toast", () => ({ toast }));
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
@@ -55,6 +46,7 @@ vi.mock("@/components/ui/user-avatar", () => ({
 
 import { FollowRequestsList } from "@/components/profile/follow-requests-list";
 
+const WORKED = { kind: "worked", data: {} };
 const lastPage = { hasNextPage: false, endCursor: null };
 const nextPage = { hasNextPage: true, endCursor: "cursor-1" };
 
@@ -76,7 +68,18 @@ function requestsOf(numbers: number[], pageInfo: FollowRequests["pageInfo"] = la
 }
 
 function listOf(firstPage: FollowRequests) {
-  return <FollowRequestsList firstPage={firstPage} />;
+  return (
+    <>
+      <h3 id="follow-requests-heading">Follow Requests</h3>
+      <FollowRequestsList firstPage={firstPage} />
+    </>
+  );
+}
+
+async function press(name: string) {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  await act(async () => fireEvent.click(button));
 }
 
 describe("FollowRequestsList", () => {
@@ -117,49 +120,73 @@ describe("FollowRequestsList", () => {
     expect(user0Links).toHaveLength(2);
   });
 
-  it("shows error toast on approve failure and keeps item in list", async () => {
-    mockApproveFollowRequest.mockResolvedValue({ success: false });
+  it.each([
+    { outcome: { kind: "failed" }, sentence: "Something went wrong. Try again." },
+    { outcome: { kind: "signIn" }, sentence: "Sign in, then try again." },
+  ] as const)("keeps the request and the focus when the answer is $outcome.kind", async (answer) => {
+    decline.mockResolvedValue(answer.outcome);
     renderWithMessages(listOf(requestsOf([0])));
 
-    fireEvent.click(screen.getByRole("button", { name: /Approve User 0/i }));
+    await press("Decline User 0");
 
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith({ title: "Failed to approve request", type: "error" });
-    });
-    expect(screen.getByText("User 0")).toBeInTheDocument();
-  });
-
-  it("shows error toast on decline failure and keeps item in list", async () => {
-    mockDeclineFollowRequest.mockResolvedValue({ success: false });
-    renderWithMessages(listOf(requestsOf([0])));
-
-    fireEvent.click(screen.getByRole("button", { name: /Decline User 0/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith({ title: "Failed to decline request", type: "error" });
-    });
-    expect(screen.getByText("User 0")).toBeInTheDocument();
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: answer.sentence, type: "error" });
+    expect(screen.getByRole("button", { name: "Decline User 0" })).toHaveFocus();
   });
 
   it.each([
-    ["approving", "Approve User 0", mockApproveFollowRequest, "Approved"],
-    ["declining", "Decline User 0", mockDeclineFollowRequest, "Declined"],
-  ])("says it worked and shows the new first page after %s", async (_what, button, decide, title) => {
-    const decision = Promise.withResolvers<{ success: boolean }>();
+    ["approving", "Approve User 0", approve],
+    ["declining", "Decline User 0", decline],
+  ])("shows the new first page after %s, without a message", async (_what, button, decide) => {
+    const decision = Promise.withResolvers<typeof WORKED>();
     decide.mockReturnValue(decision.promise);
     const { rerender } = renderWithMessages(listOf(requestsOf([0, 1])));
 
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: button })));
-    expect(screen.getByRole("button", { name: "Approve User 0" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Decline User 0" })).toBeDisabled();
-    await act(async () => decision.resolve({ success: true }));
+    await press(button);
+    expect(screen.getByRole("button", { name: "Approve User 0" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Decline User 0" })).toHaveAttribute("aria-disabled", "true");
+    await act(async () => decision.resolve(WORKED));
 
-    expect(decide).toHaveBeenCalledExactlyOnceWith("req-0");
-    expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({ title });
+    expect(decide).toHaveBeenCalledExactlyOnceWith("me", "req-0");
+    expect(toast.add).not.toHaveBeenCalled();
     rerender(listOf(requestsOf([1])));
 
     expect(screen.queryByText("User 0")).not.toBeInTheDocument();
     expect(screen.getByText("User 1")).toBeInTheDocument();
+  });
+
+  it("moves the focus to the same button of the next request, else of the one above, else to the heading", async () => {
+    const { rerender } = renderWithMessages(listOf(requestsOf([0, 1, 2])));
+    screen.getByRole("button", { name: "Decline User 1" }).focus();
+
+    await act(async () => rerender(listOf(requestsOf([0, 2]))));
+    expect(screen.getByRole("button", { name: "Decline User 2" })).toHaveFocus();
+
+    await act(async () => rerender(listOf(requestsOf([0]))));
+    expect(screen.getByRole("button", { name: "Decline User 0" })).toHaveFocus();
+
+    await act(async () => rerender(listOf(requestsOf([]))));
+    expect(screen.getByRole("heading", { name: "Follow Requests" })).toHaveFocus();
+  });
+
+  it("moves the focus past requests that go together, and to the heading when all go", async () => {
+    const { rerender } = renderWithMessages(listOf(requestsOf([0, 1, 2, 3, 4])));
+    screen.getByRole("button", { name: "Approve User 1" }).focus();
+
+    await act(async () => rerender(listOf(requestsOf([0, 3, 4]))));
+    expect(screen.getByRole("button", { name: "Approve User 3" })).toHaveFocus();
+
+    await act(async () => rerender(listOf(requestsOf([]))));
+    expect(screen.getByRole("heading", { name: "Follow Requests" })).toHaveFocus();
+  });
+
+  it("leaves the focus alone when a request goes that does not have it", async () => {
+    const { rerender } = renderWithMessages(listOf(requestsOf([0, 1])));
+    const approve = screen.getByRole("button", { name: "Approve User 1" });
+    approve.focus();
+
+    await act(async () => rerender(listOf(requestsOf([1]))));
+
+    expect(approve).toHaveFocus();
   });
 
   it("says it is loading more in a status outside the list's live region, and adds the page", async () => {

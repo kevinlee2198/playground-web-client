@@ -3,32 +3,12 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import graphql from "@graphql-eslint/eslint-plugin";
 
-const USE_TYPED_OPERATIONS =
-  "Write the operation in a .graphql file and send it with @/lib/graphql/request.";
-
-const NO_OLD_REQUESTS = {
-  selector:
-    "ImportExpression[source.value=/(^|\\u002F)(graphql-request|graphql-fragments|json-to-graphql-query)$/]",
-  message: USE_TYPED_OPERATIONS,
-};
-
 const NO_READ_IN_A_TRANSITION = {
   selector:
     "CallExpression[callee.name=/^start[A-Z]/] CallExpression[callee.name=/^read[A-Z]/]",
   message:
     "Show a read's loading with plain state. A read awaited in a transition holds back what a person presses.",
 };
-
-const STILL_ON_THE_OLD_REQUESTS = [
-  "__tests__/[locale]/user/[username]/actions.test.ts",
-  "__tests__/helpers/schema-contract.ts",
-  "__tests__/lib/graphql-fragments.test.ts",
-  "__tests__/lib/graphql-request.test.ts",
-  "src/app/[locale]/user/[username]/actions.ts",
-  "src/app/[locale]/user/[username]/page.tsx",
-  "src/components/profile/follow-request-actions.ts",
-  "src/lib/graphql-request.ts",
-].map((file) => file.replace(/[[\]]/g, "\\$&"));
 
 const NAVIGATE_IN_THE_LANGUAGE = [
   { name: "next/link", importNames: ["default"] },
@@ -102,8 +82,6 @@ function refuseImports(...patterns) {
   };
 }
 
-const FIRST_PAGE_IS_READ_IN_THE_BROWSER = "src/components/profile/follow-list-dialog.tsx";
-
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -137,32 +115,6 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["**/*.{js,jsx,mjs,ts,tsx,mts}"],
-    ignores: STILL_ON_THE_OLD_REQUESTS,
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: [
-                "**/graphql-request",
-                "**/graphql-fragments",
-                "json-to-graphql-query",
-              ],
-              message: USE_TYPED_OPERATIONS,
-            },
-          ],
-        },
-      ],
-      "no-restricted-syntax": [
-        "error",
-        NO_OLD_REQUESTS,
-        NO_READ_IN_A_TRANSITION,
-      ],
-    },
-  },
-  {
-    files: STILL_ON_THE_OLD_REQUESTS,
     rules: {
       "no-restricted-syntax": ["error", NO_READ_IN_A_TRANSITION],
     },
@@ -180,14 +132,9 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: [...STILL_ON_THE_OLD_REQUESTS, "src/lib/graphql/subscribe.ts"],
+    ignores: ["src/lib/graphql/subscribe.ts"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        NO_OLD_REQUESTS,
-        NO_READ_IN_A_TRANSITION,
-        NO_OWN_SUBSCRIPTION,
-      ],
+      "no-restricted-syntax": ["error", NO_READ_IN_A_TRANSITION, NO_OWN_SUBSCRIPTION],
     },
   },
   {
@@ -199,11 +146,7 @@ const eslintConfig = defineConfig([
     rules: refuseImports(NO_OWN_UPLOAD, NO_DATE_LIBRARY),
   },
   {
-    files: [
-      "src/hooks/use-next-pages.ts",
-      "src/hooks/use-more-of-live-list.ts",
-      FIRST_PAGE_IS_READ_IN_THE_BROWSER,
-    ],
+    files: ["src/hooks/use-next-pages.ts", "src/hooks/use-more-of-live-list.ts"],
     rules: { "no-restricted-globals": "off" },
   },
   {

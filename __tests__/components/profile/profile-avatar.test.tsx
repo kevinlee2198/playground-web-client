@@ -24,35 +24,29 @@ import {
   requestProfilePictureUpload,
 } from "@/app/[locale]/upload/actions";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
+import type { ProfileAvatarFragment } from "@/components/profile/profile-avatar.generated";
 import { toast } from "@/components/ui/toast";
 import { uploadToS3 } from "@/lib/s3-upload";
-import type { ImageResource } from "@/lib/types/resource";
 
+type Picture = ProfileAvatarFragment["profilePicture"];
 type Confirmed = Awaited<ReturnType<typeof confirmUpload>>;
 type Deleted = Awaited<ReturnType<typeof deleteResource>>;
 
 const FAILED = "Something went wrong. Try again.";
 
-function image(id: string): ImageResource {
+function image(id: string): Picture {
   return {
     __typename: "ImageResource",
     id,
-    filename: `${id}.png`,
-    size: 4,
-    mimeType: "image/png",
     downloadUrl: `https://s3.example.com/${id}.png`,
-    createdDate: "2025-01-01T00:00:00Z",
-    width: null,
-    height: null,
     thumbnailUrl: null,
   };
 }
 
-function avatar(profilePicture: ImageResource | null) {
+function avatar(profilePicture: Picture) {
   return (
     <ProfileAvatar
       user={{
-        id: "1",
         firstName: "Ada",
         lastName: "Lovelace",
         displayName: "Ada",

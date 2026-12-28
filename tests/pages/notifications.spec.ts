@@ -2,11 +2,16 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
 import { ReadNotificationsDocument } from "@/components/notification/actions.generated";
+import {
+  ApproveFollowRequestDocument,
+  DeclineFollowRequestDocument,
+} from "@/components/profile/actions.generated";
 import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
+import { mockFollowRequestNotification } from "../fixtures/mock-data/follow-requests";
 import { serveNotificationEvents } from "../fixtures/notification-events";
 
 const started: NotificationEntryFragment = {
@@ -33,6 +38,8 @@ const missed: NotificationEntryFragment = {
   createdDate: "2026-12-26T10:00:00.000789Z",
   follower: { username: "newcomer", displayName: "New Comer" },
 };
+
+const followRequest = mockFollowRequestNotification();
 
 function read(notification: NotificationEntryFragment): NotificationEntryFragment {
   return { ...notification, isRead: true };
@@ -117,6 +124,67 @@ test.describe("Notifications", () => {
 
     await expect(marksOfNew).toHaveCount(3);
     expect(markedDates).toEqual([started.createdDate, missed.createdDate]);
+  });
+
+  test("a follow request is approved in the bell, which stays open and keeps the keyboard at the entry", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    answerNotifications(next, () => [followRequest]);
+    next.onFetch(
+      answer(ApproveFollowRequestDocument, ({ input }, headers) => {
+        expect(input).toEqual({ requestId: "request-alice" });
+        expect(headers.has("authorization")).toBe(true);
+        return {
+          data: { approveFollowRequest: { __typename: "ApproveFollowRequestResponse" as const } },
+        };
+      }),
+    );
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+    const panel = authenticatedPage.getByRole("dialog");
+
+    await panel.getByRole("button", { name: "Approve Alice" }).press("Enter");
+    await expect(panel.getByText("Approved", { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Approve Alice" })).toHaveCount(0);
+    await expect(panel.getByRole("link", { name: /Approved$/ })).toBeFocused();
+  });
+
+  test("the keyboard stays on Decline when it failed, and goes to the entry when the request is gone", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    let entry = followRequest;
+    let attempts = 0;
+    answerNotifications(next, () => [entry]);
+    next.onFetch(
+      answer(DeclineFollowRequestDocument, () => {
+        attempts += 1;
+        if (attempts === 1) return new Response(null, { status: 500 });
+        entry = { ...followRequest, followRequest: null };
+        return {
+          data: {
+            declineFollowRequest: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    answerFeed(next);
+    await authenticatedPage.goto("/en");
+    await authenticatedPage.getByRole("button", { name: "Notifications" }).click();
+    const panel = authenticatedPage.getByRole("dialog");
+    const decline = panel.getByRole("button", { name: "Decline Alice" });
+
+    await decline.press("Enter");
+    await expect(authenticatedPage.getByText("Something went wrong. Try again.")).toBeVisible();
+    await expect(decline).toBeEnabled();
+    await expect(decline).toBeFocused();
+
+    await authenticatedPage.keyboard.press("Enter");
+    await expect(
+      panel.getByRole("link", { name: /Already answered or withdrawn$/ }),
+    ).toBeFocused();
   });
 
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({

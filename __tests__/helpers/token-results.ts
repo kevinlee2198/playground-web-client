@@ -12,3 +12,4 @@ export const SIGNED_IN: TokenResult = {
 export const WITHOUT_TOKEN: TokenResult = { kind: "unavailable", viewer: VIEWER };
 export const UNREADABLE: TokenResult = { kind: "unavailable", viewer: null };
 export const NOBODY: TokenResult = { kind: "noSession" };
+export const ENDED: TokenResult = { kind: "refused", session: "session" };

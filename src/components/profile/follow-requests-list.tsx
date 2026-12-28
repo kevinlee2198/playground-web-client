@@ -2,22 +2,19 @@
 
 import type { FollowRequestsQuery } from "@/app/api/read/follow-requests/follow-requests.generated";
 import { readFollowRequests } from "@/app/api/read/follow-requests/read-follow-requests";
-import {
-  approveFollowRequest,
-  declineFollowRequest,
-} from "@/components/profile/follow-request-actions";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { getInitials } from "@/components/ui/user-avatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
+import { useChange } from "@/hooks/use-change";
+import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
 import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { approveFollowRequest, declineFollowRequest } from "./actions";
 import type { FollowRequestItemFragment } from "./follow-requests-list.generated";
 
 function followRequestId(requestId: string) {
@@ -27,7 +24,8 @@ function followRequestId(requestId: string) {
 function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
   const t = useTranslations("follow.requests");
   const tCommon = useTranslations("common");
-  const [isPending, startTransition] = useTransition();
+  const [isPending, send] = useChange();
+  const rowRef = useFocusAfterRow("follow-requests-heading");
   const { profilePicture } = item.requester;
   const thumbnailUrl =
     profilePicture?.__typename === "ImageResource"
@@ -35,29 +33,16 @@ function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
       : null;
 
   function handleApprove() {
-    startTransition(async () => {
-      const result = await approveFollowRequest(item.id);
-      if (result.success) {
-        toast.add({ title: t("approved") });
-      } else {
-        toast.add({ title: t("approveError"), type: "error" });
-      }
-    });
+    send((owner) => approveFollowRequest(owner, item.id));
   }
 
   function handleDecline() {
-    startTransition(async () => {
-      const result = await declineFollowRequest(item.id);
-      if (result.success) {
-        toast.add({ title: t("declined") });
-      } else {
-        toast.add({ title: t("declineError"), type: "error" });
-      }
-    });
+    send((owner) => declineFollowRequest(owner, item.id));
   }
 
   return (
     <li
+      ref={rowRef}
       id={followRequestId(item.id)}
       className="flex min-h-[44px] items-center gap-3 rounded-lg border px-4 py-3"
     >
@@ -89,6 +74,7 @@ function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
           size="sm"
           onClick={handleApprove}
           disabled={isPending}
+          focusableWhenDisabled
           aria-label={t("approvePerson", { name: item.requester.displayName })}
         >
           {isPending ? (
@@ -103,6 +89,7 @@ function FollowRequestItem({ item }: { item: FollowRequestItemFragment }) {
           variant="outline"
           onClick={handleDecline}
           disabled={isPending}
+          focusableWhenDisabled
           aria-label={tCommon("actions.declinePerson", { name: item.requester.displayName })}
         >
           <X data-icon="inline-start" aria-hidden="true" />

@@ -1,12 +1,8 @@
 fragment UserSearchResult on User {
-  id
+  ...FollowState
   username
   firstName
   lastName
-  displayName
-  viewerFollowsUser
   userFollowsViewer
-  viewerSentFollowRequest {
-    id
-  }
+  canSendMessage: can(action: SEND_MESSAGE)
 }

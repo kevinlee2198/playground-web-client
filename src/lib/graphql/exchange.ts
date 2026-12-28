@@ -31,7 +31,7 @@ export interface RequestOptions {
 
 interface RequestBody {
   query: string;
-  operationName?: string;
+  operationName: string;
   variables?: unknown;
 }
 
@@ -116,8 +116,7 @@ function causeOf(error: unknown) {
 }
 
 function logFailure({ operationName }: RequestBody, failure: string, cause: string) {
-  const request = operationName ? `GraphQL request ${operationName}` : "GraphQL request";
-  console.error(`${request}: ${failure} (${cause})`);
+  console.error(`GraphQL request ${operationName}: ${failure} (${cause})`);
 }
 
 export async function exchange<TResult>(

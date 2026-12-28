@@ -1,5 +1,6 @@
 "use client";
 
+import { PageSubjectProvider } from "@/components/auth/page-person";
 import { NewCount, newCountText } from "@/components/playground/new-count";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,17 +70,19 @@ export function NotificationBell() {
           </h3>
         </div>
         <ScrollArea className="max-h-[400px] overscroll-contain">
-          <NotificationList
-            headingId={titleId}
-            notifications={list.entries}
-            newIds={list.newIds}
-            isLoading={list.loading === "list"}
-            isLoadingMore={list.loading === "more"}
-            failed={list.failed}
-            hasNextPage={list.hasNextPage}
-            onLoadMore={list.loadMore}
-            onRetry={list.readAgain}
-          />
+          <PageSubjectProvider value={owner}>
+            <NotificationList
+              headingId={titleId}
+              notifications={list.entries}
+              newIds={list.newIds}
+              isLoading={list.loading === "list"}
+              isLoadingMore={list.loading === "more"}
+              failed={list.failed}
+              hasNextPage={list.hasNextPage}
+              onLoadMore={list.loadMore}
+              readAgain={list.readAgain}
+            />
+          </PageSubjectProvider>
         </ScrollArea>
       </PopoverContent>
     </Popover>

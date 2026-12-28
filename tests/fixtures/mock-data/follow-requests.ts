@@ -1,5 +1,6 @@
+import type { NotificationEntry_FollowRequestReceivedNotification_Fragment as FollowRequestNotification } from "@/components/notification/notification-item.generated";
 import type { FollowRequestItemFragment } from "@/components/profile/follow-requests-list.generated";
-import { FOLLOW_REQUESTER_USER_ID, OTHER_USER_ID } from "../test-ids";
+import { FOLLOW_REQUESTER_USER_ID } from "../test-ids";
 import { buildConnection } from "./connection";
 
 export function mockFollowRequest(
@@ -21,66 +22,13 @@ export function mockFollowRequestsResponse(requests: FollowRequestItemFragment[]
   return { data: { followRequests: buildConnection(requests) } };
 }
 
-export function mockFollowUserResponse() {
+export function mockFollowRequestNotification(): FollowRequestNotification {
   return {
-    data: {
-      followUser: {
-        __typename: "FollowUserResponse",
-        user: {
-          id: OTHER_USER_ID,
-          viewerFollowsUser: true,
-          userFollowsViewer: false,
-          viewerSentFollowRequest: null,
-          followerCount: 1,
-          followingCount: 0,
-        },
-      },
-    },
-  };
-}
-
-export function mockFollowRequestSentResponse() {
-  return {
-    data: {
-      followUser: {
-        __typename: "FollowRequestSentResponse",
-        followRequest: {
-          id: "follow-req-new",
-        },
-      },
-    },
-  };
-}
-
-export function mockCancelFollowRequestResponse() {
-  return {
-    data: {
-      cancelFollowRequest: {
-        __typename: "CancelFollowRequestResponse",
-        id: "follow-req-1",
-      },
-    },
-  };
-}
-
-export function mockApproveFollowRequestResponse() {
-  return {
-    data: {
-      approveFollowRequest: {
-        __typename: "ApproveFollowRequestResponse",
-        follow: { id: "follow-1" },
-      },
-    },
-  };
-}
-
-export function mockDeclineFollowRequestResponse() {
-  return {
-    data: {
-      declineFollowRequest: {
-        __typename: "DeclineFollowRequestResponse",
-        id: "follow-req-1",
-      },
-    },
+    __typename: "FollowRequestReceivedNotification",
+    id: "notif-request",
+    isRead: true,
+    createdDate: "2026-12-26T09:00:00.123456Z",
+    requester: { username: "alice", displayName: "Alice" },
+    followRequest: { id: "request-alice" },
   };
 }

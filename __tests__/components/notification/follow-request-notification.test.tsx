@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const {
@@ -18,7 +18,9 @@ const {
   };
 });
 
-vi.mock("@/components/profile/follow-request-actions", () => ({
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
+
+vi.mock("@/components/profile/actions", () => ({
   approveFollowRequest: (...args: unknown[]) =>
     mockApproveFollowRequest(...args),
   declineFollowRequest: (...args: unknown[]) =>
@@ -50,6 +52,11 @@ import type {
   NotificationEntry_FollowRequestApprovedNotification_Fragment as FollowRequestApprovedNotification,
   NotificationEntry_FollowRequestReceivedNotification_Fragment as FollowRequestReceivedNotification,
 } from "@/components/notification/notification-item.generated";
+
+const WORKED = { kind: "worked", data: {} };
+const readAgain = vi.fn();
+
+beforeEach(() => vi.clearAllMocks());
 
 function makeReceivedNotification(
   overrides: Partial<FollowRequestReceivedNotification> = {},
@@ -85,6 +92,7 @@ function renderReceived(
     <NotificationItem
       notification={makeReceivedNotification(overrides)}
       isNew={false}
+      readAgain={readAgain}
     />,
   );
 }
@@ -105,29 +113,29 @@ describe("FollowRequestReceivedNotification", () => {
   });
 
   it("calls approveFollowRequest with the request ID on Approve click", async () => {
-    mockApproveFollowRequest.mockResolvedValue({ success: true });
+    mockApproveFollowRequest.mockResolvedValue(WORKED);
     renderReceived();
 
     fireEvent.click(screen.getByRole("button", { name: /Approve Alice/i }));
 
     await waitFor(() => {
-      expect(mockApproveFollowRequest).toHaveBeenCalledWith("req-1");
+      expect(mockApproveFollowRequest).toHaveBeenCalledWith("me", "req-1");
     });
   });
 
   it("calls declineFollowRequest with the request ID on Decline click", async () => {
-    mockDeclineFollowRequest.mockResolvedValue({ success: true });
+    mockDeclineFollowRequest.mockResolvedValue(WORKED);
     renderReceived();
 
     fireEvent.click(screen.getByRole("button", { name: /Decline Alice/i }));
 
     await waitFor(() => {
-      expect(mockDeclineFollowRequest).toHaveBeenCalledWith("req-1");
+      expect(mockDeclineFollowRequest).toHaveBeenCalledWith("me", "req-1");
     });
   });
 
   it("shows Approved text and hides buttons after successful approve", async () => {
-    mockApproveFollowRequest.mockResolvedValue({ success: true });
+    mockApproveFollowRequest.mockResolvedValue(WORKED);
     renderReceived();
 
     fireEvent.click(screen.getByRole("button", { name: /Approve Alice/i }));
@@ -140,7 +148,7 @@ describe("FollowRequestReceivedNotification", () => {
   });
 
   it("shows Declined text and hides buttons after successful decline", async () => {
-    mockDeclineFollowRequest.mockResolvedValue({ success: true });
+    mockDeclineFollowRequest.mockResolvedValue(WORKED);
     renderReceived();
 
     fireEvent.click(screen.getByRole("button", { name: /Decline Alice/i }));
@@ -152,39 +160,38 @@ describe("FollowRequestReceivedNotification", () => {
     expect(screen.queryByRole("button", { name: /Decline Alice/i })).not.toBeInTheDocument();
   });
 
-  it("shows error toast when approve fails", async () => {
-    mockApproveFollowRequest.mockResolvedValue({ success: false });
-    renderReceived();
+  it.each(["Approve", "Decline"])(
+    "says so and reads the bell again when %s is no longer possible",
+    async (name) => {
+      const refused = {
+        kind: "refused",
+        error: { __typename: "RefusedError", reference: "reference-1" },
+      };
+      mockApproveFollowRequest.mockResolvedValue(refused);
+      mockDeclineFollowRequest.mockResolvedValue(refused);
+      renderReceived();
 
-    fireEvent.click(screen.getByRole("button", { name: /Approve Alice/i }));
+      fireEvent.click(screen.getByRole("button", { name: `${name} Alice` }));
 
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith({ title: "Failed to approve request", type: "error" });
-    });
-  });
+      await waitFor(() => expect(readAgain).toHaveBeenCalledOnce());
+      expect(mockToast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "That's no longer possible. This page now shows the latest.",
+        type: "error",
+      });
+    },
+  );
 
-  it("shows error toast when decline fails", async () => {
-    mockDeclineFollowRequest.mockResolvedValue({ success: false });
-    renderReceived();
-
-    fireEvent.click(screen.getByRole("button", { name: /Decline Alice/i }));
-
-    await waitFor(() => {
-      expect(mockToast.add).toHaveBeenCalledWith({ title: "Failed to decline request", type: "error" });
-    });
-  });
-
-  it("shows 'Request no longer available' when followRequest is null", () => {
+  it("says that the request was answered or withdrawn when followRequest is null", () => {
     renderReceived({ followRequest: null });
 
-    expect(screen.getByText("Request no longer available")).toBeInTheDocument();
+    expect(screen.getByText("Already answered or withdrawn")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Approve/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Decline/i })).not.toBeInTheDocument();
   });
 
   it.each(["Approve", "Decline"])("%s button prevents event propagation", (action) => {
-    mockApproveFollowRequest.mockResolvedValue({ success: true });
-    mockDeclineFollowRequest.mockResolvedValue({ success: true });
+    mockApproveFollowRequest.mockResolvedValue(WORKED);
+    mockDeclineFollowRequest.mockResolvedValue(WORKED);
     renderReceived();
 
     const button = screen.getByRole("button", { name: new RegExp(`${action} Alice`, "i") });
@@ -196,7 +203,7 @@ describe("FollowRequestReceivedNotification", () => {
     expect(stopPropagationSpy).toHaveBeenCalled();
   });
 
-  it("disables both buttons while action is pending", async () => {
+  it("keeps both buttons focusable, without effect, while action is pending", async () => {
     let resolveApprove!: (value: unknown) => void;
     mockApproveFollowRequest.mockReturnValue(
       new Promise((resolve) => {
@@ -212,11 +219,17 @@ describe("FollowRequestReceivedNotification", () => {
     fireEvent.click(approveButton);
 
     await waitFor(() => {
-      expect(approveButton).toBeDisabled();
+      expect(approveButton).toHaveAttribute("aria-disabled", "true");
     });
-    expect(declineButton).toBeDisabled();
+    expect(approveButton).not.toHaveAttribute("disabled");
+    expect(declineButton).toHaveAttribute("aria-disabled", "true");
+    expect(declineButton).not.toHaveAttribute("disabled");
 
-    resolveApprove({ success: true });
+    const followsTheLink = fireEvent.click(declineButton);
+    expect(followsTheLink).toBe(false);
+    expect(mockDeclineFollowRequest).not.toHaveBeenCalled();
+
+    resolveApprove(WORKED);
 
     await waitFor(() => {
       expect(screen.getByText("Approved")).toBeInTheDocument();
@@ -226,7 +239,7 @@ describe("FollowRequestReceivedNotification", () => {
   });
 
   it("approve button click does not trigger parent click handler", async () => {
-    mockApproveFollowRequest.mockResolvedValue({ success: true });
+    mockApproveFollowRequest.mockResolvedValue(WORKED);
     const parentClick = vi.fn();
 
     renderWithMessages(
@@ -234,6 +247,7 @@ describe("FollowRequestReceivedNotification", () => {
         <NotificationItem
           notification={makeReceivedNotification()}
           isNew={false}
+          readAgain={readAgain}
         />
       </div>,
     );
@@ -258,6 +272,7 @@ describe("FollowRequestApprovedNotification", () => {
       <NotificationItem
         notification={makeApprovedNotification()}
         isNew={false}
+        readAgain={readAgain}
       />,
     );
 
@@ -270,6 +285,7 @@ describe("FollowRequestApprovedNotification", () => {
       <NotificationItem
         notification={makeApprovedNotification()}
         isNew={false}
+        readAgain={readAgain}
       />,
     );
 
@@ -282,6 +298,7 @@ describe("FollowRequestApprovedNotification", () => {
       <NotificationItem
         notification={makeApprovedNotification()}
         isNew={false}
+        readAgain={readAgain}
       />,
     );
 

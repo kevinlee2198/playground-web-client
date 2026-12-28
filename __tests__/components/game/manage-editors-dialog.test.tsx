@@ -42,6 +42,7 @@ function user(id: string, displayName: string): UserSearchResultFragment {
     viewerFollowsUser: false,
     userFollowsViewer: false,
     viewerSentFollowRequest: null,
+    canSendMessage: false,
   };
 }
 

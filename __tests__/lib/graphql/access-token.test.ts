@@ -427,7 +427,7 @@ describe("one answer for one render", () => {
       const jar = await open();
 
       const { result } = await runPageRender(jar.headers(), () =>
-        exchange({ query: MeDocument }, { auth: "required" }),
+        exchange({ query: MeDocument, operationName: "Me" }, { auth: "required" }),
       );
 
       expect(isDeepStrictEqual(result, { kind: "signedOut", session: null })).toBe(true);
@@ -594,8 +594,11 @@ describe("whose token it is", () => {
     const jar = await signedIn();
     await signInAsSecondPerson(authModule.auth, keycloak, jar);
     const saveFor = async (owner: string) =>
-      (await runServerAction(jar, () => exchange({ query: LeaveDocument }, { auth: { owner } })))
-        .result.kind;
+      (
+        await runServerAction(jar, () =>
+          exchange({ query: LeaveDocument, operationName: "Leave" }, { auth: { owner } }),
+        )
+      ).result.kind;
 
     expect(await saveFor(KEYCLOAK_STUB_PROFILE.sub)).toBe("someoneElse");
     expect(received).toEqual([]);
@@ -1114,5 +1117,31 @@ describe("signing out while an action is still running", () => {
 
     await openPage(jar);
     expect(await read()).toEqual({ kind: "noSession" });
+  });
+});
+
+describe("when Keycloak was down while the server started", () => {
+  it("sends a read with a stored token, nothing once it has expired, and sends again when Keycloak is back", async () => {
+    const jar = await signedIn();
+    const stored = newestToken();
+    keycloak.available = false;
+    await loadAuth(keycloak);
+    const { authRequest } = await import("@/lib/graphql/request");
+    const read = async () => {
+      const { result } = await runServerAction(jar, () =>
+        authRequest(MeDocument).catch((error: unknown) => error),
+      );
+      return result;
+    };
+
+    expect(await read()).toEqual({ data: {} });
+    travel(5 * MINUTE);
+    expect(await read()).toEqual(new Error(UNAVAILABLE));
+    expect(received).toEqual([`Bearer ${stored}`]);
+
+    keycloak.available = true;
+    expect(await read()).toEqual({ data: {} });
+    expect(received).toEqual([`Bearer ${stored}`, `Bearer ${newestToken()}`]);
+    expect(newestToken()).not.toBe(stored);
   });
 });

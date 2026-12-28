@@ -1,9 +1,5 @@
 "use client";
 
-import {
-  blockUser,
-  unblockUser,
-} from "@/app/[locale]/user/[username]/actions";
 import { MessageButton } from "@/components/chat/message-button";
 import {
   AlertDialog,
@@ -22,94 +18,43 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useChange } from "@/hooks/use-change";
 import { useRouter } from "@/i18n/navigation";
-import type { FollowStateChange } from "@/lib/types/follow";
-import { Ban, MoreVertical, ShieldOff } from "lucide-react";
+import { Ban, MoreVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { toast } from "@/components/ui/toast";
+import { useState } from "react";
+import { blockUser } from "./actions";
+import type { FollowActionsFragment } from "./follow-actions.generated";
 import { FollowButton } from "./follow-button";
 import { FollowsYouBadge } from "./follows-you-badge";
 
 interface FollowActionsProps {
-  userId: string;
-  displayName: string;
-  viewerFollowsUser: boolean;
-  userFollowsViewer: boolean;
-  initialViewerSentFollowRequest?: { id: string } | null;
-  onFollowChange?: (change: FollowStateChange) => void;
+  user: FollowActionsFragment;
 }
 
-export function FollowActions({
-  userId,
-  displayName,
-  viewerFollowsUser: initialViewerFollowsUser,
-  userFollowsViewer,
-  initialViewerSentFollowRequest,
-  onFollowChange,
-}: FollowActionsProps) {
+export function FollowActions({ user }: FollowActionsProps) {
   const tProfile = useTranslations("profile");
   const tBlock = useTranslations("block");
   const tCommon = useTranslations("common");
-  const [isPending, startTransition] = useTransition();
+  const [isBlocking, send] = useChange();
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
-  const [isBlocked, setIsBlocked] = useState(false);
-  const [localViewerFollowsUser, setLocalViewerFollowsUser] = useState(
-    initialViewerFollowsUser,
-  );
   const router = useRouter();
 
-  function handleFollowChange(change: FollowStateChange) {
-    if (change.type === "followed") {
-      setLocalViewerFollowsUser(true);
-    } else if (change.type === "unfollowed" || change.type === "cancelled") {
-      setLocalViewerFollowsUser(false);
-    }
-    onFollowChange?.(change);
-  }
-
   function handleBlock() {
-    startTransition(async () => {
-      const result = await blockUser(userId);
-      if (result.success) {
-        setIsBlocked(true);
-        toast.add({ title: tBlock("success"), type: "success" });
-        setBlockDialogOpen(false);
+    send((owner) => blockUser(owner, user.id), {
+      worked: () => {
+        router.replace("/settings/privacy");
         router.refresh();
-      } else if (result.errorType === "SelfActionError") {
-        toast.add({ title: tBlock("cannotBlockSelf"), type: "error" });
-      } else {
-        toast.add({ title: tBlock("error"), type: "error" });
-      }
+      },
+      readAgain: () => setBlockDialogOpen(false),
     });
-  }
-
-  function handleUnblock() {
-    startTransition(async () => {
-      const result = await unblockUser(userId);
-      if (result.success) {
-        setIsBlocked(false);
-        toast.add({ title: tBlock("unblockSuccess"), type: "success" });
-        router.refresh();
-      } else {
-        toast.add({ title: tBlock("error"), type: "error" });
-      }
-    });
-  }
-
-  if (isBlocked) {
-    return (
-      <Button variant="outline" onClick={handleUnblock} disabled={isPending}>
-        <ShieldOff className="mr-2 h-4 w-4" />
-        {tBlock("unblockUser")}
-      </Button>
-    );
   }
 
   function whyNoMessage() {
-    if (!localViewerFollowsUser) return tProfile("messageDisabled.followEachOther");
-    if (!userFollowsViewer) return tProfile("messageDisabled.needsToFollowYou");
-    return undefined;
+    if (user.canSendMessage) return undefined;
+    return user.viewerFollowsUser
+      ? tProfile("messageDisabled.needsToFollowYou")
+      : tProfile("messageDisabled.followEachOther");
   }
 
   const blockMenu = (
@@ -134,21 +79,28 @@ export function FollowActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={blockDialogOpen} onOpenChange={setBlockDialogOpen}>
+      <AlertDialog
+        open={blockDialogOpen}
+        onOpenChange={isBlocking ? undefined : setBlockDialogOpen}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {tBlock("confirmTitle", { name: displayName })}
+              {tBlock("confirmTitle", { name: user.displayName })}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {tBlock("confirmDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>
+            <AlertDialogCancel disabled={isBlocking}>
               {tCommon("actions.cancel")}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={handleBlock} disabled={isPending}>
+            <AlertDialogAction
+              onClick={handleBlock}
+              disabled={isBlocking}
+              focusableWhenDisabled
+            >
               {tBlock("blockUser")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -159,17 +111,9 @@ export function FollowActions({
 
   return (
     <>
-      <FollowButton
-        userId={userId}
-        displayName={displayName}
-        initialViewerFollowsUser={localViewerFollowsUser}
-        initialViewerSentFollowRequest={initialViewerSentFollowRequest}
-        onFollowChange={handleFollowChange}
-      />
-      {userFollowsViewer && !localViewerFollowsUser ? (
-        <FollowsYouBadge />
-      ) : null}
-      <MessageButton userId={userId} whyNot={whyNoMessage()} />
+      <FollowButton user={user} onFollowChange={() => router.refresh()} />
+      {user.userFollowsViewer && !user.viewerFollowsUser ? <FollowsYouBadge /> : null}
+      <MessageButton userId={user.id} whyNot={whyNoMessage()} />
       {blockMenu}
     </>
   );

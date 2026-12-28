@@ -9,13 +9,14 @@ const { page, readFor, readSearchUsers, router } = vi.hoisted(() => ({
   page: { viewer: null as { name: string } | null },
   readFor: vi.fn<(...args: unknown[]) => Promise<SearchAnswer>>(),
   readSearchUsers: vi.fn<(variables: unknown) => Promise<SearchAnswer>>(),
-  router: { replace: vi.fn() },
+  router: { replace: vi.fn(), refresh: vi.fn() },
 }));
 
 vi.mock("@/lib/graphql/read-for", () => ({ readFor }));
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
-vi.mock("@/components/profile/follow-request-actions", () => ({ cancelFollowRequest: vi.fn() }));
+vi.mock("@/components/profile/actions", () => ({ followUser: vi.fn(), unfollowUser: vi.fn() }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/playground/page-for", () => ({
   pageFor: (_needs: string, render: (viewer: typeof page.viewer) => Promise<ReactNode>) =>
     render(page.viewer),
@@ -27,6 +28,8 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
 
 import SearchPage from "@/app/[locale]/search/page";
+import { followUser, unfollowUser } from "@/components/profile/actions";
+import { toast } from "@/components/ui/toast";
 
 const FAILED: SearchAnswer = { kind: "failed" };
 
@@ -126,6 +129,15 @@ it("searches the text in the box, also when it was typed before the page was rea
   expect(searchBox()).toHaveValue("bob");
 });
 
+it("reads the page again when the same text is searched again", async () => {
+  await openAli();
+
+  await press("Search");
+
+  expect(router.refresh).toHaveBeenCalledOnce();
+  expect(router.replace).not.toHaveBeenCalled();
+});
+
 it("goes nowhere without a text", async () => {
   await openAli();
   type("  ");
@@ -206,6 +218,32 @@ it("shows how you follow a person as the newest search says, also when both sear
   rerender(await pageAt("alice", foundPeople({ ...alice, viewerFollowsUser: true })));
 
   expect(screen.getByRole("button", { name: "Unfollow Alice" })).toBeInTheDocument();
+});
+
+it("has the page that is open now read again when Undo follows somebody after the search was left", async () => {
+  page.viewer = { name: "Me" };
+  vi.mocked(unfollowUser).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "UnfollowUserResponse", wasMutualFollow: true },
+  });
+  vi.mocked(followUser).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "FollowUserResponse" },
+  });
+  const alice = found("alice", "Alice").data.edges[0].node;
+  const { unmount } = renderWithMessages(
+    await pageAt("ali", foundPeople({ ...alice, viewerFollowsUser: true })),
+  );
+  await press("Unfollow Alice");
+  expect(router.refresh).not.toHaveBeenCalled();
+  unmount();
+
+  await act(async () =>
+    vi.mocked(toast.add).mock.calls[0][0].actionProps?.onClick?.({} as never),
+  );
+
+  expect(followUser).toHaveBeenCalledExactlyOnceWith("me", "alice");
+  expect(router.refresh).toHaveBeenCalledOnce();
 });
 
 it("loads more of the search that is shown while another text stands in the box", async () => {

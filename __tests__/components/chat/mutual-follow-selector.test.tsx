@@ -17,8 +17,8 @@ const { readMutualFollows, readSearchUsers, followUser } = vi.hoisted(() => ({
 
 vi.mock("@/app/api/read/mutual-follows/read-mutual-follows", () => ({ readMutualFollows }));
 vi.mock("@/app/api/read/search-users/read-search-users", () => ({ readSearchUsers }));
-vi.mock("@/app/[locale]/user/[username]/actions", () => ({ followUser, unfollowUser: vi.fn() }));
-vi.mock("@/components/profile/follow-request-actions", () => ({ cancelFollowRequest: vi.fn() }));
+vi.mock("@/components/profile/actions", () => ({ followUser }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 
 import { type ChosenPerson, MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
@@ -43,6 +43,7 @@ const zed: UserSearchResultFragment = {
   viewerFollowsUser: true,
   userFollowsViewer: true,
   viewerSentFollowRequest: null,
+  canSendMessage: true,
 };
 
 function mutualFollows(people: UserRefFragment[], endCursor: string | null = null) {
@@ -248,11 +249,11 @@ it("shows people already in the chat as members", async () => {
 });
 
 it.each([
-  { who: "only the viewer follows", viewerFollowsUser: true, userFollowsViewer: false },
-  { who: "only follows the viewer", viewerFollowsUser: false, userFollowsViewer: true },
-  { who: "may not be a mutual follow", viewerFollowsUser: null, userFollowsViewer: null },
-])("offers to follow, not to choose, somebody who $who", async ({ who: _who, ...follows }) => {
-  readSearchUsers.mockResolvedValue(foundPeople({ ...zed, ...follows }));
+  { viewerFollowsUser: true, userFollowsViewer: true },
+  { viewerFollowsUser: true, userFollowsViewer: false },
+  { viewerFollowsUser: null, userFollowsViewer: null },
+])("offers to follow, not to choose, somebody the server says cannot be written to: $viewerFollowsUser, $userFollowsViewer", async (follows) => {
+  readSearchUsers.mockResolvedValue(foundPeople({ ...zed, ...follows, canSendMessage: false }));
   renderWithMessages(<Selector />);
 
   search("zed");
@@ -262,25 +263,23 @@ it.each([
   expect(screen.queryByRole("checkbox", { name: /Zed Quill/ })).not.toBeInTheDocument();
 });
 
-it("shows a follow request that was already sent", async () => {
+it("lets somebody the server says can be written to be chosen, whatever the follows", async () => {
   readSearchUsers.mockResolvedValue(
-    foundPeople({
-      ...zed,
-      viewerFollowsUser: false,
-      userFollowsViewer: false,
-      viewerSentFollowRequest: { id: "request" },
-    }),
+    foundPeople({ ...zed, viewerFollowsUser: false, userFollowsViewer: false }),
   );
   renderWithMessages(<Selector />);
 
   search("zed");
 
-  expect(await screen.findByText("Requested")).toBeInTheDocument();
+  expect(await screen.findByRole("checkbox", { name: /Zed Quill/ })).toBeInTheDocument();
+  expect(screen.queryByText(NOT_MUTUAL)).not.toBeInTheDocument();
 });
 
 it("lets a person be chosen once both follow each other", async () => {
-  readSearchUsers.mockResolvedValueOnce(foundPeople({ ...zed, viewerFollowsUser: false }));
-  followUser.mockResolvedValue({ success: true, type: "followed" });
+  readSearchUsers.mockResolvedValueOnce(
+    foundPeople({ ...zed, viewerFollowsUser: false, canSendMessage: false }),
+  );
+  followUser.mockResolvedValue({ kind: "worked", data: { __typename: "FollowUserResponse" } });
   renderWithMessages(<Selector />);
   await screen.findByText("Anna Banks");
   search("zed");
@@ -301,4 +300,25 @@ it("lets a person be chosen once both follow each other", async () => {
   search("");
 
   expect(await screen.findByRole("checkbox", { name: /Zed Quill/ })).toBeInTheDocument();
+});
+
+it("searches again when following somebody is refused", async () => {
+  readSearchUsers.mockResolvedValueOnce(
+    foundPeople({ ...zed, viewerFollowsUser: false, canSendMessage: false }),
+  );
+  followUser.mockResolvedValue({
+    kind: "refused",
+    error: { __typename: "RefusedError", reference: "reference-1" },
+  });
+  renderWithMessages(<Selector />);
+  await screen.findByText("Anna Banks");
+  search("zed");
+  const follow = await screen.findByRole("button", { name: "Follow Zed Quill" });
+  readSearchUsers.mockResolvedValueOnce(foundPeople());
+
+  fireEvent.click(follow);
+
+  await waitFor(() => expect(follow).not.toBeInTheDocument());
+  expect(searchBox()).toHaveFocus();
+  expect(readSearchUsers).toHaveBeenCalledTimes(2);
 });
