@@ -20,9 +20,12 @@ import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import type { ChangeParams } from "@/hooks/use-latest-params";
 import { StatusChoices, type StatusChoice } from "@/lib/constants";
+import { focusHeading } from "@/lib/focus-heading";
 import { cn } from "@/lib/utils";
 import { CalendarIcon, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+
+const HEADING_ID = "game-filters-heading";
 
 interface GameListFiltersProps {
   currentFilters: GameFilterInput;
@@ -44,7 +47,8 @@ export function GameListFilters({
   const t = useTranslations();
   const formatForViewer = useFormatForViewer();
 
-  const clearFilters = () =>
+  const clearFilters = () => {
+    focusHeading(HEADING_ID);
     changeParams({
       sportType: null,
       gameStatus: null,
@@ -53,6 +57,7 @@ export function GameListFilters({
       invitedToMe: null,
       myGamesFilter: null,
     });
+  };
 
   const hasActiveFilters =
     currentFilters.startAfter ||
@@ -75,7 +80,7 @@ export function GameListFilters({
   return (
     <div className="rounded-lg border bg-card p-4 space-y-4">
       <div className="flex min-h-8 items-center justify-between">
-        <h3 className="font-semibold">{t("game.filters.title")}</h3>
+        <h3 id={HEADING_ID} className="font-semibold">{t("game.filters.title")}</h3>
         {hasActiveFilters && (
           <Button
             variant="ghost"

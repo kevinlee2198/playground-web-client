@@ -114,6 +114,20 @@ it("adds a choice to those whose list is still loading, and shows them all", asy
   expect(screen.getByRole("tab", { name: "All Games" })).toHaveAttribute("aria-selected", "true");
 });
 
+it("moves the focus to the heading of the filters when Clear Filters goes away", async () => {
+  const listArrives = Promise.withResolvers<void>();
+  push.mockReturnValue(listArrives.promise);
+  openAt("sportType=TENNIS");
+  const clear = screen.getByRole("button", { name: "Clear Filters" });
+  clear.focus();
+
+  fireEvent.click(clear);
+
+  expect(clear).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Filters" })).toHaveFocus();
+  await act(async () => listArrives.resolve());
+});
+
 it.each([
   { answer: "at once", after: 299, said: "" },
   { answer: "slowly", after: 300, said: "Loading…" },
