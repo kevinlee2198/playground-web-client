@@ -66,6 +66,8 @@ afterEach(() => {
 });
 
 it("keeps the filters chosen while the browser still asks for the location, even before their games have loaded", async () => {
+  const gamesArrive = Promise.withResolvers<void>();
+  push.mockReturnValue(gamesArrive.promise);
   renderWithMessages(feed());
   await browserAsks();
 
@@ -80,6 +82,7 @@ it("keeps the filters chosen while the browser still asks for the location, even
     "/?sportType=TENNIS&gameStatus=COMPLETE&lat=30.2672&lng=-97.7431",
     { scroll: false },
   );
+  await act(async () => gamesArrive.resolve());
 });
 
 it("adds the location to the address as it is when the location arrives", async () => {

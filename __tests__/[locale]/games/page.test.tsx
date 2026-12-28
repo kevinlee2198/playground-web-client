@@ -20,8 +20,9 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: vi.fn(),
 }));
 vi.mock("@/components/game/game-page-tabs", () => ({ GamePageTabs: () => null }));
-vi.mock("@/components/game/game-list-filters", () => ({ GameListFilters: () => null }));
-vi.mock("@/components/game/game-list-sort", () => ({ GameListSort: () => null }));
+vi.mock("@/components/game/game-list-controls", () => ({
+  GameListControls: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/game/discover-feed", () => ({
   DiscoverFeed: (props: unknown) => {
     discoverFeed(props);

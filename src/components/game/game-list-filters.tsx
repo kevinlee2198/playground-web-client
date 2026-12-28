@@ -3,7 +3,6 @@
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
-import { LoadingStatus } from "@/components/ui/loading-status";
 import {
   Popover,
   PopoverContent,
@@ -19,16 +18,16 @@ import {
 import { SportType } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
-import { useOpenList } from "@/hooks/use-open-list";
+import type { ChangeParams } from "@/hooks/use-latest-params";
 import { StatusChoices, type StatusChoice } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { CalendarIcon, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 
 interface GameListFiltersProps {
   currentFilters: GameFilterInput;
   statusChoice: StatusChoice | null;
+  changeParams: ChangeParams;
 }
 
 function endOfDay(day: Date) {
@@ -37,38 +36,23 @@ function endOfDay(day: Date) {
   return end;
 }
 
-export function GameListFilters({ currentFilters, statusChoice }: GameListFiltersProps) {
+export function GameListFilters({
+  currentFilters,
+  statusChoice,
+  changeParams,
+}: GameListFiltersProps) {
   const t = useTranslations();
   const formatForViewer = useFormatForViewer();
-  const searchParams = useSearchParams();
-  const [isSlow, openList] = useOpenList();
 
-  const updateFilter = (key: string, value: string | undefined) => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
-
-    openList(params);
-  };
-
-  const clearFilters = () => {
-    const params = new URLSearchParams(searchParams.toString());
-
-    const sortField = params.get("sortField");
-    const sortDir = params.get("sortDir");
-    const myGames = params.get("myGames");
-
-    const newParams = new URLSearchParams();
-    if (sortField) newParams.set("sortField", sortField);
-    if (sortDir) newParams.set("sortDir", sortDir);
-    if (myGames) newParams.set("myGames", myGames);
-
-    openList(newParams);
-  };
+  const clearFilters = () =>
+    changeParams({
+      sportType: null,
+      gameStatus: null,
+      startAfter: null,
+      startBefore: null,
+      invitedToMe: null,
+      myGamesFilter: null,
+    });
 
   const hasActiveFilters =
     currentFilters.startAfter ||
@@ -90,11 +74,8 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
 
   return (
     <div className="rounded-lg border bg-card p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h3 className="font-semibold">{t("game.filters.title")}</h3>
-          <LoadingStatus loading={isSlow} label={t("common.pending.loading")} />
-        </div>
+      <div className="flex min-h-8 items-center justify-between">
+        <h3 className="font-semibold">{t("game.filters.title")}</h3>
         {hasActiveFilters && (
           <Button
             variant="ghost"
@@ -112,9 +93,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
         <Label>{t("game.filters.sportType")}</Label>
         <Select
           value={currentFilters.sportType ?? null}
-          onValueChange={(value) =>
-            updateFilter("sportType", value || undefined)
-          }
+          onValueChange={(sportType) => changeParams({ sportType })}
           items={Object.values(SportType).map((sport) => ({
             value: sport,
             label: t(`sports.${sport}`),
@@ -137,9 +116,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
         <Label>{t("game.filters.gameStatus")}</Label>
         <Select
           value={statusChoice}
-          onValueChange={(value) =>
-            updateFilter("gameStatus", value || undefined)
-          }
+          onValueChange={(gameStatus) => changeParams({ gameStatus })}
           items={StatusChoices.map((status) => ({
             value: status,
             label: t(`game.status.${status}`),
@@ -188,7 +165,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                 selected={startAfterDate}
                 defaultMonth={startAfterDate}
                 onSelect={(date) =>
-                  updateFilter("startAfter", date?.toISOString() || undefined)
+                  changeParams({ startAfter: date?.toISOString() ?? null })
                 }
                 autoFocus
               />
@@ -223,7 +200,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                 selected={startBeforeDate}
                 defaultMonth={startBeforeDate}
                 onSelect={(date) =>
-                  updateFilter("startBefore", date && endOfDay(date).toISOString())
+                  changeParams({ startBefore: date ? endOfDay(date).toISOString() : null })
                 }
                 autoFocus
               />
