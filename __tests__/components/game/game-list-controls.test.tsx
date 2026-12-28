@@ -48,6 +48,16 @@ afterEach(() => {
   push.mockReset();
 });
 
+it("names every filter and the sort by its label", () => {
+  openAt("");
+
+  expect(screen.getByRole("combobox", { name: "Sport Type" })).toHaveTextContent("All Sports");
+  expect(screen.getByRole("button", { name: "From Pick a date" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "To Pick a date" })).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("All Statuses");
+  expect(screen.getByRole("combobox", { name: "Sort" })).toHaveTextContent("Start Date");
+});
+
 it("offers every status under one word each, and puts the choice in the address", async () => {
   openAt("");
 
@@ -155,14 +165,14 @@ it.each([
 });
 
 it.each([
-  { field: "startAfter", button: 0, moment: "2026-07-04T04:00:00.000Z", edge: "start" },
-  { field: "startBefore", button: 1, moment: "2026-07-05T03:59:59.999Z", edge: "end" },
-])("sends the $edge of the picked day as $field, and shows that day", async ({ field, button, moment }) => {
+  { field: "startAfter", label: "From", moment: "2026-07-04T04:00:00.000Z", edge: "start" },
+  { field: "startBefore", label: "To", moment: "2026-07-05T03:59:59.999Z", edge: "end" },
+])("sends the $edge of the picked day as $field, and shows that day", async ({ field, label, moment }) => {
   vi.stubEnv("TZ", "America/New_York");
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-10T16:00:00Z") });
   const { unmount } = openAt("");
 
-  fireEvent.click(screen.getAllByRole("button", { name: "Pick a date" })[button]);
+  fireEvent.click(screen.getByRole("button", { name: `${label} Pick a date` }));
   fireEvent.click(await screen.findByRole("button", { name: /July 4th, 2026/ }));
 
   const search = new URLSearchParams({ [field]: moment }).toString();
@@ -173,7 +183,7 @@ it.each([
   expect(renderToString(<WithMessages>{controls}</WithMessages>)).not.toContain("2026");
   openAt(search);
   vi.setSystemTime(new Date("2026-09-10T16:00:00Z"));
-  fireEvent.click(screen.getByRole("button", { name: "July 4, 2026" }));
+  fireEvent.click(screen.getByRole("button", { name: `${label} July 4, 2026` }));
   const chosenDay = await screen.findByRole("button", { name: /July 4th, 2026, selected/ });
   await waitFor(() => expect(chosenDay).toHaveFocus());
 });
@@ -182,7 +192,7 @@ it("opens the calendar with the focus on a day, which the arrow keys move", asyn
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-10T16:00:00Z") });
   openAt("");
 
-  fireEvent.click(screen.getAllByRole("button", { name: "Pick a date" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "From Pick a date" }));
   const today = await screen.findByRole("button", { name: /July 10th, 2026/ });
   await waitFor(() => expect(today).toHaveFocus());
   fireEvent.keyDown(today, { key: "ArrowDown" });

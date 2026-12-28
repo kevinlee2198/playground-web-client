@@ -68,7 +68,7 @@ export function GameListSort({
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[200px] space-y-2">
           <div className="flex h-4 items-center gap-2">
-            <Label>{t("game.sort.title")}</Label>
+            <Label htmlFor="sort-field">{t("game.sort.title")}</Label>
             <ChoiceLoading />
           </div>
           <Select
@@ -76,7 +76,7 @@ export function GameListSort({
             onValueChange={(sortField) => changeParams({ sortField })}
             items={sortOptions}
           >
-            <SelectTrigger>
+            <SelectTrigger id="sort-field">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

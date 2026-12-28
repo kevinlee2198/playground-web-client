@@ -91,7 +91,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
       </div>
 
       <div className="space-y-2">
-        <Label>{t("game.filters.sportType")}</Label>
+        <Label htmlFor="sport-filter">{t("game.filters.sportType")}</Label>
         <Select
           value={currentFilters.sportType ?? null}
           onValueChange={(sportType) => changeParams({ sportType })}
@@ -100,7 +100,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
             label: t(`sports.${sport}`),
           }))}
         >
-          <SelectTrigger>
+          <SelectTrigger id="sport-filter">
             <SelectValue placeholder={t("game.filters.allSports")} />
           </SelectTrigger>
           <SelectContent>
@@ -114,7 +114,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
       </div>
 
       <div className="space-y-2">
-        <Label>{t("game.filters.gameStatus")}</Label>
+        <Label htmlFor="status-filter">{t("game.filters.gameStatus")}</Label>
         <Select
           value={statusChoice}
           onValueChange={(gameStatus) => changeParams({ gameStatus })}
@@ -123,7 +123,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
             label: t(`game.status.${status}`),
           }))}
         >
-          <SelectTrigger>
+          <SelectTrigger id="status-filter">
             <SelectValue placeholder={t("game.filters.allStatuses")} />
           </SelectTrigger>
           <SelectContent>
@@ -140,13 +140,15 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
         <Label>{t("game.filters.startDateRange")}</Label>
 
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">
+          <Label id="start-after-label" htmlFor="start-after" className="text-xs text-muted-foreground">
             {t("game.filters.from")}
           </Label>
           <Popover>
             <PopoverTrigger
               render={
                 <Button
+                  id="start-after"
+                  aria-labelledby="start-after-label start-after-value"
                   variant="outline"
                   className={cn(
                     "w-full justify-start text-left font-normal",
@@ -154,9 +156,11 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                   )}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
-                  {startAfterDate
-                    ? formatForViewer(startAfterDate, { dateStyle: "long" })
-                    : t("game.form.selectDate")}
+                  <span id="start-after-value">
+                    {startAfterDate
+                      ? formatForViewer(startAfterDate, { dateStyle: "long" })
+                      : t("game.form.selectDate")}
+                  </span>
                 </Button>
               }
             ></PopoverTrigger>
@@ -175,13 +179,15 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
         </div>
 
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">
+          <Label id="start-before-label" htmlFor="start-before" className="text-xs text-muted-foreground">
             {t("game.filters.to")}
           </Label>
           <Popover>
             <PopoverTrigger
               render={
                 <Button
+                  id="start-before"
+                  aria-labelledby="start-before-label start-before-value"
                   variant="outline"
                   className={cn(
                     "w-full justify-start text-left font-normal",
@@ -189,9 +195,11 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                   )}
                 >
                   <CalendarIcon className="mr-2 h-4 w-4" />
-                  {startBeforeDate
-                    ? formatForViewer(startBeforeDate, { dateStyle: "long" })
-                    : t("game.form.selectDate")}
+                  <span id="start-before-value">
+                    {startBeforeDate
+                      ? formatForViewer(startBeforeDate, { dateStyle: "long" })
+                      : t("game.form.selectDate")}
+                  </span>
                 </Button>
               }
             ></PopoverTrigger>

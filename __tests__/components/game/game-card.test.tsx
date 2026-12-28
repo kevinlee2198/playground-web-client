@@ -89,7 +89,7 @@ describe("GameCard", () => {
           />,
         );
         expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
-        expect(container.querySelector("article")).toHaveClass("bg-card");
+        expect(screen.getByRole("link").firstElementChild).toHaveClass("bg-card");
         expect(container.innerHTML).not.toMatch(/CRICKET|sports\.|undefined|-sport-/);
       },
     );
@@ -318,8 +318,8 @@ describe("GameCard", () => {
   });
 
   it("applies the sport wash to the card", () => {
-    const { container } = renderWithMessages(<GameCard game={basketballGameCard()} />);
-    const card = container.querySelector("article");
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
+    const card = screen.getByRole("link").firstElementChild;
     expect(card?.className).toContain("from-sport-basketball");
   });
 
