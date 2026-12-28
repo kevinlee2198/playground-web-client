@@ -131,6 +131,28 @@ test.describe("Games List Page", () => {
     );
   });
 
+  test("authenticated: on a phone, a long name of a place is cut and its city stays in view", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGames(next, [
+      mockGameCard({
+        place: {
+          name: "Riverside Park and Recreation Center",
+          address: { city: "Los Angeles", state: "CA" },
+        },
+      }),
+    ]);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/en/games");
+    await page.getByText("Los Angeles, CA").scrollIntoViewIfNeeded();
+
+    await expect(page.getByText("Los Angeles, CA")).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.locator("html").evaluate((html) => html.scrollWidth - html.clientWidth),
+    ).toBe(0);
+  });
+
   test("authenticated: sort dropdown is visible", async ({
     authenticatedPage,
     next,
