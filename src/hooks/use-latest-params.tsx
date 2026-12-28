@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
-export type ChangeParams = (
+type ChangeParams = (
   changes: Record<string, string | null>,
   navigate?: "push" | "replace" | "withoutReading",
 ) => void;
@@ -39,6 +39,8 @@ export function LatestParamsProvider({ children }: { children: ReactNode }) {
         params.delete(key);
       }
     }
+    // Next.js drops a navigation still under way when another starts, also for pushState. The push
+    // takes its place: a replace would overwrite the page the person came from.
     const step = isOpening ? "push" : navigate;
     if (step === "withoutReading") {
       startTransition(() => {

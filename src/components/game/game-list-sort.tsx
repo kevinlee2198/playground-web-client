@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import type { ChangeParams } from "@/hooks/use-latest-params";
+import { useLatestParams } from "@/hooks/use-latest-params";
 import type { GameSortParams } from "@/lib/types/game";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -22,7 +22,6 @@ interface GameListSortProps {
   myGames: boolean;
   myGamesFilter?: string;
   hasLocation?: boolean;
-  changeParams: ChangeParams;
   isLoading: boolean;
 }
 
@@ -31,10 +30,10 @@ export function GameListSort({
   myGames,
   myGamesFilter,
   hasLocation = false,
-  changeParams,
   isLoading,
 }: GameListSortProps) {
   const t = useTranslations();
+  const { changeParams } = useLatestParams();
 
   const sortOptions = Object.values(GameSortField).map((field) => ({
     value: field,

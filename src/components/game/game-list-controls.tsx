@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 const SHOW_LOADING_AFTER_MS = 300;
 
 export function GameListControls({ children }: { children: ReactNode }) {
-  const { latestParams, changeParams, isOpening } = useLatestParams();
+  const { latestParams, isOpening } = useLatestParams();
   const isSlow = useLastsLonger(isOpening, SHOW_LOADING_AFTER_MS);
   const { filters, statusChoice, myGamesFilter, sort } = gameListSearchOf(
     Object.fromEntries(latestParams),
@@ -19,11 +19,7 @@ export function GameListControls({ children }: { children: ReactNode }) {
   return (
     <div className="mt-6 flex flex-col lg:flex-row gap-6">
       <aside className="lg:w-64 shrink-0">
-        <GameListFilters
-          currentFilters={filters}
-          statusChoice={statusChoice}
-          changeParams={changeParams}
-        />
+        <GameListFilters currentFilters={filters} statusChoice={statusChoice} />
       </aside>
 
       <div className="flex-1">
@@ -31,7 +27,6 @@ export function GameListControls({ children }: { children: ReactNode }) {
           currentSort={sort}
           myGames={filters.myGames === true}
           myGamesFilter={myGamesFilter}
-          changeParams={changeParams}
           isLoading={isSlow}
         />
         {children}

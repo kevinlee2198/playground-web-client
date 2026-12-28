@@ -46,7 +46,6 @@ export default function GamesPage({ searchParams }: PageProps) {
 async function renderGames(searchParams: PageProps["searchParams"]) {
   const queryParams = await searchParams;
   const t = await getTranslations();
-  const activeTab = queryParams.tab === "discover" ? "discover" : "my";
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -62,7 +61,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
       <LatestParamsProvider>
         <GamePageTabs />
 
-        {activeTab === "discover"
+        {queryParams.tab === "discover"
           ? await renderDiscover(queryParams)
           : await renderMyGames(queryParams)}
       </LatestParamsProvider>

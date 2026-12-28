@@ -18,7 +18,7 @@ import {
 import { SportType } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
-import type { ChangeParams } from "@/hooks/use-latest-params";
+import { useLatestParams } from "@/hooks/use-latest-params";
 import { StatusChoices, type StatusChoice } from "@/lib/constants";
 import { focusHeading } from "@/lib/focus-heading";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,6 @@ export const FILTERS_HEADING_ID = "game-filters-heading";
 interface GameListFiltersProps {
   currentFilters: GameFilterInput;
   statusChoice: StatusChoice | null;
-  changeParams: ChangeParams;
 }
 
 function endOfDay(day: Date) {
@@ -39,12 +38,9 @@ function endOfDay(day: Date) {
   return end;
 }
 
-export function GameListFilters({
-  currentFilters,
-  statusChoice,
-  changeParams,
-}: GameListFiltersProps) {
+export function GameListFilters({ currentFilters, statusChoice }: GameListFiltersProps) {
   const t = useTranslations();
+  const { changeParams } = useLatestParams();
   const formatForViewer = useFormatForViewer();
 
   const clearFilters = () => {
