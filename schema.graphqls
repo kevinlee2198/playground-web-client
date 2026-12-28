@@ -1,4 +1,4 @@
-# From the backend at c758e7d5acc64e8fd997f7809fdfc62a8df108db
+# From the backend at 3420dca083f57db92b1a53f7bcb2640c6f860f4d
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -1454,11 +1454,12 @@ Games created with logGame are returned only to a signed-in viewer, and only whe
 """
 input GameFilterInput {
   """
-  Inclusive
+  Only games whose start is at or after this moment: startedAt, or startDate while nobody has started the game.
+  To find live games ask for the status IN_PROGRESS without a date, however long ago they started.
   """
   startAfter: DateTime
   """
-  Inclusive
+  Only games whose start is at or before this moment: startedAt, or startDate while nobody has started the game.
   """
   startBefore: DateTime
   """
@@ -1498,6 +1499,9 @@ input GameFilterInput {
 Fields to sort a game by
 """
 enum GameSortField {
+  """
+  The start of the game: startedAt, or startDate while nobody has started it.
+  """
   START_DATE
   GAME_STATUS
   """
@@ -6476,7 +6480,7 @@ type Query {
   """
   Activity feed: games the current user plays in, and games played by people they follow whose Show game history is on.
   Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, except games they play in.
-  Ordered by start date DESC (most recent first).
+  Latest start first, games still to come included: startedAt, or startDate while nobody has started the game.
   User must be authenticated.
   """
   followingActivityFeed(
