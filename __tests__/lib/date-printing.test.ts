@@ -6,7 +6,7 @@ import { messageEntries } from "../helpers/message-entries";
 
 const eslint = new ESLint();
 
-async function refusals(code: string, filePath = "src/components/game/example.tsx") {
+async function refusals(code: string, filePath = "src/features/game/example.tsx") {
   const [{ messages }] = await eslint.lintText(code, { filePath });
   return messages.filter(({ severity }) => severity === 2).map(({ message }) => message);
 }

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
@@ -15,7 +15,7 @@ const { gameCard, readFeedGames } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/features/home/reads/read-feed-games", () => ({ readFeedGames }));
-vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
+vi.mock("@/features/game/game-card", () => ({ GameCard: gameCard }));
 
 import { ActivityFeed } from "@/features/home/activity-feed";
 

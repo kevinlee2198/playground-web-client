@@ -1,5 +1,5 @@
 import type { ProfileGamesQuery } from "@/features/profile/profile-games.generated";
-import { GameCard } from "@/components/game/game-card";
+import { GameCard } from "@/features/game/game-card";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { buttonVariants } from "@/components/ui/button-variants";
 import {

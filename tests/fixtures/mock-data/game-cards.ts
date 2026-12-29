@@ -1,5 +1,5 @@
-import type { GameCardFragment } from "@/components/game/game-card.generated";
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameCardFragment } from "@/features/game/game-card.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import { buildConnection } from "./connection";
 import { mockIndividual, mockUserRef, startInNewYork } from "./games";
 

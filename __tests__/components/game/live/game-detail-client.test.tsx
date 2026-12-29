@@ -12,16 +12,16 @@ vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
 const { addToast, saveStats } = vi.hoisted(() => ({ addToast: vi.fn(), saveStats: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast } }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "subject" }));
-vi.mock("@/components/game/stats-grid/save-stats", () => ({ saveStats }));
+vi.mock("@/features/stats/stats-grid/save-stats", () => ({ saveStats }));
 
-vi.mock("@/components/game/game-stats", async () => {
+vi.mock("@/features/stats/game-stats", async () => {
   const { useFailedCategories, useStatsRow } = await import(
-    "@/components/game/stats-grid/use-stats-store"
+    "@/features/stats/stats-grid/use-stats-store"
   );
   const { useRowEntering, useStatEntry } = await import(
-    "@/components/game/stats-grid/use-stat-entry"
+    "@/features/stats/stats-grid/use-stat-entry"
   );
-  const { cellState } = await import("@/components/game/stats-grid/entering");
+  const { cellState } = await import("@/features/stats/stats-grid/entering");
   const categories = ["TENNIS"] as const;
   return {
     GameStats: ({ game }: { game: GameDetailFragment }) => {
@@ -73,11 +73,11 @@ vi.mock("@/components/game/invitation-action-card", () => ({
   }) => <p>{`join a team: ${canJoinTeam}, join the game: ${canJoinGame}`}</p>,
 }));
 
-import { GameRulesLine } from "@/components/game/game-rules-line";
+import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameDetailClient } from "@/components/game/live/game-detail-client";
-import type { GameStatsSnapshot } from "@/lib/stats/categories";
+import type { GameStatsSnapshot } from "@/features/stats/categories";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type { GameParticipant_IndividualParticipant_Fragment } from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
 import {

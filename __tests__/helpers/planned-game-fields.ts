@@ -1,4 +1,4 @@
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 
 export const plannedGameFields = {
   revision: 0,

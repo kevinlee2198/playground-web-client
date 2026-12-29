@@ -4,8 +4,8 @@ import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import {
   SaveBasketballStatsDocument,
   type SaveBasketballStatsMutationVariables,
-} from "@/app/[locale]/game/save-stats.generated";
-import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
+} from "@/features/stats/save-stats.generated";
+import type { BasketballStatsRowFragment } from "@/features/stats/basketball.generated";
 import { withStats } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";

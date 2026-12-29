@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { GameEventsDocument } from "@/hooks/game-events.generated";
-import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
+import type { GameStatsFragment } from "@/features/stats/game-stats.generated";
 import { withStats } from "./game-answers";
 import { serveLiveEvents } from "./live-events";
 import { mockGameStats } from "./mock-data/game-stats";

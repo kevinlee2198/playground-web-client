@@ -23,7 +23,7 @@ import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
-import { type GameRules, getRules } from "@/lib/game-rules";
+import { type GameRules, getRules } from "@/features/game/game-rules";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";

@@ -35,7 +35,7 @@ vi.mock("@/components/game/live/game-hero-content", () => ({
   ),
 }));
 
-vi.mock("@/components/game/sport-badge", () => ({
+vi.mock("@/features/game/sport-badge", () => ({
   SportBadge: ({ sportType }: { sportType: string }) => (
     <span data-testid="sport-badge" data-sport={sportType}>
       {sportType}
@@ -45,7 +45,7 @@ vi.mock("@/components/game/sport-badge", () => ({
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameStatus } from "@/graphql/enums.generated";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 
 const recording: NonNullable<GameDetailFragment["recording"]> = {

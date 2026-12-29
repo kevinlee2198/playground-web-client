@@ -1,6 +1,6 @@
 import { SportType } from "@/graphql/enums.generated";
 import { getFormats, SportFormat } from "@/lib/constants";
-import { type GameRules, getRules } from "@/lib/game-rules";
+import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { Translator } from "@/i18n/translator";
 import { flushSync } from "react-dom";
 import { z } from "zod";

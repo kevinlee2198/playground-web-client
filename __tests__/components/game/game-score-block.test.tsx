@@ -6,7 +6,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
 
 import { GameScoreBlock } from "@/components/game/game-score-block";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import { GameStatus, StatEntryMode } from "@/graphql/enums.generated";
 import {

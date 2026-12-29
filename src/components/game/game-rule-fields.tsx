@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { PickleballScoringType } from "@/graphql/enums.generated";
-import type { SportRule } from "@/lib/game-rules";
+import type { SportRule } from "@/features/game/game-rules";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";

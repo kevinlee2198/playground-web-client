@@ -4,7 +4,7 @@ import {
   addIndividualParticipant,
   removeIndividualParticipant,
 } from "@/app/[locale]/game/participant-actions";
-import { getParticipantName } from "@/components/game/score/participant-utils";
+import { getParticipantName } from "@/features/game/score/participant-utils";
 import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";

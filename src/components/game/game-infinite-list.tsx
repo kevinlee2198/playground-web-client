@@ -2,12 +2,12 @@
 
 import { readMyGames } from "@/app/api/read/my-games/read-my-games";
 import { EndOfList } from "@/components/playground/end-of-list";
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
 import type { GameSortParams } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
-import { GameCardGrid, gameCardId } from "./game-card-grid";
+import { GameCardGrid, gameCardId } from "@/features/game/game-card-grid";
 
 interface GameInfiniteListProps {
   firstPage: GameListFragment;

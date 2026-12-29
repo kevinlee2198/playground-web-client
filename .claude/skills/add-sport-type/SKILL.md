@@ -21,8 +21,8 @@ Everything starts from the backend's schema, so the backend comes first. Ask abo
 
 Read a finished sport first: search `src`, `messages`, `__tests__`, `tests` and `docs` for `soccer`, in any case. It is scored in points and has one table of statistics. Read another where yours differs: volleyball for sets and a statistic the server calculates, tennis for single players, baseball for no formats and several tables of statistics.
 
-1. **The game.** Copy the schema with the command, never by hand, and again if the backend moves on. A scalar the client does not know yet goes into `codegen.ts`. Run the type check, start at `src/lib/constants.ts` and the sport's settings in `src/graphql/game.graphql`, and follow the errors. In `src/lib/stats/categories.ts` an empty list stands in for the statistics; one unit test, and the type check of another, stay red until they are there.
-2. **The statistics.** Write the row's fragment in `src/lib/stats/` and the mutation that saves it, then add the category in `categories.ts`. The compiler and the unit tests ask for the rest.
+1. **The game.** Copy the schema with the command, never by hand, and again if the backend moves on. A scalar the client does not know yet goes into `codegen.ts`. Run the type check, start at `src/lib/constants.ts` and the sport's settings in `src/graphql/game.graphql`, and follow the errors. In `src/features/stats/categories.ts` an empty list stands in for the statistics; one unit test, and the type check of another, stay red until they are there.
+2. **The statistics.** Write the row's fragment in `src/features/stats/` and the mutation that saves it, then add the category in `categories.ts`. The compiler and the unit tests ask for the rest.
 
 After each, run the unit tests. They walk every sport and every category. Where one asks for an example of yours, write what you settled, not what the code gives. A file with "0 tests" has not started: the sport is still missing from `constants.ts` or `game-rules.ts`.
 
@@ -37,7 +37,7 @@ Neither the compiler nor a unit test reports these. The sport's own browser test
 - **A limit between two statistics.** A column of made and attempted asks for its own; any other is missed in silence, and the server then refuses the number. Enter one too many.
 - **A statistic the server calculates,** forgotten in the row's fragment and in the columns: nobody sees it.
 - **The heading of each table,** when a sport has several: without its `sectionKey` in `categories.ts` they look alike.
-- **The values a rule allows** in `src/lib/game-rules.ts`. The schema only says "above 0". The tests of taking back a choice, in both game forms, list their choices by hand.
+- **The values a rule allows** in `src/features/game/game-rules.ts`. The schema only says "above 0". The tests of taking back a choice, in both game forms, list their choices by hand.
 - **The colours** in `src/app/globals.css`. A test sees that they exist, not that they can be read or that the sport has its own. The foreground needs a contrast of 4.5:1 on its background. Look at the badge, a card and the icon, in light and in dark.
 - **`docs/ux-walkthrough.md`.** It lists the sports in three places.
 

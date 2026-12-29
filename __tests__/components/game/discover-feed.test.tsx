@@ -12,7 +12,7 @@ const { gameCard } = vi.hoisted(() => ({ gameCard: vi.fn(() => null) }));
 vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({
   readDiscoverGames: vi.fn(),
 }));
-vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
+vi.mock("@/features/game/game-card", () => ({ GameCard: gameCard }));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: () => null,
 }));

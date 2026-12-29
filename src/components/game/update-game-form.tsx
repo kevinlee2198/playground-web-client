@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { FormDateTimeField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
-import { type GameRules, getRules, rulesOf } from "@/lib/game-rules";
+import { type GameRules, getRules, rulesOf } from "@/features/game/game-rules";
 import {
   GameVisibility,
   SportType,

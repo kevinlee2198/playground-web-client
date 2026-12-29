@@ -1,0 +1,399 @@
+import { screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: ReactNode;
+    href: string;
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("next-intl", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next-intl")>()),
+  useNow: () => new Date("2026-03-12T19:00:00Z"),
+}));
+
+import { GameCard } from "@/features/game/game-card";
+import type { GameCardFragment } from "@/features/game/game-card.generated";
+import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
+import { SportFormat } from "@/lib/constants";
+import { pointsScore } from "../../../tests/fixtures/mock-data/games";
+import { basketballGameCard } from "../../helpers/basketball-game-card";
+import { renderWithMessages } from "../../helpers/render-with-messages";
+import { teamSides } from "../../helpers/team-sides";
+import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
+
+describe("GameCard", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("renders a completed game with Final status and scores", () => {
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
+    expect(screen.getByText("Final")).toBeInTheDocument();
+    expect(screen.getByText("45")).toBeInTheDocument();
+    expect(screen.getByText("38")).toBeInTheDocument();
+    expect(screen.getByText("Team Alpha")).toBeInTheDocument();
+    expect(screen.getByText("Team Beta")).toBeInTheDocument();
+  });
+
+  it.each([
+    [GameStatus.COMPLETE, 0],
+    [GameStatus.FINALIZED, 1],
+  ])("says Final once for a %s game, and Confirmed %i times", (gameStatus, marks) => {
+    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus })} />);
+    const status = screen.getByRole("img", { name: "Game finished, final score" });
+    expect(status).toHaveTextContent(/^Final$/);
+    expect(within(status).queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("img", { name: "Confirmed" })).toHaveLength(marks);
+  });
+
+  it("shows no status text or label for a status it does not know", () => {
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ gameStatus: "POSTPONED" as GameStatus })} />,
+    );
+    expect(screen.getByText("Team Alpha")).toBeInTheDocument();
+    expect(screen.queryByText(/POSTPONED/)).not.toBeInTheDocument();
+    expect(document.querySelector("[aria-label]")).toBeNull();
+  });
+
+  it("shows only the lock for a visibility it does not know", () => {
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ visibility: "SECRET" as GameVisibility })} />,
+    );
+    expect(container.querySelector(".lucide-lock")).toBeInTheDocument();
+    expect(screen.queryByText(/SECRET/)).not.toBeInTheDocument();
+  });
+
+  describe("with a sport it does not know", () => {
+    it.each([GameStatus.SCHEDULED, GameStatus.IN_PROGRESS, GameStatus.COMPLETE])(
+      "shows a %s game's matchup on the neutral surface",
+      (gameStatus) => {
+        const { container } = renderWithMessages(
+          <GameCard
+            game={basketballGameCard({
+              ...unknownSport,
+              gameStatus,
+              participants: unknownScoreSides,
+            })}
+          />,
+        );
+        expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+        expect(screen.getByRole("link").firstElementChild).toHaveClass("bg-card");
+        expect(container.innerHTML).not.toMatch(/CRICKET|sports\.|undefined|-sport-/);
+      },
+    );
+
+    it("shows a score of a kind it knows", () => {
+      renderWithMessages(<GameCard game={basketballGameCard(unknownSport)} />);
+      expect(screen.getByText("45")).toBeInTheDocument();
+      expect(screen.getByText("38")).toBeInTheDocument();
+    });
+
+    it("has a title without a matchup", () => {
+      renderWithMessages(
+        <GameCard game={basketballGameCard({ ...unknownSport, participants: { edges: [] } })} />,
+      );
+      expect(screen.getByText("Game Details")).toBeInTheDocument();
+    });
+
+    it("leaves the other games of a list as they are", () => {
+      renderWithMessages(
+        <>
+          <GameCard game={basketballGameCard({ ...unknownSport, id: "1" })} />
+          <GameCard game={basketballGameCard({ id: "2" })} />
+        </>,
+      );
+      expect(screen.getAllByRole("link")).toHaveLength(2);
+      expect(screen.getByText("Basketball · 5v5")).toBeInTheDocument();
+    });
+  });
+
+  it("names the sport alone when it does not know the format", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          metadata: {
+            __typename: "BasketballGameMetadata",
+            basketballFormat: "NINE_ON_NINE" as never,
+            periods: 4,
+          },
+        })}
+      />,
+    );
+    expect(screen.getByText("Basketball")).toBeInTheDocument();
+  });
+
+  it("shows relative date for recently completed games", () => {
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
+    expect(screen.getByText("2 days ago")).toBeInTheDocument();
+  });
+
+  it("shows a date-only game's calendar day, not a relative time", () => {
+    const { container } = renderWithMessages(
+      <GameCard
+        game={basketballGameCard({ startDay: "2026-03-11", startDate: "2026-03-11T05:00:00Z" })}
+      />,
+    );
+    expect(screen.queryByText("2 days ago")).not.toBeInTheDocument();
+    expect(screen.getByText("Mar 11, 2026")).toBeInTheDocument();
+    expect(container.querySelector('time[datetime="2026-03-11"]')).toHaveTextContent(
+      "Mar 11, 2026",
+    );
+  });
+
+  it("keeps the relative time for a recent timed game, inside a time element", () => {
+    const { container } = renderWithMessages(<GameCard game={basketballGameCard()} />);
+    expect(container.querySelector('time[datetime="2026-03-10T19:00:00Z"]')).toHaveTextContent(
+      "2 days ago",
+    );
+  });
+
+  it.each([
+    ["planned for tomorrow", "2026-03-13T17:00:00Z"],
+    ["planned a month ago", "2026-02-10T17:00:00Z"],
+  ])("says how long ago a finished game was played that was %s", (_plan, startDate) => {
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ startDate, startedAt: "2026-03-12T17:00:00Z" })} />,
+    );
+    expect(screen.getByText("2 hours ago")).toBe(
+      container.querySelector('time[datetime="2026-03-12T17:00:00Z"]'),
+    );
+  });
+
+  it("shows when a live game started, not its plan", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          gameStatus: GameStatus.IN_PROGRESS,
+          startDate: "2026-03-13T17:00:00Z",
+          localStart: "2026-03-13T13:00",
+          startedAt: "2026-03-12T17:00:00Z",
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Mar 12, 2026, 1:00\sPM$/)).toBeInTheDocument();
+  });
+
+  it("shows the planned day of a game forfeited before it, not a time ahead", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          gameStatus: GameStatus.FORFEITED,
+          startDate: "2026-03-13T17:00:00Z",
+          localStart: "2026-03-13T13:00",
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Mar 13, 2026, 1:00\sPM$/)).toBeInTheDocument();
+  });
+
+  it("wraps an upcoming game's date in a time element", () => {
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
+    );
+    expect(container.querySelector('time[datetime="2026-03-10T19:00:00Z"]')).toHaveTextContent(
+      /^Mar 10 · 3:00\sPM$/,
+    );
+  });
+
+  it.each([
+    ["one side has", pointsScore(45)],
+    ["both sides have", null],
+  ])("shows only the matchup of a complete game when %s no score", (_who, scoreA) => {
+    const participants = teamSides(scoreA, null);
+    renderWithMessages(<GameCard game={basketballGameCard({ participants })} />);
+    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+    expect(screen.queryByText(/^(45|0|Winner|Tie|No score recorded)$/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [GameStatus.COMPLETE, 45, "Winner"],
+    [GameStatus.COMPLETE, 38, "Tie"],
+    [GameStatus.FINALIZED, 45, "Winner"],
+    [GameStatus.IN_PROGRESS, 38, undefined],
+    [GameStatus.FORFEITED, 45, undefined],
+  ])("of a %s game with %i to 38 says %s", (gameStatus, pointsA, result) => {
+    const participants = teamSides(pointsScore(pointsA), pointsScore(38));
+    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus, participants })} />);
+    expect(screen.queryByText(/^(Winner|Tie)$/)?.textContent).toBe(result);
+  });
+
+  it("renders a live game with Live pill and breathing dot", () => {
+    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus: GameStatus.IN_PROGRESS })} />);
+    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByTestId("breathing-dot")).toBeInTheDocument();
+  });
+
+  it("adds aria-live to score block for live games", () => {
+    const { container } = renderWithMessages(<GameCard game={basketballGameCard({ gameStatus: GameStatus.IN_PROGRESS })} />);
+    const liveRegion = container.querySelector("[aria-live='polite']");
+    expect(liveRegion).toBeInTheDocument();
+    expect(liveRegion).toHaveAttribute("aria-atomic", "true");
+  });
+
+  it("renders an upcoming game without a score block", () => {
+    const upcoming = basketballGameCard({
+      gameStatus: GameStatus.SCHEDULED,
+      participants: teamSides(pointsScore(45), pointsScore(38)),
+    });
+    renderWithMessages(<GameCard game={upcoming} />);
+    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
+    expect(screen.queryByText("45")).not.toBeInTheDocument();
+  });
+
+  it("says that an upcoming game has not started, when it starts and the reader's own time", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
+    );
+    expect(screen.getByRole("link").textContent).toMatch(
+      /Game not yet started, Mar 10 · 3:00\sPM, 12:00\sPM your time/,
+    );
+  });
+
+  it("renders sport chip with visible sport and format label", () => {
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
+    expect(screen.getByText("Basketball · 5v5")).toBeInTheDocument();
+  });
+
+  it("drops chip text when the headline is the sport+format fallback", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          gameStatus: GameStatus.SCHEDULED,
+          participants: { edges: [] },
+        })}
+      />,
+    );
+    const label = screen.getAllByText("Basketball · 5v5");
+    expect(label).toHaveLength(1);
+    expect(label[0].tagName).toBe("P");
+  });
+
+  it("links to game detail page", () => {
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
+    const link = screen.getByRole("link");
+    expect(link).toHaveAttribute("href", "/game/1");
+  });
+
+  it.each<[string, GameCardFragment["place"], number | null, string | undefined]>([
+    [
+      "a name and a city",
+      { name: "Riverside Park", address: { city: "Los Angeles", state: "CA" } },
+      null,
+      "Riverside Park · Los Angeles, CA",
+    ],
+    [
+      "a name, a city and a distance",
+      { name: "Riverside Park", address: { city: "Los Angeles", state: "CA" } },
+      1609.344,
+      "Riverside Park · Los Angeles, CA · 1.0 mi",
+    ],
+    [
+      "no name",
+      { name: null, address: { city: "Los Angeles", state: "CA" } },
+      null,
+      "Los Angeles, CA",
+    ],
+    ["only a city", { name: null, address: { city: "Berlin", state: null } }, null, "Berlin"],
+    ["typed words", { name: "Mike's garage", address: null }, null, "Mike's garage"],
+    ["no place", null, null, undefined],
+  ])("says where a game with %s is played", (_what, place, distance, text) => {
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ place })} distance={distance} />,
+    );
+    const row = container.querySelector(".lucide-map-pin")?.parentElement;
+    expect(row?.textContent?.replaceAll("\u00a0", " ")).toBe(text);
+  });
+
+  it("applies the sport wash to the card", () => {
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
+    const card = screen.getByRole("link").firstElementChild;
+    expect(card?.className).toContain("from-sport-basketball");
+  });
+
+  it("names a singles side with no participant as a former player", () => {
+    const game = basketballGameCard({
+      gameStatus: GameStatus.SCHEDULED,
+      sportType: SportType.TENNIS,
+      metadata: {
+        __typename: "TennisGameMetadata",
+        tennisFormat: SportFormat.SINGLES,
+        tennisBestOf: 3,
+        tiebreakFinalSet: true,
+      },
+      participants: {
+        edges: [
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: "1",
+              participant: {
+                __typename: "User",
+                id: "7",
+                displayName: "Alice",
+                username: "alice",
+                profilePicture: null,
+              },
+              score: null,
+            },
+          },
+          {
+            node: {
+              __typename: "IndividualParticipant",
+              id: "2",
+              participant: null,
+              score: null,
+            },
+          },
+        ],
+      },
+    });
+    renderWithMessages(<GameCard game={game} />);
+    expect(screen.getByText("Alice vs Former player")).toBeInTheDocument();
+  });
+
+  describe("who you follow", () => {
+    const ann = {
+      id: "7",
+      username: "ann",
+      displayName: "Ann",
+      profilePicture: { __typename: "ImageResource" as const, thumbnailUrl: "/ann.png" },
+    };
+
+    it("is named on a list that shows it", () => {
+      renderWithMessages(
+        <GameCard game={basketballGameCard({ viewerFollowingUsers: { nodes: [ann] } })} showFollowing />,
+      );
+      expect(screen.getByText("Ann played")).toBeInTheDocument();
+    });
+
+    it("is left out of a list that does not show it", () => {
+      renderWithMessages(
+        <GameCard game={basketballGameCard({ viewerFollowingUsers: { nodes: [ann] } })} />,
+      );
+      expect(screen.queryByText(/played/)).not.toBeInTheDocument();
+    });
+
+    it("does not say you played when it names nobody", () => {
+      renderWithMessages(<GameCard game={basketballGameCard()} showFollowing />);
+      expect(screen.queryByText("You played")).not.toBeInTheDocument();
+    });
+
+    it("says you played when the list knows that you did", () => {
+      renderWithMessages(<GameCard game={basketballGameCard()} showFollowing viewerPlayed />);
+      expect(screen.getByText("You played")).toBeInTheDocument();
+    });
+  });
+});

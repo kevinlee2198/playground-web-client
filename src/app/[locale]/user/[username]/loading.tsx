@@ -1,4 +1,4 @@
-import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
+import { GameCardSkeleton } from "@/features/game/game-card-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ProfileLoading() {

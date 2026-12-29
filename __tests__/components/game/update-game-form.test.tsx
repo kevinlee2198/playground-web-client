@@ -8,7 +8,7 @@ import {
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameMetadataInput } from "@/graphql/inputs.generated";
-import { getRules } from "@/lib/game-rules";
+import { getRules } from "@/features/game/game-rules";
 import messages from "../../../messages/en.json";
 import { BOSTON_COMMON, bostonCommon } from "../../helpers/location-search";
 import { pickOption } from "../../helpers/pick-option";

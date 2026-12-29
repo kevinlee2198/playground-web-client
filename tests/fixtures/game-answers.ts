@@ -6,10 +6,10 @@ import {
 import type {
   GameDetailFragment,
   GameWithStatsFragment,
-} from "@/components/game/live/game-detail-client.generated";
+} from "@/features/game/game-detail.generated";
 import { isKnownSport } from "@/lib/constants";
-import { SPORT_CATEGORIES } from "@/lib/stats/categories";
-import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
+import { SPORT_CATEGORIES } from "@/features/stats/categories";
+import type { GameStatsFragment } from "@/features/stats/game-stats.generated";
 import { answer } from "./graphql-mock";
 import { mockGameStats } from "./mock-data/game-stats";
 import { mockGame, type MockGame } from "./mock-data/games";

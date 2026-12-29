@@ -1,0 +1,56 @@
+import { pairRules, ratioColumn, type StatsDefinition } from "@/features/stats/definition";
+import type { TennisStatsRowFragment } from "@/features/stats/tennis.generated";
+
+const PERCENT = { style: "percent" } as const;
+
+export const tennisStatsDefinition: StatsDefinition<TennisStatsRowFragment> = {
+  category: "TENNIS",
+  namespace: "tennis",
+  defaultSort: "totalPointsWon",
+  columns: [
+    { kind: "field", key: "aces", highlight: true },
+    { kind: "field", key: "doubleFaults" },
+    { kind: "madeAttempted", label: "columns.firstServeIn", made: "firstServesIn", attempted: "firstServeAttempts" },
+    ratioColumn("columns.firstServePercentage", "firstServesIn", "firstServeAttempts", PERCENT),
+    { kind: "madeAttempted", label: "columns.firstServePointsWon", made: "firstServePointsWon", attempted: "firstServePointsPlayed" },
+    ratioColumn("columns.firstServePointsWonPercentage", "firstServePointsWon", "firstServePointsPlayed", PERCENT),
+    { kind: "madeAttempted", label: "columns.secondServePointsWon", made: "secondServePointsWon", attempted: "secondServePointsPlayed" },
+    ratioColumn("columns.secondServePointsWonPercentage", "secondServePointsWon", "secondServePointsPlayed", PERCENT),
+    { kind: "madeAttempted", label: "columns.breakPointsConverted", made: "breakPointsConverted", attempted: "breakPointOpportunities" },
+    ratioColumn("columns.breakPointsConvertedPercentage", "breakPointsConverted", "breakPointOpportunities", PERCENT),
+    { kind: "madeAttempted", label: "columns.breakPointsSaved", made: "breakPointsSaved", attempted: "breakPointsFaced" },
+    ratioColumn("columns.breakPointsSavedPercentage", "breakPointsSaved", "breakPointsFaced", PERCENT),
+    { kind: "madeAttempted", label: "columns.returnPointsWon", made: "returnPointsWon", attempted: "returnPointsPlayed" },
+    ratioColumn("columns.returnPointsWonPercentage", "returnPointsWon", "returnPointsPlayed", PERCENT),
+    { kind: "field", key: "winners", highlight: true },
+    { kind: "field", key: "unforcedErrors" },
+    { kind: "field", key: "totalPointsWon", highlight: true },
+  ],
+  inputs: {
+    aces: "count",
+    doubleFaults: "count",
+    firstServesIn: "count",
+    firstServeAttempts: "count",
+    firstServePointsWon: "count",
+    firstServePointsPlayed: "count",
+    secondServePointsWon: "count",
+    secondServePointsPlayed: "count",
+    breakPointsConverted: "count",
+    breakPointOpportunities: "count",
+    breakPointsSaved: "count",
+    breakPointsFaced: "count",
+    returnPointsWon: "count",
+    returnPointsPlayed: "count",
+    winners: "count",
+    unforcedErrors: "count",
+    totalPointsWon: "count",
+  },
+  rules: pairRules(
+    ["firstServesIn", "firstServeAttempts"],
+    ["firstServePointsWon", "firstServePointsPlayed"],
+    ["secondServePointsWon", "secondServePointsPlayed"],
+    ["breakPointsConverted", "breakPointOpportunities"],
+    ["breakPointsSaved", "breakPointsFaced"],
+    ["returnPointsWon", "returnPointsPlayed"],
+  ),
+};

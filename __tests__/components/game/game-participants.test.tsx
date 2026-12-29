@@ -58,7 +58,7 @@ import {
 } from "@/app/[locale]/game/participant-actions";
 import type { AddTeamForm } from "@/components/game/add-team-form";
 import { GameParticipants } from "@/components/game/game-participants";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import {
   mockIndividual,

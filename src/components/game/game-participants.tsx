@@ -15,7 +15,7 @@ import {
   isKnownSport,
   ParticipationType,
 } from "@/lib/constants";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";

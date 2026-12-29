@@ -1,4 +1,4 @@
-import { lostInTiebreak } from "@/components/game/score/side-scores";
+import { lostInTiebreak } from "@/features/game/score/side-scores";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import type { SideScoreInput } from "@/graphql/inputs.generated";
 import type { Translator } from "@/i18n/translator";

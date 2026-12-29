@@ -1,4 +1,4 @@
-import { lostInTiebreak } from "@/components/game/score/side-scores";
+import { lostInTiebreak } from "@/features/game/score/side-scores";
 import type { DraftOf } from "@/components/game/scoreboard/score-draft";
 import type { ScoreIssue, ScoreRow } from "@/components/game/scoreboard/score-rows";
 import { SetCards } from "@/components/game/scoreboard/set-cards";

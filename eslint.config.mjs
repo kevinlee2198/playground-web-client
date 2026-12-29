@@ -30,7 +30,7 @@ const NO_OWN_LIST_OBSERVER = {
 };
 
 const USE_GAME_TIME =
-  "Print a game's time with <GameTime> (src/components/game/game-time.tsx), or with formatGameDate (src/lib/game-date.ts) where only text fits. Print any other date with useFormatForViewer (src/hooks/use-format-for-viewer.ts), in the reader's own time. A number: format.number. A file joins MAY_PRINT_DATES only if other files print through it.";
+  "Print a game's time with <GameTime> (src/features/game/game-time.tsx), or with formatGameDate (src/lib/game-date.ts) where only text fits. Print any other date with useFormatForViewer (src/hooks/use-format-for-viewer.ts), in the reader's own time. A number: format.number. A file joins MAY_PRINT_DATES only if other files print through it.";
 
 const NO_OTHER_DATES = [
   { property: "dateTime" },

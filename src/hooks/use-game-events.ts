@@ -1,11 +1,11 @@
 "use client";
 
 import { usePageSubject } from "@/components/auth/page-person";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { useRouter } from "@/i18n/navigation";
 import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
-import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
+import type { GameStatsFragment } from "@/features/stats/game-stats.generated";
 import { useEffect, useEffectEvent, useState } from "react";
 import { GameEventsDocument, type GameEventsSubscription } from "./game-events.generated";
 
