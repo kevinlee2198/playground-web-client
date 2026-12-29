@@ -5,12 +5,13 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/features/game/score/game-score";
-import { getParticipantName } from "@/features/game/score/participant-utils";
+import { Matchup } from "@/features/game/score/matchup";
+import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { ScoreForm } from "@/features/game-page/scoreboard/score-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
+import { TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { hasResult, isKnownSport } from "@/lib/constants";
@@ -29,10 +30,12 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const formContainerRef = useRef<HTMLDivElement>(null);
 
-  const participants = game.participants.edges.map((e) => e.node);
+  const { sides } = game;
+  const hasTwoSides = sides.length === 2;
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
   const canEdit =
     game.canUpdate &&
+    hasTwoSides &&
     isKnownSport(game.sportType) &&
     (game.gameStatus === GameStatus.IN_PROGRESS ||
       game.gameStatus === GameStatus.COMPLETE);
@@ -77,29 +80,26 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     setIsEditing(false);
   }
 
-  if (participants.length < 2) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t("game.scoreboard.noParticipants")}
-      </p>
-    );
-  }
+  const needsSides = sides.length < 2 && (
+    <TypographyMuted>{t("game.scoreboard.noParticipants")}</TypographyMuted>
+  );
+  if (sides.length === 0) return needsSides;
 
-  const [participantA, participantB] = participants;
-  const score = sidesScore(participantA.score, participantB.score);
+  const [sideA, sideB] = sides;
+  const score = hasTwoSides ? sidesScore(sideA.score, sideB.score) : null;
 
-  const scoreMissing = participantA.score === null || participantB.score === null;
+  const scoreMissing = sides.some((side) => side.score === null);
   const showResult = hasResult(game.gameStatus);
 
   function renderScoreArea(): ReactNode {
-    if (isEditing) {
+    if (isEditing && hasTwoSides) {
       return (
         <div ref={formContainerRef}>
           <ScoreForm
-            key={`${participantA.id} ${participantB.id}`}
+            key={`${sideA.id} ${sideB.id}`}
             game={game}
-            participantA={participantA}
-            participantB={participantB}
+            sideA={sideA}
+            sideB={sideB}
             change={scoreChange}
             onClose={handleClose}
           />
@@ -111,8 +111,8 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         {score ? (
           <GameScore
             score={score}
-            participantA={participantA}
-            participantB={participantB}
+            nameA={sideName(sideA, game.participationType, t)}
+            nameB={sideName(sideB, game.participationType, t)}
             statusPill={statusPill}
             size="lg"
             showResult={showResult}
@@ -120,10 +120,9 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         ) : (
           <>
             {statusPill}
-            <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty wrap-anywhere">
-              {`${getParticipantName(participantA, t)} ${t("profile.games.vs")} ${getParticipantName(participantB, t)}`}
-            </TypographyLarge>
-            {showResult && scoreMissing ? (
+            <Matchup game={game} showTotals className="max-w-full text-2xl" />
+            {needsSides}
+            {showResult && scoreMissing && !needsSides ? (
               <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
             ) : null}
           </>

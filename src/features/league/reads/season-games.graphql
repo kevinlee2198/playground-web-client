@@ -1,4 +1,3 @@
-# eslint-disable @graphql-eslint/selection-set-depth -- the API has a season's games only below its league
 query SeasonGames($leagueId: ID!, $seasonId: ID!, $after: String) {
   league(idOrSlug: $leagueId) {
     season(id: $seasonId) {

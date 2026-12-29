@@ -2,8 +2,10 @@
 
 import { readSeasonGames } from "@/features/league/reads/read-season-games";
 import { GameTime } from "@/features/game/game-time";
+import { SideList } from "@/features/game/score/side-list";
+import { totalOf } from "@/features/game/score/side-scores";
 import { EndOfList } from "@/components/playground/end-of-list";
-import { TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";
+import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
@@ -13,31 +15,17 @@ import { useFormatter, useTranslations } from "next-intl";
 import { gamesByDay } from "./games-by-day";
 import type { SeasonGameFragment } from "./season-games.generated";
 
-type Side = SeasonGameFragment["participants"]["edges"][number]["node"];
-
-function totalOf(score: Side["score"]): number | null {
-  switch (score?.__typename) {
-    case "PointsScore":
-      return score.points;
-    case "SetsScore":
-    case "TennisScore":
-      return score.setsWon;
-    default:
-      return null;
-  }
-}
-
 function GameRow({ game }: { game: SeasonGameFragment }) {
   const t = useTranslations();
   const { gameStatus } = game;
-  const sides = game.participants.edges.map(({ node }) => ({
-    id: node.id,
-    name: (node.__typename === "TeamInstance" && node.name) || t("leagues.team.unnamed"),
-    total: totalOf(node.score),
-  }));
+  const totals = game.sides.map(({ score }) => totalOf(score));
   const showsScore =
-    (gameStatus === GameStatus.IN_PROGRESS || hasResult(gameStatus)) &&
-    sides.every(({ total }) => total !== null);
+    (gameStatus === GameStatus.IN_PROGRESS || hasResult(gameStatus)) && !totals.includes(null);
+  const sides = game.sides.map(({ id, name }, index) => ({
+    id,
+    name: name || t("leagues.team.unnamed"),
+    total: showsScore ? totals[index] : null,
+  }));
 
   function statusText() {
     if (gameStatus === GameStatus.SCHEDULED) return null;
@@ -59,16 +47,7 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
         )}
         {status ? <TypographyMuted className="text-xs">{status}</TypographyMuted> : null}
       </div>
-      <div className="min-w-0 flex-1 space-y-1">
-        {sides.map(({ id, name, total }) => (
-          <div key={id} className="flex items-baseline justify-between gap-3">
-            <TypographyP className="min-w-0 leading-snug font-medium wrap-anywhere">{name}</TypographyP>
-            {showsScore ? (
-              <TypographyP className="leading-snug font-semibold tabular-nums">{total}</TypographyP>
-            ) : null}
-          </div>
-        ))}
-      </div>
+      <SideList sides={sides} className="min-w-0 flex-1" />
     </Link>
   );
 }

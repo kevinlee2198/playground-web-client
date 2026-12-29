@@ -1,7 +1,7 @@
 "use client";
 
 import { CollapsibleStats } from "@/features/stats/collapsible-stats";
-import { deriveTeamName } from "@/features/game/score/participant-utils";
+import { enteredNameOf, sideName } from "@/features/game/score/side-name";
 import { hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
 import { NoStats, StatsGrid } from "@/features/stats/stats-grid/stats-grid";
 import {
@@ -10,7 +10,7 @@ import {
 } from "@/features/stats/stats-grid/use-stats-store";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH2, TypographyH3, TypographyMuted } from "@/components/ui/typography";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { isKnownSport } from "@/lib/constants";
 import {
   SPORT_CATEGORIES,
@@ -19,10 +19,11 @@ import {
   type StatsRows,
 } from "@/features/stats/categories";
 import { initialSort, toggleSort } from "@/features/stats/sort";
-import { isUserRef, type UserRef } from "@/lib/types/game";
+import type { Translator } from "@/i18n/translator";
+import type { UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
-import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 
 interface StatsGroup {
   id: string;
@@ -33,51 +34,48 @@ interface StatsGroup {
   onlyGuests: boolean;
 }
 
+type Athletes = GameSideFragment["athletes"];
+
+function playersOf(athletes: Athletes): UserRef[] {
+  return athletes.flatMap(({ person }) => person.user ?? []);
+}
+
+function areOnlyGuests(athletes: Athletes): boolean {
+  return (
+    athletes.length > 0 &&
+    athletes.every(({ person }) => person.name !== null && person.user === null)
+  );
+}
+
 function statsGroups(
-  { edges }: GameDetailFragment["participants"],
-  sidesName: string,
-  unnamedTeam: string,
+  { sides, participationType }: Pick<GameDetailFragment, "sides" | "participationType">,
+  t: Translator,
 ): StatsGroup[] {
-  const participants = edges.map((edge) => edge.node);
-  const teams = participants.filter((node) => node.__typename === "TeamInstance");
-  if (teams.length > 0) {
-    return teams.map((team) => {
-      const enteredName = deriveTeamName(team, "");
-      return {
-        id: team.id,
-        name: enteredName || unnamedTeam,
-        isEnteredName: enteredName !== "",
-        memberCount: team.roster.length,
-        players: team.roster.filter(isUserRef),
-        onlyGuests: team.roster.length === 0 && team.guests.length > 0,
-      };
-    });
+  if (participationType === ParticipationType.TEAM) {
+    return sides.map((team) => ({
+      id: team.id,
+      name: sideName(team, participationType, t),
+      isEnteredName: enteredNameOf(team) !== null,
+      memberCount: team.athletes.length,
+      players: playersOf(team.athletes),
+      onlyGuests: areOnlyGuests(team.athletes),
+    }));
   }
 
-  const sides = participants
-    .filter((node) => node.__typename === "IndividualParticipant")
-    .map((node) => node.participant)
-    .filter((side) => side !== null && side.__typename !== "GuestParticipant");
-  const players = sides.filter(isUserRef);
+  const athletes = sides.flatMap((side) => side.athletes);
+  const players = playersOf(athletes);
   return players.length > 0
     ? [
         {
           id: "sides",
-          name: sidesName,
+          name: t("stats.players"),
           isEnteredName: false,
-          memberCount: sides.length,
+          memberCount: athletes.length,
           players,
           onlyGuests: false,
         },
       ]
     : [];
-}
-
-function hasOnlyGuestSides({ edges }: GameDetailFragment["participants"]): boolean {
-  const sides = edges.flatMap(({ node }) =>
-    node.__typename === "IndividualParticipant" ? (node.participant ?? []) : [],
-  );
-  return sides.length > 0 && sides.every((side) => side.__typename === "GuestParticipant");
 }
 
 function useOpenGroups({ canEnterStats, gameStatus }: GameDetailFragment) {
@@ -170,10 +168,10 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
     () => ({ userId: currentUserId, enterStats, enterOwnStats }),
     [currentUserId, enterStats, enterOwnStats],
   );
-  const { participants } = game;
+  const { sides, participationType } = game;
   const groups = useMemo(
-    () => statsGroups(participants, t("stats.players"), t("leagues.team.unnamed")),
-    [participants, t],
+    () => statsGroups({ sides, participationType }, t),
+    [sides, participationType, t],
   );
   const categories: readonly StatCategoryKey[] = isKnownSport(game.sportType)
     ? SPORT_CATEGORIES[game.sportType]
@@ -205,7 +203,9 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
       </TypographyH2>
       {sections.length === 0 && failed.length === 0 ? (
         <TypographyMuted>
-          <NoStats needsAccounts={enterStats && hasOnlyGuestSides(participants)} />
+          <NoStats
+            needsAccounts={enterStats && areOnlyGuests(sides.flatMap((side) => side.athletes))}
+          />
         </TypographyMuted>
       ) : null}
       {sections.map((category) => {

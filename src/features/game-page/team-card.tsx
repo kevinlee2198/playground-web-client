@@ -24,18 +24,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { deriveTeamName } from "@/features/game/score/participant-utils";
-import { GameStatus } from "@/graphql/enums.generated";
+import { Person } from "@/components/playground/person";
+import type { PersonFragment } from "@/components/playground/person.generated";
+import type { GameSideFragment } from "@/features/game/game-detail.generated";
+import { sideName } from "@/features/game/score/side-name";
+import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { Link, useRouter } from "@/i18n/navigation";
-import type { GameParticipant_TeamInstance_Fragment } from "@/graphql/game.generated";
-import { isUserRef, type UserRef } from "@/lib/types/game";
+import { useRouter } from "@/i18n/navigation";
+import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
-import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 
 const BORDER_COLORS = [
   "border-l-primary",
@@ -45,24 +46,23 @@ const BORDER_COLORS = [
 ] as const;
 
 interface TeamCardProps {
-  team: GameParticipant_TeamInstance_Fragment;
+  team: GameSideFragment;
   gameStatus: GameStatus;
   currentUserId: string;
-  canJoin: boolean;
   canLeave: boolean;
   canManageParticipants: boolean;
-  participantIndex: number;
+  sideIndex: number;
 }
 
 export function TeamCard({
   team,
   gameStatus,
   currentUserId,
-  canJoin,
   canLeave,
   canManageParticipants,
-  participantIndex,
+  sideIndex,
 }: TeamCardProps) {
+  const { athletes, canJoin } = team;
   const t = useTranslations();
   const router = useRouter();
   const [isPending, send] = useChange();
@@ -72,24 +72,18 @@ export function TeamCard({
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const [userToRemove, setUserToRemove] = useState<UserRef | null>(null);
 
-  const isUserOnTeam =
-    team.roster.some((u) => isUserRef(u) && u.id === currentUserId);
+  const isOnTeam = (userId: string) => athletes.some(({ person }) => person.user?.id === userId);
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
-  const showLeaveButton = isUserOnTeam && canLeave;
+  const showLeaveButton = isOnTeam(currentUserId) && canLeave;
 
-  const borderColor = BORDER_COLORS[participantIndex % BORDER_COLORS.length];
-  const teamName = deriveTeamName(team, t("leagues.team.unnamed"));
+  const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
+  const teamName = sideName(team, ParticipationType.TEAM, t);
 
   if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
-  if (
-    userToRemove &&
-    !(canManageParticipants && team.roster.some((u) => isUserRef(u) && u.id === userToRemove.id))
-  ) {
-    setUserToRemove(null);
-  }
+  if (userToRemove && !(canManageParticipants && isOnTeam(userToRemove.id))) setUserToRemove(null);
 
   function handleJoinTeam(): void {
     send((owner) => joinTeam(owner, { teamInstanceId: team.id, userId: currentUserId }), {
@@ -132,7 +126,7 @@ export function TeamCard({
             <TypographySmall className="font-bold truncate">{teamName}</TypographySmall>
             <Badge variant="secondary" className="shrink-0">
               {t("game.participants.memberCount", {
-                count: team.roster.length + team.guests.length,
+                count: athletes.length,
               })}
             </Badge>
           </div>
@@ -193,27 +187,17 @@ export function TeamCard({
         </div>
 
         <div className="px-4 pb-4">
-          {team.roster.length + team.guests.length > 0 ? (
+          {athletes.length > 0 ? (
             <div className="divide-y divide-border">
-              {team.roster.map((member, index) =>
-                isUserRef(member) ? (
-                  <RosterRow
-                    key={member.id}
-                    user={member}
-                    isCurrentUser={member.id === currentUserId}
-                    canRemove={canManageParticipants}
-                    isPending={isPending}
-                    onRemove={() => setUserToRemove(member)}
-                  />
-                ) : (
-                  <NameOnlyRow
-                    key={`HiddenUser:${index}`}
-                    name={t("game.participants.hiddenPlayer")}
-                  />
-                ),
-              )}
-              {team.guests.map((guest) => (
-                <NameOnlyRow key={`GuestParticipant:${guest.id}`} name={guest.displayName} />
+              {athletes.map(({ id, person }) => (
+                <AthleteRow
+                  key={id}
+                  person={person}
+                  isCurrentUser={person.user?.id === currentUserId}
+                  canRemove={canManageParticipants}
+                  isPending={isPending}
+                  onRemove={setUserToRemove}
+                />
               ))}
             </div>
           ) : (
@@ -340,33 +324,23 @@ export function TeamCard({
   );
 }
 
-function NameOnlyRow({ name }: { name: string }) {
-  return (
-    <div className="flex items-center gap-3 py-2.5 px-1">
-      <HiddenUserAvatar size="default" />
-      <TypographyMuted as="span" className="truncate">
-        {name}
-      </TypographyMuted>
-    </div>
-  );
-}
-
-interface RosterRowProps {
-  user: UserRef;
+interface AthleteRowProps {
+  person: PersonFragment;
   isCurrentUser: boolean;
   canRemove: boolean;
   isPending: boolean;
-  onRemove: () => void;
+  onRemove: (user: UserRef) => void;
 }
 
-function RosterRow({
-  user,
+function AthleteRow({
+  person,
   isCurrentUser,
   canRemove,
   isPending,
   onRemove,
-}: RosterRowProps) {
+}: AthleteRowProps) {
   const t = useTranslations();
+  const { user } = person;
 
   return (
     <div
@@ -375,14 +349,7 @@ function RosterRow({
         isCurrentUser && "bg-secondary rounded-md",
       )}
     >
-      <UserAvatar user={user} size="default" loading="lazy" />
-
-      <Link
-        href={`/user/${user.username}`}
-        className="text-sm text-foreground hover:text-primary active:text-primary transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm truncate"
-      >
-        {user.displayName}
-      </Link>
+      <Person person={person} />
 
       {isCurrentUser && (
         <Badge
@@ -394,28 +361,30 @@ function RosterRow({
         </Badge>
       )}
 
-      <div className="ml-auto flex items-center gap-1 shrink-0">
-        <ChevronRight
-          className="size-3.5 text-muted-foreground [@media(hover:hover)]:hidden"
-          aria-hidden="true"
-        />
+      {user && (
+        <div className="ml-auto flex items-center gap-1 shrink-0">
+          <ChevronRight
+            className="size-3.5 text-muted-foreground [@media(hover:hover)]:hidden"
+            aria-hidden="true"
+          />
 
-        {canRemove && (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onRemove}
-            disabled={isPending}
-            aria-label={t("game.participants.removeMember")}
-            className={cn(
-              "min-h-11 min-w-11",
-              "[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/roster-row:flex [@media(hover:hover)]:group-focus-within/roster-row:flex",
-            )}
-          >
-            <X className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
+          {canRemove && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => onRemove(user)}
+              disabled={isPending}
+              aria-label={t("game.participants.removeMember")}
+              className={cn(
+                "min-h-11 min-w-11",
+                "[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/roster-row:flex [@media(hover:hover)]:group-focus-within/roster-row:flex",
+              )}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

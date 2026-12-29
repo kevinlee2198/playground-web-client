@@ -4,22 +4,22 @@ import {
   addIndividualParticipant,
   removeIndividualParticipant,
 } from "@/features/game-page/participant-actions";
-import { getParticipantName } from "@/features/game/score/participant-utils";
-import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
+import { sideName } from "@/features/game/score/side-name";
+import { Person } from "@/components/playground/person";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { TypographySmall } from "@/components/ui/typography";
-import { Link } from "@/i18n/navigation";
-import type { GameParticipantFragment } from "@/graphql/game.generated";
+import { ParticipationType } from "@/graphql/enums.generated";
+import type { GameSideFragment } from "@/features/game/game-detail.generated";
 import { useChange } from "@/hooks/use-change";
-import { isUserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "@/components/ui/toast";
 
+const NOBODY = { name: null, user: null };
+
 interface IndividualParticipantListProps {
-  participants: GameParticipantFragment[];
+  sides: GameSideFragment[];
   gameId: string;
   currentUserId: string;
   canJoin: boolean;
@@ -28,7 +28,7 @@ interface IndividualParticipantListProps {
 }
 
 export function IndividualParticipantList({
-  participants,
+  sides,
   gameId,
   currentUserId,
   canJoin,
@@ -38,17 +38,11 @@ export function IndividualParticipantList({
   const t = useTranslations();
   const [isPending, send] = useChange();
 
-  const listedParticipants = participants.filter(
-    (p) => p.__typename === "IndividualParticipant",
+  const currentUserSide = sides.find(({ athletes }) =>
+    athletes.some(({ person }) => person.user?.id === currentUserId),
   );
 
-  const currentUserParticipant = listedParticipants.find(
-    (p) => isUserRef(p.participant) && p.participant.id === currentUserId,
-  );
-
-  const names = listedParticipants.map((participant) =>
-    getParticipantName(participant, t),
-  );
+  const names = sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t));
 
   function handleJoinGame(): void {
     send((owner) => addIndividualParticipant(owner, { gameId, userId: currentUserId }), {
@@ -56,18 +50,18 @@ export function IndividualParticipantList({
     });
   }
 
-  function handleRemoveParticipant(id: string): void {
+  function handleRemoveSide(id: string): void {
     send((owner) => removeIndividualParticipant(owner, { id }));
   }
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        {currentUserParticipant && canLeave && (
+        {currentUserSide && canLeave && (
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleRemoveParticipant(currentUserParticipant.id)}
+            onClick={() => handleRemoveSide(currentUserSide.id)}
             disabled={isPending}
           >
             {t("game.participants.leaveGame")}
@@ -86,7 +80,7 @@ export function IndividualParticipantList({
         )}
       </div>
 
-      {listedParticipants.length === 0 ? (
+      {sides.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -97,14 +91,13 @@ export function IndividualParticipantList({
       ) : (
         <div
           className={cn(
-            listedParticipants.length === 2
+            sides.length === 2
               ? "grid grid-cols-1 md:grid-cols-2 gap-4"
               : "flex flex-col gap-4",
           )}
         >
-          {listedParticipants.map((participant, index) => {
-            const who = participant.participant;
-            const user = isUserRef(who) ? who : null;
+          {sides.map((side, index) => {
+            const person = side.athletes[0]?.person ?? NOBODY;
             const name = names[index];
             const removeLabel =
               names.indexOf(name) === names.lastIndexOf(name)
@@ -117,44 +110,30 @@ export function IndividualParticipantList({
 
             return (
               <div
-                key={participant.id}
+                key={side.id}
                 className={cn(
                   "relative bg-card rounded-xl shadow-card p-4",
                   "flex items-center gap-3",
                   "focus-within:ring-2 focus-within:ring-ring",
-                  user &&
+                  person.user &&
                     "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
                 )}
               >
-                {user ? (
-                  <UserAvatar user={user} size="lg" loading="lazy" />
-                ) : who ? (
-                  <HiddenUserAvatar size="lg" />
-                ) : null}
-
-                <TypographySmall
+                <Person
+                  person={person}
+                  size="lg"
                   className={cn(
-                    "font-semibold truncate min-w-0 flex-1",
-                    !user && "text-muted-foreground",
+                    "flex-1 font-semibold",
+                    person.user &&
+                      "after:absolute after:inset-0 after:z-[1] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none",
                   )}
-                >
-                  {user ? (
-                    <Link
-                      href={`/user/${user.username}`}
-                      className="after:absolute after:inset-0 after:z-[1] text-foreground hover:text-primary transition-colors focus-visible:outline-none"
-                    >
-                      {name}
-                    </Link>
-                  ) : (
-                    name
-                  )}
-                </TypographySmall>
+                />
 
                 {canManageParticipants && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleRemoveParticipant(participant.id)}
+                    onClick={() => handleRemoveSide(side.id)}
                     disabled={isPending}
                     aria-label={removeLabel}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"

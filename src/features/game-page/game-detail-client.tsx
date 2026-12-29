@@ -6,7 +6,9 @@ import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
 import { GameParticipants } from "@/features/game-page/game-participants";
 import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
-import { getParticipantName, rosterUserIds } from "@/features/game/score/participant-utils";
+import { accountIds } from "@/features/game/account-ids";
+import { sideName } from "@/features/game/score/side-name";
+import { ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
@@ -78,37 +80,18 @@ export function GameDetailClient({
       } else if (game.gameStatus === "CANCELLED") {
         message = t("game.live.gameCancelled");
       }
-    } else if (
-      prev.participants.edges.length !==
-      game.participants.edges.length
-    ) {
-      const prevIds = new Set(
-        prev.participants.edges.map((e) => e.node.id),
+    } else if (prev.sides.length !== game.sides.length) {
+      const prevIds = new Set(prev.sides.map(({ id }) => id));
+      const newSide = game.sides.find(({ id }) => !prevIds.has(id));
+      message = newSide
+        ? t("game.live.participantAdded", { name: sideName(newSide, game.participationType, t) })
+        : t("game.live.participantRemoved");
+    } else if (game.participationType === ParticipationType.INDIVIDUAL) {
+      const takenSideIds = new Set(
+        prev.sides.filter(({ athletes }) => athletes.length > 0).map(({ id }) => id),
       );
-      const newParticipant = game.participants.edges.find(
-        (e) => !prevIds.has(e.node.id),
-      );
-      if (newParticipant) {
-        const name = getParticipantName(newParticipant.node, t);
-        message = t("game.live.participantAdded", { name });
-      } else {
-        message = t("game.live.participantRemoved");
-      }
-    } else {
-      const namedSideIds = new Set(
-        prev.participants.edges
-          .filter(
-            (e) =>
-              e.node.__typename === "IndividualParticipant" &&
-              e.node.participant !== null,
-          )
-          .map((e) => e.node.id),
-      );
-      const sideVacated = game.participants.edges.some(
-        (e) =>
-          e.node.__typename === "IndividualParticipant" &&
-          e.node.participant === null &&
-          namedSideIds.has(e.node.id),
+      const sideVacated = game.sides.some(
+        ({ id, athletes }) => athletes.length === 0 && takenSideIds.has(id),
       );
       if (sideVacated) {
         message = t("game.live.participantRemoved");
@@ -125,13 +108,11 @@ export function GameDetailClient({
   }, [game, t]);
 
   const isParticipant =
-    currentUserId != null && rosterUserIds(game.participants).has(currentUserId);
+    currentUserId != null && accountIds(game.sides).has(currentUserId);
 
   const canContribute = game.canAddMedia;
 
-  const hasOpenTeam = game.participants.edges.some(
-    ({ node }) => node.__typename === "TeamInstance" && node.canJoin,
-  );
+  const hasOpenTeam = game.sides.some(({ canJoin }) => canJoin);
 
   return (
     <>

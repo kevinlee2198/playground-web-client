@@ -6,6 +6,22 @@ export interface SidesScore {
   sets: { a: number; b: number; tiebreakA: number | null; tiebreakB: number | null }[];
 }
 
+type Total =
+  | { __typename: "PointsScore"; points: number }
+  | { __typename: "SetsScore" | "TennisScore"; setsWon: number };
+
+export function totalOf(score: Total | null): number | null {
+  switch (score?.__typename) {
+    case "PointsScore":
+      return score.points;
+    case "SetsScore":
+    case "TennisScore":
+      return score.setsWon;
+    default:
+      return null;
+  }
+}
+
 export function lostInTiebreak(games: number | null, otherGames: number | null): boolean {
   return games === 6 && otherGames === 7;
 }

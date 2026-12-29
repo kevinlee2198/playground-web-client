@@ -31,7 +31,6 @@ import { Input } from "@/components/ui/input";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "@/components/ui/toast";
-import { TypographyMuted } from "@/components/ui/typography";
 import { GameRole } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { useSearchResults } from "@/features/search/use-search-results";
@@ -53,7 +52,6 @@ export function ManageEditorsDialog({
   onOpenChange,
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
-  const tParticipants = useTranslations("game.participants");
   const tCommon = useTranslations("common");
   const tSearch = useTranslations("search");
   const titleId = useId();
@@ -125,7 +123,7 @@ export function ManageEditorsDialog({
   };
 
   const handleConfirmRemove = () => {
-    if (removeTarget?.user.__typename !== "User") return;
+    if (!removeTarget) return;
     const { id: userId } = removeTarget.user;
     send((owner) => removeGameEditor(owner, gameId, userId), {
       worked: () => {
@@ -138,7 +136,7 @@ export function ManageEditorsDialog({
   };
 
   const handleConfirmTransfer = () => {
-    if (transferTarget?.user.__typename !== "User") return;
+    if (!transferTarget) return;
     const { id: userId } = transferTarget.user;
     send((owner) => transferGameOwnership(owner, gameId, userId), {
       worked: () => {
@@ -155,11 +153,7 @@ export function ManageEditorsDialog({
       ? questionOpenerRef.current
       : document.getElementById(titleId);
 
-  const memberRoles = new Map(
-    members?.flatMap(({ user, role }) =>
-      user.__typename === "User" ? [[user.id, role] as const] : [],
-    ),
-  );
+  const memberRoles = new Map(members?.map(({ user, role }) => [user.id, role]));
   const roleLabel = (role: GameRole) =>
     role === GameRole.OWNER ? tCommon("labels.owner") : t(`role.${role}`);
 
@@ -224,28 +218,20 @@ export function ManageEditorsDialog({
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              {user.__typename === "User" ? (
-                                <span className="text-sm font-medium">
-                                  {getFullName(user)}
-                                </span>
-                              ) : (
-                                <TypographyMuted as="span">
-                                  {tParticipants("hiddenPlayer")}
-                                </TypographyMuted>
-                              )}
+                              <span className="text-sm font-medium">
+                                {getFullName(user)}
+                              </span>
                               {label ? (
                                 <Badge variant={isOwner ? "default" : "secondary"}>
                                   {label}
                                 </Badge>
                               ) : null}
                             </div>
-                            {user.__typename === "User" ? (
-                              <span className="text-xs text-muted-foreground">
-                                @{user.username}
-                              </span>
-                            ) : null}
+                            <span className="text-xs text-muted-foreground">
+                              @{user.username}
+                            </span>
                           </div>
-                          {!isOwner && user.__typename === "User" ? (
+                          {!isOwner ? (
                             <div className="flex gap-1">
                               <Button
                                 variant="ghost"
@@ -317,10 +303,7 @@ export function ManageEditorsDialog({
             <AlertDialogTitle>{t("removeEditor")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("removeConfirmDescription", {
-                name:
-                  removeTarget?.user.__typename === "User"
-                    ? getFullName(removeTarget.user)
-                    : "",
+                name: removeTarget ? getFullName(removeTarget.user) : "",
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -348,10 +331,7 @@ export function ManageEditorsDialog({
             <AlertDialogTitle>{tCommon("actions.transferOwnership")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("transferConfirmDescription", {
-                name:
-                  transferTarget?.user.__typename === "User"
-                    ? getFullName(transferTarget.user)
-                    : "",
+                name: transferTarget ? getFullName(transferTarget.user) : "",
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

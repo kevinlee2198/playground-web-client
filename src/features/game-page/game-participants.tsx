@@ -9,12 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographyH4 } from "@/components/ui/typography";
-import {
-  getSportParticipationType,
-  getFormatFromMetadata,
-  isKnownSport,
-  ParticipationType,
-} from "@/lib/constants";
+import { ParticipationType } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
@@ -39,13 +34,8 @@ export function GameParticipants({
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
   const addTeamButtonRef = useRef<HTMLButtonElement>(null);
 
-  const sportFormat = getFormatFromMetadata(game.metadata);
-  const isTeamBased = isKnownSport(game.sportType)
-    ? getSportParticipationType(game.sportType, sportFormat) === ParticipationType.TEAM
-    : game.participants.edges.some((edge) => edge.node.__typename === "TeamInstance");
-  const hasParticipants = game.participants.edges.length > 0;
-
-  const teamCount = isTeamBased ? game.participants.edges.length : 0;
+  const { sides } = game;
+  const isTeamBased = game.participationType === ParticipationType.TEAM;
 
   return (
     <div>
@@ -65,7 +55,7 @@ export function GameParticipants({
         )}
       </div>
 
-      {isTeamBased && !hasParticipants && (
+      {isTeamBased && sides.length === 0 && (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -75,37 +65,30 @@ export function GameParticipants({
         </Empty>
       )}
 
-      {isTeamBased && hasParticipants && (
+      {isTeamBased && sides.length > 0 && (
         <div
           className={cn(
             "grid grid-cols-1 gap-4",
-            teamCount >= 2 && "md:grid-cols-2",
+            sides.length >= 2 && "md:grid-cols-2",
           )}
         >
-          {game.participants.edges.map((edge, index) => {
-            const participant = edge.node;
-            if (participant.__typename === "TeamInstance") {
-              return (
-                <TeamCard
-                  key={participant.id}
-                  team={participant}
-                  gameStatus={game.gameStatus}
-                  currentUserId={currentUserId}
-                  canJoin={participant.canJoin}
-                  canLeave={game.canLeave}
-                  canManageParticipants={game.canAddParticipants}
-                  participantIndex={index}
-                />
-              );
-            }
-            return null;
-          })}
+          {sides.map((side, index) => (
+            <TeamCard
+              key={side.id}
+              team={side}
+              gameStatus={game.gameStatus}
+              currentUserId={currentUserId}
+              canLeave={game.canLeave}
+              canManageParticipants={game.canAddParticipants}
+              sideIndex={index}
+            />
+          ))}
         </div>
       )}
 
       {!isTeamBased && (
         <IndividualParticipantList
-          participants={game.participants.edges.map((edge) => edge.node)}
+          sides={sides}
           gameId={game.id}
           currentUserId={currentUserId}
           canJoin={game.canJoin}

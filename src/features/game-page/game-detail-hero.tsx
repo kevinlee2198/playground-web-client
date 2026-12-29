@@ -5,11 +5,11 @@ import { GamePlace } from "@/features/game/game-place";
 import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameTime } from "@/features/game/game-time";
 import { GameHeroContent } from "@/features/game-page/game-hero-content";
-import { getParticipantName } from "@/features/game/score/participant-utils";
+import { Matchup } from "@/features/game/score/matchup";
 import { SportBadge } from "@/features/game/sport-badge";
 import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
-import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
+import { TypographyMuted } from "@/components/ui/typography";
 import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import {
@@ -30,12 +30,6 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
   const t = useTranslations();
 
   const sportFormat = getFormatFromMetadata(game.metadata);
-
-  const participants = game.participants.edges.map((e) => e.node);
-  const matchup =
-    participants.length >= 2
-      ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
-      : null;
 
   const gameTime = <GameTime game={game} style="hero" />;
   const recordedBy = game.recording?.recordedBy ?? null;
@@ -70,10 +64,8 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
           )}
         </div>
 
-        {game.gameStatus === GameStatus.SCHEDULED && matchup ? (
-          <TypographyLarge className="max-w-full text-2xl font-bold font-heading text-pretty text-center wrap-anywhere">
-            {matchup}
-          </TypographyLarge>
+        {game.gameStatus === GameStatus.SCHEDULED && game.sides.length > 0 ? (
+          <Matchup game={game} showTotals={false} className="max-w-full text-center text-2xl" />
         ) : null}
 
         {game.description ? (
