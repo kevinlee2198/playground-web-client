@@ -1,0 +1,5 @@
+query ChosenVenue($id: ID!) {
+  venue(id: $id) {
+    ...VenueDetails
+  }
+}

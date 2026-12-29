@@ -1,4 +1,4 @@
-# From the backend at 2120e87a34a6ebe9ff2e62ac2599c071e6ecb4ff
+# From the backend at 3170d225cd2cd5327850a4520d3d6444fa6fe7b3
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -100,7 +100,6 @@ the kind of media. Use inline fragments on the resource field:
 ... on MediaChatMessage {
   caption
   resource {
-    filename
     downloadUrl
     ... on ImageResource { width height thumbnailUrl }
   }
@@ -1515,6 +1514,8 @@ input GameFilterInput {
   (see Game.place).
   """
   nearLocation: NearLocationInput
+  """Only games at this venue. No games when there is no such venue."""
+  venueId: ID
 }
 
 """
@@ -6196,11 +6197,12 @@ A stored file. Concrete types carry format-specific metadata.
 interface Resource implements Node {
   id: ID!
   """
-  The display name. When verification detects a different format than declared, its extension is the detected one.
+  What the file is, such as photo.jpg or video.mp4, with the extension of its verified type. The name it had on the
+  uploader's device is not stored.
   """
   filename: String!
   """
-  The stored file's size in bytes, measured when the upload was confirmed.
+  The stored file's size in bytes, measured when the upload was confirmed. For a photo, the size after it was cleaned.
   """
   size: Long!
   """
@@ -6313,7 +6315,10 @@ input OrganizationLogoUploadContextInput {
 }
 
 input RequestUploadInput {
-  filename: String!
+  """
+  Ignored: the file's name is neither stored nor shown.
+  """
+  filename: String
   mimeType: String!
   size: Long!
   context: UploadContextInput!
@@ -6441,6 +6446,11 @@ type Venue implements Node {
   name: String!
   address: Address!
   coordinates: Coordinates!
+  """
+  The sports of the games here that Query.games lists for the viewer with this venueId alone. Empty when it lists none,
+  whether there are no games or only games the viewer may not see.
+  """
+  sports: [SportType!]!
 }
 
 type Address {
@@ -6565,6 +6575,10 @@ type Query {
     last: Int
     before: String
   ): UserConnection!
+  """
+  One venue. Open to visitors. Null when there is no such venue.
+  """
+  venue(id: ID!): Venue
   """
   Find a place to play at by what somebody types. Open to visitors. First up to 3 places of the viewer's own latest
   games, then up to 5 venues with a game the viewer may see, the nearest first, then up to 5 places from the map in the
@@ -7033,8 +7047,8 @@ type Mutation {
   leaveChatRoom(input: LeaveChatRoomInput!): LeaveChatRoomResult!
   """
   Send a chat message. Refused when you are not in the room, it is closed, or, in a direct chat, you no longer follow
-  each other, or replyToId is not a message that a person sent in this chat. A media message verifies its upload first,
-  as confirmUpload does.
+  each other, or replyToId is not a message that a person sent in this chat. A media message verifies its upload
+  first, and cleans a photo, as confirmUpload does.
   """
   sendChatMessage(input: SendChatMessageInput!): SendChatMessageResult!
   """
@@ -7154,8 +7168,7 @@ type Mutation {
   Refused when the target is gone, archived, read-only or not taking media, or the caller may not upload to it. An empty
   file, or one whose type or size is not accepted, is something to fix in the input.
   mimeType is matched case-insensitively and without parameters; image/jpg and video/x-m4v are accepted as JPEG and
-  MP4. A long or blank filename is shortened or replaced. The PUT must send uploadHeaders verbatim and exactly size
-  bytes.
+  MP4. The PUT must send uploadHeaders verbatim and exactly size bytes.
   Rate limited: bursts of 30, then 30 per minute; bursts of 200, then 200 per hour; refused requests do not count.
   """
   requestUpload(input: RequestUploadInput!): RequestUploadResult!
@@ -7163,8 +7176,10 @@ type Mutation {
   Confirm that an upload is complete. Phase 2 of the upload flow.
   Refused when the upload is gone, is not the caller's or was requested for game or chat media, or when requestUpload
   would refuse the target now.
-  Verifies the stored bytes, then transitions the resource from REQUESTED to PERMANENT. Bytes that are not an allowed
-  format of the declared kind are something to fix in the input: the stored file is deleted, so request a new upload.
+  Verifies the stored bytes, removes from a photo what is not needed to show it (where, when and with what it was
+  taken), then transitions the resource from REQUESTED to PERMANENT. Nobody can open the file before that. Bytes that
+  are not an allowed format of the declared kind, and a photo that cannot be cleaned, are something to fix in the input:
+  the stored file is deleted, so request a new upload.
   When nothing is stored yet, the answer is a top-level error: PUT the file and confirm again.
   Not needed for chat media — sendChatMessage confirms chat resources automatically.
   Not needed for game media — use confirmGameMediaUpload instead.
@@ -7178,7 +7193,7 @@ type Mutation {
   Phase 2 of the upload flow for game media specifically.
   Refused when the game is gone or is not IN_PROGRESS, COMPLETE or FINALIZED, the caller may not add media to it, or the
   upload is gone, is not the caller's or was not requested for game media.
-  The stored bytes are verified as for confirmUpload.
+  The stored bytes are verified, and a photo is cleaned, as for confirmUpload.
   """
   confirmGameMediaUpload(input: ConfirmGameMediaUploadInput!): ConfirmGameMediaUploadResult!
   """

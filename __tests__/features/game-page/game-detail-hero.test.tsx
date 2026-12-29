@@ -163,6 +163,19 @@ describe("GameDetailHero", () => {
       expect(screen.getByRole("link", { name: /OpenStreetMap/ })).toBeInTheDocument();
     });
 
+    it("leads to the page of a venue by its name alone", () => {
+      renderHero({
+        place: { name: "Riverside Park", address, coordinates, venue: { id: "9" } },
+        court: "Court 3",
+      });
+
+      expect(screen.getByRole("link", { name: "Riverside Park" })).toHaveAttribute(
+        "href",
+        "/venue/9",
+      );
+      expect(screen.getByText(/Court 3/)).toHaveTextContent(/^Riverside Park · Court 3$/);
+    });
+
     it("shows the court and the address of a place without a name", () => {
       renderHero({ place: { name: null, address, coordinates, venue: null }, court: "Court 3" });
 
