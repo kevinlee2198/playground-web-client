@@ -1,6 +1,7 @@
 import { TypographyMuted } from "@/components/ui/typography";
 import { PlainAvatar, UserAvatar } from "@/components/ui/user-avatar";
 import { Link } from "@/i18n/navigation";
+import type { Translator } from "@/i18n/translator";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import type { PersonFragment } from "./person.generated";
@@ -11,9 +12,14 @@ interface PersonProps {
   className?: string;
 }
 
-export function Person({ person: { name, user }, size = "default", className }: PersonProps) {
-  const t = useTranslations("common.labels");
-  const shownName = name ?? t("athlete");
+export function personName({ name }: PersonFragment, t: Translator): string {
+  return name ?? t("common.labels.athlete");
+}
+
+export function Person({ person, size = "default", className }: PersonProps) {
+  const t = useTranslations();
+  const { user } = person;
+  const shownName = personName(person, t);
 
   if (!user) {
     return (

@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { Person } from "@/components/playground/person";
+import { Person, personName } from "@/components/playground/person";
 import type { PersonFragment } from "@/components/playground/person.generated";
 import type { GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
@@ -83,7 +83,7 @@ export function TeamCard({
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
   const removeLabels = removeMemberLabels(
-    athletes.map(({ person }) => person.name ?? t("common.labels.athlete")),
+    athletes.map(({ person }) => personName(person, t)),
     t,
   );
 
@@ -295,7 +295,7 @@ export function TeamCard({
             <AlertDialogDescription>
               {athleteToRemove
                 ? t("game.participants.removeMemberConfirm", {
-                    userName: athleteToRemove.person.name ?? t("common.labels.athlete"),
+                    userName: personName(athleteToRemove.person, t),
                   })
                 : ""}
             </AlertDialogDescription>
