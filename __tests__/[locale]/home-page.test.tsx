@@ -23,8 +23,8 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("@/hooks/use-latest-params", () => ({
   LatestParamsProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/components/feed/activity-feed", () => ({ ActivityFeed: () => null }));
-vi.mock("@/components/home/integrated-hero", () => ({
+vi.mock("@/features/home/activity-feed", () => ({ ActivityFeed: () => null }));
+vi.mock("@/features/home/integrated-hero", () => ({
   IntegratedHero: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/components/game/discover-feed", () => ({

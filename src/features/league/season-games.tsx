@@ -1,6 +1,6 @@
 "use client";
 
-import { readSeasonGames } from "@/app/api/read/season-games/read-season-games";
+import { readSeasonGames } from "@/features/league/reads/read-season-games";
 import { GameTime } from "@/components/game/game-time";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";

@@ -14,10 +14,10 @@ const { gameCard, readFeedGames } = vi.hoisted(() => ({
   readFeedGames: vi.fn<() => Promise<Answer>>(),
 }));
 
-vi.mock("@/app/api/read/feed-games/read-feed-games", () => ({ readFeedGames }));
+vi.mock("@/features/home/reads/read-feed-games", () => ({ readFeedGames }));
 vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
 
-import { ActivityFeed } from "@/components/feed/activity-feed";
+import { ActivityFeed } from "@/features/home/activity-feed";
 
 const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 

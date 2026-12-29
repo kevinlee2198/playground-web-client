@@ -1,9 +1,9 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { NotificationsQuery } from "@/app/api/read/notifications/notifications.generated";
-import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
-import type { useNotificationEvents as UseNotificationEvents } from "@/hooks/use-notification-events";
+import type { NotificationsQuery } from "@/features/notifications/reads/notifications.generated";
+import type { NotificationEntryFragment } from "@/features/notifications/notification-item.generated";
+import type { useNotificationEvents as UseNotificationEvents } from "@/features/notifications/use-notification-events";
 import type { Outcome, Owner } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { ErrorPage } from "../../helpers/error-page";
@@ -35,13 +35,13 @@ const {
 vi.mock("@/lib/auth-client", () => ({ useSession }));
 vi.mock("@/lib/who-is-here", () => ({ recheck: vi.fn() }));
 vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
-vi.mock("@/hooks/use-notification-events", () => ({ useNotificationEvents }));
+vi.mock("@/features/notifications/use-notification-events", () => ({ useNotificationEvents }));
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
   Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
-vi.mock("@/app/api/read/notifications/read-notifications", () => ({ readNotifications }));
-vi.mock("@/components/notification/actions", () => ({ markNotificationsRead }));
+vi.mock("@/features/notifications/reads/read-notifications", () => ({ readNotifications }));
+vi.mock("@/features/notifications/actions", () => ({ markNotificationsRead }));
 vi.mock("@/components/profile/actions", () => ({
   approveFollowRequest,
   declineFollowRequest: vi.fn(),
@@ -52,7 +52,7 @@ vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }
 vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
 import { CurrentUserProvider } from "@/components/auth/current-user";
-import { NotificationBell } from "@/components/notification/notification-bell";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { Navbar } from "@/components/playground/navbar";
 
 const TEN_MINUTES = 10 * 60_000;

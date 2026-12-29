@@ -28,7 +28,7 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-import { NotificationItem } from "@/components/notification/notification-item";
+import { NotificationItem } from "@/features/notifications/notification-item";
 import { SportType } from "@/graphql/enums.generated";
 import type {
   NotificationEntry_GameCancelledNotification_Fragment as GameCancelledNotification,
@@ -36,7 +36,7 @@ import type {
   NotificationEntry_GameRescheduledNotification_Fragment as GameRescheduledNotification,
   NotificationEntry_GameStartedNotification_Fragment as GameStartedNotification,
   NotificationEntryFragment,
-} from "@/components/notification/notification-item.generated";
+} from "@/features/notifications/notification-item.generated";
 
 function renderItem(notification: NotificationEntryFragment) {
   return renderWithMessages(<NotificationItem notification={notification} isNew readAgain={vi.fn()} />);

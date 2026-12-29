@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { NotificationEventsDocument } from "@/hooks/notification-events.generated";
+import { NotificationEventsDocument } from "@/features/notifications/notification-events.generated";
 import { openLive } from "../helpers/live";
 import { makePerson } from "../helpers/people";
 import { signIn } from "../helpers/sign-in";

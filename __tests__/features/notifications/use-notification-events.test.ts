@@ -1,11 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createFakeSocketServer } from "../helpers/fake-socket-server";
+import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 
 const { readLiveToken } = vi.hoisted(() => ({ readLiveToken: vi.fn() }));
 vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken }));
 
-import { useNotificationEvents } from "@/hooks/use-notification-events";
+import { useNotificationEvents } from "@/features/notifications/use-notification-events";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const MINUTE = 60_000;

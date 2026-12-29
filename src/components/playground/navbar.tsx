@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import AuthButton from "../auth/auth-button";
-import { NotificationBell } from "../notification/notification-bell";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 import { MobileSearchOverlay } from "../search/mobile-search-overlay";
 import { NavbarSearch } from "../search/navbar-search";
 import { Button } from "../ui/button";

@@ -9,8 +9,8 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
-import { LeagueTabs } from "@/components/league/league-tabs";
-import { SeasonSelect } from "@/components/league/season-select";
+import { LeagueTabs } from "@/features/league/league-tabs";
+import { SeasonSelect } from "@/features/league/season-select";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 

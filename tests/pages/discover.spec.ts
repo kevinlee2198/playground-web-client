@@ -5,7 +5,7 @@ import { emptyConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { milesToMeters } from "@/lib/location-detection";
 import { GamesDocument } from "@/app/api/read/games/games.generated";
-import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
+import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
 import { answerGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 

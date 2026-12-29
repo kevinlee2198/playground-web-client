@@ -28,10 +28,10 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh: () => {} }),
   Link: () => null,
 }));
-vi.mock("@/app/api/read/notifications/read-notifications", () => ({
+vi.mock("@/features/notifications/reads/read-notifications", () => ({
   readNotifications: async () => ({ kind: "failed" }),
 }));
-vi.mock("@/components/notification/actions", () => ({ markNotificationsRead: vi.fn() }));
+vi.mock("@/features/notifications/actions", () => ({ markNotificationsRead: vi.fn() }));
 vi.mock("@/components/profile/actions", () => ({}));
 vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
 vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));

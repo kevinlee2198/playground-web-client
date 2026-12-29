@@ -4,8 +4,8 @@ vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-import { markNotificationsRead } from "@/components/notification/actions";
-import { ReadNotificationsDocument } from "@/components/notification/actions.generated";
+import { markNotificationsRead } from "@/features/notifications/actions";
+import { ReadNotificationsDocument } from "@/features/notifications/actions.generated";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();

@@ -1,12 +1,12 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
-import { ReadNotificationsDocument } from "@/components/notification/actions.generated";
+import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
+import { ReadNotificationsDocument } from "@/features/notifications/actions.generated";
 import {
   ApproveFollowRequestDocument,
   DeclineFollowRequestDocument,
 } from "@/components/profile/actions.generated";
-import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
+import type { NotificationEntryFragment } from "@/features/notifications/notification-item.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";

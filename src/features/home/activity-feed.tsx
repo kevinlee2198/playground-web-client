@@ -1,6 +1,6 @@
 "use client";
 
-import { readFeedGames } from "@/app/api/read/feed-games/read-feed-games";
+import { readFeedGames } from "@/features/home/reads/read-feed-games";
 import { GameCard } from "@/components/game/game-card";
 import { gameCardId } from "@/components/game/game-card-grid";
 import { EndOfList } from "@/components/playground/end-of-list";

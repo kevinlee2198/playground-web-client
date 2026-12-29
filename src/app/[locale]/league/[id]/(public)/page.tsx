@@ -1,11 +1,11 @@
-import { loadSeasonGames } from "@/app/api/read/season-games/load-season-games";
+import { loadSeasonGames } from "@/features/league/reads/load-season-games";
 import { SportIcon } from "@/components/game/sport-icon";
-import { LeagueTabs } from "@/components/league/league-tabs";
-import { SeasonGames } from "@/components/league/season-games";
-import { SeasonPartSkeleton } from "@/components/league/season-part-skeleton";
-import { SeasonSelect } from "@/components/league/season-select";
-import { SeasonTeams } from "@/components/league/season-teams";
-import { StandingsTable } from "@/components/league/standings-table";
+import { LeagueTabs } from "@/features/league/league-tabs";
+import { SeasonGames } from "@/features/league/season-games";
+import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
+import { SeasonSelect } from "@/features/league/season-select";
+import { SeasonTeams } from "@/features/league/season-teams";
+import { StandingsTable } from "@/features/league/standings-table";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
@@ -26,7 +26,7 @@ import {
   LeaguePageDocument,
   SeasonStandingsDocument,
   SeasonTeamsDocument,
-} from "./league-page.generated";
+} from "@/features/league/league-page.generated";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;

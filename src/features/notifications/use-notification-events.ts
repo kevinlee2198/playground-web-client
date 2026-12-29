@@ -1,6 +1,6 @@
 "use client";
 
-import type { NotificationEntryFragment } from "@/components/notification/notification-item.generated";
+import type { NotificationEntryFragment } from "@/features/notifications/notification-item.generated";
 import { stayLive } from "@/lib/graphql/stay-live";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 import { useEffect, useEffectEvent } from "react";

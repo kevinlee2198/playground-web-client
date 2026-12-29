@@ -6,7 +6,7 @@ import { ProfilePageDocument } from "@/app/[locale]/user/[username]/profile-page
 import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
 import { FollowingDocument } from "@/app/api/read/following/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
-import { NotificationsDocument } from "@/app/api/read/notifications/notifications.generated";
+import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
 import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
 import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
 import {

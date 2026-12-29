@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { readSeasonGames as ReadSeasonGames } from "@/app/api/read/season-games/read-season-games";
+import type { readSeasonGames as ReadSeasonGames } from "@/features/league/reads/read-season-games";
 import { GameStatus } from "@/graphql/enums.generated";
 import {
   mockSeasonGame,
@@ -12,12 +12,12 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const { readSeasonGames } = vi.hoisted(() => ({ readSeasonGames: vi.fn<typeof ReadSeasonGames>() }));
 
-vi.mock("@/app/api/read/season-games/read-season-games", () => ({ readSeasonGames }));
+vi.mock("@/features/league/reads/read-season-games", () => ({ readSeasonGames }));
 vi.mock("@/i18n/navigation", () => ({
   Link: (props: React.ComponentProps<"a">) => <a {...props} />,
 }));
 
-import { SeasonGames } from "@/components/league/season-games";
+import { SeasonGames } from "@/features/league/season-games";
 
 function renderGames(firstPage: Parameters<typeof SeasonGames>[0]["firstPage"]) {
   renderWithMessages(<SeasonGames leagueId="7" seasonId="71" firstPage={firstPage} />);

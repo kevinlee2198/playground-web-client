@@ -88,10 +88,10 @@ const actionFiles = globSync("**/*.{ts,tsx}", { cwd: SRC })
   .filter((file) => isActionFile(sourceOf(file)))
   .sort();
 
-const readFiles = globSync("app/api/read/**/*.{ts,tsx}", {
-  cwd: SRC,
-  exclude: ["**/*.generated.ts"],
-}).sort();
+const readFiles = globSync(
+  ["app/api/read/**/*.{ts,tsx}", "{features/*,components/auth}/reads/**/*.{ts,tsx}"],
+  { cwd: SRC, exclude: ["**/*.generated.ts"] },
+).sort();
 
 describe("the server actions of the app", () => {
   it("include every file that may still read", () => {

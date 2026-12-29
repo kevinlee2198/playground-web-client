@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useNotificationEvents } from "@/hooks/use-notification-events";
+import { useNotificationEvents } from "@/features/notifications/use-notification-events";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { Bell } from "lucide-react";

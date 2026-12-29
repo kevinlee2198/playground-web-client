@@ -29,9 +29,9 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-import { NotificationItem } from "@/components/notification/notification-item";
+import { NotificationItem } from "@/features/notifications/notification-item";
 import { SportType } from "@/graphql/enums.generated";
-import type { NotificationEntry_AddedToGameNotification_Fragment as AddedToGameNotification } from "@/components/notification/notification-item.generated";
+import type { NotificationEntry_AddedToGameNotification_Fragment as AddedToGameNotification } from "@/features/notifications/notification-item.generated";
 
 function renderItem(overrides: Partial<AddedToGameNotification> = {}) {
   const notification: AddedToGameNotification = {

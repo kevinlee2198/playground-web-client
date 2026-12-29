@@ -1,4 +1,4 @@
-import { SeasonPartSkeleton } from "@/components/league/season-part-skeleton";
+import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function LeagueLoading() {
