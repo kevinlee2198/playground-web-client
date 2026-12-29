@@ -122,8 +122,8 @@ describe("ScoreForm", () => {
     expect(saveScore).toHaveBeenCalledExactlyOnceWith("alice", {
       gameId: "1",
       sides: [
-        { participantId: "10", score: { points: 51 } },
-        { participantId: "11", score: { points: 38 } },
+        { sideId: "10", score: { points: 51 } },
+        { sideId: "11", score: { points: 38 } },
       ],
     });
     expect(toast.add).not.toHaveBeenCalled();

@@ -62,8 +62,8 @@ export function ScoreForm({
       const input = {
         gameId: game.id,
         sides: [
-          { participantId: sideA.id, score: scoreA },
-          { participantId: sideB.id, score: scoreB },
+          { sideId: sideA.id, score: scoreA },
+          { sideId: sideB.id, score: scoreB },
         ],
       };
 
