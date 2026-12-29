@@ -124,7 +124,7 @@ export function LocationAutocomplete({
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (!showDropdown) return;
+    if (!showDropdown || e.nativeEvent.isComposing) return;
 
     switch (e.key) {
       case "ArrowDown":

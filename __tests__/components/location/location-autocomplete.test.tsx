@@ -268,6 +268,16 @@ describe("where typed words are a place", () => {
     expect(place()).toEqual({ name: "Mike's garage" });
   });
 
+  it("leaves the keys to an input method while words are being composed", () => {
+    renderWithMessages(<PlaceField />);
+    type("とうきょう");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown", isComposing: true });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", isComposing: true });
+
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    expect(place()).toEqual({ name: "とうきょう" });
+  });
+
   it("keeps the typed words on Enter when a result only appeared under the mouse", () => {
     renderWithMessages(<PlaceField />);
     type("Mike's garage");
