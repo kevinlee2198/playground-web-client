@@ -1,4 +1,4 @@
-# From the backend at 8a273cadd86a54959b3f834d28b6dbf555bb17ec
+# From the backend at 49f3ac4e652ae11d88be0e61201660b0059215eb
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -92,8 +92,8 @@ type TextChatMessage implements UserChatMessage & ChatMessage & Node & HasUser {
 }
 
 """
-A chat message with an attached file or image.
-The resource's concrete type (ImageResource vs FileResource) indicates
+A chat message with an attached photo or video.
+The resource's concrete type (ImageResource vs VideoResource) indicates
 the kind of media. Use inline fragments on the resource field:
 
 ```graphql
@@ -1285,8 +1285,8 @@ type Game implements Node {
   at least that event's revision, and the answer of a mutation carries the revision of its own change.
   The place and the court are the game's own, so a change to either counts.
   Not counted: statistics rows, which have their own version; changes to what the game only refers to, such as the name
-  of a user, league or season; what depends on the viewer, that is their follows, their blocks and their league and
-  group roles; and the RSVPs of sourceOccurrence, unless they change who plays in the game. Archiving the game's league
+  of a user, league or season; and what depends on the viewer, that is their follows, their blocks and their league and
+  group roles. Archiving the game's league
   or group does not raise it either, unless that cancels the game, although it can change what the viewer may do.
   """
   revision: Long!
@@ -2148,7 +2148,7 @@ extend type Game {
   group: Group
   """The GameSeries this Game was materialized from. Resolves for ENDED series too."""
   sourceSeries: GameSeries
-  """The series occurrence this Game was materialized from (its frozen who's-coming context)."""
+  """The series occurrence this Game was materialized from."""
   sourceOccurrence: GameSeriesOccurrence
 }
 
@@ -2190,6 +2190,7 @@ type GameSeries implements Node {
   gameDefaults: GameMetadata!
   """Occurrence dates (in the series' time zone) that will not be played."""
   skipDates: [Date!]!
+  """The number of players the organizer wants at most. Stored only: nothing limits a game to it yet."""
   maxParticipants: Int
   status: GameSeriesStatus!
   """
@@ -2431,6 +2432,13 @@ type OccurrenceSkippedError implements Error {
   occurrenceDate: Date!
 }
 
+"""The occurrence already has a Game: cancel the Game instead of skipping the date."""
+type OccurrenceAlreadyMaterializedError implements Error {
+  message: String!
+  seriesId: ID!
+  occurrenceDate: Date!
+}
+
 """The date is not an occurrence of the series' rule (including past COUNT/UNTIL)."""
 type InvalidOccurrenceDateError implements Error {
   message: String!
@@ -2501,31 +2509,21 @@ extend type Mutation {
   Returns GroupArchivedError once the Group is archived.
   """
   createGameSeries(input: CreateGameSeriesInput!): CreateGameSeriesResult!
-  """
-  Update a series (group admin only). Optimistic concurrency via `expectedVersion`.
-  Raising `maxParticipants` promotes waitlisted parties on upcoming occurrences;
-  lowering it never demotes anyone — the lower cap applies as members drop out.
-  """
+  """Update a series (group admin only). Optimistic concurrency via `expectedVersion`."""
   updateGameSeries(input: UpdateGameSeriesInput!): UpdateGameSeriesResult!
   """End a series (group admin only). Idempotent."""
   endGameSeries(seriesId: ID!): EndGameSeriesResult!
   """
-  Mark an occurrence date as not played (group admin only). Idempotent. Its
-  RSVPs are set aside (not promoted) and come back if the date is restored. A
+  Mark an occurrence date as not played (group admin only). Idempotent. A
   materialized occurrence cannot be skipped — cancel its Game instead.
   """
   addGameSeriesSkipDate(input: GameSeriesSkipDateInput!): AddGameSeriesSkipDateResult!
-  """
-  Restore a skipped occurrence date (group admin only). Idempotent. Its RSVPs
-  return with their prior answers and queue positions, the waitlist is drained
-  up to the cap, and standing RSVPs are applied to it.
-  """
+  """Restore a skipped occurrence date (group admin only). Idempotent."""
   removeGameSeriesSkipDate(input: GameSeriesSkipDateInput!): RemoveGameSeriesSkipDateResult!
   """
   Turn one occurrence into a PRIVATE group Game (any group member). Idempotent:
-  a repeat call returns the existing game with `created: false`. Singles
-  formats promote YES RSVPs (and their guests) to participants; team formats
-  start participant-less and teams are formed on game day.
+  a repeat call returns the existing game with `created: false`. The game starts
+  without players, whatever its format.
   Returns GroupArchivedError once the Group is archived.
   """
   createGameFromSeriesOccurrence(
@@ -2538,7 +2536,7 @@ Role within a Group membership row.
 
 - `ADMIN`: can manage the Group — invite/remove members, manage game series,
   archive the group, edit settings.
-- `MEMBER`: standard participant — can view, RSVP, chat.
+- `MEMBER`: standard participant — can view, chat.
 """
 enum GroupRole {
   ADMIN
@@ -2921,9 +2919,8 @@ extend type Mutation {
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media, answering a game invitation and managing a game's
-  editors stay open. createGameSeries, createGameFromSeriesOccurrence and
-  withdrawFromOccurrence are refused too; leaving the Group and
-  removing a member stay open.
+  editors stay open. createGameSeries and createGameFromSeriesOccurrence are
+  refused too; leaving the Group and removing a member stay open.
   Archiving an archived Group changes nothing.
   """
   archiveGroup(groupId: ID!): ArchiveGroupResult!
@@ -2965,248 +2962,6 @@ extend type Mutation {
   Returns GroupArchivedError once the Group is archived.
   """
   removeGroupPlayer(input: RemoveGroupPlayerInput!): RemoveGroupPlayerResult!
-}
-
-"""
-The state of an RSVP. `WAITLIST` is an outcome — a YES that did not fit under
-the series' `maxParticipants` — never something a member asks for.
-"""
-enum RsvpStatus {
-  YES
-  NO
-  MAYBE
-  WAITLIST
-}
-
-"""A member's answer: what `upsertOccurrenceRsvp` and standing RSVPs accept."""
-enum RsvpAnswer {
-  YES
-  NO
-  MAYBE
-}
-
-"""
-How a row came to exist. `STANDING_DERIVED` rows are created from a standing
-RSVP; the first explicit write on one flips it to `EXPLICIT` and the standing
-no longer touches it.
-"""
-enum RsvpSource {
-  STANDING_DERIVED
-  EXPLICIT
-}
-
-"""
-One member's answer for one occurrence. A member plus their `guestName` is a
-party; a guest counts as a slot toward `maxParticipants` and the party is in
-or waitlisted together. Rows freeze when the occurrence is materialized (only
-`withdrawFromOccurrence` changes them after that) and are visible to every
-group member.
-"""
-type OccurrenceRsvp implements Node {
-  id: ID!
-  series: GameSeries!
-  """The occurrence's date in the series' time zone."""
-  localOccurrenceDate: Date!
-  user: User!
-  status: RsvpStatus!
-  source: RsvpSource!
-  """The member's "+1". Set only with a YES answer; replaced on every upsert."""
-  guestName: String
-  """
-  When the row entered the waitlist — the queue is ordered by this (then id).
-  Null unless `status` is WAITLIST.
-  """
-  waitlistedAt: DateTime
-  createdAt: DateTime!
-}
-
-"""
-A member's default answer for a series, applied to the next two weeks of
-occurrences as `STANDING_DERIVED` rows. Explicit answers always win.
-"""
-type StandingRsvp implements Node {
-  id: ID!
-  series: GameSeries!
-  user: User!
-  defaultStatus: RsvpAnswer!
-  """First occurrence date the standing applies to; null means immediately."""
-  startsFromDate: Date
-}
-
-extend type GameSeriesOccurrence {
-  """
-  Every live RSVP on this occurrence — answered members first (by when their
-  current answer was given), then the waitlist in queue order. After
-  materialization this is the frozen who's-coming list. Filter by `status`
-  client-side; the list is bounded by the group's size.
-  """
-  rsvps: [OccurrenceRsvp!]!
-  """The viewer's RSVP on this occurrence, or null (also null for anonymous viewers)."""
-  myRsvp: OccurrenceRsvp
-}
-
-extend type GameSeries {
-  """The viewer's standing RSVP on this series, or null."""
-  myStandingRsvp: StandingRsvp
-}
-
-input UpsertOccurrenceRsvpInput {
-  seriesId: ID!
-  """Occurrence date in the series' time zone."""
-  occurrenceDate: Date!
-  answer: RsvpAnswer!
-  """
-  Optional "+1" name (1-50 characters), only with `answer: YES`. Replaces the
-  stored guest: a YES without it drops the guest.
-  """
-  guestName: String
-}
-
-input OccurrenceRsvpTargetInput {
-  seriesId: ID!
-  """Occurrence date in the series' time zone."""
-  occurrenceDate: Date!
-}
-
-input UpsertStandingRsvpInput {
-  seriesId: ID!
-  defaultStatus: RsvpAnswer!
-  """First occurrence date the standing applies to; omit for immediately."""
-  startsFromDate: Date
-}
-
-type UpsertOccurrenceRsvpResponse {
-  rsvp: OccurrenceRsvp!
-  """True when the answer was YES and the row is (still) on the waitlist."""
-  wasWaitlisted: Boolean!
-}
-
-type RemoveOccurrenceRsvpResponse {
-  """
-  Null: the caller is now a non-responder for this occurrence. Non-null: a
-  standing RSVP covers the date, so the row was reset to that default instead.
-  """
-  rsvp: OccurrenceRsvp
-}
-
-type WithdrawFromOccurrenceResponse {
-  """The caller's row, now NO."""
-  rsvp: OccurrenceRsvp!
-  """The first member promoted off the waitlist by this withdrawal, if any."""
-  promotedUser: User
-}
-
-type UpsertStandingRsvpResponse {
-  standingRsvp: StandingRsvp!
-}
-
-type RemoveStandingRsvpResponse {
-  """False when the caller had no standing RSVP on the series."""
-  removed: Boolean!
-}
-
-"""
-The occurrence already has a Game: RSVPs are frozen. Dropouts use
-`withdrawFromOccurrence`; admins cancel the Game instead of skipping the date.
-"""
-type OccurrenceAlreadyMaterializedError implements Error {
-  message: String!
-  seriesId: ID!
-  occurrenceDate: Date!
-}
-
-"""RSVP writes close once the occurrence (or its Game) has started."""
-type OccurrenceAlreadyStartedError implements Error {
-  message: String!
-  seriesId: ID!
-  occurrenceDate: Date!
-  startInstant: DateTime!
-}
-
-"""Withdrawal is for materialized occurrences; use `upsertOccurrenceRsvp` before that."""
-type OccurrenceNotMaterializedError implements Error {
-  message: String!
-  seriesId: ID!
-  occurrenceDate: Date!
-}
-
-"""The caller has no YES or WAITLIST RSVP on the occurrence to withdraw."""
-type OccurrenceRsvpNotFoundError implements Error {
-  message: String!
-  seriesId: ID!
-  occurrenceDate: Date!
-}
-
-"""The materialized Game is no longer SCHEDULED, so its roster is settled."""
-type GameNotScheduledError implements Error {
-  message: String!
-  gameId: ID!
-  status: GameStatus!
-}
-
-union UpsertOccurrenceRsvpResult =
-    UpsertOccurrenceRsvpResponse
-  | GameSeriesNotFoundError
-  | GameSeriesEndedError
-  | OccurrenceSkippedError
-  | InvalidOccurrenceDateError
-  | OccurrenceAlreadyStartedError
-  | OccurrenceAlreadyMaterializedError
-
-union RemoveOccurrenceRsvpResult =
-    RemoveOccurrenceRsvpResponse
-  | GameSeriesNotFoundError
-  | GameSeriesEndedError
-  | OccurrenceSkippedError
-  | InvalidOccurrenceDateError
-  | OccurrenceAlreadyStartedError
-  | OccurrenceAlreadyMaterializedError
-
-union WithdrawFromOccurrenceResult =
-    WithdrawFromOccurrenceResponse
-  | GameSeriesNotFoundError
-  | GroupArchivedError
-  | OccurrenceNotMaterializedError
-  | GameNotScheduledError
-  | OccurrenceAlreadyStartedError
-  | OccurrenceRsvpNotFoundError
-
-union UpsertStandingRsvpResult =
-    UpsertStandingRsvpResponse
-  | GameSeriesNotFoundError
-  | GameSeriesEndedError
-
-union RemoveStandingRsvpResult =
-    RemoveStandingRsvpResponse
-  | GameSeriesNotFoundError
-
-extend type Mutation {
-  """
-  Answer for one occurrence (group members). A YES that does not fit under
-  `maxParticipants` is waitlisted; leaving YES drains the waitlist. A NO is an
-  answer: the pre-game reminder goes to YES answers and non-responders.
-  """
-  upsertOccurrenceRsvp(input: UpsertOccurrenceRsvpInput!): UpsertOccurrenceRsvpResult!
-  """
-  Clear the caller's answer. Without a standing RSVP the caller becomes a
-  non-responder; with one covering the date the row resets to that default.
-  """
-  removeOccurrenceRsvp(input: OccurrenceRsvpTargetInput!): RemoveOccurrenceRsvpResult!
-  """
-  Drop out of a materialized occurrence while its Game is still SCHEDULED and
-  has not started. The caller's YES/WAITLIST becomes NO, the waitlist is
-  drained, and on singles games the roster follows (the caller's party leaves,
-  promoted parties join); on team games the caller leaves their team.
-  Returns GroupArchivedError once the Group is archived.
-  """
-  withdrawFromOccurrence(input: OccurrenceRsvpTargetInput!): WithdrawFromOccurrenceResult!
-  """Set the caller's default answer for a series; applied to the next two weeks immediately."""
-  upsertStandingRsvp(input: UpsertStandingRsvpInput!): UpsertStandingRsvpResult!
-  """
-  Remove the caller's standing RSVP. On an active series the caller's future
-  derived answers go with it (promoting the waitlist); explicit answers stay.
-  """
-  removeStandingRsvp(seriesId: ID!): RemoveStandingRsvpResult!
 }
 
 """
@@ -3933,7 +3688,7 @@ Membership role within a League or Group.
 
 - `ADMIN`: can manage the aggregate — invite/remove members, schedule games,
   archive the aggregate, edit settings.
-- `MEMBER`: standard participant — can view, RSVP, chat, be rostered.
+- `MEMBER`: standard participant — can view, chat, be rostered.
 
 Org-level admin rights are expressed separately (Org Admins implicitly hold
 League Admin on every League under the Org; enforced via Cerbos derived
@@ -4815,7 +4570,7 @@ Role within a League membership row.
 
 - `ADMIN`: can manage the League — invite/remove members, schedule games,
   archive the league, edit settings, create and manage Seasons.
-- `MEMBER`: standard participant — can view, RSVP, chat, be rostered.
+- `MEMBER`: standard participant — can view, chat, be rostered.
 
 Org Admins implicitly hold League Admin rights on every League under the
 Organization. That implicit grant is enforced by Cerbos derived roles
@@ -5403,76 +5158,12 @@ type GameForfeitedNotification implements Notification & Node {
   game: Game
 }
 
-"""#12 — A game in one of your group's series starts within a day."""
-type GameSeriesOccurrenceUpcomingNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The series. Null when you are not (or no longer) a member of its group."""
-  series: GameSeries
-  occurrenceDate: Date!
-  """
-  The occurrence as it is now: current start time, whether it was skipped, the
-  materialized game and your RSVP. Null when the date is no longer an occurrence
-  of the series' rule and was never materialized, or when you are not a member
-  of the group.
-  """
-  occurrence: GameSeriesOccurrence
-  """
-  The game, when the occurrence was already materialized at send time — the way
-  a player who isn't a group member reaches it. Null otherwise, or if the game
-  is deleted or not visible to you.
-  """
-  game: Game
-}
-
-"""
-#13 (group) — A series occurrence you said YES or MAYBE to, or haven't answered,
-starts within two hours. Once the occurrence is materialized, only attendees are
-reminded.
-"""
-type GameSeriesOccurrenceReminderNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The series. Null when you are not (or no longer) a member of its group."""
-  series: GameSeries
-  occurrenceDate: Date!
-  """
-  The occurrence as it is now. Null when the date is no longer an occurrence of
-  the series' rule and was never materialized, or when you are not a member of
-  the group.
-  """
-  occurrence: GameSeriesOccurrence
-  """
-  The game, when the occurrence was already materialized at send time — the way
-  a player who isn't a group member reaches it. Null otherwise, or if the game
-  is deleted or not visible to you.
-  """
-  game: Game
-}
-
 """#13 (league) — A league game you play in starts within two hours."""
 type GameReminderNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
-  game: Game
-}
-
-"""#14 — You were promoted from the waitlist to YES for a series occurrence."""
-type RsvpWaitlistPromotedNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The series. Null when you are no longer a member of its group."""
-  series: GameSeries
-  occurrenceDate: Date!
-  """
-  The materialized game, when the promotion happened after materialization.
-  Null before materialization, or if the game is deleted or not visible to you.
-  """
   game: Game
 }
 
@@ -6158,9 +5849,9 @@ type ImageResource implements Resource & Node {
 }
 
 """
-A non-image file resource, such as a video.
+An uploaded video.
 """
-type FileResource implements Resource & Node {
+type VideoResource implements Resource & Node {
   id: ID!
   size: Long!
   mimeType: String!
@@ -6182,7 +5873,7 @@ input UploadContextInput @oneOf {
   """
   gameMedia: GameMediaUploadContextInput
   """
-  Upload a file/image to a chat room. The resource is linked to the
+  Upload a photo or video to a chat room. The resource is linked to the
   chat message when sendChatMessage is called with the resourceId.
   For chat media, sendChatMessage is the confirmation step — do NOT
   call confirmUpload separately.
@@ -7150,8 +6841,8 @@ type Subscription {
   again. Someone who may no longer see the game is ended with FORBIDDEN. Someone who loses a role in a league, a group
   or an organization is sent the game again, alone and with the same revision, if they may still see it.
   Nothing is sent when the game is deleted, when its league or group is archived without cancelling the game, when you
-  are given a role in a league, a group or an organization, when a block, a person's name or picture, or the name of a
-  league or season changes, or for an RSVP of sourceOccurrence that does not change who plays in the game.
+  are given a role in a league, a group or an organization, or when a block, a person's name or picture, or the name of
+  a league or season changes.
   Does not require the subscriber to be a participant: anyone viewing the game can subscribe.
   Someone not in a LOGGED game cannot subscribe to it, even with its token.
   """

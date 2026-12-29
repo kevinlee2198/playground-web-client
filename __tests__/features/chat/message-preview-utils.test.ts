@@ -93,6 +93,17 @@ describe("getReplyPreviewContent", () => {
     );
   });
 
+  it("names a video attachment that has no caption", () => {
+    const video: ChatResourceFragment = {
+      __typename: "VideoResource",
+      downloadUrl: "https://files.test/dunk.mp4",
+    };
+
+    expect(getReplyPreviewContent(mediaReply({ resource: video }), t, new Set())).toBe(
+      "[Video]",
+    );
+  });
+
   it("says a deleted media message is deleted, though its file is gone", () => {
     const deleted = mediaReply({
       deletedDate: "2026-01-02T00:00:00Z",

@@ -2,11 +2,11 @@ import type { Translator } from "@/i18n/translator";
 import type { UserChatMessage } from "@/features/chat/chat-guards";
 
 export function getAttachmentLabel(
-  resource: { __typename: string } | null,
+  resource: { __typename: "ImageResource" | "VideoResource" } | null,
   t: Translator<"chat.message">,
 ): string {
   if (!resource) return t("fileMissing");
-  return resource.__typename === "ImageResource" ? t("imageAttachment") : t("fileAttachment");
+  return resource.__typename === "ImageResource" ? t("imageAttachment") : t("videoAttachment");
 }
 
 export function getMessagePreviewContent(

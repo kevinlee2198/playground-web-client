@@ -84,7 +84,7 @@ it("takes the words for a browser that cannot play a video from the messages", (
   const video = {
     __typename: "VideoResource",
     downloadUrl: "https://files.example.com/dunk.mp4",
-  } as unknown as ChatMessage_MediaChatMessage_Fragment["resource"];
+  } as const;
 
   show({ ...photoWithoutFile, resource: video }, {}, texts);
 
