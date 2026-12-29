@@ -66,14 +66,23 @@ it("says that a photo's file is missing, and keeps its caption", () => {
   expect(screen.getByText("The new court")).toBeInTheDocument();
 });
 
+it("describes a photo by who sent it", () => {
+  const picture = {
+    __typename: "ImageResource",
+    downloadUrl: "https://files.example.com/photo.jpg",
+    thumbnailUrl: null,
+  } as const;
+
+  show({ ...photoWithoutFile, resource: picture });
+
+  expect(screen.getByRole("img", { name: "Photo from Sam" })).toBeInTheDocument();
+});
+
 it("takes the words for a browser that cannot play a video from the messages", () => {
   const texts = structuredClone(messages);
   Object.assign(texts.common.errors, { videoNotSupported: "[no video]" });
   const video = {
     __typename: "FileResource",
-    filename: "dunk.mp4",
-    size: 1,
-    mimeType: "video/mp4",
     downloadUrl: "https://files.example.com/dunk.mp4",
   } as const;
 

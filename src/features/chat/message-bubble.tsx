@@ -1,14 +1,5 @@
 "use client";
 
-import {
-  Attachment,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentMedia,
-  AttachmentTitle,
-  AttachmentTrigger,
-} from "@/components/ui/attachment";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -23,9 +14,7 @@ import {
 import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import type { UserChatMessage } from "@/features/chat/chat-guards";
-import { formatFileSize, isVideoMimeType } from "@/lib/upload/upload-validation";
 import { cn, getInitials } from "@/lib/utils";
-import { Download, FileIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { formatMessageTime, messageToSend } from "./chat-utils";
@@ -35,7 +24,14 @@ import { getReplyPreviewContent } from "./message-preview-utils";
 import { MessageTextarea } from "./message-textarea";
 import { ReplyPreview } from "./reply-preview";
 
-function MediaContent({ resource }: { resource: ChatResourceFragment }) {
+function MediaContent({
+  resource,
+  senderName,
+}: {
+  resource: ChatResourceFragment;
+  senderName: string;
+}) {
+  const t = useTranslations("chat.message");
   const tCommon = useTranslations("common");
 
   if (resource.__typename === "ImageResource") {
@@ -49,51 +45,22 @@ function MediaContent({ resource }: { resource: ChatResourceFragment }) {
         {/* eslint-disable-next-line @next/next/no-img-element -- user-uploaded image hosted on the backend file server; converting to next/image requires adding images.remotePatterns in next.config and handling unknown intrinsic dimensions */}
         <img
           src={resource.thumbnailUrl ?? resource.downloadUrl}
-          alt={resource.filename}
+          alt={t("photoFrom", { name: senderName })}
           className="max-h-64 rounded-md object-cover"
         />
       </a>
     );
   }
 
-  if (isVideoMimeType(resource.mimeType)) {
-    return (
-      <video
-        controls
-        preload="metadata"
-        className="max-h-64 max-w-full rounded-md"
-        src={resource.downloadUrl}
-      >
-        {tCommon("errors.videoNotSupported")}
-      </video>
-    );
-  }
-
   return (
-    <Attachment state="done">
-      <AttachmentTrigger
-        render={
-          <a
-            href={resource.downloadUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={resource.filename}
-          />
-        }
-      />
-      <AttachmentMedia variant="icon">
-        <FileIcon />
-      </AttachmentMedia>
-      <AttachmentContent>
-        <AttachmentTitle>{resource.filename}</AttachmentTitle>
-        <AttachmentDescription>
-          {formatFileSize(resource.size)}
-        </AttachmentDescription>
-      </AttachmentContent>
-      <AttachmentActions>
-        <Download aria-hidden="true" className="size-4 opacity-70" />
-      </AttachmentActions>
-    </Attachment>
+    <video
+      controls
+      preload="metadata"
+      className="max-h-64 max-w-full rounded-md"
+      src={resource.downloadUrl}
+    >
+      {tCommon("errors.videoNotSupported")}
+    </video>
   );
 }
 
@@ -232,7 +199,7 @@ export function MessageBubble({
     return (
       <div className="space-y-2">
         {message.resource ? (
-          <MediaContent resource={message.resource} />
+          <MediaContent resource={message.resource} senderName={displayName} />
         ) : (
           <div>{t("fileMissing")}</div>
         )}

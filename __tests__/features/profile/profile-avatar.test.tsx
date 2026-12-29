@@ -114,7 +114,6 @@ describe("a new profile photo", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("button", { name: "Upload photo" })).toHaveFocus());
     expect(requestProfilePictureUpload).toHaveBeenCalledExactlyOnceWith("alice", {
-      filename: "new.png",
       mimeType: "image/png",
       size: 4,
     });

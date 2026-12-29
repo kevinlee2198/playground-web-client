@@ -23,7 +23,7 @@ import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();
 
-const file = { filename: "photo.png", mimeType: "image/png", size: 2048 };
+const file = { mimeType: "image/png", size: 2048 };
 
 const target = {
   requestUpload: {

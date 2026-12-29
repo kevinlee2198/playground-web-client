@@ -998,7 +998,7 @@ test.describe("Chat Page", () => {
       .fill("A lovely caption");
     await authenticatedPage.getByRole("button", { name: "Send" }).click();
 
-    await expect(authenticatedPage.getByAltText("photo.png")).toBeVisible();
+    await expect(authenticatedPage.getByAltText("Photo from Test User")).toBeVisible();
     await expect(authenticatedPage.getByText("A lovely caption")).toBeVisible();
     expect(putCalled).toBe(true);
     expect(putMethod).toBe("PUT");

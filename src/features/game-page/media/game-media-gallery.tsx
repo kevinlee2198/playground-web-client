@@ -138,12 +138,7 @@ export function GameMediaGallery({
     const outcome = await outcomeOf(() =>
       uploadFile(
         file,
-        () =>
-          requestGameMediaUpload(
-            owner,
-            { filename: file.name, mimeType: file.type, size: file.size },
-            gameId,
-          ),
+        () => requestGameMediaUpload(owner, { mimeType: file.type, size: file.size }, gameId),
         (resourceId) => confirmGameMediaUpload(owner, resourceId),
       ),
     );

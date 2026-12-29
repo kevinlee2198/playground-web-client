@@ -346,7 +346,7 @@ test.describe("Photo upload", () => {
       })),
     );
     await authenticatedPage.route("**/test-s3-put/*", async (route) => {
-      if (route.request().url().endsWith("/second.png")) await release.promise;
+      if (route.request().url().endsWith("/test-s3-put/2")) await release.promise;
       await route.fulfill({ status: 200 });
     });
     await authenticatedPage.goto("/en/game/game-1");
@@ -355,7 +355,7 @@ test.describe("Photo upload", () => {
       mockImageMedia({ id: "first", title: "First photo", thumbnailUrl: PNG_1X1_DATA_URI }),
       mockImageMedia(),
     );
-    const secondIsSent = authenticatedPage.waitForRequest("**/test-s3-put/second.png");
+    const secondIsSent = authenticatedPage.waitForRequest("**/test-s3-put/2");
 
     await choosePhotos(authenticatedPage, "first.png", "second.png");
 
@@ -408,7 +408,7 @@ test.describe("Photo upload", () => {
     );
 
     try {
-      const isBeingSent = authenticatedPage.waitForRequest("**/test-s3-put/late.png");
+      const isBeingSent = authenticatedPage.waitForRequest("**/test-s3-put/1");
       await choosePhotos(authenticatedPage, "late.png");
       await isBeingSent;
       await authenticatedPage
@@ -423,7 +423,7 @@ test.describe("Photo upload", () => {
       );
       arrive.resolve();
       const response = await lastAnswer;
-      expect(confirmed).toEqual(["resource-late.png"]);
+      expect(confirmed).toEqual(["resource-1"]);
 
       await response.finished();
       await expect(authenticatedPage.locator('[data-slot="toast"]')).toHaveCount(0);
