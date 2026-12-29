@@ -18,7 +18,7 @@ const STAT_TEXT_CALLS = [
   "labelOf(column.id)",
   "nameOf(column.id)",
   "nameOf(target.id)",
-].map((call) => `src/components/game/stats-grid/stats-grid.tsx: ${call}`);
+].map((call) => `src/features/stats/stats-grid/stats-grid.tsx: ${call}`);
 
 function withProbes(tree: MessageTree): MessageTree {
   const entries = Object.entries(tree).map(([key, value]) => [
