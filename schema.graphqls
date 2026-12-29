@@ -1,4 +1,4 @@
-# From the backend at 58e7d2ccdb0f4938cce45a5f86051d4e7fa1b80e
+# From the backend at 5ea6e0f307bccf6a7fa49b3de29f4a9657d5ec15
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -5911,6 +5911,11 @@ input RequestUploadInput {
   mimeType: String!
   size: Long!
   context: UploadContextInput!
+  """
+  Send a video in parts, so that a lost connection loses only the part on its way and the upload can go on for days.
+  Videos only, up to 100 MiB. The answer is then RequestVideoUploadResponse.
+  """
+  inParts: Boolean! = false
 }
 
 """A header the client must send, with exactly this value, on the presigned PUT."""
@@ -5939,6 +5944,63 @@ type RequestUploadResponse {
   resourceId: ID!
 }
 
+"""The answer to requestUpload with inParts."""
+type RequestVideoUploadResponse {
+  videoUpload: VideoUpload!
+}
+
+"""
+The caller's own unfinished upload of a video in parts. It ends when it is confirmed (confirmGameMediaUpload, or
+sendChatMessage for a chat), when deleteResource removes it, or 7 days after it was requested.
+"""
+type VideoUpload {
+  """Confirms, signs or removes the upload."""
+  resourceId: ID!
+  """The file's name in storage."""
+  key: String!
+  """What storage calls this upload."""
+  uploadId: String!
+  """The size declared at requestUpload. A file of another size is not the one this upload was begun with."""
+  size: Long!
+  """The size of every part but the last, which is what remains. Parts are numbered from 1."""
+  partSize: Long!
+  """The parts storage has. The others are still to be sent."""
+  storedParts: [StoredPart!]!
+}
+
+"""A part that arrived in storage."""
+type StoredPart {
+  partNumber: Int!
+  size: Long!
+  """What storage answered when the part arrived. Completing names every part with it."""
+  eTag: String!
+}
+
+"""The request to storage that the caller wants to send for their own unfinished upload."""
+input SignVideoUploadInput @oneOf {
+  """Send one part: a PUT with exactly the bytes of that part as its body."""
+  part: SignVideoPartInput
+  """Put the parts together: a POST with S3's CompleteMultipartUpload document, which lists every part, as its body."""
+  completion: SignVideoCompletionInput
+}
+
+input SignVideoPartInput {
+  resourceId: ID!
+  partNumber: Int!
+}
+
+input SignVideoCompletionInput {
+  resourceId: ID!
+}
+
+type SignVideoUploadResponse {
+  """
+  Presigned URL, valid for one hour; sign again after that. It needs no headers. Storage answers 403 when the URL is too
+  old or a part has another length, and 404 when the upload is over.
+  """
+  url: String!
+}
+
 input ConfirmUploadInput {
   resourceId: ID!
 }
@@ -5955,7 +6017,13 @@ type DeleteResourceResponse implements DeleteResponse {
   id: ID!
 }
 
-union RequestUploadResult = RequestUploadResponse | RefusedError | InputError | RateLimitedError
+union RequestUploadResult =
+  | RequestUploadResponse
+  | RequestVideoUploadResponse
+  | RefusedError
+  | InputError
+  | RateLimitedError
+union SignVideoUploadResult = SignVideoUploadResponse | RefusedError | InputError
 union ConfirmUploadResult = ConfirmUploadResponse | RefusedError | InputError
 union DeleteResourceResult = DeleteResourceResponse | RefusedError
 
@@ -6164,6 +6232,13 @@ type Query {
     last: Int
     before: String
   ): UserConnection!
+  """
+  The caller's own unfinished upload of a video in parts, to go on with it. Null when there is none: it is gone, not the
+  caller's, already complete, or the caller may not upload to its target now. An upload may be complete although the
+  answer was lost, so confirm first and ask this only if that fails.
+  User must be authenticated.
+  """
+  videoUpload(resourceId: ID!): VideoUpload
   """
   One venue. Open to visitors. Null when there is no such venue.
   """
@@ -6758,9 +6833,19 @@ type Mutation {
   file, or one whose type or size is not accepted, is something to fix in the input.
   mimeType is matched case-insensitively and without parameters; image/jpg and video/x-m4v are accepted as JPEG and
   MP4. The PUT must send uploadHeaders verbatim and exactly size bytes.
+  With inParts a video is sent in parts instead: sign each part and the completion with signVideoUpload, then confirm as
+  for any other upload.
   Rate limited: bursts of 30, then 30 per minute; bursts of 200, then 200 per hour; refused requests do not count.
+  Videos sent in parts are also limited to 100 GiB a day, whether they arrive or not.
   """
   requestUpload(input: RequestUploadInput!): RequestUploadResult!
+  """
+  Presign one request to storage for the caller's own unfinished upload in parts. Nothing that throws parts away can be
+  signed: deleteResource does that.
+  Refused when the upload is gone, finished, not the caller's or not in parts, or when requestUpload would refuse the
+  target now. A part number the video does not have is something to fix in the input.
+  """
+  signVideoUpload(input: SignVideoUploadInput!): SignVideoUploadResult!
   """
   Confirm that an upload is complete. Phase 2 of the upload flow.
   Confirming again answers with the same file, as long as it is the target's current one and the caller may see the
@@ -6789,10 +6874,12 @@ type Mutation {
   confirmGameMediaUpload(input: ConfirmGameMediaUploadInput!): ConfirmGameMediaUploadResult!
   """
   Delete a confirmed file and its backing object. For profile pictures and logos; game and chat media are
-  removed through deleteGameMedia and deleteChatMessage. An unconfirmed upload expires on its own. Authorized like an
-  upload to the file's target: a profile picture by its owner, a logo by an admin of its league, group or organization,
-  even an archived one.
-  Refused when the file is gone, unconfirmed, or game or chat media, or the caller may not delete it.
+  removed through deleteGameMedia and deleteChatMessage. Authorized like an upload to the file's target: a profile
+  picture by its owner, a logo by an admin of its league, group or organization, even an archived one.
+  Also stops the caller's own unfinished upload in parts and throws away what was sent, even when the caller may no
+  longer upload to its target. Any other unconfirmed upload expires on its own.
+  Refused when the file is gone, unconfirmed but not in parts, or confirmed game or chat media, or the caller may not
+  delete it.
   """
   deleteResource(input: DeleteResourceInput!): DeleteResourceResult!
 }
