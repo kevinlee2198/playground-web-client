@@ -1,7 +1,8 @@
 "use server";
 
 import type { RequestUploadInput, UploadContextInput } from "@/graphql/inputs.generated";
-import { change, type Owner } from "@/lib/graphql/change";
+import { change, type ChangeError, type Outcome, type Owner } from "@/lib/graphql/change";
+import type { UploadTarget } from "@/lib/upload/upload-file";
 import { refresh } from "next/cache";
 import {
   ConfirmGameMediaUploadDocument,
@@ -12,8 +13,18 @@ import {
 
 type UploadInput = Omit<RequestUploadInput, "context">;
 
-async function requestUpload(owner: Owner, file: UploadInput, context: UploadContextInput) {
-  return change(owner, RequestUploadDocument, { input: { ...file, context } });
+async function requestUpload(
+  owner: Owner,
+  file: UploadInput,
+  context: UploadContextInput,
+): Promise<Outcome<UploadTarget, ChangeError>> {
+  const outcome = await change(owner, RequestUploadDocument, { input: { ...file, context } });
+  if (outcome.kind !== "worked") return outcome;
+
+  const { data } = outcome;
+  return data.__typename === "RequestUploadResponse"
+    ? { kind: "worked", data }
+    : { kind: "failed" };
 }
 
 export async function requestProfilePictureUpload(owner: Owner, file: UploadInput) {
