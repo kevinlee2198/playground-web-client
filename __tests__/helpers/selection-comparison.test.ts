@@ -16,9 +16,9 @@ it("finds nothing lost or added when inline selections move to fragments and a l
   });
   expect(same.toSorted()).toEqual([
     "/Query.user/User.id",
-    "/Query.user/User.profilePicture/FileResource.__typename",
     "/Query.user/User.profilePicture/ImageResource.__typename",
     "/Query.user/User.profilePicture/ImageResource.thumbnailUrl",
+    "/Query.user/User.profilePicture/VideoResource.__typename",
   ]);
 });
 

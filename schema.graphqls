@@ -1,4 +1,4 @@
-# From the backend at 8a273cadd86a54959b3f834d28b6dbf555bb17ec
+# From the backend at 3be008c6ac16956b25fc110867e468f038879941
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -92,8 +92,8 @@ type TextChatMessage implements UserChatMessage & ChatMessage & Node & HasUser {
 }
 
 """
-A chat message with an attached file or image.
-The resource's concrete type (ImageResource vs FileResource) indicates
+A chat message with an attached photo or video.
+The resource's concrete type (ImageResource vs VideoResource) indicates
 the kind of media. Use inline fragments on the resource field:
 
 ```graphql
@@ -6158,9 +6158,9 @@ type ImageResource implements Resource & Node {
 }
 
 """
-A non-image file resource, such as a video.
+An uploaded video.
 """
-type FileResource implements Resource & Node {
+type VideoResource implements Resource & Node {
   id: ID!
   size: Long!
   mimeType: String!
@@ -6182,7 +6182,7 @@ input UploadContextInput @oneOf {
   """
   gameMedia: GameMediaUploadContextInput
   """
-  Upload a file/image to a chat room. The resource is linked to the
+  Upload a photo or video to a chat room. The resource is linked to the
   chat message when sendChatMessage is called with the resourceId.
   For chat media, sendChatMessage is the confirmation step — do NOT
   call confirmUpload separately.

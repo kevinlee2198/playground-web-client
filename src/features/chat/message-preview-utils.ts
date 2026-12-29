@@ -6,7 +6,7 @@ export function getAttachmentLabel(
   t: Translator<"chat.message">,
 ): string {
   if (!resource) return t("fileMissing");
-  return resource.__typename === "ImageResource" ? t("imageAttachment") : t("fileAttachment");
+  return resource.__typename === "ImageResource" ? t("imageAttachment") : t("videoAttachment");
 }
 
 export function getMessagePreviewContent(
