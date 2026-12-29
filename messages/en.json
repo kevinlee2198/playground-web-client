@@ -214,6 +214,7 @@
       "teamOptions": "Team options",
       "noMembersYet": "This team is waiting for members",
       "removeMember": "Remove member",
+      "removeMemberNamed": "Remove member {name}",
       "removeMemberAt": "Remove member {name} ({position, number} of {count, number})",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",
