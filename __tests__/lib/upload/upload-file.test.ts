@@ -61,10 +61,34 @@ describe("uploadFile", () => {
     expect(confirm).not.toHaveBeenCalled();
   });
 
-  it("returns why the confirmation did not work", async () => {
+  it("returns a refused confirmation without repeating it", async () => {
     confirm.mockResolvedValue(refused);
 
     expect(await uploadFile(file, request, confirm)).toEqual(refused);
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { what: "failed", loseAnswer: () => confirm.mockResolvedValueOnce({ kind: "failed" }) },
+    { what: "threw", loseAnswer: () => confirm.mockRejectedValueOnce(new Error("offline")) },
+  ])("confirms once more, without sending the file again, when that $what", async ({ loseAnswer }) => {
+    loseAnswer();
+
+    expect(await uploadFile(file, request, confirm)).toEqual({
+      kind: "worked",
+      data: "confirmed",
+    });
+    expect(confirm.mock.calls).toEqual([["r1"], ["r1"]]);
+    expect(request).toHaveBeenCalledOnce();
+    expect(uploadToS3).toHaveBeenCalledOnce();
+  });
+
+  it("fails when the second confirmation fails too", async () => {
+    confirm.mockResolvedValue({ kind: "failed" });
+
+    expect(await uploadFile(file, request, confirm)).toEqual({ kind: "failed" });
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(uploadToS3).toHaveBeenCalledOnce();
   });
 });
 

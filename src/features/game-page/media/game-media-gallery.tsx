@@ -23,6 +23,7 @@ import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
 import {
   getAcceptAttribute,
   getMaxSizeLabel,
+  isVideoMimeType,
   validateFile,
 } from "@/lib/upload/upload-validation";
 import { cn } from "@/lib/utils";
@@ -131,9 +132,10 @@ export function GameMediaGallery({
     });
   }
 
-  async function upload(file: File) {
+  async function upload(file: File, previousVideo?: Promise<unknown>) {
     const fileId = crypto.randomUUID();
     setUpload(fileId, { file, status: "uploading" });
+    await previousVideo;
 
     const outcome = await outcomeOf(() =>
       uploadFile(
@@ -151,7 +153,14 @@ export function GameMediaGallery({
   async function uploadAll(files: File[]): Promise<void> {
     onUploadingChange(true);
     try {
-      const outcomes = await Promise.all(files.map(upload));
+      let lastVideo: ReturnType<typeof upload> | undefined;
+      const outcomes = await Promise.all(
+        files.map((file) => {
+          if (!isVideoMimeType(file.type)) return upload(file);
+          lastVideo = upload(file, lastVideo);
+          return lastVideo;
+        }),
+      );
 
       const failed = outcomes.find(({ kind }) => kind !== "worked");
       if (!failed) return;
