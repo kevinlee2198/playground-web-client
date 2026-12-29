@@ -20,7 +20,7 @@ const {
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   approveFollowRequest: (...args: unknown[]) =>
     mockApproveFollowRequest(...args),
   declineFollowRequest: (...args: unknown[]) =>

@@ -1,5 +1,5 @@
-import { loadBlockedUsers } from "@/app/api/read/blocked-users/load-blocked-users";
-import { loadFollowRequests } from "@/app/api/read/follow-requests/load-follow-requests";
+import { loadBlockedUsers } from "@/features/people/reads/load-blocked-users";
+import { loadFollowRequests } from "@/features/people/reads/load-follow-requests";
 import {
   TypographyH2,
   TypographyH3,
@@ -9,10 +9,10 @@ import { Separator } from "@/components/ui/separator";
 import { getTranslations } from "next-intl/server";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
-import { BlockedUsersList } from "../blocked/blocked-users-list";
-import { UserPreferencesDocument } from "../settings.generated";
-import { PrivacySettingsForm } from "./privacy-settings-form";
-import { FollowRequestsList } from "@/components/profile/follow-requests-list";
+import { BlockedUsersList } from "@/features/people/blocked-users-list";
+import { UserPreferencesDocument } from "@/features/settings/settings.generated";
+import { PrivacySettingsForm } from "@/features/settings/privacy-settings-form";
+import { FollowRequestsList } from "@/features/people/follow-requests-list";
 import { readFor } from "@/lib/graphql/read-for";
 
 export default function PrivacySettingsPage() {

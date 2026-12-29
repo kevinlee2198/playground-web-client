@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   UpdateUserPreferencesDocument,
   UserPreferencesDocument,
-} from "@/app/[locale]/settings/settings.generated";
+} from "@/features/settings/settings.generated";
 import { answer } from "./graphql-mock";
 import { mockPreferencesResponse } from "./mock-data/preferences";
 import { answerPrivacyLists, answerPrivacyPage } from "./settings-answers";

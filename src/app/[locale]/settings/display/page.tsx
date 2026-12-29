@@ -1,7 +1,7 @@
 import { pageFor } from "@/components/playground/page-for";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import { getTranslations } from "next-intl/server";
-import { DisplaySettingsForm } from "./display-settings-form";
+import { DisplaySettingsForm } from "@/features/settings/display-settings-form";
 
 export default function DisplaySettingsPage() {
   return pageFor("person", async () => {

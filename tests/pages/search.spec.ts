@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
-import { FollowUserDocument } from "@/components/profile/actions.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
+import { FollowUserDocument } from "@/features/people/actions.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed, answerProfileGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";

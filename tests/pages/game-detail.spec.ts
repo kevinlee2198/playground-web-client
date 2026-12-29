@@ -21,7 +21,7 @@ import type {
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { GameInvitationsDocument } from "@/app/api/read/game-invitations/game-invitations.generated";
 import { GameMembersDocument } from "@/app/api/read/game-members/game-members.generated";
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.generated";
 import type { SaveGameScoreInput, UpdateGameInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";

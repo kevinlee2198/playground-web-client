@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameRole } from "@/graphql/enums.generated";
 import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -24,7 +24,7 @@ vi.mock("@/app/[locale]/game/actions", () => ({
 vi.mock("@/app/api/read/game-members/read-game-members", () => ({
   readGameMembers: mockReadMembers,
 }));
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({
+vi.mock("@/features/search/reads/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
 }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));

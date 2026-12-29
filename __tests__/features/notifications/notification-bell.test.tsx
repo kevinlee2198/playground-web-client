@@ -42,14 +42,14 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("@/features/notifications/reads/read-notifications", () => ({ readNotifications }));
 vi.mock("@/features/notifications/actions", () => ({ markNotificationsRead }));
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   approveFollowRequest,
   declineFollowRequest: vi.fn(),
 }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
 vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
-vi.mock("@/components/search/navbar-search", () => ({ NavbarSearch: () => null }));
-vi.mock("@/components/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
+vi.mock("@/features/search/navbar-search", () => ({ NavbarSearch: () => null }));
+vi.mock("@/features/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { NotificationBell } from "@/features/notifications/notification-bell";

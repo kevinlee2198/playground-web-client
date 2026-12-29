@@ -8,7 +8,7 @@ import { ChatRoomMembersDocument } from "@/app/api/read/chat-room-members/chat-r
 import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
 import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
 import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import {
   CreateDirectMessageDocument,
   DeleteChatMessageDocument,

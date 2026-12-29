@@ -5,7 +5,7 @@ import { ReadNotificationsDocument } from "@/features/notifications/actions.gene
 import {
   ApproveFollowRequestDocument,
   DeclineFollowRequestDocument,
-} from "@/components/profile/actions.generated";
+} from "@/features/people/actions.generated";
 import type { NotificationEntryFragment } from "@/features/notifications/notification-item.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerFeed } from "../fixtures/game-list-answers";

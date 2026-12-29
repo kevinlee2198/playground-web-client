@@ -1,13 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { test, expect } from "../fixtures/test-fixtures";
-import { ProfileGamesDocument } from "@/app/[locale]/user/[username]/profile-games.generated";
-import { ProfilePageDocument } from "@/app/[locale]/user/[username]/profile-page.generated";
-import { FollowersDocument } from "@/app/api/read/followers/followers.generated";
-import { FollowingDocument } from "@/app/api/read/following/following.generated";
+import { ProfileGamesDocument } from "@/features/profile/profile-games.generated";
+import { ProfilePageDocument } from "@/features/profile/profile-page.generated";
+import { FollowersDocument } from "@/features/people/reads/followers.generated";
+import { FollowingDocument } from "@/features/people/reads/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
 import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
 import {
   ApproveFollowRequestDocument,
@@ -17,7 +17,7 @@ import {
   UnblockUserDocument,
   UnfollowUserDocument,
   UpdateUserDocument,
-} from "@/components/profile/actions.generated";
+} from "@/features/people/actions.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { answerProfileGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";

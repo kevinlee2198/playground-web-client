@@ -4,10 +4,10 @@ import type { MutualFollowsQuery } from "@/app/api/read/mutual-follows/mutual-fo
 import { readMutualFollows } from "@/app/api/read/mutual-follows/read-mutual-follows";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { LoadError } from "@/components/playground/load-error";
-import { FollowButton } from "@/components/profile/follow-button";
-import { ChosenPeople } from "@/components/search/chosen-people";
-import { PeopleSearch } from "@/components/search/people-search";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import { FollowButton } from "@/features/people/follow-button";
+import { ChosenPeople } from "@/features/search/chosen-people";
+import { PeopleSearch } from "@/features/search/people-search";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
@@ -18,7 +18,7 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { UserRefFragment } from "@/graphql/user.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
-import { useSearchResults } from "@/hooks/use-search-results";
+import { useSearchResults } from "@/features/search/use-search-results";
 import { CHAT_PEOPLE_AT_ONCE_MAX } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 import {

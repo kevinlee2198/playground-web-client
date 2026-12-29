@@ -1,4 +1,4 @@
-import type { BlockedUsersQuery } from "@/app/api/read/blocked-users/blocked-users.generated";
+import type { BlockedUsersQuery } from "@/features/people/reads/blocked-users.generated";
 import { BLOCKED_USER_ID } from "../test-ids";
 import { buildConnection } from "./connection";
 

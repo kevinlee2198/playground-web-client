@@ -1,8 +1,8 @@
-import { loadSearchUsers } from "@/app/api/read/search-users/load-search-users";
+import { loadSearchUsers } from "@/features/search/reads/load-search-users";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
-import { SearchForm } from "@/components/search/search-form";
-import { SearchResultsList } from "@/components/search/search-results-list";
+import { SearchForm } from "@/features/search/search-form";
+import { SearchResultsList } from "@/features/search/search-results-list";
 import type { Viewer } from "@/lib/graphql/access-token";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";

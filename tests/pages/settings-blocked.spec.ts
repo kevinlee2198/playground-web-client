@@ -3,9 +3,9 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   BlockedUsersDocument,
   type BlockedUsersQueryVariables,
-} from "@/app/api/read/blocked-users/blocked-users.generated";
-import { FollowRequestsDocument } from "@/app/api/read/follow-requests/follow-requests.generated";
-import { UnblockUserDocument } from "@/components/profile/actions.generated";
+} from "@/features/people/reads/blocked-users.generated";
+import { FollowRequestsDocument } from "@/features/people/reads/follow-requests.generated";
+import { UnblockUserDocument } from "@/features/people/actions.generated";
 import { waitUntilLive } from "../fixtures/live-control";
 import { settingsNav } from "../fixtures/settings-nav";
 import { openWithoutSession } from "../fixtures/sign-in-state";

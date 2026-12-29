@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { SearchUsersDocument } from "@/app/api/read/search-users/search-users.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
 import { answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";

@@ -20,7 +20,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   approveFollowRequest: vi.fn(),
   declineFollowRequest: vi.fn(),
 }));

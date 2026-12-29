@@ -2,7 +2,7 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   ProfilePageDocument,
   type ProfilePageQuery,
-} from "@/app/[locale]/user/[username]/profile-page.generated";
+} from "@/features/profile/profile-page.generated";
 import { answer, type GraphQLResult } from "./graphql-mock";
 import { mockOwnProfile, mockProfile } from "./mock-data/user";
 

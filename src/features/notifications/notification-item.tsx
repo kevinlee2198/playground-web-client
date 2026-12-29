@@ -1,6 +1,6 @@
 "use client";
 
-import { approveFollowRequest, declineFollowRequest } from "@/components/profile/actions";
+import { approveFollowRequest, declineFollowRequest } from "@/features/people/actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/typography";
 import { useChange } from "@/hooks/use-change";

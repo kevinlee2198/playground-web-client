@@ -14,16 +14,16 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 vi.mock("@/components/auth/current-user", () => ({ useCurrentUser: () => null }));
 vi.mock("@/hooks/use-unread-chats", () => ({ useUnreadChats: () => 0 }));
-vi.mock("@/components/profile/actions", () => ({
+vi.mock("@/features/people/actions", () => ({
   approveFollowRequest: vi.fn(),
   declineFollowRequest: vi.fn(),
 }));
 
-import { SettingsSidebarNav } from "@/app/[locale]/settings/settings-sidebar-nav";
+import { SettingsSidebarNav } from "@/features/settings/settings-sidebar-nav";
 import { NotificationItem } from "@/features/notifications/notification-item";
 import Footer from "@/components/playground/footer";
 import { TabBar } from "@/components/playground/tab-bar";
-import { FollowRequestsList } from "@/components/profile/follow-requests-list";
+import { FollowRequestsList } from "@/features/people/follow-requests-list";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import {
   FormComboboxField,

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { UserSearchResultFragment } from "@/components/search/user-search-result.generated";
+import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { foundPeople } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 
@@ -24,7 +24,7 @@ vi.mock("@/app/[locale]/game/invitation-actions", () => ({
 vi.mock("@/app/api/read/game-invitations/read-game-invitations", () => ({
   readGameInvitations: mockReadInvitations,
 }));
-vi.mock("@/app/api/read/search-users/read-search-users", () => ({
+vi.mock("@/features/search/reads/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
 }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
