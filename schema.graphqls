@@ -1,4 +1,4 @@
-# From the backend at 55840811279eff50187890fa2d53096cbf64418d
+# From the backend at 2120e87a34a6ebe9ff2e62ac2599c071e6ecb4ff
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
