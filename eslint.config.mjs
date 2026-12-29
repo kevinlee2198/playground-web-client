@@ -50,7 +50,7 @@ const MAY_PRINT_DATES = [
   "src/hooks/use-viewer-time-zone.ts",
   "src/hooks/use-format-for-viewer.ts",
   "src/components/ui/calendar.tsx",
-  "src/components/chat/chat-utils.ts",
+  "src/features/chat/chat-utils.ts",
 ];
 
 const NO_GET_SESSION = {
