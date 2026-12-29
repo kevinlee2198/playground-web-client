@@ -18,7 +18,7 @@ import type {
   GameVisibility,
   SportType,
 } from "@/graphql/enums.generated";
-import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
 import { GameInvitationsDocument } from "@/features/game-page/reads/game-invitations.generated";
 import { GameMembersDocument } from "@/features/game-page/reads/game-members.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";

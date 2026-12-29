@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
-import { getMaxSizeLabel, validateFile } from "@/lib/upload-validation";
+import { getMaxSizeLabel, validateFile } from "@/lib/upload/upload-validation";
 import { SendHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type Ref, useId } from "react";

@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils";
 import { Gamepad2, Home, MessageCircle, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
-import { TypographySmall } from "../ui/typography";
-import { NewCount, newCountText } from "./new-count";
+import { TypographySmall } from "@/components/ui/typography";
+import { NewCount, newCountText } from "@/components/playground/new-count";
 import { useScrollDirectionContext } from "./scroll-direction-provider";
 
 function matchesRoute(pathname: string, route: string): boolean {

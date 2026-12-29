@@ -1,6 +1,6 @@
 import { Link } from "@/i18n/navigation";
 import { useNow, useTranslations } from "next-intl";
-import { TypographyMuted } from "../ui/typography";
+import { TypographyMuted } from "@/components/ui/typography";
 
 function MeadowWave() {
   return (

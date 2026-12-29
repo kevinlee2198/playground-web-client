@@ -4,7 +4,7 @@ import { deleteGameMedia } from "@/features/game-page/media/media-actions";
 import {
   confirmGameMediaUpload,
   requestGameMediaUpload,
-} from "@/app/[locale]/upload/actions";
+} from "@/lib/upload/actions";
 import { readGameMedia } from "@/features/game-page/reads/read-game-media";
 import { usePageSubject } from "@/components/auth/page-person";
 import { LoadMore } from "@/components/playground/load-more";
@@ -19,12 +19,12 @@ import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import { outcomeOf, useChange } from "@/hooks/use-change";
-import { uploadFailureMessage, uploadFile } from "@/lib/upload-file";
+import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
 import {
   getAcceptAttribute,
   getMaxSizeLabel,
   validateFile,
-} from "@/lib/upload-validation";
+} from "@/lib/upload/upload-validation";
 import { cn } from "@/lib/utils";
 import { Camera } from "lucide-react";
 import { useTranslations } from "next-intl";

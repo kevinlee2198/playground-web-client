@@ -9,7 +9,7 @@ import {
   MAX_IMAGE_SIZE,
   MAX_VIDEO_SIZE,
   MAX_PROFILE_PICTURE_SIZE,
-} from "@/lib/upload-validation";
+} from "@/lib/upload/upload-validation";
 
 describe("isImageMimeType", () => {
   it("returns true for valid image types", () => {

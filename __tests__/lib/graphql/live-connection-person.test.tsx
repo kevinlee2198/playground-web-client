@@ -33,12 +33,12 @@ vi.mock("@/features/notifications/reads/read-notifications", () => ({
 }));
 vi.mock("@/features/notifications/actions", () => ({ markNotificationsRead: vi.fn() }));
 vi.mock("@/features/people/actions", () => ({}));
-vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
+vi.mock("@/features/navigation/auth-button", () => ({ default: () => null }));
 vi.mock("@/features/search/navbar-search", () => ({ NavbarSearch: () => null }));
 vi.mock("@/features/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
 import { PagePerson } from "@/components/auth/page-person";
-import { Navbar } from "@/components/playground/navbar";
+import { Navbar } from "@/features/navigation/navbar";
 import { useChatEvents } from "@/features/chat/use-chat-events";
 import { useGameEvents } from "@/features/game-page/use-game-events";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";

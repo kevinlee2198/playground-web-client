@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
+import type { CurrentUserQuery } from "@/components/auth/reads/current-user.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 
 type Read = ReadResult<CurrentUserQuery["me"]>;
@@ -20,7 +20,7 @@ const { readCurrentUser, signOutEverywhere, notify, toastAdd, session } = vi.hoi
   },
 }));
 
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
+vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/lib/sign-out", () => ({ signOutEverywhere }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: toastAdd, close: vi.fn() } }));
 vi.mock("@/lib/auth-client", () => ({
@@ -36,7 +36,7 @@ vi.mock("@/i18n/navigation", () => ({
   }: React.ComponentProps<"a"> & { onNavigate: () => void }) => <a {...props}>{children}</a>,
 }));
 
-import AuthButton from "@/components/auth/auth-button";
+import AuthButton from "@/features/navigation/auth-button";
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { PagePerson } from "@/components/auth/page-person";
 import { expectLogout, setLeaving } from "@/lib/who-is-here";

@@ -9,7 +9,7 @@ import {
   AttachmentMedia,
   AttachmentTitle,
 } from "@/components/ui/attachment";
-import { formatFileSize, isImageMimeType } from "@/lib/upload-validation";
+import { formatFileSize, isImageMimeType } from "@/lib/upload/upload-validation";
 import { Film, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback } from "react";

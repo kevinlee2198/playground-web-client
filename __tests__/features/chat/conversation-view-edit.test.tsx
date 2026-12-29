@@ -11,7 +11,7 @@ vi.mock("@/features/chat/actions", () => ({
 }));
 vi.mock("@/features/chat/reads/read-chat-room", () => ({ readChatRoom: vi.fn() }));
 vi.mock("@/features/chat/reads/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
-vi.mock("@/app/[locale]/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
+vi.mock("@/lib/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/features/chat/conversation-header", () => ({ ConversationHeader: () => null }));
 vi.mock("@/features/chat/member-list-panel", () => ({ MemberListPanel: () => null }));

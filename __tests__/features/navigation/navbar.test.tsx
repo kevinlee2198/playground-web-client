@@ -40,7 +40,7 @@ vi.mock("next/image", () => ({
   ),
 }));
 
-vi.mock("@/components/auth/auth-button", () => ({
+vi.mock("@/features/navigation/auth-button", () => ({
   default: () => <div data-testid="auth-button" />,
 }));
 vi.mock("@/features/notifications/notification-bell", () => ({
@@ -53,7 +53,7 @@ vi.mock("@/features/search/navbar-search", () => ({
   NavbarSearch: () => <div data-testid="navbar-search" />,
 }));
 
-import { Navbar } from "@/components/playground/navbar";
+import { Navbar } from "@/features/navigation/navbar";
 import { useSession } from "@/lib/auth-client";
 
 const mockUseSession = vi.mocked(useSession);

@@ -1,7 +1,7 @@
-import type { RequestUploadMutation } from "@/app/[locale]/upload/upload.generated";
+import type { RequestUploadMutation } from "@/lib/upload/upload.generated";
 import { sentenceOf } from "@/hooks/use-change";
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { uploadToS3 } from "@/lib/upload/s3-upload";
 
 export type UploadTarget = Extract<
   RequestUploadMutation["requestUpload"],

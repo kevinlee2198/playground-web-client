@@ -1,4 +1,4 @@
-import { TypographySmall } from "../ui/typography";
+import { TypographySmall } from "@/components/ui/typography";
 
 export function SkipNavLink() {
   return (

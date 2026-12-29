@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
 import { accountMenu, appBar, signInInTheBar } from "../fixtures/app-bar";
 import {
   authCookieDefaults,

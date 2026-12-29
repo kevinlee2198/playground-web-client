@@ -21,8 +21,8 @@ vi.mock("@/features/people/actions", () => ({
 
 import { SettingsSidebarNav } from "@/features/settings/settings-sidebar-nav";
 import { NotificationItem } from "@/features/notifications/notification-item";
-import Footer from "@/components/playground/footer";
-import { TabBar } from "@/components/playground/tab-bar";
+import Footer from "@/features/navigation/footer";
+import { TabBar } from "@/features/navigation/tab-bar";
 import { FollowRequestsList } from "@/features/people/follow-requests-list";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import {

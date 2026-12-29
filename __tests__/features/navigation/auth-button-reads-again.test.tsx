@@ -7,10 +7,10 @@ const { fetchMock } = vi.hoisted(() => {
   return { fetchMock };
 });
 
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser: vi.fn() }));
-vi.mock("@/components/playground/user-avatar-menu", () => ({ UserAvatarMenu: () => null }));
+vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser: vi.fn() }));
+vi.mock("@/features/navigation/user-avatar-menu", () => ({ UserAvatarMenu: () => null }));
 
-import AuthButton from "@/components/auth/auth-button";
+import AuthButton from "@/features/navigation/auth-button";
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { PagePerson } from "@/components/auth/page-person";
 import { useSession } from "@/lib/auth-client";

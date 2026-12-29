@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
-import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
 import { setAuthCookies } from "./auth.fixture";
 import { answer, trackAnswers } from "./graphql-mock";
 import { mockCurrentUser } from "./mock-data/me";

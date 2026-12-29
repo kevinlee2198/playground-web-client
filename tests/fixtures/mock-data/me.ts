@@ -1,4 +1,4 @@
-import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
+import type { CurrentUserQuery } from "@/components/auth/reads/current-user.generated";
 import { TEST_USER } from "../auth.fixture";
 
 export function mockCurrentUser(

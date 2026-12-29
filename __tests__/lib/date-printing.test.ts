@@ -51,7 +51,7 @@ describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
     expect(await refusals("format.dateTime(date);", mayPrint)).toEqual([]);
     expect(await refusals("auth.api.getSession();", mayPrint)).toHaveLength(1);
     expect(
-      await refusals('import { uploadToS3 } from "@/lib/s3-upload"; uploadToS3();', mayPrint),
+      await refusals('import { uploadToS3 } from "@/lib/upload/s3-upload"; uploadToS3();', mayPrint),
     ).toHaveLength(1);
   });
 

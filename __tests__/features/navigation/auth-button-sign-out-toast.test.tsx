@@ -14,10 +14,10 @@ const { signOutEverywhere, getSession, notify, bar } = vi.hoisted(() => ({
   bar: { data: null as unknown },
 }));
 
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({
+vi.mock("@/components/auth/reads/read-current-user", () => ({
   readCurrentUser: async () => ({ kind: "failed" }),
 }));
-vi.mock("@/components/playground/user-avatar-menu", () => ({
+vi.mock("@/features/navigation/user-avatar-menu", () => ({
   UserAvatarMenu: ({ onSignOut }: { onSignOut: () => void }) => (
     <button onClick={onSignOut}>Sign Out</button>
   ),
@@ -30,7 +30,7 @@ vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: bar.data, isPending: false }),
 }));
 
-import AuthButton from "@/components/auth/auth-button";
+import AuthButton from "@/features/navigation/auth-button";
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { Toaster } from "@/components/ui/toast";
 import { isLeaving, setLeaving } from "@/lib/who-is-here";

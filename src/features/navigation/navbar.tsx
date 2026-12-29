@@ -5,13 +5,13 @@ import { useSession } from "@/lib/auth-client";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import AuthButton from "../auth/auth-button";
+import AuthButton from "./auth-button";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 import { MobileSearchOverlay } from "@/features/search/mobile-search-overlay";
 import { NavbarSearch } from "@/features/search/navbar-search";
-import { Button } from "../ui/button";
-import { buttonVariants } from "../ui/button-variants";
-import { TypographyH1 } from "../ui/typography";
+import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { TypographyH1 } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 

@@ -11,15 +11,15 @@ vi.mock("@/features/chat/actions", () => ({
 }));
 vi.mock("@/features/chat/reads/read-chat-room", () => ({ readChatRoom: vi.fn() }));
 vi.mock("@/features/chat/reads/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
-vi.mock("@/app/[locale]/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
-vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
+vi.mock("@/lib/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
+vi.mock("@/lib/upload/s3-upload", () => ({ uploadToS3: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/features/chat/conversation-header", () => ({ ConversationHeader: () => null }));
 vi.mock("@/features/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
 vi.mock("@/features/chat/message-list", () => ({ MessageList: () => null }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
-import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
+import { requestChatMediaUpload } from "@/lib/upload/actions";
 import { readChatMessages } from "@/features/chat/reads/read-chat-messages";
 import { type ChatRoom, readChatRoom } from "@/features/chat/reads/read-chat-room";
 import { markChatRoomRead, sendMessage } from "@/features/chat/actions";
@@ -29,7 +29,7 @@ import { createUnsentByRoom } from "@/features/chat/unsent";
 import { StatusLine } from "@/components/playground/status-line";
 import { toast } from "@/components/ui/toast";
 import type { ChatRoomEvent } from "@/features/chat/use-chat-events";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { uploadToS3 } from "@/lib/upload/s3-upload";
 
 type Sent = Awaited<ReturnType<typeof sendMessage>>;
 

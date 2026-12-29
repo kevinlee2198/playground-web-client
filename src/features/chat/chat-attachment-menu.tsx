@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { getAcceptAttribute } from "@/lib/upload-validation";
+import { getAcceptAttribute } from "@/lib/upload/upload-validation";
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";

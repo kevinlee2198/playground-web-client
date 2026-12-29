@@ -1,12 +1,12 @@
 import "@/app/globals.css";
 import { CurrentUserProvider } from "@/components/auth/current-user";
-import Footer from "@/components/playground/footer";
-import { Navbar } from "@/components/playground/navbar";
-import { NewGameFab } from "@/components/playground/new-game-fab";
-import { ScrollDirectionProvider } from "@/components/playground/scroll-direction-provider";
+import Footer from "@/features/navigation/footer";
+import { Navbar } from "@/features/navigation/navbar";
+import { NewGameFab } from "@/features/navigation/new-game-fab";
+import { ScrollDirectionProvider } from "@/features/navigation/scroll-direction-provider";
 import { StatusLine } from "@/components/playground/status-line";
-import { SkipNavLink } from "@/components/playground/skip-nav-link";
-import { TabBar } from "@/components/playground/tab-bar";
+import { SkipNavLink } from "@/features/navigation/skip-nav-link";
+import { TabBar } from "@/features/navigation/tab-bar";
 import { Toaster } from "@/components/ui/toast";
 import { MessageFallbackProvider } from "@/i18n/message-fallback-provider";
 import { routing } from "@/i18n/routing";

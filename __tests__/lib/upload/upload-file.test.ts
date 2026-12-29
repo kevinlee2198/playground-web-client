@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { uploadToS3 } = vi.hoisted(() => ({ uploadToS3: vi.fn() }));
 
-vi.mock("@/lib/s3-upload", () => ({ uploadToS3 }));
+vi.mock("@/lib/upload/s3-upload", () => ({ uploadToS3 }));
 
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
-import { uploadFailureMessage, uploadFile, type UploadTarget } from "@/lib/upload-file";
+import { uploadFailureMessage, uploadFile, type UploadTarget } from "@/lib/upload/upload-file";
 
 const file = new File(["x"], "photo.png", { type: "image/png" });
 

@@ -9,11 +9,11 @@ vi.mock("@/features/game-page/media/media-actions", () => ({
   deleteGameMedia: vi.fn(),
   resolveUrl: vi.fn(),
 }));
-vi.mock("@/app/[locale]/upload/actions", () => ({
+vi.mock("@/lib/upload/actions", () => ({
   confirmGameMediaUpload: vi.fn(),
   requestGameMediaUpload: vi.fn(),
 }));
-vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
+vi.mock("@/lib/upload/s3-upload", () => ({ uploadToS3: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/features/game-page/media/game-media-item", () => ({
@@ -37,11 +37,11 @@ vi.mock("@/features/game-page/media/game-media-item", () => ({
 }));
 
 import { deleteGameMedia } from "@/features/game-page/media/media-actions";
-import { confirmGameMediaUpload, requestGameMediaUpload } from "@/app/[locale]/upload/actions";
+import { confirmGameMediaUpload, requestGameMediaUpload } from "@/lib/upload/actions";
 import { readGameMedia } from "@/features/game-page/reads/read-game-media";
 import { GameVisibility } from "@/graphql/enums.generated";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { uploadToS3 } from "@/lib/upload/s3-upload";
 import { toast } from "@/components/ui/toast";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
