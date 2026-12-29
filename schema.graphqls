@@ -1,4 +1,4 @@
-# From the backend at 3170d225cd2cd5327850a4520d3d6444fa6fe7b3
+# From the backend at 8a273cadd86a54959b3f834d28b6dbf555bb17ec
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -691,10 +691,6 @@ type RateLimitedError implements Error {
 type GameNotFoundError implements Error {
   message: String!
   gameId: ID!
-}
-
-type InvalidDateRangeError implements Error {
-  message: String!
 }
 
 type InvalidGameStatusTransitionError implements Error {
@@ -2631,8 +2627,11 @@ type Group implements Owner & Node {
     last: Int
     before: String
   ): GroupPlayerConnection!
-  """Whether the viewer holds an active ADMIN membership on this Group."""
-  viewerIsAdmin: Boolean!
+  """
+  Whether the viewer may do this right now. UPDATE: edit and archive this Group. False once it is archived. Only
+  UPDATE can be asked about a Group.
+  """
+  can(action: Action!): Boolean!
   """The viewer's active membership on this Group, or null if none."""
   viewerMembership: GroupMembership
 }
@@ -2703,6 +2702,8 @@ type GroupPlayerConnection implements Connection {
 }
 
 input CreateGroupInput {
+  """Made by the app when the form opens. Sending it again returns the Group that was created the first time."""
+  requestId: ID!
   name: String!
   sportType: SportType
   sportSubtype: String
@@ -2717,7 +2718,6 @@ input UpdateGroupInput {
   name: String
   description: String
   timezone: String
-  expectedVersion: Long
 }
 
 """Target user for a group membership mutation."""
@@ -2814,23 +2814,11 @@ type GroupPlayerNotFoundError implements Error {
   playerId: ID
 }
 
-union CreateGroupResult =
-    CreateGroupResponse
-  | SlugUnavailableError
-  | InvalidTimezoneError
+union CreateGroupResult = CreateGroupResponse | InputError | RefusedError
 
-union UpdateGroupResult =
-    UpdateGroupResponse
-  | GroupNotFoundError
-  | GroupArchivedError
-  | InvalidTimezoneError
-  | InsufficientGroupRoleError
-  | StaleWriteError
+union UpdateGroupResult = UpdateGroupResponse | InputError | RefusedError
 
-union ArchiveGroupResult =
-    ArchiveGroupResponse
-  | GroupNotFoundError
-  | InsufficientGroupRoleError
+union ArchiveGroupResult = ArchiveGroupResponse | RefusedError
 
 union AddGroupMemberResult =
     AddGroupMemberResponse
@@ -2911,13 +2899,13 @@ extend type Mutation {
   Create a Group. Atomic: Group row + `CasualGroupChatRoom` + creator's
   `GroupMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
   together, or rolled back together. Emits `GroupMembershipChangedEvent`.
+  A name without a letter or digit from A to Z or 0 to 9 and an unknown timezone must be fixed.
   """
   createGroup(input: CreateGroupInput!): CreateGroupResult!
   """
-  Edit the Group's settings. Once the Group is archived every call returns
-  GroupArchivedError, an empty input included.
-  Callers who may not update the Group get the same error they would get for
-  an active Group.
+  Edit the Group's settings. Group admins only. A field that is left out or null stays as it is. When two people
+  edit different fields at once, both changes are kept; of the same field the last one is.
+  Refused once the Group is archived, an empty input included.
   """
   updateGroup(input: UpdateGroupInput!): UpdateGroupResult!
   """
@@ -2926,18 +2914,17 @@ extend type Mutation {
   Cancels the Group's upcoming games (every SCHEDULED game starting after
   the archive) in the same transaction, without notifying anyone.
   Revokes every pending invitation and active invite link in the same
-  transaction; inviters are not notified. Afterwards nobody can be added:
-  addGroupMember, sendInvitations, resendInvitation and createInviteLink
-  return GroupArchivedError; acceptInvitation and redeemInviteLink return
-  InvitationOwnerArchivedError.
-  Group placeholder-player writes then return GroupArchivedError.
+  transaction; inviters are not notified. Afterwards nobody can be added
+  or invited, and no invitation or invite link can be used.
+  Its placeholder players can then no longer be changed.
   Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media, answering a game invitation and managing a game's
   editors stay open. createGameSeries, createGameFromSeriesOccurrence and
-  withdrawFromOccurrence return GroupArchivedError; leaving the Group and
+  withdrawFromOccurrence are refused too; leaving the Group and
   removing a member stay open.
+  Archiving an archived Group changes nothing.
   """
   archiveGroup(groupId: ID!): ArchiveGroupResult!
   """
@@ -3909,7 +3896,7 @@ extend type Mutation {
 
 extend type League {
   """
-  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
+  Admins only; empty connection for everyone else.
   Ordered newest first (id DESC); page with first/after.
 
   `status: null` lists every status. `SENT` leaves out invitations already
@@ -3918,7 +3905,7 @@ extend type League {
   """
   invitations(status: InvitationStatus = SENT, first: Int, after: String, last: Int, before: String): InvitationConnection!
   """
-  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
+  Admins only; empty connection for everyone else.
   Excludes revoked/expired/exhausted links unless includeInactive. Ordered newest first (id DESC); page with first/after.
   """
   inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
@@ -3926,7 +3913,7 @@ extend type League {
 
 extend type Group {
   """
-  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
+  Admins only; empty connection for everyone else.
   Ordered newest first (id DESC); page with first/after.
 
   `status: null` lists every status. `SENT` leaves out invitations already
@@ -3935,7 +3922,7 @@ extend type Group {
   """
   invitations(status: InvitationStatus = SENT, first: Int, after: String, last: Int, before: String): InvitationConnection!
   """
-  Admin-only (`viewerIsAdmin`); empty connection for everyone else.
+  Admins only; empty connection for everyone else.
   Excludes revoked/expired/exhausted links unless includeInactive. Ordered newest first (id DESC); page with first/after.
   """
   inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
@@ -4037,15 +4024,6 @@ extend type Group {
 }
 
 """
-A slug conflicts with an existing row in the same scope (global for
-Organization, per-organization for League, global for Group).
-"""
-type SlugUnavailableError implements Error {
-  message: String!
-  slug: String!
-}
-
-"""
 Optimistic-concurrency write lost to a concurrent update. The caller should
 re-fetch the target entity and retry with the latest `version` in
 `expectedVersion`.
@@ -4054,15 +4032,6 @@ type StaleWriteError implements Error {
   message: String!
   entityName: String!
   entityId: ID!
-}
-
-"""
-The supplied timezone is not an IANA timezone id the server knows. An offset
-such as `GMT+5` is not one. Use a standard id like `America/New_York`.
-"""
-type InvalidTimezoneError implements Error {
-  message: String!
-  timezone: String
 }
 
 """
@@ -4951,10 +4920,10 @@ type League implements Owner & Node {
     before: String
   ): LeagueMembershipConnection!
   """
-  Viewer holds the league_admin role: an active ADMIN membership, or admin of the owning
-  Organization. viewerMembership may be null while viewerIsAdmin is true.
+  Whether the viewer may do this right now. UPDATE: edit and archive this League, for its admins and the admins of
+  its Organization. False once it is archived. Only UPDATE can be asked about a League.
   """
-  viewerIsAdmin: Boolean!
+  can(action: Action!): Boolean!
   """
   What archiveLeague would do if it ran now. Null unless the viewer may archive this League
   (a league admin or an admin of its Organization) and it is not archived. Advisory and read
@@ -5046,7 +5015,7 @@ type LeagueMembershipConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-"""Filter for the `leagues` discovery query."""
+"""Filter for the `leagues` discovery query. A League is listed when it matches every field that is given."""
 input LeagueFilterInput {
   """Case-insensitive substring match on `League.name`."""
   nameContains: String
@@ -5055,6 +5024,11 @@ input LeagueFilterInput {
 }
 
 input CreateLeagueInput {
+  """
+  Made by the app when the form opens. Sending it again returns the League that was created the first time. Refused
+  when that League is in another Organization.
+  """
+  requestId: ID!
   organizationId: ID!
   name: String!
   sportSubtype: String
@@ -5074,7 +5048,6 @@ input UpdateLeagueInput {
   """
   visibility: LeagueVisibility
   timezone: String
-  expectedVersion: Long
 }
 
 """Target user for a league membership mutation."""
@@ -5147,26 +5120,11 @@ type InsufficientLeagueRoleError implements Error & AuthorizationError {
   leagueId: ID!
 }
 
-union CreateLeagueResult =
-    CreateLeagueResponse
-  | OrganizationNotFoundError
-  | OrganizationArchivedError
-  | SlugUnavailableError
-  | InvalidTimezoneError
-  | InsufficientOrganizationRoleError
+union CreateLeagueResult = CreateLeagueResponse | InputError | RefusedError
 
-union UpdateLeagueResult =
-    UpdateLeagueResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InvalidTimezoneError
-  | InsufficientLeagueRoleError
-  | StaleWriteError
+union UpdateLeagueResult = UpdateLeagueResponse | InputError | RefusedError
 
-union ArchiveLeagueResult =
-    ArchiveLeagueResponse
-  | LeagueNotFoundError
-  | InsufficientLeagueRoleError
+union ArchiveLeagueResult = ArchiveLeagueResponse | RefusedError
 
 union AddLeagueMemberResult =
     AddLeagueMemberResponse
@@ -5238,15 +5196,14 @@ extend type Mutation {
   `LeagueMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
   committed together, or rolled back together. Emits
   `LeagueMembershipChangedEvent`.
-  Returns OrganizationArchivedError when the Organization is archived (only
-  to a caller who may create leagues in it).
+  Admins of the Organization only. Refused once the Organization is archived.
+  A name without a letter or digit from A to Z or 0 to 9 and an unknown timezone must be fixed.
   """
   createLeague(input: CreateLeagueInput!): CreateLeagueResult!
   """
-  Edit the League's settings. Once the League is archived every call returns
-  LeagueArchivedError, an empty input included.
-  Callers who may not update the League get the same error they would get
-  for an active League.
+  Edit the League's settings. League admins only. A field that is left out or null stays as it is. When two people
+  edit different fields at once, both changes are kept; of the same field the last one is.
+  Refused once the League is archived, an empty input included.
   """
   updateLeague(input: UpdateLeagueInput!): UpdateLeagueResult!
   """
@@ -5267,11 +5224,9 @@ extend type Mutation {
   LeagueArchivedNotification, after commit.
   A second call on an archived League changes nothing and returns
   cancelledGameCount 0.
-  Afterwards nobody can be added:
-  addLeagueMember, sendInvitations, resendInvitation and createInviteLink
-  return LeagueArchivedError; acceptInvitation and redeemInviteLink return
-  InvitationOwnerArchivedError.
-  Afterwards league competition writes return LeagueArchivedError: result
+  Afterwards nobody can be added or invited, and no invitation or invite link
+  can be used.
+  Afterwards league competition writes are refused: result
   reports, confirmations, disputes and voids, scheduling, forfeits,
   team-instance refreshes, and every season, team and player write.
   Afterwards changes to its games are refused:
@@ -5607,8 +5562,11 @@ type Organization implements Node {
   leagues(first: Int, after: String, last: Int, before: String): LeagueConnection!
   """Active admin roster."""
   admins(first: Int, after: String, last: Int, before: String): OrganizationAdminConnection!
-  """Whether the viewer holds admin rights on this Organization."""
-  viewerIsAdmin: Boolean!
+  """
+  Whether the viewer may do this right now. UPDATE: edit and archive this Organization. False once it is archived.
+  Only UPDATE can be asked about an Organization.
+  """
+  can(action: Action!): Boolean!
 }
 
 """
@@ -5659,6 +5617,8 @@ input OrganizationFilterInput {
 }
 
 input CreateOrganizationInput {
+  """Made by the app when the form opens. Sending it again returns the Organization that was created the first time."""
+  requestId: ID!
   name: String!
   description: String
 }
@@ -5667,8 +5627,6 @@ input UpdateOrganizationInput {
   organizationId: ID!
   name: String
   description: String
-  """Optimistic concurrency token."""
-  expectedVersion: Long
 }
 
 """
@@ -5744,21 +5702,11 @@ type InsufficientOrganizationRoleError implements Error & AuthorizationError {
   organizationId: ID!
 }
 
-union CreateOrganizationResult =
-    CreateOrganizationResponse
-  | SlugUnavailableError
+union CreateOrganizationResult = CreateOrganizationResponse | InputError | RefusedError
 
-union UpdateOrganizationResult =
-    UpdateOrganizationResponse
-  | OrganizationNotFoundError
-  | OrganizationArchivedError
-  | InsufficientOrganizationRoleError
-  | StaleWriteError
+union UpdateOrganizationResult = UpdateOrganizationResponse | RefusedError
 
-union ArchiveOrganizationResult =
-    ArchiveOrganizationResponse
-  | OrganizationNotFoundError
-  | InsufficientOrganizationRoleError
+union ArchiveOrganizationResult = ArchiveOrganizationResponse | RefusedError
 
 union AddOrganizationAdminResult =
     AddOrganizationAdminResponse
@@ -5809,21 +5757,23 @@ extend type Query {
 }
 
 extend type Mutation {
+  """
+  Create an Organization with the caller as its first admin. Any signed-in person may.
+  A name without a letter or digit from A to Z or 0 to 9 must be fixed.
+  """
   createOrganization(input: CreateOrganizationInput!): CreateOrganizationResult!
   """
-  Edit the Organization's settings. Once the Organization is archived
-  (archivedAt set) every call returns OrganizationArchivedError, an empty
-  input included.
-  Callers who may not update the Organization get the same error they would
-  get for an active Organization.
+  Edit the Organization's settings. Its admins only. A field that is left out or null stays as it is. When two people
+  edit different fields at once, both changes are kept; of the same field the last one is.
+  Refused once the Organization is archived (archivedAt set), an empty input included.
   """
   updateOrganization(input: UpdateOrganizationInput!): UpdateOrganizationResult!
   """
   Soft-archive an Organization. Sets `archivedAt = now`. Leagues under this
   Organization are not implicitly archived — they continue to enforce their
-  own lifecycle. Archiving is permanent. updateOrganization then returns
-  OrganizationArchivedError, and createLeague refuses new Leagues under it.
-  addOrganizationAdmin then returns OrganizationArchivedError.
+  own lifecycle. Archiving is permanent. The Organization can then no longer
+  be edited, and no League and no admin can be added to it.
+  Archiving an archived Organization changes nothing.
   """
   archiveOrganization(organizationId: ID!): ArchiveOrganizationResult!
   """
@@ -6088,6 +6038,11 @@ extend type League {
 }
 
 input CreateSeasonInput {
+  """
+  Made by the app when the form opens. Sending it again returns the Season that was created the first time. Refused
+  when that Season is in another League.
+  """
+  requestId: ID!
   leagueId: ID!
   name: String!
   startDate: Date
@@ -6099,7 +6054,6 @@ input UpdateSeasonInput {
   name: String
   startDate: Date
   endDate: Date
-  expectedVersion: Long
 }
 
 input SetSeasonStatusInput {
@@ -6128,65 +6082,36 @@ type SeasonNotFoundError implements Error {
   seasonId: ID
 }
 
-"""
-`setSeasonStatus(ACTIVE)` on a Season whose `endDate` has passed in the
-league's timezone. It would be completed again within the hour — extend
-`endDate` with `updateSeason` first.
-"""
-type SeasonEndDatePassedError implements Error {
-  message: String!
-  seasonId: ID!
-  endDate: Date!
-}
+union CreateSeasonResult = CreateSeasonResponse | InputError | RefusedError
 
-union CreateSeasonResult =
-    CreateSeasonResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | InvalidDateRangeError
+union UpdateSeasonResult = UpdateSeasonResponse | InputError | RefusedError
 
-union UpdateSeasonResult =
-    UpdateSeasonResponse
-  | SeasonNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | InvalidDateRangeError
-  | StaleWriteError
+union SetSeasonStatusResult = SetSeasonStatusResponse | RefusedError
 
-union SetSeasonStatusResult =
-    SetSeasonStatusResponse
-  | SeasonNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | SeasonEndDatePassedError
-
-union DeleteSeasonResult =
-    DeleteSeasonResponse
-  | SeasonNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
+union DeleteSeasonResult = DeleteSeasonResponse | RefusedError
 
 extend type Mutation {
   """
   Creates an ACTIVE Season in a League. League admins only.
-  Returns LeagueArchivedError once the League is archived.
+  Refused once the League is archived. An endDate before the startDate must be fixed.
   """
   createSeason(input: CreateSeasonInput!): CreateSeasonResult!
   """
-  Changes a Season's name and dates. League admins only.
-  Returns LeagueArchivedError once the League is archived.
+  Changes a Season's name and dates. League admins only. A field that is left out or null stays as it is. When two
+  people edit different fields at once, both changes are kept; of the same field the last one is.
+  Refused once the League is archived. An endDate before the startDate must be fixed.
   """
   updateSeason(input: UpdateSeasonInput!): UpdateSeasonResult!
   """
   Sets a Season's `SeasonStatus`. League admins only.
-  Returns LeagueArchivedError once the League is archived.
+  Refused once the League is archived. ACTIVE is refused when `endDate` has passed in the League's timezone: the
+  Season would be completed again within the hour. Move `endDate` with `updateSeason` first.
   """
   setSeasonStatus(input: SetSeasonStatusInput!): SetSeasonStatusResult!
   """
   Deletes a Season and its LeagueTeams for good. League admins only.
   Its Games are kept: they stay in the League, and their `season` becomes null.
-  Returns LeagueArchivedError once the League is archived.
+  Refused once the League is archived.
   """
   deleteSeason(seasonId: ID!): DeleteSeasonResult!
 }
@@ -6197,11 +6122,6 @@ A stored file. Concrete types carry format-specific metadata.
 interface Resource implements Node {
   id: ID!
   """
-  What the file is, such as photo.jpg or video.mp4, with the extension of its verified type. The name it had on the
-  uploader's device is not stored.
-  """
-  filename: String!
-  """
   The stored file's size in bytes, measured when the upload was confirmed. For a photo, the size after it was cleaned.
   """
   size: Long!
@@ -6210,7 +6130,8 @@ interface Resource implements Node {
   """
   mimeType: String!
   """
-  Presigned download URL. Ephemeral — generated on demand by the resolver. Served inline with the verified Content-Type and the filename.
+  Presigned download URL. Ephemeral — generated on demand by the resolver. Served inline with the verified Content-Type.
+  A saved copy is called by what the file is, such as photo.jpg or video.mp4.
   """
   downloadUrl: String!
   createdDate: DateTime!
@@ -6223,7 +6144,6 @@ not be immediately available (null until processing completes).
 """
 type ImageResource implements Resource & Node {
   id: ID!
-  filename: String!
   size: Long!
   mimeType: String!
   downloadUrl: String!
@@ -6242,7 +6162,6 @@ A non-image file resource, such as a video.
 """
 type FileResource implements Resource & Node {
   id: ID!
-  filename: String!
   size: Long!
   mimeType: String!
   downloadUrl: String!
@@ -6315,10 +6234,6 @@ input OrganizationLogoUploadContextInput {
 }
 
 input RequestUploadInput {
-  """
-  Ignored: the file's name is neither stored nor shown.
-  """
-  filename: String
   mimeType: String!
   size: Long!
   context: UploadContextInput!
