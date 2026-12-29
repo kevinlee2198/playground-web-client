@@ -32,7 +32,7 @@ const MARK = {
 
 const PAIR_CELL = {
   made: "scroll-mr-11 pr-0",
-  attempted: "w-px pl-0 group-data-editable/grid:text-left",
+  attempted: "w-px pl-0 text-left",
   number: "",
   flag: "",
 } as const satisfies Record<GridTarget<never>["kind"], string>;

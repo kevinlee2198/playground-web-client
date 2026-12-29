@@ -357,8 +357,7 @@ function GridTable<K extends StatCategoryKey>({
           role="grid"
           aria-labelledby={labelledBy}
           aria-describedby={hasEditableRow ? helpId : undefined}
-          data-editable={hasEditableRow || undefined}
-          className="group/grid w-full border-separate border-spacing-0"
+          className="w-full border-separate border-spacing-0"
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
           onKeyUp={handleKeyUp}

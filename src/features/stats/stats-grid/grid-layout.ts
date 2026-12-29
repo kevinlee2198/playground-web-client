@@ -175,7 +175,6 @@ export function targetText<T>(
   target: GridTarget<T>,
   stats: T | null,
   formatter: NumberFormatter,
-  isEditable: boolean,
 ): string {
   if (stats === null) return "";
   switch (target.kind) {
@@ -188,8 +187,7 @@ export function targetText<T>(
     case "made":
     case "attempted": {
       const value = numberStat(stats, target.key);
-      const isEmpty = value === null && (isEditable || !hasPairValue(target, stats));
-      return isEmpty ? "" : formatStat(value ?? 0, undefined, formatter);
+      return value === null ? "" : formatStat(value, undefined, formatter);
     }
   }
 }
