@@ -2,12 +2,12 @@ import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 
 import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
-import { ChatMessagesDocument } from "@/app/api/read/chat-messages/chat-messages.generated";
-import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
-import { ChatRoomMembersDocument } from "@/app/api/read/chat-room-members/chat-room-members.generated";
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
-import { MutualFollowsDocument } from "@/app/api/read/mutual-follows/mutual-follows.generated";
+import { ChatMessagesDocument } from "@/features/chat/reads/chat-messages.generated";
+import { ChatRoomDocument } from "@/features/chat/reads/chat-room.generated";
+import { ChatRoomMembersDocument } from "@/features/chat/reads/chat-room-members.generated";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
+import { ChatRoomsDocument } from "@/features/chat/reads/chat-rooms.generated";
+import { MutualFollowsDocument } from "@/features/chat/reads/mutual-follows.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import {
   CreateDirectMessageDocument,
@@ -16,10 +16,10 @@ import {
   RemoveChatRoomMemberDocument,
   SendChatMessageDocument,
   UpdateChatRoomMemberRoleDocument,
-} from "@/components/chat/actions.generated";
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+} from "@/features/chat/actions.generated";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
 import type { ChatRoomRole } from "@/graphql/enums.generated";
-import { ChatEventsDocument } from "@/hooks/chat-events.generated";
+import { ChatEventsDocument } from "@/features/chat/chat-events.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { waitUntilLive } from "../fixtures/live-control";
 import { serveChatEvents } from "../fixtures/chat-events";

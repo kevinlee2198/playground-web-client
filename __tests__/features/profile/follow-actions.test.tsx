@@ -7,7 +7,7 @@ vi.mock("@/features/people/actions", () => ({ followUser: vi.fn(), blockUser: vi
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/components/chat/message-button", () => ({
+vi.mock("@/features/chat/message-button", () => ({
   MessageButton: ({ whyNot }: { whyNot?: string }) => <p>{whyNot ?? "can write"}</p>,
 }));
 

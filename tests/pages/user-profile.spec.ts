@@ -8,7 +8,7 @@ import { FollowingDocument } from "@/features/people/reads/following.generated";
 import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
 import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
-import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
+import { CreateDirectMessageDocument } from "@/features/chat/actions.generated";
 import {
   ApproveFollowRequestDocument,
   BlockUserDocument,

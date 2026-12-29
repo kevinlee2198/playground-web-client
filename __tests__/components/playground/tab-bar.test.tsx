@@ -29,7 +29,7 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: vi.fn(),
 }));
 
-vi.mock("@/hooks/use-unread-chats", () => ({ useUnreadChats: vi.fn() }));
+vi.mock("@/features/chat/use-unread-chats", () => ({ useUnreadChats: vi.fn() }));
 
 vi.mock("@/components/playground/scroll-direction-provider", () => ({
   useScrollDirectionContext: () => "idle",
@@ -37,7 +37,7 @@ vi.mock("@/components/playground/scroll-direction-provider", () => ({
 
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { TabBar } from "@/components/playground/tab-bar";
-import { useUnreadChats } from "@/hooks/use-unread-chats";
+import { useUnreadChats } from "@/features/chat/use-unread-chats";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { WithMessages } from "../../helpers/render-with-messages";

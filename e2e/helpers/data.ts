@@ -6,7 +6,7 @@ import {
 } from "@/app/[locale]/game/game-lifecycle.generated";
 import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
-import { CreateDirectMessageDocument } from "@/components/chat/actions.generated";
+import { CreateDirectMessageDocument } from "@/features/chat/actions.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
 import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-document";

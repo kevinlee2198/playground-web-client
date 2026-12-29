@@ -1,10 +1,10 @@
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
+import type { ChatRoomNode } from "@/features/chat/reads/read-chat-rooms";
+import type { ChatRoomMemberRowFragment } from "@/features/chat/member-list-panel.generated";
 import type {
   ChatMessage_MediaChatMessage_Fragment,
   ChatMessage_TextChatMessage_Fragment,
-} from "@/components/chat/message-list.generated";
+} from "@/features/chat/message-list.generated";
 import { OTHER_USER_ID, TEST_BACKEND_USER_ID } from "../test-ids";
 import { buildConnection } from "./connection";
 

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { UnreadChatsDocument } from "@/hooks/unread-chats.generated";
+import { UnreadChatsDocument } from "@/features/chat/unread-chats.generated";
 import { answerChatPage, answerConversations } from "../fixtures/chat-answers";
 import { serveChatEvents } from "../fixtures/chat-events";
 import { test, expect } from "../fixtures/test-fixtures";

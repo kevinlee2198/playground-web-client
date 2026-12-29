@@ -10,7 +10,7 @@ vi.mock("@/lib/auth-client", () => ({
 
 import { NotificationEventsDocument } from "@/features/notifications/notification-events.generated";
 import { useNotificationEvents } from "@/features/notifications/use-notification-events";
-import { useUnreadChats } from "@/hooks/use-unread-chats";
+import { useUnreadChats } from "@/features/chat/use-unread-chats";
 import { stayLive } from "@/lib/graphql/stay-live";
 import { disposeGraphQLWsClient, getGraphQLWsClient } from "@/lib/graphql/ws-client";
 

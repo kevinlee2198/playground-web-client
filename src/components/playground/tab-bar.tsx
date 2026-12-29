@@ -3,7 +3,7 @@
 import { useCurrentUser } from "@/components/auth/current-user";
 import { tellCurrentTabPressed } from "@/hooks/use-current-tab-press";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import { useUnreadChats } from "@/hooks/use-unread-chats";
+import { useUnreadChats } from "@/features/chat/use-unread-chats";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
