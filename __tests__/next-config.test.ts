@@ -1,0 +1,31 @@
+// @vitest-environment node
+import "next/dist/server/node-environment-baseline";
+import { getRewrittenUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
+import { expect, it } from "vitest";
+import nextConfig from "../next.config";
+
+const APP_URL = "http://localhost:3000";
+
+async function answeredBy(path: string) {
+  const response = await unstable_getResponseFromNextConfig({ url: `${APP_URL}${path}`, nextConfig });
+  return getRewrittenUrl(response)?.replace(APP_URL, "") ?? path;
+}
+
+it.each([
+  "/en",
+  "/en/user/jane.doe",
+  "/api/auth/callback/keycloak",
+  "/[locale]",
+  "/[locale]/game/[id]",
+])("%s goes to its own route", async (path) => {
+  expect(await answeredBy(path)).toBe(path);
+});
+
+it.each([
+  ["/foo.bar", "/en/not-found"],
+  ["/foo.bar/game/1", "/en/not-found"],
+  ["/english/a.b", "/en/not-found"],
+  ["/apis/a.b", "/en/not-found"],
+])("%s is not found", async (path, answer) => {
+  expect(await answeredBy(path)).toBe(answer);
+});

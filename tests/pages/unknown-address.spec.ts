@@ -16,11 +16,11 @@ function hydrationErrors(page: Page) {
 }
 
 test.describe("An address the app does not know", () => {
-  for (const { name, address, hasAppBar } of [
-    { name: "under a known language", address: "/en/nowhere", hasAppBar: true },
-    { name: "without a language", address: "/nowhere/at/all", hasAppBar: true },
-    { name: "with a percent sign in it", address: "/en/100%", hasAppBar: true },
-    { name: "that looks like a file", address: "/foo.bar/nowhere", hasAppBar: false },
+  for (const { name, address } of [
+    { name: "under a known language", address: "/en/nowhere" },
+    { name: "without a language", address: "/nowhere/at/all" },
+    { name: "with a percent sign in it", address: "/en/100%" },
+    { name: "that looks like a file", address: "/foo.bar" },
   ]) {
     test(`${name} says so on one page that works`, async ({ unauthenticatedPage: page }) => {
       const errors = hydrationErrors(page);
@@ -32,7 +32,7 @@ test.describe("An address the app does not know", () => {
       await expect(main.getByText("Page not found")).toBeVisible();
       await waitUntilLive(main.getByRole("link", { name: "Return Home" }));
       expect(errors).toEqual([]);
-      await expect(appBar(page)).toHaveCount(hasAppBar ? 1 : 0);
+      await expect(appBar(page)).toHaveCount(1);
     });
   }
 });
