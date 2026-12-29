@@ -49,7 +49,7 @@ type RowOfEveryCategory = {
   ? Row
   : never;
 
-function rowWith(player: MockUserRef,value: 1 | null) {
+function rowWith(player: MockUserRef, value: 1 | null) {
   const fields = CATEGORY_KEYS.flatMap(statFieldsOf).map((field) => [field, value]);
   return {
     ...Object.fromEntries(fields),

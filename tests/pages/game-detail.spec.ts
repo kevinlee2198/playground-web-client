@@ -9,8 +9,9 @@ import {
 } from "@/features/game-page/game-lifecycle.generated";
 import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import {
-  AddGameParticipantDocument,
-  AddUserToTeamInstanceDocument,
+  AddAthleteDocument,
+  AddSideDocument,
+  RemoveAthletesDocument,
 } from "@/features/game-page/game-participants.generated";
 import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
 import type {
@@ -43,6 +44,7 @@ import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   mockAthletes,
   mockGame,
+  mockGuest,
   mockLoggedGame,
   mockSingles,
   mockTeam,
@@ -1121,10 +1123,12 @@ test.describe("Game Detail Page", () => {
       sides: [mockTeam({ id: "team-a", canJoin: true })],
     });
     next.onFetch(
-      answer(AddUserToTeamInstanceDocument, ({ input }) => {
+      answer(AddAthleteDocument, ({ input }) => {
         expect(input).toEqual({
-          teamInstanceId: "team-a",
-          userId: TEST_BACKEND_USER_ID,
+          requestId: expect.any(String),
+          gameId: "game-1",
+          sideId: "team-a",
+          athlete: { userId: TEST_BACKEND_USER_ID },
         });
         answerGamePage(next, {
           visibility: "PUBLIC",
@@ -1139,9 +1143,7 @@ test.describe("Game Detail Page", () => {
         });
         return {
           data: {
-            addUserToTeamInstance: {
-              __typename: "AddUserToTeamInstanceResponse" as const,
-            },
+            addAthlete: { __typename: "AddAthleteResponse" as const },
           },
         };
       }),
@@ -1178,9 +1180,9 @@ test.describe("Game Detail Page", () => {
 
     answerGamePage(next, doubles(2, mockTeam({ athletes: mockAthletes(alice, bob) })));
     next.onFetch(
-      answer(AddUserToTeamInstanceDocument, () => ({
+      answer(AddAthleteDocument, () => ({
         data: {
-          addUserToTeamInstance: {
+          addAthlete: {
             __typename: "RefusedError" as const,
             reference: "reference-1",
           },
@@ -1198,13 +1200,51 @@ test.describe("Game Detail Page", () => {
     await expect(joinButton).toHaveCount(0);
   });
 
+  test("authenticated: an organizer takes a guest off a team with the keyboard alone", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const alice = mockUserRef("user-alice", "Alice Example");
+    const team = mockTeam({ athletes: mockAthletes(alice, mockGuest("Gus")) });
+    answerGamePage(next, { revision: 1, sides: [team] });
+    await page.goto("/en/game/game-1");
+    const removeAlice = page.getByRole("button", { name: "Remove member Alice Example" });
+    const removeGus = page.getByRole("button", { name: "Remove member Gus" });
+    await waitUntilLive(removeAlice);
+
+    await removeAlice.focus();
+    await page.keyboard.press("Tab");
+    await expect(removeGus).toBeFocused();
+    await expect(removeGus.locator("..")).toHaveCSS("opacity", "1");
+    await expect(removeAlice.locator("..")).toHaveCSS("opacity", "0");
+
+    next.onFetch(
+      answer(RemoveAthletesDocument, ({ input }) => {
+        expect(input).toEqual({ gameId: "game-1", athleteIds: [team.athletes[1].id] });
+        answerGamePage(next, {
+          revision: 2,
+          sides: [{ ...team, athletes: team.athletes.slice(0, 1) }],
+        });
+        return { data: { removeAthletes: { __typename: "RemoveAthletesResponse" as const } } };
+      }),
+    );
+    await page.keyboard.press("Enter");
+    await page
+      .getByRole("alertdialog", { name: "Remove member" })
+      .getByRole("button", { name: "Remove" })
+      .press("Enter");
+
+    await expect(page.getByText("1 member", { exact: true })).toBeVisible();
+    await expect(page.getByText("Gus", { exact: true })).toHaveCount(0);
+  });
+
   for (const width of [375, 1280]) {
     test(`authenticated: at ${width} px the message about a failed Add Team lies over the dialog, which stays in use`, async ({
       authenticatedPage: page,
       next,
     }) => {
       answerGamePage(next, { sides: [mockTeam()] });
-      next.onFetch(answer(AddGameParticipantDocument, () => new Response(null, { status: 500 })));
+      next.onFetch(answer(AddSideDocument, () => new Response(null, { status: 500 })));
       await page.setViewportSize({ width, height: 667 });
       await page.goto("/en/game/game-1");
       const addTeam = page.getByRole("button", { name: "Add Team" });
@@ -1238,7 +1278,7 @@ test.describe("Game Detail Page", () => {
     let failed = 0;
     answerGamePage(next, { sides: [mockTeam()] });
     next.onFetch(
-      answer(AddGameParticipantDocument, () => {
+      answer(AddSideDocument, () => {
         failed += 1;
         return failure;
       }),
@@ -1264,9 +1304,9 @@ test.describe("Game Detail Page", () => {
     expect(failed).toBe(1);
 
     next.onFetch(
-      answer(AddGameParticipantDocument, () => ({
+      answer(AddSideDocument, () => ({
         data: {
-          addGameParticipant: { __typename: "AddGameParticipantResponse" as const },
+          addSide: { __typename: "AddSideResponse" as const },
         },
       })),
     );
@@ -1283,7 +1323,7 @@ test.describe("Game Detail Page", () => {
     let requests = 0;
     answerGamePage(next, { sides: [mockTeam()] });
     next.onFetch(
-      answer(AddGameParticipantDocument, () => {
+      answer(AddSideDocument, () => {
         requests += 1;
         return failure;
       }),
@@ -1448,7 +1488,7 @@ test.describe("Game Detail Page", () => {
       gameId: "game-1",
       sides: [
         {
-          participantId: "p1",
+          sideId: "p1",
           score: {
             tennisSets: [
               { games: 6, tiebreakPoints: null },
@@ -1457,7 +1497,7 @@ test.describe("Game Detail Page", () => {
           },
         },
         {
-          participantId: "p2",
+          sideId: "p2",
           score: {
             tennisSets: [
               { games: 3, tiebreakPoints: null },
