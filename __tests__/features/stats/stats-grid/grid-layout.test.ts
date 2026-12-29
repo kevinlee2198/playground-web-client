@@ -125,25 +125,21 @@ describe("enteredRow", () => {
 describe("targetText", () => {
   it("is empty for a player without stats and for a missing value", () => {
     for (const target of [made, attempted, win]) {
-      expect(targetText(target, null, formatter, false)).toBe("");
-      expect(targetText(target, row, formatter, false)).toBe("");
+      expect(targetText(target, null, formatter)).toBe("");
+      expect(targetText(target, row, formatter)).toBe("");
     }
   });
 
-  it("shows a missing half of a pair as zero once the other half has a value", () => {
-    expect(targetText(made, { ...row, attempted: 5 }, formatter, false)).toBe("0");
-    expect(targetText(attempted, { ...row, made: 3 }, formatter, false)).toBe("0");
-  });
-
-  it("shows an empty half of a pair as empty in a row that can be edited", () => {
-    expect(targetText(made, { ...row, attempted: 5 }, formatter, true)).toBe("");
-    expect(targetText(attempted, { ...row, made: 3 }, formatter, true)).toBe("");
-    expect(targetText(attempted, { ...row, attempted: 5 }, formatter, true)).toBe("5");
+  it("shows a missing half of a pair as missing, and an entered zero as zero", () => {
+    expect(targetText(made, { ...row, attempted: 5 }, formatter)).toBe("");
+    expect(targetText(attempted, { ...row, attempted: 5 }, formatter)).toBe("5");
+    expect(targetText(attempted, { ...row, made: 0 }, formatter)).toBe("");
+    expect(targetText(made, { ...row, made: 0 }, formatter)).toBe("0");
   });
 
   it("shows a tick for yes and nothing for no", () => {
-    expect(targetText(win, { ...row, win: true }, formatter, false)).toBe("✓");
-    expect(targetText(win, { ...row, win: false }, formatter, false)).toBe("");
+    expect(targetText(win, { ...row, win: true }, formatter)).toBe("✓");
+    expect(targetText(win, { ...row, win: false }, formatter)).toBe("");
   });
 
   it.each([
@@ -154,7 +150,7 @@ describe("targetText", () => {
     [{ style: "decimal", digits: 3 }, -0.125, "\u22120.125"],
   ] as const)("formats with %o", (format, value, text) => {
     const target: GridTarget<Row> = { ...base, kind: "number", valueOf: (r) => r.value, format };
-    expect(targetText(target, { ...row, value }, formatter, false)).toBe(text);
+    expect(targetText(target, { ...row, value }, formatter)).toBe(text);
   });
 });
 

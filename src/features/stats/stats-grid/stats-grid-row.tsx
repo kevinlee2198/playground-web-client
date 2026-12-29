@@ -83,7 +83,7 @@ function Row<K extends StatCategoryKey>({
       {targets.map((target) => {
         const stats = statsFor(target);
         const input = canEdit ? target.input : null;
-        const text = targetText(target, stats, format, input !== null);
+        const text = targetText(target, stats, format);
         const problem = problems[target.id];
         const state = cellState(entering, player.id, target.id, problem);
         const label = t("stats.grid.cell", {

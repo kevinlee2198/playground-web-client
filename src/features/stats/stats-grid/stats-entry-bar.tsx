@@ -24,14 +24,12 @@ interface ChosenCellProps<K extends StatCategoryKey> {
   category: K;
   player: UserRef;
   target: NamedTarget<StatsFragment<K>>;
-  isEditable: boolean;
 }
 
 function ChosenCell<K extends StatCategoryKey>({
   category,
   player,
   target,
-  isEditable,
 }: ChosenCellProps<K>) {
   const t = useTranslations("stats.grid");
   const format = useFormatter();
@@ -40,7 +38,7 @@ function ChosenCell<K extends StatCategoryKey>({
   return t.rich("chosen", {
     player: player.displayName,
     stat: target.name,
-    value: spoken(target, targetText(target, statsFor(target), format, isEditable)),
+    value: spoken(target, targetText(target, statsFor(target), format)),
     name: (chunks) => (
       <TypographyMuted as="span" className="truncate">
         {chunks}
@@ -152,12 +150,7 @@ export function StatsEntryBar<K extends StatCategoryKey>({
           className="flex min-w-0 flex-1 justify-end gap-1"
         >
           {player && target ? (
-            <ChosenCell
-              category={category}
-              player={player}
-              target={target}
-              isEditable={canCount}
-            />
+            <ChosenCell category={category} player={player} target={target} />
           ) : null}
         </div>
         <div
