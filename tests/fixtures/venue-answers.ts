@@ -26,7 +26,7 @@ export function answerVenueGames(
   answerLatestGames(next, latest);
 }
 
-export function answerLatestGames(next: NextFixture, games: GameCardFragment[] = []) {
+export function answerLatestGames(next: NextFixture, games: GameCardFragment[]) {
   next.onFetch(
     answer(LatestGamesAtVenueDocument, () => ({
       data: { games: { edges: games.map((node) => ({ node })) } },

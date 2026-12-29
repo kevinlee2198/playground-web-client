@@ -1,6 +1,6 @@
 import type { VenueDetailsFragment } from "@/graphql/place.generated";
 
-export function mockVenue(overrides: Partial<VenueDetailsFragment> = {}): VenueDetailsFragment {
+export function mockVenue(): VenueDetailsFragment {
   return {
     id: "9",
     name: "Riverside Park",
@@ -12,6 +12,5 @@ export function mockVenue(overrides: Partial<VenueDetailsFragment> = {}): VenueD
       country: "US",
     },
     coordinates: { latitude: 39.8, longitude: -89.65 },
-    ...overrides,
   };
 }

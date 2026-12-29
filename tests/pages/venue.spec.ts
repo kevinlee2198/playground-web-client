@@ -60,7 +60,7 @@ test.describe("Venue Page", () => {
     await expect(main.getByRole("button", { name: "Load More" })).toHaveCount(0);
   });
 
-  test("more coming games come on request, above the latest ones", async ({
+  test("more coming games come on request", async ({
     unauthenticatedPage: page,
     next,
   }) => {
