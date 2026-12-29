@@ -1,4 +1,4 @@
-# From the backend at dd350787f3f8c58f59cd4908b37ef44ae48975b2
+# From the backend at 278b0ed6a4d8e6b2ab9088323e4942b5478b2333
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -5765,13 +5765,13 @@ union DeleteSeasonResult = DeleteSeasonResponse | RefusedError
 extend type Mutation {
   """
   Creates an ACTIVE Season in a League. League admins only.
-  Refused once the League is archived. An endDate before the startDate must be fixed.
+  Refused once the League is archived. An empty name and an endDate before the startDate must be fixed.
   """
   createSeason(input: CreateSeasonInput!): CreateSeasonResult!
   """
   Changes a Season's name and dates. League admins only. A field that is left out or null stays as it is. When two
   people edit different fields at once, both changes are kept; of the same field the last one is.
-  Refused once the League is archived. An endDate before the startDate must be fixed.
+  Refused once the League is archived. An empty name and an endDate before the startDate must be fixed.
   """
   updateSeason(input: UpdateSeasonInput!): UpdateSeasonResult!
   """
