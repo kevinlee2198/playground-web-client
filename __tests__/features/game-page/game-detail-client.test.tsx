@@ -76,26 +76,25 @@ vi.mock("@/features/game-page/invitation-action-card", () => ({
 import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameDetailClient } from "@/features/game-page/game-detail-client";
 import type { GameStatsSnapshot } from "@/features/stats/categories";
-import { GameInvitationStatus } from "@/graphql/enums.generated";
+import { GameInvitationStatus, ParticipationType } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import type { GameParticipant_IndividualParticipant_Fragment } from "@/graphql/game.generated";
-import type { UserRef } from "@/lib/types/game";
 import {
   mockGameStats,
   mockTennisStatsRow,
 } from "../../../tests/fixtures/mock-data/game-stats";
-import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
+import {
+  mockSingles,
+  mockTeam,
+  mockUserRef,
+  nameless,
+  nothingAllowed,
+  type MockPerson,
+} from "../../../tests/fixtures/mock-data/games";
 import { unknownSport } from "../../helpers/unknown-sport";
 
-const alice: UserRef = {
-  __typename: "User",
-  id: "7",
-  displayName: "Alice",
-  username: "alice",
-  profilePicture: null,
-};
+const alice = mockUserRef("7", "Alice");
 
-function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment["participant"]): GameDetailFragment {
+function singlesGame(second: MockPerson | null): GameDetailFragment {
   return {
     id: "1",
     place: { name: "Harbor Courts", address: null, coordinates: null },
@@ -112,26 +111,11 @@ function singlesGame(secondSide: GameParticipant_IndividualParticipant_Fragment[
     visibility: "PUBLIC",
     viewerInvitation: null,
     ...nothingAllowed,
-    participants: {
-      edges: [
-        {
-          node: {
-            __typename: "IndividualParticipant",
-            id: "1",
-            participant: { ...alice, id: "8", displayName: "Bea", username: "bea" },
-            score: null,
-          },
-        },
-        {
-          node: {
-            __typename: "IndividualParticipant",
-            id: "2",
-            participant: secondSide,
-            score: null,
-          },
-        },
-      ],
-    },
+    participationType: "INDIVIDUAL",
+    sides: [
+      mockSingles(mockUserRef("8", "Bea"), { id: "1" }),
+      mockSingles(second, { id: "2" }),
+    ],
   } as unknown as GameDetailFragment;
 }
 
@@ -168,11 +152,31 @@ function announcement(container: HTMLElement): string | null {
 }
 
 describe("GameDetailClient live announcements", () => {
-  it("announces a removal when a singles side's player becomes a former player", () => {
+  it("announces a removal when a singles side loses its player", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 
     rerender(client(singlesGame(null)));
 
+    expect(announcement(container)).toBe("game.live.participantRemoved");
+  });
+
+  it("announces nothing when a player's name is hidden", () => {
+    const { container, rerender } = render(client(singlesGame(alice)));
+
+    rerender(client(singlesGame(nameless)));
+
+    expect(announcement(container)).toBe("");
+  });
+
+  it("announces a side that joined and one that left", () => {
+    const both = singlesGame(alice);
+    const one = { ...both, sides: both.sides.slice(1) };
+    const { container, rerender } = render(client(one));
+
+    rerender(client(both));
+    expect(announcement(container)).toBe("game.live.participantAdded");
+
+    rerender(client(one));
     expect(announcement(container)).toBe("game.live.participantRemoved");
   });
 
@@ -222,11 +226,8 @@ describe("GameDetailClient invitation", () => {
   });
 
   const teams = (...canJoin: boolean[]) => ({
-    participants: {
-      edges: canJoin.map((may, index) => ({
-        node: { __typename: "TeamInstance", id: `t${index}`, roster: [], guests: [], canJoin: may },
-      })),
-    } as unknown as GameDetailFragment["participants"],
+    participationType: ParticipationType.TEAM,
+    sides: canJoin.map((may, index) => mockTeam({ id: `t${index}`, canJoin: may })),
   });
 
   it.each([

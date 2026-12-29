@@ -1,11 +1,11 @@
 import { useTabIndex } from "@/features/stats/stats-grid/active-cell";
 import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
 import { footballOffensiveStatsDefinition } from "@/features/stats/football";
-import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
 import {
   SortableStatsGrid,
   statEntryOf,
@@ -20,7 +20,7 @@ vi.mock("@/features/stats/stats-grid/active-cell", async (importOriginal) => {
 
 const PLAYERS = Array.from(
   { length: 60 },
-  (_, i): UserRef => ({
+  (_, i): MockUserRef => ({
     __typename: "User",
     id: String(i + 1),
     displayName: `Player ${i + 1}`,

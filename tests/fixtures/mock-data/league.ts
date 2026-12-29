@@ -4,7 +4,7 @@ import type { SeasonGameFragment } from "@/features/league/season-games.generate
 import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
 import { startInNewYork } from "./games";
 
-type SeasonGameSide = SeasonGameFragment["participants"]["edges"][number]["node"];
+type SeasonGameSide = SeasonGameFragment["sides"][number];
 type SeasonGamesPage = NonNullable<
   NonNullable<SeasonGamesQuery["league"]>["season"]
 >["games"];
@@ -24,7 +24,6 @@ export function mockLeague(
 
 export function mockSide(name: string | null, points: number | null = null): SeasonGameSide {
   return {
-    __typename: "TeamInstance",
     id: `side-${name}`,
     name,
     score: points === null ? null : { __typename: "PointsScore", points },
@@ -33,15 +32,14 @@ export function mockSide(name: string | null, points: number | null = null): Sea
 
 export function mockSeasonGame({
   startDate = "2027-01-06T00:00:00Z",
-  sides = [mockSide("Reds"), mockSide("Blues")],
   ...overrides
-}: Partial<SeasonGameFragment> & { sides?: SeasonGameSide[] } = {}): SeasonGameFragment {
+}: Partial<SeasonGameFragment> = {}): SeasonGameFragment {
   return {
     id: "game-1",
     ...startInNewYork(startDate),
     startDay: null,
     gameStatus: "SCHEDULED",
-    participants: { edges: sides.map((node) => ({ node })) },
+    sides: [mockSide("Reds"), mockSide("Blues")],
     ...overrides,
   };
 }

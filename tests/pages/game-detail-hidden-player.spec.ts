@@ -1,13 +1,13 @@
 import type { Page } from "@playwright/test";
-import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
 import { answerGamePage } from "../fixtures/game-answers";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
-  mockIndividual,
+  mockAthletes,
   mockLoggedGame,
+  mockSingles,
   mockTeam,
   mockUserRef,
+  nameless,
   type MockGame,
 } from "../fixtures/mock-data/games";
 import { test, expect } from "../fixtures/test-fixtures";
@@ -15,9 +15,15 @@ import { test, expect } from "../fixtures/test-fixtures";
 const alice = mockUserRef("user-alice", "Alice Example");
 const bob = mockUserRef("user-bob", "Bob Example");
 const carol = mockUserRef("user-carol", "Carol Hidden");
-const hidden: GameUser_HiddenUser_Fragment = { __typename: "HiddenUser" };
+const hidden = { __typename: "HiddenUser" } as const;
 
-test("team game: a hidden member shows as Hidden player and their stat row is left out", async ({
+const home = mockTeam({
+  id: "team-home",
+  name: "Home",
+  athletes: mockAthletes(alice, nameless),
+});
+
+test("team game: a member without a name shows as Athlete and hidden stat rows are left out", async ({
   authenticatedPage,
   next,
 }) => {
@@ -26,10 +32,7 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
     {
       id: "game-hidden-team",
       gameStatus: "COMPLETE",
-      participants: buildConnection([
-        mockTeam({ id: "team-home", name: "Home", roster: [alice, hidden] }),
-        mockTeam({ id: "team-away", name: "Away", roster: [bob] }),
-      ]),
+      sides: [home, mockTeam({ id: "team-away", name: "Away", athletes: mockAthletes(bob) })],
     },
     {
       BASKETBALL: [alice, bob, carol, hidden].map((user, i) =>
@@ -39,10 +42,8 @@ test("team game: a hidden member shows as Hidden player and their stat row is le
   );
   await authenticatedPage.goto("/en/game/game-hidden-team");
 
-  await expect(authenticatedPage.getByText("Hidden player")).toBeVisible();
-  await expect(
-    authenticatedPage.getByRole("link", { name: "Hidden player" }),
-  ).toHaveCount(0);
+  await expect(authenticatedPage.getByText("Athlete", { exact: true })).toBeVisible();
+  await expect(authenticatedPage.getByRole("link", { name: "Athlete" })).toHaveCount(0);
   await expect(authenticatedPage.getByText("2 members")).toHaveCount(2);
   await expect(authenticatedPage.locator("main table").first()).toContainText(
     "Alice Example",
@@ -58,9 +59,7 @@ test.describe("what the browser receives", () => {
   const game: Partial<MockGame> = {
     id: "game-hidden-payload",
     gameStatus: "COMPLETE",
-    participants: buildConnection([
-      mockTeam({ id: "team-home", name: "Home", roster: [alice, hidden] }),
-    ]),
+    sides: [home],
   };
   const rows = [
     mockBasketballStatsRow({ id: "alice-row-id", user: alice, points: 10 }),
@@ -117,7 +116,7 @@ test.describe("what the browser receives", () => {
   });
 });
 
-test("singles game: a hidden side keeps its remove control and the stats show only User sides", async ({
+test("singles game: a side without a name keeps its remove control and the stats show only accounts", async ({
   authenticatedPage,
   next,
 }) => {
@@ -125,18 +124,10 @@ test("singles game: a hidden side keeps its remove control and the stats show on
     next,
     mockLoggedGame({
       id: "game-hidden-singles",
-      participants: buildConnection([
-        mockIndividual({
-          id: "participant-alice",
-          participant: alice,
-          score: null,
-        }),
-        mockIndividual({
-          id: "participant-hidden",
-          participant: hidden,
-          score: null,
-        }),
-      ]),
+      sides: [
+        mockSingles(alice, { id: "side-alice" }),
+        mockSingles(nameless, { id: "side-hidden" }),
+      ],
     }),
     {
       TENNIS: [alice, carol].map((user, i) =>
@@ -146,13 +137,11 @@ test("singles game: a hidden side keeps its remove control and the stats show on
   );
   await authenticatedPage.goto("/en/game/game-hidden-singles");
 
-  await expect(authenticatedPage.getByText("Hidden player").first()).toBeVisible();
+  await expect(authenticatedPage.getByText("Athlete", { exact: true })).toBeVisible();
   await expect(
-    authenticatedPage.getByRole("button", { name: "Remove member Hidden player" }),
+    authenticatedPage.getByRole("button", { name: "Remove member Athlete" }),
   ).toBeVisible();
-  await expect(
-    authenticatedPage.getByRole("link", { name: "Hidden player" }),
-  ).toHaveCount(0);
+  await expect(authenticatedPage.getByRole("link", { name: "Athlete" })).toHaveCount(0);
   await expect(authenticatedPage.locator("main table").first()).toContainText(
     "Alice Example",
   );

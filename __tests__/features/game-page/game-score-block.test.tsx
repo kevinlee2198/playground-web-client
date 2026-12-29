@@ -25,6 +25,7 @@ const aWinner = teamSides(pointsScore(45), pointsScore(38));
 const equalTotals = teamSides(setsScore(1, [25, 25]), setsScore(1, [20, 18]));
 const oneSideWithoutScore = teamSides(pointsScore(45), null);
 const noScore = teamSides(null, null);
+const gamma = mockTeam({ id: "12", name: "Team Gamma" });
 
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
@@ -37,6 +38,10 @@ function block(overrides: Partial<GameDetailFragment> = {}) {
       }
     />
   );
+}
+
+function listed() {
+  return screen.getAllByRole("listitem").map((side) => side.textContent);
 }
 
 function editButton() {
@@ -66,11 +71,39 @@ describe("GameScoreBlock", () => {
     expect(screen.getByText("The status")).toBeInTheDocument();
   });
 
-  it("asks for participants when there are fewer than two", () => {
-    renderWithMessages(block({ participants: { edges: oneSideWithoutScore.edges.slice(1) } }));
+  it("asks for participants, and says nothing else, when there are none", () => {
+    const { container } = renderWithMessages(block({ sides: [] }));
 
+    expect(container).toHaveTextContent(/^Add participants to track scores$/);
+  });
+
+  it("lists the only side and asks for participants, without a button or a missing score", () => {
+    renderWithMessages(block({ gameStatus: GameStatus.COMPLETE, sides: noScore.slice(1) }));
+
+    expect(listed()).toEqual(["Team Beta"]);
+    expect(screen.getByText("The status")).toBeInTheDocument();
     expect(screen.getByText("Add participants to track scores")).toBeInTheDocument();
+    expect(screen.queryByText("No score recorded")).toBeNull();
+    expect(addButton()).toBeNull();
+  });
+
+  it("lists three sides with their totals and no opponents, and does not offer to enter a score", () => {
+    renderWithMessages(block({ sides: [...aWinner, gamma] }));
+
+    expect(listed()).toEqual(["Team Alpha45", "Team Beta38", "Team Gamma"]);
+    expect(screen.getByText("The status")).toBeInTheDocument();
+    expect(screen.queryByText(/ vs /)).toBeNull();
     expect(editButton()).toBeNull();
+    expect(addButton()).toBeNull();
+  });
+
+  it.each([
+    ["a side has no score", [...aWinner, gamma], 1],
+    ["every side has one", [...aWinner, { ...gamma, score: pointsScore(7) }], 0],
+  ])("of a finished game with three sides says that a score is missing when %s", (_what, sides, times) => {
+    renderWithMessages(block({ gameStatus: GameStatus.COMPLETE, sides }));
+
+    expect(screen.queryAllByText("No score recorded")).toHaveLength(times);
   });
 
   it.each([
@@ -87,8 +120,8 @@ describe("GameScoreBlock", () => {
     expect(editButton() !== null).toBe(offers);
     expect(addButton()).toBeNull();
 
-    for (const participants of [noScore, oneSideWithoutScore]) {
-      rerender(block({ gameStatus, canUpdate, participants }));
+    for (const sides of [noScore, oneSideWithoutScore]) {
+      rerender(block({ gameStatus, canUpdate, sides }));
       expect(addButton() !== null).toBe(offers);
       expect(editButton()).toBeNull();
     }
@@ -110,8 +143,8 @@ describe("GameScoreBlock", () => {
   ])(
     "of a %s game says %j with different totals, %j with equal ones and %j without a score",
     (gameStatus, different, equal, missing) => {
-      const said = (participants: GameDetailFragment["participants"]) => {
-        const { unmount } = renderWithMessages(block({ gameStatus, participants }));
+      const said = (sides: GameDetailFragment["sides"]) => {
+        const { unmount } = renderWithMessages(block({ gameStatus, sides }));
         const texts = ["Winner", "Tie", "No score recorded"].filter((text) =>
           screen.queryByText(text),
         );
@@ -128,7 +161,7 @@ describe("GameScoreBlock", () => {
   );
 
   it("keeps the focus on the button when a first score arrives", () => {
-    const { rerender } = renderWithMessages(block({ participants: noScore }));
+    const { rerender } = renderWithMessages(block({ sides: noScore }));
     addButton()?.focus();
 
     rerender(block());
@@ -150,8 +183,8 @@ describe("GameScoreBlock", () => {
     ["Add Score", "Team Alpha vs Team Beta", noScore],
   ])(
     "%s opens the form in place of %s, and Cancel brings both back with the focus on the button",
-    async (name, shown, participants) => {
-      openForm({ participants });
+    async (name, shown, sides) => {
+      openForm({ sides });
       expect(screen.queryByText(shown)).toBeNull();
       await waitFor(() => expect(screen.getByLabelText("Team Alpha")).toHaveFocus());
 
@@ -166,18 +199,17 @@ describe("GameScoreBlock", () => {
     const { rerender } = openForm();
     fireEvent.change(screen.getByLabelText("Team Alpha"), { target: { value: "51" } });
 
-    rerender(block({ revision: 1, participants: teamSides(pointsScore(47), pointsScore(40)) }));
+    rerender(block({ revision: 1, sides: teamSides(pointsScore(47), pointsScore(40)) }));
     expect(screen.getByLabelText("Team Alpha")).toHaveValue(51);
 
-    const [, beta] = aWinner.edges;
-    const gamma = { node: mockTeam({ id: "12", name: "Team Gamma" }) };
-    rerender(block({ revision: 2, participants: { edges: [beta, gamma] } }));
+    const [, beta] = aWinner;
+    rerender(block({ revision: 2, sides: [beta, gamma] }));
     expect(screen.getByLabelText("Team Beta")).toHaveValue(38);
     expect(screen.getByLabelText("Team Gamma")).toHaveValue(0);
   });
 
   it("opens a score of sets with the focus in its first set", async () => {
-    openForm({ ...tennisDoubles, participants: noScore });
+    openForm({ ...tennisDoubles, sides: noScore });
 
     await waitFor(() =>
       expect(screen.getByRole("spinbutton", { name: "Team Alpha, Set 1" })).toHaveFocus(),
@@ -187,7 +219,7 @@ describe("GameScoreBlock", () => {
   it("opens the sets of a score with the focus in the last one", async () => {
     openForm({
       ...tennisDoubles,
-      participants: teamSides(tennisScore(1, [6, 3]), tennisScore(1, [4, 6])),
+      sides: teamSides(tennisScore(1, [6, 3]), tennisScore(1, [4, 6])),
     });
 
     await waitFor(() =>
@@ -213,7 +245,7 @@ describe("GameScoreBlock", () => {
   });
 
   it("shows the matchup with the status when a side has no score", () => {
-    renderWithMessages(block({ participants: oneSideWithoutScore }));
+    renderWithMessages(block({ sides: oneSideWithoutScore }));
 
     expect(screen.getByText("Team Alpha vs Team Beta")).toHaveClass("max-w-full", "wrap-anywhere");
     expect(screen.getByText("The status")).toBeInTheDocument();
@@ -228,9 +260,7 @@ describe("GameScoreBlock", () => {
   });
 
   it("shows only the matchup for a score of a kind it does not know", () => {
-    renderWithMessages(
-      block({ gameStatus: GameStatus.COMPLETE, participants: unknownScoreSides }),
-    );
+    renderWithMessages(block({ gameStatus: GameStatus.COMPLETE, sides: unknownScoreSides }));
 
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.queryByText("No score recorded")).toBeNull();
@@ -239,6 +269,8 @@ describe("GameScoreBlock", () => {
   it.each<[string, Partial<GameDetailFragment>]>([
     ["the person may no longer update the game", { canUpdate: false }],
     ["the game is forfeited", { gameStatus: GameStatus.FORFEITED }],
+    ["a side left", { sides: aWinner.slice(1) }],
+    ["a third side joined", { sides: [...aWinner, gamma] }],
   ])("closes the form for good when %s", async (_case, change) => {
     const { rerender } = openForm();
 

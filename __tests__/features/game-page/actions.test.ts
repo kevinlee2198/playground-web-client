@@ -58,7 +58,6 @@ const START = "2026-03-10T19:00";
 const editor: GameMemberFragment = {
   id: "m1",
   user: {
-    __typename: "User",
     id: "10",
     firstName: "Bob",
     lastName: "Jones",

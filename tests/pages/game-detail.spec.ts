@@ -41,9 +41,10 @@ import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
+  mockAthletes,
   mockGame,
-  mockIndividual,
   mockLoggedGame,
+  mockSingles,
   mockTeam,
   mockUserRef,
   nothingAllowed,
@@ -52,7 +53,7 @@ import {
   tennisDoubles,
   tennisScore,
   type MockGame,
-  type MockTeam,
+  type MockSide,
 } from "../fixtures/mock-data/games";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
@@ -62,7 +63,7 @@ const longNamed = mockUserRef(
   "Bartholomew Maximilian Featherstonehaugh-Cholmondeley-Marjoribanks",
 );
 
-const scoredTeams = buildConnection([
+const scoredTeams = [
   mockTeam({
     id: "p1",
     name: "Team A",
@@ -73,15 +74,15 @@ const scoredTeams = buildConnection([
     name: "Team B",
     score: pointsScore(38),
   }),
-]);
+];
 
 const rosteredGame: Partial<MockGame> = {
   gameStatus: "COMPLETE",
-  participants: buildConnection([
+  sides: [
     mockTeam({
       id: "p1",
       name: "Team A",
-      roster: [mockUserRef("user-alice", "Alice Example")],
+      athletes: mockAthletes(mockUserRef("user-alice", "Alice Example")),
       score: pointsScore(45),
     }),
     mockTeam({
@@ -89,7 +90,7 @@ const rosteredGame: Partial<MockGame> = {
       name: "Team B",
       score: pointsScore(38),
     }),
-  ]),
+  ],
 };
 
 function retryOfRead(stats: Locator) {
@@ -271,7 +272,7 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerGamePage(next, {
       gameStatus: "COMPLETE",
-      participants: scoredTeams,
+      sides: scoredTeams,
     });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(
@@ -344,7 +345,7 @@ test.describe("Game Detail Page", () => {
   }) => {
     const game: Partial<MockGame> = {
       gameStatus: "COMPLETE",
-      participants: scoredTeams,
+      sides: scoredTeams,
       ...nothingAllowed,
     };
     answerGamePage(next, game, null);
@@ -370,7 +371,7 @@ test.describe("Game Detail Page", () => {
     answerGamePage(next, {
       sportType: "BASEBALL",
       gameStatus: "COMPLETE",
-      participants: buildConnection([mockTeam({ id: "p1", name: "Team A", roster: [alice] })]),
+      sides: [mockTeam({ id: "p1", name: "Team A", athletes: mockAthletes(alice) })],
       media: buildConnection([mockVideoMedia()]),
     });
     await authenticatedPage.goto("/en/game/game-1");
@@ -409,10 +410,10 @@ test.describe("Game Detail Page", () => {
         next,
         {
           gameStatus,
-          participants: buildConnection([
-            mockTeam({ id: "p1", name: "Team A", roster: [alice] }),
+          sides: [
+            mockTeam({ id: "p1", name: "Team A", athletes: mockAthletes(alice) }),
             mockTeam({ id: "p2", name: "Team B" }),
-          ]),
+          ],
           ...nothingAllowed,
         },
         { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 12 })] },
@@ -432,17 +433,17 @@ test.describe("Game Detail Page", () => {
     {
       what: "a team",
       game: {
-        participants: buildConnection([mockTeam({ name: "Home", roster: [longNamed] })]),
+        sides: [mockTeam({ name: "Home", athletes: mockAthletes(longNamed) })],
       },
     },
     {
       what: "a singles game",
       game: mockLoggedGame({
         id: "game-1",
-        participants: buildConnection([
-          mockIndividual({ id: "side-1", participant: longNamed }),
-          mockIndividual({ id: "side-2", participant: mockUserRef("user-bob", "Bob") }),
-        ]),
+        sides: [
+          mockSingles(longNamed, { id: "side-1" }),
+          mockSingles(mockUserRef("user-bob", "Bob"), { id: "side-2" }),
+        ],
       }),
     },
   ]) {
@@ -475,7 +476,7 @@ test.describe("Game Detail Page", () => {
     answerGamePage(next, {
       gameStatus: "POSTPONED" as GameStatus,
       visibility: "SECRET" as GameVisibility,
-      participants: scoredTeams,
+      sides: scoredTeams,
     });
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
@@ -493,10 +494,10 @@ test.describe("Game Detail Page", () => {
       sportType: "CRICKET" as SportType,
       metadata: { __typename: "CricketGameMetadata" } as unknown as GameMetadataFragment,
       gameStatus: "COMPLETE",
-      participants: buildConnection([
+      sides: [
         mockTeam({ id: "p1", name: "Team A", score }),
         mockTeam({ id: "p2", name: "Team B", score }),
-      ]),
+      ],
     });
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");
@@ -767,7 +768,7 @@ test.describe("Game Detail Page", () => {
       authenticatedPage,
       next,
     }) => {
-      answerGamePage(next, { participants: buildConnection([mockTeam({ name: oneLongWord })]) });
+      answerGamePage(next, { sides: [mockTeam({ name: oneLongWord })] });
       await authenticatedPage.goto("/en/game/game-1");
       const teamOptions = authenticatedPage.getByRole("button", { name: "Team options" });
       await waitUntilLive(teamOptions);
@@ -1095,7 +1096,7 @@ test.describe("Game Detail Page", () => {
       {
         gameStatus: "COMPLETE",
         ...nothingAllowed,
-        participants: buildConnection([mockTeam({ roster: [alice] })]),
+        sides: [mockTeam({ athletes: mockAthletes(alice) })],
       },
       { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 23 })] },
     );
@@ -1117,7 +1118,7 @@ test.describe("Game Detail Page", () => {
     answerGamePage(next, {
       visibility: "PUBLIC",
       ...nothingAllowed,
-      participants: buildConnection([mockTeam({ id: "team-a", canJoin: true })]),
+      sides: [mockTeam({ id: "team-a", canJoin: true })],
     });
     next.onFetch(
       answer(AddUserToTeamInstanceDocument, ({ input }) => {
@@ -1129,12 +1130,12 @@ test.describe("Game Detail Page", () => {
           visibility: "PUBLIC",
           ...nothingAllowed,
           canLeave: true,
-          participants: buildConnection([
+          sides: [
             mockTeam({
               id: "team-a",
-              roster: [mockUserRef(TEST_BACKEND_USER_ID, "Test Player")],
+              athletes: mockAthletes(mockUserRef(TEST_BACKEND_USER_ID, "Test Player")),
             }),
-          ]),
+          ],
         });
         return {
           data: {
@@ -1164,18 +1165,18 @@ test.describe("Game Detail Page", () => {
   }) => {
     const alice = mockUserRef("user-alice", "Alice Example");
     const bob = mockUserRef("user-bob", "Bob Example");
-    const doubles = (revision: number, team: MockTeam): Partial<MockGame> => ({
+    const doubles = (revision: number, team: MockSide): Partial<MockGame> => ({
       ...tennisDoubles,
       ...nothingAllowed,
       revision,
-      participants: buildConnection([team]),
+      sides: [team],
     });
-    answerGamePage(next, doubles(1, mockTeam({ roster: [alice], canJoin: true })));
+    answerGamePage(next, doubles(1, mockTeam({ athletes: mockAthletes(alice), canJoin: true })));
     await page.goto("/en/game/game-1");
     const joinButton = page.getByRole("button", { name: "Join Team" });
     await waitUntilLive(joinButton);
 
-    answerGamePage(next, doubles(2, mockTeam({ roster: [alice, bob] })));
+    answerGamePage(next, doubles(2, mockTeam({ athletes: mockAthletes(alice, bob) })));
     next.onFetch(
       answer(AddUserToTeamInstanceDocument, () => ({
         data: {
@@ -1202,7 +1203,7 @@ test.describe("Game Detail Page", () => {
       authenticatedPage: page,
       next,
     }) => {
-      answerGamePage(next, { participants: buildConnection([mockTeam()]) });
+      answerGamePage(next, { sides: [mockTeam()] });
       next.onFetch(answer(AddGameParticipantDocument, () => new Response(null, { status: 500 })));
       await page.setViewportSize({ width, height: 667 });
       await page.goto("/en/game/game-1");
@@ -1235,7 +1236,7 @@ test.describe("Game Detail Page", () => {
   }) => {
     const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
     let failed = 0;
-    answerGamePage(next, { participants: buildConnection([mockTeam()]) });
+    answerGamePage(next, { sides: [mockTeam()] });
     next.onFetch(
       answer(AddGameParticipantDocument, () => {
         failed += 1;
@@ -1280,7 +1281,7 @@ test.describe("Game Detail Page", () => {
   }) => {
     const { promise: failure, resolve: fail } = Promise.withResolvers<Response>();
     let requests = 0;
-    answerGamePage(next, { participants: buildConnection([mockTeam()]) });
+    answerGamePage(next, { sides: [mockTeam()] });
     next.onFetch(
       answer(AddGameParticipantDocument, () => {
         requests += 1;
@@ -1332,14 +1333,14 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerGamePage(next, {
       ...nothingAllowed,
-      participants: buildConnection([
+      sides: [
         mockTeam({
           id: "team-a",
           name: "Team A",
-          roster: [mockUserRef("user-alice", "Alice Example")],
+          athletes: mockAthletes(mockUserRef("user-alice", "Alice Example")),
         }),
         mockTeam({ id: "team-b", name: "Team B" }),
-      ]),
+      ],
     });
     await page.goto("/en/game/game-1");
 
@@ -1359,7 +1360,7 @@ test.describe("Game Detail Page", () => {
     await expect(page.getByRole("main").getByText(/join/i)).toHaveCount(0);
   });
 
-  test("authenticated: singles side with no participant shows as a former player", async ({
+  test("authenticated: singles side with nobody in it shows as Athlete", async ({
     authenticatedPage,
     next,
   }) => {
@@ -1372,18 +1373,13 @@ test.describe("Game Detail Page", () => {
         tennisBestOf: 3,
         tiebreakFinalSet: true,
       },
-      participants: buildConnection([
-        mockIndividual({
+      sides: [
+        mockSingles(mockUserRef("user-99", "Alice Example"), {
           id: "p1",
-          participant: mockUserRef("user-99", "Alice Example"),
           score: tennisScore(2, [6, 3, 6]),
         }),
-        mockIndividual({
-          id: "p2",
-          participant: null,
-          score: tennisScore(1, [4, 6, 2]),
-        }),
-      ]),
+        mockSingles(null, { id: "p2", score: tennisScore(1, [4, 6, 2]) }),
+      ],
     });
     await authenticatedPage.goto("/en/game/game-1");
 
@@ -1392,7 +1388,7 @@ test.describe("Game Detail Page", () => {
       .filter({ has: authenticatedPage.getByRole("img", { name: "Tennis" }) });
     await expect(hero.getByText("Alice Example")).toBeVisible();
     await expect(
-      hero.getByText("Former player", { exact: true }),
+      hero.getByText("Athlete", { exact: true }),
     ).toBeVisible();
 
     const participantsSection = authenticatedPage.locator("section").filter({
@@ -1402,10 +1398,10 @@ test.describe("Game Detail Page", () => {
       participantsSection.getByRole("link", { name: "Alice Example" }),
     ).toBeVisible();
     await expect(
-      participantsSection.getByText("Former player", { exact: true }),
+      participantsSection.getByText("Athlete", { exact: true }),
     ).toBeVisible();
     await expect(
-      participantsSection.getByRole("link", { name: "Former player" }),
+      participantsSection.getByRole("link", { name: "Athlete" }),
     ).toHaveCount(0);
   });
 
@@ -1423,18 +1419,16 @@ test.describe("Game Detail Page", () => {
         tennisBestOf: null,
         tiebreakFinalSet: true,
       },
-      participants: buildConnection([
-        mockIndividual({
+      sides: [
+        mockSingles(mockUserRef("user-1", "Alice Example"), {
           id: "p1",
-          participant: mockUserRef("user-1", "Alice Example"),
           score: tennisScore(2, [6, 6]),
         }),
-        mockIndividual({
+        mockSingles(mockUserRef("user-2", "Bob Example"), {
           id: "p2",
-          participant: mockUserRef("user-2", "Bob Example"),
           score: tennisScore(0, [3, 4]),
         }),
-      ]),
+      ],
     });
     next.onFetch(
       answer(SaveGameScoreDocument, ({ input }) => {
@@ -1483,15 +1477,12 @@ test("authenticated: adding the score of a complete game shows it, with the focu
   answerGamePage(next, {
     gameStatus: "COMPLETE",
     revision: 1,
-    participants: buildConnection([
-      mockTeam({ id: "p1", name: "Team A" }),
-      mockTeam({ id: "p2", name: "Team B" }),
-    ]),
+    sides: [mockTeam({ id: "p1", name: "Team A" }), mockTeam({ id: "p2", name: "Team B" })],
   });
   await authenticatedPage.goto("/en/game/game-1");
   await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
 
-  answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, participants: scoredTeams });
+  answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, sides: scoredTeams });
   next.onFetch(
     answer(SaveGameScoreDocument, () => ({
       data: { saveGameScore: { __typename: "SaveGameScoreResponse" as const } },
@@ -1514,7 +1505,7 @@ test("authenticated: a click at the edge of a score does not change it", async (
   authenticatedPage: page,
   next,
 }) => {
-  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  answerGamePage(next, { gameStatus: "COMPLETE", sides: scoredTeams });
   await page.goto("/en/game/game-1");
   await openScoreForm(page);
 
@@ -1529,14 +1520,10 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
   function players(longNamedScore: SideScoreFragment, bobScore: SideScoreFragment) {
-    return buildConnection([
-      mockIndividual({ id: "p1", participant: longNamed, score: longNamedScore }),
-      mockIndividual({
-        id: "p2",
-        participant: mockUserRef("user-bob", "Bob Example"),
-        score: bobScore,
-      }),
-    ]);
+    return [
+      mockSingles(longNamed, { id: "p1", score: longNamedScore }),
+      mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "p2", score: bobScore }),
+    ];
   }
 
   const longTennisGame = {
@@ -1547,7 +1534,7 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
       tennisBestOf: 5,
       tiebreakFinalSet: true,
     },
-    participants: players(
+    sides: players(
       tennisScore(2, [7, [6, 4], 7, [6, 10]]),
       tennisScore(2, [[6, 5], 7, [6, 3], 7]),
     ),
@@ -1662,7 +1649,7 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     answerGamePage(next, {
       ...longTennisGame,
       gameStatus: "IN_PROGRESS",
-      participants: players(
+      sides: players(
         tennisScore(3, [7, [6, 4], 7, [6, 10], 7]),
         tennisScore(2, [[6, 5], 7, [6, 3], 7, [6, 8]]),
       ),
@@ -1687,7 +1674,7 @@ test("authenticated: a typed number replaces the old one, and a failed save keep
   authenticatedPage: page,
   next,
 }) => {
-  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  answerGamePage(next, { gameStatus: "COMPLETE", sides: scoredTeams });
   next.onFetch(answer(SaveGameScoreDocument, () => new Response(null, { status: 500 })));
   await page.goto("/en/game/game-1");
   await openScoreForm(page);
@@ -1708,7 +1695,7 @@ test("authenticated: a clicked number is replaced by what is typed", async ({
   authenticatedPage: page,
   next,
 }) => {
-  answerGamePage(next, { gameStatus: "COMPLETE", participants: scoredTeams });
+  answerGamePage(next, { gameStatus: "COMPLETE", sides: scoredTeams });
   await page.goto("/en/game/game-1");
   await openScoreForm(page);
 
@@ -1737,12 +1724,12 @@ test.describe("ending a game", () => {
     answerGamePage(next, {
       gameStatus: "IN_PROGRESS",
       revision: 1,
-      participants: scoredTeams,
+      sides: scoredTeams,
     });
     await authenticatedPage.goto("/en/game/game-1");
     await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toBeVisible();
 
-    answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, participants: scoredTeams });
+    answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, sides: scoredTeams });
     next.onFetch(
       answer(EndGameDocument, () => ({
         data: { endGame: { __typename: "EndGameResponse" as const } },
@@ -1763,7 +1750,7 @@ test.describe("ending a game", () => {
     answerGamePage(next, {
       gameStatus: "IN_PROGRESS",
       revision: 1,
-      participants: scoredTeams,
+      sides: scoredTeams,
     });
     await authenticatedPage.goto("/en/game/game-1");
     const endButton = authenticatedPage.getByRole("button", { name: "End Game" });
@@ -1772,7 +1759,7 @@ test.describe("ending a game", () => {
     answerGamePage(next, {
       gameStatus: "CANCELLED",
       revision: 2,
-      participants: scoredTeams,
+      sides: scoredTeams,
     });
     next.onFetch(
       answer(EndGameDocument, () => ({
@@ -1797,7 +1784,7 @@ test.describe("ending a game", () => {
     answerGamePage(next, {
       gameStatus: "IN_PROGRESS",
       revision: 1,
-      participants: scoredTeams,
+      sides: scoredTeams,
     });
     await authenticatedPage.goto("/en/game/game-1");
     const main = authenticatedPage.getByRole("main");

@@ -1,22 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) => {
-    if (key === "game.participants.removeMemberAt") {
-      return `Remove member ${values?.name} (${values?.position} of ${values?.count})`;
-    }
-    const map: Record<string, string> = {
-      "game.participants.joinGame": "Join Game",
-      "game.participants.leaveGame": "Leave Game",
-      "game.participants.removeMember": "Remove member",
-      "game.participants.noParticipants": "No participants",
-      "game.participants.formerPlayer": "Former player",
-      "game.participants.hiddenPlayer": "Hidden player",
-    };
-    return map[key] ?? key;
-  },
-}));
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/features/game-page/participant-actions", () => ({
   addIndividualParticipant: vi.fn(),
@@ -41,55 +25,24 @@ import {
 } from "@/features/game-page/participant-actions";
 import { IndividualParticipantList } from "@/features/game-page/individual-participant-list";
 import { toast } from "@/components/ui/toast";
-import type { GameParticipantFragment } from "@/graphql/game.generated";
+import {
+  mockGuest,
+  mockSingles,
+  mockUserRef,
+  nameless,
+} from "../../../tests/fixtures/mock-data/games";
 
-const otherParticipant = {
-  __typename: "IndividualParticipant",
-  id: "11",
-  participant: {
-    __typename: "User",
-    id: "2",
-    username: "bob",
-    displayName: "Bob",
-    avatarUrl: null,
-  },
-} as unknown as GameParticipantFragment;
-
-const mine = {
-  ...otherParticipant,
-  id: "12",
-  participant: {
-    ...(otherParticipant as never as { participant: object }).participant,
-    id: "1",
-  },
-} as unknown as GameParticipantFragment;
-
-const formerPlayerSide: GameParticipantFragment = {
-  __typename: "IndividualParticipant",
-  id: "13",
-  participant: null,
-  score: null,
-};
-
-const hiddenSide: GameParticipantFragment = {
-  __typename: "IndividualParticipant",
-  id: "14",
-  participant: { __typename: "HiddenUser" },
-  score: null,
-};
-
-const guestSide: GameParticipantFragment = {
-  __typename: "IndividualParticipant",
-  id: "16",
-  participant: { __typename: "GuestParticipant", id: "guest-1", displayName: "Gus" },
-  score: null,
-};
+const bobsSide = mockSingles(mockUserRef("2", "Bob"), { id: "11" });
+const mine = mockSingles(mockUserRef("1", "Me"), { id: "12" });
+const emptySide = mockSingles(null, { id: "13" });
+const namelessSide = mockSingles(nameless, { id: "14" });
+const guestSide = mockSingles(mockGuest("Gus"), { id: "16" });
 
 type Props = Parameters<typeof IndividualParticipantList>[0];
 
 function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
-    participants: [otherParticipant],
+    sides: [bobsSide],
     gameId: "1",
     currentUserId: "1",
     canJoin: false,
@@ -97,7 +50,7 @@ function renderList(overrides: Partial<Props> = {}) {
     canManageParticipants: false,
     ...overrides,
   };
-  return render(<IndividualParticipantList {...props} />);
+  return renderWithMessages(<IndividualParticipantList {...props} />);
 }
 
 beforeEach(() => {
@@ -109,11 +62,11 @@ beforeEach(() => {
 
 describe("IndividualParticipantList", () => {
   it("shows Join by the server's answer alone", () => {
-    const { rerender } = renderList({ participants: [mine], canJoin: true });
+    const { rerender } = renderList({ sides: [mine], canJoin: true });
     expect(screen.getByText("Join Game")).toBeTruthy();
     rerender(
       <IndividualParticipantList
-        participants={[mine]}
+        sides={[mine]}
         gameId="1"
         currentUserId="1"
         canJoin={false}
@@ -133,84 +86,61 @@ describe("IndividualParticipantList", () => {
   });
 
   it("shows only Leave to someone already in", () => {
-    renderList({ participants: [mine], canLeave: true });
+    renderList({ sides: [mine], canLeave: true });
     expect(screen.getAllByRole("button")).toEqual([
       screen.getByRole("button", { name: "Leave Game" }),
     ]);
   });
 
   it('hides "Leave game" when canLeave is false', () => {
-    renderList({ participants: [mine], canLeave: false });
+    renderList({ sides: [mine], canLeave: false });
     expect(screen.queryByText("Leave Game")).toBeNull();
     expect(screen.queryByText("Join Game")).toBeNull();
   });
 
-  it("shows a side with no participant as a former player, without a profile link", () => {
-    renderList({ participants: [otherParticipant, formerPlayerSide] });
-    const label = screen.getByText("Former player");
-    expect(label.closest("a")).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
-  });
+  describe.each([
+    ["nobody in it", emptySide],
+    ["somebody without a name", namelessSide],
+  ])("a side with %s", (_who, side) => {
+    it("is shown as Athlete, with a plain picture and no profile link", () => {
+      const { container } = renderList({ sides: [bobsSide, side] });
 
-  it("names the former player in the remove button label", () => {
-    renderList({
-      participants: [otherParticipant, formerPlayerSide],
-      canManageParticipants: true,
+      expect(screen.getByText("Athlete").closest("a")).toBeNull();
+      expect(screen.getAllByRole("link")).toHaveLength(1);
+      expect(
+        container.querySelectorAll('[data-slot="avatar"][aria-hidden="true"] svg'),
+      ).toHaveLength(1);
     });
-    expect(screen.getByLabelText("Remove member Former player")).toBeTruthy();
-  });
 
-  it("never treats a former-player side as the viewer", () => {
-    renderList({
-      participants: [formerPlayerSide],
-      canJoin: true,
-      canLeave: true,
-    });
-    expect(screen.queryByText("Leave Game")).toBeNull();
-    expect(screen.getByText("Join Game")).toBeTruthy();
-  });
+    it("can be removed", async () => {
+      renderList({ sides: [bobsSide, side], canManageParticipants: true });
 
-  it("shows a hidden side as Hidden player, with a decorative avatar and no profile link", () => {
-    const { container } = renderList({
-      participants: [otherParticipant, formerPlayerSide, hiddenSide],
-    });
-    expect(screen.getByText("Hidden player").closest("a")).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(1);
-    expect(
-      container.querySelectorAll('[data-slot="avatar"][aria-hidden="true"] svg'),
-    ).toHaveLength(1);
-  });
+      fireEvent.click(screen.getByLabelText("Remove member Athlete"));
 
-  it("names the hidden player in the remove button label and removes that side", async () => {
-    renderList({
-      participants: [otherParticipant, hiddenSide],
-      canManageParticipants: true,
+      await waitFor(() =>
+        expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", {
+          id: side.id,
+        }),
+      );
     });
-    fireEvent.click(screen.getByLabelText("Remove member Hidden player"));
-    await waitFor(() =>
-      expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", { id: "14" }),
-    );
-  });
 
-  it("never treats a hidden side as the viewer", () => {
-    renderList({
-      participants: [hiddenSide],
-      canJoin: true,
-      canLeave: true,
+    it("is never the viewer's", () => {
+      renderList({ sides: [side], canJoin: true, canLeave: true });
+
+      expect(screen.queryByText("Leave Game")).toBeNull();
+      expect(screen.getByText("Join Game")).toBeTruthy();
     });
-    expect(screen.queryByText("Leave Game")).toBeNull();
-    expect(screen.getByText("Join Game")).toBeTruthy();
   });
 
   it("lists a guest by name, without a profile link", () => {
-    renderList({ participants: [guestSide] });
+    renderList({ sides: [guestSide] });
     expect(screen.getByText("Gus").closest("a")).toBeNull();
-    expect(screen.queryByText("No participants")).toBeNull();
+    expect(screen.queryByText(/no participants/i)).toBeNull();
   });
 
-  it("tells two hidden sides' remove buttons apart by position and removes the one chosen", async () => {
+  it("tells the remove buttons of two sides without a name apart by position and removes the one chosen", async () => {
     renderList({
-      participants: [guestSide, hiddenSide, { ...hiddenSide, id: "15" }],
+      sides: [guestSide, namelessSide, { ...namelessSide, id: "15" }],
       canManageParticipants: true,
     });
 
@@ -218,11 +148,11 @@ describe("IndividualParticipantList", () => {
       screen.getAllByRole("button", { name: /^Remove member/ }).map((b) => b.getAttribute("aria-label")),
     ).toEqual([
       "Remove member Gus",
-      "Remove member Hidden player (2 of 3)",
-      "Remove member Hidden player (3 of 3)",
+      "Remove member Athlete (2 of 3)",
+      "Remove member Athlete (3 of 3)",
     ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove member Hidden player (3 of 3)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove member Athlete (3 of 3)" }));
     await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", { id: "15" }));
   });
 
@@ -234,7 +164,7 @@ describe("IndividualParticipantList", () => {
       "Leave Game",
       removeIndividualParticipant,
       { id: "12" },
-      { participants: [otherParticipant, mine], canLeave: true },
+      { sides: [bobsSide, mine], canLeave: true },
     ],
     ["Remove member Bob", removeIndividualParticipant, { id: "11" }, { canJoin: true }],
   ])(

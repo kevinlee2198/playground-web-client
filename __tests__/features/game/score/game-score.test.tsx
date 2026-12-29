@@ -3,12 +3,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { GameScore } from "@/features/game/score/game-score";
 import { sidesScore } from "@/features/game/score/side-scores";
 import type { SideScoreFragment } from "@/graphql/game.generated";
-import {
-  mockTeam,
-  pointsScore,
-  setsScore,
-  tennisScore,
-} from "../../../../tests/fixtures/mock-data/games";
+import { pointsScore, setsScore, tennisScore } from "../../../../tests/fixtures/mock-data/games";
 import { emulateReducedMotion } from "../../../helpers/reduced-motion";
 import { WithMessages } from "../../../helpers/render-with-messages";
 
@@ -18,8 +13,8 @@ function gameScore(a: SideScoreFragment, b: SideScoreFragment, showResult = fals
   return (
     <GameScore
       score={score}
-      participantA={mockTeam({ id: "1", name: "Team A" })}
-      participantB={mockTeam({ id: "2", name: "Team B" })}
+      nameA="Team A"
+      nameB="Team B"
       statusPill={<span>Live</span>}
       showResult={showResult}
     />

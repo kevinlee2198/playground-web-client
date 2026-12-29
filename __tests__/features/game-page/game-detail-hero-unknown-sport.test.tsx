@@ -16,7 +16,7 @@ function renderHero(overrides: Partial<GameDetailFragment>) {
     <GameDetailHero
       game={basketballGameDetail({
         ...unknownSport,
-        participants: unknownScoreSides,
+        sides: unknownScoreSides,
         ...overrides,
       })}
     />,

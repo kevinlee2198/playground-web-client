@@ -1,9 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { answerGamePage } from "../fixtures/game-answers";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
-import { mockTeam, mockUserRef, nothingAllowed } from "../fixtures/mock-data/games";
+import { mockAthletes, mockTeam, mockUserRef, nothingAllowed } from "../fixtures/mock-data/games";
 import { test, expect } from "../fixtures/test-fixtures";
 
 const maya = mockUserRef("user-maya", "Maya Lee");
@@ -19,7 +18,7 @@ async function openBasketball(page: Page, next: NextFixture, third = longName) {
       gameStatus: "COMPLETE",
       ...nothingAllowed,
       canEnterStats: true,
-      participants: buildConnection([mockTeam({ name: "Home", roster: [maya, noor, third] })]),
+      sides: [mockTeam({ name: "Home", athletes: mockAthletes(maya, noor, third) })],
     },
     {
       BASKETBALL: [
@@ -49,7 +48,7 @@ async function openBasketball(page: Page, next: NextFixture, third = longName) {
 }
 
 async function openFootball(page: Page, next: NextFixture) {
-  const roster = Array.from({ length: 60 }, (_, i) =>
+  const players = Array.from({ length: 60 }, (_, i) =>
     mockUserRef(`user-${i + 1}`, `Player ${i + 1}`),
   );
   answerGamePage(next, {
@@ -59,7 +58,7 @@ async function openFootball(page: Page, next: NextFixture) {
     gameStatus: "COMPLETE",
     ...nothingAllowed,
     canEnterStats: true,
-    participants: buildConnection([mockTeam({ name: "Home", roster })]),
+    sides: [mockTeam({ name: "Home", athletes: mockAthletes(...players) })],
   });
   await page.goto("/en/game/game-football");
   const grid = page.getByRole("grid", { name: "Offense Home" });

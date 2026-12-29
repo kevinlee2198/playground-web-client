@@ -3,10 +3,12 @@ import type { GameListFragment } from "@/features/game/game-list.generated";
 import {
   GameStatus,
   GameVisibility,
+  ParticipationType,
   SportType,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import { pointsScore } from "../../tests/fixtures/mock-data/games";
+import { teamSides } from "./team-sides";
 
 export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
   return {
@@ -27,28 +29,8 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
     viewerInvitation: null,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Los Angeles", state: "CA" } },
-    participants: {
-      edges: [
-        {
-          node: {
-            __typename: "TeamInstance",
-            id: "1",
-            name: "Team Alpha",
-            roster: [], guests: [],
-            score: pointsScore(45),
-          },
-        },
-        {
-          node: {
-            __typename: "TeamInstance",
-            id: "2",
-            name: "Team Beta",
-            roster: [], guests: [],
-            score: pointsScore(38),
-          },
-        },
-      ],
-    },
+    participationType: ParticipationType.TEAM,
+    sides: teamSides(pointsScore(45), pointsScore(38)),
     ...overrides,
   };
 }

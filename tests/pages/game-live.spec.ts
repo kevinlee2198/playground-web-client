@@ -6,11 +6,11 @@ import {
   answerVisitedGamePage,
 } from "../fixtures/game-answers";
 import { serveGameEvents } from "../fixtures/game-events";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   type MockGame,
-  type MockTeam,
+  type MockSide,
+  mockAthletes,
   mockGame,
   mockTeam,
   mockUserRef,
@@ -24,18 +24,18 @@ import { expect, test } from "../fixtures/test-fixtures";
 const maya = mockUserRef("user-maya", "Maya Lee");
 const NOT_LIVE = "Not live. Reconnecting…";
 
-function game(revision: number, homeScore: number, homeRoster = [maya]): MockGame {
+function game(revision: number, homeScore: number, homePlayers = [maya]): MockGame {
   return mockGame({
     id: "game-live",
     revision,
     gameStatus: "IN_PROGRESS",
     ...nothingAllowed,
     canEnterStats: true,
-    participants: buildConnection([
+    sides: [
       mockTeam({
         id: "home",
         name: "Home Team",
-        roster: homeRoster,
+        athletes: mockAthletes(...homePlayers),
         score: pointsScore(homeScore),
       }),
       mockTeam({
@@ -43,21 +43,21 @@ function game(revision: number, homeScore: number, homeRoster = [maya]): MockGam
         name: "Away Team",
         score: pointsScore(4),
       }),
-    ]),
+    ],
   });
 }
 
 function scoredGame(
   revision: number,
-  home: MockTeam["score"],
-  away: MockTeam["score"],
+  home: MockSide["score"],
+  away: MockSide["score"],
 ): MockGame {
   return {
     ...game(revision, 0),
-    participants: buildConnection([
+    sides: [
       mockTeam({ id: "home", name: "Home Team", score: home }),
       mockTeam({ id: "away", name: "Away Team", score: away }),
-    ]),
+    ],
   };
 }
 
@@ -262,10 +262,10 @@ test("a live update changes the buttons", async ({ authenticatedPage: page, next
     id: "game-live",
     revision: 5,
     ...tennisDoubles,
-    participants: buildConnection([
-      mockTeam({ id: "home", name: "Home Team", roster: [maya], canJoin: true }),
-      mockTeam({ id: "away", name: "Away Team", roster: [noah, olive] }),
-    ]),
+    sides: [
+      mockTeam({ id: "home", name: "Home Team", athletes: mockAthletes(maya), canJoin: true }),
+      mockTeam({ id: "away", name: "Away Team", athletes: mockAthletes(noah, olive) }),
+    ],
   });
   answerGamePage(next, planned);
   const events = await serveGameEvents(page);
@@ -282,10 +282,10 @@ test("a live update changes the buttons", async ({ authenticatedPage: page, next
     revision: 6,
     gameStatus: "IN_PROGRESS",
     ...tennisDoubles,
-    participants: buildConnection([
-      mockTeam({ id: "home", name: "Home Team", roster: [maya, noah] }),
-      mockTeam({ id: "away", name: "Away Team", roster: [olive], canJoin: true }),
-    ]),
+    sides: [
+      mockTeam({ id: "home", name: "Home Team", athletes: mockAthletes(maya, noah) }),
+      mockTeam({ id: "away", name: "Away Team", athletes: mockAthletes(olive), canJoin: true }),
+    ],
   });
   (await events.subscription()).change(started);
 

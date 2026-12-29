@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { buildConnection } from "../../tests/fixtures/mock-data/connection";
 import {
+  mockAthletes,
   mockGame,
-  mockIndividual,
+  mockSingles,
   mockTeam,
   mockUserRef,
   type MockGame,
@@ -17,7 +17,7 @@ const singlesWith = (userId: string, overrides?: Partial<MockGame>) =>
       tennisBestOf: 3,
       tiebreakFinalSet: true,
     },
-    participants: buildConnection([mockIndividual({ participant: mockUserRef(userId, "Test Player") })]),
+    sides: [mockSingles(mockUserRef(userId, "Test Player"))],
     ...overrides,
   });
 
@@ -30,10 +30,10 @@ it("lets the viewer of a mocked game join only while they do not play in it", ()
 it("lets the viewer of a mocked game leave only while they play in it, alone or in a team", () => {
   const teamWith = (userId: string) =>
     mockGame({
-      participants: buildConnection([
+      sides: [
         mockTeam({ id: "empty" }),
-        mockTeam({ id: "full", roster: [mockUserRef(userId, "Test Player")] }),
-      ]),
+        mockTeam({ id: "full", athletes: mockAthletes(mockUserRef(userId, "Test Player")) }),
+      ],
     });
 
   expect(singlesWith("somebody-else").canLeave).toBe(false);

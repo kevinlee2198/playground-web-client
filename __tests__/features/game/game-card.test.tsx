@@ -25,9 +25,14 @@ vi.mock("next-intl", async (importOriginal) => ({
 
 import { GameCard } from "@/features/game/game-card";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
-import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
-import { SportFormat } from "@/lib/constants";
-import { pointsScore } from "../../../tests/fixtures/mock-data/games";
+import { GameStatus, GameVisibility, ParticipationType } from "@/graphql/enums.generated";
+import {
+  mockSingles,
+  mockTeam,
+  mockUserRef,
+  nameless,
+  pointsScore,
+} from "../../../tests/fixtures/mock-data/games";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { teamSides } from "../../helpers/team-sides";
@@ -84,7 +89,7 @@ describe("GameCard", () => {
             game={basketballGameCard({
               ...unknownSport,
               gameStatus,
-              participants: unknownScoreSides,
+              sides: unknownScoreSides,
             })}
           />,
         );
@@ -102,7 +107,7 @@ describe("GameCard", () => {
 
     it("has a title without a matchup", () => {
       renderWithMessages(
-        <GameCard game={basketballGameCard({ ...unknownSport, participants: { edges: [] } })} />,
+        <GameCard game={basketballGameCard({ ...unknownSport, sides: [] })} />,
       );
       expect(screen.getByText("Game Details")).toBeInTheDocument();
     });
@@ -211,8 +216,8 @@ describe("GameCard", () => {
     ["one side has", pointsScore(45)],
     ["both sides have", null],
   ])("shows only the matchup of a complete game when %s no score", (_who, scoreA) => {
-    const participants = teamSides(scoreA, null);
-    renderWithMessages(<GameCard game={basketballGameCard({ participants })} />);
+    const sides = teamSides(scoreA, null);
+    renderWithMessages(<GameCard game={basketballGameCard({ sides })} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.queryByText(/^(45|0|Winner|Tie|No score recorded)$/)).not.toBeInTheDocument();
   });
@@ -224,8 +229,8 @@ describe("GameCard", () => {
     [GameStatus.IN_PROGRESS, 38, undefined],
     [GameStatus.FORFEITED, 45, undefined],
   ])("of a %s game with %i to 38 says %s", (gameStatus, pointsA, result) => {
-    const participants = teamSides(pointsScore(pointsA), pointsScore(38));
-    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus, participants })} />);
+    const sides = teamSides(pointsScore(pointsA), pointsScore(38));
+    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus, sides })} />);
     expect(screen.queryByText(/^(Winner|Tie)$/)?.textContent).toBe(result);
   });
 
@@ -245,11 +250,38 @@ describe("GameCard", () => {
   it("renders an upcoming game without a score block", () => {
     const upcoming = basketballGameCard({
       gameStatus: GameStatus.SCHEDULED,
-      participants: teamSides(pointsScore(45), pointsScore(38)),
+      sides: teamSides(pointsScore(45), pointsScore(38)),
     });
     renderWithMessages(<GameCard game={upcoming} />);
     expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
     expect(screen.queryByText("45")).not.toBeInTheDocument();
+  });
+
+  describe("without exactly two sides", () => {
+    const [alpha, beta] = teamSides(pointsScore(45), null);
+    const gamma = mockTeam({ id: "12", name: "Team Gamma", score: pointsScore(0) });
+
+    it.each([
+      ["one side of a planned game", GameStatus.SCHEDULED, [beta], ["Team Beta"]],
+      [
+        "three sides of a planned game without totals",
+        GameStatus.SCHEDULED,
+        [alpha, beta, gamma],
+        ["Team Alpha", "Team Beta", "Team Gamma"],
+      ],
+      [
+        "three sides of a finished game, each with the total it has",
+        GameStatus.COMPLETE,
+        [alpha, beta, gamma],
+        ["Team Alpha45", "Team Beta", "Team Gamma0"],
+      ],
+    ])("lists %s", (_what, gameStatus, sides, listed) => {
+      renderWithMessages(<GameCard game={basketballGameCard({ gameStatus, sides })} />);
+
+      expect(screen.getAllByRole("listitem").map((side) => side.textContent)).toEqual(listed);
+      expect(screen.queryByText(/ vs |Winner|Tie/)).not.toBeInTheDocument();
+      expect(screen.getByText("Basketball · 5v5")).toBeInTheDocument();
+    });
   });
 
   it("says that an upcoming game has not started, when it starts and the reader's own time", () => {
@@ -272,7 +304,7 @@ describe("GameCard", () => {
       <GameCard
         game={basketballGameCard({
           gameStatus: GameStatus.SCHEDULED,
-          participants: { edges: [] },
+          sides: [],
         })}
       />,
     );
@@ -332,45 +364,20 @@ describe("GameCard", () => {
     expect(card?.className).toContain("from-sport-basketball");
   });
 
-  it("names a singles side with no participant as a former player", () => {
+  it.each([
+    ["nobody in it", null],
+    ["somebody without a name", nameless],
+  ])("names a singles side with %s Athlete", (_who, person) => {
     const game = basketballGameCard({
       gameStatus: GameStatus.SCHEDULED,
-      sportType: SportType.TENNIS,
-      metadata: {
-        __typename: "TennisGameMetadata",
-        tennisFormat: SportFormat.SINGLES,
-        tennisBestOf: 3,
-        tiebreakFinalSet: true,
-      },
-      participants: {
-        edges: [
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "1",
-              participant: {
-                __typename: "User",
-                id: "7",
-                displayName: "Alice",
-                username: "alice",
-                profilePicture: null,
-              },
-              score: null,
-            },
-          },
-          {
-            node: {
-              __typename: "IndividualParticipant",
-              id: "2",
-              participant: null,
-              score: null,
-            },
-          },
-        ],
-      },
+      participationType: ParticipationType.INDIVIDUAL,
+      sides: [
+        mockSingles(mockUserRef("7", "Alice"), { id: "1" }),
+        mockSingles(person, { id: "2" }),
+      ],
     });
     renderWithMessages(<GameCard game={game} />);
-    expect(screen.getByText("Alice vs Former player")).toBeInTheDocument();
+    expect(screen.getByText("Alice vs Athlete")).toBeInTheDocument();
   });
 
   describe("who you follow", () => {

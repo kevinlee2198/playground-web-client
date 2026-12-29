@@ -6,9 +6,14 @@ import {
 import { withStats } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockSoccerStatsRow } from "../fixtures/mock-data/game-stats";
-import { mockGame, mockTeam, mockUserRef, pointsScore } from "../fixtures/mock-data/games";
+import {
+  mockAthletes,
+  mockGame,
+  mockTeam,
+  mockUserRef,
+  pointsScore,
+} from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
 import { answerViewer } from "../fixtures/viewer-answers";
 
@@ -38,10 +43,10 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
       minutesPerPeriod: 25,
     },
     gameStatus: "COMPLETE",
-    participants: buildConnection([
-      mockTeam({ id: "p1", name: "Home", roster: [maya], score: pointsScore(1) }),
+    sides: [
+      mockTeam({ id: "p1", name: "Home", athletes: mockAthletes(maya), score: pointsScore(1) }),
       mockTeam({ id: "p2", name: "Away", score: pointsScore(1) }),
-    ]),
+    ],
   });
   const saves: SaveSoccerStatsMutationVariables["input"]["stats"][] = [];
   next.onFetch(

@@ -2,10 +2,9 @@ import type { Locator } from "@playwright/test";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage } from "../fixtures/game-answers";
 import { waitUntilLive } from "../fixtures/live-control";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import {
-  mockIndividual,
   mockLoggedGame,
+  mockSingles,
   mockUserRef,
   nothingAllowed,
 } from "../fixtures/mock-data/games";
@@ -95,16 +94,10 @@ test.describe("logged game page on a 320px-wide phone", () => {
             profilePicture: null,
           },
         },
-        participants: buildConnection([
-          mockIndividual({
-            id: "participant-long",
-            participant: mockUserRef("user-long", longName),
-          }),
-          mockIndividual({
-            id: "participant-bob",
-            participant: mockUserRef("user-bob", "Bob Example"),
-          }),
-        ]),
+        sides: [
+          mockSingles(mockUserRef("user-long", longName), { id: "side-long" }),
+          mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "side-bob" }),
+        ],
       }),
     );
     await authenticatedPage.goto("/en/game/game-logged-1");

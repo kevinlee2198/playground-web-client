@@ -1,18 +1,12 @@
 import { STAT_CATEGORIES, type StatCategoryKey, type StatsRows } from "@/features/stats/categories";
-import type { UserRef } from "@/lib/types/game";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { mockUserRef } from "../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { SortableStatsGrid } from "../../helpers/sortable-stats-grid";
 import { CATEGORY_KEYS } from "../../helpers/stat-fields";
 
-const ALICE: UserRef = {
-  __typename: "User",
-  id: "7",
-  displayName: "Alice Example",
-  username: "alice",
-  profilePicture: null,
-};
+const ALICE = mockUserRef("7", "Alice Example");
 
 type Fixture = "values" | "nulls" | "zeros";
 

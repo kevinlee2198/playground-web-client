@@ -1,20 +1,25 @@
 import { GameStats } from "@/features/stats/game-stats";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { GameStatus, SportType } from "@/graphql/enums.generated";
-import type {
-  GameParticipant_IndividualParticipant_Fragment,
-  GuestParticipantFragment,
-} from "@/graphql/game.generated";
+import { GameStatus, ParticipationType, SportType } from "@/graphql/enums.generated";
 import {
   type GameStatsSnapshot,
   SPORT_CATEGORIES,
   type StatCategoryKey,
   type StatsRows,
 } from "@/features/stats/categories";
-import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
-import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";
-import { mockTeam, nothingAllowed, type MockTeam } from "../../../tests/fixtures/mock-data/games";
+import {
+  mockAthletes,
+  mockGuest,
+  mockSingles,
+  mockTeam,
+  mockUserRef,
+  nameless,
+  nothingAllowed,
+  type MockPerson,
+  type MockSide,
+  type MockUserRef,
+} from "../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { StatsProviders, storeOf } from "../../helpers/sortable-stats-grid";
 import { CATEGORY_KEYS, statFieldsOf } from "../../helpers/stat-fields";
@@ -26,25 +31,10 @@ const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-function user(id: string, displayName: string): UserRef {
-  return {
-    __typename: "User",
-    id,
-    displayName,
-    username: displayName.toLowerCase(),
-    profilePicture: null,
-  };
-}
-
-const alice = user("1", "Alice");
-const bob = user("2", "Bob");
-const carol = user("3", "Carol");
-const hidden: GameUser_HiddenUser_Fragment = { __typename: "HiddenUser" };
-const guest: GuestParticipantFragment = {
-  __typename: "GuestParticipant",
-  id: "4",
-  displayName: "Gus Guest",
-};
+const alice = mockUserRef("1", "Alice");
+const bob = mockUserRef("2", "Bob");
+const carol = mockUserRef("3", "Carol");
+const guest = mockGuest("Gus Guest");
 
 const NEEDS_ACCOUNTS =
   "Stats can be kept only for players with an account. Guests need an account first.";
@@ -59,7 +49,7 @@ type RowOfEveryCategory = {
   ? Row
   : never;
 
-function rowWith(player: UserRef, value: 1 | null) {
+function rowWith(player: MockUserRef,value: 1 | null) {
   const fields = CATEGORY_KEYS.flatMap(statFieldsOf).map((field) => [field, value]);
   return {
     ...Object.fromEntries(fields),
@@ -68,16 +58,11 @@ function rowWith(player: UserRef, value: 1 | null) {
   } as RowOfEveryCategory;
 }
 
-const rowOf = (player: UserRef) => rowWith(player, 1);
-const clearedRowOf = (player: UserRef) => rowWith(player, null);
+const rowOf = (player: MockUserRef) => rowWith(player, 1);
+const clearedRowOf = (player: MockUserRef) => rowWith(player, null);
 
-function team(
-  id: string,
-  name: string,
-  roster: MockTeam["roster"],
-  guests: GuestParticipantFragment[] = [],
-): MockTeam {
-  return mockTeam({ id, name, roster, guests });
+function team(id: string, name: string | null, people: MockPerson[]): MockSide {
+  return mockTeam({ id, name, athletes: mockAthletes(...people) });
 }
 
 function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -86,32 +71,20 @@ function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     sportType: SportType.BASKETBALL,
     gameStatus: GameStatus.COMPLETE,
     ...WATCHER,
-    participants: {
-      edges: [
-        { node: team("10", "Home", [alice, hidden]) },
-        { node: team("11", "Away", [bob]) },
-      ],
-    },
+    participationType: ParticipationType.TEAM,
+    sides: [team("10", "Home", [alice, nameless]), team("11", "Away", [bob])],
     ...overrides,
   } as GameDetailFragment;
 }
 
 function singlesGame(
-  sides: GameParticipant_IndividualParticipant_Fragment["participant"][],
+  people: (MockPerson | null)[],
   overrides: Partial<GameDetailFragment> = {},
 ) {
   return teamGame({
     sportType: SportType.TENNIS,
-    participants: {
-      edges: sides.map((participant, index) => ({
-        node: {
-          __typename: "IndividualParticipant",
-          id: String(10 + index),
-          participant,
-          score: null,
-        },
-      })),
-    },
+    participationType: ParticipationType.INDIVIDUAL,
+    sides: people.map((person, index) => mockSingles(person, { id: String(10 + index) })),
     ...overrides,
   });
 }
@@ -225,7 +198,7 @@ describe("when the stats section shows", () => {
   });
 
   it("says there are no stats yet when a game has no players to enter them for", () => {
-    renderStats(teamGame({ ...STAFF, participants: { edges: [] } }), { BASKETBALL: [] });
+    renderStats(teamGame({ ...STAFF, sides: [] }), { BASKETBALL: [] });
 
     expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
@@ -246,29 +219,32 @@ describe("the groups of players", () => {
     expect(grids()).toEqual(["Home: Alice", "Away: Bob"]);
   });
 
-  it("counts hidden members, as the team card does", () => {
+  it("counts members without a name, as the team card does", () => {
     renderStats(teamGame(), { BASKETBALL: [rowOf(alice)] });
 
     expect(trigger(/^Home/)).toHaveTextContent("2 members");
     expect(trigger(/^Away/)).toHaveTextContent("1 member");
   });
 
-  it("puts the sides of a singles game together, former and hidden players included", () => {
-    renderStats(singlesGame([alice, hidden, null]), { TENNIS: [rowOf(alice), rowOf(carol)] });
+  it("puts the sides of a singles game together, and counts a player without a name but no empty side", () => {
+    renderStats(singlesGame([alice, nameless, null]), { TENNIS: [rowOf(alice), rowOf(carol)] });
 
     expect(trigger(/^Players/)).toHaveTextContent("2 members");
     expect(grids()).toEqual(["Players: Alice"]);
   });
 
-  it("does not count a guest in a singles game or give them a row", () => {
-    renderStats(singlesGame([alice, guest]), { TENNIS: [rowOf(alice)] });
+  it.each([
+    ["a singles game", singlesGame([alice, guest]), "Players"],
+    ["a team", teamGame({ sides: [team("10", "Home", [alice, guest])] }), "Home"],
+  ])("counts a guest in %s, without a row for them", (_where, game, name) => {
+    renderStats(game, { BASKETBALL: [rowOf(alice)], TENNIS: [rowOf(alice)] });
 
-    expect(trigger(/^Players/)).toHaveTextContent("1 member");
-    expect(grids()).toEqual(["Players: Alice"]);
+    expect(trigger(new RegExp(`^${name}`))).toHaveTextContent("2 members");
+    expect(grids()).toEqual([`${name}: Alice`]);
   });
 
   it.each([
-    ["hidden", hidden, "No stats yet"],
+    ["without a name", nameless, "No stats yet"],
     ["guests", guest, NEEDS_ACCOUNTS],
   ])("has no group for a singles game whose sides are all %s", (_who, side, text) => {
     renderStats(singlesGame([side, side], STAFF), { TENNIS: [] });
@@ -285,10 +261,10 @@ describe("the groups of players", () => {
 });
 
 describe("a team without rows", () => {
-  const edges = [{ node: team("10", "Home", [], [guest]) }, { node: team("11", "Away", [alice]) }];
+  const sides = [team("10", "Home", [guest]), team("11", "Away", [alice])];
 
   it("tells someone who may enter stats that guests need an account", () => {
-    renderStats(teamGame({ ...STAFF, participants: { edges } }), {});
+    renderStats(teamGame({ ...STAFF, sides }), {});
 
     expect(grids()).toEqual([NEEDS_ACCOUNTS, "Away: Alice"]);
   });
@@ -297,17 +273,17 @@ describe("a team without rows", () => {
     ["only their own", SELF_REPORTER],
     ["none", WATCHER],
   ])("says there are no stats yet to someone who may enter %s", (_what, answers) => {
-    renderStats(teamGame({ ...answers, participants: { edges } }), { BASKETBALL: [rowOf(alice)] });
+    renderStats(teamGame({ ...answers, sides }), { BASKETBALL: [rowOf(alice)] });
 
     expect(grids()).toEqual(["No stats yet", "Away: Alice"]);
   });
 
   it.each([
     ["nobody", []],
-    ["only hidden players", [hidden]],
-  ])("does not speak of guests on a team with %s", (_who, roster) => {
-    const participants = { edges: [{ node: team("10", "Home", roster) }] };
-    renderStats(teamGame({ ...STAFF, participants }), {});
+    ["only players without a name", [nameless]],
+    ["a guest and a player without a name", [guest, nameless]],
+  ])("does not speak of guests on a team with %s", (_who, athletes) => {
+    renderStats(teamGame({ ...STAFF, sides: [team("10", "Home", athletes)] }), {});
 
     expect(grids()).toEqual(["No stats yet"]);
   });
@@ -403,19 +379,15 @@ describe("names a person entered", () => {
   }
 
   it("are left as written by a browser that translates the page", () => {
-    const edges = [
-      { node: team("10", "Home", [alice]) },
-      { node: { ...team("11", "", [bob, carol]), name: null } },
-    ];
-    renderStats(teamGame({ ...STAFF, participants: { edges } }), {});
+    const sides = [team("10", "Home", [alice]), team("11", null, [bob, carol])];
+    renderStats(teamGame({ ...STAFF, sides }), {});
 
     expect(translateOf("Home")).toBe("no");
     expect(translateOf("Bob & Carol")).toBe("no");
   });
 
   it("are not the app's own words for a group", () => {
-    const edges = [{ node: { ...team("10", "", []), name: null } }];
-    renderStats(teamGame({ ...STAFF, participants: { edges } }), {});
+    renderStats(teamGame({ ...STAFF, sides: [team("10", null, [])] }), {});
     expect(translateOf(messages.leagues.team.unnamed)).toBeNull();
 
     renderStats(singlesGame([alice, bob], STAFF), {});

@@ -48,7 +48,7 @@ function user(id: string, displayName: string): UserSearchResultFragment {
 }
 
 function member(id: string, u: UserSearchResultFragment, role: `${GameRole}`) {
-  return { id, role, user: { __typename: "User", ...u } } as GameMemberFragment;
+  return { id, role, user: u } as GameMemberFragment;
 }
 
 function loaded(...members: GameMemberFragment[]) {
@@ -59,12 +59,6 @@ const owner = user("1", "Olivia Owner");
 const erin = user("2", "Erin Editor");
 const sam = user("3", "Sam Searched");
 const tom = user("4", "Tom Typed");
-
-const hiddenEditor = {
-  id: "gm-9",
-  role: GameRole.EDITOR,
-  user: { __typename: "HiddenUser" },
-} as unknown as GameMemberFragment;
 
 const worked = { kind: "worked", data: {} };
 const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
@@ -204,16 +198,20 @@ describe("ManageEditorsDialog", () => {
     expect(screen.getByPlaceholderText("Search users…")).toHaveFocus();
   });
 
-  it("adding someone who is already an editor lists them once", async () => {
+  it("an added editor takes the place of the entry with the same id", async () => {
     mockReadMembers.mockResolvedValue(
-      loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor),
+      loaded(
+        member("gm-1", owner, "OWNER"),
+        member("gm-2", erin, "EDITOR"),
+        member("gm-9", tom, "EDITOR"),
+      ),
     );
     mockAddEditor.mockResolvedValue(added("gm-9", sam));
     await openDialog();
 
     await pressAdd();
 
-    await waitFor(() => expect(screen.queryByText("Hidden player")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Tom Typed")).not.toBeInTheDocument());
     expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
       "@oliviaowner",
       "@erineditor",
@@ -524,43 +522,16 @@ describe("ManageEditorsDialog", () => {
     });
   });
 
-  describe("with a hidden editor", () => {
-    beforeEach(() => {
-      mockReadMembers.mockResolvedValue(
-        loaded(member("gm-1", owner, "OWNER"), member("gm-2", erin, "EDITOR"), hiddenEditor),
-      );
-    });
+  it("transfers ownership to an editor by account id", async () => {
+    mockTransfer.mockResolvedValue(worked);
+    await openDialog();
 
-    it("shows a hidden editor as Hidden player, without a username", async () => {
-      renderWithMessages(dialog(true));
+    fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
+    await screen.findByText(
+      "Are you sure you want to transfer ownership to Erin Editor? You will become an editor.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
 
-      await screen.findByText("Hidden player");
-      expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
-        "@oliviaowner",
-        "@erineditor",
-      ]);
-    });
-
-    it("offers no transfer or remove control on a hidden editor", async () => {
-      renderWithMessages(dialog(true));
-
-      await screen.findByText("Hidden player");
-      expect(screen.getAllByRole("button", { name: "Transfer Ownership" })).toHaveLength(1);
-      expect(screen.getAllByRole("button", { name: "Remove Editor" })).toHaveLength(1);
-    });
-
-    it("transfers ownership to a visible editor by account id", async () => {
-      mockTransfer.mockResolvedValue(worked);
-      renderWithMessages(dialog(true));
-
-      const [erinTransfer] = await screen.findAllByRole("button", { name: "Transfer Ownership" });
-      fireEvent.click(erinTransfer);
-      await screen.findByText(
-        "Are you sure you want to transfer ownership to Erin Editor? You will become an editor.",
-      );
-      fireEvent.click(screen.getByRole("button", { name: "Transfer Ownership" }));
-
-      await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith("alice", "7", erin.id));
-    });
+    await waitFor(() => expect(mockTransfer).toHaveBeenCalledWith("alice", "7", erin.id));
   });
 });

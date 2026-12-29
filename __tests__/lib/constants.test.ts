@@ -8,10 +8,8 @@ import {
   getFormats,
   getSportBgClass,
   getSportFgClass,
-  getSportParticipationType,
   getSportWashClass,
   isKnownSport,
-  ParticipationType,
   StatusesByChoice,
 } from "@/lib/constants";
 import { unknownSport } from "../helpers/unknown-sport";
@@ -36,16 +34,6 @@ describe("a sport's format", () => {
     const formats = format ? assertEnumType(getNamedType(format.type)).getValues() : [];
 
     expect(getFormats(sport).toSorted()).toEqual(formats.map(({ name }) => name).toSorted());
-  });
-
-  it("is played by teams, or by people in singles", () => {
-    const sides = Object.values(SportType).flatMap((sport) =>
-      getFormats(sport).map((format) => [format, getSportParticipationType(sport, format)]),
-    );
-
-    expect(sides).toEqual(
-      sides.map(([format]) => [format, format === "SINGLES" ? "INDIVIDUAL" : "TEAM"]),
-    );
   });
 
   it.each(Object.values(SportType).flatMap((sport) => getFormats(sport).map((format) => [sport, format])))(
@@ -89,13 +77,12 @@ describe("values from a newer server", () => {
     expect(isKnownSport(undefined)).toBe(false);
   });
 
-  it("gives an unknown sport the neutral surface and teams", () => {
+  it("gives an unknown sport the neutral surface", () => {
     const { sportType } = unknownSport;
 
     expect(getSportBgClass(sportType)).toBe("bg-card");
     expect(getSportWashClass(sportType)).toBe("bg-card");
     expect(getSportFgClass(sportType)).toBe("text-foreground");
-    expect(getSportParticipationType(sportType, null)).toBe(ParticipationType.TEAM);
   });
 
   it("reads an unknown format or metadata type as no format", () => {

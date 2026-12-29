@@ -3,7 +3,6 @@ import { ChosenVenueDocument } from "@/features/game-page/form/chosen-venue.gene
 import { LatestGamesAtVenueDocument, VenuePageDocument } from "@/features/venue/venue-page.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { mockTeam, pointsScore } from "../fixtures/mock-data/games";
 import { mockVenue } from "../fixtures/mock-data/venue";
@@ -16,18 +15,18 @@ const VENUE = "/en/venue/9";
 
 function sides(nameA: string, nameB: string, scores?: [number, number]) {
   const [a, b] = scores?.map(pointsScore) ?? [null, null];
-  return buildConnection([
+  return [
     mockTeam({ id: `side-${nameA}`, name: nameA, score: a }),
     mockTeam({ id: `side-${nameB}`, name: nameB, score: b }),
-  ]);
+  ];
 }
 
-const coming = mockGameCard({ id: "game-coming", participants: sides("Reds", "Blues") });
+const coming = mockGameCard({ id: "game-coming", sides: sides("Reds", "Blues") });
 const finished = mockGameCard({
   id: "game-finished",
   gameStatus: "FINALIZED",
   startDate: "2026-01-06T00:00:00Z",
-  participants: sides("Greens", "Golds", [21, 17]),
+  sides: sides("Greens", "Golds", [21, 17]),
 });
 
 test.describe("Venue Page", () => {
@@ -198,7 +197,7 @@ test.describe("Venue Page", () => {
       sports: ["BASKETBALL", "SOCCER", "TENNIS", "VOLLEYBALL", "PICKLEBALL"],
     });
     answerVenueGames(next, {
-      coming: [mockGameCard({ participants: sides(unbroken, "Blues") })],
+      coming: [mockGameCard({ sides: sides(unbroken, "Blues") })],
       latest: [finished],
     });
     await page.goto(VENUE);

@@ -1,27 +1,30 @@
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import type { GameListFragment } from "@/features/game/game-list.generated";
-import { buildConnection } from "./connection";
-import { mockIndividual, mockUserRef, startInNewYork } from "./games";
+import { mockSingles, mockUserRef, participationTypeOf, startInNewYork } from "./games";
 
 export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
-  const { startDate = new Date().toISOString() } = overrides;
+  const {
+    startDate = new Date().toISOString(),
+    metadata = {
+      __typename: "BasketballGameMetadata",
+      basketballFormat: "FIVE_ON_FIVE",
+      periods: null,
+    },
+  } = overrides;
   return {
     id: "game-1",
     ...startInNewYork(startDate),
     startDay: null,
     startedAt: null,
     sportType: "BASKETBALL",
-    metadata: {
-      __typename: "BasketballGameMetadata",
-      basketballFormat: "FIVE_ON_FIVE",
-      periods: null,
-    },
+    metadata,
+    participationType: participationTypeOf(metadata),
     gameStatus: "SCHEDULED",
     visibility: "PUBLIC",
     viewerInvitation: null,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Test City", state: "TS" } },
-    participants: { edges: [] },
+    sides: [],
     ...overrides,
   };
 }
@@ -53,16 +56,10 @@ export function mockRecentDateOnlyGame() {
       tiebreakFinalSet: true,
     },
     gameStatus: "COMPLETE",
-    participants: buildConnection([
-      mockIndividual({
-        id: "participant-alice",
-        participant: mockUserRef("user-alice", "Alice Example"),
-      }),
-      mockIndividual({
-        id: "participant-bob",
-        participant: mockUserRef("user-bob", "Bob Example"),
-      }),
-    ]),
+    sides: [
+      mockSingles(mockUserRef("user-alice", "Alice Example"), { id: "side-alice" }),
+      mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "side-bob" }),
+    ],
   });
   return { day, cardDate, game };
 }

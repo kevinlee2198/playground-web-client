@@ -61,46 +61,35 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import {
-  mockIndividual,
+  mockAthletes,
+  mockGuest,
+  mockSingles,
   mockTeam,
+  mockUserRef,
+  nameless,
   nothingAllowed,
-  type MockTeam,
+  type MockPerson,
+  type MockSide,
 } from "../../../tests/fixtures/mock-data/games";
 
-const myTeam = mockTeam({
-  id: "7",
-  name: "Hawks",
-  roster: [
-    {
-      __typename: "User",
-      id: "1",
-      displayName: "Me",
-      username: "me",
-      profilePicture: null,
-    },
-  ],
-});
+const me = mockUserRef("1", "Me");
 
-const bob = {
-  __typename: "User",
-  id: "2",
-  displayName: "Bob",
-  username: "bob",
-  profilePicture: null,
-} as const;
+const bob = mockUserRef("2", "Bob");
 
-const bobsTeam: MockTeam = { ...myTeam, roster: [bob], canJoin: true };
+const teamOf = (...people: MockPerson[]) =>
+  mockTeam({ id: "7", name: "Hawks", athletes: mockAthletes(...people) });
 
-const emptyTeam: MockTeam = { ...myTeam, roster: [], canJoin: true };
+const myTeam = teamOf(me);
 
-const teamWithHidden: MockTeam = {
-  ...myTeam,
-  roster: [...myTeam.roster, { __typename: "HiddenUser" }],
-};
+const bobsTeam: MockSide = { ...teamOf(bob), canJoin: true };
+
+const emptyTeam: MockSide = { ...teamOf(), canJoin: true };
+
+const teamWithNameless = teamOf(me, nameless);
 
 function participants(
   answers: Partial<GameDetailFragment>,
-  teams: MockTeam[] = [],
+  teams: MockSide[] = [],
   gameStatus = "SCHEDULED",
 ) {
   const game = {
@@ -110,7 +99,8 @@ function participants(
     gameStatus,
     visibility: "PUBLIC",
     viewerInvitation: null,
-    participants: { edges: teams.map((node) => ({ node })) },
+    participationType: "TEAM",
+    sides: teams,
     ...nothingAllowed,
     ...answers,
   } as unknown as GameDetailFragment;
@@ -174,16 +164,17 @@ describe("GameParticipants of a singles game", () => {
       tennisBestOf: 3,
       tiebreakFinalSet: true,
     },
+    participationType: "INDIVIDUAL",
   } as const;
 
   it.each([
     ["canJoin", "Join Game", bob],
-    ["canLeave", "Leave Game", myTeam.roster[0]],
+    ["canLeave", "Leave Game", me],
     ["canAddParticipants", "Remove member Bob", bob],
-  ] as const)("%s shows %s and nothing else", (answer, name, participant) => {
+  ] as const)("%s shows %s and nothing else", (answer, name, person) => {
     renderParticipants({
       ...singles,
-      participants: { edges: [{ node: mockIndividual({ participant }) }] },
+      sides: [mockSingles(person)],
       [answer]: true,
     });
 
@@ -196,12 +187,10 @@ describe("GameParticipants of a singles game", () => {
   ])("offers $offered to a third person when canJoin is $canJoin", ({ canJoin, offered }) => {
     renderParticipants({
       ...singles,
-      participants: {
-        edges: [
-          { node: mockIndividual({ id: "11", participant: bob }) },
-          { node: mockIndividual({ id: "12", participant: { ...bob, id: "3" } }) },
-        ],
-      },
+      sides: [
+        mockSingles(bob, { id: "11" }),
+        mockSingles(mockUserRef("3", "Cat"), { id: "12" }),
+      ],
       canJoin,
     });
 
@@ -209,10 +198,10 @@ describe("GameParticipants of a singles game", () => {
   });
 });
 
-describe("GameParticipants hidden team member", () => {
-  it("shows a hidden team member as Hidden player, without a link, a You badge or a remove control", () => {
-    renderParticipants({ canAddParticipants: true }, [teamWithHidden]);
-    const hiddenName = screen.getByText("Hidden player");
+describe("GameParticipants team member without a name", () => {
+  it("shows them as Athlete, without a link, a You badge or a remove control", () => {
+    renderParticipants({ canAddParticipants: true }, [teamWithNameless]);
+    const hiddenName = screen.getByText("Athlete");
     expect(hiddenName.closest("a")).toBeNull();
     expect(screen.getAllByText("You")).toHaveLength(1);
     expect(
@@ -225,23 +214,23 @@ describe("GameParticipants hidden team member", () => {
     ).not.toBeNull();
   });
 
-  it("counts a hidden member in the team size", () => {
-    renderParticipants({ canAddParticipants: true }, [teamWithHidden]);
+  it("counts them in the team size", () => {
+    renderParticipants({ canAddParticipants: true }, [teamWithNameless]);
     expect(screen.getByText("2 members")).toBeTruthy();
   });
 
-  it("lists a team whose only members are hidden instead of showing the empty state", () => {
-    renderParticipants({}, [{ ...myTeam, name: null, roster: [{ __typename: "HiddenUser" }] }]);
-    expect(screen.getByText("Hidden player")).toBeTruthy();
+  it("lists a team of only them instead of showing the empty state", () => {
+    renderParticipants({}, [{ ...teamOf(nameless), name: null }]);
+    expect(screen.getByText("Athlete")).toBeTruthy();
     expect(screen.queryByText("This team is waiting for members")).toBeNull();
   });
 });
 
 describe("GameParticipants guests", () => {
-  const gus = { __typename: "GuestParticipant", id: "1", displayName: "Gus" } as const;
+  const gus = mockGuest("Gus");
 
-  it("lists a team's guests after its members, without a link or a remove control, and counts them", () => {
-    renderParticipants({ canAddParticipants: true }, [{ ...myTeam, guests: [gus] }]);
+  it("lists a team's guests in the server's order, without a link or a remove control, and counts them", () => {
+    renderParticipants({ canAddParticipants: true }, [teamOf(me, gus)]);
 
     const guestName = screen.getByText("Gus");
     expect(
@@ -253,7 +242,7 @@ describe("GameParticipants guests", () => {
   });
 
   it("lists a team of only guests instead of showing the empty state", () => {
-    renderParticipants({}, [{ ...myTeam, roster: [], guests: [gus] }]);
+    renderParticipants({}, [teamOf(gus)]);
 
     expect(screen.getByText("Gus")).toBeInTheDocument();
     expect(screen.getByText("1 member")).toBeInTheDocument();
