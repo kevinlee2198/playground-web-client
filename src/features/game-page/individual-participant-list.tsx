@@ -3,7 +3,7 @@
 import {
   addIndividualParticipant,
   removeIndividualParticipant,
-} from "@/app/[locale]/game/participant-actions";
+} from "@/features/game-page/participant-actions";
 import { getParticipantName } from "@/features/game/score/participant-utils";
 import { HiddenUserAvatar, UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";

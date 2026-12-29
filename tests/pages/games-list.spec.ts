@@ -3,7 +3,7 @@ import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
-import { GamesDocument } from "@/app/api/read/games/games.generated";
+import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";

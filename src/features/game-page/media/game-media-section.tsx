@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { TypographyH3 } from "@/components/ui/typography";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import { Link as LinkIcon, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useId, useRef, useState } from "react";

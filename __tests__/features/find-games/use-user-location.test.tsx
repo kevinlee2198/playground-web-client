@@ -1,7 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useUserLocation } from "@/hooks/use-user-location";
+import { useUserLocation } from "@/features/find-games/use-user-location";
 
 const onFound = vi.fn();
 

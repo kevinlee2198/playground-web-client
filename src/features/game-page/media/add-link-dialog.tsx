@@ -3,7 +3,7 @@
 import {
   addGameMediaLink,
   resolveUrl,
-} from "@/app/[locale]/game/media-actions";
+} from "@/features/game-page/media/media-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";

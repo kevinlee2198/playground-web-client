@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import {
   SaveBasketballStatsDocument,
   type SaveBasketballStatsMutationVariables,

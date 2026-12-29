@@ -1,20 +1,20 @@
 "use client";
 
 import { GameStats } from "@/features/stats/game-stats";
-import { GameDetailActions } from "@/components/game/game-detail-actions";
-import { GameDetailHero } from "@/components/game/game-detail-hero";
-import { GameMediaSection } from "@/components/game/game-media-section";
-import { GameParticipants } from "@/components/game/game-participants";
-import { InvitationActionCard } from "@/components/game/invitation-action-card";
+import { GameDetailActions } from "@/features/game-page/game-detail-actions";
+import { GameDetailHero } from "@/features/game-page/game-detail-hero";
+import { GameMediaSection } from "@/features/game-page/media/game-media-section";
+import { GameParticipants } from "@/features/game-page/game-participants";
+import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
 import { getParticipantName, rosterUserIds } from "@/features/game/score/participant-utils";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
 import { NotLive } from "@/components/playground/not-live";
-import { useGameEvents } from "@/hooks/use-game-events";
+import { useGameEvents } from "@/features/game-page/use-game-events";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameStatsSnapshot } from "@/features/stats/categories";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";

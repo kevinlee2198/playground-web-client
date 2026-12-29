@@ -5,25 +5,25 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
-import { BOSTON_COMMON, bostonCommon } from "../../helpers/location-search";
-import { pickOption } from "../../helpers/pick-option";
-import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
+import { BOSTON_COMMON, bostonCommon } from "../../../helpers/location-search";
+import { pickOption } from "../../../helpers/pick-option";
+import { renderWithMessages, WithMessages } from "../../../helpers/render-with-messages";
 
 const { mockCreateGame, push } = vi.hoisted(() => ({
   mockCreateGame: vi.fn(),
   push: vi.fn(),
 }));
 
-vi.mock("@/app/[locale]/game/actions", () => ({ createGame: mockCreateGame }));
+vi.mock("@/features/game-page/actions", () => ({ createGame: mockCreateGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock(
   "@/components/location/use-location-search",
-  () => import("../../helpers/location-search"),
+  () => import("../../../helpers/location-search"),
 );
 
-import { CreateGameForm } from "@/components/game/create-game-form";
+import { CreateGameForm } from "@/features/game-page/form/create-game-form";
 import { toast } from "@/components/ui/toast";
 
 function renderForm() {

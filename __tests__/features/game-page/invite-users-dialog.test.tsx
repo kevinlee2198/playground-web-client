@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
+import type { GameInvitationFragment } from "@/features/game-page/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { foundPeople } from "../../helpers/found-users";
@@ -17,11 +17,11 @@ const { mockReadInvitations, mockSendInvitations, mockCancelInvitation, mockSear
     mockSearchUsers: vi.fn(),
   }));
 
-vi.mock("@/app/[locale]/game/invitation-actions", () => ({
+vi.mock("@/features/game-page/invitation-actions", () => ({
   sendGameInvitations: mockSendInvitations,
   cancelGameInvitation: mockCancelInvitation,
 }));
-vi.mock("@/app/api/read/game-invitations/read-game-invitations", () => ({
+vi.mock("@/features/game-page/reads/read-game-invitations", () => ({
   readGameInvitations: mockReadInvitations,
 }));
 vi.mock("@/features/search/reads/read-search-users", () => ({
@@ -30,7 +30,7 @@ vi.mock("@/features/search/reads/read-search-users", () => ({
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { InviteUsersDialog } from "@/components/game/invite-users-dialog";
+import { InviteUsersDialog } from "@/features/game-page/invite-users-dialog";
 
 function user(id: string, displayName: string): UserSearchResultFragment {
   return {

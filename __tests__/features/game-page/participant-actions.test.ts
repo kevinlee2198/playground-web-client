@@ -9,7 +9,7 @@ import {
   AddUserToTeamInstanceDocument,
   RemoveGameParticipantDocument,
   RemoveUserFromTeamInstanceDocument,
-} from "@/app/[locale]/game/game-participants.generated";
+} from "@/features/game-page/game-participants.generated";
 import {
   addIndividualParticipant,
   addTeamParticipant,
@@ -17,7 +17,7 @@ import {
   leaveTeam,
   removeIndividualParticipant,
   removeTeamParticipant,
-} from "@/app/[locale]/game/participant-actions";
+} from "@/features/game-page/participant-actions";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();

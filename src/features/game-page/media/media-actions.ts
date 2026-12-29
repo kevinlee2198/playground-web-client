@@ -6,7 +6,7 @@ import {
   AddGameMediaLinkDocument,
   DeleteGameMediaDocument,
   ResolveUrlDocument,
-} from "./game-media.generated";
+} from "./media-actions.generated";
 
 export async function resolveUrl(owner: Owner, url: string, gameId: string) {
   return change(owner, ResolveUrlDocument, { input: { url, gameId } });

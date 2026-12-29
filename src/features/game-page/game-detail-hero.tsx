@@ -1,10 +1,10 @@
 "use client";
 
-import { GameDescription } from "@/components/game/game-description";
+import { GameDescription } from "@/features/game-page/game-description";
 import { GamePlace } from "@/features/game/game-place";
 import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameTime } from "@/features/game/game-time";
-import { GameHeroContent } from "@/components/game/live/game-hero-content";
+import { GameHeroContent } from "@/features/game-page/game-hero-content";
 import { getParticipantName } from "@/features/game/score/participant-utils";
 import { SportBadge } from "@/features/game/sport-badge";
 import { SportIcon } from "@/features/game/sport-icon";

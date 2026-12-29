@@ -1,7 +1,7 @@
 import { loadFeedGames } from "@/features/home/reads/load-feed-games";
-import { loadDiscoverGames } from "@/app/api/read/games/load-games";
-import { DiscoverFeed } from "@/components/game/discover-feed";
-import { discoverSearchOf } from "@/components/game/discover-search";
+import { loadDiscoverGames } from "@/features/find-games/reads/load-games";
+import { DiscoverFeed } from "@/features/find-games/discover-feed";
+import { discoverSearchOf } from "@/features/find-games/discover-search";
 import { ActivityFeed } from "@/features/home/activity-feed";
 import { IntegratedHero } from "@/features/home/integrated-hero";
 import { pageFor } from "@/components/playground/page-for";

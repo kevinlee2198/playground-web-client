@@ -30,7 +30,7 @@ vi.mock("next-intl", async (original) => {
   };
 });
 
-vi.mock("@/components/game/live/game-hero-content", () => ({
+vi.mock("@/features/game-page/game-hero-content", () => ({
   GameHeroContent: ({ game }: { game: { gameStatus: string } }) => (
     <div data-testid="game-hero-content" data-status={game.gameStatus} />
   ),
@@ -44,7 +44,7 @@ vi.mock("@/features/game/sport-badge", () => ({
   ),
 }));
 
-import { GameDetailHero } from "@/components/game/game-detail-hero";
+import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameStatus, type GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";

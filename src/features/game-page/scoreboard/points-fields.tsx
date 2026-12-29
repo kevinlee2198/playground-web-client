@@ -1,5 +1,5 @@
-import type { DraftOf } from "@/components/game/scoreboard/score-draft";
-import { type ScoreIssue, ScoreRows } from "@/components/game/scoreboard/score-rows";
+import type { DraftOf } from "@/features/game-page/scoreboard/score-draft";
+import { type ScoreIssue, ScoreRows } from "@/features/game-page/scoreboard/score-rows";
 
 interface PointsFieldsProps {
   value: DraftOf<"points">;

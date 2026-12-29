@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameRole } from "@/graphql/enums.generated";
-import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
+import type { GameMemberFragment } from "@/features/game-page/manage-editors-dialog.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
@@ -16,12 +16,12 @@ const { mockReadMembers, mockAddEditor, mockRemoveEditor, mockTransfer, mockSear
     mockSearchUsers: vi.fn(),
   }));
 
-vi.mock("@/app/[locale]/game/actions", () => ({
+vi.mock("@/features/game-page/actions", () => ({
   addGameEditor: mockAddEditor,
   removeGameEditor: mockRemoveEditor,
   transferGameOwnership: mockTransfer,
 }));
-vi.mock("@/app/api/read/game-members/read-game-members", () => ({
+vi.mock("@/features/game-page/reads/read-game-members", () => ({
   readGameMembers: mockReadMembers,
 }));
 vi.mock("@/features/search/reads/read-search-users", () => ({
@@ -30,7 +30,7 @@ vi.mock("@/features/search/reads/read-search-users", () => ({
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { ManageEditorsDialog } from "@/components/game/manage-editors-dialog";
+import { ManageEditorsDialog } from "@/features/game-page/manage-editors-dialog";
 import { toast } from "@/components/ui/toast";
 
 function user(id: string, displayName: string): UserSearchResultFragment {

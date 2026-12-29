@@ -1,6 +1,6 @@
 "use client";
 
-import { deleteGame } from "@/app/[locale]/game/actions";
+import { deleteGame } from "@/features/game-page/actions";
 import {
   AlertDialog,
   AlertDialogAction,

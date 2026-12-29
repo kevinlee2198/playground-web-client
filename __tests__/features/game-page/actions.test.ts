@@ -15,12 +15,12 @@ import {
   transferGameOwnership,
   unfinalizeGameResults,
   updateGame,
-} from "@/app/[locale]/game/actions";
+} from "@/features/game-page/actions";
 import {
   AddGameEditorDocument,
   RemoveGameEditorDocument,
   TransferGameOwnershipDocument,
-} from "@/app/[locale]/game/game-editors.generated";
+} from "@/features/game-page/game-editors.generated";
 import {
   CreateGameDocument,
   DeleteGameDocument,
@@ -29,8 +29,8 @@ import {
   StartGameDocument,
   UnfinalizeGameResultsDocument,
   UpdateGameDocument,
-} from "@/app/[locale]/game/game-lifecycle.generated";
-import type { GameMemberFragment } from "@/components/game/manage-editors-dialog.generated";
+} from "@/features/game-page/game-lifecycle.generated";
+import type { GameMemberFragment } from "@/features/game-page/manage-editors-dialog.generated";
 import {
   BasketballFormat,
   GameRole,

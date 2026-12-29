@@ -6,8 +6,8 @@ import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
 
-vi.mock("@/app/[locale]/game/participant-actions", () => ({}));
-vi.mock("@/components/game/add-team-form", () => ({ AddTeamForm: () => null }));
+vi.mock("@/features/game-page/participant-actions", () => ({}));
+vi.mock("@/features/game-page/add-team-form", () => ({ AddTeamForm: () => null }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-import { GameParticipants } from "@/components/game/game-participants";
+import { GameParticipants } from "@/features/game-page/game-participants";
 
 type Participants = GameDetailFragment["participants"];
 

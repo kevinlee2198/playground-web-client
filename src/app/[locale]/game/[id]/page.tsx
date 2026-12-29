@@ -1,6 +1,6 @@
 import { loadViewerId } from "@/components/auth/load-viewer-id";
-import { BackButton } from "@/components/game/back-button";
-import { GameDetailClient } from "@/components/game/live/game-detail-client";
+import { BackButton } from "@/features/game-page/back-button";
+import { GameDetailClient } from "@/features/game-page/game-detail-client";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
@@ -11,7 +11,7 @@ import { userStatsOf } from "@/features/stats/user-stats";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { loadVisibleGame } from "./load-game";
+import { loadVisibleGame } from "@/features/game-page/load-game";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;

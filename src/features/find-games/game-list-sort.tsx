@@ -1,6 +1,6 @@
 "use client";
 
-import { type GameListSearch, GameListSortFields } from "@/components/game/game-list-search";
+import { type GameListSearch, GameListSortFields } from "@/features/find-games/game-list-search";
 import { ChoiceLoading } from "@/components/playground/choice-loading";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";

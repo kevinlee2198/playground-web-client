@@ -13,7 +13,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 
-import { GameListControls } from "@/components/game/game-list-controls";
+import { GameListControls } from "@/features/find-games/game-list-controls";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 

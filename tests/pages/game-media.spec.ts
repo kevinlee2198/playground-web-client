@@ -3,13 +3,13 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   AddGameMediaLinkDocument,
   ResolveUrlDocument,
-} from "@/app/[locale]/game/game-media.generated";
+} from "@/features/game-page/media/media-actions.generated";
 import {
   ConfirmGameMediaUploadDocument,
   RequestUploadDocument,
 } from "@/app/[locale]/upload/upload.generated";
-import { MoreGameMediaDocument } from "@/app/api/read/game-media/game-media.generated";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import { MoreGameMediaDocument } from "@/features/game-page/reads/game-media.generated";
+import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";

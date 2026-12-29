@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/components/game/add-team-form", () => ({
+vi.mock("@/features/game-page/add-team-form", () => ({
   AddTeamForm: ({
     change: [, send],
     onSuccess,
@@ -28,7 +28,7 @@ vi.mock("@/components/game/add-team-form", () => ({
   ),
 }));
 
-vi.mock("@/app/[locale]/game/participant-actions", () => ({
+vi.mock("@/features/game-page/participant-actions", () => ({
   addTeamParticipant: vi.fn(),
   joinTeam: vi.fn(),
   leaveTeam: vi.fn(),
@@ -55,9 +55,9 @@ import {
   joinTeam,
   leaveTeam,
   removeTeamParticipant,
-} from "@/app/[locale]/game/participant-actions";
-import type { AddTeamForm } from "@/components/game/add-team-form";
-import { GameParticipants } from "@/components/game/game-participants";
+} from "@/features/game-page/participant-actions";
+import type { AddTeamForm } from "@/features/game-page/add-team-form";
+import { GameParticipants } from "@/features/game-page/game-participants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import {

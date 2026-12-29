@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { startTransition, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
 
-vi.mock("@/app/api/read/game-media/read-game-media", () => ({ readGameMedia: vi.fn() }));
-vi.mock("@/app/[locale]/game/media-actions", () => ({
+vi.mock("@/features/game-page/reads/read-game-media", () => ({ readGameMedia: vi.fn() }));
+vi.mock("@/features/game-page/media/media-actions", () => ({
   addGameMediaLink: vi.fn(),
   deleteGameMedia: vi.fn(),
   resolveUrl: vi.fn(),
@@ -16,7 +16,7 @@ vi.mock("@/app/[locale]/upload/actions", () => ({
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/components/game/game-media-item", () => ({
+vi.mock("@/features/game-page/media/game-media-item", () => ({
   GameMediaItem: ({
     media,
     canDelete,
@@ -36,15 +36,15 @@ vi.mock("@/components/game/game-media-item", () => ({
   ),
 }));
 
-import { deleteGameMedia } from "@/app/[locale]/game/media-actions";
+import { deleteGameMedia } from "@/features/game-page/media/media-actions";
 import { confirmGameMediaUpload, requestGameMediaUpload } from "@/app/[locale]/upload/actions";
-import { readGameMedia } from "@/app/api/read/game-media/read-game-media";
+import { readGameMedia } from "@/features/game-page/reads/read-game-media";
 import { GameVisibility } from "@/graphql/enums.generated";
 import type { ForwardPageInfo } from "@/lib/graphql-connection";
 import { uploadToS3 } from "@/lib/s3-upload";
 import { toast } from "@/components/ui/toast";
-import { GameMediaSection } from "@/components/game/game-media-section";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import { GameMediaSection } from "@/features/game-page/media/game-media-section";
+import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 
 function edge(id: string, addedById: string) {
   const node: GameMediaFragment = {

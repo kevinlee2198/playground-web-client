@@ -2,21 +2,21 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Profiler } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-vi.mock("@/app/[locale]/game/media-actions", () => ({
+vi.mock("@/features/game-page/media/media-actions", () => ({
   resolveUrl: vi.fn(),
   addGameMediaLink: vi.fn(),
 }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { addGameMediaLink, resolveUrl } from "@/app/[locale]/game/media-actions";
-import { AddLinkDialog } from "@/components/game/add-link-dialog";
-import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
+import { addGameMediaLink, resolveUrl } from "@/features/game-page/media/media-actions";
+import { AddLinkDialog } from "@/features/game-page/media/add-link-dialog";
+import type { LinkPreviewFragment } from "@/features/game-page/media/add-link-dialog.generated";
 import { toast } from "@/components/ui/toast";
 import type { MediaSource, MediaType } from "@/graphql/enums.generated";
-import messages from "../../../messages/en.json";
-import { pressOutsideDialog } from "../../helpers/press-outside";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import messages from "../../../../messages/en.json";
+import { pressOutsideDialog } from "../../../helpers/press-outside";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 type Resolved = Awaited<ReturnType<typeof resolveUrl>>;
 type Added = Awaited<ReturnType<typeof addGameMediaLink>>;

@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 
-vi.mock("@/app/[locale]/game/participant-actions", () => ({
+vi.mock("@/features/game-page/participant-actions", () => ({
   addTeamParticipant: vi.fn(),
 }));
 
@@ -13,8 +13,8 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-import { addTeamParticipant } from "@/app/[locale]/game/participant-actions";
-import { AddTeamForm } from "@/components/game/add-team-form";
+import { addTeamParticipant } from "@/features/game-page/participant-actions";
+import { AddTeamForm } from "@/features/game-page/add-team-form";
 import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
 

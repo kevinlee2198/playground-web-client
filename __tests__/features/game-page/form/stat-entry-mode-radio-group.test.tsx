@@ -1,8 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { StatEntryModeRadioGroup } from "@/components/game/stat-entry-mode-radio-group";
+import { StatEntryModeRadioGroup } from "@/features/game-page/form/stat-entry-mode-radio-group";
 import { StatEntryMode } from "@/graphql/enums.generated";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 describe("StatEntryModeRadioGroup", () => {
   it("renders all options", () => {

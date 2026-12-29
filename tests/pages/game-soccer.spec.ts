@@ -1,4 +1,4 @@
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import {
   SaveSoccerStatsDocument,
   type SaveSoccerStatsMutationVariables,

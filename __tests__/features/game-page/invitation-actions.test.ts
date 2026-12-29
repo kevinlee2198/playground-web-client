@@ -9,14 +9,14 @@ import {
   CancelGameInvitationDocument,
   DeclineGameInvitationDocument,
   SendGameInvitationsDocument,
-} from "@/app/[locale]/game/game-invitations.generated";
+} from "@/features/game-page/game-invitations.generated";
 import {
   acceptGameInvitation,
   cancelGameInvitation,
   declineGameInvitation,
   sendGameInvitations,
-} from "@/app/[locale]/game/invitation-actions";
-import type { GameInvitationFragment } from "@/components/game/invite-users-dialog.generated";
+} from "@/features/game-page/invitation-actions";
+import type { GameInvitationFragment } from "@/features/game-page/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 

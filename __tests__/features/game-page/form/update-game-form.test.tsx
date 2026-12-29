@@ -9,24 +9,24 @@ import {
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameMetadataInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
-import messages from "../../../messages/en.json";
-import { BOSTON_COMMON, bostonCommon } from "../../helpers/location-search";
-import { pickOption } from "../../helpers/pick-option";
-import { renderWithMessages } from "../../helpers/render-with-messages";
-import { unknownSport } from "../../helpers/unknown-sport";
-import { withoutRules } from "../../helpers/without-rules";
+import messages from "../../../../messages/en.json";
+import { BOSTON_COMMON, bostonCommon } from "../../../helpers/location-search";
+import { pickOption } from "../../../helpers/pick-option";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
+import { unknownSport } from "../../../helpers/unknown-sport";
+import { withoutRules } from "../../../helpers/without-rules";
 
 const { mockUpdateGame } = vi.hoisted(() => ({ mockUpdateGame: vi.fn() }));
 
-vi.mock("@/app/[locale]/game/actions", () => ({ updateGame: mockUpdateGame }));
+vi.mock("@/features/game-page/actions", () => ({ updateGame: mockUpdateGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock(
   "@/components/location/use-location-search",
-  () => import("../../helpers/location-search"),
+  () => import("../../../helpers/location-search"),
 );
 
-import { UpdateGameForm } from "@/components/game/update-game-form";
+import { UpdateGameForm } from "@/features/game-page/form/update-game-form";
 import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
 

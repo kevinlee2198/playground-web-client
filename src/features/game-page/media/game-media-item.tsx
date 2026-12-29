@@ -7,7 +7,7 @@ import type { GameVisibility } from "@/graphql/enums.generated";
 import type {
   GameMedia_VideoMedia_Fragment,
   GameMediaFragment,
-} from "@/graphql/game-media.generated";
+} from "@/features/game-page/media/game-media.generated";
 import { Film, Link as LinkIcon, Play, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";

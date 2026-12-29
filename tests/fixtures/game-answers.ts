@@ -2,7 +2,7 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   GamePageDocument,
   type GamePageQuery,
-} from "@/app/[locale]/game/[id]/game-page.generated";
+} from "@/features/game-page/game-page.generated";
 import type {
   GameDetailFragment,
   GameWithStatsFragment,

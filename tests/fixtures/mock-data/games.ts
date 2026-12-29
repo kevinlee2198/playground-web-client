@@ -1,4 +1,4 @@
-import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated";
+import type { GamePageQuery } from "@/features/game-page/game-page.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type {
   GameParticipant_IndividualParticipant_Fragment,

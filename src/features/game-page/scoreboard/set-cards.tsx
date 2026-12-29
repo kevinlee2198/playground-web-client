@@ -2,7 +2,7 @@ import {
   type ScoreIssue,
   type ScoreRow,
   ScoreRows,
-} from "@/components/game/scoreboard/score-rows";
+} from "@/features/game-page/scoreboard/score-rows";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { X } from "lucide-react";

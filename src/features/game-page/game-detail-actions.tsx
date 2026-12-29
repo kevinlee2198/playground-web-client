@@ -1,6 +1,6 @@
 "use client";
 
-import { endGame, finalizeGameResults, startGame, unfinalizeGameResults } from "@/app/[locale]/game/actions";
+import { endGame, finalizeGameResults, startGame, unfinalizeGameResults } from "@/features/game-page/actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +34,7 @@ import { useRef, useState } from "react";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
-import { UpdateGameForm } from "./update-game-form";
+import { UpdateGameForm } from "./form/update-game-form";
 
 interface GameDetailActionsProps {
   game: GameDetailFragment;

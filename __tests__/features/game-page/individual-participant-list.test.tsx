@@ -18,7 +18,7 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-vi.mock("@/app/[locale]/game/participant-actions", () => ({
+vi.mock("@/features/game-page/participant-actions", () => ({
   addIndividualParticipant: vi.fn(),
   removeIndividualParticipant: vi.fn(),
 }));
@@ -38,8 +38,8 @@ vi.mock("@/components/ui/toast", () => ({
 import {
   addIndividualParticipant,
   removeIndividualParticipant,
-} from "@/app/[locale]/game/participant-actions";
-import { IndividualParticipantList } from "@/components/game/individual-participant-list";
+} from "@/features/game-page/participant-actions";
+import { IndividualParticipantList } from "@/features/game-page/individual-participant-list";
 import { toast } from "@/components/ui/toast";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
 

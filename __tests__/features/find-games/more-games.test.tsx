@@ -17,15 +17,15 @@ const { readMyGames, readDiscoverGames } = vi.hoisted(() => ({
   readDiscoverGames: vi.fn<() => Promise<Answer>>(),
 }));
 
-vi.mock("@/app/api/read/my-games/read-my-games", () => ({ readMyGames }));
-vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({ readDiscoverGames }));
+vi.mock("@/features/find-games/reads/read-my-games", () => ({ readMyGames }));
+vi.mock("@/features/find-games/reads/read-discover-games", () => ({ readDiscoverGames }));
 vi.mock("@/features/game/game-card", () => ({
   GameCard: ({ game }: { game: GameCardFragment }) => <a href={`/game/${game.id}`}>Game {game.id}</a>,
 }));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: () => null,
 }));
-vi.mock("@/hooks/use-user-location", () => ({
+vi.mock("@/features/find-games/use-user-location", () => ({
   useUserLocation: () => ({ completed: true }),
 }));
 vi.mock("@/i18n/navigation", () => ({
@@ -36,8 +36,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import { DiscoverFeed } from "@/components/game/discover-feed";
-import { GameInfiniteList } from "@/components/game/game-infinite-list";
+import { DiscoverFeed } from "@/features/find-games/discover-feed";
+import { GameInfiniteList } from "@/features/find-games/game-infinite-list";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 
 const sort = { field: GameSortField.START_DATE, direction: SortDirection.ASC };

@@ -1,7 +1,7 @@
 import { lostInTiebreak } from "@/features/game/score/side-scores";
-import type { DraftOf } from "@/components/game/scoreboard/score-draft";
-import type { ScoreIssue, ScoreRow } from "@/components/game/scoreboard/score-rows";
-import { SetCards } from "@/components/game/scoreboard/set-cards";
+import type { DraftOf } from "@/features/game-page/scoreboard/score-draft";
+import type { ScoreIssue, ScoreRow } from "@/features/game-page/scoreboard/score-rows";
+import { SetCards } from "@/features/game-page/scoreboard/set-cards";
 import { useTranslations } from "next-intl";
 
 type TennisSet = DraftOf<"tennis">["sets"][number];

@@ -1,14 +1,14 @@
 "use client";
 
-import { readDiscoverGames } from "@/app/api/read/discover-games/read-discover-games";
-import { type DiscoverSearch, discoverSearchOf } from "@/components/game/discover-search";
-import { DistancePresets } from "@/components/game/distance-presets";
+import { readDiscoverGames } from "@/features/find-games/reads/read-discover-games";
+import { type DiscoverSearch, discoverSearchOf } from "@/features/find-games/discover-search";
+import { DistancePresets } from "@/features/find-games/distance-presets";
 import { GameCardGrid, gameCardId } from "@/features/game/game-card-grid";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
-import { LocationIndicator } from "@/components/game/location-indicator";
-import { SportFilterPills } from "@/components/game/sport-filter-pills";
-import { StatusFilterChips } from "@/components/game/status-filter-chips";
-import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
+import { LocationIndicator } from "@/features/find-games/location-indicator";
+import { SportFilterPills } from "@/features/find-games/sport-filter-pills";
+import { StatusFilterChips } from "@/features/find-games/status-filter-chips";
+import { GetStartedLink, InlineCta } from "@/features/find-games/inline-cta";
 import { ChoiceLoading, ChosenContent } from "@/components/playground/choice-loading";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import type { GameListFragment } from "@/features/game/game-list.generated";
 import type { OwnPlaceInput } from "@/graphql/inputs.generated";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import { useNextPages } from "@/hooks/use-next-pages";
-import { useUserLocation } from "@/hooks/use-user-location";
+import { useUserLocation } from "@/features/find-games/use-user-location";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 

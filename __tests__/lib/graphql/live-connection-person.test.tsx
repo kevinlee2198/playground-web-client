@@ -40,7 +40,7 @@ vi.mock("@/features/search/mobile-search-overlay", () => ({ MobileSearchOverlay:
 import { PagePerson } from "@/components/auth/page-person";
 import { Navbar } from "@/components/playground/navbar";
 import { useChatEvents } from "@/features/chat/use-chat-events";
-import { useGameEvents } from "@/hooks/use-game-events";
+import { useGameEvents } from "@/features/game-page/use-game-events";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 const FIRST_BELL = { of: "Bearer first", reads: ["notificationEvents"], isClosed: true };

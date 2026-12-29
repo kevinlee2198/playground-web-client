@@ -1,14 +1,14 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
-import { GameMediaItem } from "@/components/game/game-media-item";
+import { GameMediaItem } from "@/features/game-page/media/game-media-item";
 import { GameVisibility, type MediaSource } from "@/graphql/enums.generated";
 import type {
   GameMedia_ImageMedia_Fragment,
   GameMedia_LinkMedia_Fragment,
   GameMedia_VideoMedia_Fragment,
-} from "@/graphql/game-media.generated";
-import messages from "../../../messages/en.json";
+} from "@/features/game-page/media/game-media.generated";
+import messages from "../../../../messages/en.json";
 
 function createImageMedia(overrides: Partial<GameMedia_ImageMedia_Fragment> = {}): GameMedia_ImageMedia_Fragment {
   return {

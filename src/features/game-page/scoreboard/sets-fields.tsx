@@ -1,6 +1,6 @@
-import type { DraftOf } from "@/components/game/scoreboard/score-draft";
-import type { ScoreIssue } from "@/components/game/scoreboard/score-rows";
-import { SetCards } from "@/components/game/scoreboard/set-cards";
+import type { DraftOf } from "@/features/game-page/scoreboard/score-draft";
+import type { ScoreIssue } from "@/features/game-page/scoreboard/score-rows";
+import { SetCards } from "@/features/game-page/scoreboard/set-cards";
 
 interface SetsFieldsProps {
   value: DraftOf<"sets">;

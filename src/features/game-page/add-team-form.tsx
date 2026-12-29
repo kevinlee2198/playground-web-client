@@ -1,6 +1,6 @@
 "use client";
 
-import { addTeamParticipant } from "@/app/[locale]/game/participant-actions";
+import { addTeamParticipant } from "@/features/game-page/participant-actions";
 import { Button } from "@/components/ui/button";
 import { FormTextareaField, FormTextField } from "@/components/ui/form-field";
 import type { useChange } from "@/hooks/use-change";

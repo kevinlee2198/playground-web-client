@@ -1,18 +1,18 @@
 "use client";
 
-import { saveGameScore } from "@/app/[locale]/game/score-actions";
+import { saveGameScore } from "@/features/game-page/score-actions";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { getParticipantName } from "@/features/game/score/participant-utils";
-import { PointsFields } from "@/components/game/scoreboard/points-fields";
+import { PointsFields } from "@/features/game-page/scoreboard/points-fields";
 import {
   draftOf,
   draftSchema,
   type ScoreDraft,
   toSideScores,
-} from "@/components/game/scoreboard/score-draft";
-import type { ScoreIssue } from "@/components/game/scoreboard/score-rows";
-import { SetsFields } from "@/components/game/scoreboard/sets-fields";
-import { TennisFields } from "@/components/game/scoreboard/tennis-fields";
+} from "@/features/game-page/scoreboard/score-draft";
+import type { ScoreIssue } from "@/features/game-page/scoreboard/score-rows";
+import { SetsFields } from "@/features/game-page/scoreboard/sets-fields";
+import { TennisFields } from "@/features/game-page/scoreboard/tennis-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { GameStatus } from "@/graphql/enums.generated";

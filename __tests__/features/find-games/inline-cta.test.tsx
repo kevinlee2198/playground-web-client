@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GetStartedLink, InlineCta } from "@/components/home/inline-cta";
+import { GetStartedLink, InlineCta } from "@/features/find-games/inline-cta";
 
 const { signInWithKeycloak } = vi.hoisted(() => ({ signInWithKeycloak: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak }));

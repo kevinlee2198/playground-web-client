@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
+vi.mock("@/lib/graphql/access-token", () => import("../../../helpers/accepted-token"));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 
@@ -8,13 +8,13 @@ import {
   AddGameMediaLinkDocument,
   DeleteGameMediaDocument,
   ResolveUrlDocument,
-} from "@/app/[locale]/game/game-media.generated";
+} from "@/features/game-page/media/media-actions.generated";
 import {
   addGameMediaLink,
   deleteGameMedia,
   resolveUrl,
-} from "@/app/[locale]/game/media-actions";
-import { describeChange, stubBackend } from "../../helpers/game-action";
+} from "@/features/game-page/media/media-actions";
+import { describeChange, stubBackend } from "../../../helpers/game-action";
 
 const LINK = "https://example.com/v1";
 

@@ -4,7 +4,7 @@ import {
   joinTeam,
   leaveTeam,
   removeTeamParticipant,
-} from "@/app/[locale]/game/participant-actions";
+} from "@/features/game-page/participant-actions";
 import {
   AlertDialog,
   AlertDialogAction,

@@ -15,10 +15,10 @@ const { gameCard, readMyGames } = vi.hoisted(() => ({
   readMyGames: vi.fn<() => Promise<Answer>>(),
 }));
 
-vi.mock("@/app/api/read/my-games/read-my-games", () => ({ readMyGames }));
+vi.mock("@/features/find-games/reads/read-my-games", () => ({ readMyGames }));
 vi.mock("@/features/game/game-card", () => ({ GameCard: gameCard }));
 
-import { GameInfiniteList } from "@/components/game/game-infinite-list";
+import { GameInfiniteList } from "@/features/find-games/game-infinite-list";
 
 const pageInfo = { hasNextPage: true, endCursor: "c-1" };
 

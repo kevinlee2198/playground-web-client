@@ -1,13 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
+vi.mock("@/features/game-page/score-actions", () => ({ saveGameScore: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
-import { saveGameScore } from "@/app/[locale]/game/score-actions";
+import { saveGameScore } from "@/features/game-page/score-actions";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { ScoreForm } from "@/components/game/scoreboard/score-form";
+import { ScoreForm } from "@/features/game-page/scoreboard/score-form";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { SideScoreFragment } from "@/graphql/game.generated";

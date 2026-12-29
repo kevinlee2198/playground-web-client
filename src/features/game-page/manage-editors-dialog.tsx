@@ -4,8 +4,8 @@ import {
   addGameEditor,
   removeGameEditor,
   transferGameOwnership,
-} from "@/app/[locale]/game/actions";
-import { readGameMembers } from "@/app/api/read/game-members/read-game-members";
+} from "@/features/game-page/actions";
+import { readGameMembers } from "@/features/game-page/reads/read-game-members";
 import { LoadError } from "@/components/playground/load-error";
 import { PeopleSearch } from "@/features/search/people-search";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";

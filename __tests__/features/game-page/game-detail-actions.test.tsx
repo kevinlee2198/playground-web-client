@@ -23,7 +23,7 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-vi.mock("@/app/[locale]/game/actions", () => ({
+vi.mock("@/features/game-page/actions", () => ({
   startGame: vi.fn(),
   endGame: vi.fn(),
   finalizeGameResults: vi.fn(),
@@ -37,17 +37,17 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-vi.mock("@/components/game/delete-game-dialog", () => ({
+vi.mock("@/features/game-page/delete-game-dialog", () => ({
   DeleteGameDialog: ({ open }: { open: boolean }) =>
     open ? <div data-testid="delete-dialog">Delete Dialog</div> : null,
 }));
 
-vi.mock("@/components/game/manage-editors-dialog", () => ({
+vi.mock("@/features/game-page/manage-editors-dialog", () => ({
   ManageEditorsDialog: ({ open }: { open: boolean }) =>
     open ? <div data-testid="editors-dialog">Editors Dialog</div> : null,
 }));
 
-vi.mock("@/components/game/update-game-form", () => ({
+vi.mock("@/features/game-page/form/update-game-form", () => ({
   UpdateGameForm: ({
     isStartFixed,
     currentLocalStart,
@@ -74,9 +74,9 @@ import {
   startGame,
   unfinalizeGameResults,
   updateGame,
-} from "@/app/[locale]/game/actions";
-import { GameDetailActions } from "@/components/game/game-detail-actions";
-import type { UpdateGameForm } from "@/components/game/update-game-form";
+} from "@/features/game-page/actions";
+import { GameDetailActions } from "@/features/game-page/game-detail-actions";
+import type { UpdateGameForm } from "@/features/game-page/form/update-game-form";
 import { toast } from "@/components/ui/toast";
 import {
   GameStatus,

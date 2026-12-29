@@ -1,7 +1,7 @@
 "use client";
 
 import { BreathingDot } from "@/features/game/breathing-dot";
-import { GameScoreBlock } from "@/components/game/game-score-block";
+import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import { GameTime } from "@/features/game/game-time";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";

@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
+vi.mock("@/features/game-page/score-actions", () => ({ saveGameScore: vi.fn() }));
 
-import { GameScoreBlock } from "@/components/game/game-score-block";
+import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import { GameStatus, StatEntryMode } from "@/graphql/enums.generated";

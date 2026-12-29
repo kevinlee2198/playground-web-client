@@ -12,11 +12,11 @@ vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: null, isPending: true }),
 }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: vi.fn() }));
-vi.mock("@/components/game/live/game-detail-client", () => ({ GameDetailClient: () => null }));
-vi.mock("@/components/game/back-button", () => ({ BackButton: () => null }));
+vi.mock("@/features/game-page/game-detail-client", () => ({ GameDetailClient: () => null }));
+vi.mock("@/features/game-page/back-button", () => ({ BackButton: () => null }));
 vi.mock("next-intl/server", () => import("../../helpers/server-translations"));
 
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import { generateMetadata } from "@/app/[locale]/game/[id]/page";
 
 const HIDDEN = { title: "Game Details", robots: { index: false } };

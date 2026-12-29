@@ -1,6 +1,6 @@
 "use client";
 
-import { readMyGames } from "@/app/api/read/my-games/read-my-games";
+import { readMyGames } from "@/features/find-games/reads/read-my-games";
 import { EndOfList } from "@/components/playground/end-of-list";
 import type { GameListFragment } from "@/features/game/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";

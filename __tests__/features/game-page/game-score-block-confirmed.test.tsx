@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
+vi.mock("@/features/game-page/score-actions", () => ({ saveGameScore: vi.fn() }));
 
-import { GameScoreBlock } from "@/components/game/game-score-block";
+import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import { GameStatus } from "@/graphql/enums.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";

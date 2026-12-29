@@ -6,21 +6,21 @@ import {
   FinalizeGameResultsDocument,
   StartGameDocument,
   UpdateGameDocument,
-} from "@/app/[locale]/game/game-lifecycle.generated";
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+} from "@/features/game-page/game-lifecycle.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import {
   AddGameParticipantDocument,
   AddUserToTeamInstanceDocument,
-} from "@/app/[locale]/game/game-participants.generated";
-import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
+} from "@/features/game-page/game-participants.generated";
+import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
 import type {
   GameStatus,
   GameVisibility,
   SportType,
 } from "@/graphql/enums.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
-import { GameInvitationsDocument } from "@/app/api/read/game-invitations/game-invitations.generated";
-import { GameMembersDocument } from "@/app/api/read/game-members/game-members.generated";
+import { GameInvitationsDocument } from "@/features/game-page/reads/game-invitations.generated";
+import { GameMembersDocument } from "@/features/game-page/reads/game-members.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.generated";
 import type { SaveGameScoreInput, UpdateGameInput } from "@/graphql/inputs.generated";

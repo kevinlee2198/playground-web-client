@@ -7,7 +7,7 @@ const { push, replace, address } = vi.hoisted(() => ({
   address: { search: new URLSearchParams() },
 }));
 
-vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({
+vi.mock("@/features/find-games/reads/read-discover-games", () => ({
   readDiscoverGames: vi.fn(),
 }));
 vi.mock("@/components/location/location-autocomplete", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 
-import { DiscoverFeed } from "@/components/game/discover-feed";
+import { DiscoverFeed } from "@/features/find-games/discover-feed";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";

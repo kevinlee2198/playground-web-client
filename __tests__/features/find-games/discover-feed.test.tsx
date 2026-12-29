@@ -9,14 +9,14 @@ import { basketballGameCard } from "../../helpers/basketball-game-card";
 
 const { gameCard } = vi.hoisted(() => ({ gameCard: vi.fn(() => null) }));
 
-vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({
+vi.mock("@/features/find-games/reads/read-discover-games", () => ({
   readDiscoverGames: vi.fn(),
 }));
 vi.mock("@/features/game/game-card", () => ({ GameCard: gameCard }));
 vi.mock("@/components/location/location-autocomplete", () => ({
   LocationAutocomplete: () => null,
 }));
-vi.mock("@/hooks/use-user-location", () => ({
+vi.mock("@/features/find-games/use-user-location", () => ({
   useUserLocation: () => ({ completed: true }),
 }));
 vi.mock("@/i18n/navigation", () => ({
@@ -28,7 +28,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import { DiscoverFeed } from "@/components/game/discover-feed";
+import { DiscoverFeed } from "@/features/find-games/discover-feed";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 
 const pageInfo = { hasNextPage: true, endCursor: "c-1" };

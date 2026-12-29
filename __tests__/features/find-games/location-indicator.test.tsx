@@ -15,7 +15,7 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-import { LocationIndicator } from "@/components/game/location-indicator";
+import { LocationIndicator } from "@/features/find-games/location-indicator";
 
 describe("LocationIndicator", () => {
   it("shows location name when location is active with a name", () => {

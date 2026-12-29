@@ -3,8 +3,8 @@
 import {
   cancelGameInvitation,
   sendGameInvitations,
-} from "@/app/[locale]/game/invitation-actions";
-import { readGameInvitations } from "@/app/api/read/game-invitations/read-game-invitations";
+} from "@/features/game-page/invitation-actions";
+import { readGameInvitations } from "@/features/game-page/reads/read-game-invitations";
 import { LoadError } from "@/components/playground/load-error";
 import { ChosenPeople } from "@/features/search/chosen-people";
 import { PeopleSearch } from "@/features/search/people-search";

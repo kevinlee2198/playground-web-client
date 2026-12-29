@@ -5,7 +5,7 @@ import {
   draftSchema,
   type ScoreDraft,
   toSideScores,
-} from "@/components/game/scoreboard/score-draft";
+} from "@/features/game-page/scoreboard/score-draft";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import type { SideScoreInput } from "@/graphql/inputs.generated";
 import type { SportScoreSettings } from "@/lib/constants";

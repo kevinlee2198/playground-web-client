@@ -1,8 +1,8 @@
 "use client";
 
-import { GameListFilters } from "@/components/game/game-list-filters";
-import { gameListSearchOf } from "@/components/game/game-list-search";
-import { GameListSort } from "@/components/game/game-list-sort";
+import { GameListFilters } from "@/features/find-games/game-list-filters";
+import { gameListSearchOf } from "@/features/find-games/game-list-search";
+import { GameListSort } from "@/features/find-games/game-list-sort";
 import { ChosenContent } from "@/components/playground/choice-loading";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import type { ReactNode } from "react";

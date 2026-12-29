@@ -6,7 +6,7 @@ vi.mock("next-intl", () => ({
 }));
 
 const { useGameEvents } = vi.hoisted(() => ({ useGameEvents: vi.fn() }));
-vi.mock("@/hooks/use-game-events", () => ({ useGameEvents }));
+vi.mock("@/features/game-page/use-game-events", () => ({ useGameEvents }));
 vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
 
 const { addToast, saveStats } = vi.hoisted(() => ({ addToast: vi.fn(), saveStats: vi.fn() }));
@@ -43,15 +43,15 @@ vi.mock("@/features/stats/game-stats", async () => {
     },
   };
 });
-vi.mock("@/components/game/game-detail-actions", () => ({
+vi.mock("@/features/game-page/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
-vi.mock("@/components/game/game-detail-hero", () => ({
+vi.mock("@/features/game-page/game-detail-hero", () => ({
   GameDetailHero: ({ game: { sportType, metadata } }: { game: GameDetailFragment }) => (
     <GameRulesLine sportType={sportType} metadata={metadata} />
   ),
 }));
-vi.mock("@/components/game/game-media-section", () => ({
+vi.mock("@/features/game-page/media/game-media-section", () => ({
   GameMediaSection: ({
     canContribute,
     canModerateMedia,
@@ -60,10 +60,10 @@ vi.mock("@/components/game/game-media-section", () => ({
     canModerateMedia: boolean;
   }) => <p>{`add media: ${canContribute}, moderate media: ${canModerateMedia}`}</p>,
 }));
-vi.mock("@/components/game/game-participants", () => ({
+vi.mock("@/features/game-page/game-participants", () => ({
   GameParticipants: () => null,
 }));
-vi.mock("@/components/game/invitation-action-card", () => ({
+vi.mock("@/features/game-page/invitation-action-card", () => ({
   InvitationActionCard: ({
     canJoinTeam,
     canJoinGame,
@@ -74,7 +74,7 @@ vi.mock("@/components/game/invitation-action-card", () => ({
 }));
 
 import { GameRulesLine } from "@/features/game/game-rules-line";
-import { GameDetailClient } from "@/components/game/live/game-detail-client";
+import { GameDetailClient } from "@/features/game-page/game-detail-client";
 import type { GameStatsSnapshot } from "@/features/stats/categories";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
@@ -83,9 +83,9 @@ import type { UserRef } from "@/lib/types/game";
 import {
   mockGameStats,
   mockTennisStatsRow,
-} from "../../../../tests/fixtures/mock-data/game-stats";
-import { nothingAllowed } from "../../../../tests/fixtures/mock-data/games";
-import { unknownSport } from "../../../helpers/unknown-sport";
+} from "../../../tests/fixtures/mock-data/game-stats";
+import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
+import { unknownSport } from "../../helpers/unknown-sport";
 
 const alice: UserRef = {
   __typename: "User",
@@ -152,7 +152,7 @@ function client(
 }
 
 type Handlers = Parameters<
-  typeof import("@/hooks/use-game-events").useGameEvents
+  typeof import("@/features/game-page/use-game-events").useGameEvents
 >[1];
 
 function live(): Handlers {

@@ -3,8 +3,8 @@ import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import {
   CreateGameDocument,
   StartGameDocument,
-} from "@/app/[locale]/game/game-lifecycle.generated";
-import { SaveGameScoreDocument } from "@/app/[locale]/game/game-score.generated";
+} from "@/features/game-page/game-lifecycle.generated";
+import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
 import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
 import { CreateDirectMessageDocument } from "@/features/chat/actions.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";

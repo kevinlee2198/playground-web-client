@@ -3,9 +3,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
-import type { InvitationActionCardFragment } from "@/components/game/invitation-action-card.generated";
+import type { InvitationActionCardFragment } from "@/features/game-page/invitation-action-card.generated";
 
-vi.mock("@/app/[locale]/game/invitation-actions", () => ({
+vi.mock("@/features/game-page/invitation-actions", () => ({
   acceptGameInvitation: vi.fn(),
   declineGameInvitation: vi.fn(),
 }));
@@ -15,8 +15,8 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 import {
   acceptGameInvitation,
   declineGameInvitation,
-} from "@/app/[locale]/game/invitation-actions";
-import { InvitationActionCard } from "@/components/game/invitation-action-card";
+} from "@/features/game-page/invitation-actions";
+import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
 
 const hiddenInviter = null as unknown as InvitationActionCardFragment["inviter"];
 

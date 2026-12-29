@@ -1,11 +1,11 @@
 "use client";
 
-import { deleteGameMedia } from "@/app/[locale]/game/media-actions";
+import { deleteGameMedia } from "@/features/game-page/media/media-actions";
 import {
   confirmGameMediaUpload,
   requestGameMediaUpload,
 } from "@/app/[locale]/upload/actions";
-import { readGameMedia } from "@/app/api/read/game-media/read-game-media";
+import { readGameMedia } from "@/features/game-page/reads/read-game-media";
 import { usePageSubject } from "@/components/auth/page-person";
 import { LoadMore } from "@/components/playground/load-more";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/empty";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import { outcomeOf, useChange } from "@/hooks/use-change";
 import { uploadFailureMessage, uploadFile } from "@/lib/upload-file";
 import {

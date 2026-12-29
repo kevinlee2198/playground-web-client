@@ -1,9 +1,9 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { NextIntlClientProvider } from "next-intl";
-import { EmbedPlayer } from "@/components/game/embed-player";
+import { EmbedPlayer } from "@/features/game-page/media/embed-player";
 import { GameVisibility, type MediaSource } from "@/graphql/enums.generated";
-import messages from "../../../messages/en.json";
+import messages from "../../../../messages/en.json";
 
 function renderEmbedPlayer(props: Partial<Parameters<typeof EmbedPlayer>[0]> = {}) {
   const defaults = {

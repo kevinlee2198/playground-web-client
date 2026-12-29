@@ -1,4 +1,4 @@
-import { CreateGameDocument } from "@/app/[locale]/game/game-lifecycle.generated";
+import { CreateGameDocument } from "@/features/game-page/game-lifecycle.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { Page } from "@playwright/test";
 import { expectToKeepFocus } from "../fixtures/focus";

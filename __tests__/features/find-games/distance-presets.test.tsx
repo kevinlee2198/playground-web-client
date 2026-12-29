@@ -10,7 +10,7 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-import { DistancePresets } from "@/components/game/distance-presets";
+import { DistancePresets } from "@/features/find-games/distance-presets";
 
 describe("DistancePresets", () => {
   it("renders all preset buttons", () => {

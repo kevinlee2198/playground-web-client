@@ -7,7 +7,7 @@ import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/features/game/score/game-score";
 import { getParticipantName } from "@/features/game/score/participant-utils";
 import { sidesScore } from "@/features/game/score/side-scores";
-import { ScoreForm } from "@/components/game/scoreboard/score-form";
+import { ScoreForm } from "@/features/game-page/scoreboard/score-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";

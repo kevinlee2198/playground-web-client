@@ -3,7 +3,7 @@
 import {
   acceptGameInvitation,
   declineGameInvitation,
-} from "@/app/[locale]/game/invitation-actions";
+} from "@/features/game-page/invitation-actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { GameInvitationStatus } from "@/graphql/enums.generated";

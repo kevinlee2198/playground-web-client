@@ -17,7 +17,7 @@ import {
   UnfinalizeGameResultsDocument,
   UpdateGameDocument,
 } from "./game-lifecycle.generated";
-import { type GameUpdate, updateGameSchema } from "./update-schemas";
+import { type GameUpdate, updateGameSchema } from "./form/update-schemas";
 
 export async function createGame(owner: Owner, input: CreateGameInput) {
   return change(owner, CreateGameDocument, { input });

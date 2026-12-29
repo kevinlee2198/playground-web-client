@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
-import messages from "../../../messages/en.json";
-import { GameMediaUploadPlaceholder } from "@/components/game/game-media-upload-placeholder";
+import messages from "../../../../messages/en.json";
+import { GameMediaUploadPlaceholder } from "@/features/game-page/media/game-media-upload-placeholder";
 
 function placeholder(status: "uploading" | "error", onDismiss?: () => void) {
   return (

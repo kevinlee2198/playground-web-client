@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
 
-vi.mock("@/app/[locale]/game/actions", () => ({ deleteGame: vi.fn() }));
+vi.mock("@/features/game-page/actions", () => ({ deleteGame: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 
-import { deleteGame } from "@/app/[locale]/game/actions";
-import { DeleteGameDialog } from "@/components/game/delete-game-dialog";
+import { deleteGame } from "@/features/game-page/actions";
+import { DeleteGameDialog } from "@/features/game-page/delete-game-dialog";
 import { toast } from "@/components/ui/toast";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 

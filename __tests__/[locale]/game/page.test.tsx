@@ -22,21 +22,21 @@ vi.mock("@/lib/auth-client", () => ({
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));
-vi.mock("@/components/game/live/game-detail-client", () => ({
+vi.mock("@/features/game-page/game-detail-client", () => ({
   GameDetailClient: (props: Record<string, unknown>) => {
     clientProps(props);
     return <p>the game</p>;
   },
 }));
-vi.mock("@/components/game/back-button", () => ({ BackButton: () => null }));
+vi.mock("@/features/game-page/back-button", () => ({ BackButton: () => null }));
 
 import {
   GamePageDocument,
   type GamePageQuery,
-} from "@/app/[locale]/game/[id]/game-page.generated";
+} from "@/features/game-page/game-page.generated";
 import GameDetailPage from "@/app/[locale]/game/[id]/page";
 import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
-import type { GameDetailClient } from "@/components/game/live/game-detail-client";
+import type { GameDetailClient } from "@/features/game-page/game-detail-client";
 import { PagePerson } from "@/components/auth/page-person";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { GameStatus, GameVisibility } from "@/graphql/enums.generated";

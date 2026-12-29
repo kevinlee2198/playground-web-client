@@ -1,6 +1,6 @@
 "use client";
 
-import { createGame } from "@/app/[locale]/game/actions";
+import { createGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
 import {
   FormComboboxField,

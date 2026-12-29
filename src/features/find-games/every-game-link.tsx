@@ -1,6 +1,6 @@
 "use client";
 
-import { FILTERS_HEADING_ID } from "@/components/game/game-list-filters";
+import { FILTERS_HEADING_ID } from "@/features/find-games/game-list-filters";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import { Link } from "@/i18n/navigation";

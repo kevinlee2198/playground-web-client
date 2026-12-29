@@ -1,14 +1,14 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/game/game-score-block", () => ({
+vi.mock("@/features/game-page/game-score-block", () => ({
   GameScoreBlock: ({ statusPill }: { statusPill: React.ReactNode }) => statusPill,
 }));
 
-import { GameHeroContent } from "@/components/game/live/game-hero-content";
+import { GameHeroContent } from "@/features/game-page/game-hero-content";
 import { GameStatus } from "@/graphql/enums.generated";
-import { basketballGameDetail } from "../../../helpers/basketball-game-detail";
-import { renderWithMessages } from "../../../helpers/render-with-messages";
+import { basketballGameDetail } from "../../helpers/basketball-game-detail";
+import { renderWithMessages } from "../../helpers/render-with-messages";
 
 function renderStatus(gameStatus: GameStatus) {
   const { container } = renderWithMessages(

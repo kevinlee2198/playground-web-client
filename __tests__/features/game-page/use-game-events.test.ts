@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
-import { mockGameStats } from "../../tests/fixtures/mock-data/game-stats";
+import { mockGameStats } from "../../../tests/fixtures/mock-data/game-stats";
 
 const { subscribeLive, unsubscribe, client, refresh } = vi.hoisted(() => ({
   subscribeLive: vi.fn(),
@@ -14,8 +14,8 @@ vi.mock("@/lib/graphql/ws-client", () => ({ getGraphQLWsClient: () => client }))
 vi.mock("@/lib/graphql/subscribe-live", () => ({ subscribeLive }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-import { GameEventsDocument } from "@/hooks/game-events.generated";
-import { useGameEvents } from "@/hooks/use-game-events";
+import { GameEventsDocument } from "@/features/game-page/game-events.generated";
+import { useGameEvents } from "@/features/game-page/use-game-events";
 
 const GAME = { id: "42", revision: 1 };
 const STATS = mockGameStats({ TENNIS: [] });

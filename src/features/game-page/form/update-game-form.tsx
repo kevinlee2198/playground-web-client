@@ -1,6 +1,6 @@
 "use client";
 
-import { updateGame } from "@/app/[locale]/game/actions";
+import { updateGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
 import { FormDateTimeField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
@@ -13,7 +13,7 @@ import {
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { OwnPlaceInput } from "@/graphql/inputs.generated";
-import type { GameUpdate } from "@/app/[locale]/game/update-schemas";
+import type { GameUpdate } from "@/features/game-page/form/update-schemas";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";

@@ -12,7 +12,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 
-import { GamePageTabs } from "@/components/game/game-page-tabs";
+import { GamePageTabs } from "@/features/find-games/game-page-tabs";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 

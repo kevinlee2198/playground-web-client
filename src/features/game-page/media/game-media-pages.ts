@@ -1,4 +1,4 @@
-import type { GameMediaFragment } from "@/graphql/game-media.generated";
+import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 
 export interface MediaPages {

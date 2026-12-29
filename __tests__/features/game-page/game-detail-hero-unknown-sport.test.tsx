@@ -2,9 +2,9 @@ import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/i18n/navigation", () => ({ Link: "a" }));
-vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }));
+vi.mock("@/features/game-page/score-actions", () => ({ saveGameScore: vi.fn() }));
 
-import { GameDetailHero } from "@/components/game/game-detail-hero";
+import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";

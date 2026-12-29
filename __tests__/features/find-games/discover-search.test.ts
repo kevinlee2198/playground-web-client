@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { discoverSearchOf } from "@/components/game/discover-search";
+import { discoverSearchOf } from "@/features/find-games/discover-search";
 
 const askedFor = (queryParams: Record<string, string>) => {
   const { initialFilters, initialSort } = discoverSearchOf(queryParams);

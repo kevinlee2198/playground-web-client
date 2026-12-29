@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { followPage, type MediaPages } from "@/components/game/game-media-pages";
+import { followPage, type MediaPages } from "@/features/game-page/media/game-media-pages";
 
 function pages(ids: string[], endCursor: string | null, title = "old"): MediaPages {
   return {

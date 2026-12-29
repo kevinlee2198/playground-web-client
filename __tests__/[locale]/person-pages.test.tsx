@@ -33,7 +33,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 vi.mock("next-intl/server", () => import("../helpers/server-translations"));
 vi.mock("@/features/chat/chat-layout", () => ({ ChatLayout: () => null }));
-vi.mock("@/components/game/create-game-form", () => ({ CreateGameForm: () => null }));
+vi.mock("@/features/game-page/form/create-game-form", () => ({ CreateGameForm: () => null }));
 
 import ChatPage from "@/app/[locale]/chat/page";
 import GameDetailPage from "@/app/[locale]/game/[id]/page";
