@@ -1,6 +1,7 @@
 "use client";
 
 import { CollapsibleStats } from "@/features/stats/collapsible-stats";
+import { accountIds } from "@/features/game/account-ids";
 import { enteredNameOf, sideName } from "@/features/game/score/side-name";
 import { hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
 import { NoStats, StatsGrid } from "@/features/stats/stats-grid/stats-grid";
@@ -176,7 +177,7 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   const categories: readonly StatCategoryKey[] = isKnownSport(game.sportType)
     ? SPORT_CATEGORIES[game.sportType]
     : NO_CATEGORIES;
-  const playerIds = new Set(groups.flatMap(({ players }) => players.map(({ id }) => id)));
+  const playerIds = accountIds(sides);
   const failed = useFailedCategories(categories);
   const recorded = useRecordedCategories(categories, (category, rows) =>
     hasStatsOf(category, rows, playerIds),
