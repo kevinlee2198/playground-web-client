@@ -1,5 +1,5 @@
-mutation AddGameParticipant($input: AddGameParticipantInput!) {
-  addGameParticipant(input: $input) {
+mutation AddSide($input: AddSideInput!) {
+  addSide(input: $input) {
     __typename
     ... on RefusedError {
       reference
@@ -10,17 +10,8 @@ mutation AddGameParticipant($input: AddGameParticipantInput!) {
   }
 }
 
-mutation RemoveGameParticipant($input: RemoveGameParticipantInput!) {
-  removeGameParticipant(input: $input) {
-    __typename
-    ... on RefusedError {
-      reference
-    }
-  }
-}
-
-mutation AddUserToTeamInstance($input: AddUserToTeamInstanceInput!) {
-  addUserToTeamInstance(input: $input) {
+mutation AddAthlete($input: AddAthleteInput!) {
+  addAthlete(input: $input) {
     __typename
     ... on RefusedError {
       reference
@@ -31,8 +22,17 @@ mutation AddUserToTeamInstance($input: AddUserToTeamInstanceInput!) {
   }
 }
 
-mutation RemoveUserFromTeamInstance($input: RemoveUserFromTeamInstanceInput!) {
-  removeUserFromTeamInstance(input: $input) {
+mutation RemoveAthletes($input: RemoveAthletesInput!) {
+  removeAthletes(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation RemoveSide($input: RemoveSideInput!) {
+  removeSide(input: $input) {
     __typename
     ... on RefusedError {
       reference

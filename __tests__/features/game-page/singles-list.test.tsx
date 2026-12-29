@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/features/game-page/participant-actions", () => ({
-  addIndividualParticipant: vi.fn(),
-  removeIndividualParticipant: vi.fn(),
+  addAthlete: vi.fn(),
+  removeAthletes: vi.fn(),
+  removeSide: vi.fn(),
 }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -19,11 +20,8 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-import {
-  addIndividualParticipant,
-  removeIndividualParticipant,
-} from "@/features/game-page/participant-actions";
-import { IndividualParticipantList } from "@/features/game-page/individual-participant-list";
+import { addAthlete, removeAthletes, removeSide } from "@/features/game-page/participant-actions";
+import { SinglesList } from "@/features/game-page/singles-list";
 import { toast } from "@/components/ui/toast";
 import {
   mockGuest,
@@ -38,7 +36,7 @@ const emptySide = mockSingles(null, { id: "13" });
 const namelessSide = mockSingles(nameless, { id: "14" });
 const guestSide = mockSingles(mockGuest("Gus"), { id: "16" });
 
-type Props = Parameters<typeof IndividualParticipantList>[0];
+type Props = Parameters<typeof SinglesList>[0];
 
 function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
@@ -50,22 +48,22 @@ function renderList(overrides: Partial<Props> = {}) {
     canManageParticipants: false,
     ...overrides,
   };
-  return renderWithMessages(<IndividualParticipantList {...props} />);
+  return renderWithMessages(<SinglesList {...props} />);
 }
 
 beforeEach(() => {
-  vi.mocked(removeIndividualParticipant).mockResolvedValue({
+  vi.mocked(removeSide).mockResolvedValue({
     kind: "worked",
-    data: { __typename: "RemoveGameParticipantResponse" },
+    data: { __typename: "RemoveSideResponse" },
   });
 });
 
-describe("IndividualParticipantList", () => {
+describe("SinglesList", () => {
   it("shows Join by the server's answer alone", () => {
     const { rerender } = renderList({ sides: [mine], canJoin: true });
     expect(screen.getByText("Join Game")).toBeTruthy();
     rerender(
-      <IndividualParticipantList
+      <SinglesList
         sides={[mine]}
         gameId="1"
         currentUserId="1"
@@ -118,9 +116,7 @@ describe("IndividualParticipantList", () => {
       fireEvent.click(screen.getByLabelText("Remove member Athlete"));
 
       await waitFor(() =>
-        expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", {
-          id: side.id,
-        }),
+        expect(removeSide).toHaveBeenCalledExactlyOnceWith("alice", { id: side.id }),
       );
     });
 
@@ -153,20 +149,20 @@ describe("IndividualParticipantList", () => {
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove member Athlete (3 of 3)" }));
-    await waitFor(() => expect(removeIndividualParticipant).toHaveBeenCalledExactlyOnceWith("alice", { id: "15" }));
+    await waitFor(() => expect(removeSide).toHaveBeenCalledExactlyOnceWith("alice", { id: "15" }));
   });
 
-  const joining = { gameId: "1", userId: "1" };
+  const joining = { requestId: expect.any(String), gameId: "1", athlete: { userId: "1" } };
 
   it.each([
-    ["Join Game", addIndividualParticipant, joining, { canJoin: true }],
+    ["Join Game", addAthlete, joining, { canJoin: true }],
     [
       "Leave Game",
-      removeIndividualParticipant,
-      { id: "12" },
+      removeAthletes,
+      { gameId: "1", athleteIds: [mine.athletes[0].id] },
       { sides: [bobsSide, mine], canLeave: true },
     ],
-    ["Remove member Bob", removeIndividualParticipant, { id: "11" }, { canJoin: true }],
+    ["Remove member Me", removeSide, { id: "12" }, { sides: [bobsSide, mine], canLeave: true }],
   ])(
     "%s sends its own change and disables every button until it is answered, without a message",
     async (name, action, input, props) => {

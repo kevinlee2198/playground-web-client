@@ -1,9 +1,8 @@
 "use client";
 
-import {
-  addIndividualParticipant,
-  removeIndividualParticipant,
-} from "@/features/game-page/participant-actions";
+import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
+import { removeMemberLabels } from "@/features/game-page/remove-member-labels";
+import { useJoin } from "@/features/game-page/use-join";
 import { sideName } from "@/features/game/score/side-name";
 import { Person } from "@/components/playground/person";
 import { Button } from "@/components/ui/button";
@@ -14,11 +13,10 @@ import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { toast } from "@/components/ui/toast";
 
 const NOBODY = { name: null, user: null };
 
-interface IndividualParticipantListProps {
+interface SinglesListProps {
   sides: GameSideFragment[];
   gameId: string;
   currentUserId: string;
@@ -27,41 +25,44 @@ interface IndividualParticipantListProps {
   canManageParticipants: boolean;
 }
 
-export function IndividualParticipantList({
+export function SinglesList({
   sides,
   gameId,
   currentUserId,
   canJoin,
   canLeave,
   canManageParticipants,
-}: IndividualParticipantListProps) {
+}: SinglesListProps) {
   const t = useTranslations();
-  const [isPending, send] = useChange();
+  const change = useChange();
+  const [isPending, send] = change;
+  const handleJoinGame = useJoin(change, { gameId, athlete: { userId: currentUserId } });
 
-  const currentUserSide = sides.find(({ athletes }) =>
-    athletes.some(({ person }) => person.user?.id === currentUserId),
+  const viewer = sides
+    .flatMap(({ athletes }) => athletes)
+    .find(({ person }) => person.user?.id === currentUserId);
+
+  const removeLabels = removeMemberLabels(
+    sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t)),
+    t,
   );
 
-  const names = sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t));
-
-  function handleJoinGame(): void {
-    send((owner) => addIndividualParticipant(owner, { gameId, userId: currentUserId }), {
-      input: () => toast.add({ title: t("common.outcomes.failed"), type: "error" }),
-    });
+  function handleLeaveGame(athleteId: string): void {
+    send((owner) => removeAthletes(owner, { gameId, athleteIds: [athleteId] }));
   }
 
   function handleRemoveSide(id: string): void {
-    send((owner) => removeIndividualParticipant(owner, { id }));
+    send((owner) => removeSide(owner, { id }));
   }
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        {currentUserSide && canLeave && (
+        {viewer && canLeave && (
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleRemoveSide(currentUserSide.id)}
+            onClick={() => handleLeaveGame(viewer.id)}
             disabled={isPending}
           >
             {t("game.participants.leaveGame")}
@@ -98,15 +99,6 @@ export function IndividualParticipantList({
         >
           {sides.map((side, index) => {
             const person = side.athletes[0]?.person ?? NOBODY;
-            const name = names[index];
-            const removeLabel =
-              names.indexOf(name) === names.lastIndexOf(name)
-                ? `${t("game.participants.removeMember")} ${name}`
-                : t("game.participants.removeMemberAt", {
-                    name,
-                    position: index + 1,
-                    count: names.length,
-                  });
 
             return (
               <div
@@ -135,7 +127,7 @@ export function IndividualParticipantList({
                     size="icon"
                     onClick={() => handleRemoveSide(side.id)}
                     disabled={isPending}
-                    aria-label={removeLabel}
+                    aria-label={removeLabels[index]}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"
                   >
                     <X className="h-4 w-4" />

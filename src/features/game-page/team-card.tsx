@@ -1,10 +1,8 @@
 "use client";
 
-import {
-  joinTeam,
-  leaveTeam,
-  removeTeamParticipant,
-} from "@/features/game-page/participant-actions";
+import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
+import { removeMemberLabels } from "@/features/game-page/remove-member-labels";
+import { useJoin } from "@/features/game-page/use-join";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,13 +28,10 @@ import type { GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
 import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { useRouter } from "@/i18n/navigation";
-import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { toast } from "@/components/ui/toast";
 
 const BORDER_COLORS = [
   "border-l-primary",
@@ -47,6 +42,7 @@ const BORDER_COLORS = [
 
 interface TeamCardProps {
   team: GameSideFragment;
+  gameId: string;
   gameStatus: GameStatus;
   currentUserId: string;
   canLeave: boolean;
@@ -56,6 +52,7 @@ interface TeamCardProps {
 
 export function TeamCard({
   team,
+  gameId,
   gameStatus,
   currentUserId,
   canLeave,
@@ -64,50 +61,52 @@ export function TeamCard({
 }: TeamCardProps) {
   const { athletes, canJoin } = team;
   const t = useTranslations();
-  const router = useRouter();
-  const [isPending, send] = useChange();
+  const change = useChange();
+  const [isPending, send] = change;
+  const handleJoinTeam = useJoin(change, {
+    gameId,
+    sideId: team.id,
+    athlete: { userId: currentUserId },
+  });
   const [showRemoveTeamDialog, setShowRemoveTeamDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const leaveButtonRef = useRef<HTMLButtonElement>(null);
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
-  const [userToRemove, setUserToRemove] = useState<UserRef | null>(null);
+  const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
-  const isOnTeam = (userId: string) => athletes.some(({ person }) => person.user?.id === userId);
+  const viewer = athletes.find(({ person }) => person.user?.id === currentUserId);
+  const athleteToRemove = canManageParticipants && athletes.find(({ id }) => id === idToRemove);
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
-  const showLeaveButton = isOnTeam(currentUserId) && canLeave;
+  const showLeaveButton = viewer !== undefined && canLeave;
 
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
+  const removeLabels = removeMemberLabels(
+    athletes.map(({ person }) => person.name ?? t("common.labels.athlete")),
+    t,
+  );
 
   if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
-  if (userToRemove && !(canManageParticipants && isOnTeam(userToRemove.id))) setUserToRemove(null);
+  if (idToRemove && !athleteToRemove) setIdToRemove(null);
 
-  function handleJoinTeam(): void {
-    send((owner) => joinTeam(owner, { teamInstanceId: team.id, userId: currentUserId }), {
-      input: () => {
-        toast.add({ title: t("common.outcomes.refused"), type: "error" });
-        router.refresh();
+  function handleRemoveAthlete(id: string): void {
+    send((owner) => removeAthletes(owner, { gameId, athleteIds: [id] }), {
+      worked: () => {
+        setShowLeaveDialog(false);
+        setIdToRemove(null);
       },
     });
   }
 
   function handleLeaveTeam(): void {
-    send((owner) => leaveTeam(owner, { teamInstanceId: team.id, userId: currentUserId }), {
-      worked: () => setShowLeaveDialog(false),
-    });
-  }
-
-  function handleRemoveUser(userId: string): void {
-    send((owner) => leaveTeam(owner, { teamInstanceId: team.id, userId }), {
-      worked: () => setUserToRemove(null),
-    });
+    if (viewer) handleRemoveAthlete(viewer.id);
   }
 
   function handleRemoveTeam(): void {
-    send((owner) => removeTeamParticipant(owner, { id: team.id }), {
+    send((owner) => removeSide(owner, { id: team.id }), {
       worked: () => setShowRemoveTeamDialog(false),
     });
   }
@@ -189,14 +188,15 @@ export function TeamCard({
         <div className="px-4 pb-4">
           {athletes.length > 0 ? (
             <div className="divide-y divide-border">
-              {athletes.map(({ id, person }) => (
+              {athletes.map(({ id, person }, index) => (
                 <AthleteRow
                   key={id}
                   person={person}
                   isCurrentUser={person.user?.id === currentUserId}
                   canRemove={canManageParticipants}
+                  removeLabel={removeLabels[index]}
                   isPending={isPending}
-                  onRemove={setUserToRemove}
+                  onRemove={() => setIdToRemove(id)}
                 />
               ))}
             </div>
@@ -285,8 +285,8 @@ export function TeamCard({
       </AlertDialog>
 
       <AlertDialog
-        open={userToRemove !== null}
-        onOpenChange={isPending ? undefined : () => setUserToRemove(null)}
+        open={idToRemove !== null}
+        onOpenChange={isPending ? undefined : () => setIdToRemove(null)}
       >
         <AlertDialogContent finalFocus={() => document.getElementById("participants-title")}>
           <AlertDialogHeader>
@@ -294,9 +294,9 @@ export function TeamCard({
               {t("game.participants.removeMember")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {userToRemove
+              {athleteToRemove
                 ? t("game.participants.removeMemberConfirm", {
-                    userName: userToRemove.displayName,
+                    userName: athleteToRemove.person.name ?? t("common.labels.athlete"),
                   })
                 : ""}
             </AlertDialogDescription>
@@ -307,7 +307,7 @@ export function TeamCard({
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (userToRemove) handleRemoveUser(userToRemove.id);
+                if (idToRemove) handleRemoveAthlete(idToRemove);
               }}
               disabled={isPending}
               focusableWhenDisabled
@@ -328,19 +328,20 @@ interface AthleteRowProps {
   person: PersonFragment;
   isCurrentUser: boolean;
   canRemove: boolean;
+  removeLabel: string;
   isPending: boolean;
-  onRemove: (user: UserRef) => void;
+  onRemove: () => void;
 }
 
 function AthleteRow({
   person,
   isCurrentUser,
   canRemove,
+  removeLabel,
   isPending,
   onRemove,
 }: AthleteRowProps) {
   const t = useTranslations();
-  const { user } = person;
 
   return (
     <div
@@ -361,30 +362,29 @@ function AthleteRow({
         </Badge>
       )}
 
-      {user && (
-        <div className="ml-auto flex items-center gap-1 shrink-0">
+      <div className="ml-auto flex items-center gap-1 shrink-0">
+        {person.user && (
           <ChevronRight
             className="size-3.5 text-muted-foreground [@media(hover:hover)]:hidden"
             aria-hidden="true"
           />
+        )}
 
-          {canRemove && (
+        {canRemove && (
+          <div className="opacity-0 transition-opacity group-hover/roster-row:opacity-100 group-focus-within/roster-row:opacity-100 [@media(hover:hover)]:-my-1.5 [@media(hover:none)]:opacity-100">
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => onRemove(user)}
+              onClick={onRemove}
               disabled={isPending}
-              aria-label={t("game.participants.removeMember")}
-              className={cn(
-                "min-h-11 min-w-11",
-                "[@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/roster-row:flex [@media(hover:hover)]:group-focus-within/roster-row:flex",
-              )}
+              aria-label={removeLabel}
+              className="min-h-11 min-w-11"
             >
               <X className="h-4 w-4" />
             </Button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

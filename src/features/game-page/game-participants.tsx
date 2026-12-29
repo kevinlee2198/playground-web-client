@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { AddTeamForm } from "./add-team-form";
-import { IndividualParticipantList } from "./individual-participant-list";
+import { SinglesList } from "./singles-list";
 import { TeamCard } from "./team-card";
 
 interface GameParticipantsProps {
@@ -76,6 +76,7 @@ export function GameParticipants({
             <TeamCard
               key={side.id}
               team={side}
+              gameId={game.id}
               gameStatus={game.gameStatus}
               currentUserId={currentUserId}
               canLeave={game.canLeave}
@@ -87,7 +88,7 @@ export function GameParticipants({
       )}
 
       {!isTeamBased && (
-        <IndividualParticipantList
+        <SinglesList
           sides={sides}
           gameId={game.id}
           currentUserId={currentUserId}

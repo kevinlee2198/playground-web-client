@@ -1,6 +1,6 @@
 "use client";
 
-import { addTeamParticipant } from "@/features/game-page/participant-actions";
+import { addSide } from "@/features/game-page/participant-actions";
 import { Button } from "@/components/ui/button";
 import { FormTextareaField, FormTextField } from "@/components/ui/form-field";
 import type { useChange } from "@/hooks/use-change";
@@ -54,7 +54,7 @@ export function AddTeamForm({
     onSubmit: ({ value }) => {
       send(
         (owner) =>
-          addTeamParticipant(owner, {
+          addSide(owner, {
             requestId,
             gameId,
             name: value.name.trim(),

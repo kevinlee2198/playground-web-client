@@ -1,54 +1,40 @@
 "use server";
 
 import type {
-  AddIndividualParticipantInput,
-  AddTeamInstanceInput,
-  AddUserToTeamInstanceInput,
-  RemoveIndividualParticipantInput,
-  RemoveTeamInstanceInput,
-  RemoveUserFromTeamInstanceInput,
+  AddAthleteInput,
+  AddSideInput,
+  RemoveAthletesInput,
+  RemoveSideInput,
 } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
-  AddGameParticipantDocument,
-  AddUserToTeamInstanceDocument,
-  RemoveGameParticipantDocument,
-  RemoveUserFromTeamInstanceDocument,
+  AddAthleteDocument,
+  AddSideDocument,
+  RemoveAthletesDocument,
+  RemoveSideDocument,
 } from "./game-participants.generated";
 
-export async function addTeamParticipant(owner: Owner, input: AddTeamInstanceInput) {
-  const outcome = await change(owner, AddGameParticipantDocument, { input: { teamInstance: input } });
+export async function addSide(owner: Owner, input: AddSideInput) {
+  const outcome = await change(owner, AddSideDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }
 
-export async function addIndividualParticipant(owner: Owner, input: AddIndividualParticipantInput) {
-  const outcome = await change(owner, AddGameParticipantDocument, { input: { individual: input } });
+export async function addAthlete(owner: Owner, input: AddAthleteInput) {
+  const outcome = await change(owner, AddAthleteDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }
 
-export async function joinTeam(owner: Owner, input: AddUserToTeamInstanceInput) {
-  const outcome = await change(owner, AddUserToTeamInstanceDocument, { input });
+export async function removeAthletes(owner: Owner, input: RemoveAthletesInput) {
+  const outcome = await change(owner, RemoveAthletesDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }
 
-export async function leaveTeam(owner: Owner, input: RemoveUserFromTeamInstanceInput) {
-  const outcome = await change(owner, RemoveUserFromTeamInstanceDocument, { input });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
-}
-
-export async function removeTeamParticipant(owner: Owner, input: RemoveTeamInstanceInput) {
-  const outcome = await change(owner, RemoveGameParticipantDocument, { input: { teamInstance: input } });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
-}
-
-export async function removeIndividualParticipant(owner: Owner, input: RemoveIndividualParticipantInput) {
-  const outcome = await change(owner, RemoveGameParticipantDocument, { input: { individual: input } });
+export async function removeSide(owner: Owner, input: RemoveSideInput) {
+  const outcome = await change(owner, RemoveSideDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

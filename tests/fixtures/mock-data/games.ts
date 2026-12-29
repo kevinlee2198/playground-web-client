@@ -219,7 +219,7 @@ export function mockAthletes(...people: MockPerson[]): MockSide["athletes"] {
   return people
     .map((each) => ("user" in each ? each : { name: each.displayName, user: each }))
     .map((person, index) => ({
-      id: `athlete-${person.user?.id ?? person.name ?? index}`,
+      id: person.user ? `athlete-${person.user.id}` : `athlete-at-${index}`,
       person,
     }));
 }

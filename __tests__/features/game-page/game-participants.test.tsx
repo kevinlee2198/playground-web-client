@@ -17,7 +17,7 @@ vi.mock("@/features/game-page/add-team-form", () => ({
         type="button"
         onClick={() =>
           send(
-            (owner) => addTeamParticipant(owner, { requestId: "1", gameId: "1", name: "Reds" }),
+            (owner) => addSide(owner, { requestId: "1", gameId: "1", name: "Reds" }),
             { worked: onSuccess, input: vi.fn() },
           )
         }
@@ -29,18 +29,15 @@ vi.mock("@/features/game-page/add-team-form", () => ({
 }));
 
 vi.mock("@/features/game-page/participant-actions", () => ({
-  addTeamParticipant: vi.fn(),
-  joinTeam: vi.fn(),
-  leaveTeam: vi.fn(),
-  removeTeamParticipant: vi.fn(),
+  addAthlete: vi.fn(),
+  addSide: vi.fn(),
+  removeAthletes: vi.fn(),
+  removeSide: vi.fn(),
 }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
-const refresh = vi.fn();
-
 vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ refresh }),
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -51,10 +48,10 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 
 import {
-  addTeamParticipant,
-  joinTeam,
-  leaveTeam,
-  removeTeamParticipant,
+  addAthlete,
+  addSide,
+  removeAthletes,
+  removeSide,
 } from "@/features/game-page/participant-actions";
 import type { AddTeamForm } from "@/features/game-page/add-team-form";
 import { GameParticipants } from "@/features/game-page/game-participants";
@@ -137,7 +134,7 @@ describe("GameParticipants Leave team", () => {
 
 describe("GameParticipants Join team", () => {
   it("each team shows its own answer", async () => {
-    vi.mocked(joinTeam).mockResolvedValue({ kind: "worked", data: {} } as never);
+    vi.mocked(addAthlete).mockResolvedValue({ kind: "worked", data: {} } as never);
     renderParticipants({ canLeave: true }, [myTeam, { ...bobsTeam, id: "8" }]);
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
@@ -147,11 +144,33 @@ describe("GameParticipants Join team", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Join Team" }));
     await waitFor(() =>
-      expect(joinTeam).toHaveBeenCalledExactlyOnceWith("alice", {
-        teamInstanceId: "8",
-        userId: "1",
+      expect(addAthlete).toHaveBeenCalledExactlyOnceWith("alice", {
+        requestId: expect.any(String),
+        gameId: "1",
+        sideId: "8",
+        athlete: { userId: "1" },
       }),
     );
+  });
+
+  it("keeps the request id for a retry, and makes a new one for the next time", async () => {
+    vi.mocked(addAthlete)
+      .mockResolvedValue({ kind: "worked", data: {} } as never)
+      .mockResolvedValueOnce({ kind: "failed" });
+    renderParticipants({}, [bobsTeam]);
+    const join = screen.getByRole("button", { name: "Join Team" });
+
+    for (const times of [1, 2, 3]) {
+      fireEvent.click(join);
+      await waitFor(() => expect(addAthlete).toHaveBeenCalledTimes(times));
+      await waitFor(() => expect(join).toBeEnabled());
+    }
+
+    const [first, retry, next] = vi
+      .mocked(addAthlete)
+      .mock.calls.map(([, input]) => input.requestId);
+    expect(retry).toBe(first);
+    expect(next).not.toBe(first);
   });
 });
 
@@ -199,14 +218,11 @@ describe("GameParticipants of a singles game", () => {
 });
 
 describe("GameParticipants team member without a name", () => {
-  it("shows them as Athlete, without a link, a You badge or a remove control", () => {
-    renderParticipants({ canAddParticipants: true }, [teamWithNameless]);
+  it("shows them as Athlete, without a link or a You badge", () => {
+    renderParticipants({}, [teamWithNameless]);
     const hiddenName = screen.getByText("Athlete");
     expect(hiddenName.closest("a")).toBeNull();
     expect(screen.getAllByText("You")).toHaveLength(1);
-    expect(
-      screen.getAllByRole("button", { name: "Remove member" }),
-    ).toHaveLength(1);
     expect(
       hiddenName.parentElement?.querySelector(
         '[data-slot="avatar"][aria-hidden="true"]',
@@ -229,15 +245,14 @@ describe("GameParticipants team member without a name", () => {
 describe("GameParticipants guests", () => {
   const gus = mockGuest("Gus");
 
-  it("lists a team's guests in the server's order, without a link or a remove control, and counts them", () => {
-    renderParticipants({ canAddParticipants: true }, [teamOf(me, gus)]);
+  it("lists a team's guests in the server's order, without a link, and counts them", () => {
+    renderParticipants({}, [teamOf(me, gus)]);
 
     const guestName = screen.getByText("Gus");
     expect(
       screen.getByRole("link", { name: "Me" }).compareDocumentPosition(guestName),
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(guestName.closest("a")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Remove member" })).toHaveLength(1);
     expect(screen.getByText("2 members")).toBeInTheDocument();
   });
 
@@ -247,6 +262,56 @@ describe("GameParticipants guests", () => {
     expect(screen.getByText("Gus")).toBeInTheDocument();
     expect(screen.getByText("1 member")).toBeInTheDocument();
     expect(screen.queryByText("This team is waiting for members")).toBeNull();
+  });
+});
+
+describe("GameParticipants removing a member", () => {
+  const removeButtons = () => screen.queryAllByRole("button", { name: /^Remove member/ });
+
+  async function confirmRemoving(name: string, question: string) {
+    vi.mocked(removeAthletes).mockResolvedValue({ kind: "worked", data: {} } as never);
+    fireEvent.click(screen.getByRole("button", { name }));
+    const dialog = screen.getByRole("alertdialog", { name: "Remove member" });
+    expect(dialog).toHaveTextContent(question);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  }
+
+  it.each([
+    ["a guest", mockGuest("Gus"), "Gus"],
+    ["a person without a name", nameless, "Athlete"],
+  ])("offers it for %s only when the server allows it", async (_who, person, name) => {
+    const team = teamOf(me, person);
+    const { rerender } = renderParticipants({ canAddParticipants: false }, [team]);
+    expect(removeButtons()).toEqual([]);
+
+    rerender(participants({ canAddParticipants: true }, [team]));
+    await confirmRemoving(
+      `Remove member ${name}`,
+      `Are you sure you want to remove ${name} from this team?`,
+    );
+
+    expect(removeAthletes).toHaveBeenCalledExactlyOnceWith("alice", {
+      gameId: "1",
+      athleteIds: [team.athletes[1].id],
+    });
+  });
+
+  it("tells two people without a name apart by their position, and removes the one chosen", async () => {
+    const team = teamOf(me, nameless, nameless);
+    renderParticipants({ canAddParticipants: true }, [team]);
+
+    expect(removeButtons().map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Remove member Me",
+      "Remove member Athlete (2 of 3)",
+      "Remove member Athlete (3 of 3)",
+    ]);
+
+    await confirmRemoving("Remove member Athlete (3 of 3)", "remove Athlete from this team?");
+    expect(removeAthletes).toHaveBeenCalledExactlyOnceWith("alice", {
+      gameId: "1",
+      athleteIds: [team.athletes[2].id],
+    });
   });
 });
 
@@ -263,8 +328,8 @@ describe("GameParticipants changes", () => {
       ask: () => press("Leave Team"),
       confirm: "Leave Team",
       pending: "Leaving…",
-      action: leaveTeam,
-      input: { teamInstanceId: "7", userId: "1" },
+      action: removeAthletes,
+      input: { gameId: "1", athleteIds: ["athlete-1"] },
       team: myTeam,
       noLongerOffered: [{ ...all, canLeave: false }, myTeam],
     },
@@ -276,18 +341,18 @@ describe("GameParticipants changes", () => {
       },
       confirm: "Remove Team",
       pending: "Removing…",
-      action: removeTeamParticipant,
+      action: removeSide,
       input: { id: "7" },
       team: bobsTeam,
       noLongerOffered: [{ ...all, canAddParticipants: false }, bobsTeam],
     },
     {
       title: "Remove member",
-      ask: () => press("Remove member"),
+      ask: () => press("Remove member Bob"),
       confirm: "Remove",
       pending: "Removing…",
-      action: leaveTeam,
-      input: { teamInstanceId: "7", userId: "2" },
+      action: removeAthletes,
+      input: { gameId: "1", athleteIds: ["athlete-2"] },
       team: bobsTeam,
       noLongerOffered: [all, emptyTeam],
     },
@@ -364,11 +429,16 @@ describe("GameParticipants changes", () => {
   );
 
   it.each([
-    ["Join Team", emptyTeam, joinTeam],
-    ["Leave Team", myTeam, leaveTeam],
+    [
+      "Join Team",
+      emptyTeam,
+      addAthlete,
+      { requestId: expect.any(String), gameId: "1", sideId: "7", athlete: { userId: "1" } },
+    ],
+    ["Leave Team", myTeam, removeAthletes, { gameId: "1", athleteIds: ["athlete-1"] }],
   ] as const)(
     "%s is sent at once before the game starts, and disables every button of the team",
-    async (name, team, action) => {
+    async (name, team, action, input) => {
       const answer = Promise.withResolvers<never>();
       vi.mocked(action).mockReturnValue(answer.promise);
       renderParticipants(all, [team]);
@@ -379,25 +449,26 @@ describe("GameParticipants changes", () => {
       await waitFor(() => buttons.forEach((button) => expect(button).toBeDisabled()));
       await act(async () => answer.resolve({ kind: "worked", data: {} } as never));
       buttons.forEach((button) => expect(button).toBeEnabled());
-      expect(action).toHaveBeenCalledExactlyOnceWith("alice", { teamInstanceId: "7", userId: "1" });
+      expect(action).toHaveBeenCalledExactlyOnceWith("alice", input);
       expect(toast.add).not.toHaveBeenCalled();
     },
   );
 
-  it("reads the page again when the viewer has joined another team meanwhile", async () => {
-    vi.mocked(joinTeam).mockResolvedValue({
+  it.each([
+    ["InputError", failure.title],
+    ["RefusedError", "That's no longer possible. This page now shows the latest."],
+  ] as const)("says one sentence when joining is answered with %s", async (__typename, title) => {
+    vi.mocked(addAthlete).mockResolvedValue({
       kind: "refused",
-      error: { __typename: "InputError", reference: "reference-1" },
+      error: { __typename, reference: "reference-1" },
     });
     renderParticipants(all, [bobsTeam]);
 
     press("Join Team");
 
-    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-      title: "That's no longer possible. This page now shows the latest.",
-      type: "error",
-    });
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" }),
+    );
   });
 
   it("keeps the add-team dialog open after a press outside, and closes it by Cancel", async () => {
@@ -412,8 +483,8 @@ describe("GameParticipants changes", () => {
   });
 
   it("keeps the add-team dialog open while it is saving, and closes it when the last team was added", async () => {
-    const answer = Promise.withResolvers<Awaited<ReturnType<typeof addTeamParticipant>>>();
-    vi.mocked(addTeamParticipant).mockReturnValue(answer.promise);
+    const answer = Promise.withResolvers<Awaited<ReturnType<typeof addSide>>>();
+    vi.mocked(addSide).mockReturnValue(answer.promise);
     const { rerender } = renderParticipants(all, [bobsTeam]);
     press("Add Team");
     press("Save");
@@ -422,7 +493,7 @@ describe("GameParticipants changes", () => {
     const isOpenWhileSaving = screen.queryByRole("button", { name: "Save" }) !== null;
     rerender(participants({ ...all, canAddTeam: false }, [bobsTeam, { ...emptyTeam, id: "8" }]));
     await act(async () =>
-      answer.resolve({ kind: "worked", data: { __typename: "AddGameParticipantResponse" } }),
+      answer.resolve({ kind: "worked", data: { __typename: "AddSideResponse" } }),
     );
 
     expect(isOpenWhileSaving).toBe(true);
