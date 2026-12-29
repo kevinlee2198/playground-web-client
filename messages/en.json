@@ -156,7 +156,6 @@
       "FORFEITED": "Forfeited"
     },
     "yourTime": "{time} your time",
-    "directions": "Directions",
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
@@ -880,6 +879,13 @@
       "confirmedOnly": "Only confirmed results count."
     }
   },
+  "venues": {
+    "sports": "Sports",
+    "createGame": "Create a Game Here",
+    "comingGames": "Coming Games",
+    "noneComing": "No games planned",
+    "latestGames": "Latest Games"
+  },
   "chat": {
     "newChat": "New Chat",
     "conversations": "Conversations",
@@ -1147,6 +1153,7 @@
     "found": "{count, plural, one {# place} other {# places}} found",
     "mapFailed": "Couldn't search the map",
     "clear": "Clear location",
+    "directions": "Directions",
     "credit": "Addresses: © OpenStreetMap contributors",
     "poweredBy": "Powered by Geoapify"
   },

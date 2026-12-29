@@ -45,6 +45,7 @@ import SearchPage from "@/app/[locale]/search/page";
 import DisplaySettingsPage from "@/app/[locale]/settings/display/page";
 import PrivacySettingsPage from "@/app/[locale]/settings/privacy/page";
 import UserProfilePage from "@/app/[locale]/user/[username]/page";
+import VenuePage from "@/app/[locale]/venue/[id]/page";
 
 const searchParams = Promise.resolve({});
 const PAGES: [string, () => Promise<ReactNode>][] = [
@@ -119,6 +120,11 @@ describe("a person whose token cannot be fetched just now", () => {
     [
       "league/[id]",
       () => LeaguePage({ params: Promise.resolve({ locale: "en", id: "1" }), searchParams }),
+      "This page couldn't load.",
+    ],
+    [
+      "venue/[id]",
+      () => VenuePage({ params: Promise.resolve({ locale: "en", id: "1" }) }),
       "This page couldn't load.",
     ],
     ["chat", ChatPage, "This page couldn't load."],

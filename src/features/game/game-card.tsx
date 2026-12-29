@@ -35,6 +35,7 @@ interface GameCardProps {
   distance?: number | null;
   showFollowing?: boolean;
   viewerPlayed?: boolean;
+  showPlace?: boolean;
 }
 
 const DOT = "\u00a0·\u00a0";
@@ -45,6 +46,7 @@ export function GameCard({
   distance,
   showFollowing = false,
   viewerPlayed = false,
+  showPlace = true,
 }: GameCardProps) {
   const t = useTranslations();
   const format = useFormatter();
@@ -219,7 +221,7 @@ export function GameCard({
                 {metaDate}
               </TypographyMuted>
             ) : null}
-            {placeName || whereabouts ? (
+            {showPlace && (placeName || whereabouts) ? (
               <TypographyMuted className="flex items-center gap-1 min-w-0">
                 <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
                 <span className="flex min-w-0">

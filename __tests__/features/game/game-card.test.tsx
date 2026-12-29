@@ -317,6 +317,15 @@ describe("GameCard", () => {
     expect(row?.textContent?.replaceAll("\u00a0", " ")).toBe(text);
   });
 
+  it("leaves out where the game is played on a page that says it once for all", () => {
+    const place = { name: "Riverside Park", address: { city: "Los Angeles", state: "CA" } };
+    const { container } = renderWithMessages(
+      <GameCard game={basketballGameCard({ place })} showPlace={false} />,
+    );
+    expect(screen.getByRole("link")).not.toHaveTextContent(/Riverside Park|Los Angeles/);
+    expect(container.querySelector(".lucide-map-pin")).not.toBeInTheDocument();
+  });
+
   it("applies the sport wash to the card", () => {
     renderWithMessages(<GameCard game={basketballGameCard()} />);
     const card = screen.getByRole("link").firstElementChild;

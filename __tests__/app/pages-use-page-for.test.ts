@@ -18,6 +18,7 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/league/[id]/(public)/page.tsx": "anyone",
   "[locale]/search/page.tsx": "anyone",
   "[locale]/user/[username]/page.tsx": "anyone",
+  "[locale]/venue/[id]/page.tsx": "anyone",
   "[locale]/settings/display/page.tsx": "person",
   "[locale]/settings/privacy/page.tsx": "person",
   "[locale]/settings/page.tsx": { neither: "leads everybody to /settings/display" },

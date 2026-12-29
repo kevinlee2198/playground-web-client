@@ -1,0 +1,20 @@
+query VenuePage($id: ID!) {
+  venue(id: $id) {
+    ...VenueDetails
+    sports
+  }
+}
+
+query LatestGamesAtVenue($venueId: ID!) {
+  games(
+    input: { venueId: $venueId, gameStatuses: [COMPLETE, FINALIZED, FORFEITED] }
+    sort: [{ field: START_DATE, direction: DESC }]
+    first: 10
+  ) {
+    edges {
+      node {
+        ...GameCard
+      }
+    }
+  }
+}
