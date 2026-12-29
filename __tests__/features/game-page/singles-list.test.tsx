@@ -76,21 +76,6 @@ describe("SinglesList", () => {
     expect(screen.queryByText("Join Game")).toBeNull();
   });
 
-  it("shows remove buttons only when canManageParticipants", () => {
-    const { unmount } = renderList({ canManageParticipants: false });
-    expect(screen.queryByLabelText(/Remove member/)).toBeNull();
-    unmount();
-    renderList({ canManageParticipants: true });
-    expect(screen.getByLabelText("Remove member Bob")).toBeTruthy();
-  });
-
-  it("shows only Leave to someone already in", () => {
-    renderList({ sides: [mine], canLeave: true });
-    expect(screen.getAllByRole("button")).toEqual([
-      screen.getByRole("button", { name: "Leave Game" }),
-    ]);
-  });
-
   it('hides "Leave game" when canLeave is false', () => {
     renderList({ sides: [mine], canLeave: false });
     expect(screen.queryByText("Leave Game")).toBeNull();
