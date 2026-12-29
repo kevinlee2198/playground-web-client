@@ -29,11 +29,13 @@ test.describe("An address the app does not know", () => {
       const response = await page.goto(address);
 
       expect(response?.status()).toBe(404);
+      expect(await response?.text()).toContain("<title>Page not found | Playground</title>");
       const main = page.getByRole("main");
       await expect(main.getByText("Page not found")).toBeVisible();
       await waitUntilLive(main.getByRole("link", { name: "Return Home" }));
       expect(errors).toEqual([]);
       await expect(appBar(page)).toHaveCount(1);
+      await expect(page).toHaveTitle("Page not found | Playground");
     });
   }
 

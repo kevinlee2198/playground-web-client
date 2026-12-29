@@ -1,8 +1,11 @@
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
+import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import type { JSX } from "react";
+
+export const metadata: Metadata = { title: "Page not found | Playground" };
 
 export default function LocaleNotFound(): JSX.Element {
   const t = useTranslations("common");
