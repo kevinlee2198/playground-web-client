@@ -150,7 +150,7 @@ describe("GameDetailHero", () => {
 
     it("shows the name with the court, the address, the way there and the map's credit", () => {
       renderHero({
-        place: { name: "Riverside Park", address, coordinates },
+        place: { name: "Riverside Park", address, coordinates, venue: null },
         court: "Court 3",
       });
 
@@ -164,14 +164,14 @@ describe("GameDetailHero", () => {
     });
 
     it("shows the court and the address of a place without a name", () => {
-      renderHero({ place: { name: null, address, coordinates }, court: "Court 3" });
+      renderHero({ place: { name: null, address, coordinates, venue: null }, court: "Court 3" });
 
       expect(screen.getByText("Court 3")).toBeInTheDocument();
       expect(screen.getByText("123 Main St, Los Angeles, CA, 90001, US")).toBeInTheDocument();
     });
 
     it("shows typed words, without a way there or a credit", () => {
-      renderHero({ place: { name: "Mike's garage", address: null, coordinates: null } });
+      renderHero({ place: { name: "Mike's garage", address: null, coordinates: null, venue: null } });
 
       expect(screen.getByText("Mike's garage")).toBeInTheDocument();
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -183,6 +183,7 @@ describe("GameDetailHero", () => {
           name: null,
           address: { street: null, city: "Los Angeles", state: "CA", postalCode: null, country: "US" },
           coordinates: null,
+          venue: null,
         },
       });
 

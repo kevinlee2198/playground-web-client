@@ -1141,10 +1141,11 @@
     }
   },
   "location": {
-    "searchPlaceholder": "Search for an address\u2026",
+    "searchPlaceholder": "Town, park or address\u2026",
     "placePlaceholder": "Park, gym or address\u2026",
     "useAsTyped": "Use “{text}” as typed",
-    "error": "Could not load suggestions. Check your connection and try again.",
+    "found": "{count, plural, one {# place} other {# places}} found",
+    "mapFailed": "Couldn't search the map",
     "clear": "Clear location",
     "credit": "Addresses: © OpenStreetMap contributors",
     "poweredBy": "Powered by Geoapify"

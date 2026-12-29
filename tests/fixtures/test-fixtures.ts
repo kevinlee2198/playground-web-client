@@ -16,6 +16,9 @@ export const test = base.extend<TestFixtures>({
   next: async ({ next }, use, testInfo) => {
     const answers = trackAnswers();
     next.onFetch(() => "continue");
+    next.onFetch(({ url }) =>
+      new URL(url).hostname === "ipinfo.io" ? new Response(null, { status: 404 }) : undefined,
+    );
     next.onFetch(answers.refuseUnanswered);
     next.onFetch(answer(CurrentUserDocument, () => ({ data: { me: mockCurrentUser() } })));
 

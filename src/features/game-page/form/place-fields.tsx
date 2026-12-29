@@ -4,17 +4,18 @@ import { LocationAutocomplete } from "@/components/location/location-autocomplet
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { GameVisibility } from "@/graphql/enums.generated";
-import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import type { PickedPlace } from "@/lib/place";
 import { useTranslations } from "next-intl";
+import { usePositionNearby } from "./use-position-nearby";
 
 const MAX_COURT_LENGTH = 50;
 
 interface PlaceFieldsProps {
-  place: OwnPlaceInput | null;
+  place: PickedPlace | null;
   court: string;
   isRecorded?: boolean;
   visibility: GameVisibility;
-  onPlaceChange: (place: OwnPlaceInput | null) => void;
+  onPlaceChange: (place: PickedPlace | null) => void;
   onCourtChange: (court: string) => void;
   readOnly: boolean;
 }
@@ -29,21 +30,24 @@ export function PlaceFields({
   readOnly,
 }: PlaceFieldsProps) {
   const t = useTranslations("game.form");
+  const { near, look } = usePositionNearby();
 
   let hint: string | null = null;
-  if (place && visibility !== GameVisibility.PRIVATE) {
+  const isOwn = place && !place.venue && !place.mapPlaceId;
+  if (isOwn && visibility !== GameVisibility.PRIVATE) {
     if (place.address) hint = t("addressIsPublic");
     else if (!isRecorded) hint = t("pickForPeopleNearby");
   }
 
   return (
     <>
-      <Field>
+      <Field onFocus={look}>
         <FieldLabel htmlFor="place">{t("place")}</FieldLabel>
         <LocationAutocomplete
           id="place"
           aria-describedby={hint ? "place-hint" : undefined}
           allowsTyped
+          near={near}
           value={place}
           onSelect={onPlaceChange}
           onClear={() => {

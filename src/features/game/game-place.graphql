@@ -12,6 +12,9 @@ fragment GamePlace on Game {
       latitude
       longitude
     }
+    venue {
+      id
+    }
   }
   court
 }

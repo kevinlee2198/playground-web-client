@@ -241,6 +241,7 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
         country: "US",
       },
       coordinates: null,
+      venue: null,
     },
   });
 

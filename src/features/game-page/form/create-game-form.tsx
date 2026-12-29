@@ -17,12 +17,13 @@ import {
   TennisFormat,
   VolleyballFormat,
 } from "@/graphql/enums.generated";
-import type { CreateGameInput, GameSportInput, OwnPlaceInput } from "@/graphql/inputs.generated";
+import type { CreateGameInput, GameSportInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
+import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { type GameRules, getRules } from "@/features/game/game-rules";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -77,7 +78,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
       format: undefined as SportFormat | undefined,
       localStart: localDateTimeIn(startDate, deviceTimeZone()),
       rules: {} as Partial<GameRules>,
-      place: null as OwnPlaceInput | null,
+      place: null as PickedPlace | null,
       court: "",
       visibility: GameVisibility.PUBLIC as GameVisibility,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
@@ -90,7 +91,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
         timeZone: deviceTimeZone(),
         visibility: value.visibility,
         statEntryMode: value.statEntryMode,
-        place: value.place ? { own: value.place } : undefined,
+        place: value.place ? placeInputOf(value.place) : undefined,
         court: value.court || undefined,
         sport: sportInput(value.sportType, value.format, value.rules),
       };

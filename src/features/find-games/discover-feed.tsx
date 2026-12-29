@@ -14,12 +14,17 @@ import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import type { GameListFragment } from "@/features/game/game-list.generated";
-import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import type { CoordinatesInput } from "@/graphql/inputs.generated";
 import { useLatestParams } from "@/hooks/use-latest-params";
 import { useNextPages } from "@/hooks/use-next-pages";
+import type { PickedPlace } from "@/lib/place";
 import { useUserLocation } from "@/features/find-games/use-user-location";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+function pointParams({ latitude, longitude }: CoordinatesInput) {
+  return { lat: latitude.toFixed(2), lng: longitude.toFixed(2) };
+}
 
 interface DiscoverFeedProps extends DiscoverSearch {
   firstPage: GameListFragment;
@@ -46,8 +51,8 @@ export function DiscoverFeed({
 
   const { completed: detectionCompleted } = useUserLocation({
     skip: hasLocation,
-    onFound: ({ latitude, longitude, locationName: loc }) =>
-      changeParams({ lat: latitude.toFixed(4), lng: longitude.toFixed(4), loc }, "replace"),
+    onFound: ({ locationName: loc, ...point }) =>
+      changeParams({ ...pointParams(point), loc }, "replace"),
   });
 
   const isMounted = useSyncExternalStore(
@@ -71,12 +76,11 @@ export function DiscoverFeed({
     readDiscoverGames({ input: initialFilters, sort: [initialSort], after }),
   );
 
-  function handleLocationSelect({ coordinates }: OwnPlaceInput, displayName: string) {
+  function handleLocationSelect({ venue, name, address, coordinates }: PickedPlace) {
     if (coordinates) {
       changeParams({
-        lat: coordinates.latitude.toFixed(4),
-        lng: coordinates.longitude.toFixed(4),
-        loc: displayName,
+        ...pointParams(coordinates),
+        loc: (venue ? name : address?.city) ?? null,
       });
     }
     setShowLocationSearch(false);
@@ -87,6 +91,7 @@ export function DiscoverFeed({
     setShowLocationSearch(false);
   }
 
+  const here = initialFilters.nearLocation;
   const activeSportType = initialFilters.sportType ?? null;
 
   function buildEmptyMessage(): string {
@@ -172,6 +177,7 @@ export function DiscoverFeed({
       {showLocationSearch && (
         <div ref={locationSearchRef} className="rounded-lg border bg-card p-4 space-y-2">
           <LocationAutocomplete
+            near={here ? { latitude: here.latitude, longitude: here.longitude } : null}
             value={null}
             onSelect={handleLocationSelect}
             onClear={handleLocationClear}

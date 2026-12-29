@@ -2,7 +2,7 @@
 
 import { MapPin, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import {
   InputGroup,
@@ -11,9 +11,9 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import type { CoordinatesInput } from "@/graphql/inputs.generated";
 import { PLACE_NAME_MAX_LENGTH } from "@/lib/constants";
-import { formatPlace } from "@/lib/place";
+import { formatPlace, type PickedPlace, placeLines } from "@/lib/place";
 import { cn } from "@/lib/utils";
 import { MapCredit } from "./map-credit";
 import { useLocationSearch } from "./use-location-search";
@@ -22,16 +22,16 @@ const AS_TYPED = "as-typed";
 
 interface Option {
   id: string;
-  label: string;
-  place: OwnPlaceInput;
+  place: PickedPlace;
 }
 
 interface LocationAutocompleteProps {
   id?: string;
   "aria-describedby"?: string;
   allowsTyped?: boolean;
-  value: OwnPlaceInput | null;
-  onSelect: (place: OwnPlaceInput, displayName: string) => void;
+  near: CoordinatesInput | null;
+  value: PickedPlace | null;
+  onSelect: (place: PickedPlace) => void;
   onClear: () => void;
   readOnly?: boolean;
 }
@@ -40,6 +40,7 @@ export function LocationAutocomplete({
   id,
   "aria-describedby": describedBy,
   allowsTyped = false,
+  near,
   value,
   onSelect,
   onClear,
@@ -57,34 +58,16 @@ export function LocationAutocomplete({
   const [isOpen, setIsOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const {
-    suggestions,
-    isLoading,
-    error,
-    hasSearched,
-    search,
-    clearSuggestions,
-  } = useLocationSearch();
+  const { answer, isPending, search } = useLocationSearch(near);
 
   const shownPlace = value ? formatPlace(value) : "";
   const inputValue = typedText ?? shownPlace;
   const placeholder = allowsTyped ? t("placePlaceholder") : t("searchPlaceholder");
 
-  const options: Option[] = suggestions.map((suggestion) => ({
-    id: suggestion.id,
-    label: suggestion.displayName,
-    place: {
-      name: suggestion.name,
-      address: suggestion.address,
-      coordinates: suggestion.coordinates,
-    },
-  }));
+  const places = answer?.places.filter(({ coordinates }) => allowsTyped || coordinates) ?? [];
+  const options: Option[] = places.map((place) => ({ id: JSON.stringify(place), place }));
   if (allowsTyped && typedText?.trim()) {
-    options.push({
-      id: AS_TYPED,
-      label: t("useAsTyped", { text: typedText }),
-      place: { name: typedText },
-    });
+    options.push({ id: AS_TYPED, place: { name: typedText } });
   }
   const activeIndex = options.findIndex((option) => option.id === activeId);
 
@@ -105,19 +88,19 @@ export function LocationAutocomplete({
   }, [isOpen]);
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const text = allowsTyped ? e.target.value.slice(0, PLACE_NAME_MAX_LENGTH) : e.target.value;
+    const text = e.target.value.slice(0, PLACE_NAME_MAX_LENGTH);
     setTypedText(text);
     setActiveId(null);
-    setIsOpen(allowsTyped ? text.trim() !== "" : text.length >= 4);
+    setIsOpen(text.trim() !== "");
     search(text);
 
     if (!allowsTyped) return;
     if (text.trim() === "") {
       onClear();
     } else if (lastPicked.current && text.trim() === formatPlace(lastPicked.current)) {
-      onSelect(lastPicked.current, text);
+      onSelect(lastPicked.current);
     } else {
-      onSelect({ name: text }, text);
+      onSelect({ name: text });
     }
   }
 
@@ -125,13 +108,13 @@ export function LocationAutocomplete({
     setTypedText(null);
     setIsOpen(false);
     setActiveId(null);
-    clearSuggestions();
+    search("");
   }
 
-  function handleSelect({ place, label }: Option) {
+  function handleSelect({ place }: Option) {
     showValue();
     if (place.address) lastPicked.current = place;
-    onSelect(place, label);
+    onSelect(place);
   }
 
   function handleClear() {
@@ -176,10 +159,13 @@ export function LocationAutocomplete({
     inputRef.current?.focus();
   }
 
+  let complaint: string | null = null;
+  if (answer?.mapFailed) complaint = t("mapFailed");
+  else if (answer && !isPending && places.length === 0) complaint = tCommon("labels.noResults");
+  const isSearching = isPending && places.length === 0 && complaint === null;
+
   const showDropdown =
-    isOpen &&
-    !readOnly &&
-    (options.length > 0 || isLoading || error !== null || hasSearched);
+    isOpen && !readOnly && (options.length > 0 || isSearching || complaint !== null);
 
   useEffect(() => {
     if (showDropdown) dropdownRef.current?.scrollIntoView({ block: "nearest" });
@@ -187,6 +173,24 @@ export function LocationAutocomplete({
 
   const activeOptionId =
     activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined;
+
+  useEffect(() => {
+    if (activeOptionId) {
+      document.getElementById(activeOptionId)?.scrollIntoView({ block: "nearest" });
+    }
+  }, [activeOptionId]);
+
+  const note = (isSearching || complaint) && (
+    <li
+      role="option"
+      aria-selected={false}
+      aria-disabled="true"
+      className="flex items-center gap-2 px-3 py-2"
+    >
+      {isSearching && <Spinner className="shrink-0 text-muted-foreground" />}
+      <TypographyMuted>{complaint ?? tCommon("pending.searching")}</TypographyMuted>
+    </li>
+  );
 
   return (
     <div
@@ -197,7 +201,7 @@ export function LocationAutocomplete({
     >
       <InputGroup>
         <InputGroupAddon align="inline-start">
-          {isLoading ? (
+          {isPending ? (
             <Spinner />
           ) : (
             <MapPin className="size-4" aria-hidden="true" />
@@ -241,6 +245,10 @@ export function LocationAutocomplete({
         )}
       </InputGroup>
 
+      <div role="status" className="sr-only">
+        {showDropdown && (complaint ?? (places.length > 0 && t("found", { count: places.length })))}
+      </div>
+
       {showDropdown && (
         <div
           ref={dropdownRef}
@@ -257,81 +265,62 @@ export function LocationAutocomplete({
             aria-label={placeholder}
             className="max-h-60 overflow-auto py-1"
           >
-            {isLoading && suggestions.length === 0 && (
-              <li
-                role="option"
-                aria-selected={false}
-                aria-disabled="true"
-                className="flex items-center gap-2 px-3 py-2"
-              >
-                <Spinner className="shrink-0 text-muted-foreground" />
-                <TypographyMuted>{tCommon("pending.searching")}</TypographyMuted>
-              </li>
-            )}
-
-            {!isLoading && error !== null && (
-              <li
-                role="option"
-                aria-selected={false}
-                aria-disabled="true"
-                className="px-3 py-2"
-              >
-                <TypographyMuted className="text-destructive">
-                  {t("error")}
-                </TypographyMuted>
-              </li>
-            )}
-
-            {!isLoading && error === null && hasSearched && suggestions.length === 0 && (
-              <li
-                role="option"
-                aria-selected={false}
-                aria-disabled="true"
-                className="px-3 py-2"
-              >
-                <TypographyMuted>{tCommon("labels.noResults")}</TypographyMuted>
-              </li>
-            )}
-
             {options.map((option, index) => {
-              const optionId = `${listboxId}-option-${index}`;
               const isActive = index === activeIndex;
               const isAsTyped = option.id === AS_TYPED;
+              const { title, whereabouts } = placeLines(option.place);
               return (
-                <li
-                  key={option.id}
-                  id={optionId}
-                  role="option"
-                  aria-selected={isActive}
-                  className={cn(
-                    "touch-manipulation",
-                    "cursor-pointer px-3 py-2",
-                    "transition-colors duration-100",
-                    isActive
-                      ? "bg-accent text-accent-foreground"
-                      : "hover:bg-accent hover:text-accent-foreground",
-                    isAsTyped && "sticky -bottom-1 border-t",
-                    isAsTyped && !isActive && "bg-popover",
-                  )}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    handleSelect(option);
-                  }}
-                >
-                  <TypographySmall
+                <Fragment key={option.id}>
+                  {isAsTyped && note}
+                  <li
+                    id={`${listboxId}-option-${index}`}
+                    role="option"
+                    aria-selected={isActive}
                     className={cn(
-                      "block font-normal leading-snug",
-                      isAsTyped ? "line-clamp-2 wrap-anywhere" : "truncate",
+                      "group touch-manipulation",
+                      "cursor-pointer px-3 py-2",
+                      "transition-colors duration-100",
+                      isActive
+                        ? "bg-accent text-accent-foreground"
+                        : "hover:bg-accent hover:text-accent-foreground",
+                      isAsTyped ? "sticky -bottom-1 border-t" : allowsTyped && "scroll-mb-16",
+                      isAsTyped && !isActive && "bg-popover",
                     )}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      handleSelect(option);
+                    }}
                   >
-                    {option.label}
-                  </TypographySmall>
-                </li>
+                    <TypographySmall
+                      className={cn(
+                        "block font-normal leading-snug",
+                        isAsTyped ? "line-clamp-2 wrap-anywhere" : "truncate",
+                      )}
+                    >
+                      {isAsTyped ? t("useAsTyped", { text: title }) : title}
+                    </TypographySmall>
+                    {whereabouts && (
+                      <>
+                        {" "}
+                        <TypographyMuted
+                          as="span"
+                          className={cn(
+                            "block truncate text-xs group-hover:text-accent-foreground",
+                            isActive && "text-accent-foreground",
+                          )}
+                        >
+                          {whereabouts}
+                        </TypographyMuted>
+                      </>
+                    )}
+                  </li>
+                </Fragment>
               );
             })}
+            {!allowsTyped && note}
           </ul>
 
-          {suggestions.length > 0 && <MapCredit className="border-t px-3" />}
+          {places.length > 0 && <MapCredit className="border-t px-3" />}
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   GameVisibility,
   PickleballScoringType,
@@ -10,7 +10,12 @@ import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameMetadataInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
 import messages from "../../../../messages/en.json";
-import { BOSTON_COMMON, bostonCommon } from "../../../helpers/location-search";
+import {
+  BOSTON_COMMON_LINE,
+  bostonCommon,
+  found,
+  searchAnswers,
+} from "../../../helpers/location-search";
 import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { unknownSport } from "../../../helpers/unknown-sport";
@@ -437,13 +442,29 @@ describe("UpdateGameForm's place and court", () => {
   it("are sent together when another place was picked, so that the court stays", async () => {
     renderForm(atPark);
     typePlace("Boston");
-    fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
 
     expect(await savedInput()).toEqual({
       id: "1",
       place: { own: bostonCommon },
       court: "Court 3",
     });
+  });
+
+  it("send the venue that was picked", async () => {
+    searchAnswers({ answer: found([{ ...bostonCommon, venue: { id: "7" } }]) });
+    onTestFinished(() => searchAnswers());
+    renderForm(atPark);
+    typePlace("Boston");
+    fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
+
+    expect(await savedInput()).toEqual({ id: "1", place: { venueId: "7" }, court: "Court 3" });
+  });
+
+  it("say nothing about the address of a venue, which is public anyway", () => {
+    renderForm({ currentPlace: { ...atPark.currentPlace, venue: { id: "7" } } });
+
+    expect(where()).not.toHaveAccessibleDescription();
   });
 
   it("send the typed words when the text was changed after a pick", async () => {

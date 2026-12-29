@@ -1,0 +1,25 @@
+query PlaceSearch($input: PlaceSearchInput!) {
+  placeSearch(input: $input) {
+    places {
+      place {
+        name
+        address {
+          street
+          city
+          state
+          postalCode
+          country
+        }
+        coordinates {
+          latitude
+          longitude
+        }
+        venue {
+          id
+        }
+      }
+      mapPlaceId
+    }
+    mapFailed
+  }
+}
