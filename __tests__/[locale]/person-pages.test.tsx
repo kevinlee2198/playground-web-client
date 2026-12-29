@@ -49,7 +49,7 @@ import UserProfilePage from "@/app/[locale]/user/[username]/page";
 const searchParams = Promise.resolve({});
 const PAGES: [string, () => Promise<ReactNode>][] = [
   ["games", () => GamesPage({ searchParams })],
-  ["game", CreateGamePage],
+  ["game", () => CreateGamePage({ searchParams })],
   ["chat", ChatPage],
   ["settings/display", DisplaySettingsPage],
   ["settings/privacy", PrivacySettingsPage],

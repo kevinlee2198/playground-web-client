@@ -1,17 +1,36 @@
 fragment PlaceDetails on Place {
   name
   address {
-    street
-    city
-    state
-    postalCode
-    country
+    ...PlaceAddress
   }
   coordinates {
-    latitude
-    longitude
+    ...PlacePoint
   }
   venue {
     id
   }
+}
+
+fragment VenueDetails on Venue {
+  id
+  name
+  address {
+    ...PlaceAddress
+  }
+  coordinates {
+    ...PlacePoint
+  }
+}
+
+fragment PlaceAddress on Address {
+  street
+  city
+  state
+  postalCode
+  country
+}
+
+fragment PlacePoint on Coordinates {
+  latitude
+  longitude
 }

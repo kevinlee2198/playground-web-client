@@ -18,6 +18,7 @@ import {
   VolleyballFormat,
 } from "@/graphql/enums.generated";
 import type { CreateGameInput, GameSportInput } from "@/graphql/inputs.generated";
+import type { VenueDetailsFragment } from "@/graphql/place.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
@@ -39,6 +40,7 @@ const sportTypeOptions = Object.values(SportType);
 
 interface CreateGameFormProps {
   startDate: Date;
+  venue?: VenueDetailsFragment | null;
 }
 
 function sportInput(
@@ -64,7 +66,7 @@ function sportInput(
   }
 }
 
-export function CreateGameForm({ startDate }: CreateGameFormProps) {
+export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, send] = useChange();
@@ -78,7 +80,7 @@ export function CreateGameForm({ startDate }: CreateGameFormProps) {
       format: undefined as SportFormat | undefined,
       localStart: localDateTimeIn(startDate, deviceTimeZone()),
       rules: {} as Partial<GameRules>,
-      place: null as PickedPlace | null,
+      place: (venue && { ...venue, venue }) as PickedPlace | null,
       court: "",
       visibility: GameVisibility.PUBLIC as GameVisibility,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,

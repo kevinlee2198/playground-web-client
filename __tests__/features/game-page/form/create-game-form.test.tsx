@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
+import { mockVenue } from "../../../../tests/fixtures/mock-data/venue";
 import {
   BOSTON_COMMON_LINE,
   bostonCommon,
@@ -245,6 +246,18 @@ describe("CreateGameForm", () => {
     expect(screen.getByLabelText(/Where/)).not.toHaveAccessibleDescription();
 
     expect(await createdInput()).toMatchObject({ place: sent });
+  });
+
+  it("opens with the venue the game was asked for at, and sends it", async () => {
+    renderWithMessages(<CreateGameForm startDate={new Date()} venue={mockVenue()} />);
+    expect(screen.getByLabelText(/Where/)).toHaveValue(
+      "Riverside Park, 1 River Road, Springfield, IL, 62701, US",
+    );
+    expect(screen.getByLabelText(/Where/)).not.toHaveAccessibleDescription();
+    type(/Court or field/, "Court 3");
+    await choose("Select a sport", "Baseball");
+
+    expect(await createdInput()).toMatchObject({ place: { venueId: "9" }, court: "Court 3" });
   });
 
   it("prefers places near the person, looked up only once the place field is used", async () => {
