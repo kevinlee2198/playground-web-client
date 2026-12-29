@@ -1,7 +1,7 @@
 import { AnimatedScore } from "@/features/game/score/animated-score";
-import { ParticipantName } from "@/features/game/score/participant-name";
 import { RollingScore } from "@/features/game/score/rolling-score";
 import type { SidesScore } from "@/features/game/score/side-scores";
+import { WinnerMark } from "@/features/game/score/winner-mark";
 import { TypographySmall } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -28,15 +28,20 @@ interface SideTotalProps {
 
 function SideTotal({ name, total, otherTotal, size, showWinner }: SideTotalProps) {
   const isWinner = showWinner && total > otherTotal;
+  const isLoser = showWinner && total < otherTotal;
 
   return (
     <div className="flex-1 text-center min-w-0">
-      <ParticipantName
-        name={name}
-        size={size}
-        isWinner={isWinner}
-        isLoser={showWinner && total < otherTotal}
-      />
+      <p
+        className={cn(
+          "truncate font-semibold font-heading",
+          size === "lg" ? "text-base sm:text-lg" : "text-sm",
+          isLoser ? "text-muted-foreground" : null,
+        )}
+      >
+        {isWinner ? <WinnerMark className="mr-1" /> : null}
+        {name}
+      </p>
       <AnimatedScore
         value={total}
         winning={isWinner}
