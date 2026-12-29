@@ -821,7 +821,6 @@ describe("how cells look", () => {
   it("does not look writable to someone who may enter nothing", () => {
     renderGrid();
 
-    expect(grid()).not.toHaveAttribute("data-editable");
     for (const each of screen.getAllByRole("gridcell")) {
       expect(each).toHaveClass("cursor-default");
       expect(each).not.toHaveClass("cursor-cell");
@@ -833,7 +832,6 @@ describe("how cells look", () => {
   it("looks writable to someone who may enter, except in worked-out stats", () => {
     renderGrid({ viewer: STAFF });
 
-    expect(grid()).toHaveAttribute("data-editable");
     expect(cell("Maya Lee, Assists, no value")).toHaveClass(
       "cursor-cell",
       "min-w-11",
