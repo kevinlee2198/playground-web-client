@@ -20,7 +20,11 @@ export function Matchup({ game, showTotals, className }: MatchupProps) {
     total: showTotals ? totalOf(side.score) : null,
   }));
 
-  if (sides.length !== 2) return <SideList sides={sides} className="w-full max-w-sm text-left" />;
+  if (sides.length !== 2) {
+    return (
+      <SideList sides={sides} className={cn("max-w-sm text-left", showTotals ? "w-full" : "w-fit")} />
+    );
+  }
   return (
     <TypographyLarge className={cn("font-heading font-bold text-pretty wrap-anywhere", className)}>
       {`${sides[0].name} ${t("profile.games.vs")} ${sides[1].name}`}
