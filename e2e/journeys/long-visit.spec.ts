@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { GameEventsDocument } from "@/hooks/game-events.generated";
+import { GameEventsDocument } from "@/features/game-page/game-events.generated";
 import { as } from "../helpers/data";
 import { openLive } from "../helpers/live";
 import { makePerson } from "../helpers/people";

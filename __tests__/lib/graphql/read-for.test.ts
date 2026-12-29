@@ -6,7 +6,7 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend.test" } }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken: async () => ({ kind: "noSession" }) }));
 
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import { readFor } from "@/lib/graphql/read-for";
 
 const game = { id: "7" };

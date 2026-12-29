@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "../fixtures/test-fixtures";
-import { GamesDocument } from "@/app/api/read/games/games.generated";
+import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { answerGames } from "../fixtures/game-list-answers";

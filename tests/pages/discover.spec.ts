@@ -4,7 +4,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { emptyConnection } from "../fixtures/mock-data/connection";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { milesToMeters } from "@/lib/location-detection";
-import { GamesDocument } from "@/app/api/read/games/games.generated";
+import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
 import { answerGames } from "../fixtures/game-list-answers";
 import { waitUntilLive } from "../fixtures/live-control";

@@ -1,4 +1,4 @@
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import * as saveStatsDocuments from "@/features/stats/save-stats.generated";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
 import { STAT_CATEGORIES, type StatCategoryKey } from "@/features/stats/categories";

@@ -1,0 +1,169 @@
+import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next-intl", async (original) => {
+  const actual = await original<typeof import("next-intl")>();
+  const { default: messages } = await import("../../../messages/en.json");
+  const t = actual.createTranslator({ locale: "en", messages });
+  return {
+    ...actual,
+    useTranslations: () => t,
+    useFormatter: () => actual.createFormatter({ locale: "en", timeZone: "UTC" }),
+  };
+});
+
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({
+    children,
+    href,
+    ...props
+  }: {
+    children: ReactNode;
+    href: string;
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/features/game-page/game-hero-content", () => ({
+  GameHeroContent: ({ game }: { game: { gameStatus: string } }) => (
+    <div data-testid="game-hero-content" data-status={game.gameStatus} />
+  ),
+}));
+
+vi.mock("@/features/game/sport-badge", () => ({
+  SportBadge: ({ sportType }: { sportType: string }) => (
+    <span data-testid="sport-badge" data-sport={sportType}>
+      {sportType}
+    </span>
+  ),
+}));
+
+import { GameDetailHero } from "@/features/game-page/game-detail-hero";
+import { GameStatus } from "@/graphql/enums.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { basketballGameDetail } from "../../helpers/basketball-game-detail";
+
+const recording: NonNullable<GameDetailFragment["recording"]> = {
+  recordedBy: {
+    id: "9",
+    username: "dev",
+    displayName: "Dev",
+    profilePicture: null,
+  },
+};
+
+const loggedDateOnly: Partial<GameDetailFragment> = {
+  recording,
+  startDay: "2026-11-22",
+  startDate: "2026-11-21T11:00:00Z",
+};
+
+function renderHero(overrides: Partial<GameDetailFragment>) {
+  const game = basketballGameDetail({ gameStatus: GameStatus.COMPLETE, ...overrides });
+  return render(<GameDetailHero game={game} />);
+}
+
+function normalized(text: string | null | undefined): string {
+  return (text ?? "").replace(/\s+/g, " ").trim();
+}
+
+function dateRow(container: HTMLElement): HTMLElement {
+  const row = container.querySelector("time")?.closest("p");
+  if (!row) throw new Error("date row not found");
+  return row;
+}
+
+describe("GameDetailHero on a recorded game", () => {
+  it("wraps only the date in a time element", () => {
+    const { container } = renderHero(loggedDateOnly);
+
+    const time = container.querySelector('time[datetime="2026-11-22"]');
+    expect(normalized(time?.textContent)).toBe("Sunday, Nov 22, 2026");
+  });
+
+  it("links Recorded by to the recorder's profile, underlined, with a hidden separator", () => {
+    const { container } = renderHero(loggedDateOnly);
+
+    const link = screen.getByRole("link", { name: "@dev" });
+    expect(link).toHaveAttribute("href", "/user/dev");
+    expect(link).toHaveClass("underline");
+
+    const separator = dateRow(container).querySelector('span[aria-hidden="true"]');
+    expect(separator).toHaveTextContent("·");
+    expect(normalized(separator?.nextSibling?.textContent)).toBe("Recorded by @dev");
+    expect(separator?.nextSibling).toContainElement(link);
+  });
+
+  it("keeps the calendar icon, Played and its date in one phrase, stacked over Recorded by on phones", () => {
+    const { container } = renderHero(loggedDateOnly);
+
+    const row = dateRow(container);
+    const phrase = container.querySelector("svg.lucide-calendar")?.parentElement;
+    expect(phrase?.parentElement).toBe(row);
+    expect(normalized(phrase?.textContent)).toBe("Played Sunday, Nov 22, 2026");
+    expect(phrase?.querySelector("svg.lucide-calendar")).toHaveAttribute("aria-hidden", "true");
+    expect(row).toHaveClass("flex-col", "sm:flex-row");
+    expect(row.querySelector('span[aria-hidden="true"]')).toHaveClass("hidden", "sm:inline");
+  });
+
+  it("lets Recorded by wrap anywhere, so a long username stays inside the hero", () => {
+    const { container } = renderHero(loggedDateOnly);
+
+    const separator = dateRow(container).querySelector('span[aria-hidden="true"]');
+    expect(separator?.nextSibling).toHaveClass("max-w-full", "wrap-anywhere");
+  });
+
+  it("shows Played without Recorded by when the recorder is gone", () => {
+    const { container } = renderHero({
+      ...loggedDateOnly,
+      recording: { ...recording, recordedBy: null },
+    });
+
+    const row = dateRow(container);
+    expect(row).toHaveTextContent("Played Sunday, Nov 22, 2026");
+    expect(row.textContent).not.toContain("Recorded by");
+    expect(row.textContent).not.toContain("@");
+    expect(row.textContent).not.toContain("·");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("shows a timed recorded game's time and zone", () => {
+    const { container } = renderHero({
+      ...loggedDateOnly,
+      startDay: null,
+      startDate: "2026-11-23T00:30:00Z",
+      localStart: "2026-11-22T18:30",
+      timeZone: "America/Chicago",
+    });
+
+    expect(normalized(dateRow(container).textContent)).toContain(
+      "Played Sunday, Nov 22, 2026, 6:30 PM CST",
+    );
+  });
+
+  it("shows a planned game's date without Played, in the hero style", () => {
+    const { container } = renderHero({ recording: null });
+
+    const row = dateRow(container);
+    expect(normalized(row.textContent)).toBe(
+      "Tuesday, Mar 10, 2026, 3:00 PM EDT",
+    );
+    expect(normalized(row.querySelector("time")?.textContent)).toBe(
+      "Tuesday, Mar 10, 2026, 3:00 PM EDT",
+    );
+    expect(row.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-03-10T19:00:00Z",
+    );
+    expect(row.querySelector("svg.lucide-calendar")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(row.textContent).not.toContain("Played");
+  });
+});

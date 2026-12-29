@@ -22,17 +22,17 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("@/hooks/use-latest-params", () => ({
   LatestParamsProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/components/game/game-page-tabs", () => ({ GamePageTabs: () => null }));
-vi.mock("@/components/game/game-list-controls", () => ({
+vi.mock("@/features/find-games/game-page-tabs", () => ({ GamePageTabs: () => null }));
+vi.mock("@/features/find-games/game-list-controls", () => ({
   GameListControls: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/components/game/discover-feed", () => ({
+vi.mock("@/features/find-games/discover-feed", () => ({
   DiscoverFeed: (props: unknown) => {
     discoverFeed(props);
     return <p>discover</p>;
   },
 }));
-vi.mock("@/components/game/game-infinite-list", () => ({
+vi.mock("@/features/find-games/game-infinite-list", () => ({
   GameInfiniteList: (props: unknown) => {
     gameInfiniteList(props);
     return <p>list</p>;
@@ -40,7 +40,7 @@ vi.mock("@/components/game/game-infinite-list", () => ({
 }));
 
 import GamesPage from "@/app/[locale]/games/page";
-import { GamesDocument } from "@/app/api/read/games/games.generated";
+import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 

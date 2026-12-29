@@ -1,4 +1,4 @@
-import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
+import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answer } from "../fixtures/graphql-mock";
 import { withStats } from "../fixtures/game-answers";

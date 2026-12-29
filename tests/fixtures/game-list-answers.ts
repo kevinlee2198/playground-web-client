@@ -1,7 +1,7 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { ProfileGamesDocument } from "@/features/profile/profile-games.generated";
 import { FeedGamesDocument } from "@/features/home/reads/feed-games.generated";
-import { GamesDocument } from "@/app/api/read/games/games.generated";
+import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import { answer } from "./graphql-mock";
 import { mockGameList } from "./mock-data/game-cards";

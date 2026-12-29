@@ -27,7 +27,7 @@ vi.mock("@/features/home/activity-feed", () => ({ ActivityFeed: () => null }));
 vi.mock("@/features/home/integrated-hero", () => ({
   IntegratedHero: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/components/game/discover-feed", () => ({
+vi.mock("@/features/find-games/discover-feed", () => ({
   DiscoverFeed: (props: unknown) => {
     discoverFeed(props);
     return <p>discover</p>;
@@ -35,7 +35,7 @@ vi.mock("@/components/game/discover-feed", () => ({
 }));
 
 import HomePage from "@/app/[locale]/page";
-import { GamesDocument } from "@/app/api/read/games/games.generated";
+import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { basketballGameList } from "../helpers/basketball-game-card";
 import { renderWithMessages } from "../helpers/render-with-messages";
 

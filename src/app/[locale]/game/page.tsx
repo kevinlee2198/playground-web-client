@@ -1,5 +1,5 @@
-import { BackButton } from "@/components/game/back-button";
-import { CreateGameForm } from "@/components/game/create-game-form";
+import { BackButton } from "@/features/game-page/back-button";
+import { CreateGameForm } from "@/features/game-page/form/create-game-form";
 import { pageFor } from "@/components/playground/page-for";
 import { TypographyH1 } from "@/components/ui/typography";
 import type { Metadata } from "next";

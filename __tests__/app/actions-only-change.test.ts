@@ -12,7 +12,7 @@ const SRC = path.resolve(import.meta.dirname, "../../src");
 const READS = ["exchange", "authExchange", "readFor", "readToken"];
 
 const CHECKS_WHAT_WAS_ENTERED: Record<string, string[]> = {
-  "app/[locale]/game/media-actions.ts": ["ResolveUrlDocument"],
+  "features/game-page/media/media-actions.ts": ["ResolveUrlDocument"],
 };
 
 const generated = await Promise.all(

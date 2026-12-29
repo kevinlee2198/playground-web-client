@@ -1,0 +1,254 @@
+"use client";
+
+import { endGame, finalizeGameResults, startGame, unfinalizeGameResults } from "@/features/game-page/actions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { useChange } from "@/hooks/use-change";
+import { Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
+import { DeleteGameDialog } from "./delete-game-dialog";
+import { InviteUsersDialog } from "./invite-users-dialog";
+import { ManageEditorsDialog } from "./manage-editors-dialog";
+import { UpdateGameForm } from "./form/update-game-form";
+
+interface GameDetailActionsProps {
+  game: GameDetailFragment;
+}
+
+export function GameDetailActions({ game }: GameDetailActionsProps) {
+  const t = useTranslations();
+  const [isStarting, sendStart] = useChange();
+  const [isEnding, sendEnd] = useChange();
+  const [isFinalizing, sendFinalize] = useChange();
+  const [isUnfinalizing, sendUnfinalize] = useChange();
+  const updateChange = useChange();
+  const [isUpdating] = updateChange;
+  const isSaving = isStarting || isEnding || isFinalizing || isUnfinalizing;
+  const [showEndDialog, setShowEndDialog] = useState(false);
+  const endButtonRef = useRef<HTMLButtonElement>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showUpdateDialog, setShowUpdateDialog] = useState(false);
+  const [showEditorsDialog, setShowEditorsDialog] = useState(false);
+  const [showInviteDialog, setShowInviteDialog] = useState(false);
+
+  if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
+  const hasItemsBeforeDelete =
+    game.canUpdate ||
+    game.canInvite ||
+    game.canUnfinalizeResults ||
+    game.canFinalizeResults ||
+    game.canManageEditors;
+  const hasMenuItem = hasItemsBeforeDelete || game.canDelete;
+  const hasControls = game.canStart || game.canEnd || hasMenuItem;
+
+  function handleStart(): void {
+    sendStart((owner) => startGame(owner, game.id));
+  }
+
+  function handleEnd(): void {
+    setShowEndDialog(false);
+    sendEnd((owner) => endGame(owner, game.id));
+  }
+
+  function handleFinalize(): void {
+    sendFinalize((owner) => finalizeGameResults(owner, game.id));
+  }
+
+  function handleUnfinalize(): void {
+    sendUnfinalize((owner) => unfinalizeGameResults(owner, game.id));
+  }
+
+  return (
+    <>
+      {hasControls && (
+        <div className="mt-4 flex items-center gap-2">
+          {game.canStart && (
+            <Button
+              onClick={handleStart}
+              disabled={isSaving}
+              className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
+            >
+              <Play className="mr-2 h-4 w-4" />
+              {isStarting ? t("game.actions.starting") : t("game.actions.start")}
+            </Button>
+          )}
+          {game.canEnd && (
+            <Button
+              ref={endButtonRef}
+              onClick={() => setShowEndDialog(true)}
+              disabled={isSaving}
+              className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
+            >
+              <Square className="mr-2 h-4 w-4" />
+              {t("game.actions.end")}
+            </Button>
+          )}
+
+          {hasMenuItem && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={isSaving}
+                    aria-label={t("common.actions.moreOptions")}
+                    className="ml-auto min-h-11 min-w-11"
+                  />
+                }
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {game.canUpdate && (
+                  <DropdownMenuItem onClick={() => setShowUpdateDialog(true)}>
+                    <Pencil className="h-4 w-4" />
+                    {t("game.actions.edit")}
+                  </DropdownMenuItem>
+                )}
+                {game.canInvite && (
+                  <DropdownMenuItem onClick={() => setShowInviteDialog(true)}>
+                    <UserPlus className="h-4 w-4" />
+                    {t("invitations.inviteUsers")}
+                  </DropdownMenuItem>
+                )}
+                {game.canUnfinalizeResults && (
+                  <DropdownMenuItem onClick={handleUnfinalize} disabled={isSaving}>
+                    <LockOpen className="h-4 w-4" />
+                    {isUnfinalizing ? t("game.actions.unfinalizing") : t("game.actions.unfinalizeResults")}
+                  </DropdownMenuItem>
+                )}
+                {game.canFinalizeResults && (
+                  <DropdownMenuItem onClick={handleFinalize} disabled={isSaving}>
+                    <Lock className="h-4 w-4" />
+                    {isFinalizing ? t("game.actions.finalizing") : t("game.actions.finalizeResults")}
+                  </DropdownMenuItem>
+                )}
+                {game.canManageEditors && (
+                  <DropdownMenuItem onClick={() => setShowEditorsDialog(true)}>
+                    <Users className="h-4 w-4" />
+                    {t("game.editors.title")}
+                  </DropdownMenuItem>
+                )}
+                {game.canDelete && (
+                  <>
+                    {hasItemsBeforeDelete && <DropdownMenuSeparator />}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setShowDeleteDialog(true)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      {t("game.actions.delete")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      )}
+
+      <AlertDialog open={showEndDialog || isEnding} onOpenChange={setShowEndDialog}>
+        <AlertDialogContent
+          finalFocus={() =>
+            endButtonRef.current ??
+            document.getElementById("game-status") ??
+            document.getElementById("main-content")
+          }
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("game.endConfirmation.title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("game.endConfirmation.description")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isEnding}>
+              {t("common.actions.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleEnd}
+              disabled={isEnding}
+              focusableWhenDisabled
+            >
+              {isEnding ? t("game.actions.ending") : t("game.actions.end")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <DeleteGameDialog
+        gameId={game.id}
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+      />
+
+      <ManageEditorsDialog
+        gameId={game.id}
+        open={showEditorsDialog}
+        onOpenChange={setShowEditorsDialog}
+      />
+
+      <InviteUsersDialog
+        gameId={game.id}
+        open={showInviteDialog}
+        onOpenChange={setShowInviteDialog}
+      />
+
+      <Dialog
+        open={showUpdateDialog}
+        onOpenChange={isUpdating ? undefined : setShowUpdateDialog}
+        disablePointerDismissal
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("game.actions.edit")}</DialogTitle>
+            <DialogDescription className="sr-only">
+              {t("game.actions.edit")}
+            </DialogDescription>
+          </DialogHeader>
+          <UpdateGameForm
+            change={updateChange}
+            gameId={game.id}
+            isRecorded={game.recording !== null}
+            isStartFixed={game.recording !== null || game.startedAt !== null}
+            currentLocalStart={game.localStart}
+            metadata={game.metadata}
+            sportType={game.sportType}
+            currentPlace={game.place}
+            currentCourt={game.court}
+            currentVisibility={game.visibility}
+            currentStatEntryMode={game.statEntryMode}
+            onSuccess={() => setShowUpdateDialog(false)}
+            onCancel={() => setShowUpdateDialog(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

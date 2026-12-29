@@ -1,9 +1,9 @@
-import type { LinkPreviewFragment } from "@/components/game/add-link-dialog.generated";
+import type { LinkPreviewFragment } from "@/features/game-page/media/add-link-dialog.generated";
 import type {
   GameMedia_ImageMedia_Fragment,
   GameMedia_LinkMedia_Fragment,
   GameMedia_VideoMedia_Fragment,
-} from "@/graphql/game-media.generated";
+} from "@/features/game-page/media/game-media.generated";
 import { TEST_BACKEND_USER_ID } from "../test-ids";
 
 export function mockImageMedia(
