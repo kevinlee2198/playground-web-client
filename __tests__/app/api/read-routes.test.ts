@@ -265,6 +265,29 @@ it.each([
   ]);
 });
 
+it("place-search answers a visitor, without a token", async () => {
+  const { POST } = await import("@/app/api/read/place-search/route");
+  const placeSearch = { places: [], mapFailed: true };
+  const send = vi.fn<typeof fetch>(async () => Response.json({ data: { placeSearch } }));
+  vi.stubGlobal("fetch", send);
+  const variables = { input: { text: "Riverside", near: null } };
+
+  const response = await runRouteHandler(createCookieJar(), () =>
+    POST(
+      new NextRequest(`${APP_URL}/api/read/place-search`, {
+        method: "POST",
+        body: JSON.stringify(variables),
+      }),
+    ),
+  );
+
+  expect(await response.json()).toEqual({ kind: "loaded", data: placeSearch });
+  expect(send).toHaveBeenCalledOnce();
+  const [, request] = send.mock.calls[0];
+  expect(new Headers(request?.headers).has("authorization")).toBe(false);
+  expect(JSON.parse(String(request?.body))).toMatchObject({ variables });
+});
+
 it.each([
   ["followers", () => import("@/app/api/read/followers/route")],
   ["following", () => import("@/app/api/read/following/route")],

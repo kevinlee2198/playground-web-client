@@ -41,7 +41,8 @@ import {
 import type {
   CreateGameInput,
   GameMetadataInput,
-  PlaceInput, UpdateGameInput,
+  PlaceInput,
+  UpdateGameInput,
 } from "@/graphql/inputs.generated";
 import { getFormats } from "@/lib/constants";
 import {

@@ -156,6 +156,13 @@ it("offers only places with a point where games are looked for, and says so when
   ]);
 });
 
+it("takes no longer text than the search accepts where games are looked for", () => {
+  renderWithMessages(field(false));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "a".repeat(201) } });
+
+  expect(screen.getByRole("combobox")).toHaveValue("a".repeat(200));
+});
+
 describe("where typed words are a place", () => {
   function PlaceField({ opened = null }: { opened?: PickedPlace | null }) {
     const [place, setPlace] = useState(opened);
