@@ -73,13 +73,7 @@ const NO_SUBSCRIPTION_WITHOUT_RETRY = {
   message: USE_SUBSCRIBE_LIVE,
 };
 
-const SHARED = [
-  "./src/components",
-  "./src/hooks",
-  "./src/lib",
-  "./src/graphql",
-  "./src/i18n",
-];
+const SHARED = "./src/!(app|features)/**";
 
 const APP_THEN_FEATURES_THEN_SHARED = [
   {
@@ -89,7 +83,7 @@ const APP_THEN_FEATURES_THEN_SHARED = [
       "Shared code does not import a feature. Move the file into the feature that owns it.",
   },
   {
-    target: [...SHARED, "./src/features"],
+    target: [SHARED, "./src/features"],
     from: "./src/app",
     except: ["./api"],
     message: "Only app/ imports from app/. Put the file into its feature.",
