@@ -62,10 +62,10 @@ async function idOf(person: Person) {
 export function as(person: Person) {
   async function addTeam(gameId: string) {
     const name = `Team ${randomBytes(4).toString("hex")}`;
-    const { participant } = await send(person, SetupAddTeamDocument, {
+    const { side } = await send(person, SetupAddTeamDocument, {
       input: { requestId: randomUUID(), gameId, name },
     });
-    return { id: participant.id, name };
+    return { id: side.id, name };
   }
 
   return {
@@ -109,8 +109,8 @@ export function as(person: Person) {
         input: {
           gameId,
           sides: [
-            { participantId: sides[0].id, score: { points: pointsA } },
-            { participantId: sides[1].id, score: { points: pointsB } },
+            { sideId: sides[0].id, score: { points: pointsA } },
+            { sideId: sides[1].id, score: { points: pointsB } },
           ],
         },
       });

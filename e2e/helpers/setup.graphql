@@ -4,11 +4,11 @@ mutation SetupFollow($input: FollowUserInput!) {
   }
 }
 
-mutation SetupAddTeam($input: AddTeamInstanceInput!) {
-  addGameParticipant(input: { teamInstance: $input }) {
+mutation SetupAddTeam($input: AddSideInput!) {
+  addSide(input: $input) {
     __typename
-    ... on AddGameParticipantResponse {
-      participant {
+    ... on AddSideResponse {
+      side {
         id
       }
     }
