@@ -1,4 +1,4 @@
-# From the backend at 2120e87a34a6ebe9ff2e62ac2599c071e6ecb4ff
+# From the backend at 0aeee41b2c01698544d7fc6ec6ed05704e4a8828
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -1515,6 +1515,8 @@ input GameFilterInput {
   (see Game.place).
   """
   nearLocation: NearLocationInput
+  """Only games at this venue. No games when there is no such venue."""
+  venueId: ID
 }
 
 """
@@ -6441,6 +6443,11 @@ type Venue implements Node {
   name: String!
   address: Address!
   coordinates: Coordinates!
+  """
+  The sports of the games here that Query.games lists for the viewer with this venueId alone. Empty when it lists none,
+  whether there are no games or only games the viewer may not see.
+  """
+  sports: [SportType!]!
 }
 
 type Address {
@@ -6565,6 +6572,10 @@ type Query {
     last: Int
     before: String
   ): UserConnection!
+  """
+  One venue. Open to visitors. Null when there is no such venue.
+  """
+  venue(id: ID!): Venue
   """
   Find a place to play at by what somebody types. Open to visitors. First up to 3 places of the viewer's own latest
   games, then up to 5 venues with a game the viewer may see, the nearest first, then up to 5 places from the map in the
