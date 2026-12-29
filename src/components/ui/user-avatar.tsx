@@ -45,7 +45,7 @@ export function UserAvatar({
   );
 }
 
-export function HiddenUserAvatar({
+export function PlainAvatar({
   size = "default",
 }: Pick<UserAvatarProps, "size">) {
   return (

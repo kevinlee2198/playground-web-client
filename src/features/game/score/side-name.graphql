@@ -1,0 +1,8 @@
+fragment SideName on GameSide {
+  name
+  athletes {
+    person {
+      name
+    }
+  }
+}
