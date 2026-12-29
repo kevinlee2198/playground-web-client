@@ -1,4 +1,4 @@
-# From the backend at 278b0ed6a4d8e6b2ab9088323e4942b5478b2333
+# From the backend at ea82f3d9451e990d3825091e3e7ce65cb341aec5
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -5494,7 +5494,8 @@ extend type Mutation {
 
   """
   Re-copies the current LeagueTeam name + color + active roster onto a Game's
-  TeamInstance. Use when a team renames mid-season so freshly-rendered Games
+  TeamInstance. A player who already plays for the other side of that Game
+  stays there. Use when a team renames mid-season so freshly-rendered Games
   reflect the change without rewriting historical Games. League admins only.
   Returns LeagueArchivedError once the League is archived.
   """
