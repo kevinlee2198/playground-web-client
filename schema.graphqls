@@ -1,4 +1,4 @@
-# From the backend at 5a99bbe726ede07e972068bfff6760da4eb8d5b9
+# From the backend at 9b2be95534b3a347281d54041a2a93fe4ee3f582
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -6460,7 +6460,20 @@ type Coordinates {
 input PlaceInput @oneOf {
   """A venue that does not exist is refused with a RefusedError."""
   venueId: ID
+  map: MapPlaceInput
   own: OwnPlaceInput
+}
+
+"""
+A place picked on the map. While it saves, the server finds the venue of this place or makes one. When there is none,
+because the place is not one where people play together or because the map did not answer, the place that was sent is
+kept as a place of its own. That is not an error: Place.venue in the answer is then null.
+"""
+input MapPlaceInput {
+  """The id of the place in the map's search. Not blank, and at most 2500 characters."""
+  mapPlaceId: ID!
+  """The place as the search showed it. A venue takes nothing from it: its name, address and point come from the map."""
+  place: OwnPlaceInput!
 }
 
 """
