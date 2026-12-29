@@ -80,16 +80,20 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     setIsEditing(false);
   }
 
-  const needsSides = sides.length < 2 && (
-    <TypographyMuted>{t("game.scoreboard.noParticipants")}</TypographyMuted>
-  );
-  if (sides.length === 0) return needsSides;
+  const sidesHint = <TypographyMuted>{t("game.scoreboard.noParticipants")}</TypographyMuted>;
+  if (sides.length === 0) return sidesHint;
 
   const [sideA, sideB] = sides;
   const score = hasTwoSides ? sidesScore(sideA.score, sideB.score) : null;
 
   const scoreMissing = sides.some((side) => side.score === null);
   const showResult = hasResult(game.gameStatus);
+
+  function renderHint(): ReactNode {
+    if (sides.length === 1) return sidesHint;
+    if (!showResult || !scoreMissing) return null;
+    return <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>;
+  }
 
   function renderScoreArea(): ReactNode {
     if (isEditing && hasTwoSides) {
@@ -121,10 +125,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
           <>
             {statusPill}
             <Matchup game={game} showTotals className="max-w-full text-2xl" />
-            {needsSides}
-            {showResult && scoreMissing && !needsSides ? (
-              <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>
-            ) : null}
+            {renderHint()}
           </>
         )}
         {canEdit ? (
