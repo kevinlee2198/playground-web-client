@@ -1,6 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BOSTON_COMMON, bostonCommon, searchAnswers } from "../../helpers/location-search";
+import {
+  BOSTON_COMMON,
+  BOSTON_COMMON_LINE,
+  bostonCommon,
+  found,
+  searchAnswers,
+} from "../../helpers/location-search";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock(
@@ -8,7 +14,7 @@ vi.mock(
   () => import("../../helpers/location-search"),
 );
 
-import type { OwnPlaceInput } from "@/graphql/inputs.generated";
+import type { PickedPlace } from "@/lib/place";
 import { useState } from "react";
 import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -17,14 +23,20 @@ beforeEach(() => searchAnswers());
 
 function field(readOnly: boolean) {
   return (
-    <LocationAutocomplete value={null} onSelect={vi.fn()} onClear={vi.fn()} readOnly={readOnly} />
+    <LocationAutocomplete
+      near={null}
+      value={null}
+      onSelect={vi.fn()}
+      onClear={vi.fn()}
+      readOnly={readOnly}
+    />
   );
 }
 
 it("offers no suggestion while it is read-only", () => {
   const { rerender } = renderWithMessages(field(false));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
-  expect(screen.getByRole("option", { name: BOSTON_COMMON })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: BOSTON_COMMON_LINE })).toBeInTheDocument();
 
   rerender(field(true));
 
@@ -42,12 +54,14 @@ it.each([
   },
 ])("hands over the chosen place after $how", ({ choose }) => {
   const onSelect = vi.fn();
-  renderWithMessages(<LocationAutocomplete value={null} onSelect={onSelect} onClear={vi.fn()} />);
+  renderWithMessages(
+    <LocationAutocomplete near={null} value={null} onSelect={onSelect} onClear={vi.fn()} />,
+  );
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
 
   choose();
 
-  expect(onSelect.mock.calls).toEqual([[bostonCommon, BOSTON_COMMON]]);
+  expect(onSelect.mock.calls).toEqual([[bostonCommon]]);
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
 
@@ -106,23 +120,67 @@ it("closes the suggestions when the focus moves on", () => {
   expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 });
 
+describe("what a screen reader is told", () => {
+  it.each([
+    ["how many places were found", {}, "1 place found"],
+    ["that nothing was found", { answer: found([]) }, "No results found"],
+    ["that the map failed", { answer: found([bostonCommon], true) }, "Couldn't search the map"],
+    [
+      "nothing new while the next search runs after the map failed",
+      { answer: found([], true), isPending: true },
+      "Couldn't search the map",
+    ],
+  ])("is %s", (_what, answers, text) => {
+    searchAnswers(answers);
+    renderWithMessages(field(false));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
+
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+  });
+});
+
+it("offers only places with a point where games are looked for, and says so when none is left", () => {
+  const withoutPoint = { ...bostonCommon, name: "Boston Garage", coordinates: null };
+  searchAnswers({ answer: found([withoutPoint, bostonCommon]) });
+  const { rerender } = renderWithMessages(field(false));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "Boston" } });
+  expect(screen.getAllByRole("option").map(({ textContent }) => textContent)).toEqual([
+    BOSTON_COMMON_LINE,
+  ]);
+
+  searchAnswers({ answer: found([withoutPoint]) });
+  rerender(field(false));
+  expect(screen.getAllByRole("option").map(({ textContent }) => textContent)).toEqual([
+    "No results found",
+  ]);
+});
+
+it("takes no longer text than the search accepts where games are looked for", () => {
+  renderWithMessages(field(false));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "a".repeat(201) } });
+
+  expect(screen.getByRole("combobox")).toHaveValue("a".repeat(200));
+});
+
 describe("where typed words are a place", () => {
-  function PlaceField({ opened = null }: { opened?: OwnPlaceInput | null }) {
+  function PlaceField({ opened = null }: { opened?: PickedPlace | null }) {
     const [place, setPlace] = useState(opened);
     return (
       <>
         <LocationAutocomplete
           allowsTyped
+          near={null}
           value={place}
           onSelect={setPlace}
           onClear={() => setPlace(null)}
         />
-        <output>{JSON.stringify(place)}</output>
+        <pre data-testid="place">{JSON.stringify(place)}</pre>
       </>
     );
   }
 
-  const place = () => JSON.parse(screen.getByRole("status").textContent!);
+  const place = () => JSON.parse(screen.getByTestId("place").textContent!);
 
   function type(text: string) {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: text } });
@@ -130,7 +188,7 @@ describe("where typed words are a place", () => {
 
   const options = () => screen.getAllByRole("option").map(({ textContent }) => textContent);
 
-  it("asks for more than an address, which is all that is searched for elsewhere", () => {
+  it("asks for another kind of place than elsewhere", () => {
     renderWithMessages(
       <>
         <PlaceField />
@@ -138,20 +196,26 @@ describe("where typed words are a place", () => {
       </>,
     );
     const texts = screen.getAllByRole("combobox").map((box) => box.getAttribute("placeholder"));
-    expect(texts).toEqual(["Park, gym or address…", "Search for an address…"]);
+    expect(texts).toEqual(["Park, gym or address…", "Town, park or address…"]);
   });
 
   it.each([
-    ["from the first letter", { suggestions: [], hasSearched: false }, "g", []],
-    ["while the search runs", { suggestions: [], isLoading: true }, "garage", ["Searching…"]],
-    ["when nothing was found", { suggestions: [] }, "garage", ["No results found"]],
+    ["from the first letter", { answer: null }, "g", []],
+    ["while the search runs", { answer: null, isPending: true }, "garage", ["Searching…"]],
+    ["when nothing was found", { answer: found([]) }, "garage", ["No results found"]],
     [
-      "after a failure",
-      { suggestions: [], error: "error" },
+      "when the map failed",
+      { answer: found([], true) },
       "garage",
-      ["Could not load suggestions. Check your connection and try again."],
+      ["Couldn't search the map"],
     ],
-    ["below the results", {}, "garage", [BOSTON_COMMON]],
+    [
+      "when the map failed, below the places found without it",
+      { answer: found([bostonCommon], true) },
+      "garage",
+      [BOSTON_COMMON_LINE, "Couldn't search the map"],
+    ],
+    ["below the results", {}, "garage", [BOSTON_COMMON_LINE]],
   ])("offers them as the last line %s", (_when, answers, text, above) => {
     searchAnswers(answers);
     renderWithMessages(<PlaceField />);
@@ -161,7 +225,7 @@ describe("where typed words are a place", () => {
   });
 
   it("does not offer them elsewhere", () => {
-    searchAnswers({ suggestions: [] });
+    searchAnswers({ answer: found([]) });
     renderWithMessages(field(false));
     type("garage");
 
@@ -189,7 +253,7 @@ describe("where typed words are a place", () => {
   });
 
   it("keeps the marked line when the results arrive above it", () => {
-    searchAnswers({ suggestions: [], isLoading: true });
+    searchAnswers({ answer: null, isPending: true });
     const { rerender } = renderWithMessages(<PlaceField />);
     type("Boston");
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
@@ -211,10 +275,20 @@ describe("where typed words are a place", () => {
     expect(place()).toEqual({ name: "Mike's garage" });
   });
 
+  it("leaves the keys to an input method while words are being composed", () => {
+    renderWithMessages(<PlaceField />);
+    type("とうきょう");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown", isComposing: true });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", isComposing: true });
+
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    expect(place()).toEqual({ name: "とうきょう" });
+  });
+
   it("keeps the typed words on Enter when a result only appeared under the mouse", () => {
     renderWithMessages(<PlaceField />);
     type("Mike's garage");
-    fireEvent.mouseEnter(screen.getByRole("option", { name: BOSTON_COMMON }));
+    fireEvent.mouseEnter(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
 
     expect(place()).toEqual({ name: "Mike's garage" });
@@ -223,7 +297,7 @@ describe("where typed words are a place", () => {
   it("no longer has the picked place once its text was changed, and has it again when the change is undone", () => {
     renderWithMessages(<PlaceField />);
     type("Boston");
-    fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON }));
+    fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
     expect(screen.getByRole("combobox")).toHaveValue(BOSTON_COMMON);
     expect(place()).toEqual(bostonCommon);
 
@@ -251,6 +325,15 @@ describe("where typed words are a place", () => {
     type(emptied);
 
     expect(place()).toBeNull();
+  });
+
+  it("offers a place used before that has no point", () => {
+    searchAnswers({ answer: found([{ name: "The court behind the school" }]) });
+    renderWithMessages(<PlaceField />);
+    type("court");
+    fireEvent.mouseDown(screen.getByRole("option", { name: "The court behind the school" }));
+
+    expect(place()).toEqual({ name: "The court behind the school" });
   });
 
   it("takes no more letters than a name may have", () => {

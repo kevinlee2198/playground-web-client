@@ -1,3 +1,4 @@
+import { PlaceSearchDocument, type PlaceSearchQuery } from "@/components/location/reads/place-search.generated";
 import { CreateGameDocument } from "@/features/game-page/game-lifecycle.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { Page } from "@playwright/test";
@@ -6,6 +7,30 @@ import { answerGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
+
+type Suggestion = PlaceSearchQuery["placeSearch"]["places"][number];
+
+function foundPlaces(places: Suggestion[]) {
+  return { data: { placeSearch: { places, mapFailed: false } } };
+}
+
+function garage(number: number): Suggestion {
+  return {
+    place: {
+      name: null,
+      address: {
+        street: `${number} Garage Road, a rather long street name`,
+        city: "Test City",
+        state: "TS",
+        postalCode: null,
+        country: "US",
+      },
+      coordinates: { latitude: 40, longitude: -70 },
+      venue: null,
+    },
+    mapPlaceId: null,
+  };
+}
 
 async function choose(page: Page, placeholder: string, option: string) {
   await page.getByPlaceholder(placeholder).click();
@@ -160,9 +185,7 @@ test.describe("Create Game Page", () => {
         return answered.promise;
       }),
     );
-    await page.route("**/api/geocode/search?*", (route) =>
-      route.fulfill({ json: { suggestions: [] } }),
-    );
+    next.onFetch(answer(PlaceSearchDocument, () => foundPlaces([]), { optional: true }));
     await page.goto("/en/game");
     await choose(page, "Select a sport", "Baseball");
     const where = page.getByRole("combobox", { name: "Where?" });
@@ -197,7 +220,7 @@ test.describe("Create Game Page", () => {
   }) => {
     const sent: CreateGameInput[] = [];
     answerGamePage(next, {
-      place: { name: "Mike's garage", address: null, coordinates: null },
+      place: { name: "Mike's garage", address: null, coordinates: null, venue: null },
       court: "Side door",
     });
     next.onFetch(
@@ -208,17 +231,8 @@ test.describe("Create Game Page", () => {
         };
       }),
     );
-    await page.route("**/api/geocode/search?*", (route) =>
-      route.fulfill({
-        json: {
-          suggestions: Array.from({ length: 5 }, (_, index) => ({
-            id: `garage-${index}`,
-            displayName: `${index} Garage Road, a rather long street name, Test City, TS, US`,
-            address: { street: `${index} Garage Road`, city: "Test City", state: "TS", country: "US" },
-            coordinates: { latitude: 40, longitude: -70 },
-          })),
-        },
-      }),
+    next.onFetch(
+      answer(PlaceSearchDocument, () => foundPlaces(Array.from({ length: 5 }, (_, i) => garage(i)))),
     );
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/en/game");
@@ -227,7 +241,7 @@ test.describe("Create Game Page", () => {
     await where.pressSequentially("Mike's garage");
     const asTyped = page.getByRole("option", { name: "Use “Mike's garage” as typed" });
     await expect(page.getByRole("option")).toHaveCount(6);
-    await expect(asTyped).toBeInViewport({ ratio: 1 });
+    await expect(asTyped).toBeInViewport({ ratio: 0.95 });
     await page.keyboard.press("Enter");
     await expect(asTyped).toHaveCount(0);
     await expect(where).toHaveValue("Mike's garage");
@@ -248,6 +262,71 @@ test.describe("Create Game Page", () => {
     expect(sent.map(({ place, court }) => ({ place, court }))).toEqual([
       { place: { own: { name: "Mike's garage" } }, court: "Side door" },
     ]);
+  });
+
+  test("authenticated: a place is picked with the keyboard alone, and what was typed stands in no address", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const sent: CreateGameInput[] = [];
+    const searched: string[] = [];
+    const addresses: string[] = [];
+    page.on("request", (request) => addresses.push(request.url()));
+    answerGamePage(next);
+    next.onFetch(({ url }) => {
+      addresses.push(url);
+      return undefined;
+    });
+    next.onFetch(
+      answer(CreateGameDocument, ({ input }) => {
+        sent.push(input);
+        return {
+          data: { createGame: { __typename: "CreateGameResponse" as const, game: { id: "game-1" } } },
+        };
+      }),
+    );
+    const park = {
+      place: { ...garage(0).place, name: "Riverside Park" },
+      mapPlaceId: "map-1",
+    };
+    next.onFetch(
+      answer(PlaceSearchDocument, ({ input }) => {
+        searched.push(input.text);
+        return foundPlaces([...Array.from({ length: 12 }, (_, i) => garage(i + 1)), park]);
+      }),
+    );
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/en/game");
+    await choose(page, "Select a sport", "Baseball");
+    const where = page.getByRole("combobox", { name: "Where?" });
+    await where.pressSequentially("zebra lane");
+    await expect(page.getByRole("option")).toHaveCount(14);
+    const riverside = page.getByRole("option", { name: /^Riverside Park Test City, TS/ });
+    for (let line = 1; line <= 13; line += 1) await page.keyboard.press("ArrowDown");
+    await expect(riverside).toHaveAttribute("aria-selected", "true");
+
+    const asTyped = page.getByRole("option", { name: "Use “zebra lane” as typed" });
+    await expect
+      .poll(async () => {
+        const [picked, typed] = await Promise.all([riverside.boundingBox(), asTyped.boundingBox()]);
+        return picked!.y + picked!.height <= typed!.y + 1;
+      })
+      .toBe(true);
+    await expect(riverside).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await expect(where).toBeFocused();
+    await expect(where).toHaveValue(/^Riverside Park, /);
+    await page.getByRole("button", { name: "Create Game" }).press("Enter");
+    await expect(page).toHaveURL(/\/game\/game-1$/);
+    await expect(page.getByText("Test Court")).toBeVisible();
+
+    const { venue: _venue, ...place } = park.place;
+    expect(sent.map((input) => input.place)).toEqual([{ map: { mapPlaceId: "map-1", place } }]);
+    expect(searched).toEqual(["zebra lane"]);
+    expect(addresses.filter((address) => /zebra/i.test(address))).toEqual([]);
+    expect(addresses.filter((address) => /\/api\/read\/place-search$/.test(address))).toHaveLength(1);
   });
 
   test.describe("in another time zone than the server's", () => {

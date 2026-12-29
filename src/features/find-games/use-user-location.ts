@@ -1,7 +1,6 @@
 "use client";
 
-import type { IpGeocodeResponse } from "@/app/api/geocode/ip/route";
-import { isValidCoordinates } from "@/lib/location-detection";
+import { detectBrowserLocation, detectIpLocation } from "@/lib/location-detection";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 interface FoundLocation {
@@ -44,7 +43,7 @@ export function useUserLocation({
     let cancelled = false;
 
     async function detect() {
-      const browserLoc = await detectBrowserLocation();
+      const browserLoc = await detectBrowserLocation({ mayAsk: true });
       if (!cancelled && browserLoc) {
         reportFound({ ...browserLoc, locationName: null });
         finish();
@@ -76,40 +75,4 @@ export function useUserLocation({
   }, [skip]);
 
   return { completed };
-}
-
-async function detectBrowserLocation(): Promise<{ latitude: number; longitude: number } | null> {
-  if (typeof navigator === "undefined" || !navigator.geolocation) return null;
-
-  try {
-    const permission = await navigator.permissions.query({ name: "geolocation" });
-    if (permission.state === "denied") return null;
-  } catch {}
-
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        if (isValidCoordinates(latitude, longitude)) {
-          resolve({ latitude, longitude });
-        } else {
-          resolve(null);
-        }
-      },
-      () => resolve(null),
-      { timeout: 8000, maximumAge: 300000 },
-    );
-  });
-}
-
-async function detectIpLocation(): Promise<IpGeocodeResponse | null> {
-  try {
-    const response = await fetch("/api/geocode/ip");
-    if (!response.ok) return null;
-    const data: IpGeocodeResponse = await response.json();
-    if (!isValidCoordinates(data.latitude, data.longitude)) return null;
-    return data;
-  } catch {
-    return null;
-  }
 }

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { push, replace, address } = vi.hoisted(() => ({
@@ -10,9 +11,10 @@ const { push, replace, address } = vi.hoisted(() => ({
 vi.mock("@/features/find-games/reads/read-discover-games", () => ({
   readDiscoverGames: vi.fn(),
 }));
-vi.mock("@/components/location/location-autocomplete", () => ({
-  LocationAutocomplete: () => null,
-}));
+vi.mock(
+  "@/components/location/use-location-search",
+  () => import("../../helpers/location-search"),
+);
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
   useRouter: () => ({ push, replace }),
@@ -23,10 +25,11 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => address.search }));
 import { DiscoverFeed } from "@/features/find-games/discover-feed";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
+import { bostonCommon, found, searchAnswers, searchedNear } from "../../helpers/location-search";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const feed = () => (
+const feed = (search: Partial<ComponentProps<typeof DiscoverFeed>> = {}) => (
   <LatestParamsProvider>
     <DiscoverFeed
       firstPage={{ edges: [], pageInfo: { hasNextPage: false, endCursor: null } }}
@@ -36,6 +39,7 @@ const feed = () => (
       locationName={null}
       hasLocation={false}
       distanceMiles={25}
+      {...search}
     />
   </LatestParamsProvider>
 );
@@ -82,7 +86,7 @@ it("keeps the filters chosen while the browser still asks for the location, and 
 
   await answerWithLocation();
   expect(push).toHaveBeenLastCalledWith(
-    "/?sportType=TENNIS&gameStatus=COMPLETE&lat=30.2672&lng=-97.7431",
+    "/?sportType=TENNIS&gameStatus=COMPLETE&lat=30.27&lng=-97.74",
     { scroll: false },
   );
   expect(replace).not.toHaveBeenCalled();
@@ -129,7 +133,7 @@ it("adds the location to the address as it is when the location arrives", async 
 
   await answerWithLocation();
   expect(replace).toHaveBeenCalledExactlyOnceWith(
-    "/?gameStatus=SCHEDULED&lat=30.2672&lng=-97.7431",
+    "/?gameStatus=SCHEDULED&lat=30.27&lng=-97.74",
     { scroll: false },
   );
 });
@@ -149,8 +153,53 @@ it("adds the place name of the IP lookup when the browser refuses the location",
   renderWithMessages(feed());
 
   await waitFor(() =>
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/?lat=30.2672&lng=-97.7431&loc=Austin", {
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/?lat=30.27&lng=-97.74&loc=Austin", {
       scroll: false,
     }),
   );
+});
+
+it.each([
+  {
+    picked: "a street address",
+    place: { ...bostonCommon, name: null },
+    address: "/?lat=42.36&lng=-71.06&loc=Boston",
+  },
+  {
+    picked: "a named place that is no venue",
+    place: bostonCommon,
+    address: "/?lat=42.36&lng=-71.06&loc=Boston",
+  },
+  {
+    picked: "a venue",
+    place: { ...bostonCommon, venue: { id: "7" } },
+    address: "/?lat=42.36&lng=-71.06&loc=Boston+Common",
+  },
+])("puts no street and no exact point into the address after $picked was chosen", async ({ place, address }) => {
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    permissions: { query: vi.fn().mockResolvedValue({ state: "denied" }) },
+  });
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+  searchAnswers({
+    answer: found([{ ...place, coordinates: { latitude: 42.35512, longitude: -71.0565 } }]),
+  });
+  renderWithMessages(feed());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Set location" }));
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "Tremont" } });
+  fireEvent.mouseDown(screen.getByRole("option"));
+
+  expect(push).toHaveBeenCalledExactlyOnceWith(address, { scroll: false });
+});
+
+it("prefers places near the middle of the search that is shown", () => {
+  const middle = { latitude: 30.27, longitude: -97.74 };
+  renderWithMessages(
+    feed({ hasLocation: true, initialFilters: { nearLocation: { ...middle, radiusMeters: 8000 } } }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Change" }));
+
+  expect(searchedNear).toHaveBeenLastCalledWith(middle);
 });

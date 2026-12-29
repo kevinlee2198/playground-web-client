@@ -12,8 +12,8 @@ import {
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
-import type { OwnPlaceInput } from "@/graphql/inputs.generated";
 import type { GameUpdate } from "@/features/game-page/form/update-schemas";
+import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
@@ -31,7 +31,7 @@ interface UpdateGameFormProps {
   currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
-  currentPlace: OwnPlaceInput | null;
+  currentPlace: PickedPlace | null;
   currentCourt: string | null;
   currentVisibility: GameVisibility;
   currentStatEntryMode: StatEntryMode;
@@ -42,7 +42,7 @@ interface UpdateGameFormProps {
 function buildDefaultValues(
   currentLocalStart: string,
   metadata: GameMetadataFragment,
-  currentPlace: OwnPlaceInput | null,
+  currentPlace: PickedPlace | null,
   currentCourt: string | null,
   currentVisibility: GameVisibility,
   currentStatEntryMode: StatEntryMode,
@@ -90,7 +90,7 @@ function changedInput(
   return {
     id: gameId,
     localStart,
-    place: place && { own: place },
+    place: place && placeInputOf(place),
     court: changedCourt(changedGame, value.court),
     visibility,
     statEntryMode,

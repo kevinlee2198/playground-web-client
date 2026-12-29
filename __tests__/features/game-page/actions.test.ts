@@ -41,6 +41,7 @@ import {
 import type {
   CreateGameInput,
   GameMetadataInput,
+  PlaceInput,
   UpdateGameInput,
 } from "@/graphql/inputs.generated";
 import { getFormats } from "@/lib/constants";
@@ -194,6 +195,13 @@ describe("updateGame's input", () => {
     };
 
     expect(await sentInput(everything)).toStrictEqual(everything);
+  });
+
+  it.each<PlaceInput>([
+    { venueId: "7" },
+    { map: { mapPlaceId: "map-1", place: { name: "Boston Common" } } },
+  ])("sends the place %j", async (place) => {
+    expect(await sentInput({ id: "7", place })).toStrictEqual({ id: "7", place });
   });
 
   it.each(Object.values(SportType))(

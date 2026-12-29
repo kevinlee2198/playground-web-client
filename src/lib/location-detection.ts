@@ -1,3 +1,5 @@
+import type { IpGeocodeResponse } from "@/app/api/geocode/ip/route";
+
 export interface ParsedLocation {
   latitude: number;
   longitude: number;
@@ -19,6 +21,51 @@ export function isValidCoordinates(lat: number, lng: number): boolean {
     lng >= -180 &&
     lng <= 180
   );
+}
+
+async function geolocationPermission() {
+  try {
+    return (await navigator.permissions.query({ name: "geolocation" })).state;
+  } catch {
+    return "prompt";
+  }
+}
+
+export async function detectBrowserLocation({
+  mayAsk,
+}: {
+  mayAsk: boolean;
+}): Promise<{ latitude: number; longitude: number } | null> {
+  if (!navigator.geolocation) return null;
+  const permission = await geolocationPermission();
+  if (permission === "denied" || (permission === "prompt" && !mayAsk)) return null;
+
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        if (isValidCoordinates(latitude, longitude)) {
+          resolve({ latitude, longitude });
+        } else {
+          resolve(null);
+        }
+      },
+      () => resolve(null),
+      { timeout: 8000, maximumAge: 300000 },
+    );
+  });
+}
+
+export async function detectIpLocation(): Promise<IpGeocodeResponse | null> {
+  try {
+    const response = await fetch("/api/geocode/ip");
+    if (!response.ok) return null;
+    const data: IpGeocodeResponse = await response.json();
+    if (!isValidCoordinates(data.latitude, data.longitude)) return null;
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 export function parseLocationParams(

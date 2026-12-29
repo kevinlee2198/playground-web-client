@@ -10,23 +10,29 @@ import type {
 } from "@/graphql/inputs.generated";
 import { z } from "zod";
 
-const placeSchema = z.strictObject({
-  own: z.strictObject({
-    name: z.string().nullish(),
-    address: z
-      .strictObject({
-        street: z.string().nullish(),
-        city: z.string(),
-        state: z.string().nullish(),
-        postalCode: z.string().nullish(),
-        country: z.string(),
-      })
-      .nullish(),
-    coordinates: z
-      .strictObject({ latitude: z.number(), longitude: z.number() })
-      .nullish(),
+const ownPlaceSchema = z.strictObject({
+  name: z.string().nullish(),
+  address: z
+    .strictObject({
+      street: z.string().nullish(),
+      city: z.string(),
+      state: z.string().nullish(),
+      postalCode: z.string().nullish(),
+      country: z.string(),
+    })
+    .nullish(),
+  coordinates: z
+    .strictObject({ latitude: z.number(), longitude: z.number() })
+    .nullish(),
+});
+
+const placeSchema = z.union([
+  z.strictObject({ venueId: z.string() }),
+  z.strictObject({
+    map: z.strictObject({ mapPlaceId: z.string(), place: ownPlaceSchema }),
   }),
-}) satisfies z.ZodType<PlaceInput>;
+  z.strictObject({ own: ownPlaceSchema }),
+]) satisfies z.ZodType<PlaceInput>;
 
 type SettingsOf<Sport extends keyof GameMetadataInput> = NonNullable<GameMetadataInput[Sport]>;
 

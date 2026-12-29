@@ -1,95 +1,56 @@
 "use client";
 
-import type {
-  GeocodeSearchResponse,
-  GeocodeSuggestion,
-} from "@/lib/geocoding/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { readPlaceSearch } from "@/components/location/reads/read-place-search";
+import type { CoordinatesInput } from "@/graphql/inputs.generated";
+import type { PickedPlace } from "@/lib/place";
+import { useEffect, useEffectEvent, useState } from "react";
 
-const DEBOUNCE_MS = 500;
-const MIN_CHARS = 4;
+const DELAY_MS = 500;
+const MIN_LETTERS = 2;
 
-interface UseLocationSearchResult {
-  suggestions: GeocodeSuggestion[];
-  isLoading: boolean;
-  error: string | null;
-  hasSearched: boolean;
-  search: (query: string) => void;
-  clearSuggestions: () => void;
+interface PlaceAnswer {
+  text: string;
+  places: PickedPlace[];
+  mapFailed: boolean;
 }
 
-export function useLocationSearch(): UseLocationSearchResult {
-  const [suggestions, setSuggestions] = useState<GeocodeSuggestion[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [hasSearched, setHasSearched] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+export function useLocationSearch(near: CoordinatesInput | null) {
+  const [text, setText] = useState("");
+  const [answer, setAnswer] = useState<PlaceAnswer | null>(null);
 
-  const cancelSearch = useCallback(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    abortRef.current?.abort();
-  }, []);
+  const read = useEffectEvent((signal: AbortSignal) =>
+    readPlaceSearch({ input: { text, near } }, signal),
+  );
 
-  const clearSuggestions = useCallback(() => {
-    cancelSearch();
-    setSuggestions([]);
-    setIsLoading(false);
-    setError(null);
-    setHasSearched(false);
-  }, [cancelSearch]);
+  useEffect(() => {
+    if (!text) return;
+    const controller = new AbortController();
+    const { signal } = controller;
 
-  const search = useCallback((query: string) => {
-    if (query.length < MIN_CHARS) {
-      clearSuggestions();
-      return;
-    }
+    const wait = setTimeout(async () => {
+      const result = await read(signal);
+      if (signal.aborted) return;
+      const { places, mapFailed } =
+        result.kind === "loaded" ? result.data : { places: [], mapFailed: true };
+      setAnswer({
+        text,
+        places: places.map(({ place, mapPlaceId }) => ({ ...place, mapPlaceId })),
+        mapFailed,
+      });
+    }, DELAY_MS);
 
-    cancelSearch();
+    return () => {
+      clearTimeout(wait);
+      controller.abort();
+    };
+  }, [text]);
 
-    setError(null);
+  function search(typed: string) {
+    const words = typed.trim();
+    const isLongEnough = words.length >= MIN_LETTERS;
+    setText(isLongEnough ? words : "");
+    if (!isLongEnough) setAnswer(null);
+  }
 
-    debounceRef.current = setTimeout(async () => {
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setIsLoading(true);
-
-      try {
-        const params = new URLSearchParams({ q: query });
-        const response = await fetch(`/api/geocode/search?${params}`, {
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          setError("error");
-          setSuggestions([]);
-          return;
-        }
-
-        const data: GeocodeSearchResponse = await response.json();
-        setSuggestions(data.suggestions ?? []);
-        setError(null);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") return;
-        setError("error");
-        setSuggestions([]);
-      } finally {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-          setHasSearched(true);
-        }
-      }
-    }, DEBOUNCE_MS);
-  }, [cancelSearch, clearSuggestions]);
-
-  useEffect(() => cancelSearch, [cancelSearch]);
-
-  return {
-    suggestions,
-    isLoading,
-    error,
-    hasSearched,
-    search,
-    clearSuggestions,
-  };
+  return { answer, isPending: text !== "" && answer?.text !== text, search };
 }

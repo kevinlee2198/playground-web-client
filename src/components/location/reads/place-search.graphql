@@ -1,0 +1,11 @@
+query PlaceSearch($input: PlaceSearchInput!) {
+  placeSearch(input: $input) {
+    places {
+      place {
+        ...PlaceDetails
+      }
+      mapPlaceId
+    }
+    mapFailed
+  }
+}

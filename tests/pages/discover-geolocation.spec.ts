@@ -26,13 +26,13 @@ test.describe("Discover Feed — browser geolocation", () => {
     await authenticatedPage.waitForURL(/lat=.+lng=/);
     await authenticatedPage.waitForLoadState("networkidle");
 
-    expect(authenticatedPage.url()).toMatch(/lat=30\./);
-    expect(authenticatedPage.url()).toMatch(/lng=-97\./);
+    expect(authenticatedPage.url()).toMatch(/[?&]lat=30\.27(&|$)/);
+    expect(authenticatedPage.url()).toMatch(/[?&]lng=-97\.74(&|$)/);
     expect(authenticatedPage.url()).not.toMatch(/[?&]loc=/);
 
     expect(inputs.at(-1)?.nearLocation).toEqual({
-      latitude: 30.2672,
-      longitude: -97.7431,
+      latitude: 30.27,
+      longitude: -97.74,
       radiusMeters: 25 * 1609.344,
     });
 

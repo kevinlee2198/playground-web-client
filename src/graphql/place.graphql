@@ -1,0 +1,17 @@
+fragment PlaceDetails on Place {
+  name
+  address {
+    street
+    city
+    state
+    postalCode
+    country
+  }
+  coordinates {
+    latitude
+    longitude
+  }
+  venue {
+    id
+  }
+}

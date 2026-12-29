@@ -19,7 +19,8 @@ export async function GET(request: Request): Promise<NextResponse> {
     const ip = forwarded ? forwarded.split(",")[0].trim() : null;
 
     const IP_REGEX = /^(?:\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/;
-    if (!ip || !IP_REGEX.test(ip)) {
+    const LOCAL_IP = /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|^::1$/;
+    if (!ip || !IP_REGEX.test(ip) || LOCAL_IP.test(ip)) {
       return NextResponse.json(
         { error: "Could not determine client IP" },
         { status: 400 },

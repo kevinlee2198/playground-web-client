@@ -122,6 +122,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
         country: "US",
       },
       coordinates: null,
+      venue: null,
     },
     court: null,
     participants: emptyConnection(),

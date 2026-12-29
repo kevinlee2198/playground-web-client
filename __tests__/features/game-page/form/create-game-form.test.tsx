@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
-import { BOSTON_COMMON, bostonCommon } from "../../../helpers/location-search";
+import {
+  BOSTON_COMMON_LINE,
+  bostonCommon,
+  found,
+  searchAnswers,
+  searchedNear,
+} from "../../../helpers/location-search";
 import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages, WithMessages } from "../../../helpers/render-with-messages";
 
@@ -47,7 +53,7 @@ function type(label: RegExp, value: string) {
 
 function pickBostonCommon() {
   type(/Where/, "Boston");
-  fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON }));
+  fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
 }
 
 function flip(name: string) {
@@ -221,6 +227,43 @@ describe("CreateGameForm", () => {
     type(/Court or field/, "Court 3");
 
     expect(await createdInput()).toMatchObject({ place: { own: bostonCommon }, court: "Court 3" });
+  });
+
+  it.each([
+    ["a venue by its id", { venue: { id: "7" }, mapPlaceId: null }, { venueId: "7" }],
+    [
+      "a place of the map that may become a venue as the map's",
+      { venue: null, mapPlaceId: "map-1" },
+      { map: { mapPlaceId: "map-1", place: bostonCommon } },
+    ],
+  ])("sends %s, and does not call it an address to hide", async (_what, kind, sent) => {
+    searchAnswers({ answer: found([{ ...bostonCommon, ...kind }]) });
+    onTestFinished(() => searchAnswers());
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    pickBostonCommon();
+    expect(screen.getByLabelText(/Where/)).not.toHaveAccessibleDescription();
+
+    expect(await createdInput()).toMatchObject({ place: sent });
+  });
+
+  it("prefers places near the person, looked up only once the place field is used", async () => {
+    const lookUp = vi.fn<typeof fetch>(async () =>
+      Response.json({ latitude: 42.36, longitude: -71.06, locationName: "Boston" }),
+    );
+    vi.stubGlobal("fetch", lookUp);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    renderForm();
+    expect(searchedNear).toHaveBeenLastCalledWith(null);
+    expect(lookUp).not.toHaveBeenCalled();
+
+    fireEvent.focus(screen.getByLabelText(/Where/));
+
+    await waitFor(() =>
+      expect(searchedNear).toHaveBeenLastCalledWith({ latitude: 42.36, longitude: -71.06 }),
+    );
   });
 
   it("sends the text left in the place field as it was typed", async () => {
