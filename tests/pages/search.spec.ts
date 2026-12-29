@@ -334,12 +334,13 @@ test.describe("Search Page", () => {
     await expect(box).toHaveValue("ali");
   });
 
-  test("a suggestion pressed with Ctrl opens in a new tab and leaves the list open", async ({
+  test("a suggestion pressed with Ctrl opens in a new tab, leaves the list open and is not remembered", async ({
     unauthenticatedPage: page,
     next,
   }) => {
     answerSearches(next);
-    const box = await openAboutWithRecentSearches(page, ["carol"]);
+    const box = await openAboutWithRecentSearches(page, ["bob", "carol"]);
+    const recentSearches = page.getByRole("listbox", { name: "Recent" }).getByRole("option");
     const carol = page.getByRole("option", { name: "carol" });
     const allResults = page.getByRole("option", { name: "View all results" });
 
@@ -356,6 +357,9 @@ test.describe("Search Page", () => {
     await expect(await resultsTab).toHaveURL(/\/en\/search\?q=ali$/);
     await expect(allResults).toBeVisible();
     await expect(box).toHaveValue("ali");
+
+    await box.fill("");
+    await expect(recentSearches).toHaveText(["bob", "carol"]);
   });
 
   test("the recent searches can be cleared with the keyboard", async ({
