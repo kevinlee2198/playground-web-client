@@ -1352,7 +1352,8 @@ describe("ChatLayout what was not sent", () => {
     expect(mocks.sendMessage).not.toHaveBeenCalled();
     await act(async () => upload.resolve({ success: true }));
 
-    expect(mocks.sendMessage).toHaveBeenCalledOnce();
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+    expect(mocks.sendMessage.mock.calls[1]).toEqual(mocks.sendMessage.mock.calls[0]);
     expect(mocks.toastAdd).toHaveBeenCalledExactlyOnceWith(somethingWentWrong);
     await pick("Alpha");
     expect(screen.getByText("photo.jpg")).toBeInTheDocument();

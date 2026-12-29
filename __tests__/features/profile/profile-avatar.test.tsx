@@ -184,7 +184,7 @@ describe("a new profile photo", () => {
 
     fireEvent.click(upload);
 
-    await waitFor(() => expect(confirmUpload).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(uploadToS3).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(toast.add).toHaveBeenCalledTimes(2));
     expect(vi.mocked(uploadToS3).mock.lastCall?.[0]).toBe(file);
   });

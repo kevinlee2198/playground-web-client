@@ -1,5 +1,5 @@
 import type { RequestUploadMutation } from "@/lib/upload/upload.generated";
-import { sentenceOf } from "@/hooks/use-change";
+import { outcomeOf, sentenceOf } from "@/hooks/use-change";
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
 import { uploadToS3 } from "@/lib/upload/s3-upload";
 
@@ -20,7 +20,8 @@ export async function uploadFile<TData>(
   const { success } = await uploadToS3(file, uploadUrl, uploadHeaders);
   if (!success) return { kind: "failed" };
 
-  return confirm(resourceId);
+  const confirmed = await outcomeOf(() => confirm(resourceId));
+  return confirmed.kind === "failed" ? confirm(resourceId) : confirmed;
 }
 
 export function uploadFailureMessage(outcome: Outcome<unknown, ChangeError>) {

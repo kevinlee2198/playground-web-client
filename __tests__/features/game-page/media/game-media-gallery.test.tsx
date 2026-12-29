@@ -286,7 +286,7 @@ describe("GameMediaSection when media is deleted", () => {
   });
 });
 
-describe("GameMediaSection when photos are uploaded", () => {
+describe("GameMediaSection when files are uploaded", () => {
   type Confirmed = Awaited<ReturnType<typeof confirmGameMediaUpload>>;
 
   const confirmed: Confirmed = {
@@ -300,6 +300,10 @@ describe("GameMediaSection when photos are uploaded", () => {
 
   function photo(name: string) {
     return new File(["x"], name, { type: "image/jpeg" });
+  }
+
+  function video(name: string) {
+    return new File(["x"], name, { type: "video/mp4" });
   }
 
   function choose(...files: File[]) {
@@ -436,6 +440,59 @@ describe("GameMediaSection when photos are uploaded", () => {
 
     expect(screen.queryByText("slow.jpg")).not.toBeInTheDocument();
     await uploadsAreDone();
+  });
+
+  it("sends the second video only when the first is confirmed, and shows both from the start", async () => {
+    const first = Promise.withResolvers<Confirmed>();
+    onTestFinished(() => first.resolve(confirmed));
+    vi.mocked(confirmGameMediaUpload).mockReturnValueOnce(first.promise);
+    renderWithMessages(section());
+
+    choose(video("first.mp4"), video("second.mp4"));
+    await waitFor(() => expect(confirmGameMediaUpload).toHaveBeenCalledOnce());
+
+    expect(screen.getByText("first.mp4")).toBeInTheDocument();
+    expect(screen.getByText("second.mp4")).toBeInTheDocument();
+    expect(requestGameMediaUpload).toHaveBeenCalledOnce();
+
+    await act(async () => first.resolve(confirmed));
+    await uploadsAreDone();
+
+    expect(vi.mocked(confirmGameMediaUpload).mock.calls).toEqual([
+      ["alice", "resource-1"],
+      ["alice", "resource-2"],
+    ]);
+  });
+
+  it("sends photos together, also beside a video", async () => {
+    const stored = Promise.withResolvers<{ success: boolean }>();
+    onTestFinished(() => stored.resolve({ success: true }));
+    vi.mocked(uploadToS3).mockReturnValue(stored.promise);
+    renderWithMessages(section());
+
+    choose(video("a.mp4"), photo("b.jpg"), photo("c.jpg"));
+
+    await waitFor(() =>
+      expect(vi.mocked(uploadToS3).mock.calls.map(([file]) => file.name)).toEqual([
+        "a.mp4",
+        "b.jpg",
+        "c.jpg",
+      ]),
+    );
+    await act(async () => stored.resolve({ success: true }));
+    await uploadsAreDone();
+  });
+
+  it("sends the second video also when the first fails", async () => {
+    answerRequests((position) => (position === 1 ? { kind: "failed" } : null));
+    renderWithMessages(section());
+
+    choose(video("first.mp4"), video("second.mp4"));
+    await uploadsAreDone();
+
+    expect(confirmGameMediaUpload).toHaveBeenCalledExactlyOnceWith("alice", "resource-2");
+    expect(screen.queryByText("second.mp4")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dismiss first.mp4" })).toBeInTheDocument();
   });
 });
 
