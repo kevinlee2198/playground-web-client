@@ -1,6 +1,6 @@
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import type { GameListFragment } from "@/features/game/game-list.generated";
-import { mockSingles, mockUserRef, participationTypeOf, startInNewYork } from "./games";
+import { mockLoggedGame, participationTypeOf, startInNewYork } from "./games";
 
 export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
   const {
@@ -44,22 +44,15 @@ export function mockRecentDateOnlyGame() {
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00Z`));
+  const { id, sportType, metadata, gameStatus, sides } = mockLoggedGame();
   const game = mockGameCard({
-    id: "game-logged-1",
+    id,
     startDay: day,
     startDate: `${day}T06:00:00Z`,
-    sportType: "TENNIS",
-    metadata: {
-      __typename: "TennisGameMetadata",
-      tennisFormat: "SINGLES",
-      tennisBestOf: 3,
-      tiebreakFinalSet: true,
-    },
-    gameStatus: "COMPLETE",
-    sides: [
-      mockSingles(mockUserRef("user-alice", "Alice Example"), { id: "side-alice" }),
-      mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "side-bob" }),
-    ],
+    sportType,
+    metadata,
+    gameStatus,
+    sides,
   });
   return { day, cardDate, game };
 }
