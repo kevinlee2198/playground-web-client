@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 export function useJoin(
-  [, send]: ReturnType<typeof useChange>,
+  send: ReturnType<typeof useChange>[1],
   place: Omit<AddAthleteInput, "requestId">,
 ): () => void {
   const t = useTranslations("common.outcomes");

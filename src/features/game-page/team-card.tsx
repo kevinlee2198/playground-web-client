@@ -61,9 +61,8 @@ export function TeamCard({
 }: TeamCardProps) {
   const { athletes, canJoin } = team;
   const t = useTranslations();
-  const change = useChange();
-  const [isPending, send] = change;
-  const handleJoinTeam = useJoin(change, {
+  const [isPending, send] = useChange();
+  const handleJoinTeam = useJoin(send, {
     gameId,
     sideId: team.id,
     athlete: { userId: currentUserId },

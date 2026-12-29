@@ -34,9 +34,8 @@ export function SinglesList({
   canManageParticipants,
 }: SinglesListProps) {
   const t = useTranslations();
-  const change = useChange();
-  const [isPending, send] = change;
-  const handleJoinGame = useJoin(change, { gameId, athlete: { userId: currentUserId } });
+  const [isPending, send] = useChange();
+  const handleJoinGame = useJoin(send, { gameId, athlete: { userId: currentUserId } });
 
   const viewer = sides
     .flatMap(({ athletes }) => athletes)
