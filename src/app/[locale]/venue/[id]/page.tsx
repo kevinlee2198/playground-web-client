@@ -50,53 +50,59 @@ async function renderVenue(params: PageProps["params"]) {
   if (venue.kind === "signIn") return <SignInState />;
   if (venue.kind === "failed") return <PageNotLoaded />;
 
+  const t = await getTranslations("venues");
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       <VenueHeader venue={venue.data} />
       <Suspense fallback={<VenueGamesSkeleton />}>
-        <VenueGames venueId={venue.data.id} />
+        <div className="flex flex-col gap-8">
+          <GamesSection id="coming-games" title={t("comingGames")}>
+            <ComingPart venueId={venue.data.id} />
+          </GamesSection>
+          <LatestSection venueId={venue.data.id} />
+        </div>
       </Suspense>
     </div>
   );
 }
 
-async function VenueGames({ venueId }: { venueId: string }) {
-  const t = await getTranslations("venues");
+async function ComingPart({ venueId }: { venueId: string }) {
   const search = comingGamesAt(venueId);
-  const [coming, latest] = await Promise.all([
-    loadDiscoverGames(search),
-    readFor("anyone", LatestGamesAtVenueDocument, { venueId }, ({ games }) => games.edges),
-  ]);
+  const games = await loadDiscoverGames(search);
+  if (games.kind !== "loaded") return <PageLoadError headingId="coming-games" />;
+  if (games.data.edges.length > 0) return <ComingGames firstPage={games.data} search={search} />;
 
+  const t = await getTranslations("venues");
   return (
-    <div className="flex flex-col gap-8">
-      <GamesSection id="coming-games" title={t("comingGames")}>
-        {coming.kind !== "loaded" ? (
-          <PageLoadError headingId="coming-games" />
-        ) : coming.data.edges.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <CalendarDays />
-              </EmptyMedia>
-              <EmptyTitle className="font-display font-semibold">{t("noneComing")}</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ComingGames firstPage={coming.data} search={search} />
-        )}
-      </GamesSection>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CalendarDays />
+        </EmptyMedia>
+        <EmptyTitle className="font-display font-semibold">{t("noneComing")}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
+  );
+}
 
-      {latest.kind !== "loaded" ? (
-        <GamesSection id="latest-games" title={t("latestGames")}>
-          <PageLoadError headingId="latest-games" />
-        </GamesSection>
-      ) : latest.data.length > 0 ? (
-        <GamesSection id="latest-games" title={t("latestGames")}>
-          <GameCardGrid edges={latest.data} showFollowing={false} showPlace={false} />
-        </GamesSection>
-      ) : null}
-    </div>
+async function LatestSection({ venueId }: { venueId: string }) {
+  const games = await readFor(
+    "anyone",
+    LatestGamesAtVenueDocument,
+    { venueId },
+    ({ games }) => games.edges,
+  );
+  if (games.kind === "loaded" && games.data.length === 0) return null;
+
+  const t = await getTranslations("venues");
+  return (
+    <GamesSection id="latest-games" title={t("latestGames")}>
+      {games.kind === "loaded" ? (
+        <GameCardGrid edges={games.data} showFollowing={false} showPlace={false} />
+      ) : (
+        <PageLoadError headingId="latest-games" />
+      )}
+    </GamesSection>
   );
 }
 

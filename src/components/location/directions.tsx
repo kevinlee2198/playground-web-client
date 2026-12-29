@@ -1,5 +1,3 @@
-"use client";
-
 import type { CoordinatesInput } from "@/graphql/inputs.generated";
 import { useTranslations } from "next-intl";
 import { MapCredit } from "./map-credit";
