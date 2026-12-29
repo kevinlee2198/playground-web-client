@@ -73,6 +73,35 @@ const NO_SUBSCRIPTION_WITHOUT_RETRY = {
   message: USE_SUBSCRIBE_LIVE,
 };
 
+const SHARED = [
+  "./src/components",
+  "./src/hooks",
+  "./src/lib",
+  "./src/graphql",
+  "./src/i18n",
+];
+
+const APP_THEN_FEATURES_THEN_SHARED = [
+  {
+    target: SHARED,
+    from: "./src/features",
+    message:
+      "Shared code does not import a feature. Move the file into the feature that owns it.",
+  },
+  {
+    target: [...SHARED, "./src/features"],
+    from: "./src/app",
+    except: ["./api"],
+    message: "Only app/ imports from app/. Put the file into its feature.",
+  },
+  ...["game", "people"].map((name) => ({
+    target: `./src/features/${name}`,
+    from: "./src/features",
+    except: [`./${name}`],
+    message: `Other features stand on ${name}, so it imports none of them.`,
+  })),
+];
+
 function refuseImports(...patterns) {
   return {
     "@typescript-eslint/no-restricted-imports": [
@@ -128,6 +157,7 @@ const eslintConfig = defineConfig([
         { globals: [NO_OWN_LIST_OBSERVER], checkGlobalObject: true },
       ],
       "no-restricted-properties": ["error", NO_GET_SESSION, ...NO_OTHER_DATES],
+      "import/no-restricted-paths": ["error", { zones: APP_THEN_FEATURES_THEN_SHARED }],
     },
   },
   {

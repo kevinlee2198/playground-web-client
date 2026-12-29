@@ -1,15 +1,8 @@
 // @vitest-environment node
-import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 import en from "../../messages/en.json";
+import { refusals } from "../helpers/eslint-refusals";
 import { messageEntries } from "../helpers/message-entries";
-
-const eslint = new ESLint();
-
-async function refusals(code: string, filePath = "src/features/game/example.tsx") {
-  const [{ messages }] = await eslint.lintText(code, { filePath });
-  return messages.filter(({ severity }) => severity === 2).map(({ message }) => message);
-}
 
 describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
   it.each([
