@@ -1,7 +1,7 @@
 "use client";
 
 import { Marker, MarkerContent } from "@/components/ui/marker";
-import type { SystemChatMessage } from "@/lib/types/chat-guards";
+import type { SystemChatMessage } from "@/features/chat/chat-guards";
 import { useTranslations } from "next-intl";
 
 interface SystemMessageBubbleProps {

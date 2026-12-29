@@ -1,8 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { expect, it, vi } from "vitest";
-import { MessageBubble } from "@/components/chat/message-bubble";
-import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
+import { MessageBubble } from "@/features/chat/message-bubble";
+import type { ChatMessage_MediaChatMessage_Fragment } from "@/features/chat/message-list.generated";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import messages from "../../../messages/en.json";
 import { renderWithMessages } from "../../helpers/render-with-messages";

@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createFakeSocketServer } from "../helpers/fake-socket-server";
+import { createFakeSocketServer } from "../../helpers/fake-socket-server";
 
 const { readLiveToken, useSession } = vi.hoisted(() => ({
   readLiveToken: vi.fn(),
@@ -9,8 +9,8 @@ const { readLiveToken, useSession } = vi.hoisted(() => ({
 vi.mock("@/lib/graphql/live-token", () => ({ readLiveToken }));
 vi.mock("@/lib/auth-client", () => ({ useSession }));
 
-import type { UnreadChatsSubscription } from "@/hooks/unread-chats.generated";
-import { useUnreadChats } from "@/hooks/use-unread-chats";
+import type { UnreadChatsSubscription } from "@/features/chat/unread-chats.generated";
+import { useUnreadChats } from "@/features/chat/use-unread-chats";
 import { disposeGraphQLWsClient } from "@/lib/graphql/ws-client";
 
 type ChatEvent = UnreadChatsSubscription["chatEvents"];

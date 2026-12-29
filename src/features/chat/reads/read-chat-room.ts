@@ -1,6 +1,6 @@
 import { readFrom } from "@/lib/read-from";
 import type { ChatRoomQuery } from "./chat-room.generated";
-import type { GET } from "./route";
+import type { GET } from "@/app/api/read/chat-room/route";
 
 export type ChatRoom = NonNullable<ChatRoomQuery["chatRoom"]>;
 

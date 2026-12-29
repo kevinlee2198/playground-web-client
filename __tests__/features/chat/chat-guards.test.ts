@@ -1,5 +1,5 @@
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
-import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
+import { isSystemChatMessage, isUserChatMessage } from "@/features/chat/chat-guards";
 import { expect, it } from "vitest";
 
 it("takes a message type it does not know for neither a person's message nor a notice", () => {

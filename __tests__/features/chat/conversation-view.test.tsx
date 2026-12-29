@@ -3,32 +3,32 @@ import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/components/chat/actions", () => ({
+vi.mock("@/features/chat/actions", () => ({
   deleteMessage: vi.fn(),
   editMessage: vi.fn(),
   markChatRoomRead: vi.fn(),
   sendMessage: vi.fn(),
 }));
-vi.mock("@/app/api/read/chat-room/read-chat-room", () => ({ readChatRoom: vi.fn() }));
-vi.mock("@/app/api/read/chat-messages/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
+vi.mock("@/features/chat/reads/read-chat-room", () => ({ readChatRoom: vi.fn() }));
+vi.mock("@/features/chat/reads/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
 vi.mock("@/app/[locale]/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/components/chat/conversation-header", () => ({ ConversationHeader: () => null }));
-vi.mock("@/components/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
-vi.mock("@/components/chat/message-list", () => ({ MessageList: () => null }));
+vi.mock("@/features/chat/conversation-header", () => ({ ConversationHeader: () => null }));
+vi.mock("@/features/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
+vi.mock("@/features/chat/message-list", () => ({ MessageList: () => null }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
 import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
-import { readChatMessages } from "@/app/api/read/chat-messages/read-chat-messages";
-import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { markChatRoomRead, sendMessage } from "@/components/chat/actions";
-import { ConversationView } from "@/components/chat/conversation-view";
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
-import { createUnsentByRoom } from "@/components/chat/unsent";
+import { readChatMessages } from "@/features/chat/reads/read-chat-messages";
+import { type ChatRoom, readChatRoom } from "@/features/chat/reads/read-chat-room";
+import { markChatRoomRead, sendMessage } from "@/features/chat/actions";
+import { ConversationView } from "@/features/chat/conversation-view";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
+import { createUnsentByRoom } from "@/features/chat/unsent";
 import { StatusLine } from "@/components/playground/status-line";
 import { toast } from "@/components/ui/toast";
-import type { ChatRoomEvent } from "@/hooks/use-chat-events";
+import type { ChatRoomEvent } from "@/features/chat/use-chat-events";
 import { uploadToS3 } from "@/lib/s3-upload";
 
 type Sent = Awaited<ReturnType<typeof sendMessage>>;

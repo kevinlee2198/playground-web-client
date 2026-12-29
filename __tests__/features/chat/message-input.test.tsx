@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MessageInput, type OutgoingMessage } from "@/components/chat/message-input";
-import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
-import { createUnsentByRoom, type Unsent } from "@/components/chat/unsent";
+import { MessageInput, type OutgoingMessage } from "@/features/chat/message-input";
+import type { ChatMessage_TextChatMessage_Fragment } from "@/features/chat/message-list.generated";
+import { createUnsentByRoom, type Unsent } from "@/features/chat/unsent";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import type { ChatRoomNode } from "@/features/chat/reads/read-chat-rooms";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,

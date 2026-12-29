@@ -22,13 +22,13 @@ const {
   onRoomCreated: vi.fn(),
 }));
 
-vi.mock("@/app/api/read/mutual-follows/read-mutual-follows", () => ({ readMutualFollows }));
+vi.mock("@/features/chat/reads/read-mutual-follows", () => ({ readMutualFollows }));
 vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
-vi.mock("@/components/chat/actions", () => ({ createDirectMessage, createGroupChat }));
+vi.mock("@/features/chat/actions", () => ({ createDirectMessage, createGroupChat }));
 vi.mock("@/features/people/actions", () => ({}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast, close: vi.fn() } }));
 
-import { CreateChatRoomDialog } from "@/components/chat/create-chat-room-dialog";
+import { CreateChatRoomDialog } from "@/features/chat/create-chat-room-dialog";
 
 const REFUSED = "That's no longer possible. This page now shows the latest.";
 const FAILED = "Something went wrong. Try again.";

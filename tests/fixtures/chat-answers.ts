@@ -1,11 +1,11 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { ChatMessagesDocument } from "@/app/api/read/chat-messages/chat-messages.generated";
-import { ChatRoomDocument } from "@/app/api/read/chat-room/chat-room.generated";
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { ChatRoomsDocument } from "@/app/api/read/chat-rooms/chat-rooms.generated";
-import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import { ReadChatRoomDocument, SendChatMessageDocument } from "@/components/chat/actions.generated";
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+import { ChatMessagesDocument } from "@/features/chat/reads/chat-messages.generated";
+import { ChatRoomDocument } from "@/features/chat/reads/chat-room.generated";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
+import { ChatRoomsDocument } from "@/features/chat/reads/chat-rooms.generated";
+import type { ChatRoomNode } from "@/features/chat/reads/read-chat-rooms";
+import { ReadChatRoomDocument, SendChatMessageDocument } from "@/features/chat/actions.generated";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
 import { answer } from "./graphql-mock";
 import {
   CHAT_CURRENT_USER,

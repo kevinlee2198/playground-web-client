@@ -3,8 +3,8 @@ import {
   removeMemberOf,
   replaceMember,
   transferOwnershipTo,
-} from "@/components/chat/chat-members";
-import type { ChatRoomMemberFragment } from "@/components/chat/member-list-panel.generated";
+} from "@/features/chat/chat-members";
+import type { ChatRoomMemberFragment } from "@/features/chat/member-list-panel.generated";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import { expect, it } from "vitest";
 

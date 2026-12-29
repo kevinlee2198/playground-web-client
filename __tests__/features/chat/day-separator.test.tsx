@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { DaySeparator } from "@/components/chat/day-separator";
+import { DaySeparator } from "@/features/chat/day-separator";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 afterEach(() => {

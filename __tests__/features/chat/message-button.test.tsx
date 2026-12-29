@@ -8,11 +8,11 @@ const { createDirectMessage, addToast, push } = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-vi.mock("@/components/chat/actions", () => ({ createDirectMessage }));
+vi.mock("@/features/chat/actions", () => ({ createDirectMessage }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 
-import { MessageButton } from "@/components/chat/message-button";
+import { MessageButton } from "@/features/chat/message-button";
 
 function pressMessage() {
   renderWithMessages(<MessageButton userId="ben" />);

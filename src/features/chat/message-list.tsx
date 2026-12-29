@@ -14,7 +14,7 @@ import {
 import { TypographyMuted } from "@/components/ui/typography";
 import { toast } from "@/components/ui/toast";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage, type UserChatMessage } from "@/features/chat/chat-guards";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import {

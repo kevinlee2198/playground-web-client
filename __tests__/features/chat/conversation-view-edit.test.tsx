@@ -3,24 +3,24 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/components/chat/actions", () => ({
+vi.mock("@/features/chat/actions", () => ({
   deleteMessage: vi.fn(),
   editMessage: vi.fn(),
   markChatRoomRead: vi.fn().mockResolvedValue({ kind: "worked", data: {} }),
   sendMessage: vi.fn(),
 }));
-vi.mock("@/app/api/read/chat-room/read-chat-room", () => ({ readChatRoom: vi.fn() }));
-vi.mock("@/app/api/read/chat-messages/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
+vi.mock("@/features/chat/reads/read-chat-room", () => ({ readChatRoom: vi.fn() }));
+vi.mock("@/features/chat/reads/read-chat-messages", () => ({ readChatMessages: vi.fn() }));
 vi.mock("@/app/[locale]/upload/actions", () => ({ requestChatMediaUpload: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/components/chat/conversation-header", () => ({ ConversationHeader: () => null }));
-vi.mock("@/components/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
+vi.mock("@/features/chat/conversation-header", () => ({ ConversationHeader: () => null }));
+vi.mock("@/features/chat/member-list-panel", () => ({ MemberListPanel: () => null }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
-import { readChatMessages } from "@/app/api/read/chat-messages/read-chat-messages";
-import { readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { ConversationView } from "@/components/chat/conversation-view";
-import { createUnsentByRoom } from "@/components/chat/unsent";
+import { readChatMessages } from "@/features/chat/reads/read-chat-messages";
+import { readChatRoom } from "@/features/chat/reads/read-chat-room";
+import { ConversationView } from "@/features/chat/conversation-view";
+import { createUnsentByRoom } from "@/features/chat/unsent";
 import { toast } from "@/components/ui/toast";
 
 function answerNewestPage(content: string, createdDate: string) {

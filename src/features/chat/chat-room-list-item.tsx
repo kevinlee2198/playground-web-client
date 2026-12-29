@@ -1,14 +1,14 @@
 "use client";
 
-import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
+import type { ChatRoomNode } from "@/features/chat/reads/read-chat-rooms";
 import {
   formatRelativeTime,
   getChatRoomDisplayName,
-} from "@/components/chat/chat-utils";
+} from "@/features/chat/chat-utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
-import { isSystemChatMessage, isUserChatMessage } from "@/lib/types/chat-guards";
+import { isSystemChatMessage, isUserChatMessage } from "@/features/chat/chat-guards";
 import { cn } from "@/lib/utils";
 import { useLocale, useTranslations } from "next-intl";
 import { getAttachmentLabel } from "./message-preview-utils";

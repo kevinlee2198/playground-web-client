@@ -1,5 +1,5 @@
-import { SystemMessageBubble } from "@/components/chat/system-message-bubble";
-import type { SystemChatMessage } from "@/lib/types/chat-guards";
+import { SystemMessageBubble } from "@/features/chat/system-message-bubble";
+import type { SystemChatMessage } from "@/features/chat/chat-guards";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";

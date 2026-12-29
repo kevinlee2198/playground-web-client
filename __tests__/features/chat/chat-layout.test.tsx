@@ -8,26 +8,26 @@ import { ChatRoomRole } from "@/graphql/enums.generated";
 import type {
   ChatRoomMemberFragment,
   ChatRoomMemberRowFragment,
-} from "@/components/chat/member-list-panel.generated";
+} from "@/features/chat/member-list-panel.generated";
 import type {
   ChatMessage_TextChatMessage_Fragment,
   ChatMessageFragment,
-} from "@/components/chat/message-list.generated";
-import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import type { ChatEvent, ChatRoomEvent } from "@/hooks/use-chat-events";
+} from "@/features/chat/message-list.generated";
+import type { ChatMessagesPage } from "@/features/chat/reads/read-chat-messages";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
+import type { ChatRoomNode } from "@/features/chat/reads/read-chat-rooms";
+import type { ChatEvent, ChatRoomEvent } from "@/features/chat/use-chat-events";
 import type { useChange } from "@/hooks/use-change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
-import type { addChatMembers } from "@/components/chat/actions";
+import type { addChatMembers } from "@/features/chat/actions";
 import {
   addMembers,
   type MembersChange,
   type OpenChatRoom,
   removeMemberOf,
   transferOwnershipTo,
-} from "@/components/chat/chat-members";
+} from "@/features/chat/chat-members";
 
 type ChatUser = ChatRoomMemberFragment["user"];
 
@@ -49,18 +49,18 @@ const mocks = vi.hoisted(() => ({
   toastAdd: vi.fn(),
 }));
 
-vi.mock("@/components/chat/actions", () => ({
+vi.mock("@/features/chat/actions", () => ({
   sendMessage: mocks.sendMessage,
   editMessage: mocks.editMessage,
   deleteMessage: mocks.deleteMessage,
   markChatRoomRead: mocks.markChatRoomRead,
 }));
 vi.mock("@/lib/s3-upload", () => ({ uploadToS3: mocks.uploadToS3 }));
-vi.mock("@/app/api/read/chat-rooms/read-chat-rooms", () => ({
+vi.mock("@/features/chat/reads/read-chat-rooms", () => ({
   readChatRooms: mocks.readChatRooms,
 }));
-vi.mock("@/app/api/read/chat-room/read-chat-room", () => ({ readChatRoom: mocks.readChatRoom }));
-vi.mock("@/app/api/read/chat-messages/read-chat-messages", () => ({
+vi.mock("@/features/chat/reads/read-chat-room", () => ({ readChatRoom: mocks.readChatRoom }));
+vi.mock("@/features/chat/reads/read-chat-messages", () => ({
   readChatMessages: mocks.readChatMessages,
 }));
 vi.mock("@/app/[locale]/upload/actions", () => ({
@@ -82,7 +82,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: mocks.toastAdd, close: v
 vi.mock("@/components/ui/scroll-area", () => ({
   ScrollArea: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/components/chat/member-list-panel", () => ({
+vi.mock("@/features/chat/member-list-panel", () => ({
   MemberListPanel: ({
     open,
     roomId,
@@ -160,7 +160,7 @@ vi.mock("@/components/chat/member-list-panel", () => ({
       </section>
     ) : null,
 }));
-vi.mock("@/components/chat/create-chat-room-dialog", () => ({
+vi.mock("@/features/chat/create-chat-room-dialog", () => ({
   CreateChatRoomDialog: ({
     open,
     onRoomCreated,
@@ -176,7 +176,7 @@ vi.mock("@/components/chat/create-chat-room-dialog", () => ({
     </>
   ),
 }));
-vi.mock("@/components/chat/message-list", () => ({
+vi.mock("@/features/chat/message-list", () => ({
   MessageList: ({
     messages,
     canSendMessage,
@@ -243,9 +243,9 @@ vi.mock("@/components/chat/message-list", () => ({
   ),
 }));
 
-import { ChatLayout } from "@/components/chat/chat-layout";
-import { ConversationView } from "@/components/chat/conversation-view";
-import { createUnsentByRoom } from "@/components/chat/unsent";
+import { ChatLayout } from "@/features/chat/chat-layout";
+import { ConversationView } from "@/features/chat/conversation-view";
+import { createUnsentByRoom } from "@/features/chat/unsent";
 
 const me: ChatUser = { id: "1", displayName: "Me" };
 const other: ChatUser = { id: "2", displayName: "Other" };

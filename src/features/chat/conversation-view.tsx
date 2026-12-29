@@ -4,8 +4,8 @@ import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
 import {
   type ChatMessagesPage,
   readChatMessages,
-} from "@/app/api/read/chat-messages/read-chat-messages";
-import { type ChatRoom, readChatRoom } from "@/app/api/read/chat-room/read-chat-room";
+} from "@/features/chat/reads/read-chat-messages";
+import { type ChatRoom, readChatRoom } from "@/features/chat/reads/read-chat-room";
 import { usePageSubject } from "@/components/auth/page-person";
 import { LoadError } from "@/components/playground/load-error";
 import { announceWhile } from "@/components/playground/status-line";
@@ -13,17 +13,17 @@ import { LoadingStatus } from "@/components/ui/loading-status";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import { outcomeOf, useChange } from "@/hooks/use-change";
-import type { ChatRoomEvent } from "@/hooks/use-chat-events";
-import type { ListRead } from "@/hooks/use-chat-rooms";
-import { useConversationRoom } from "@/hooks/use-conversation-room";
-import { useConversationThread } from "@/hooks/use-conversation-thread";
+import type { ChatRoomEvent } from "@/features/chat/use-chat-events";
+import type { ListRead } from "@/features/chat/use-chat-rooms";
+import { useConversationRoom } from "@/features/chat/use-conversation-room";
+import { useConversationThread } from "@/features/chat/use-conversation-thread";
 import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { useIsPageVisible } from "@/hooks/use-is-page-visible";
 import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { failureOf } from "@/lib/read-from";
-import { isUserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage } from "@/features/chat/chat-guards";
 import { uploadFailureMessage, uploadFile } from "@/lib/upload-file";
 import { useTranslations } from "next-intl";
 import {

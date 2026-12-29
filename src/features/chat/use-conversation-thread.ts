@@ -1,6 +1,6 @@
-import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
-import { createAnswerOrder } from "@/components/chat/answer-order";
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+import type { ChatMessagesPage } from "@/features/chat/reads/read-chat-messages";
+import { createAnswerOrder } from "@/features/chat/answer-order";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
 import {
   changeShown,
   EMPTY_THREAD,
@@ -10,7 +10,7 @@ import {
   mergeOlderPage,
   type MessageThread,
   restartFromPage,
-} from "@/components/chat/message-thread";
+} from "@/features/chat/message-thread";
 import { type Dispatch, type SetStateAction, useState } from "react";
 
 const dateOf = ({ createdDate }: ChatMessageFragment) => Date.parse(createdDate);

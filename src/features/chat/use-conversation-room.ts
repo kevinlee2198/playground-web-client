@@ -1,7 +1,7 @@
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { readChatRoomMembers } from "@/app/api/read/chat-room-members/read-chat-room-members";
-import { createAnswerOrder } from "@/components/chat/answer-order";
-import { addMembers, type MembersChange, type OpenChatRoom } from "@/components/chat/chat-members";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
+import { readChatRoomMembers } from "@/features/chat/reads/read-chat-room-members";
+import { createAnswerOrder } from "@/features/chat/answer-order";
+import { addMembers, type MembersChange, type OpenChatRoom } from "@/features/chat/chat-members";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { type Dispatch, type SetStateAction, useState } from "react";
 

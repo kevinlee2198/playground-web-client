@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/message";
 import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
 import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
-import type { UserChatMessage } from "@/lib/types/chat-guards";
+import type { UserChatMessage } from "@/features/chat/chat-guards";
 import { formatFileSize, isVideoMimeType } from "@/lib/upload-validation";
 import { cn, getInitials } from "@/lib/utils";
 import { Download, FileIcon } from "lucide-react";

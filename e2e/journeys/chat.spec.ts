@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ChatEventsDocument } from "@/hooks/chat-events.generated";
+import { ChatEventsDocument } from "@/features/chat/chat-events.generated";
 import { as } from "../helpers/data";
 import { openLive } from "../helpers/live";
 import { makePerson } from "../helpers/people";

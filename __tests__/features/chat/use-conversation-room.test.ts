@@ -1,14 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/app/api/read/chat-room-members/read-chat-room-members", () => ({
+vi.mock("@/features/chat/reads/read-chat-room-members", () => ({
   readChatRoomMembers: vi.fn(),
 }));
 
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
-import { readChatRoomMembers } from "@/app/api/read/chat-room-members/read-chat-room-members";
-import { addMembers, removeMemberOf } from "@/components/chat/chat-members";
-import { useConversationRoom } from "@/hooks/use-conversation-room";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
+import { readChatRoomMembers } from "@/features/chat/reads/read-chat-room-members";
+import { addMembers, removeMemberOf } from "@/features/chat/chat-members";
+import { useConversationRoom } from "@/features/chat/use-conversation-room";
 
 type MembersAnswer = Awaited<ReturnType<typeof readChatRoomMembers>>;
 

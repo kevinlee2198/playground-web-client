@@ -1,8 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MessageList } from "@/components/chat/message-list";
-import type { ChatMessage_TextChatMessage_Fragment } from "@/components/chat/message-list.generated";
+import { MessageList } from "@/features/chat/message-list";
+import type { ChatMessage_TextChatMessage_Fragment } from "@/features/chat/message-list.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 function mine(id: string, content: string): { node: ChatMessage_TextChatMessage_Fragment } {

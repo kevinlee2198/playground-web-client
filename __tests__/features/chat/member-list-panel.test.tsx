@@ -5,8 +5,8 @@ import { stubEndOfListInView } from "../../helpers/intersection-observer";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { ChatRoomRole } from "@/graphql/enums.generated";
-import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
+import type { ChatRoomMemberRowFragment } from "@/features/chat/member-list-panel.generated";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
 
 const mocks = vi.hoisted(() => ({
   addChatMembers: vi.fn(),
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   onLeft: vi.fn(),
 }));
 
-vi.mock("@/components/chat/actions", () => ({
+vi.mock("@/features/chat/actions", () => ({
   addChatMembers: mocks.addChatMembers,
   removeMember: mocks.removeMember,
   changeMemberRole: mocks.changeMemberRole,
@@ -49,11 +49,11 @@ import {
   type ListedMember,
   type OpenChatRoom,
   removeMemberOf,
-} from "@/components/chat/chat-members";
+} from "@/features/chat/chat-members";
 import { useChange } from "@/hooks/use-change";
-import { MemberListPanel } from "@/components/chat/member-list-panel";
-import type { MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
-import { RemoveMemberDialog } from "@/components/chat/remove-member-dialog";
+import { MemberListPanel } from "@/features/chat/member-list-panel";
+import type { MutualFollowSelector } from "@/features/chat/mutual-follow-selector";
+import { RemoveMemberDialog } from "@/features/chat/remove-member-dialog";
 
 type ChatAnswers = Pick<ChatRoom, "canAddMember" | "canLeave">;
 type RowAnswers = Pick<ChatRoomMemberRowFragment, "canRemove" | "canChangeRole">;

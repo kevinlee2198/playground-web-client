@@ -2,8 +2,8 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ChatRoomNode } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import { ChatRoomListItem } from "@/components/chat/chat-room-list-item";
+import type { ChatRoomNode } from "@/features/chat/reads/read-chat-rooms";
+import { ChatRoomListItem } from "@/features/chat/chat-room-list-item";
 import messages from "../../../messages/en.json";
 import { WithMessages } from "../../helpers/render-with-messages";
 

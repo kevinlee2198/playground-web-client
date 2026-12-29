@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageButton } from "@/components/chat/message-button";
+import { MessageButton } from "@/features/chat/message-button";
 import {
   AlertDialog,
   AlertDialogAction,

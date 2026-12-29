@@ -1,5 +1,5 @@
-import type { ChatMessagesPage } from "@/app/api/read/chat-messages/read-chat-messages";
-import { isUserChatMessage } from "@/lib/types/chat-guards";
+import type { ChatMessagesPage } from "@/features/chat/reads/read-chat-messages";
+import { isUserChatMessage } from "@/features/chat/chat-guards";
 import type { ChatMessageFragment } from "./message-list.generated";
 
 type MessageEntry = { node: ChatMessageFragment };

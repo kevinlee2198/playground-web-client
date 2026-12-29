@@ -1,6 +1,6 @@
-import { loadChatRooms } from "@/app/api/read/chat-rooms/load-chat-rooms";
+import { loadChatRooms } from "@/features/chat/reads/load-chat-rooms";
 import { loadViewerId } from "@/components/auth/load-viewer-id";
-import { ChatLayout } from "@/components/chat/chat-layout";
+import { ChatLayout } from "@/features/chat/chat-layout";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import type { Metadata } from "next";

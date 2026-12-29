@@ -1,4 +1,4 @@
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
 
 type UserTypename = "TextChatMessage" | "MediaChatMessage";
 type SystemTypename = "MemberJoinedChatMessage" | "MemberLeftChatMessage";

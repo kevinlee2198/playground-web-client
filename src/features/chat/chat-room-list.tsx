@@ -1,7 +1,7 @@
 "use client";
 
-import type { ChatRoomEdge } from "@/app/api/read/chat-rooms/read-chat-rooms";
-import { ChatRoomListItem } from "@/components/chat/chat-room-list-item";
+import type { ChatRoomEdge } from "@/features/chat/reads/read-chat-rooms";
+import { ChatRoomListItem } from "@/features/chat/chat-room-list-item";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";

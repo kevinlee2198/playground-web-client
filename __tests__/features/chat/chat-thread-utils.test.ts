@@ -3,12 +3,12 @@ import {
   buildThreadItems,
   classifyDayLabel,
   localDayKey,
-} from "@/components/chat/chat-thread-utils";
+} from "@/features/chat/chat-thread-utils";
 import type {
   ChatMessage_MemberJoinedChatMessage_Fragment,
   ChatMessage_TextChatMessage_Fragment,
   ChatMessageFragment,
-} from "@/components/chat/message-list.generated";
+} from "@/features/chat/message-list.generated";
 
 function user(id: string): ChatMessage_TextChatMessage_Fragment["user"] {
   return { id, firstName: null, lastName: null, displayName: `User ${id}` };

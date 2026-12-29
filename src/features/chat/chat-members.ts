@@ -1,4 +1,4 @@
-import type { ChatRoom } from "@/app/api/read/chat-room/read-chat-room";
+import type { ChatRoom } from "@/features/chat/reads/read-chat-room";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import type { ChatRoomMemberFragment, ChatRoomMemberRowFragment } from "./member-list-panel.generated";
 

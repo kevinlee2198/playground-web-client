@@ -4,7 +4,7 @@ import type {
   ChatRoomEdge,
   ChatRoomNode,
   ChatRoomsPage,
-} from "@/app/api/read/chat-rooms/read-chat-rooms";
+} from "@/features/chat/reads/read-chat-rooms";
 import { NotLive } from "@/components/playground/not-live";
 import {
   Empty,
@@ -12,8 +12,8 @@ import {
   EmptyHeader,
   EmptyMedia,
 } from "@/components/ui/empty";
-import { type ChatRoomEvent, useChatEvents } from "@/hooks/use-chat-events";
-import { useChatRooms } from "@/hooks/use-chat-rooms";
+import { type ChatRoomEvent, useChatEvents } from "@/features/chat/use-chat-events";
+import { useChatRooms } from "@/features/chat/use-chat-rooms";
 import { useCurrentTabPress } from "@/hooks/use-current-tab-press";
 import { getPathname } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";

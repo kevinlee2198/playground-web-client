@@ -3,7 +3,7 @@ import { CHAT_MESSAGE_MAX_LENGTH } from "@/lib/constants";
 import {
   isSystemChatMessage,
   isUserChatMessage,
-} from "@/lib/types/chat-guards";
+} from "@/features/chat/chat-guards";
 import type { OpenChatRoom } from "./chat-members";
 import type { ChatRoomEntryFragment } from "./chat-room-list-item.generated";
 import type { ChatMessageFragment } from "./message-list.generated";

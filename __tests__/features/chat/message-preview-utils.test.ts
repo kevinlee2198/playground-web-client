@@ -3,9 +3,9 @@ import { createTranslator } from "next-intl";
 import {
   getMessagePreviewContent,
   getReplyPreviewContent,
-} from "@/components/chat/message-preview-utils";
-import type { ChatResourceFragment } from "@/components/chat/message-bubble.generated";
-import type { ChatMessage_MediaChatMessage_Fragment } from "@/components/chat/message-list.generated";
+} from "@/features/chat/message-preview-utils";
+import type { ChatResourceFragment } from "@/features/chat/message-bubble.generated";
+import type { ChatMessage_MediaChatMessage_Fragment } from "@/features/chat/message-list.generated";
 import messages from "../../../messages/en.json";
 
 type MediaReply = Extract<

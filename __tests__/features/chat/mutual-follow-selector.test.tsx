@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { MutualFollowsQuery } from "@/app/api/read/mutual-follows/mutual-follows.generated";
+import type { MutualFollowsQuery } from "@/features/chat/reads/mutual-follows.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import type { UserRefFragment } from "@/graphql/user.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
@@ -15,13 +15,13 @@ const { readMutualFollows, readSearchUsers, followUser } = vi.hoisted(() => ({
   followUser: vi.fn(),
 }));
 
-vi.mock("@/app/api/read/mutual-follows/read-mutual-follows", () => ({ readMutualFollows }));
+vi.mock("@/features/chat/reads/read-mutual-follows", () => ({ readMutualFollows }));
 vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/features/people/actions", () => ({ followUser }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn(), close: vi.fn() } }));
 
-import { type ChosenPerson, MutualFollowSelector } from "@/components/chat/mutual-follow-selector";
+import { type ChosenPerson, MutualFollowSelector } from "@/features/chat/mutual-follow-selector";
 
 type MutualFollowsAnswer = ReadResult<MutualFollowsQuery["mutualFollows"]>;
 

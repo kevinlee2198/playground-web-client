@@ -1,4 +1,4 @@
-import { createAnswerOrder } from "@/components/chat/answer-order";
+import { createAnswerOrder } from "@/features/chat/answer-order";
 import { expect, it } from "vitest";
 
 it("drops an answer once a read that started later has been written", () => {

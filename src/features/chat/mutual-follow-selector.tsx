@@ -1,7 +1,7 @@
 "use client";
 
-import type { MutualFollowsQuery } from "@/app/api/read/mutual-follows/mutual-follows.generated";
-import { readMutualFollows } from "@/app/api/read/mutual-follows/read-mutual-follows";
+import type { MutualFollowsQuery } from "@/features/chat/reads/mutual-follows.generated";
+import { readMutualFollows } from "@/features/chat/reads/read-mutual-follows";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { LoadError } from "@/components/playground/load-error";
 import { FollowButton } from "@/features/people/follow-button";

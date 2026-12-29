@@ -1,5 +1,5 @@
 import type { Translator } from "@/i18n/translator";
-import type { UserChatMessage } from "@/lib/types/chat-guards";
+import type { UserChatMessage } from "@/features/chat/chat-guards";
 
 export function getAttachmentLabel(
   resource: { __typename: string } | null,

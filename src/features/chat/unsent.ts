@@ -1,4 +1,4 @@
-import { isUserChatMessage, type UserChatMessage } from "@/lib/types/chat-guards";
+import { isUserChatMessage, type UserChatMessage } from "@/features/chat/chat-guards";
 import { useSyncExternalStore } from "react";
 import type { ChatMessageFragment } from "./message-list.generated";
 import { newerMessage } from "./message-thread";

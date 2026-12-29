@@ -15,7 +15,7 @@ import {
   markChatRoomRead,
   removeMember,
   sendMessage,
-} from "@/components/chat/actions";
+} from "@/features/chat/actions";
 import {
   AddChatRoomMembersDocument,
   CreateDirectMessageDocument,
@@ -27,10 +27,10 @@ import {
   SendChatMessageDocument,
   UpdateChatMessageDocument,
   UpdateChatRoomMemberRoleDocument,
-} from "@/components/chat/actions.generated";
-import type { ChatRoomEntryFragment } from "@/components/chat/chat-room-list-item.generated";
-import type { ChatRoomMemberRowFragment } from "@/components/chat/member-list-panel.generated";
-import type { ChatMessageFragment } from "@/components/chat/message-list.generated";
+} from "@/features/chat/actions.generated";
+import type { ChatRoomEntryFragment } from "@/features/chat/chat-room-list-item.generated";
+import type { ChatRoomMemberRowFragment } from "@/features/chat/member-list-panel.generated";
+import type { ChatMessageFragment } from "@/features/chat/message-list.generated";
 import { ChatRoomRole } from "@/graphql/enums.generated";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
