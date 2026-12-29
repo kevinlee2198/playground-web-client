@@ -318,13 +318,13 @@ describe("GameMediaSection when photos are uploaded", () => {
 
   function answerRequests(answer: (filename: string) => Awaited<ReturnType<typeof requestGameMediaUpload>> | null) {
     vi.mocked(requestGameMediaUpload).mockImplementation(
-      async (_owner, { filename }) =>
-        answer(filename) ?? {
+      async (_owner, input) =>
+        answer(String(input.filename)) ?? {
           kind: "worked",
           data: {
             __typename: "RequestUploadResponse",
             uploadUrl: "https://s3.example.com/put",
-            resourceId: filename,
+            resourceId: String(input.filename),
             uploadHeaders: [],
           },
         },
