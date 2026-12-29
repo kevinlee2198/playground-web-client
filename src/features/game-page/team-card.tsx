@@ -74,7 +74,7 @@ export function TeamCard({
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
   const viewer = athletes.find(({ person }) => person.user?.id === currentUserId);
-  const athleteToRemove = canManageParticipants && athletes.find(({ id }) => id === idToRemove);
+  const athleteToRemove = athletes.find(({ id }) => id === idToRemove);
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
@@ -89,7 +89,7 @@ export function TeamCard({
 
   if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
-  if (idToRemove && !athleteToRemove) setIdToRemove(null);
+  if (idToRemove && !(canManageParticipants && athleteToRemove)) setIdToRemove(null);
 
   function handleRemoveAthlete(id: string): void {
     send((owner) => removeAthletes(owner, { gameId, athleteIds: [id] }), {
@@ -191,7 +191,7 @@ export function TeamCard({
                 <AthleteRow
                   key={id}
                   person={person}
-                  isCurrentUser={person.user?.id === currentUserId}
+                  isCurrentUser={id === viewer?.id}
                   canRemove={canManageParticipants}
                   removeLabel={removeLabels[index]}
                   isPending={isPending}
@@ -284,7 +284,7 @@ export function TeamCard({
       </AlertDialog>
 
       <AlertDialog
-        open={idToRemove !== null}
+        open={athleteToRemove !== undefined}
         onOpenChange={isPending ? undefined : () => setIdToRemove(null)}
       >
         <AlertDialogContent finalFocus={() => document.getElementById("participants-title")}>
@@ -306,7 +306,7 @@ export function TeamCard({
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (idToRemove) handleRemoveAthlete(idToRemove);
+                if (athleteToRemove) handleRemoveAthlete(athleteToRemove.id);
               }}
               disabled={isPending}
               focusableWhenDisabled
