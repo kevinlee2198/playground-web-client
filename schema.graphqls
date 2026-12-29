@@ -1,4 +1,4 @@
-# From the backend at ea82f3d9451e990d3825091e3e7ce65cb341aec5
+# From the backend at 58e7d2ccdb0f4938cce45a5f86051d4e7fa1b80e
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -2882,7 +2882,7 @@ extend type Mutation {
   """
   Create a Group. Atomic: Group row + its chat room + creator's
   `GroupMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
-  together, or rolled back together. Emits `GroupMembershipChangedEvent`.
+  together, or rolled back together. Emits `MembershipChanged`.
   An empty name and an unknown timezone must be fixed.
   """
   createGroup(input: CreateGroupInput!): CreateGroupResult!
@@ -3581,8 +3581,7 @@ extend type Mutation {
   - sets `status = ACCEPTED` + `acceptedBy`
   - creates `LeagueMembership` / `GroupMembership` with the invited role
   - for LEAGUE owners, creates or re-activates the `LeaguePlayer`
-  - emits `LeagueMembershipChangedEvent` / `GroupMembershipChangedEvent`
-    which drives chat-room sync in the notification module
+  - emits `MembershipChanged`, which drives the chat-room sync
   - fires notification #2 `INVITATION_ACCEPTED` to the inviter
   """
   acceptInvitation(input: AcceptInvitationInput!): AcceptInvitationResult!
@@ -4932,8 +4931,7 @@ extend type Mutation {
   """
   Create a League. Atomic: League row + its chat room + creator's
   `LeagueMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
-  committed together, or rolled back together. Emits
-  `LeagueMembershipChangedEvent`.
+  committed together, or rolled back together. Emits `MembershipChanged`.
   In an Organization its admins only, and refused once it is archived. Without one anyone signed in.
   An empty name and an unknown timezone must be fixed.
   """
@@ -5358,7 +5356,10 @@ type OrganizationArchivedError implements Error {
   organizationId: ID!
 }
 
-"""Attempting to remove or leave the sole remaining admin."""
+"""
+The sole remaining admin cannot leave, be removed or be demoted. In a League that belongs to an Organization they
+can, because the Organization's admins run it too.
+"""
 type LastAdminError implements Error {
   message: String!
   organizationId: ID
@@ -6762,8 +6763,9 @@ type Mutation {
   requestUpload(input: RequestUploadInput!): RequestUploadResult!
   """
   Confirm that an upload is complete. Phase 2 of the upload flow.
-  Refused when the upload is gone, is not the caller's or was requested for game or chat media, or when requestUpload
-  would refuse the target now.
+  Confirming again answers with the same file, as long as it is the target's current one and the caller may see the
+  target. Otherwise refused when the upload is gone, is not the caller's or was requested for game or chat media, or
+  when requestUpload would refuse the target now.
   Verifies the stored bytes, removes from a photo what is not needed to show it (where, when and with what it was
   taken), then transitions the resource from REQUESTED to PERMANENT. Nobody can open the file before that. Bytes that
   are not an allowed format of the declared kind, and a photo that cannot be cleaned, are something to fix in the input:
@@ -6779,7 +6781,8 @@ type Mutation {
   """
   Confirm a game media upload. Creates the GameMedia record.
   Phase 2 of the upload flow for game media specifically.
-  Refused when the game is gone or is not IN_PROGRESS, COMPLETE or FINALIZED, the caller may not add media to it, or the
+  Confirming again answers with the same GameMedia, as long as it is there and the caller may see the game. Otherwise
+  refused when the game is gone or is not IN_PROGRESS, COMPLETE or FINALIZED, the caller may not add media to it, or the
   upload is gone, is not the caller's or was not requested for game media.
   The stored bytes are verified, and a photo is cleaned, as for confirmUpload.
   """
