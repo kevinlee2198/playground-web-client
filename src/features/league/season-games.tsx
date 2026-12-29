@@ -18,13 +18,13 @@ import type { SeasonGameFragment } from "./season-games.generated";
 function GameRow({ game }: { game: SeasonGameFragment }) {
   const t = useTranslations();
   const { gameStatus } = game;
-  const totals = game.sides.map(({ score }) => totalOf(score));
   const showsScore =
-    (gameStatus === GameStatus.IN_PROGRESS || hasResult(gameStatus)) && !totals.includes(null);
-  const sides = game.sides.map(({ id, name }, index) => ({
+    (gameStatus === GameStatus.IN_PROGRESS || hasResult(gameStatus)) &&
+    game.sides.every(({ score }) => totalOf(score) !== null);
+  const sides = game.sides.map(({ id, name, score }) => ({
     id,
     name: name || t("leagues.team.unnamed"),
-    total: showsScore ? totals[index] : null,
+    total: showsScore ? totalOf(score) : null,
   }));
 
   function statusText() {
