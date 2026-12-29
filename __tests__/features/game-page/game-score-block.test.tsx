@@ -276,11 +276,13 @@ describe("GameScoreBlock", () => {
 
     rerender(block(change));
 
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "That's no longer possible. This page now shows the latest.",
+        type: "error",
+      }),
+    );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-      title: "That's no longer possible. This page now shows the latest.",
-      type: "error",
-    });
 
     rerender(block());
     expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull();
