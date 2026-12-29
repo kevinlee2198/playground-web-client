@@ -15,6 +15,7 @@ it.each([
   "/en",
   "/en/user/jane.doe",
   "/api/auth/callback/keycloak",
+  "/api/auth/reset%20password",
   "/[locale]",
   "/[locale]/game/[id]",
 ])("%s goes to its own route", async (path) => {
@@ -26,6 +27,10 @@ it.each([
   ["/foo.bar/game/1", "/en/not-found"],
   ["/english/a.b", "/en/not-found"],
   ["/apis/a.b", "/en/not-found"],
+  ["/_next/100%", "/en/not-found"],
+  ["/foo.%ff", "/en/not-found"],
+  ["/api/100%", "/api/not-found"],
+  ["/api/auth/%ff", "/api/not-found"],
 ])("%s is not found", async (path, answer) => {
   expect(await answeredBy(path)).toBe(answer);
 });

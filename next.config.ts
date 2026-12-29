@@ -19,12 +19,17 @@ const nextConfig: NextConfig = {
     agentUpgrade: false,
   },
   // Next applies these after its files and fixed routes but before routes such as [locale], which
-  // match any first part.
+  // match any first part, and fail with a bare 500 on an address that cannot be decoded.
   async rewrites() {
     return [
       {
         source: `/((?!(?:${knownStarts})(?:/|$)).*)`,
         destination: `/${routing.defaultLocale}/not-found`,
+      },
+      // Any escape but one of printable ASCII, which no API address has.
+      {
+        source: "/api/(.*%(?![2-7][0-9a-f]).*)",
+        destination: "/api/not-found",
       },
     ];
   },
