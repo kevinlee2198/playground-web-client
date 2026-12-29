@@ -82,9 +82,9 @@ it("takes the words for a browser that cannot play a video from the messages", (
   const texts = structuredClone(messages);
   Object.assign(texts.common.errors, { videoNotSupported: "[no video]" });
   const video = {
-    __typename: "FileResource",
+    __typename: "VideoResource",
     downloadUrl: "https://files.example.com/dunk.mp4",
-  } as const;
+  } as unknown as ChatMessage_MediaChatMessage_Fragment["resource"];
 
   show({ ...photoWithoutFile, resource: video }, {}, texts);
 
