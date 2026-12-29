@@ -55,7 +55,7 @@ vi.mock("@/features/chat/actions", () => ({
   deleteMessage: mocks.deleteMessage,
   markChatRoomRead: mocks.markChatRoomRead,
 }));
-vi.mock("@/lib/s3-upload", () => ({ uploadToS3: mocks.uploadToS3 }));
+vi.mock("@/lib/upload/s3-upload", () => ({ uploadToS3: mocks.uploadToS3 }));
 vi.mock("@/features/chat/reads/read-chat-rooms", () => ({
   readChatRooms: mocks.readChatRooms,
 }));
@@ -63,7 +63,7 @@ vi.mock("@/features/chat/reads/read-chat-room", () => ({ readChatRoom: mocks.rea
 vi.mock("@/features/chat/reads/read-chat-messages", () => ({
   readChatMessages: mocks.readChatMessages,
 }));
-vi.mock("@/app/[locale]/upload/actions", () => ({
+vi.mock("@/lib/upload/actions", () => ({
   requestChatMediaUpload: mocks.requestChatMediaUpload,
 }));
 vi.mock("@/lib/graphql/ws-client", () => ({ getGraphQLWsClient: () => ({}) }));

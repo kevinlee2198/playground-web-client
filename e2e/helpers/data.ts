@@ -5,7 +5,7 @@ import {
   StartGameDocument,
 } from "@/features/game-page/game-lifecycle.generated";
 import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
-import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";
+import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
 import { CreateDirectMessageDocument } from "@/features/chat/actions.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";

@@ -34,7 +34,7 @@ const {
 
 vi.mock("@/lib/auth-client", () => ({ useSession }));
 vi.mock("@/lib/who-is-here", () => ({ recheck: vi.fn() }));
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
+vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/features/notifications/use-notification-events", () => ({ useNotificationEvents }));
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
@@ -47,13 +47,13 @@ vi.mock("@/features/people/actions", () => ({
   declineFollowRequest: vi.fn(),
 }));
 vi.mock("@/components/ui/toast", () => ({ toast }));
-vi.mock("@/components/auth/auth-button", () => ({ default: () => null }));
+vi.mock("@/features/navigation/auth-button", () => ({ default: () => null }));
 vi.mock("@/features/search/navbar-search", () => ({ NavbarSearch: () => null }));
 vi.mock("@/features/search/mobile-search-overlay", () => ({ MobileSearchOverlay: () => null }));
 
 import { CurrentUserProvider } from "@/components/auth/current-user";
 import { NotificationBell } from "@/features/notifications/notification-bell";
-import { Navbar } from "@/components/playground/navbar";
+import { Navbar } from "@/features/navigation/navbar";
 
 const TEN_MINUTES = 10 * 60_000;
 

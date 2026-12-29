@@ -7,7 +7,7 @@ import {
 import {
   ConfirmGameMediaUploadDocument,
   RequestUploadDocument,
-} from "@/app/[locale]/upload/upload.generated";
+} from "@/lib/upload/upload.generated";
 import { MoreGameMediaDocument } from "@/features/game-page/reads/game-media.generated";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
 import { test, expect } from "../fixtures/test-fixtures";

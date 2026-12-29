@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-vi.mock("@/app/[locale]/upload/actions", () => ({
+vi.mock("@/lib/upload/actions", () => ({
   confirmUpload: vi.fn(),
   deleteResource: vi.fn(),
   requestProfilePictureUpload: vi.fn(),
 }));
-vi.mock("@/lib/s3-upload", () => ({ uploadToS3: vi.fn() }));
+vi.mock("@/lib/upload/s3-upload", () => ({ uploadToS3: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/components/ui/avatar", () => ({
@@ -23,11 +23,11 @@ import {
   confirmUpload,
   deleteResource,
   requestProfilePictureUpload,
-} from "@/app/[locale]/upload/actions";
+} from "@/lib/upload/actions";
 import { ProfileAvatar } from "@/features/profile/profile-avatar";
 import type { ProfileAvatarFragment } from "@/features/profile/profile-avatar.generated";
 import { toast } from "@/components/ui/toast";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { uploadToS3 } from "@/lib/upload/s3-upload";
 
 type Picture = ProfileAvatarFragment["profilePicture"];
 type Confirmed = Awaited<ReturnType<typeof confirmUpload>>;

@@ -1,7 +1,7 @@
 "use client";
 
-import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
-import { readCurrentUser } from "@/app/api/read/current-user/read-current-user";
+import type { CurrentUserQuery } from "@/components/auth/reads/current-user.generated";
+import { readCurrentUser } from "@/components/auth/reads/read-current-user";
 import { useSession } from "@/lib/auth-client";
 import { recheck } from "@/lib/who-is-here";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";

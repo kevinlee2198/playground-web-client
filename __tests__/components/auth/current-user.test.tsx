@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
+import type { CurrentUserQuery } from "@/components/auth/reads/current-user.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 
 type Read = ReadResult<CurrentUserQuery["me"]>;
@@ -11,7 +11,7 @@ const { readCurrentUser, recheck, useSession } = vi.hoisted(() => ({
   useSession: vi.fn(),
 }));
 
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
+vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/lib/who-is-here", () => ({ recheck }));
 vi.mock("@/lib/auth-client", () => ({ useSession }));
 

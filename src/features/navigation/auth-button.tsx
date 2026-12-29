@@ -16,11 +16,11 @@ import {
 } from "@/lib/who-is-here";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
-import { UserAvatarMenu } from "../playground/user-avatar-menu";
-import { Skeleton } from "../ui/skeleton";
-import { toast } from "../ui/toast";
-import { TypographyMuted, TypographyP } from "../ui/typography";
-import { useCurrentUser } from "./current-user";
+import { UserAvatarMenu } from "./user-avatar-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
+import { TypographyMuted, TypographyP } from "@/components/ui/typography";
+import { useCurrentUser } from "@/components/auth/current-user";
 
 const SIGN_OUT_FAILED_TOAST = "sign-out-failed";
 

@@ -1,7 +1,7 @@
 "use client";
 
-import type { ScrollDirection } from "@/hooks/use-scroll-direction";
-import { useScrollDirection } from "@/hooks/use-scroll-direction";
+import type { ScrollDirection } from "@/features/navigation/use-scroll-direction";
+import { useScrollDirection } from "@/features/navigation/use-scroll-direction";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 

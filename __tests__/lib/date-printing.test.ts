@@ -1,15 +1,8 @@
 // @vitest-environment node
-import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 import en from "../../messages/en.json";
+import { refusals } from "../helpers/eslint-refusals";
 import { messageEntries } from "../helpers/message-entries";
-
-const eslint = new ESLint();
-
-async function refusals(code: string, filePath = "src/features/game/example.tsx") {
-  const [{ messages }] = await eslint.lintText(code, { filePath });
-  return messages.filter(({ severity }) => severity === 2).map(({ message }) => message);
-}
 
 describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
   it.each([
@@ -36,7 +29,7 @@ describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
     "src/lib/auth-client.ts",
     "src/lib/graphql/subscribe-live.ts",
     "src/lib/graphql/subscribe.ts",
-    "src/lib/upload-file.ts",
+    "src/lib/upload/upload-file.ts",
   ])("also in %s, which has exceptions of its own", async (filePath) => {
     expect(await refusals("format.dateTime(date);", filePath)).toHaveLength(1);
     expect(await refusals('import { format } from "date-fns"; format();', filePath)).toHaveLength(1);
@@ -51,7 +44,7 @@ describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
     expect(await refusals("format.dateTime(date);", mayPrint)).toEqual([]);
     expect(await refusals("auth.api.getSession();", mayPrint)).toHaveLength(1);
     expect(
-      await refusals('import { uploadToS3 } from "@/lib/s3-upload"; uploadToS3();', mayPrint),
+      await refusals('import { uploadToS3 } from "@/lib/upload/s3-upload"; uploadToS3();', mayPrint),
     ).toHaveLength(1);
   });
 

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { CurrentUserQuery } from "@/app/api/read/current-user/current-user.generated";
+import type { CurrentUserQuery } from "@/components/auth/reads/current-user.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 
 type Read = ReadResult<CurrentUserQuery["me"]>;
@@ -11,20 +11,20 @@ const { readCurrentUser, notify, useSession } = vi.hoisted(() => ({
   useSession: vi.fn(),
 }));
 
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
+vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser }));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
   $store: { notify },
   useSession,
 }));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
-vi.mock("@/components/playground/user-avatar-menu", () => ({
+vi.mock("@/features/navigation/user-avatar-menu", () => ({
   UserAvatarMenu: ({ user }: { user: { username?: string; name: string } }) => (
     <p>{user.username ?? user.name}</p>
   ),
 }));
 
-import AuthButton from "@/components/auth/auth-button";
+import AuthButton from "@/features/navigation/auth-button";
 import { CurrentUserProvider } from "@/components/auth/current-user";
 
 const ALICE: Read = {

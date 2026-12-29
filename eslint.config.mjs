@@ -20,7 +20,7 @@ const NAVIGATE_IN_THE_LANGUAGE = [
 
 const NO_OWN_UPLOAD = {
   group: ["**/s3-upload"],
-  message: "Send a file with uploadFile from @/lib/upload-file.",
+  message: "Send a file with uploadFile from @/lib/upload/upload-file.",
 };
 
 const NO_OWN_LIST_OBSERVER = {
@@ -72,6 +72,29 @@ const NO_SUBSCRIPTION_WITHOUT_RETRY = {
   group: ["**/graphql/subscribe", "./subscribe"],
   message: USE_SUBSCRIBE_LIVE,
 };
+
+const SHARED = "./src/!(app|features)/**";
+
+const APP_THEN_FEATURES_THEN_SHARED = [
+  {
+    target: SHARED,
+    from: "./src/features",
+    message:
+      "Shared code does not import a feature. Move the file into the feature that owns it.",
+  },
+  {
+    target: [SHARED, "./src/features"],
+    from: "./src/app",
+    except: ["./api"],
+    message: "Only app/ imports from app/. Put the file into its feature.",
+  },
+  ...["game", "people"].map((name) => ({
+    target: `./src/features/${name}`,
+    from: "./src/features",
+    except: [`./${name}`],
+    message: `Other features stand on ${name}, so it imports none of them.`,
+  })),
+];
 
 function refuseImports(...patterns) {
   return {
@@ -128,6 +151,7 @@ const eslintConfig = defineConfig([
         { globals: [NO_OWN_LIST_OBSERVER], checkGlobalObject: true },
       ],
       "no-restricted-properties": ["error", NO_GET_SESSION, ...NO_OTHER_DATES],
+      "import/no-restricted-paths": ["error", { zones: APP_THEN_FEATURES_THEN_SHARED }],
     },
   },
   {
@@ -138,7 +162,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["src/lib/upload-file.ts"],
+    files: ["src/lib/upload/upload-file.ts"],
     rules: refuseImports(NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
   },
   {

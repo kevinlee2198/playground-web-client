@@ -4,12 +4,12 @@ import {
   confirmUpload,
   deleteResource,
   requestProfilePictureUpload,
-} from "@/app/[locale]/upload/actions";
+} from "@/lib/upload/actions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
-import { uploadFile } from "@/lib/upload-file";
-import { getAcceptAttribute, validateFile } from "@/lib/upload-validation";
+import { uploadFile } from "@/lib/upload/upload-file";
+import { getAcceptAttribute, validateFile } from "@/lib/upload/upload-validation";
 import { getInitials } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";

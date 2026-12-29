@@ -1,5 +1,5 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
-import { RequestUploadDocument } from "@/app/[locale]/upload/upload.generated";
+import { RequestUploadDocument } from "@/lib/upload/upload.generated";
 import { answer } from "./graphql-mock";
 import { PNG_1X1_BASE64 } from "./mock-data/chat";
 

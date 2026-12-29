@@ -1,6 +1,6 @@
 "use client";
 
-import { requestChatMediaUpload } from "@/app/[locale]/upload/actions";
+import { requestChatMediaUpload } from "@/lib/upload/actions";
 import {
   type ChatMessagesPage,
   readChatMessages,
@@ -24,7 +24,7 @@ import type { ChangeError, Outcome } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { failureOf } from "@/lib/read-from";
 import { isUserChatMessage } from "@/features/chat/chat-guards";
-import { uploadFailureMessage, uploadFile } from "@/lib/upload-file";
+import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
 import { useTranslations } from "next-intl";
 import {
   useEffect,

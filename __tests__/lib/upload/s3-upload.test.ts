@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { uploadToS3 } from "@/lib/s3-upload";
+import { uploadToS3 } from "@/lib/upload/s3-upload";
 
 const uploadHeaders = [
   { name: "content-type", value: "image/jpeg" },

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { readCurrentUser } = vi.hoisted(() => ({ readCurrentUser: vi.fn() }));
 
-vi.mock("@/app/api/read/current-user/read-current-user", () => ({ readCurrentUser }));
+vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser }));
 
 vi.mock("@/lib/auth-client", () => ({
   useSession: vi.fn(),
@@ -31,12 +31,12 @@ vi.mock("@/i18n/navigation", () => ({
 
 vi.mock("@/features/chat/use-unread-chats", () => ({ useUnreadChats: vi.fn() }));
 
-vi.mock("@/components/playground/scroll-direction-provider", () => ({
+vi.mock("@/features/navigation/scroll-direction-provider", () => ({
   useScrollDirectionContext: () => "idle",
 }));
 
 import { CurrentUserProvider } from "@/components/auth/current-user";
-import { TabBar } from "@/components/playground/tab-bar";
+import { TabBar } from "@/features/navigation/tab-bar";
 import { useUnreadChats } from "@/features/chat/use-unread-chats";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";

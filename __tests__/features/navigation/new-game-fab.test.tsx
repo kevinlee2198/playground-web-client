@@ -27,14 +27,14 @@ vi.mock("next-intl", () => ({
   },
 }));
 
-vi.mock("@/components/playground/scroll-direction-provider", () => ({
+vi.mock("@/features/navigation/scroll-direction-provider", () => ({
   useScrollDirectionContext: vi.fn(),
 }));
 
-import { useScrollDirectionContext } from "@/components/playground/scroll-direction-provider";
+import { useScrollDirectionContext } from "@/features/navigation/scroll-direction-provider";
 import { usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
-import { NewGameFab } from "@/components/playground/new-game-fab";
+import { NewGameFab } from "@/features/navigation/new-game-fab";
 
 const mockUseSession = vi.mocked(useSession);
 const mockUsePathname = vi.mocked(usePathname);

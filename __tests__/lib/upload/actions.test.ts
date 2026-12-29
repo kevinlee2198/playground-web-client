@@ -11,13 +11,13 @@ import {
   requestChatMediaUpload,
   requestGameMediaUpload,
   requestProfilePictureUpload,
-} from "@/app/[locale]/upload/actions";
+} from "@/lib/upload/actions";
 import {
   ConfirmGameMediaUploadDocument,
   ConfirmUploadDocument,
   DeleteResourceDocument,
   RequestUploadDocument,
-} from "@/app/[locale]/upload/upload.generated";
+} from "@/lib/upload/upload.generated";
 import type { Owner } from "@/lib/graphql/change";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 

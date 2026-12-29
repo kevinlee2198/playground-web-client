@@ -5,7 +5,7 @@ import { ProfileGamesDocument } from "@/features/profile/profile-games.generated
 import { ProfilePageDocument } from "@/features/profile/profile-page.generated";
 import { FollowersDocument } from "@/features/people/reads/followers.generated";
 import { FollowingDocument } from "@/features/people/reads/following.generated";
-import { ConfirmUploadDocument } from "@/app/[locale]/upload/upload.generated";
+import { ConfirmUploadDocument } from "@/lib/upload/upload.generated";
 import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import { CreateDirectMessageDocument } from "@/features/chat/actions.generated";

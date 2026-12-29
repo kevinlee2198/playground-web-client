@@ -111,7 +111,7 @@ describe("the read routes of the app", () => {
 
 describe("the check itself", () => {
   const QUERY =
-    'import { CurrentUserDocument } from "@/app/api/read/current-user/current-user.generated";';
+    'import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";';
   const MUTATION = 'import { EndGameDocument } from "./game-lifecycle.generated";';
 
   it.each<[string, Kind, string, string[]]>([
