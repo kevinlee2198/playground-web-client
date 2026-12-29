@@ -1,4 +1,4 @@
-# From the backend at ea82f3d9451e990d3825091e3e7ce65cb341aec5
+# From the backend at f06403837e7fff92168d2cb48ea0048d503fded8
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -23,7 +23,7 @@ enum Action {
   ADD_MEDIA
   """Delete media that someone else added."""
   MODERATE_MEDIA
-  """Game: a singles game. TeamInstance: this team. False when it is full."""
+  """Game: a singles game. TeamInstance and GameSide: this team. False when it is full."""
   JOIN
   LEAVE
   SEND_MESSAGE
@@ -1273,6 +1273,41 @@ type GameParticipantConnection implements Connection {
   pageInfo: PageInfo!
 }
 
+"""What the sides of a game are."""
+enum ParticipationType {
+  """Teams, each of any number of athletes."""
+  TEAM
+  """Single athletes: at most one on each side."""
+  INDIVIDUAL
+}
+
+"""One side of one game: a team, or a single athlete."""
+type GameSide {
+  id: ID!
+  """A team's name. Null on a team without one, and in a singles game."""
+  name: String
+  description: String
+  """
+  Who is on this side, in the order they were added; those without a name come last. Empty for a team nobody is on yet,
+  and where someone removed themselves from a recorded singles game: their side and its score stay (show "Athlete").
+  """
+  athletes: [GameAthlete!]!
+  """Null until a score is entered."""
+  score: SideScore
+  """
+  Whether the viewer may do this to the side right now. False for a visitor. Only JOIN can be asked about a side, and it
+  is always false in a singles game: ask the game.
+  """
+  can(action: Action!): Boolean!
+}
+
+"""One person's place in one game."""
+type GameAthlete {
+  """The place's id, not the person's. It means nothing outside this game."""
+  id: ID!
+  person: Person!
+}
+
 """
 A game for a sport.
 """
@@ -1358,6 +1393,12 @@ type Game implements Node {
   Making the game PRIVATE replaces it: links shared before stop working, also after the game is PUBLIC again.
   """
   shareToken: String
+  participationType: ParticipationType!
+  """
+  The sides, by their number: the home team before the away team in a scheduled league game, the order of
+  LogGameInput.sides in a logged game, and otherwise the order in which they were added.
+  """
+  sides: [GameSide!]!
   """
   The sides of the game: either teams or individuals. Relay / Connection pagination.
   The order is fixed when a side is made: the home team before the away team in a scheduled league game, the order of
@@ -3944,6 +3985,9 @@ type GameResult implements Node {
   """The winning team: the forfeit winner for forfeits, otherwise read from the current scores.
   Null for a tie, and while a team's score is missing. A game with a missing score is left out of the standings."""
   winnerTeamInstance: TeamInstance
+  """The side that won: the forfeit winner for forfeits, otherwise read from the current scores.
+  Null for a tie, and while a side's score is missing."""
+  winnerSide: GameSide
 }
 
 extend type Game {
@@ -8387,6 +8431,14 @@ type HiddenUser {
 
 """A person on a game: an account, or a HiddenUser in its place. Use __typename to tell them apart."""
 union GameUser = User | HiddenUser
+
+"""Somebody who takes part: with an account, or a guest known only by a name."""
+type Person {
+    """The account's displayName, or the name typed in for a guest. Null when it is not shown to you: show "Athlete"."""
+    name: String
+    """Null when there is no account, or when it is not shown to you."""
+    user: User
+}
 
 """
 The current authenticated user with private fields
