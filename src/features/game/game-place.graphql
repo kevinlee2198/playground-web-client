@@ -1,20 +1,6 @@
 fragment GamePlace on Game {
   place {
-    name
-    address {
-      street
-      city
-      state
-      postalCode
-      country
-    }
-    coordinates {
-      latitude
-      longitude
-    }
-    venue {
-      id
-    }
+    ...PlaceDetails
   }
   court
 }

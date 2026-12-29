@@ -24,27 +24,24 @@ export function useLocationSearch(near: CoordinatesInput | null) {
 
   useEffect(() => {
     if (!text) return;
-    const search = new AbortController();
-    const { signal } = search;
+    const controller = new AbortController();
+    const { signal } = controller;
 
     const wait = setTimeout(async () => {
       const result = await read(signal);
       if (signal.aborted) return;
-      if (result.kind === "loaded") {
-        const { places, mapFailed } = result.data;
-        setAnswer({
-          text,
-          places: places.map(({ place, mapPlaceId }) => ({ ...place, mapPlaceId })),
-          mapFailed,
-        });
-      } else {
-        setAnswer({ text, places: [], mapFailed: true });
-      }
+      const { places, mapFailed } =
+        result.kind === "loaded" ? result.data : { places: [], mapFailed: true };
+      setAnswer({
+        text,
+        places: places.map(({ place, mapPlaceId }) => ({ ...place, mapPlaceId })),
+        mapFailed,
+      });
     }, DELAY_MS);
 
     return () => {
       clearTimeout(wait);
-      search.abort();
+      controller.abort();
     };
   }, [text]);
 
