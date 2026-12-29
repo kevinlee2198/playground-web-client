@@ -20,7 +20,7 @@ const NAVIGATE_IN_THE_LANGUAGE = [
 
 const NO_OWN_UPLOAD = {
   group: ["**/s3-upload"],
-  message: "Send a file with uploadFile from @/lib/upload-file.",
+  message: "Send a file with uploadFile from @/lib/upload/upload-file.",
 };
 
 const NO_OWN_LIST_OBSERVER = {
@@ -138,7 +138,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["src/lib/upload-file.ts"],
+    files: ["src/lib/upload/upload-file.ts"],
     rules: refuseImports(NO_SUBSCRIPTION_WITHOUT_RETRY, NO_DATE_LIBRARY),
   },
   {

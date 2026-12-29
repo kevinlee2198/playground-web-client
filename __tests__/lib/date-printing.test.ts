@@ -36,7 +36,7 @@ describe("a date is printed in one of two ways", { timeout: 60_000 }, () => {
     "src/lib/auth-client.ts",
     "src/lib/graphql/subscribe-live.ts",
     "src/lib/graphql/subscribe.ts",
-    "src/lib/upload-file.ts",
+    "src/lib/upload/upload-file.ts",
   ])("also in %s, which has exceptions of its own", async (filePath) => {
     expect(await refusals("format.dateTime(date);", filePath)).toHaveLength(1);
     expect(await refusals('import { format } from "date-fns"; format();', filePath)).toHaveLength(1);
