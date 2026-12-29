@@ -28,9 +28,6 @@ const user: ChatMessage_MediaChatMessage_Fragment["user"] = {
 
 const image: ChatResourceFragment = {
   __typename: "ImageResource",
-  filename: "court.png",
-  size: 10,
-  mimeType: "image/png",
   downloadUrl: "https://files.test/court.png",
   thumbnailUrl: null,
 };

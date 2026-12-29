@@ -52,9 +52,6 @@ export function mockImageResource(overrides?: Record<string, unknown>) {
   return {
     __typename: "ImageResource" as const,
     id: "resource-1",
-    filename: "photo.png",
-    size: 2048,
-    mimeType: "image/png",
     downloadUrl: PNG_1X1_DATA_URI,
     createdDate: new Date().toISOString(),
     width: 400,

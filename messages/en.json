@@ -918,6 +918,7 @@
       "reply": "Reply",
       "edited": "(edited)",
       "deleted": "This message was deleted",
+      "photoFrom": "Photo from {name}",
       "imageAttachment": "[Image]",
       "fileAttachment": "[File]",
       "fileMissing": "This file is no longer available.",

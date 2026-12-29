@@ -192,7 +192,7 @@ describe("ConversationView refused media", () => {
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" });
     expect(requestChatMediaUpload).toHaveBeenCalledExactlyOnceWith(
       "alice",
-      { filename: "photo.jpg", mimeType: "image/jpeg", size: 1 },
+      { mimeType: "image/jpeg", size: 1 },
       "1",
     );
     expect(caption).toHaveValue("Keep this caption");

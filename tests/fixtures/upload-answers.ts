@@ -8,19 +8,23 @@ export function pngFile(name: string) {
 }
 
 export function acceptUpload(next: NextFixture) {
+  let position = 0;
   next.onFetch(
-    answer(RequestUploadDocument, ({ input: { filename } }) => ({
-      data: {
-        requestUpload: {
-          __typename: "RequestUploadResponse" as const,
-          uploadUrl: `/test-s3-put/${filename}`,
-          resourceId: `resource-${filename}`,
-          uploadHeaders: [
-            { name: "content-type", value: "image/webp" },
-            { name: "if-none-match", value: "*" },
-          ],
+    answer(RequestUploadDocument, () => {
+      position += 1;
+      return {
+        data: {
+          requestUpload: {
+            __typename: "RequestUploadResponse" as const,
+            uploadUrl: `/test-s3-put/${position}`,
+            resourceId: `resource-${position}`,
+            uploadHeaders: [
+              { name: "content-type", value: "image/webp" },
+              { name: "if-none-match", value: "*" },
+            ],
+          },
         },
-      },
-    })),
+      };
+    }),
   );
 }

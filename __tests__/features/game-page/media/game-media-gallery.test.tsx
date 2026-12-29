@@ -316,19 +316,22 @@ describe("GameMediaSection when photos are uploaded", () => {
     );
   }
 
-  function answerRequests(answer: (filename: string) => Awaited<ReturnType<typeof requestGameMediaUpload>> | null) {
-    vi.mocked(requestGameMediaUpload).mockImplementation(
-      async (_owner, input) =>
-        answer(String(input.filename)) ?? {
+  function answerRequests(answer: (position: number) => Awaited<ReturnType<typeof requestGameMediaUpload>> | null) {
+    let position = 0;
+    vi.mocked(requestGameMediaUpload).mockImplementation(async () => {
+      position += 1;
+      return (
+        answer(position) ?? {
           kind: "worked",
           data: {
             __typename: "RequestUploadResponse",
             uploadUrl: "https://s3.example.com/put",
-            resourceId: String(input.filename),
+            resourceId: `resource-${position}`,
             uploadHeaders: [],
           },
-        },
-    );
+        }
+      );
+    });
   }
 
   beforeEach(() => {
@@ -347,10 +350,10 @@ describe("GameMediaSection when photos are uploaded", () => {
     await waitFor(() => expect(screen.queryByText("photo.jpg")).not.toBeInTheDocument());
     expect(requestGameMediaUpload).toHaveBeenCalledExactlyOnceWith(
       "alice",
-      { filename: "photo.jpg", mimeType: "image/jpeg", size: 1 },
+      { mimeType: "image/jpeg", size: 1 },
       "1",
     );
-    expect(confirmGameMediaUpload).toHaveBeenCalledExactlyOnceWith("alice", "photo.jpg");
+    expect(confirmGameMediaUpload).toHaveBeenCalledExactlyOnceWith("alice", "resource-1");
     expect(toast.add).not.toHaveBeenCalled();
   });
 
@@ -366,9 +369,9 @@ describe("GameMediaSection when photos are uploaded", () => {
   });
 
   it("shows the message of the first file that failed", async () => {
-    answerRequests((filename) => {
-      if (filename === "b.jpg") return inputError;
-      if (filename === "c.jpg") return { kind: "failed" };
+    answerRequests((position) => {
+      if (position === 2) return inputError;
+      if (position === 3) return { kind: "failed" };
       return null;
     });
     renderWithMessages(section());
@@ -395,7 +398,7 @@ describe("GameMediaSection when photos are uploaded", () => {
 
   it("a file that worked is not marked when another failed", async () => {
     vi.mocked(confirmGameMediaUpload).mockImplementation(async (_owner, resourceId) => {
-      if (resourceId === "bad.jpg") throw new Error("offline");
+      if (resourceId === "resource-2") throw new Error("offline");
       return confirmed;
     });
     renderWithMessages(section());
@@ -413,7 +416,7 @@ describe("GameMediaSection when photos are uploaded", () => {
     const slow = Promise.withResolvers<Confirmed>();
     onTestFinished(() => slow.resolve(confirmed));
     vi.mocked(confirmGameMediaUpload).mockImplementation(async (_owner, resourceId) =>
-      resourceId === "slow.jpg" ? slow.promise : confirmed,
+      resourceId === "resource-1" ? slow.promise : confirmed,
     );
     const { rerender } = renderWithMessages(section());
 

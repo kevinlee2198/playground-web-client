@@ -298,12 +298,7 @@ export function ConversationView({
 
     return uploadFile(
       file,
-      () =>
-        requestChatMediaUpload(
-          owner,
-          { filename: file.name, mimeType: file.type, size: file.size },
-          roomId,
-        ),
+      () => requestChatMediaUpload(owner, { mimeType: file.type, size: file.size }, roomId),
       (resourceId) =>
         sendMessage(owner, {
           mediaMessage: { ...message, resourceId, caption: text || undefined },

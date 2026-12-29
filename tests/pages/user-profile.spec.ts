@@ -375,7 +375,7 @@ test.describe("User Profile Page", () => {
     acceptUpload(next);
     next.onFetch(
       answer(ConfirmUploadDocument, ({ input }) => {
-        expect(input).toEqual({ resourceId: "resource-me.png" });
+        expect(input).toEqual({ resourceId: "resource-1" });
         profilePicture = mockImageResource();
         return { data: { confirmUpload: { __typename: "ConfirmUploadResponse" as const } } };
       }),

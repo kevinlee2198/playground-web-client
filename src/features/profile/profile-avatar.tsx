@@ -84,11 +84,7 @@ export function ProfileAvatar({ user }: { user: ProfileAvatarFragment }) {
         uploadFile(
           file,
           () =>
-            requestProfilePictureUpload(owner, {
-              filename: file.name,
-              mimeType: file.type,
-              size: file.size,
-            }),
+            requestProfilePictureUpload(owner, { mimeType: file.type, size: file.size }),
           (resourceId) => confirmUpload(owner, resourceId),
         ),
       {
