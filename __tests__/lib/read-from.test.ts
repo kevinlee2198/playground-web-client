@@ -22,10 +22,15 @@ const SEARCH: Search = {
 const read = vi.fn<(variables: Search) => Promise<ReadResult<{ found: string }>>>();
 const GET = readRoute(read);
 const readSearch = readFrom<typeof GET>(PATH);
-const mockFetch = vi.fn<(address: string, init: { signal: AbortSignal }) => Promise<Response>>();
+const readSearchPrivately = readFrom<typeof GET>(PATH, "POST");
+const mockFetch =
+  vi.fn<(address: string, init: { signal: AbortSignal; method?: string; body?: string }) => Promise<Response>>();
 
-function requestTo(address: string) {
-  return new NextRequest(new URL(address, "http://app.test"));
+function requestTo(address: string, init?: { method?: string; body?: string }) {
+  return new NextRequest(new URL(address, "http://app.test"), {
+    method: init?.method,
+    body: init?.body,
+  });
 }
 
 function neverAnswers(_address: string, { signal }: { signal: AbortSignal }) {
@@ -37,7 +42,7 @@ function neverAnswers(_address: string, { signal }: { signal: AbortSignal }) {
 describe("reading from a route", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", mockFetch);
-    mockFetch.mockImplementation((address) => GET(requestTo(address)));
+    mockFetch.mockImplementation((address, init) => GET(requestTo(address, init)));
     read.mockResolvedValue({ kind: "loaded", data: { found: "東京" } });
   });
 
@@ -51,6 +56,12 @@ describe("reading from a route", () => {
   it("brings the variables to the route unchanged and its result back", async () => {
     expect(await readSearch(SEARCH)).toEqual({ kind: "loaded", data: { found: "東京" } });
     expect(read.mock.calls).toEqual([[SEARCH]]);
+  });
+
+  it("keeps the variables out of the address when they are private", async () => {
+    expect(await readSearchPrivately(SEARCH)).toEqual({ kind: "loaded", data: { found: "東京" } });
+    expect(read.mock.calls).toEqual([[SEARCH]]);
+    expect(mockFetch.mock.calls.map(([address]) => address)).toEqual([PATH]);
   });
 
   it("lets nobody keep the answer", async () => {
