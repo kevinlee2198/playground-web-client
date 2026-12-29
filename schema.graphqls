@@ -1,4 +1,4 @@
-# From the backend at c21bddfdac33ab494e6d742a620d28c33ca35d7d
+# From the backend at fbd3fb8e5d8c2c079d2ef3e17469e29c17493756
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -2762,7 +2762,7 @@ extend type Mutation {
   """
   Create a Group. Atomic: Group row + its chat room + creator's
   `GroupMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
-  together, or rolled back together. Emits `GroupMembershipChangedEvent`.
+  together, or rolled back together. Emits `MembershipChanged`.
   An empty name and an unknown timezone must be fixed.
   """
   createGroup(input: CreateGroupInput!): CreateGroupResult!
@@ -3461,8 +3461,7 @@ extend type Mutation {
   - sets `status = ACCEPTED` + `acceptedBy`
   - creates `LeagueMembership` / `GroupMembership` with the invited role
   - for LEAGUE owners, creates or re-activates the `LeaguePlayer`
-  - emits `LeagueMembershipChangedEvent` / `GroupMembershipChangedEvent`
-    which drives chat-room sync in the notification module
+  - emits `MembershipChanged`, which drives the chat-room sync
   - fires notification #2 `INVITATION_ACCEPTED` to the inviter
   """
   acceptInvitation(input: AcceptInvitationInput!): AcceptInvitationResult!
@@ -4809,8 +4808,7 @@ extend type Mutation {
   """
   Create a League. Atomic: League row + its chat room + creator's
   `LeagueMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
-  committed together, or rolled back together. Emits
-  `LeagueMembershipChangedEvent`.
+  committed together, or rolled back together. Emits `MembershipChanged`.
   In an Organization its admins only, and refused once it is archived. Without one anyone signed in.
   An empty name and an unknown timezone must be fixed.
   """
@@ -5235,7 +5233,10 @@ type OrganizationArchivedError implements Error {
   organizationId: ID!
 }
 
-"""Attempting to remove or leave the sole remaining admin."""
+"""
+The sole remaining admin cannot leave, be removed or be demoted. In a League that belongs to an Organization they
+can, because the Organization's admins run it too.
+"""
 type LastAdminError implements Error {
   message: String!
   organizationId: ID
@@ -6326,10 +6327,11 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game or the team is gone, the team or the singles game is full, the Game is cancelled or forfeited, a
-  team is named in a singles game or none in a team game, the caller may not add the account, the caller joins while on
-  another team of the Game, the account took itself off a game whose result was entered after it was played, or the
-  Game's League or Group is archived.
-  Not accepted when the account is on another team of the Game, or the guest's name cannot be used.
+  team is named in a singles game or none in a team game, the caller may not add the account, a caller who may add only
+  themselves joins while on another team of the Game, the account took itself off a game whose result was entered after
+  it was played, or the Game's League or Group is archived.
+  Not accepted when a caller who may add others adds an account that is on another team of the Game, their own
+  included, or the guest's name cannot be used.
   An account that is on the team, or in the singles game, already counts as added.
   """
   addAthlete(input: AddAthleteInput!): AddAthleteResult!
@@ -6339,9 +6341,9 @@ type Mutation {
   (Action.LEAVE; for everybody else Action.ADD_PARTICIPANTS).
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
   takes itself off cannot be added back by others, and in singles its side and score stay.
-  Refused when the Game is gone, the caller may not take off one of the athletes, one of them is in another game, or the
-  Game's League or Group is archived.
-  An athlete who is gone already counts as taken off for a caller who may take off others.
+  Refused when the Game is gone, the caller may not take off one of the athletes, or the Game's League or Group is
+  archived.
+  An athlete who is not in the Game already counts as taken off for a caller who may take off others.
   """
   removeAthletes(input: RemoveAthletesInput!): RemoveAthletesResult!
   """
@@ -6617,8 +6619,9 @@ type Mutation {
   requestUpload(input: RequestUploadInput!): RequestUploadResult!
   """
   Confirm that an upload is complete. Phase 2 of the upload flow.
-  Refused when the upload is gone, is not the caller's or was requested for game or chat media, or when requestUpload
-  would refuse the target now.
+  Confirming again answers with the same file, as long as it is the target's current one and the caller may see the
+  target. Otherwise refused when the upload is gone, is not the caller's or was requested for game or chat media, or
+  when requestUpload would refuse the target now.
   Verifies the stored bytes, removes from a photo what is not needed to show it (where, when and with what it was
   taken), then transitions the resource from REQUESTED to PERMANENT. Nobody can open the file before that. Bytes that
   are not an allowed format of the declared kind, and a photo that cannot be cleaned, are something to fix in the input:
@@ -6634,7 +6637,8 @@ type Mutation {
   """
   Confirm a game media upload. Creates the GameMedia record.
   Phase 2 of the upload flow for game media specifically.
-  Refused when the game is gone or is not IN_PROGRESS, COMPLETE or FINALIZED, the caller may not add media to it, or the
+  Confirming again answers with the same GameMedia, as long as it is there and the caller may see the game. Otherwise
+  refused when the game is gone or is not IN_PROGRESS, COMPLETE or FINALIZED, the caller may not add media to it, or the
   upload is gone, is not the caller's or was not requested for game media.
   The stored bytes are verified, and a photo is cleaned, as for confirmUpload.
   """
