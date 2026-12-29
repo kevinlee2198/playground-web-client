@@ -37,7 +37,10 @@ vi.mock("@/features/game-page/participant-actions", () => ({
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
+const refresh = vi.fn();
+
 vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh }),
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
@@ -454,21 +457,20 @@ describe("GameParticipants changes", () => {
     },
   );
 
-  it.each([
-    ["InputError", failure.title],
-    ["RefusedError", "That's no longer possible. This page now shows the latest."],
-  ] as const)("says one sentence when joining is answered with %s", async (__typename, title) => {
+  it("reads the page again when an organizer has joined another team meanwhile", async () => {
     vi.mocked(addAthlete).mockResolvedValue({
       kind: "refused",
-      error: { __typename, reference: "reference-1" },
+      error: { __typename: "InputError", reference: "reference-1" },
     });
     renderParticipants(all, [bobsTeam]);
 
     press("Join Team");
 
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title, type: "error" }),
-    );
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
   });
 
   it("keeps the add-team dialog open after a press outside, and closes it by Cancel", async () => {

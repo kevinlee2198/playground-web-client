@@ -11,6 +11,7 @@ vi.mock("@/features/game-page/participant-actions", () => ({
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
 vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
