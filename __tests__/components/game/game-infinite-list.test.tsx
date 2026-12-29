@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
@@ -16,7 +16,7 @@ const { gameCard, readMyGames } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/api/read/my-games/read-my-games", () => ({ readMyGames }));
-vi.mock("@/components/game/game-card", () => ({ GameCard: gameCard }));
+vi.mock("@/features/game/game-card", () => ({ GameCard: gameCard }));
 
 import { GameInfiniteList } from "@/components/game/game-infinite-list";
 

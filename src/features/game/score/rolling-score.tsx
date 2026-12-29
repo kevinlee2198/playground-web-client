@@ -1,6 +1,6 @@
 "use client";
 
-import { RollingNumber } from "@/components/game/rolling-number";
+import { RollingNumber } from "@/features/game/rolling-number";
 import { useState } from "react";
 
 interface RollingScoreProps {

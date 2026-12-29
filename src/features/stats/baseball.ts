@@ -1,9 +1,9 @@
-import type { StatsDefinition } from "@/lib/stats/definition";
+import type { StatsDefinition } from "@/features/stats/definition";
 import type {
   BaseballBattingStatsRowFragment,
   BaseballFieldingStatsRowFragment,
   BaseballPitchingStatsRowFragment,
-} from "@/lib/stats/baseball.generated";
+} from "@/features/stats/baseball.generated";
 
 export const baseballBattingStatsDefinition: StatsDefinition<BaseballBattingStatsRowFragment> = {
   category: "BASEBALL_BATTING",

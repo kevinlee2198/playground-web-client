@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { SportBadge } from "@/components/game/sport-badge";
+import { SportBadge } from "@/features/game/sport-badge";
 import { SportType } from "@/graphql/enums.generated";
 import messages from "../../../messages/en.json";
 import { renderWithMessages } from "../../helpers/render-with-messages";

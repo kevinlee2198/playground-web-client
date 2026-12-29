@@ -1,9 +1,9 @@
-import { pairRules, ratioColumn, type StatsDefinition } from "@/lib/stats/definition";
+import { pairRules, ratioColumn, type StatsDefinition } from "@/features/stats/definition";
 import type {
   FootballDefensiveStatsRowFragment,
   FootballOffensiveStatsRowFragment,
   FootballSpecialTeamsStatsRowFragment,
-} from "@/lib/stats/football.generated";
+} from "@/features/stats/football.generated";
 
 export const footballOffensiveStatsDefinition: StatsDefinition<FootballOffensiveStatsRowFragment> = {
   category: "FOOTBALL_OFFENSIVE",

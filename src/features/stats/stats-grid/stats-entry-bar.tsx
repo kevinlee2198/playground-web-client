@@ -2,8 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
-import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
-import { formatStat } from "@/lib/stats/definition";
+import type { StatCategoryKey, StatsFragment } from "@/features/stats/categories";
+import { formatStat } from "@/features/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";

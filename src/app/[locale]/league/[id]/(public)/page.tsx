@@ -1,5 +1,5 @@
 import { loadSeasonGames } from "@/features/league/reads/load-season-games";
-import { SportIcon } from "@/components/game/sport-icon";
+import { SportIcon } from "@/features/game/sport-icon";
 import { LeagueTabs } from "@/features/league/league-tabs";
 import { SeasonGames } from "@/features/league/season-games";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";

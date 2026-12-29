@@ -1,12 +1,12 @@
 "use client";
 
-import { BreathingDot } from "@/components/game/breathing-dot";
-import { FollowingAvatars } from "@/components/game/following-avatars";
-import { GameTime } from "@/components/game/game-time";
-import { GameScore } from "@/components/game/score/game-score";
-import { getParticipantName } from "@/components/game/score/participant-utils";
-import { sidesScore } from "@/components/game/score/side-scores";
-import { SportIcon } from "@/components/game/sport-icon";
+import { BreathingDot } from "@/features/game/breathing-dot";
+import { FollowingAvatars } from "@/features/game/following-avatars";
+import { GameTime } from "@/features/game/game-time";
+import { GameScore } from "@/features/game/score/game-score";
+import { getParticipantName } from "@/features/game/score/participant-utils";
+import { sidesScore } from "@/features/game/score/side-scores";
+import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
 import {

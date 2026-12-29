@@ -1,4 +1,4 @@
-import { NOTHING_ENTERED } from "@/components/game/stats-grid/entering";
+import { NOTHING_ENTERED } from "@/features/stats/stats-grid/entering";
 import {
   enteredRow,
   gridLayout,
@@ -6,13 +6,13 @@ import {
   type GridTarget,
   showsSlash,
   targetText,
-} from "@/components/game/stats-grid/grid-layout";
+} from "@/features/stats/stats-grid/grid-layout";
 import {
   columnLabel,
   type NumberFormatter,
   type StatsDefinition,
-} from "@/lib/stats/definition";
-import { STAT_CATEGORIES } from "@/lib/stats/categories";
+} from "@/features/stats/definition";
+import { STAT_CATEGORIES } from "@/features/stats/categories";
 import { describe, expect, it } from "vitest";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
 import { CATEGORY_KEYS } from "../../../helpers/stat-fields";

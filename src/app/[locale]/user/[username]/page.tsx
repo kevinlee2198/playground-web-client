@@ -1,4 +1,4 @@
-import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
+import { GameCardSkeleton } from "@/features/game/game-card-skeleton";
 import { GameHistory } from "@/features/profile/game-history";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";

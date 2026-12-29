@@ -1,4 +1,4 @@
-import type { NumberStatKey, StatsDefinition } from "@/lib/stats/definition";
+import type { NumberStatKey, StatsDefinition } from "@/features/stats/definition";
 
 export type SortDirection = "ascending" | "descending";
 

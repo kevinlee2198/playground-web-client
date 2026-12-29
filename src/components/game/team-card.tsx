@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { deriveTeamName } from "@/components/game/score/participant-utils";
+import { deriveTeamName } from "@/features/game/score/participant-utils";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { Link, useRouter } from "@/i18n/navigation";

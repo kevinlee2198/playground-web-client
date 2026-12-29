@@ -1,6 +1,6 @@
 "use client";
 
-import { RollingScore } from "@/components/game/score/rolling-score";
+import { RollingScore } from "@/features/game/score/rolling-score";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 

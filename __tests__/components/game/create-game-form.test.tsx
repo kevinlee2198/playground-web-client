@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
-import { getRules } from "@/lib/game-rules";
+import { getRules } from "@/features/game/game-rules";
 import { BOSTON_COMMON, bostonCommon } from "../../helpers/location-search";
 import { pickOption } from "../../helpers/pick-option";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";

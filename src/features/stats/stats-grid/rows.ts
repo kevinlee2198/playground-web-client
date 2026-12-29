@@ -4,10 +4,10 @@ import {
   type NumberStatKey,
   type StatColumn,
   type StatsDefinition,
-} from "@/lib/stats/definition";
-import { sortByNumber, type StatSort } from "@/lib/stats/sort";
+} from "@/features/stats/definition";
+import { sortByNumber, type StatSort } from "@/features/stats/sort";
 import type { UserRef } from "@/lib/types/game";
-import type { StatsNode, UserStatsRow } from "@/lib/types/stats/base";
+import type { StatsNode, UserStatsRow } from "@/features/stats/base";
 
 export interface StatsViewer {
   userId: string | null;

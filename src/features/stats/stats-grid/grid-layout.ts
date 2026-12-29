@@ -13,7 +13,7 @@ import {
   type StatLabel,
   type StatName,
   type StatsDefinition,
-} from "@/lib/stats/definition";
+} from "@/features/stats/definition";
 import { type CellState, type Entering, shownOf } from "./entering";
 
 export const HEADER_ROW = "header";

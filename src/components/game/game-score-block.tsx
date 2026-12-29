@@ -4,9 +4,9 @@ import { CircleCheck, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
-import { GameScore } from "@/components/game/score/game-score";
-import { getParticipantName } from "@/components/game/score/participant-utils";
-import { sidesScore } from "@/components/game/score/side-scores";
+import { GameScore } from "@/features/game/score/game-score";
+import { getParticipantName } from "@/features/game/score/participant-utils";
+import { sidesScore } from "@/features/game/score/side-scores";
 import { ScoreForm } from "@/components/game/scoreboard/score-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { hasResult, isKnownSport } from "@/lib/constants";
-import type { GameDetailFragment } from "./live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 
 interface GameScoreBlockProps {
   game: GameDetailFragment;

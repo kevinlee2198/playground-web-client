@@ -4,7 +4,7 @@ import {
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsFragment,
-} from "@/lib/stats/categories";
+} from "@/features/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import { useFormatter, useTranslations } from "next-intl";
 import { memo } from "react";

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import { rollPlan, type RollCell } from "@/lib/rolling";
+import { rollPlan, type RollCell } from "@/features/game/rolling";
 import { cn } from "@/lib/utils";
 import { useLayoutEffect, useRef, useState } from "react";
 

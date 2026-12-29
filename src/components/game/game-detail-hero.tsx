@@ -1,13 +1,13 @@
 "use client";
 
 import { GameDescription } from "@/components/game/game-description";
-import { GamePlace } from "@/components/game/game-place";
-import { GameRulesLine } from "@/components/game/game-rules-line";
-import { GameTime } from "@/components/game/game-time";
+import { GamePlace } from "@/features/game/game-place";
+import { GameRulesLine } from "@/features/game/game-rules-line";
+import { GameTime } from "@/features/game/game-time";
 import { GameHeroContent } from "@/components/game/live/game-hero-content";
-import { getParticipantName } from "@/components/game/score/participant-utils";
-import { SportBadge } from "@/components/game/sport-badge";
-import { SportIcon } from "@/components/game/sport-icon";
+import { getParticipantName } from "@/features/game/score/participant-utils";
+import { SportBadge } from "@/features/game/sport-badge";
+import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
@@ -17,7 +17,7 @@ import {
   getSportFgClass,
   getSportWashClass,
 } from "@/lib/constants";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { cn } from "@/lib/utils";
 import { Calendar, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";

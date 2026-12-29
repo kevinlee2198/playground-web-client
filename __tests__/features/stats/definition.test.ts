@@ -1,4 +1,4 @@
-import { ratio } from "@/lib/stats/definition";
+import { ratio } from "@/features/stats/definition";
 import { describe, expect, it } from "vitest";
 
 describe("ratio", () => {

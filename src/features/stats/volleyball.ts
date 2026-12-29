@@ -1,5 +1,5 @@
-import { ratio, type StatsDefinition } from "@/lib/stats/definition";
-import type { VolleyballStatsRowFragment } from "@/lib/stats/volleyball.generated";
+import { ratio, type StatsDefinition } from "@/features/stats/definition";
+import type { VolleyballStatsRowFragment } from "@/features/stats/volleyball.generated";
 
 export const volleyballStatsDefinition: StatsDefinition<VolleyballStatsRowFragment> = {
   category: "VOLLEYBALL",

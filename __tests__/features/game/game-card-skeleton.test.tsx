@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
+import { GameCardSkeleton } from "@/features/game/game-card-skeleton";
 
 describe("GameCardSkeleton", () => {
   it("renders the skeleton container", () => {

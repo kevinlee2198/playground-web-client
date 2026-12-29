@@ -1,4 +1,4 @@
-import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/lib/stats/categories";
+import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/features/stats/categories";
 import { createListeners } from "./listeners";
 import type { StatsStore } from "./stats-store";
 import {

@@ -1,4 +1,4 @@
-import type { InputKind } from "@/lib/stats/definition";
+import type { InputKind } from "@/features/stats/definition";
 import { allowedText } from "./entered-text";
 import { type GridMatrix, HEADER_ROW } from "./grid-layout";
 

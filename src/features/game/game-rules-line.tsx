@@ -2,7 +2,7 @@ import { TypographyMuted } from "@/components/ui/typography";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { getSetUnit } from "@/lib/constants";
-import { type GameRules, getRules, rulesOf } from "@/lib/game-rules";
+import { type GameRules, getRules, rulesOf } from "@/features/game/game-rules";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 

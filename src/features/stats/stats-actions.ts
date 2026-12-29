@@ -2,7 +2,7 @@
 
 import { change, type Outcome, type Owner } from "@/lib/graphql/change";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
-import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
+import type { StatCategoryKey, StatsFragment } from "@/features/stats/categories";
 import {
   SaveBaseballBattingStatsDocument,
   SaveBaseballFieldingStatsDocument,

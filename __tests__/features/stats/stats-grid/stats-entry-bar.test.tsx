@@ -1,14 +1,14 @@
-import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
-import type { CellValue, Entries } from "@/components/game/stats-grid/entering";
-import { gridLayout, gridMatrix } from "@/components/game/stats-grid/grid-layout";
-import type { SaveAnswer, SendStats } from "@/components/game/stats-grid/stat-entry";
-import { StatsEntryBar } from "@/components/game/stats-grid/stats-entry-bar";
+import { createActiveCellStore } from "@/features/stats/stats-grid/active-cell";
+import type { CellValue, Entries } from "@/features/stats/stats-grid/entering";
+import { gridLayout, gridMatrix } from "@/features/stats/stats-grid/grid-layout";
+import type { SaveAnswer, SendStats } from "@/features/stats/stats-grid/stat-entry";
+import { StatsEntryBar } from "@/features/stats/stats-grid/stats-entry-bar";
 import {
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsFragment,
-} from "@/lib/stats/categories";
-import type { AnyStatRule, StatsDefinition } from "@/lib/stats/definition";
+} from "@/features/stats/categories";
+import type { AnyStatRule, StatsDefinition } from "@/features/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";

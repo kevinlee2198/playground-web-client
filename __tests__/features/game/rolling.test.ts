@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rollPlan, type RollCell } from "@/lib/rolling";
+import { rollPlan, type RollCell } from "@/features/game/rolling";
 
 function cell(from: string, to: string, direction: RollCell["direction"]): RollCell {
   return { from, to, direction };

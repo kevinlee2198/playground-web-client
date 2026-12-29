@@ -1,5 +1,5 @@
-import { pairRules, type StatsDefinition } from "@/lib/stats/definition";
-import type { SoccerStatsRowFragment } from "@/lib/stats/soccer.generated";
+import { pairRules, type StatsDefinition } from "@/features/stats/definition";
+import type { SoccerStatsRowFragment } from "@/features/stats/soccer.generated";
 
 export const soccerStatsDefinition: StatsDefinition<SoccerStatsRowFragment> = {
   category: "SOCCER",

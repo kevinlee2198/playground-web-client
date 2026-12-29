@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   deriveTeamName,
   getParticipantName,
-} from "@/components/game/score/participant-utils";
+} from "@/features/game/score/participant-utils";
 import type { GameParticipantFragment, GameParticipant_TeamInstance_Fragment, GameUser_HiddenUser_Fragment, GuestParticipantFragment } from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
 import { createTranslator } from "next-intl";

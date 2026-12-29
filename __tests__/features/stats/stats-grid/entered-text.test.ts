@@ -1,4 +1,4 @@
-import { allowedText, textOfValue, valueOfText } from "@/components/game/stats-grid/entered-text";
+import { allowedText, textOfValue, valueOfText } from "@/features/stats/stats-grid/entered-text";
 import { describe, expect, it } from "vitest";
 
 describe("the text of a count", () => {

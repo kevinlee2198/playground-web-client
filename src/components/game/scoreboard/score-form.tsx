@@ -1,8 +1,8 @@
 "use client";
 
 import { saveGameScore } from "@/app/[locale]/game/score-actions";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { getParticipantName } from "@/components/game/score/participant-utils";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { getParticipantName } from "@/features/game/score/participant-utils";
 import { PointsFields } from "@/components/game/scoreboard/points-fields";
 import {
   draftOf,
@@ -19,7 +19,7 @@ import { GameStatus } from "@/graphql/enums.generated";
 import type { GameMetadataFragment, GameParticipantFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
 import { getSetUnit, SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
-import { rulesOf } from "@/lib/game-rules";
+import { rulesOf } from "@/features/game/game-rules";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";

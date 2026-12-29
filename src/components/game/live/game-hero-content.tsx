@@ -1,13 +1,13 @@
 "use client";
 
-import { BreathingDot } from "@/components/game/breathing-dot";
+import { BreathingDot } from "@/features/game/breathing-dot";
 import { GameScoreBlock } from "@/components/game/game-score-block";
-import { GameTime } from "@/components/game/game-time";
+import { GameTime } from "@/features/game/game-time";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { GameStatusBadgeVariant } from "@/lib/constants";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 

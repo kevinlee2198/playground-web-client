@@ -1,5 +1,5 @@
-import { pairRules, ratioColumn, type StatsDefinition } from "@/lib/stats/definition";
-import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import { pairRules, ratioColumn, type StatsDefinition } from "@/features/stats/definition";
+import type { TennisStatsRowFragment } from "@/features/stats/tennis.generated";
 
 const PERCENT = { style: "percent" } as const;
 

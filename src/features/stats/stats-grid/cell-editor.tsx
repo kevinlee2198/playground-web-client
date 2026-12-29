@@ -1,6 +1,6 @@
 "use client";
 
-import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { StatCategoryKey } from "@/features/stats/categories";
 import { type ChangeEvent, type FocusEvent, useState } from "react";
 import type { ActiveCellStore } from "./active-cell";
 import { allowedText, textOfValue, valueOfText } from "./entered-text";

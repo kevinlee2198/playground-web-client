@@ -1,4 +1,4 @@
-import { STAT_CATEGORIES, type StatCategoryKey, type StatsRows } from "@/lib/stats/categories";
+import { STAT_CATEGORIES, type StatCategoryKey, type StatsRows } from "@/features/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

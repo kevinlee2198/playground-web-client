@@ -2,19 +2,19 @@ import {
   createStatEntry,
   type SendStats,
   type StatEntry,
-} from "@/components/game/stats-grid/stat-entry";
-import { StatsGrid } from "@/components/game/stats-grid/stats-grid";
-import { createStatsStore, type StatsStore } from "@/components/game/stats-grid/stats-store";
-import { StatEntryProvider } from "@/components/game/stats-grid/use-stat-entry";
-import { StatsStoreProvider } from "@/components/game/stats-grid/use-stats-store";
+} from "@/features/stats/stats-grid/stat-entry";
+import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
+import { createStatsStore, type StatsStore } from "@/features/stats/stats-grid/stats-store";
+import { StatEntryProvider } from "@/features/stats/stats-grid/use-stat-entry";
+import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
 import {
   type GameStatsSnapshot,
   STAT_CATEGORIES,
   type StatCategoryKey,
-} from "@/lib/stats/categories";
-import type { StatsDefinition } from "@/lib/stats/definition";
-import { initialSort, toggleSort } from "@/lib/stats/sort";
-import type { StatsNode, UserStatsRow } from "@/lib/types/stats/base";
+} from "@/features/stats/categories";
+import type { StatsDefinition } from "@/features/stats/definition";
+import { initialSort, toggleSort } from "@/features/stats/sort";
+import type { StatsNode, UserStatsRow } from "@/features/stats/base";
 import type { UserRef } from "@/lib/types/game";
 import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
 

@@ -1,4 +1,4 @@
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type { Translator } from "@/i18n/translator";
 import type {
   GameParticipant_TeamInstance_Fragment,

@@ -1,13 +1,13 @@
 "use client";
 
-import { CollapsibleStats } from "@/components/game/collapsible-stats";
-import { deriveTeamName } from "@/components/game/score/participant-utils";
-import { hasRecordedValue, type StatsViewer } from "@/components/game/stats-grid/rows";
-import { NoStats, StatsGrid } from "@/components/game/stats-grid/stats-grid";
+import { CollapsibleStats } from "@/features/stats/collapsible-stats";
+import { deriveTeamName } from "@/features/game/score/participant-utils";
+import { hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
+import { NoStats, StatsGrid } from "@/features/stats/stats-grid/stats-grid";
 import {
   useFailedCategories,
   useRecordedCategories,
-} from "@/components/game/stats-grid/use-stats-store";
+} from "@/features/stats/stats-grid/use-stats-store";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH2, TypographyH3, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
@@ -17,12 +17,12 @@ import {
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsRows,
-} from "@/lib/stats/categories";
-import { initialSort, toggleSort } from "@/lib/stats/sort";
+} from "@/features/stats/categories";
+import { initialSort, toggleSort } from "@/features/stats/sort";
 import { isUserRef, type UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
-import type { GameDetailFragment } from "./live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 
 interface StatsGroup {
   id: string;

@@ -1,5 +1,5 @@
-import { GameStats } from "@/components/game/game-stats";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import { GameStats } from "@/features/stats/game-stats";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
   GameParticipant_IndividualParticipant_Fragment,
@@ -10,7 +10,7 @@ import {
   SPORT_CATEGORIES,
   type StatCategoryKey,
   type StatsRows,
-} from "@/lib/stats/categories";
+} from "@/features/stats/categories";
 import type { GameUser_HiddenUser_Fragment } from "@/graphql/game.generated";
 import type { UserRef } from "@/lib/types/game";
 import messages from "../../../messages/en.json";

@@ -1,5 +1,5 @@
 import type { GamePageQuery } from "@/app/[locale]/game/[id]/game-page.generated";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type {
   GameParticipant_IndividualParticipant_Fragment,
   GameUser_User_Fragment,

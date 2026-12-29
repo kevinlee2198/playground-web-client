@@ -6,8 +6,8 @@ vi.mock("@/lib/graphql/access-token", () => import("../../../helpers/accepted-to
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-import { changesOf, saveStats } from "@/components/game/stats-grid/save-stats";
-import { STAT_CATEGORIES } from "@/lib/stats/categories";
+import { changesOf, saveStats } from "@/features/stats/stats-grid/save-stats";
+import { STAT_CATEGORIES } from "@/features/stats/categories";
 import { describeChange, stubBackend } from "../../../helpers/game-action";
 import { CATEGORY_KEYS, saveDocumentOf } from "../../../helpers/stat-fields";
 

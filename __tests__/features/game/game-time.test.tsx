@@ -3,7 +3,7 @@ import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GameTime } from "@/components/game/game-time";
+import { GameTime } from "@/features/game/game-time";
 import { GameStatus } from "@/graphql/enums.generated";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";

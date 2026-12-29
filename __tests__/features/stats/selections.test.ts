@@ -1,4 +1,4 @@
-import { STAT_CATEGORIES } from "@/lib/stats/categories";
+import { STAT_CATEGORIES } from "@/features/stats/categories";
 import { describe, expect, it } from "vitest";
 import {
   CATEGORY_KEYS,

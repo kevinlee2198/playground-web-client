@@ -1,8 +1,8 @@
 import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
-import * as saveStatsDocuments from "@/app/[locale]/game/save-stats.generated";
+import * as saveStatsDocuments from "@/features/stats/save-stats.generated";
 import type { TypedDocument } from "@/lib/graphql/typed-document";
-import { STAT_CATEGORIES, type StatCategoryKey } from "@/lib/stats/categories";
-import type { ComputedColumn } from "@/lib/stats/definition";
+import { STAT_CATEGORIES, type StatCategoryKey } from "@/features/stats/categories";
+import type { ComputedColumn } from "@/features/stats/definition";
 import { compareSelections } from "./selection-comparison";
 
 export const CATEGORY_KEYS = Object.keys(STAT_CATEGORIES) as StatCategoryKey[];

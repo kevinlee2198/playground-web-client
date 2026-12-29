@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AnimatedScore } from "@/components/game/score/animated-score";
+import { AnimatedScore } from "@/features/game/score/animated-score";
 import { emulateReducedMotion } from "../../../helpers/reduced-motion";
 
 const animate = vi.fn(function (this: Element): Animation {

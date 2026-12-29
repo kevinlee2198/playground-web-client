@@ -1,6 +1,6 @@
 import { SportType } from "@/graphql/enums.generated";
-import { columnLabel } from "@/lib/stats/definition";
-import { SPORT_CATEGORIES, STAT_CATEGORIES, type StatCategoryKey } from "@/lib/stats/categories";
+import { columnLabel } from "@/features/stats/definition";
+import { SPORT_CATEGORIES, STAT_CATEGORIES, type StatCategoryKey } from "@/features/stats/categories";
 import { describe, expect, it } from "vitest";
 import messages from "../../../messages/en.json";
 import { CATEGORY_KEYS, columnFieldsOf, statFieldsOf } from "../../helpers/stat-fields";

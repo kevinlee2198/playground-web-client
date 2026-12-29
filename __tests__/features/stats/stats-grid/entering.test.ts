@@ -17,12 +17,12 @@ import {
   tapped,
   unsent,
   withEntry,
-} from "@/components/game/stats-grid/entering";
+} from "@/features/stats/stats-grid/entering";
 import {
   baseballBattingStatsDefinition as batting,
   baseballPitchingStatsDefinition as pitching,
-} from "@/lib/stats/baseball";
-import type { InputKind } from "@/lib/stats/definition";
+} from "@/features/stats/baseball";
+import type { InputKind } from "@/features/stats/definition";
 import { describe, expect, it } from "vitest";
 
 const [HITS_IN_AT_BATS, EXTRA_BASE_HITS_IN_HITS] = batting.rules;

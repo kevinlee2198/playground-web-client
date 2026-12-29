@@ -1,4 +1,4 @@
-import { WinnerMark } from "@/components/game/score/winner-mark";
+import { WinnerMark } from "@/features/game/score/winner-mark";
 import { cn } from "@/lib/utils";
 
 interface ParticipantNameProps {

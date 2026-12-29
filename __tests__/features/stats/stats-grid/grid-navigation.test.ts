@@ -1,11 +1,11 @@
-import type { GridMatrix } from "@/components/game/stats-grid/grid-layout";
+import type { GridMatrix } from "@/features/stats/stats-grid/grid-layout";
 import {
   cellAt,
   type GridKey,
   type KeyContext,
   positionOf,
   resolveKey,
-} from "@/components/game/stats-grid/grid-navigation";
+} from "@/features/stats/stats-grid/grid-navigation";
 import { describe, expect, it } from "vitest";
 
 const matrix: GridMatrix = {

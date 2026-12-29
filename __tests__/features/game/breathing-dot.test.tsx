@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { BreathingDot } from "@/components/game/breathing-dot";
+import { BreathingDot } from "@/features/game/breathing-dot";
 
 describe("BreathingDot", () => {
   it("renders a dot with aria-hidden", () => {

@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { startTransition, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GameCardFragment } from "@/components/game/game-card.generated";
+import type { GameCardFragment } from "@/features/game/game-card.generated";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
@@ -19,7 +19,7 @@ const { readMyGames, readDiscoverGames } = vi.hoisted(() => ({
 
 vi.mock("@/app/api/read/my-games/read-my-games", () => ({ readMyGames }));
 vi.mock("@/app/api/read/discover-games/read-discover-games", () => ({ readDiscoverGames }));
-vi.mock("@/components/game/game-card", () => ({
+vi.mock("@/features/game/game-card", () => ({
   GameCard: ({ game }: { game: GameCardFragment }) => <a href={`/game/${game.id}`}>Game {game.id}</a>,
 }));
 vi.mock("@/components/location/location-autocomplete", () => ({

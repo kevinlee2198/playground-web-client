@@ -1,4 +1,4 @@
-import { createActiveCellStore, useTabIndex } from "@/components/game/stats-grid/active-cell";
+import { createActiveCellStore, useTabIndex } from "@/features/stats/stats-grid/active-cell";
 import { act, renderHook } from "@testing-library/react";
 import { expect, it } from "vitest";
 

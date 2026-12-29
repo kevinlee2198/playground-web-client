@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { STAT_CATEGORIES } from "@/lib/stats/categories";
-import { columnLabel } from "@/lib/stats/definition";
+import { STAT_CATEGORIES } from "@/features/stats/categories";
+import { columnLabel } from "@/features/stats/definition";
 import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";

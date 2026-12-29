@@ -1,4 +1,4 @@
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import { GameCard } from "./game-card";
 
 export function gameCardId(gameId: string): string {

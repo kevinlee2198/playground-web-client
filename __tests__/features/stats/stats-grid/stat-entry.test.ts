@@ -1,7 +1,7 @@
-import { createStatEntry, type SaveAnswer } from "@/components/game/stats-grid/stat-entry";
-import type { Entries } from "@/components/game/stats-grid/entering";
-import { createStatsStore } from "@/components/game/stats-grid/stats-store";
-import type { StatCategoryKey, StatsFragment } from "@/lib/stats/categories";
+import { createStatEntry, type SaveAnswer } from "@/features/stats/stats-grid/stat-entry";
+import type { Entries } from "@/features/stats/stats-grid/entering";
+import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
+import type { StatCategoryKey, StatsFragment } from "@/features/stats/categories";
 import { describe, expect, it, vi } from "vitest";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
 

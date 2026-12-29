@@ -1,12 +1,12 @@
 "use client";
 
 import { usePageSubject } from "@/components/auth/page-person";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
-import { rosterUserIds } from "@/components/game/score/participant-utils";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { rosterUserIds } from "@/features/game/score/participant-utils";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
-import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { StatCategoryKey } from "@/features/stats/categories";
 import type { UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";

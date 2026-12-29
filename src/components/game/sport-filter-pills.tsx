@@ -1,6 +1,6 @@
 "use client";
 
-import { SportIcon } from "@/components/game/sport-icon";
+import { SportIcon } from "@/features/game/sport-icon";
 import { SportType } from "@/graphql/enums.generated";
 import { getSportBgClass, getSportFgClass } from "@/lib/constants";
 import { cn } from "@/lib/utils";

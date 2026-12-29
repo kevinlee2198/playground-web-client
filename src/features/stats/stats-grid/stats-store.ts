@@ -3,8 +3,8 @@ import type {
   StatCategoryKey,
   StatsFragment,
   StatsRows,
-} from "@/lib/stats/categories";
-import { isUserStatsRow } from "@/lib/types/stats/base";
+} from "@/features/stats/categories";
+import { isUserStatsRow } from "@/features/stats/base";
 import { createListeners } from "./listeners";
 
 export interface RowView<K extends StatCategoryKey> {

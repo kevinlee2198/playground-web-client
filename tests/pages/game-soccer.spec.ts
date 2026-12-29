@@ -2,7 +2,7 @@ import { GamePageDocument } from "@/app/[locale]/game/[id]/game-page.generated";
 import {
   SaveSoccerStatsDocument,
   type SaveSoccerStatsMutationVariables,
-} from "@/app/[locale]/game/save-stats.generated";
+} from "@/features/stats/save-stats.generated";
 import { withStats } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";

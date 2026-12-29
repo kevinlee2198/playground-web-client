@@ -1,5 +1,5 @@
-import { createStatsStore } from "@/components/game/stats-grid/stats-store";
-import type { StatsFragment } from "@/lib/stats/categories";
+import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
+import type { StatsFragment } from "@/features/stats/categories";
 import { describe, expect, it, vi } from "vitest";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
 

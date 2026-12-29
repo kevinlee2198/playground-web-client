@@ -1,6 +1,6 @@
-import { useTabIndex } from "@/components/game/stats-grid/active-cell";
-import { StatsGrid } from "@/components/game/stats-grid/stats-grid";
-import { footballOffensiveStatsDefinition } from "@/lib/stats/football";
+import { useTabIndex } from "@/features/stats/stats-grid/active-cell";
+import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
+import { footballOffensiveStatsDefinition } from "@/features/stats/football";
 import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -13,8 +13,8 @@ import {
   storeOf,
 } from "../../../helpers/sortable-stats-grid";
 
-vi.mock("@/components/game/stats-grid/active-cell", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/components/game/stats-grid/active-cell")>();
+vi.mock("@/features/stats/stats-grid/active-cell", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/stats/stats-grid/active-cell")>();
   return { ...original, useTabIndex: vi.fn(original.useTabIndex) };
 });
 

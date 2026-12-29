@@ -23,8 +23,8 @@ vi.mock("next-intl", async (importOriginal) => ({
   useNow: () => new Date("2026-03-12T19:00:00Z"),
 }));
 
-import { GameCard } from "@/components/game/game-card";
-import type { GameCardFragment } from "@/components/game/game-card.generated";
+import { GameCard } from "@/features/game/game-card";
+import type { GameCardFragment } from "@/features/game/game-card.generated";
 import { GameStatus, GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import { pointsScore } from "../../../tests/fixtures/mock-data/games";

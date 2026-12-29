@@ -5,7 +5,7 @@ import {
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { nothingAllowed, pointsScore } from "../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "./planned-game-fields";
 import { teamSides } from "./team-sides";

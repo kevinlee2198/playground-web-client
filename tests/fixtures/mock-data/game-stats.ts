@@ -1,8 +1,8 @@
-import type { BaseballPitchingStatsRowFragment } from "@/lib/stats/baseball.generated";
-import type { BasketballStatsRowFragment } from "@/lib/stats/basketball.generated";
-import type { GameStatsFragment } from "@/lib/stats/game-stats.generated";
-import type { SoccerStatsRowFragment } from "@/lib/stats/soccer.generated";
-import type { TennisStatsRowFragment } from "@/lib/stats/tennis.generated";
+import type { BaseballPitchingStatsRowFragment } from "@/features/stats/baseball.generated";
+import type { BasketballStatsRowFragment } from "@/features/stats/basketball.generated";
+import type { GameStatsFragment } from "@/features/stats/game-stats.generated";
+import type { SoccerStatsRowFragment } from "@/features/stats/soccer.generated";
+import type { TennisStatsRowFragment } from "@/features/stats/tennis.generated";
 
 export function mockGameStats(lists: Partial<GameStatsFragment> = {}): GameStatsFragment {
   return {

@@ -6,7 +6,7 @@ vi.mock("@/app/[locale]/game/score-actions", () => ({ saveGameScore: vi.fn() }))
 
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GameStatus } from "@/graphql/enums.generated";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";

@@ -1,7 +1,7 @@
 "use client";
 
 import { TooltipTrigger } from "@/components/ui/tooltip";
-import type { SortDirection, StatSort } from "@/lib/stats/sort";
+import type { SortDirection, StatSort } from "@/features/stats/sort";
 import { cn } from "@/lib/utils";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";

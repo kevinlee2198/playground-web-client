@@ -1,9 +1,9 @@
 import { Tooltip } from "@base-ui/react/tooltip";
-import { createActiveCellStore } from "@/components/game/stats-grid/active-cell";
-import { gridLayout } from "@/components/game/stats-grid/grid-layout";
-import { StatsGridRow } from "@/components/game/stats-grid/stats-grid-row";
-import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/lib/stats/categories";
-import type { StatsDefinition } from "@/lib/stats/definition";
+import { createActiveCellStore } from "@/features/stats/stats-grid/active-cell";
+import { gridLayout } from "@/features/stats/stats-grid/grid-layout";
+import { StatsGridRow } from "@/features/stats/stats-grid/stats-grid-row";
+import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/features/stats/categories";
+import type { StatsDefinition } from "@/features/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { StrictMode } from "react";

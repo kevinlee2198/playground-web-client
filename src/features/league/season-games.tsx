@@ -1,7 +1,7 @@
 "use client";
 
 import { readSeasonGames } from "@/features/league/reads/read-season-games";
-import { GameTime } from "@/components/game/game-time";
+import { GameTime } from "@/features/game/game-time";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";

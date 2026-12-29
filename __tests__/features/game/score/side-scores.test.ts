@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sidesScore } from "@/components/game/score/side-scores";
+import { sidesScore } from "@/features/game/score/side-scores";
 import { pointsScore, setsScore, tennisScore } from "../../../../tests/fixtures/mock-data/games";
 import { unknownScore } from "../../../helpers/unknown-sport";
 

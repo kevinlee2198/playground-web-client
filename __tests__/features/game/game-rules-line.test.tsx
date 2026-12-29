@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { GameRulesLine } from "@/components/game/game-rules-line";
+import { GameRulesLine } from "@/features/game/game-rules-line";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";

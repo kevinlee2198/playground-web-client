@@ -1,4 +1,4 @@
-import { initialSort, sortByNumber, toggleSort } from "@/lib/stats/sort";
+import { initialSort, sortByNumber, toggleSort } from "@/features/stats/sort";
 import { describe, expect, it } from "vitest";
 
 interface Row {

@@ -1,10 +1,10 @@
 "use client";
 
 import { readFeedGames } from "@/features/home/reads/read-feed-games";
-import { GameCard } from "@/components/game/game-card";
-import { gameCardId } from "@/components/game/game-card-grid";
+import { GameCard } from "@/features/game/game-card";
+import { gameCardId } from "@/features/game/game-card-grid";
 import { EndOfList } from "@/components/playground/end-of-list";
-import type { GameListFragment } from "@/graphql/game-list.generated";
+import type { GameListFragment } from "@/features/game/game-list.generated";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
 

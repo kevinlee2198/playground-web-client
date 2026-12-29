@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
-import { RollingNumber } from "@/components/game/rolling-number";
+import { RollingNumber } from "@/features/game/rolling-number";
 import { emulateReducedMotion } from "../../helpers/reduced-motion";
 
 interface StartedAnimation {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { assertInputObjectType, buildSchema } from "graphql";
 import { expect, it } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
-import { getRules } from "@/lib/game-rules";
+import { getRules } from "@/features/game/game-rules";
 
 const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));
 const settings = assertInputObjectType(schema.getType("GameMetadataInput")).getFields();

@@ -1,6 +1,6 @@
-import { saveCategoryStats } from "@/app/[locale]/game/stats-actions";
+import { saveCategoryStats } from "@/features/stats/stats-actions";
 import type { Owner } from "@/lib/graphql/change";
-import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { StatCategoryKey } from "@/features/stats/categories";
 import type { CellValue, Entries } from "./entering";
 
 interface StatsChange {

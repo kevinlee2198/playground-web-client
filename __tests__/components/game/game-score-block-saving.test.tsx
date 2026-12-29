@@ -7,7 +7,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { saveGameScore } from "@/app/[locale]/game/score-actions";
 import { GameScoreBlock } from "@/components/game/game-score-block";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";

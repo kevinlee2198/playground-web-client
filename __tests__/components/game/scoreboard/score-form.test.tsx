@@ -6,7 +6,7 @@ vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { saveGameScore } from "@/app/[locale]/game/score-actions";
-import type { GameDetailFragment } from "@/components/game/live/game-detail-client.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ScoreForm } from "@/components/game/scoreboard/score-form";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";

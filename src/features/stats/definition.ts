@@ -1,4 +1,4 @@
-import type { StatCategoryKey } from "@/lib/stats/categories";
+import type { StatCategoryKey } from "@/features/stats/categories";
 import type {
   MessageKeys,
   Messages,

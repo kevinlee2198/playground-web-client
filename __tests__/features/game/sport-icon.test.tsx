@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { SportIcon } from "@/components/game/sport-icon";
+import { SportIcon } from "@/features/game/sport-icon";
 import { SportType } from "@/graphql/enums.generated";
 
 describe("SportIcon", () => {

@@ -30,7 +30,7 @@ import type { TennisStatsRowFragment } from "./tennis.generated";
 import { volleyballStatsDefinition } from "./volleyball";
 import type { VolleyballStatsRowFragment } from "./volleyball.generated";
 import type { StatsDefinition } from "./definition";
-import type { UserStatsRow } from "@/lib/types/stats/base";
+import type { UserStatsRow } from "@/features/stats/base";
 
 interface StatsRowFragments {
   BASKETBALL: BasketballStatsRowFragment;

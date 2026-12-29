@@ -1,4 +1,4 @@
-import { isUserStatsRow } from "@/lib/types/stats/base";
+import { isUserStatsRow } from "@/features/stats/base";
 import type { GameStatsSnapshot } from "./categories";
 import type { GameStatsFragment } from "./game-stats.generated";
 

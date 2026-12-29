@@ -3,8 +3,8 @@
 import { TooltipTrigger } from "@/components/ui/tooltip";
 import { TypographyMuted } from "@/components/ui/typography";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import type { StatCategoryKey } from "@/lib/stats/categories";
-import type { InputKind } from "@/lib/stats/definition";
+import type { StatCategoryKey } from "@/features/stats/categories";
+import type { InputKind } from "@/features/stats/definition";
 import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";

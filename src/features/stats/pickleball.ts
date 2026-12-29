@@ -1,5 +1,5 @@
-import type { StatsDefinition } from "@/lib/stats/definition";
-import type { PickleballStatsRowFragment } from "@/lib/stats/pickleball.generated";
+import type { StatsDefinition } from "@/features/stats/definition";
+import type { PickleballStatsRowFragment } from "@/features/stats/pickleball.generated";
 
 export const pickleballStatsDefinition: StatsDefinition<PickleballStatsRowFragment> = {
   category: "PICKLEBALL",

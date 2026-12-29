@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { GameScore } from "@/components/game/score/game-score";
-import { sidesScore } from "@/components/game/score/side-scores";
+import { GameScore } from "@/features/game/score/game-score";
+import { sidesScore } from "@/features/game/score/side-scores";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import {
   mockTeam,

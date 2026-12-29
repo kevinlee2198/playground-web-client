@@ -1,4 +1,4 @@
-import type { AnyStatRule, InputKind } from "@/lib/stats/definition";
+import type { AnyStatRule, InputKind } from "@/features/stats/definition";
 
 export type CellValue = number | boolean | null;
 

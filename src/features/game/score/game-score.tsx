@@ -1,8 +1,8 @@
-import { AnimatedScore } from "@/components/game/score/animated-score";
-import { ParticipantName } from "@/components/game/score/participant-name";
-import { getParticipantName } from "@/components/game/score/participant-utils";
-import { RollingScore } from "@/components/game/score/rolling-score";
-import type { SidesScore } from "@/components/game/score/side-scores";
+import { AnimatedScore } from "@/features/game/score/animated-score";
+import { ParticipantName } from "@/features/game/score/participant-name";
+import { getParticipantName } from "@/features/game/score/participant-utils";
+import { RollingScore } from "@/features/game/score/rolling-score";
+import type { SidesScore } from "@/features/game/score/side-scores";
 import { TypographySmall } from "@/components/ui/typography";
 import type { GameParticipantFragment } from "@/graphql/game.generated";
 import { cn } from "@/lib/utils";

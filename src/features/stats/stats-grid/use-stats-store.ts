@@ -5,9 +5,9 @@ import {
   type StatCategoryKey,
   type StatsFragment,
   type StatsRows,
-} from "@/lib/stats/categories";
-import type { NumberStatKey } from "@/lib/stats/definition";
-import type { StatSort } from "@/lib/stats/sort";
+} from "@/features/stats/categories";
+import type { NumberStatKey } from "@/features/stats/definition";
+import type { StatSort } from "@/features/stats/sort";
 import type { UserRef } from "@/lib/types/game";
 import {
   createContext,

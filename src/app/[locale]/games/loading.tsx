@@ -1,4 +1,4 @@
-import { GameCardSkeleton } from "@/components/game/game-card-skeleton";
+import { GameCardSkeleton } from "@/features/game/game-card-skeleton";
 import { loadingForPerson } from "@/components/playground/page-for";
 import { Skeleton } from "@/components/ui/skeleton";
 
