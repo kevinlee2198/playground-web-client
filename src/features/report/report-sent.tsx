@@ -19,12 +19,14 @@ export interface PersonToBlock {
 interface ReportSentProps {
   change: ReturnType<typeof useChange>;
   personToBlock?: PersonToBlock;
+  onRefused: () => void;
   onClose: () => void;
 }
 
 export function ReportSent({
   change: [isBlocking, send],
   personToBlock,
+  onRefused,
   onClose,
 }: ReportSentProps) {
   const t = useTranslations();
@@ -45,7 +47,7 @@ export function ReportSent({
             onClick={() =>
               send((owner) => blockUser(owner, personToBlock.id), {
                 worked: personToBlock.onBlocked,
-                readAgain: onClose,
+                readAgain: onRefused,
               })
             }
             disabled={isBlocking}

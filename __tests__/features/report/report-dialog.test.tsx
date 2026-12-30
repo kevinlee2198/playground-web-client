@@ -291,4 +291,18 @@ describe("after sending", () => {
     expect(button("Block Ben")).toBeEnabled();
     expect(onBlocked).not.toHaveBeenCalled();
   });
+
+  it("closes and reads again when the person can no longer be blocked", async () => {
+    vi.mocked(blockUser).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    await sendReport({ personToBlock: ben });
+
+    await press("Block Ben");
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onReadAgain).toHaveBeenCalledOnce();
+    expect(onBlocked).not.toHaveBeenCalled();
+  });
 });

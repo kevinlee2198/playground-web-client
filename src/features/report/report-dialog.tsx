@@ -67,8 +67,20 @@ function ReportSteps({
 }: ReportStepsProps) {
   const [isSent, setIsSent] = useState(false);
 
+  function closeAndReadAgain() {
+    onClose();
+    onReadAgain?.();
+  }
+
   if (isSent) {
-    return <ReportSent change={change} personToBlock={personToBlock} onClose={onClose} />;
+    return (
+      <ReportSent
+        change={change}
+        personToBlock={personToBlock}
+        onRefused={closeAndReadAgain}
+        onClose={onClose}
+      />
+    );
   }
   return (
     <ReportForm
@@ -76,10 +88,7 @@ function ReportSteps({
       reported={reported}
       isChatOfTwo={isChatOfTwo}
       onSent={() => setIsSent(true)}
-      onRefused={() => {
-        onClose();
-        onReadAgain?.();
-      }}
+      onRefused={closeAndReadAgain}
       onCancel={onClose}
     />
   );
