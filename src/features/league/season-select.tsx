@@ -26,7 +26,7 @@ export function SeasonSelect({ seasons, seasonId }: SeasonSelectProps) {
       <Select
         value={chosen}
         onValueChange={(season) => {
-          if (season !== chosen) changeParams({ season });
+          if (season !== chosen) changeParams({ season, when: null });
         }}
         items={seasons.map(({ id, name }) => ({ value: id, label: name }))}
       >

@@ -1,7 +1,10 @@
 import type { LeaguePageQuery } from "@/features/league/league-page.generated";
+import type { LeagueRowFragment } from "@/features/league/my-leagues.generated";
+import type { MyLeaguesQuery } from "@/features/league/reads/my-leagues.generated";
 import type { SeasonGamesQuery } from "@/features/league/reads/season-games.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
+import type { TeamPageQuery } from "@/features/league/team-page.generated";
 import { startInNewYork } from "./games";
 
 type SeasonGameSide = SeasonGameFragment["sides"][number];
@@ -16,9 +19,49 @@ export function mockLeague(
     id: "7",
     name: "Autumn League",
     sportType: "SOCCER",
+    timezone: "America/New_York",
     currentSeason: { id: "71" },
     seasons: { edges: [{ node: { id: "71", name: "Autumn 2026" } }] },
     ...overrides,
+  };
+}
+
+type LeagueOfTeam = NonNullable<TeamPageQuery["league"]>;
+
+export function mockTeam(
+  overrides: Partial<NonNullable<LeagueOfTeam["team"]>> = {},
+): LeagueOfTeam {
+  return {
+    id: "7",
+    name: "Autumn League",
+    timezone: "America/New_York",
+    team: {
+      id: "9",
+      name: "Reds",
+      color: "#d02020",
+      season: { id: "71", name: "Autumn 2026" },
+      ...overrides,
+    },
+  };
+}
+
+export function mockLeagueRow(overrides: Partial<LeagueRowFragment> = {}): LeagueRowFragment {
+  return {
+    id: "7",
+    name: "Autumn League",
+    sportType: "SOCCER",
+    currentSeason: { name: "Autumn 2026" },
+    ...overrides,
+  };
+}
+
+export function mockMyLeagues(
+  leagues: LeagueRowFragment[] = [mockLeagueRow()],
+  endCursor: string | null = null,
+): MyLeaguesQuery["myLeagues"] {
+  return {
+    edges: leagues.map((node) => ({ node })),
+    pageInfo: { hasNextPage: endCursor !== null, endCursor },
   };
 }
 

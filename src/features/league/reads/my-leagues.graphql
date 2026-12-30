@@ -1,0 +1,13 @@
+query MyLeagues($after: String) {
+  myLeagues(first: 20, after: $after) {
+    edges {
+      node {
+        ...LeagueRow
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

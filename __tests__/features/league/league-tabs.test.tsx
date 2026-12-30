@@ -1,13 +1,13 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const push = vi.hoisted(() => vi.fn());
+const { push, address } = vi.hoisted(() => ({ push: vi.fn(), address: { search: "" } }));
 
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/league/7",
   useRouter: () => ({ push }),
 }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.search) }));
 
 import { LeagueTabs } from "@/features/league/league-tabs";
 import { SeasonSelect } from "@/features/league/season-select";
@@ -16,8 +16,8 @@ import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const pushState = vi.spyOn(window.history, "pushState");
 
-beforeEach(() => {
-  vi.clearAllMocks();
+function renderLeague(search = "") {
+  address.search = search;
   renderWithMessages(
     <LatestParamsProvider>
       <SeasonSelect
@@ -30,6 +30,10 @@ beforeEach(() => {
       <LeagueTabs games="the games" table="the table" teams="the teams" />
     </LatestParamsProvider>,
   );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
 });
 
 async function chooseSeason(name: string) {
@@ -42,6 +46,7 @@ async function chooseSeason(name: string) {
 const chooseAutumn = () => chooseSeason("Autumn 2026");
 
 it("reads nothing when the season that is shown is chosen", async () => {
+  renderLeague();
   await chooseSeason("Spring 2027");
 
   await waitFor(() => expect(screen.queryByRole("option")).not.toBeInTheDocument());
@@ -49,6 +54,7 @@ it("reads nothing when the season that is shown is chosen", async () => {
 });
 
 it("opens a tab without reading the page again", () => {
+  renderLeague();
   fireEvent.click(screen.getByRole("tab", { name: "Table" }));
 
   expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?tab=table");
@@ -56,6 +62,7 @@ it("opens a tab without reading the page again", () => {
 });
 
 it("opens the chosen season on the tab pressed while it is loading", async () => {
+  renderLeague();
   const seasonArrives = Promise.withResolvers<void>();
   push.mockReturnValue(seasonArrives.promise);
 
@@ -70,6 +77,7 @@ it("opens the chosen season on the tab pressed while it is loading", async () =>
 });
 
 it("says that the chosen season is loading, and marks the old one's games, until it has arrived", async () => {
+  renderLeague();
   const seasonArrives = Promise.withResolvers<void>();
   push.mockReturnValue(seasonArrives.promise);
   const content = screen.getByText("the games").closest("[aria-busy]");
@@ -82,4 +90,12 @@ it("says that the chosen season is loading, and marks the old one's games, until
   await act(async () => seasonArrives.resolve());
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
   expect(content).toHaveAttribute("aria-busy", "false");
+});
+
+it("lets the chosen season begin with its own coming or earlier games", async () => {
+  renderLeague("tab=games&when=coming");
+
+  await chooseAutumn();
+
+  expect(push).toHaveBeenCalledExactlyOnceWith("/league/7?tab=games&season=71", { scroll: false });
 });

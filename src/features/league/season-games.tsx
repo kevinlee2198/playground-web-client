@@ -6,13 +6,15 @@ import { SideList } from "@/features/game/score/side-list";
 import { totalOf } from "@/features/game/score/side-scores";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameSort, GameStatus } from "@/graphql/enums.generated";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
 import { Link } from "@/i18n/navigation";
 import { hasResult } from "@/lib/constants";
 import { formatGameDate, isDateOnly } from "@/lib/game-date";
 import { useFormatter, useTranslations } from "next-intl";
+import { useId } from "react";
 import { gamesByDay } from "./games-by-day";
+import type { SeasonGameList } from "./season-game-lists";
 import type { SeasonGameFragment } from "./season-games.generated";
 
 function GameRow({ game }: { game: SeasonGameFragment }) {
@@ -57,23 +59,27 @@ function gameRowId(gameId: string) {
 }
 
 interface SeasonGamesProps {
-  leagueId: string;
-  seasonId: string;
+  list: SeasonGameList;
   firstPage: Page<{ node: SeasonGameFragment }>;
 }
 
-export function SeasonGames({ leagueId, seasonId, firstPage }: SeasonGamesProps) {
+export function SeasonGames({ list, firstPage }: SeasonGamesProps) {
   const format = useFormatter();
+  const id = useId();
   const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
-    readSeasonGames({ leagueId, seasonId, after }),
+    readSeasonGames({ ...list, after }),
+  );
+  const days = gamesByDay(
+    edges.map(({ node }) => node),
+    { latestFirst: list.sort === GameSort.SCHEDULED_AT_DESC },
   );
 
   return (
     <>
       <div className="space-y-6">
-        {gamesByDay(edges.map(({ node }) => node)).map(([day, games]) => (
-          <section key={day} aria-labelledby={`day-${day}`}>
-            <TypographyH2 id={`day-${day}`} className="mb-2 border-b-0 pb-0 text-lg">
+        {days.map(([day, games]) => (
+          <section key={day} aria-labelledby={`${id}-${day}`}>
+            <TypographyH2 id={`${id}-${day}`} className="mb-2 border-b-0 pb-0 text-lg">
               {formatGameDate(format, games[0], "day")}
             </TypographyH2>
             <ul className="space-y-2">

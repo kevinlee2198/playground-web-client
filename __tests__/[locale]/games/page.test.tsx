@@ -16,11 +16,12 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => children,
+  Link: (props: React.ComponentProps<"a">) => <a {...props} />,
   useRouter: vi.fn(),
 }));
 vi.mock("@/hooks/use-latest-params", () => ({
   LatestParamsProvider: ({ children }: { children: React.ReactNode }) => children,
+  useLatestParams: () => ({ isOpening: false, hasOpened: false }),
 }));
 vi.mock("@/features/find-games/game-page-tabs", () => ({ GamePageTabs: () => null }));
 vi.mock("@/features/find-games/game-list-controls", () => ({
@@ -41,6 +42,8 @@ vi.mock("@/features/find-games/game-infinite-list", () => ({
 
 import GamesPage from "@/app/[locale]/games/page";
 import { GamesDocument } from "@/features/find-games/reads/games.generated";
+import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
+import { mockMyLeagues } from "../../../tests/fixtures/mock-data/league";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -110,8 +113,40 @@ describe("the games tab", () => {
   });
 });
 
-it.each(["discover", "my"])(
-  "the %s tab says that its games could not be loaded, below the tabs",
+describe("the groups and leagues tab", () => {
+  function answerLeagues(...[leagues]: Parameters<typeof mockMyLeagues>) {
+    authExchange.mockResolvedValue({
+      kind: "answer",
+      data: { myLeagues: mockMyLeagues(leagues) },
+      errors: [],
+    });
+  }
+
+  it("asks for the leagues of the person, and leads to them", async () => {
+    answerLeagues();
+    await openPage({ tab: "groups" });
+
+    expect(authExchange).toHaveBeenCalledExactlyOnceWith(MyLeaguesDocument, {}, { auth: "required" });
+    expect(screen.getByRole("link", { name: /Autumn League/ })).toHaveAttribute("href", "/league/7");
+  });
+
+  it("says so when the person is in no league", async () => {
+    answerLeagues([]);
+    await openPage({ tab: "groups" });
+
+    expect(screen.getByText("leagues.mine.none")).toBeInTheDocument();
+  });
+});
+
+it("shows the games for a part that does not exist", async () => {
+  await openPage({ tab: "teams" });
+
+  expect(authExchange.mock.lastCall![0]).toBe(GamesDocument);
+  expect(gameInfiniteList).toHaveBeenCalled();
+});
+
+it.each(["discover", "my", "groups"])(
+  "the %s tab says that its content could not be loaded, below the tabs",
   async (tab) => {
     authExchange.mockResolvedValue({ kind: "answer", data: null, errors: [{}] });
 

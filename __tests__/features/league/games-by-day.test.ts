@@ -40,6 +40,18 @@ it("shows each day once and in order when places in two zones pass midnight at d
   ]);
 });
 
+it("shows the latest day first when asked to", () => {
+  const games = [
+    mockSeasonGame({ id: "later", startDate: "2027-01-13T00:00:00Z" }),
+    mockSeasonGame({ id: "sooner", startDate: "2027-01-06T00:00:00Z" }),
+  ];
+
+  expect(gamesByDay(games, { latestFirst: true }).map(([day]) => day)).toEqual([
+    "2027-01-12",
+    "2027-01-05",
+  ]);
+});
+
 it("takes the written day of a game that was saved without a time", () => {
   const game = mockSeasonGame({ id: "logged", startDay: "2027-01-07" });
 

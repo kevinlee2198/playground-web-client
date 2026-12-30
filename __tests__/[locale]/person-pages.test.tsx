@@ -40,6 +40,7 @@ import GameDetailPage from "@/app/[locale]/game/[id]/page";
 import CreateGamePage from "@/app/[locale]/game/page";
 import GamesPage from "@/app/[locale]/games/page";
 import LeaguePage from "@/app/[locale]/league/[id]/(public)/page";
+import TeamPage from "@/app/[locale]/league/[id]/(public)/team/[teamId]/page";
 import HomePage from "@/app/[locale]/page";
 import SearchPage from "@/app/[locale]/search/page";
 import DisplaySettingsPage from "@/app/[locale]/settings/display/page";
@@ -120,6 +121,11 @@ describe("a person whose token cannot be fetched just now", () => {
     [
       "league/[id]",
       () => LeaguePage({ params: Promise.resolve({ locale: "en", id: "1" }), searchParams }),
+      "This page couldn't load.",
+    ],
+    [
+      "league/[id]/team/[teamId]",
+      () => TeamPage({ params: Promise.resolve({ locale: "en", id: "1", teamId: "2" }) }),
       "This page couldn't load.",
     ],
     [

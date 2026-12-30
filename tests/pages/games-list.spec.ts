@@ -7,6 +7,9 @@ import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
+import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
+import { mockLeagueRow, mockMyLeagues } from "../fixtures/mock-data/league";
+import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 
 async function chooseSport(page: Page, name: string) {
@@ -383,5 +386,72 @@ test.describe("Games List Page", () => {
     await expect(
       authenticatedPage.getByText(/sport type|filter/i).first(),
     ).toBeVisible();
+  });
+
+  test("[CRITICAL] authenticated: Groups & leagues leads to the leagues of the person", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGames(next);
+    next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues() } })));
+    await page.goto("/en/games");
+    const tab = page.getByRole("tab", { name: "Groups & leagues" });
+    await waitUntilLive(tab);
+    await tab.click();
+
+    await expect(
+      page.getByRole("link", { name: "Autumn League Soccer · Autumn 2026" }),
+    ).toHaveAttribute("href", "/en/league/7");
+    await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("authenticated: somebody without a league is told so", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues([]) } })));
+    await page.goto("/en/games?tab=groups");
+
+    await expect(page.getByText("No leagues yet")).toBeVisible();
+  });
+
+  test("authenticated: leagues that cannot be read can be tried again", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    let isBroken = true;
+    next.onFetch(
+      answer(MyLeaguesDocument, () =>
+        isBroken ? new Response(null, { status: 500 }) : { data: { myLeagues: mockMyLeagues() } },
+      ),
+    );
+    await page.goto("/en/games?tab=groups");
+    const main = page.locator("#main-content");
+    await expect(main.getByRole("alert")).toHaveText("Something went wrong");
+
+    isBroken = false;
+    const retry = main.getByRole("button", { name: "Try again" });
+    await waitUntilLive(retry);
+    await retry.click();
+    await expect(main.getByRole("link", { name: /Autumn League/ })).toBeVisible();
+  });
+
+  test("authenticated: Groups & leagues fits on a phone of 320 pixels, also with a long name", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const name = "Donaudampfschifffahrtsgesellschaft League";
+    const leagues = [mockLeagueRow({ name }), mockLeagueRow({ id: "8" })];
+    next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues(leagues) } })));
+    await page.goto("/en/games?tab=groups");
+    await expect(page.getByRole("link", { name })).toBeVisible();
+
+    expect(await scrollsSideways(page)).toBe(false);
+    for (const tab of await page.getByRole("tab").all()) {
+      await expect(tab).toBeInViewport({ ratio: 1 });
+      expect(await tab.evaluate((box) => box.scrollWidth <= box.clientWidth)).toBe(true);
+    }
   });
 });

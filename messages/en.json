@@ -847,8 +847,15 @@
     "notInvited": "Not invited: {names}"
   },
   "leagues": {
+    "mine": {
+      "title": "Groups & leagues",
+      "none": "No leagues yet",
+      "noneDescription": "The leagues you are in are listed here."
+    },
     "team": {
-      "unnamed": "Unnamed Team"
+      "unnamed": "Unnamed Team",
+      "record": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · {wins, plural, one {# win} other {# wins}}, {ties, plural, =0 {} one {# tie, } other {# ties, }}{losses, plural, one {# loss} other {# losses}}",
+      "noRecord": "No confirmed results yet"
     },
     "season": "Season",
     "tabs": {
@@ -857,6 +864,10 @@
     },
     "games": {
       "none": "The schedule is not out yet",
+      "coming": "Coming",
+      "earlier": "Earlier games",
+      "noneComing": "No games coming up",
+      "noneEarlier": "No earlier games",
       "notConfirmed": "Not confirmed yet",
       "noScore": "No score yet"
     },

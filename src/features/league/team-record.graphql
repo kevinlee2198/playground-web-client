@@ -1,0 +1,7 @@
+fragment TeamRecord on StandingRow {
+  rank
+  wins
+  ties
+  losses
+  gamesPlayed
+}

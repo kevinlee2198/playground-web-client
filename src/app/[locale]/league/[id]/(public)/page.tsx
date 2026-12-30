@@ -1,7 +1,7 @@
-import { loadSeasonGames } from "@/features/league/reads/load-season-games";
 import { SportIcon } from "@/features/game/sport-icon";
+import { GamesPart } from "@/features/league/games-part";
 import { LeagueTabs } from "@/features/league/league-tabs";
-import { SeasonGames } from "@/features/league/season-games";
+import { NothingYet } from "@/features/league/nothing-yet";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTeams } from "@/features/league/season-teams";
@@ -10,15 +10,12 @@ import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
-import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
 import { readFor } from "@/lib/graphql/read-for";
-import { CalendarDays, Users } from "lucide-react";
 import type { Metadata } from "next";
-import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type ReactNode } from "react";
@@ -100,12 +97,19 @@ async function renderLeague(
 
         {season ? (
           <LeagueTabs
-            games={seasonPart(<GamesPart leagueId={league.id} seasonId={season.id} />)}
+            games={seasonPart(
+              <GamesPart
+                leagueId={league.id}
+                seasonId={season.id}
+                timezone={league.timezone}
+                headingId={HEADING_ID}
+              />,
+            )}
             table={seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />)}
             teams={seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />)}
           />
         ) : (
-          <NothingYet missing="games" />
+          <NothingYet missing="games.none" />
         )}
       </LatestParamsProvider>
     </div>
@@ -116,13 +120,6 @@ function seasonPart(part: ReactNode) {
   return <Suspense fallback={<SeasonPartSkeleton />}>{part}</Suspense>;
 }
 
-async function GamesPart({ leagueId, seasonId }: SeasonPartProps) {
-  const games = await loadSeasonGames({ leagueId, seasonId });
-  if (games.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
-  if (games.data.edges.length === 0) return <NothingYet missing="games" />;
-  return <SeasonGames leagueId={leagueId} seasonId={seasonId} firstPage={games.data} />;
-}
-
 async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
   const standings = await readFor(
     "anyone",
@@ -131,7 +128,7 @@ async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
     ({ league }) => league?.season?.standings,
   );
   if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
-  if (standings.data.length === 0) return <NothingYet missing="teams" />;
+  if (standings.data.length === 0) return <NothingYet missing="teams.none" />;
   return <StandingsTable rows={standings.data} />;
 }
 
@@ -143,22 +140,6 @@ async function TeamsPart({ leagueId, seasonId }: SeasonPartProps) {
     ({ league }) => league?.season?.teams,
   );
   if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
-  if (teams.data.edges.length === 0) return <NothingYet missing="teams" />;
-  return <SeasonTeams teams={teams.data.edges.map(({ node }) => node)} />;
-}
-
-function NothingYet({ missing }: { missing: "games" | "teams" }) {
-  const t = useTranslations("leagues");
-  const Icon = missing === "games" ? CalendarDays : Users;
-
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Icon />
-        </EmptyMedia>
-        <EmptyTitle className="font-display font-semibold">{t(`${missing}.none`)}</EmptyTitle>
-      </EmptyHeader>
-    </Empty>
-  );
+  if (teams.data.edges.length === 0) return <NothingYet missing="teams.none" />;
+  return <SeasonTeams leagueId={leagueId} teams={teams.data.edges.map(({ node }) => node)} />;
 }
