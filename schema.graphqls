@@ -1,4 +1,4 @@
-# From the backend at f5ae1c2b6300833fde51729fb8dfc07a98c54f56
+# From the backend at 1532a04c12a62f4333060fceb2c3f2abe9be182e
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1543,6 +1543,11 @@ enum GameAction {
   MODERATE_MEDIA
   """Join a singles game. False when it is full, and always in a team game: ask the side."""
   JOIN
+  """
+  Take oneself off the game. False in a league game that has begun: its start time has passed, or it was started,
+  finalized or forfeited before that. A cancelled game has not begun. Whoever may ADD_PARTICIPANTS can take themselves
+  off a game that has begun, too.
+  """
   LEAVE
 }
 
@@ -2113,7 +2118,10 @@ type GameChangedEvent {
   game: Game!
 }
 
-"""All current rows of the category that changed. Rows may also have been deleted."""
+"""
+All current rows of the category that changed; replace the ones you hold. Not sent when rows go because their athlete
+left the game: see gameEvents.
+"""
 type GameStatsChangedEvent {
   stats: GameStats!
 }
@@ -4922,7 +4930,9 @@ extend type Mutation {
   side. An athlete who already plays for the other side of that Game
   stays there. Use when a team renames mid-season so freshly-rendered Games
   reflect the change without rewriting historical Games. League admins only.
-  Refused when the side is gone or was not made from a LeagueTeam.
+  Refused when the side is gone or was not made from a LeagueTeam, or when
+  anybody in the Game, on either side, has a number in their stats. Stats
+  whose numbers were all cleared do not count.
   Returns LeagueArchivedError once the League is archived.
   """
   refreshSideFromTeam(input: RefreshSideInput!): RefreshSideResult!
@@ -5770,10 +5780,10 @@ type Query {
     before: String
   ): ChatRoomConnection!
   """
-  Query and filter basketball stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter basketball stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   basketballStats(
-    input: BasketballStatsFilterInput!
+    input: StatsFilterInput!
     sort: [BasketballStatsSortInput!]
     first: Int
     after: String
@@ -5781,10 +5791,10 @@ type Query {
     before: String
   ): BasketballStatsConnection!
   """
-  Query and filter football offensive stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter football offensive stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   footballOffensiveStats(
-    input: FootballOffensiveStatsFilterInput!
+    input: StatsFilterInput!
     sort: [FootballOffensiveStatsSortInput!]
     first: Int
     after: String
@@ -5792,10 +5802,10 @@ type Query {
     before: String
   ): FootballOffensiveStatsConnection!
   """
-  Query and filter football defensive stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter football defensive stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   footballDefensiveStats(
-    input: FootballDefensiveStatsFilterInput!
+    input: StatsFilterInput!
     sort: [FootballDefensiveStatsSortInput!]
     first: Int
     after: String
@@ -5803,10 +5813,10 @@ type Query {
     before: String
   ): FootballDefensiveStatsConnection!
   """
-  Query and filter football special teams stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter football special teams stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   footballSpecialTeamsStats(
-    input: FootballSpecialTeamsStatsFilterInput!
+    input: StatsFilterInput!
     sort: [FootballSpecialTeamsStatsSortInput!]
     first: Int
     after: String
@@ -5814,10 +5824,10 @@ type Query {
     before: String
   ): FootballSpecialTeamsStatsConnection!
   """
-  Query and filter pickleball stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter pickleball stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   pickleballStats(
-    input: PickleballStatsFilterInput!
+    input: StatsFilterInput!
     sort: [PickleballStatsSortInput!]
     first: Int
     after: String
@@ -5825,10 +5835,10 @@ type Query {
     before: String
   ): PickleballStatsConnection!
   """
-  Query and filter tennis match stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter tennis match stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   tennisStats(
-    input: TennisStatsFilterInput!
+    input: StatsFilterInput!
     sort: [TennisStatsSortInput!]
     first: Int
     after: String
@@ -5836,10 +5846,10 @@ type Query {
     before: String
   ): TennisStatsConnection!
   """
-  Query and filter baseball batting stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter baseball batting stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   baseballBattingStats(
-    input: BaseballBattingStatsFilterInput!
+    input: StatsFilterInput!
     sort: [BaseballBattingStatsSortInput!]
     first: Int
     after: String
@@ -5847,10 +5857,10 @@ type Query {
     before: String
   ): BaseballBattingStatsConnection!
   """
-  Query and filter baseball pitching stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter baseball pitching stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   baseballPitchingStats(
-    input: BaseballPitchingStatsFilterInput!
+    input: StatsFilterInput!
     sort: [BaseballPitchingStatsSortInput!]
     first: Int
     after: String
@@ -5858,10 +5868,10 @@ type Query {
     before: String
   ): BaseballPitchingStatsConnection!
   """
-  Query and filter baseball fielding stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter baseball fielding stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   baseballFieldingStats(
-    input: BaseballFieldingStatsFilterInput!
+    input: StatsFilterInput!
     sort: [BaseballFieldingStatsSortInput!]
     first: Int
     after: String
@@ -5869,10 +5879,10 @@ type Query {
     before: String
   ): BaseballFieldingStatsConnection!
   """
-  Query and filter volleyball stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter volleyball stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   volleyballStats(
-    input: VolleyballStatsFilterInput!
+    input: StatsFilterInput!
     sort: [VolleyballStatsSortInput!]
     first: Int
     after: String
@@ -5880,10 +5890,10 @@ type Query {
     before: String
   ): VolleyballStatsConnection!
   """
-  Query and filter soccer stats. Leaves out the rows of anyone you are in a block with.
+  Query and filter soccer stats. Everybody who may see a game gets the same rows of it, in the same order.
   """
   soccerStats(
-    input: SoccerStatsFilterInput!
+    input: StatsFilterInput!
     sort: [SoccerStatsSortInput!]
     first: Int
     after: String
@@ -5983,17 +5993,18 @@ type Mutation {
   Take athletes off a game, all of them or none. In a singles game the side and its score go with the athlete.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may take off only themselves
   (GameAction.LEAVE; for everybody else GameAction.ADD_PARTICIPANTS).
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others, and in singles its side and score stay.
-  Refused when the Game is gone, the caller may not take off one of the athletes, or the Game's League or Group is
-  archived.
+  Their stats go with them: an athlete who is added again starts without any.
+  On a game whose result was entered after it was played, an account that takes itself off cannot be added back by
+  others, and in singles its side and score stay.
+  Refused when the Game is gone, the caller may not take off one of the athletes, a League's Game has begun and the
+  caller may take off only themselves, or the Game's League or Group is archived.
   An athlete who is not in the Game already counts as taken off for a caller who may take off others.
   """
   removeAthletes(input: RemoveAthletesInput!): RemoveAthletesResult!
   """
-  Remove a side of any game with its athletes and its score: a team, a singles side, or one that nobody is on.
+  Remove a side of any game with its athletes, their stats and its score: a team, a singles side, or one that nobody is
+  on.
   Only the Game's owner, an editor, or an admin of its League or Group may (GameAction.ADD_PARTICIPANTS).
-  On a game whose result was entered after it was played, the accounts on the side lose their stats for that game.
   Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
   """
   removeSide(input: RemoveSideInput!): RemoveSideResult!
@@ -6334,9 +6345,12 @@ type Subscription {
   changes. An event says what is true now, not what happened. Replace what you hold, and never combine old and new
   parts.
   Do not replace a game with one of a lower Game.revision. Of two versions of the same statistics row, keep the higher.
-  No change after the first event is left out. A subscriber that falls too far behind is ended with an error; subscribe
-  again. Someone who may no longer see the game is ended with FORBIDDEN. Someone who loses a role in a league, a group
-  or an organization is sent the game again, alone and with the same revision, if they may still see it.
+  An athlete who is taken off the game takes their statistics along, and no GameStatsChangedEvent says so: when a
+  GameChangedEvent no longer lists an athlete, drop their rows. Every other change after the first event is sent as what
+  it changed.
+  A subscriber that falls too far behind is ended with an error; subscribe again. Someone who may no longer see the game
+  is ended with FORBIDDEN. Someone who loses a role in a league, a group or an organization is sent the game again, alone
+  and with the same revision, if they may still see it.
   Nothing is sent when the game is deleted, when its league or group is archived without cancelling the game, when you
   are given a role in a league, a group or an organization, or when a block, a person's name or picture, or the name of
   a league or season changes.
@@ -6347,7 +6361,7 @@ type Subscription {
 }
 
 """
-The statistics rows of one game, by category. An empty list: there is no row you may see.
+The statistics rows of one game, by category. An empty list: there is no row yet.
 In Game.stats, null: not a category of this sport. In GameStatsChangedEvent, null: unchanged.
 """
 type GameStats {
@@ -6365,16 +6379,29 @@ type GameStats {
 }
 
 extend type Game {
-  """Every statistics row of the game that you may see. Null: they could not be read."""
+  """Every statistics row of the game, the same for everybody who may see it. Null: they could not be read."""
   stats: GameStats
 }
 
+"""One athlete's numbers in one game, whatever the category."""
+interface PlayerStats implements Node {
+    id: ID!
+    """
+    Whose place in the game these numbers belong to. The person may be without a name and an account: show "Athlete".
+    """
+    athlete: GameAthlete!
+    game: Game!
+    """Goes up by one on every save of this row."""
+    version: Long!
+}
+
 """
-Filter for basketball stats by game and/or user.
+Filter for the statistics of any category by game and/or user.
 At least one of gameIds or userIds must be provided.
 """
-input BasketballStatsFilterInput {
+input StatsFilterInput {
     gameIds: [ID!]
+    """Accounts. Games in which such a person's name is not shown to you are left out."""
     userIds: [ID!]
     """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
     shareTokens: [String!]
@@ -6383,12 +6410,10 @@ input BasketballStatsFilterInput {
 """
 Stats for basketball
 """
-type BasketballStats implements Node {
+type BasketballStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -6442,12 +6467,13 @@ input SaveBasketballStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [BasketballStatsChange!]!
 }
 
 input BasketballStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BasketballStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -6495,33 +6521,20 @@ input BasketballStatsValues {
 }
 
 type SaveBasketballStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [BasketballStats!]!
 }
 
 union SaveBasketballStatsResult = SaveBasketballStatsResponse | RefusedError
 
 """
-Filter for football offensive stats by game and/or user.
-At least one of gameIds or userIds must be provided.
-"""
-input FootballOffensiveStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Football offensive statistics for a single user in a game.
+Football offensive statistics of a single athlete in a game.
 Covers passing, rushing, and receiving.
 """
-type FootballOffensiveStats implements Node {
+type FootballOffensiveStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -6572,12 +6585,13 @@ input SaveFootballOffensiveStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [FootballOffensiveStatsChange!]!
 }
 
 input FootballOffensiveStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: FootballOffensiveStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -6631,32 +6645,19 @@ input FootballOffensiveStatsValues {
 }
 
 type SaveFootballOffensiveStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [FootballOffensiveStats!]!
 }
 
 union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | RefusedError
 
 """
-Filter for football defensive stats by game and/or user.
-At least one of gameIds or userIds must be provided.
+Football defensive statistics of a single athlete in a game.
 """
-input FootballDefensiveStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Football defensive statistics for a single user in a game.
-"""
-type FootballDefensiveStats implements Node {
+type FootballDefensiveStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -6703,12 +6704,13 @@ input SaveFootballDefensiveStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [FootballDefensiveStatsChange!]!
 }
 
 input FootballDefensiveStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: FootballDefensiveStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -6753,33 +6755,20 @@ input FootballDefensiveStatsValues {
 }
 
 type SaveFootballDefensiveStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [FootballDefensiveStats!]!
 }
 
 union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | RefusedError
 
 """
-Filter for football special teams stats by game and/or user.
-At least one of gameIds or userIds must be provided.
-"""
-input FootballSpecialTeamsStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Football special teams statistics for a single user in a game.
+Football special teams statistics of a single athlete in a game.
 Covers kicking, punting, and return stats.
 """
-type FootballSpecialTeamsStats implements Node {
+type FootballSpecialTeamsStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -6827,12 +6816,13 @@ input SaveFootballSpecialTeamsStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [FootballSpecialTeamsStatsChange!]!
 }
 
 input FootballSpecialTeamsStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: FootballSpecialTeamsStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -6881,32 +6871,19 @@ input FootballSpecialTeamsStatsValues {
 }
 
 type SaveFootballSpecialTeamsStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [FootballSpecialTeamsStats!]!
 }
 
 union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsResponse | RefusedError
 
 """
-Filter for pickleball stats by game and/or user.
-At least one of gameIds or userIds must be provided.
+Pickleball stats of a single athlete in a game.
 """
-input PickleballStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Pickleball stats for a single user in a game.
-"""
-type PickleballStats implements Node {
+type PickleballStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -6952,12 +6929,13 @@ input SavePickleballStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [PickleballStatsChange!]!
 }
 
 input PickleballStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: PickleballStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7002,33 +6980,20 @@ input PickleballStatsValues {
 }
 
 type SavePickleballStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [PickleballStats!]!
 }
 
 union SavePickleballStatsResult = SavePickleballStatsResponse | RefusedError
 
 """
-Filter for tennis stats by game and/or user.
-At least one of gameIds or userIds must be provided.
-"""
-input TennisStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Tennis match stats for a single user in a game.
+Tennis match stats of a single athlete in a game.
 Covers serving, returning, and general point play.
 """
-type TennisStats implements Node {
+type TennisStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -7095,12 +7060,13 @@ input SaveTennisStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [TennisStatsChange!]!
 }
 
 input TennisStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: TennisStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7161,32 +7127,19 @@ input TennisStatsValues {
 }
 
 type SaveTennisStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [TennisStats!]!
 }
 
 union SaveTennisStatsResult = SaveTennisStatsResponse | RefusedError
 
 """
-Filter for baseball batting stats by game and/or user.
-At least one of gameIds or userIds must be provided.
+Baseball batting statistics of a single athlete in a game.
 """
-input BaseballBattingStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Baseball batting statistics for a single user in a game.
-"""
-type BaseballBattingStats implements Node {
+type BaseballBattingStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -7233,12 +7186,13 @@ input SaveBaseballBattingStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [BaseballBattingStatsChange!]!
 }
 
 input BaseballBattingStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BaseballBattingStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7287,33 +7241,20 @@ input BaseballBattingStatsValues {
 }
 
 type SaveBaseballBattingStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [BaseballBattingStats!]!
 }
 
 union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | RefusedError
 
 """
-Filter for baseball pitching stats by game and/or user.
-At least one of gameIds or userIds must be provided.
-"""
-input BaseballPitchingStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Baseball pitching statistics for a single user in a game.
+Baseball pitching statistics of a single athlete in a game.
 inningsPitched uses standard baseball notation: 6.1 = 6⅓ innings, 6.2 = 6⅔ innings.
 """
-type BaseballPitchingStats implements Node {
+type BaseballPitchingStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -7359,12 +7300,13 @@ input SaveBaseballPitchingStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [BaseballPitchingStatsChange!]!
 }
 
 input BaseballPitchingStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BaseballPitchingStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7412,32 +7354,19 @@ input BaseballPitchingStatsValues {
 }
 
 type SaveBaseballPitchingStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [BaseballPitchingStats!]!
 }
 
 union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | RefusedError
 
 """
-Filter for baseball fielding stats by game and/or user.
-At least one of gameIds or userIds must be provided.
+Baseball fielding statistics of a single athlete in a game.
 """
-input BaseballFieldingStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Baseball fielding statistics for a single user in a game.
-"""
-type BaseballFieldingStats implements Node {
+type BaseballFieldingStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -7473,12 +7402,13 @@ input SaveBaseballFieldingStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [BaseballFieldingStatsChange!]!
 }
 
 input BaseballFieldingStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BaseballFieldingStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7503,32 +7433,19 @@ input BaseballFieldingStatsValues {
 }
 
 type SaveBaseballFieldingStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [BaseballFieldingStats!]!
 }
 
 union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | RefusedError
 
 """
-Filter for volleyball stats by game and/or user.
-At least one of gameIds or userIds must be provided.
+Volleyball stats of a single athlete in a game.
 """
-input VolleyballStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Volleyball stats for a single user in a game.
-"""
-type VolleyballStats implements Node {
+type VolleyballStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -7574,12 +7491,13 @@ input SaveVolleyballStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [VolleyballStatsChange!]!
 }
 
 input VolleyballStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: VolleyballStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7620,32 +7538,19 @@ input VolleyballStatsValues {
 }
 
 type SaveVolleyballStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [VolleyballStats!]!
 }
 
 union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | RefusedError
 
 """
-Filter for soccer stats by game and/or user.
-At least one of gameIds or userIds must be provided.
+Soccer stats of a single athlete in a game.
 """
-input SoccerStatsFilterInput {
-    gameIds: [ID!]
-    userIds: [ID!]
-    """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
-    shareTokens: [String!]
-}
-
-"""
-Soccer stats for a single user in a game.
-"""
-type SoccerStats implements Node {
+type SoccerStats implements PlayerStats & Node {
     id: ID!
-    """
-    The player, or a HiddenUser in place of someone you are in a block with (such rows are normally left out).
-    """
-    user: GameUser!
+    """Whose place in the game these numbers belong to."""
+    athlete: GameAthlete!
     game: Game!
     """Goes up by one on every save of this row."""
     version: Long!
@@ -7686,12 +7591,13 @@ input SaveSoccerStatsInput {
     gameId: ID!
     """Random id chosen by the caller and kept for every retry of this request. A request already applied for this game and category by you changes nothing and returns the current rows, whatever the game's state is now. A request is remembered for seven days; a repeat after that is taken as new. An id used by someone else or for another game or category is refused."""
     requestId: ID!
-    """1 to 200 changes, one per player."""
+    """1 to 200 changes, one per athlete."""
     stats: [SoccerStatsChange!]!
 }
 
 input SoccerStatsChange {
-    userId: ID!
+    """GameAthlete.id, of somebody who plays in this game."""
+    athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: SoccerStatsValues
     """Amounts to add to the current values. An empty value counts as 0. Never with a set of the same field."""
@@ -7726,7 +7632,7 @@ input SoccerStatsValues {
 }
 
 type SaveSoccerStatsResponse {
-    """The rows this save stored. A player for whom nothing was stored is absent, so match rows by player, never by position."""
+    """The rows this save stored. An athlete for whom nothing was stored is absent, so match rows by athlete, never by position."""
     stats: [SoccerStats!]!
 }
 
@@ -7888,22 +7794,6 @@ enum UserAction {
     """Start a chat with this user or write in the one you have. Never true for yourself."""
     SEND_MESSAGE
 }
-
-"""
-Someone you are in a block with (you blocked them, or they blocked you), shown in their place on a row of a game's
-statistics. Says nothing about who they are and carries no account id. Show "Athlete"; it links nowhere.
-"""
-type HiddenUser {
-    """
-    A handle for this person in this game's statistics, for you only. Not an account id: it differs on every other game
-    and for every other viewer, and cannot be turned into an account id. The same on every row of this game. It is not a
-    GameAthlete.id, and no mutation takes it.
-    """
-    id: ID!
-}
-
-"""Whose statistics a row holds: an account, or a HiddenUser in its place. Use __typename to tell them apart."""
-union GameUser = User | HiddenUser
 
 """Somebody who takes part: with an account, or a guest known only by a name."""
 type Person {
