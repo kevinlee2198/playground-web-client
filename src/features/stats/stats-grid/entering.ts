@@ -83,12 +83,18 @@ export function withEntry(entries: Entries, athleteId: string, field: string, en
   return Object.keys(row).length > 0 ? { ...otherRows, [athleteId]: row } : otherRows;
 }
 
+export function withRow(entries: Entries, athleteId: string, row: RowEntries): Entries {
+  let entered = entries;
+  for (const [field, entry] of Object.entries(row)) {
+    entered = withEntry(entered, athleteId, field, entry);
+  }
+  return entered;
+}
+
 export function unsent({ unsaved, request }: Entering): Entering {
   let entries = request?.entries ?? {};
   for (const [athleteId, row] of Object.entries(unsaved)) {
-    for (const [field, entry] of Object.entries(row)) {
-      entries = withEntry(entries, athleteId, field, entry);
-    }
+    entries = withRow(entries, athleteId, row);
   }
   return { unsaved: entries, request: null };
 }
