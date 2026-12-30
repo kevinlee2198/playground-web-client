@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   FormComboboxField,
   FormDateTimeField,
+  FormTextField,
 } from "@/components/ui/form-field";
 import {
   BasketballFormat,
@@ -22,7 +23,7 @@ import type { VenueDetailsFragment } from "@/graphql/place.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
-import { getFormats, type SportFormat } from "@/lib/constants";
+import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
 import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { type GameRules, getRules } from "@/features/game/game-rules";
@@ -79,6 +80,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       sportType: undefined as unknown as SportType,
       format: undefined as SportFormat | undefined,
       localStart: localDateTimeIn(startDate, deviceTimeZone()),
+      places: undefined as number | undefined,
       rules: {} as Partial<GameRules>,
       place: (venue && { ...venue, venue }) as PickedPlace | null,
       court: "",
@@ -95,6 +97,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
         statEntryMode: value.statEntryMode,
         place: value.place ? placeInputOf(value.place) : undefined,
         court: value.court || undefined,
+        places: value.places,
         sport: sportInput(value.sportType, value.format, value.rules),
       };
 
@@ -114,6 +117,11 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       : [];
   const rules = getRules(selectedSportType);
 
+  function suggestPlaces(format: SportFormat | undefined) {
+    if (form.getFieldMeta("places")?.isDirty) return;
+    form.setFieldValue("places", getPlacesAtFirst(format ?? null), { dontUpdateMeta: true });
+  }
+
   return (
     <form
       ref={formRef}
@@ -129,6 +137,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
         listeners={{
           onChange: () => {
             form.setFieldValue("format", undefined);
+            suggestPlaces(undefined);
             for (const rule of Object.keys(form.state.values.rules) as (keyof GameRules)[]) {
               form.setFieldValue(`rules.${rule}`, undefined);
             }
@@ -151,7 +160,10 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       </form.Field>
 
       {availableFormats.length > 0 && (
-        <form.Field name="format">
+        <form.Field
+          name="format"
+          listeners={{ onChange: ({ value }) => suggestPlaces(value) }}
+        >
           {(field) => (
             <FormComboboxField
               field={field}
@@ -175,6 +187,18 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
             label={t("game.form.startDate")}
             timeLabel={t("game.form.startTime")}
             required
+            readOnly={isPending}
+          />
+        )}
+      </form.Field>
+
+      <form.Field name="places">
+        {(field) => (
+          <FormTextField
+            field={field}
+            type="number"
+            label={t("game.form.places")}
+            placeholder={t("game.form.noLimit")}
             readOnly={isPending}
           />
         )}

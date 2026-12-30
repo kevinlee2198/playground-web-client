@@ -240,10 +240,14 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             gameId={game.id}
             isRecorded={game.recording !== null}
             isOfLeagueOrGroup={game.kind !== null || game.group !== null}
+            canLimitPlaces={
+              game.kind === null && game.recording === null && game.startedAt === null
+            }
             isStartFixed={game.recording !== null || game.startedAt !== null}
             currentLocalStart={game.localStart}
             metadata={game.metadata}
             sportType={game.sportType}
+            currentPlaces={game.places}
             currentPlace={game.place}
             currentCourt={game.court}
             currentVisibility={game.visibility}

@@ -2,7 +2,7 @@
 
 import { updateGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
-import { FormDateTimeField } from "@/components/ui/form-field";
+import { FormDateTimeField, FormTextField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { type GameRules, getRules, rulesOf } from "@/features/game/game-rules";
@@ -28,10 +28,12 @@ interface UpdateGameFormProps {
   gameId: string;
   isRecorded: boolean;
   isOfLeagueOrGroup: boolean;
+  canLimitPlaces: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
+  currentPlaces: number | null;
   currentPlace: PickedPlace | null;
   currentCourt: string | null;
   currentVisibility: GameVisibility;
@@ -43,6 +45,7 @@ interface UpdateGameFormProps {
 function buildDefaultValues(
   currentLocalStart: string,
   metadata: GameMetadataFragment,
+  currentPlaces: number | null,
   currentPlace: PickedPlace | null,
   currentCourt: string | null,
   currentVisibility: GameVisibility,
@@ -51,6 +54,7 @@ function buildDefaultValues(
   return {
     localStart: currentLocalStart,
     rules: rulesOf(metadata),
+    places: currentPlaces ?? undefined,
     place: currentPlace,
     court: currentCourt ?? "",
     visibility: currentVisibility,
@@ -87,10 +91,11 @@ function changedInput(
   const areRulesChanged = Object.keys(changedRules).length > 0;
   if (!areRulesChanged && Object.keys(changedGame).length === 0) return null;
 
-  const { localStart, place, visibility, statEntryMode } = changedGame;
+  const { localStart, places, place, visibility, statEntryMode } = changedGame;
   return {
     id: gameId,
     localStart,
+    places,
     place: place && placeInputOf(place),
     court: changedCourt(changedGame, value.court),
     visibility,
@@ -128,10 +133,12 @@ export function UpdateGameForm({
   gameId,
   isRecorded,
   isOfLeagueOrGroup,
+  canLimitPlaces,
   isStartFixed,
   currentLocalStart,
   metadata,
   sportType,
+  currentPlaces,
   currentPlace,
   currentCourt,
   currentVisibility,
@@ -146,6 +153,7 @@ export function UpdateGameForm({
     buildDefaultValues(
       currentLocalStart,
       metadata,
+      currentPlaces,
       currentPlace,
       currentCourt,
       currentVisibility,
@@ -200,6 +208,20 @@ export function UpdateGameForm({
               label={t("game.form.startDate")}
               timeLabel={t("game.form.startTime")}
               required
+              readOnly={isPending}
+            />
+          )}
+        </form.Field>
+      )}
+
+      {canLimitPlaces && (
+        <form.Field name="places">
+          {(field) => (
+            <FormTextField
+              field={field}
+              type="number"
+              label={t("game.form.places")}
+              placeholder={t("game.form.noLimit")}
               readOnly={isPending}
             />
           )}

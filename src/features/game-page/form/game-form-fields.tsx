@@ -25,11 +25,16 @@ function checkRules(
   }
 }
 
+function placesSchema(t: Translator) {
+  return z.int(t("game.errors.checkPlaces")).min(1, t("game.errors.checkPlaces")).nullish();
+}
+
 export function createGameFormSchema(t: Translator) {
   const schema = z
     .object({
       sportType: z.enum(SportType, t("game.form.selectSport")),
       format: z.enum(SportFormat).nullish(),
+      places: placesSchema(t),
       rules: z.custom<Partial<GameRules>>(),
     })
     .refine(
@@ -47,9 +52,11 @@ export function updateGameFormSchema(
   sportType: SportType,
   opened: Partial<GameRules>,
 ) {
-  return z
-    .any()
-    .superRefine(({ rules }, context) => checkRules(t, sportType, rules, opened, context));
+  return z.any().pipe(
+    z
+      .object({ places: placesSchema(t), rules: z.custom<Partial<GameRules>>() })
+      .superRefine(({ rules }, context) => checkRules(t, sportType, rules, opened, context)),
+  );
 }
 
 export function scrollToComplaint(complaint: Element | null) {

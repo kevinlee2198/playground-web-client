@@ -176,8 +176,35 @@ describe("CreateGameForm", () => {
       timeZone: "America/New_York",
       visibility: "PUBLIC",
       statEntryMode: "OPEN",
+      places: { Singles: 2, Doubles: 4 }[format ?? ""],
       sport,
     });
+  });
+
+  it("suggests the places of singles and doubles until the person typed a number", async () => {
+    renderForm();
+    const places = screen.getByRole("spinbutton", { name: "Places" });
+    expect(places).toHaveAttribute("placeholder", "No limit");
+
+    await choose("Select a sport", "Tennis");
+    await choose("Select a format", "Singles");
+    expect(places).toHaveValue(2);
+    await choose("Select a sport", "Baseball");
+    expect(places).toHaveValue(null);
+
+    type(/Places/, "6");
+    await choose("Select a sport", "Tennis");
+    await choose("Select a format", "Doubles");
+    expect(places).toHaveValue(6);
+    expect(await createdInput()).toMatchObject({ places: 6 });
+  });
+
+  it("sends no limit once a suggested number was cleared", async () => {
+    renderForm();
+    await choose("Select a sport", "Tennis");
+    await choose("Select a format", "Singles");
+    type(/Places/, "");
+    expect((await createdInput()).places).toBeUndefined();
   });
 
   it.each<[string, string, [string, string][]]>([
@@ -215,7 +242,9 @@ describe("CreateGameForm", () => {
     await choose("Select a sport", GAMES[sportType].name);
     openRules();
 
-    const numbers = screen.queryAllByRole("spinbutton");
+    const numbers = screen
+      .queryAllByRole("spinbutton")
+      .filter((number) => number !== screen.getByLabelText("Places"));
     expect(numbers).toHaveLength(getRules(sportType).filter(({ kind }) => kind === "number").length);
     for (const number of numbers) expect(number).not.toHaveAttribute("placeholder");
   });
@@ -426,6 +455,17 @@ describe("CreateGameForm with something missing or wrong", () => {
     const sport = screen.getByRole("combobox", { name: /^Sport/ });
     expect(sport).toHaveFocus();
     expect(sport).toHaveAccessibleDescription("Select a sport");
+    expect(mockCreateGame).not.toHaveBeenCalled();
+  });
+
+  it.each(["0", "2.5", "-1"])("does not send %s places", async (places) => {
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    type(/Places/, places);
+    pressCreate();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a whole number, 1 or more.");
+    expect(screen.getByLabelText("Places")).toHaveFocus();
     expect(mockCreateGame).not.toHaveBeenCalled();
   });
 
