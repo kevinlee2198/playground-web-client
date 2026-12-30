@@ -1,4 +1,4 @@
-# From the backend at 45a7966a004a25935f6c14a9bfe368b883956964
+# From the backend at 874370975c00022137a51c8ee0e0f37a6a4fdb8e
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -619,6 +619,11 @@ interface Community implements Node {
   the administrators of its Organization; empty for everyone else.
   """
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
+  """
+  The invitations nobody answered yet, newest first. For its administrators, and in a League also for the administrators
+  of its Organization; empty for everyone else.
+  """
+  openInvitations(first: Int, after: String): InvitationConnection!
   """The viewer's own membership. Null when the viewer is not a member or not signed in."""
   viewerMember: Member
 }
@@ -676,6 +681,14 @@ type MemberEdge implements Edge {
 type MemberConnection implements Connection {
   edges: [MemberEdge!]!
   pageInfo: PageInfo!
+}
+
+extend type GameAnswers {
+  """
+  The members of the game's Group with an account who have no place in the game, in the order in which they joined.
+  Empty for a game without a Group. Null when it is not for the viewer, and when the game is no longer ahead.
+  """
+  notAnswered(first: Int, after: String): MemberConnection
 }
 
 """A Member is listed when they match every field that is given."""
@@ -749,9 +762,9 @@ extend type Mutation {
   """
   changeMemberRole(memberId: ID!, role: MemberRole!): ChangeMemberRoleResult!
   """
-  Take a member out. Administrators only. With an account they are told, and can be invited again. In a League they are
-  then on no team of any season, and no longer the captain of one; games they are in keep them. The only
-  administrator is refused, except in a League of an Organization.
+  Take a member out. Administrators only. With an account they are told, and come back only by a new invitation: links
+  do not work for them. In a League they are then on no team of any season, and no longer the captain of one; games they
+  are in keep them. The only administrator is refused, except in a League of an Organization.
   """
   removeMember(memberId: ID!): RemoveMemberResult!
   """
@@ -1120,7 +1133,8 @@ A save is checked in this order. It is refused at the first check that fails, wi
    answered here, so nothing below can refuse it.
 4. This mode allows the save.
 5. The Game's League or Group is not archived.
-6. The Game's sport, its players and the values together. Every player is in the Game and available to the caller.
+6. The Game's sport, its players and the values together. Every player plays on a side of the Game: nobody
+   who waits, can't come or is on no side yet.
 A refused save leaves every value as it was.
 
 Game.can says beforehand whether the viewer may save: ENTER_STATS for anyone in the Game, ENTER_OWN_STATS for themself.
@@ -1356,17 +1370,63 @@ type GameSide {
   athletes: [GameAthlete!]!
   """Null until a score is entered."""
   score: SideScore
+  """What the people on this side answered. Somebody who can't come is counted here only in a League's game."""
+  answers: AnswerCount!
   """Whether the viewer may do this to the side right now. False for a visitor."""
   can(action: GameSideAction!): Boolean!
+}
+
+"""What somebody said about coming to a game that has not started."""
+enum GameAnswer {
+  IN
+  """On the waiting list, because no place was free. Never sent: say IN."""
+  WAITING
+  """Can't come."""
+  OUT
+}
+
+"""How many people gave which answer."""
+type AnswerCount {
+  """Said they come, guests included."""
+  in: Int!
+  """
+  Have not answered: who was put on a team by a League and, for a whole game, every member of its Group with an account
+  who has no place in the game. Null when it is not for the viewer, and when the game is no longer ahead.
+  """
+  notAnswered: Int
+  """Said they can't come. Null when it is not for the viewer."""
+  cannot: Int
+}
+
+"""
+The answers to a game. Who waits, who can't come and who has not answered is only for the game's owner and editors, the
+members of its Group and the admins of its League.
+"""
+type GameAnswers {
+  count: AnswerCount!
+  """How many people are on the waiting list."""
+  waitingCount: Int!
+  """Who plays and is on no side yet."""
+  withoutSide: [GameAthlete!]!
+  """The waiting list, first in line first; those without a name come last. Null when it is not for the viewer."""
+  waiting: [GameAthlete!]
+  """Null when it is not for the viewer."""
+  cannot: [GameAthlete!]
 }
 
 """What a person may do about a GameSide."""
 enum GameSideAction {
   """
   Join this team, with addAthlete, or with moveAthlete for a viewer who is on another team of the game. False when it is
-  full, and always in a singles game: ask the game.
+  full, when no place in the game is free for the viewer, and always in a singles game: ask the game.
   """
   JOIN
+  """
+  Say "I'm in" on this team, with answerGame, before the game starts; also for a viewer who is in and on another team or
+  on none. False when the team is full, when no place in the game is free for the viewer, and always in a singles game
+  and a League's game.
+  """
+  ANSWER
 }
 
 """One person's place in one game."""
@@ -1374,6 +1434,13 @@ type GameAthlete {
   """The place's id, not the person's. It means nothing outside this game."""
   id: ID!
   person: Person!
+  """
+  Null when they have not answered, and when it is not for the viewer (see GameAnswers). The viewer always gets their own,
+  and everybody gets IN outside a League's game.
+  """
+  answer: GameAnswer
+  """Where they are on the waiting list, from 1. Null for who does not wait, and when the answer is null."""
+  waitingPosition: Int
 }
 
 """
@@ -1467,6 +1534,11 @@ type Game implements Node {
   LogGameInput.sides in a logged game, and otherwise the order in which they were added.
   """
   sides: [GameSide!]!
+  """How many people can be in. Null means no limit. Always null in a League's game."""
+  places: Int
+  """The viewer's own place, whatever they answered. Null when they have none, and for a visitor."""
+  viewerAthlete: GameAthlete
+  answers: GameAnswers!
   """
   Media (images, videos, links) attached to this game.
   """
@@ -1516,7 +1588,10 @@ type ViewerFollowingUsers {
 }
 
 extend type Game {
-  """Whether the viewer may do this to the game right now. False for a visitor."""
+  """
+  Whether the viewer may do this to the game right now. False for a visitor, except ANSWER: a visitor gets what somebody
+  who signs in and has no place in the game would get.
+  """
   can(action: GameAction!): Boolean!
 }
 
@@ -1543,6 +1618,12 @@ enum GameAction {
   MODERATE_MEDIA
   """Join a singles game. False when it is full, and always in a team game: ask the side."""
   JOIN
+  """
+  Say "I'm in", with answerGame. False for a viewer who said so already, and once the game has started. Stays true when
+  no place is free: the viewer is then put on the waiting list. A viewer who plays, waits or gets true may also say that
+  they can't come.
+  """
+  ANSWER
   """
   Take oneself off the game. False in a league game that has begun: its start time has passed, or it was started,
   finalized or forfeited before that. A cancelled game has not begun. Whoever may ADD_PARTICIPANTS can take themselves
@@ -1684,7 +1765,10 @@ input AddAthleteInput {
   """
   requestId: ID!
   gameId: ID!
-  """The team. Needed in a team game, refused in a singles game, where the athlete gets a side of their own."""
+  """
+  The team. Refused in a singles game. Needed in a team game, except before the start when it is not a League's: without
+  one the athlete is in and on no team yet.
+  """
   sideId: ID
   athlete: NewAthleteInput!
 }
@@ -1697,8 +1781,25 @@ input NewAthleteInput @oneOf {
 }
 
 type AddAthleteResponse {
-  """The side the athlete is on."""
-  side: GameSide!
+  """The side the athlete is on. Null when they are on none yet."""
+  side: GameSide
+}
+
+"""Your own answer to a game."""
+input AnswerGameInput {
+  gameId: ID!
+  """IN or OUT. WAITING is refused: whether somebody waits follows from the free places."""
+  answer: GameAnswer!
+  """
+  The team to be on, together with IN. Refused in a singles game and in a League's game. Who goes on the waiting list
+  is on no team.
+  """
+  sideId: ID
+}
+
+type AnswerGameResponse {
+  """Game.viewerAthlete says whether the caller is in or waits."""
+  game: Game!
 }
 
 input MoveAthleteInput {
@@ -1840,6 +1941,8 @@ input CreateGameInput {
   Defaults to OPEN if not provided.
   """
   statEntryMode: StatEntryMode
+  """How many people can be in. Omit for no limit."""
+  places: PositiveInt
 }
 
 """When a game was played, at the place."""
@@ -1926,6 +2029,12 @@ input UpdateGameInput {
   visibility: GameVisibility
   """Omit to leave unchanged. Null is refused. Fixed at SELF_REPORT on a game whose result was entered after it was played."""
   statEntryMode: StatEntryMode
+  """
+  How many people can be in. Omit to leave unchanged. Null removes the limit. A number is refused in a League's game.
+  With more places the first ones waiting are in, except on the last day before the start; with fewer, nobody is out.
+  In a singles game with 2 places everybody who is in has a side of their own, with any other number nobody has.
+  """
+  places: PositiveInt
 }
 
 """
@@ -2060,6 +2169,7 @@ union FinalizeGameResultsResult = FinalizeGameResultsResponse | RefusedError
 union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | RefusedError
 union CancelGameResult = CancelGameResponse | RefusedError
 union AddSideResult = AddSideResponse | RefusedError | InputError
+union AnswerGameResult = AnswerGameResponse | RefusedError
 union AddAthleteResult = AddAthleteResponse | RefusedError | InputError
 union MoveAthleteResult = MoveAthleteResponse | RefusedError
 union RemoveAthletesResult = RemoveAthletesResponse | RefusedError
@@ -2120,7 +2230,7 @@ type GameChangedEvent {
 
 """
 All current rows of the category that changed; replace the ones you hold. Not sent when rows go because their athlete
-left the game: see gameEvents.
+does not play any more: see gameEvents.
 """
 type GameStatsChangedEvent {
   stats: GameStats!
@@ -2192,10 +2302,6 @@ type DeclineGameInvitationResponse {
 
 type CancelGameInvitationResponse {
   invitation: GameInvitation!
-}
-
-type InvitationNotFoundError implements Error {
-  message: String!
 }
 
 union SendGameInvitationsResult = SendGameInvitationsResponse | RefusedError
@@ -2638,6 +2744,8 @@ type Group implements Community & Node {
   chatRoom: ChatRoom
   """Who is in this Group now: administrators first, then everybody by when they joined. Empty for who is not in it."""
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
+  """The invitations nobody answered yet, newest first. For its administrators; empty for everyone else."""
+  openInvitations(first: Int, after: String): InvitationConnection!
   """Whether the viewer may do this right now."""
   can(action: GroupAction!): Boolean!
   """The viewer's own membership. Null when the viewer is not a member."""
@@ -2650,6 +2758,8 @@ enum GroupAction {
   UPDATE
   """Add somebody without an account, for its administrators. False once it is archived."""
   ADD_MEMBER
+  """Invite people and share the link, for its administrators. False once it is archived."""
+  INVITE
   """False for who is not a member, and for the only administrator."""
   LEAVE
 }
@@ -2764,88 +2874,33 @@ extend type Mutation {
   archiveGroup(groupId: ID!): ArchiveGroupResult!
 }
 
-"""
-Lifecycle status of an `Invitation`.
+"""Which of the three a Community is."""
+enum CommunityKind {
+  LEAGUE
+  GROUP
+  ORGANIZATION
+}
 
-- `SENT`: active, awaiting response. Only `SENT` invitations can transition.
-- `ACCEPTED`: invitee accepted; membership was created in the same transaction.
-- `DECLINED`: invitee declined. Terminal. Firing `declineInvitation` on a
-  direct-add invite sends notification #3 to the inviter; no notification
-  is fired for link-based or email-only invites.
-- `REVOKED`: an Admin revoked the invitation before it was answered, or its
-  League or Group was archived. Terminal. A new send to the same recipient
-  auto-revokes the prior `SENT` invitation and starts fresh.
-- `EXPIRED`: Quartz `InvitationExpirySweepJob` flipped a `SENT` invitation
-  past its `expiresAt`. Terminal.
-"""
-enum InvitationStatus {
-  SENT
-  ACCEPTED
-  DECLINED
-  REVOKED
-  EXPIRED
+"""What somebody who is asked to join sees of a League, a Group or an Organization before they are in it."""
+type CommunityPreview {
+  id: ID!
+  kind: CommunityKind!
+  name: String!
 }
 
 """
-An outstanding or historical invitation to join a League or Group.
-
-Exactly one of `email` or `invitee` is set at creation time (CHECK
-constraint). Once accepted, `acceptedBy` identifies the user who performed
-the accept — this may differ from `invitee` when an email invitation is
-accepted by a user whose account email matches but whose user id was
-unknown at send time.
-
-Viewer permissions:
-- Admins of the `owner` aggregate can read all fields.
-- The `invitee` (if set) can read their own invitation; its `owner` stays
-  null until they can read the aggregate (e.g. after accepting).
-- Token-gated reads (see `resolveInvite` query) return an `InvitePreview`
-  rather than this full type.
+An open invitation to join a League, a Group or an Organization. Who accepts becomes a MEMBER, and in an Organization
+an ADMIN. It stays open until it is answered or revoked, until its community is archived, or until the person joins in
+another way.
 """
 type Invitation implements Node {
   id: ID!
-  """Which aggregate kind this invitation targets (`LEAGUE` or `GROUP`)."""
-  ownerType: OwnerType!
-  """The League or Group this belongs to. Null when the viewer cannot read the owner."""
-  owner: Community
-  """
-  Invited email address. Null when the invitation is direct-add against a
-  known user (in which case `invitee` is populated).
-  """
-  email: String
-  """
-  Invited user. Null when the invitation is email-only (no matching user at
-  send time). Exactly one of `email` or `invitee` is non-null.
-  """
-  invitee: User
-  """User who sent the invitation."""
-  invitedBy: User!
-  """Role the invitee will receive on accept."""
-  role: InvitationRole!
-  """Current lifecycle status."""
-  status: InvitationStatus!
-  """
-  The user who accepted this invitation. Usually equal to `invitee`; may
-  differ for email invites accepted by a matched-by-email user. Null until
-  `status = ACCEPTED`.
-  """
-  acceptedBy: User
-  """When the invitation expires. Server clamps max expiry per the module policy."""
-  expiresAt: DateTime!
-  """When the invitation was initially sent."""
+  community: CommunityPreview!
+  """Who is invited. In a block, name and user are null."""
+  invitee: Person!
+  """Who sent it. In a block, name and user are null."""
+  invitedBy: Person!
   sentAt: DateTime!
-  """
-  When the most recent lifecycle event fired (resend, accept, revoke,
-  decline, expire). Drives list ordering when sorting by activity.
-  """
-  lastEventAt: DateTime!
-  """
-  True exactly when `acceptInvitation` would answer this invitation's
-  recipient with `InvitationOwnerArchivedError`: the owning League or Group is
-  archived and the invitation is `SENT` or `REVOKED` and not past `expiresAt`.
-  `owner` stays null for a viewer who cannot read it.
-  """
-  ownerArchived: Boolean!
 }
 
 type InvitationEdge implements Edge {
@@ -2853,651 +2908,138 @@ type InvitationEdge implements Edge {
   node: Invitation!
 }
 
-"""
-Connection of `Invitation` rows. Cursor-based pagination; no `totalCount`
-— clients that need counters should page to exhaustion.
-"""
 type InvitationConnection implements Connection {
   edges: [InvitationEdge!]!
   pageInfo: PageInfo!
 }
 
-"""Which kind of token `resolveInvite` resolved."""
-enum InviteTokenKind {
-  """A targeted `Invitation`; acted on by `acceptInvitation`."""
-  INVITATION
-  """A shareable `InviteLink`; acted on by `redeemInviteLink`."""
-  INVITE_LINK
-}
-
 """
-Token-resolved preview of an `Invitation` or `InviteLink`, returned by the
-public `resolveInvite(token)` query. Exposes only the fields a
-not-yet-authenticated recipient needs to make an accept/decline decision —
-no full membership rosters, no Admin-only fields.
-
-Member count coarsening: exact for PUBLIC Leagues (viewable anyway);
-rounded down to the nearest 5 (min 5) for UNLISTED Leagues and all
-Groups to avoid leaking precise headcounts.
+The one good link of a League or a Group. Everybody who opens it can join as a MEMBER, any number of people, until it
+expires or is revoked. What goes into the address is in ShareInviteLinkResponse only.
 """
-type InvitePreview {
-  """Display name of the owning `League` or `Group`."""
-  ownerName: String!
-  """Which aggregate kind is being joined."""
-  ownerType: OwnerType!
-  """
-  Sport of the owning aggregate. Null when the aggregate itself has no
-  required sport (e.g., a multi-sport Group where series set their own
-  sport).
-  """
-  sport: SportType
-  """
-  Current member count. Exact for PUBLIC Leagues; coarsened (floor to 5,
-  minimum 5) for UNLISTED Leagues and all Groups.
-  """
-  memberCount: Int!
-  """The user who sent the invitation. Null for untargeted invite links."""
-  invitedByUser: User
-  """
-  Up to 3 Admins of the owning aggregate (by join date ASC) for social
-  proof in the preview UI.
-  """
-  displayAdmins: [User!]!
-  """
-  Which mutation acts on this token: `acceptInvitation` (`INVITATION`) or
-  `redeemInviteLink` (`INVITE_LINK`).
-  """
-  kind: InviteTokenKind!
-  """SENT for an actionable token; REVOKED when ownerArchived is true."""
-  status: InvitationStatus!
-  """
-  When the underlying token expires. Null for links without an expiry.
-  """
-  expiresAt: DateTime
-  """
-  Remaining redemptions on an invite link. Null for `Invitation` tokens
-  (which are one-shot) and for links without a max-uses cap.
-  """
-  usesRemaining: Int
-  """
-  True when the owning League or Group is archived: the token would work on
-  an active owner, but nobody can join now. `status` is REVOKED then, so a
-  client that gates Join on SENT stays correct.
-  """
-  ownerArchived: Boolean!
-}
-
-"""
-Shareable link that grants the `role` in the owning aggregate to any user
-who redeems its token. Use `createInviteLink` to mint, `redeemInviteLink`
-to consume. Atomic `usesRemaining` decrement guards against concurrent
-redeems exceeding the cap.
-
-Existing-member redeem is a no-op (returns success). Re-visiting the same
-link as a user who has already redeemed and is still a member is a no-op;
-if the League or Group is archived, a former member gets
-`InvitationOwnerArchivedError` instead.
-"""
-type InviteLink implements Node {
+type InviteLink {
   id: ID!
-  """Which aggregate kind this link targets."""
-  ownerType: OwnerType!
-  """The League or Group this belongs to. Null when the viewer cannot read the owner."""
-  owner: Community
-  """User who created the link."""
-  createdBy: User!
-  """
-  Last 6 characters of the token, prefixed with an ellipsis (e.g. `…abc123`).
-  Safe to display to Admins in the UI; the full token is never returned
-  outside the redeem flow.
-  """
-  tokenPreview: String!
-  """Role granted on redeem. Always `MEMBER` in v1 — links cannot mint Admins."""
-  role: InvitationRole!
-  """
-  Total redemption cap at creation time. Null for unlimited links.
-  Immutable post-create.
-  """
-  maxUses: Int
-  """
-  Remaining redemptions. Null when `maxUses` is null (unlimited).
-  Decremented atomically on each successful redeem.
-  """
-  usesRemaining: Int
-  """Expiry instant. Null for links that do not expire."""
-  expiresAt: DateTime
-  """
-  When the link was revoked. Null until `revokeInviteLink` is called or its
-  League or Group is archived.
-  """
-  revokedAt: DateTime
-  """
-  Admin who revoked the link, if revoked. Null when the link was revoked by
-  archiving its League or Group.
-  """
-  revokedBy: User
-  createdDate: DateTime!
+  expiresAt: DateTime!
 }
 
-type InviteLinkEdge implements Edge {
-  cursor: String!
-  node: InviteLink!
+"""What the page of an invite link shows, also to somebody who is not signed in."""
+type InviteLinkPage {
+  community: CommunityPreview!
+  """Null when the Group has no sport."""
+  sport: SportType
+  """Whether everybody can see who is in it, as in a PUBLIC League. Otherwise only those who are in it can."""
+  namesArePublic: Boolean!
 }
 
-"""
-Connection of `InviteLink` rows. Cursor-based pagination; no `totalCount`.
-"""
-type InviteLinkConnection implements Connection {
-  edges: [InviteLinkEdge!]!
-  pageInfo: PageInfo!
-}
-
-"""
-Identifies the recipient of an `Invitation`. Exactly one field must be set
-(enforced by `@oneOf`). User-id path is used for direct-add against known
-users; email path covers outreach to non-users (the account may or may not
-exist at send time).
-"""
-input InvitationRecipientInput @oneOf {
-  """Database id of an existing `PlaygroundUser`."""
-  userId: ID
-  """
-  Email address. Rejected until email delivery ships: `sendInvitations`
-  returns `EmailInvitationsUnavailableError` for the whole batch when any
-  recipient sets this field. Invite existing users by `userId` instead.
-  """
-  email: String
-}
-
-"""
-Identifies the owning aggregate of an `Invitation` or `InviteLink`.
-Exactly one field must be set.
-"""
-input OwnerRefInput @oneOf {
-  leagueId: ID
-  groupId: ID
-}
-
-"""
-Batch invitation send. Server-side caps:
-- `recipients` length ≤ 200 per call (requirements §3.16); over-cap
-  requests return `InvitationBatchCapExceededError`.
-- Email recipients are not supported yet: any email recipient rejects the
-  whole batch with `EmailInvitationsUnavailableError` and nothing is sent.
-- Per-caller rate limit (Bucket4j) on `(ownerId, invitedByUserId)`;
-  exceeding returns `RateLimitError` with `retryAfterSeconds`.
-
-Deduplication: duplicate recipients (same email or userId) within the same
-call are collapsed server-side; the returned `skippedDuplicates` list
-echoes the dropped values so the client can reconcile.
-
-If a `SENT` invitation already exists for the same owner + recipient, it
-is auto-revoked and replaced by the new row (preserves dedupe semantics
-without violating uniqueness).
-"""
-input SendInvitationsInput {
-  """Which aggregate (League or Group) to invite into."""
-  owner: OwnerRefInput!
-  """Recipients to invite. Max 200 per call."""
-  recipients: [InvitationRecipientInput!]!
-  """Role the invitees will receive on accept. Defaults to `MEMBER`."""
-  role: InvitationRole = MEMBER
-}
-
-"""
-Create a new `InviteLink` on the given owner. The plaintext token is
-returned exactly once in the response; only `tokenPreview` is retrievable
-afterwards.
-"""
-input CreateInviteLinkInput {
-  owner: OwnerRefInput!
-  """
-  Total redemption cap. Null = unlimited. Must be > 0 when set.
-  Bounded by server-side per-aggregate policy.
-  """
-  maxUses: Int
-  """Expiry instant. Null = never expires. Must be in the future when set."""
-  expiresAt: DateTime
-}
-
-"""
-Accept an invitation. Exactly one identifier must be supplied:
-- `invitationId`: used by in-app direct-add recipients (already
-  authenticated, clicked an in-app notification).
-- `token`: used by email / deep-link recipients clicking a mailer link.
-  The caller must be the invited account, or hold a verified email equal
-  to the invitation's email (case-insensitive); anyone else gets
-  `InvitationRecipientMismatchError`.
-"""
-input AcceptInvitationInput @oneOf {
-  invitationId: ID
-  token: String
-}
-
-"""
-Redeem an `InviteLink`. Token is always required (links have no stable id
-surface for non-Admin callers — only the token).
-"""
-input RedeemInviteLinkInput {
-  token: String!
-}
-
-"""
-Successful batch send. `invitations` contains every row that was actually
-persisted (deduped + auto-revoked priors are replaced, not duplicated).
-`skippedDuplicates` lists the duplicate keys within the call that were
-collapsed.
-"""
-type SendInvitationsResponse {
+type InviteMembersResponse {
+  """Those of the people asked who were in it already."""
+  members: [Member!]!
+  """The open invitation of everyone asked who has one now, whether it was sent now or before."""
   invitations: [Invitation!]!
-  """
-  Recipient keys that were collapsed as duplicates of another recipient in
-  the same call. Emails are lowercased; user ids are stringified.
-  """
-  skippedDuplicates: [String!]!
-}
-
-type ResendInvitationResponse {
-  invitation: Invitation!
-}
-
-type RevokeInvitationResponse {
-  invitation: Invitation!
+  """The accounts asked that are not in it and have no open invitation now. Why is never said."""
+  notInvited: [ID!]!
 }
 
 type AcceptInvitationResponse {
-  invitation: Invitation!
+  """What the viewer is in now."""
+  community: Community!
 }
 
 type DeclineInvitationResponse {
-  invitation: Invitation!
+  invitationId: ID!
 }
 
-"""
-Response for `createInviteLink`. The plaintext `token` is returned exactly
-once and cannot be retrieved afterwards; Admins viewing the link later
-will only see `InviteLink.tokenPreview`.
-"""
-type CreateInviteLinkResponse {
+type RevokeInvitationResponse {
+  invitationId: ID!
+}
+
+type ShareInviteLinkResponse {
   inviteLink: InviteLink!
-  """Plaintext token. Show once and never again."""
+  """What `inviteLink` and `joinByLink` take. Whoever has it can join: never log it."""
   token: String!
 }
 
 type RevokeInviteLinkResponse {
-  inviteLink: InviteLink!
-}
-
-"""
-Response for `redeemInviteLink`. `alreadyMember` is true when the redeemer
-was already a member of the owning aggregate (the redemption is a no-op
-but still succeeds; `usesRemaining` is NOT decremented in this case).
-"""
-type RedeemInviteLinkResponse {
-  inviteLink: InviteLink!
-  """True when the redeemer was already a member — redemption was a no-op."""
-  alreadyMember: Boolean!
-}
-
-"""
-A Bucket4j rate limit was hit on a mutation (send / resend / dispute /
-report-issue / etc.). Caller should back off for at least
-`retryAfterSeconds` before retrying.
-
-This type is shared across every rate-limited mutation in the leagues
-module. Subsequent schema files (`league/schedule.graphqls`,
-`league/game-result.graphqls`) reference this type by name rather than
-redefining it.
-"""
-type RateLimitError implements Error {
-  message: String!
-  """
-  Seconds the caller must wait before the bucket will accept another
-  request. Derived from `Bucket4j.estimateAbilityToConsume(...)
-  .getNanosToWaitForRefill()` with `Math.ceil(nanos / 1e9)`, so the value
-  is always >= 1 when returned.
-  """
-  retryAfterSeconds: Int!
-}
-
-"""
-The owning `League` or `Group` referenced by an invitation operation does
-not exist or is not visible to the caller. Used in PR 4
-before aggregate-specific `LeagueNotFoundError` / `GroupNotFoundError` are
-introduced; subsequent schemas may narrow this to the aggregate-specific
-variant.
-"""
-type InvitationOwnerNotFoundError implements Error {
-  message: String!
-  ownerType: OwnerType!
-  ownerId: ID!
-}
-
-"""
-The invitation is past its `expiresAt` and was swept to `EXPIRED`. The
-invitee may request a fresh send from the aggregate Admin.
-"""
-type InvitationExpiredError implements Error {
-  message: String!
-  invitationId: ID!
-}
-
-"""
-The invitation has already been answered (`ACCEPTED` / `DECLINED` /
-`REVOKED` / `EXPIRED`) and cannot accept a new response. Returned by
-`acceptInvitation`, `declineInvitation`, and `revokeInvitation` when the
-row is not in `SENT` state.
-"""
-type InvitationAlreadyRespondedError implements Error {
-  message: String!
-  invitationId: ID!
-  currentStatus: InvitationStatus!
-}
-
-"""This invitation was sent to a different account. Fixed copy; never echoes the invited email or account."""
-type InvitationRecipientMismatchError implements Error & AuthorizationError {
-  message: String!
-}
-
-"""Email invitations are not available yet. Invite existing users by id or share an invite link."""
-type EmailInvitationsUnavailableError implements Error {
-  message: String!
-}
-
-"""
-The batch exceeded the 200-recipient cap for `sendInvitations`.
-"""
-type InvitationBatchCapExceededError implements Error {
-  message: String!
-  """Number of recipients supplied by the caller."""
-  submittedCount: Int!
-  """Server-enforced maximum (currently 200)."""
-  maxCount: Int!
-}
-
-type InviteLinkNotFoundError implements Error {
-  message: String!
-}
-
-"""
-The link's `usesRemaining` reached 0. Terminal — Admins must mint a new
-link.
-"""
-type InviteLinkExhaustedError implements Error {
-  message: String!
   linkId: ID!
 }
 
-"""
-The link was revoked by an Admin before this redemption attempt.
-"""
-type InviteLinkRevokedError implements Error {
-  message: String!
-  linkId: ID!
+type JoinByLinkResponse {
+  """What the viewer is in now."""
+  community: Community!
 }
 
-"""
-The link is past its `expiresAt`. Terminal.
-"""
-type InviteLinkExpiredError implements Error {
-  message: String!
-  linkId: ID!
-}
+union InviteMembersResult = InviteMembersResponse | InputError | RefusedError | RateLimitedError
 
-"""
-The League or Group is archived and is not accepting new members. Returned
-only to the invitation's recipient (for a SENT or REVOKED, unexpired
-invitation), to a holder of a link that would otherwise still work (not
-revoked by an Admin, expired or used up), or to a former member re-using an
-unexpired link they already redeemed (not revoked by an Admin). Carries no owner id: the caller may not
-be able to read the owner.
-"""
-type InvitationOwnerArchivedError implements Error {
-  message: String!
-  ownerType: OwnerType!
-}
+union AcceptInvitationResult = AcceptInvitationResponse | RefusedError
 
-union SendInvitationsResult =
-    SendInvitationsResponse
-  | InvitationOwnerNotFoundError
-  | InsufficientLeagueRoleError
-  | InsufficientGroupRoleError
-  | InvitationBatchCapExceededError
-  | EmailInvitationsUnavailableError
-  | LeagueArchivedError
-  | GroupArchivedError
-  | RateLimitError
+union DeclineInvitationResult = DeclineInvitationResponse | RefusedError
 
-union ResendInvitationResult =
-    ResendInvitationResponse
-  | InvitationNotFoundError
-  | InsufficientLeagueRoleError
-  | InsufficientGroupRoleError
-  | LeagueArchivedError
-  | GroupArchivedError
-  | InvitationAlreadyRespondedError
-  | InvitationExpiredError
-  | RateLimitError
+union RevokeInvitationResult = RevokeInvitationResponse | RefusedError
 
-union RevokeInvitationResult =
-    RevokeInvitationResponse
-  | InvitationNotFoundError
-  | InsufficientLeagueRoleError
-  | InsufficientGroupRoleError
-  | InvitationAlreadyRespondedError
+union ShareInviteLinkResult = ShareInviteLinkResponse | RefusedError
 
-union AcceptInvitationResult =
-    AcceptInvitationResponse
-  | InvitationNotFoundError
-  | InvitationAlreadyRespondedError
-  | InvitationExpiredError
-  | InvitationRecipientMismatchError
-  | InvitationOwnerArchivedError
+union RevokeInviteLinkResult = RevokeInviteLinkResponse | RefusedError
 
-union DeclineInvitationResult =
-    DeclineInvitationResponse
-  | InvitationNotFoundError
-  | InvitationAlreadyRespondedError
-  | InvitationExpiredError
-  | InvitationRecipientMismatchError
-
-union CreateInviteLinkResult =
-    CreateInviteLinkResponse
-  | InvitationOwnerNotFoundError
-  | InvalidInputError
-  | RateLimitError
-  | InsufficientLeagueRoleError
-  | InsufficientGroupRoleError
-  | LeagueArchivedError
-  | GroupArchivedError
-
-union RevokeInviteLinkResult =
-    RevokeInviteLinkResponse
-  | InviteLinkNotFoundError
-  | InsufficientLeagueRoleError
-  | InsufficientGroupRoleError
-
-union RedeemInviteLinkResult =
-    RedeemInviteLinkResponse
-  | InviteLinkNotFoundError
-  | InviteLinkExhaustedError
-  | InviteLinkRevokedError
-  | InviteLinkExpiredError
-  | InvitationOwnerArchivedError
+union JoinByLinkResult = JoinByLinkResponse | RefusedError
 
 extend type Query {
+  """The viewer's own open invitations, newest first. Requires authentication."""
+  myInvitations(first: Int, after: String): InvitationConnection!
   """
-  Resolve an invitation or invite-link token to a minimal preview suitable
-  for rendering an accept/decline landing page. Token-gated: the caller
-  does not need to be authenticated, but anonymous callers cannot act on
-  the preview (they must sign in to call `acceptInvitation` /
-  `redeemInviteLink`). Returns null when the token is unknown, revoked by an
-  Admin, expired or used up. When the owning League or Group is archived, an
-  invite link or invitation that would otherwise still work resolves with
-  ownerArchived = true and status REVOKED.
+  The page of an invite link, also for somebody who is not signed in. Null for every link that does not work for the
+  viewer: a wrong one, one that expired or was revoked, one of an archived League or Group, and any link of one that
+  the viewer was removed from.
   """
-  resolveInvite(token: String!): InvitePreview
+  inviteLink(token: String!): InviteLinkPage
 }
 
 extend type Mutation {
   """
-  Send one or more invitations to join a League or Group. Batch cap 200
-  per call. Rate-limited per `(ownerId, invitedByUserId)`. Duplicates
-  within the batch are collapsed and echoed in `skippedDuplicates`; a
-  prior `SENT` invitation for the same owner + recipient is auto-revoked
-  before the new row is written.
+  Invite accounts to a League, a Group or an Organization. Its administrators only. The people are told. Who has an
+  open invitation keeps it and is not told again.
 
-  A caller who cannot read the owner (or an owner that does not exist)
-  gets `InvitationOwnerNotFoundError`; a caller who can read it but is not
-  its Admin gets `InsufficientLeagueRoleError` / `InsufficientGroupRoleError`.
-
-  An Admin of an archived League or Group gets `LeagueArchivedError` /
-  `GroupArchivedError` for every call, an empty `recipients` list included.
+  Somebody in a block with the caller, or who declined and was never in it after that, is in notInvited, without a
+  reason. No account at all, or more than 60 at once, must be fixed; nobody can send more than 60 new invitations in an
+  hour. Refused once it is archived.
   """
-  sendInvitations(input: SendInvitationsInput!): SendInvitationsResult!
-
+  inviteMembers(in: CommunityRefInput!, userIds: [ID!]!): InviteMembersResult!
   """
-  Re-send an existing `SENT` invitation, extending `expiresAt` to the
-  server's default window and refreshing `lastEventAt`. Rate-limited.
-
-  Checks run in order: a caller who cannot read the invitation or its
-  owner gets `InvitationNotFoundError`; a non-Admin of the owner gets
-  `InsufficientLeagueRoleError` / `InsufficientGroupRoleError`; an Admin of
-  an archived League or Group gets `LeagueArchivedError` /
-  `GroupArchivedError`, whatever the invitation's state; only then does a
-  terminal or expired invitation yield
-  `InvitationAlreadyRespondedError` / `InvitationExpiredError`.
+  Join by an invitation. For the invitee only. Accepting it again while the viewer is in changes nothing. Refused when
+  it was declined, revoked or used before, also by joining in another way.
   """
-  resendInvitation(invitationId: ID!): ResendInvitationResult!
-
+  acceptInvitation(invitationId: ID!): AcceptInvitationResult!
   """
-  Revoke a still-pending invitation. Only Admins of the owning aggregate
-  can call this. Terminal for the invitation row.
-
-  Checks run in order: a caller who cannot read the invitation or its
-  owner gets `InvitationNotFoundError`; a non-Admin of the owner gets
-  `InsufficientLeagueRoleError` / `InsufficientGroupRoleError`; only then
-  does a non-`SENT` invitation yield `InvitationAlreadyRespondedError`.
-  """
-  revokeInvitation(invitationId: ID!): RevokeInvitationResult!
-
-  """
-  Accept an invitation. See `AcceptInvitationInput` for the token vs.
-  invitation-id path distinction. An unknown token, or an invitation id
-  the caller cannot read, gets `InvitationNotFoundError`; a caller who is
-  not the recipient gets `InvitationRecipientMismatchError` whatever the
-  invitation's status, so only the recipient learns that it is expired
-  (`InvitationExpiredError`) or already answered
-  (`InvitationAlreadyRespondedError`). When the League or Group is archived,
-  the recipient of a `SENT` or `REVOKED` invitation that is not past
-  `expiresAt` gets `InvitationOwnerArchivedError`. On success, atomically:
-  - sets `status = ACCEPTED` + `acceptedBy`
-  - creates the `Member` with the invited role
-  - emits `MembershipChanged`, which drives the chat-room sync
-  - fires notification #2 `INVITATION_ACCEPTED` to the inviter
-  """
-  acceptInvitation(input: AcceptInvitationInput!): AcceptInvitationResult!
-
-  """
-  Decline an invitation. For direct-add invitations, fires notification #3
-  `INVITATION_DECLINED` to the inviter; for email-only or link-derived
-  invitations, no notification is sent (declining an email outreach is
-  silent).
-
-  Only the invitee can decline. A caller who cannot read the invitation
-  gets `InvitationNotFoundError`; one who can read it but is not the
-  invitee (an Admin of the owner) gets `InvitationRecipientMismatchError`.
-  Expiry and already-answered errors are returned only to the invitee.
+  Say no to an invitation. For the invitee only. Nobody is told, and administrators cannot invite the viewer again;
+  a link still works. Declining it again changes nothing.
   """
   declineInvitation(invitationId: ID!): DeclineInvitationResult!
-
+  """Take an open invitation back. Administrators only. Nobody is told. Revoking it again changes nothing."""
+  revokeInvitation(invitationId: ID!): RevokeInvitationResult!
   """
-  Mint a new shareable `InviteLink`. The plaintext token is returned
-  exactly once on the response — Admins viewing the link afterwards will
-  only see `InviteLink.tokenPreview`. In v1, links can only grant
-  `MEMBER` role (Admin role is reserved for direct-add invitations).
-
-  An Admin of an archived League or Group gets `LeagueArchivedError` /
-  `GroupArchivedError`, invalid input included.
+  Give the link of a League or a Group and make it good for 30 days from now. Administrators only. There is one link:
+  sharing again gives the same one, until it is revoked. Refused for an Organization, which people join by invitation
+  only, and once it is archived.
   """
-  createInviteLink(input: CreateInviteLinkInput!): CreateInviteLinkResult!
-
+  shareInviteLink(in: CommunityRefInput!): ShareInviteLinkResult!
   """
-  Revoke an invite link. Idempotent — revoking an already-revoked link
-  returns success with the existing `revokedAt`.
+  End a link for good. Administrators only. The next one that is shared is another. Revoking it again changes nothing.
   """
   revokeInviteLink(linkId: ID!): RevokeInviteLinkResult!
-
   """
-  Redeem an invite-link token. Requires an authenticated caller. Atomic
-  decrement on `usesRemaining` (skipped when the caller is already a
-  member of the owning aggregate — returns `alreadyMember = true` with no
-  decrement). On successful first-time redeem, performs the same
-  membership + chat-sync + notification side-effects as
-  `acceptInvitation`.
-
-  When the League or Group is archived, a link that would otherwise still
-  work (not revoked by an Admin, expired or used up) gets
-  `InvitationOwnerArchivedError`, as does a prior redeemer of an unexpired
-  link who is no longer a member; a prior redeemer of this link who is
-  still a member gets `alreadyMember = true`. A current member who joined
-  another way gets `InvitationOwnerArchivedError`.
+  Join by a link, as a MEMBER. Joining where the viewer is already in changes nothing. Refused for every link that
+  `inviteLink` answers with null, without saying why.
   """
-  redeemInviteLink(input: RedeemInviteLinkInput!): RedeemInviteLinkResult!
+  joinByLink(token: String!): JoinByLinkResult!
 }
 
 extend type League {
-  """
-  Admins only; empty connection for everyone else.
-  Ordered newest first (id DESC); page with first/after.
-
-  `status: null` lists every status. `SENT` leaves out invitations already
-  past `expiresAt` (they read as `EXPIRED`); `EXPIRED` lists them once the
-  hourly sweep has run.
-  """
-  invitations(status: InvitationStatus = SENT, first: Int, after: String, last: Int, before: String): InvitationConnection!
-  """
-  Admins only; empty connection for everyone else.
-  Excludes revoked/expired/exhausted links unless includeInactive. Ordered newest first (id DESC); page with first/after.
-  """
-  inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
+  """The link that is good now. Administrators only; null for everyone else and when there is none."""
+  inviteLink: InviteLink
 }
 
 extend type Group {
-  """
-  Admins only; empty connection for everyone else.
-  Ordered newest first (id DESC); page with first/after.
-
-  `status: null` lists every status. `SENT` leaves out invitations already
-  past `expiresAt` (they read as `EXPIRED`); `EXPIRED` lists them once the
-  hourly sweep has run.
-  """
-  invitations(status: InvitationStatus = SENT, first: Int, after: String, last: Int, before: String): InvitationConnection!
-  """
-  Admins only; empty connection for everyone else.
-  Excludes revoked/expired/exhausted links unless includeInactive. Ordered newest first (id DESC); page with first/after.
-  """
-  inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
-}
-
-"""The role somebody gets who accepts an invitation. A scorekeeper is made with changeMemberRole."""
-enum InvitationRole {
-  ADMIN
-  MEMBER
-}
-
-"""
-Discriminator for the owning aggregate of an `Invitation` or `InviteLink`.
-
-- `LEAGUE`: the invite grants membership in a `League`.
-- `GROUP`: the invite grants membership in a `Group`.
-
-Each `Invitation` / `InviteLink` carries this discriminator; the owner
-itself is its read-gated `owner` field.
-"""
-enum OwnerType {
-  LEAGUE
-  GROUP
+  """The link that is good now. Administrators only; null for everyone else and when there is none."""
+  inviteLink: InviteLink
 }
 
 """
@@ -3550,6 +3092,13 @@ type StaleWriteError implements Error {
   message: String!
   entityName: String!
   entityId: ID!
+}
+
+"""The caller did this too often just now."""
+type RateLimitError implements Error {
+  message: String!
+  """How many seconds to wait before it works again, at least 1."""
+  retryAfterSeconds: Int!
 }
 
 """The two seasons are not of the same League, so its teams cannot be copied from one to the other."""
@@ -4279,6 +3828,11 @@ type League implements Community & Node {
   administrators of its Organization; empty for everyone else.
   """
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
+  """
+  The invitations nobody answered yet, newest first. For its administrators and those of its Organization; empty for
+  everyone else.
+  """
+  openInvitations(first: Int, after: String): InvitationConnection!
   """Whether the viewer may do this right now."""
   can(action: LeagueAction!): Boolean!
   """
@@ -4303,6 +3857,10 @@ enum LeagueAction {
   Add somebody without an account, for its admins and the admins of its Organization. False once it is archived.
   """
   ADD_MEMBER
+  """
+  Invite people and share the link, for its admins and the admins of its Organization. False once it is archived.
+  """
+  INVITE
   """False for who is not a member, and for the only administrator of a League that belongs to no Organization."""
   LEAVE
 }
@@ -4496,53 +4054,42 @@ extend type Mutation {
   archiveLeague(leagueId: ID!): ArchiveLeagueResult!
 }
 
-"""#1 — You were invited to a league or group."""
+"""#1 — You were invited to a League, a Group or an Organization."""
 type InvitationReceivedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
-  """The invitation. Null if it no longer exists."""
+  """Where to. Null if it no longer exists."""
+  community: CommunityPreview
+  """The invitation. Null once it is not open anymore."""
   invitation: Invitation
   """Who sent the invitation."""
   inviter: User!
 }
 
-"""#2 — Someone accepted an invitation you sent."""
-type InvitationAcceptedNotification implements Notification & Node {
+"""
+Somebody joined by an invitation you sent or a link you shared. Only while you still run the League, Group or
+Organization.
+"""
+type MemberJoinedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
-  """The invitation. Null if it no longer exists."""
-  invitation: Invitation
-  acceptedBy: User!
+  """What they joined. Null if it no longer exists."""
+  community: CommunityPreview
+  """Who joined. In a block, name and user are null."""
+  person: Person!
 }
 
-"""#3 — Someone declined an invitation you sent."""
-type InvitationDeclinedNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The invitation. Null if it no longer exists."""
-  invitation: Invitation
-  declinedBy: User!
-}
-
-"""#4 — Someone joined through an invite link you created."""
-type InviteLinkRedeemedNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The invite link. Null if it no longer exists."""
-  inviteLink: InviteLink
-  redeemedBy: User!
-}
-
-"""#6 — You were removed from a league or a group."""
+"""#6 — You were removed from a League, a Group or an Organization."""
 type MemberRemovedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
-  """Null unless you can still read it: a PUBLIC league, one of an Organization you administer, or you are in it again."""
+  """
+  Null unless you can still read it: an Organization, a PUBLIC league, one of an Organization you administer, or you
+  are in it again.
+  """
   community: Community
   communityName: String!
   """The admin who removed you. Null for a system-driven change."""
@@ -4706,6 +4253,8 @@ type Organization implements Community & Node {
   leagues(first: Int, after: String, last: Int, before: String): LeagueConnection!
   """Its administrators, by when they joined. Empty for everyone else."""
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
+  """The invitations nobody answered yet, newest first. For its administrators; empty for everyone else."""
+  openInvitations(first: Int, after: String): InvitationConnection!
   """Whether the viewer may do this right now."""
   can(action: OrganizationAction!): Boolean!
   """The viewer's own membership. Null when the viewer is not in it or not signed in."""
@@ -4716,6 +4265,8 @@ type Organization implements Community & Node {
 enum OrganizationAction {
   """Edit and archive this Organization. False once it is archived."""
   UPDATE
+  """Invite people to administer it, for its administrators. False once it is archived."""
+  INVITE
   """False for who is not in it and for the only administrator."""
   LEAVE
 }
@@ -4749,26 +4300,6 @@ input UpdateOrganizationInput {
   description: String
 }
 
-"""
-Identifies the target user of an Organization admin add. Exactly one field
-must be set. Email path delegates to `sendInvitations` — no admin row is
-created until the invitation is accepted.
-"""
-input AddOrganizationAdminRecipientInput @oneOf {
-  userId: ID
-  email: String
-}
-
-input AddOrganizationAdminInput {
-  organizationId: ID!
-  recipient: AddOrganizationAdminRecipientInput!
-}
-
-input RemoveOrganizationAdminInput {
-  organizationId: ID!
-  userId: ID!
-}
-
 type CreateOrganizationResponse {
   organization: Organization!
 }
@@ -4781,60 +4312,11 @@ type ArchiveOrganizationResponse {
   organization: Organization!
 }
 
-type AddOrganizationAdminResponse {
-  member: Member!
-}
-
-type RemoveOrganizationAdminResponse {
-  """The id of the Member who was removed."""
-  memberId: ID!
-}
-
-type OrganizationNotFoundError implements Error {
-  message: String!
-  organizationId: ID
-}
-
-"""
-The Organization is archived and cannot accept the requested mutation.
-"""
-type OrganizationArchivedError implements Error {
-  message: String!
-  organizationId: ID!
-}
-
-"""The only administrator of an Organization cannot be removed."""
-type LastAdminError implements Error {
-  message: String!
-  organizationId: ID!
-}
-
-"""
-The caller does not hold the role required for this Organization mutation.
-"""
-type InsufficientOrganizationRoleError implements Error & AuthorizationError {
-  message: String!
-  organizationId: ID!
-}
-
 union CreateOrganizationResult = CreateOrganizationResponse | InputError | RefusedError
 
 union UpdateOrganizationResult = UpdateOrganizationResponse | InputError | RefusedError
 
 union ArchiveOrganizationResult = ArchiveOrganizationResponse | RefusedError
-
-union AddOrganizationAdminResult =
-    AddOrganizationAdminResponse
-  | OrganizationNotFoundError
-  | OrganizationArchivedError
-  | InsufficientOrganizationRoleError
-  | SendInvitationsResponse
-
-union RemoveOrganizationAdminResult =
-    RemoveOrganizationAdminResponse
-  | OrganizationNotFoundError
-  | InsufficientOrganizationRoleError
-  | LastAdminError
 
 extend type Query {
   """
@@ -4879,18 +4361,11 @@ extend type Mutation {
   Soft-archive an Organization. Sets `archivedAt = now`. Leagues under this
   Organization are not implicitly archived — they continue to enforce their
   own lifecycle. Archiving is permanent. The Organization can then no longer
-  be edited, and no League and no admin can be added to it.
+  be edited, no League can be added to it and nobody can be invited to it. Its
+  open invitations are revoked.
   Archiving an archived Organization changes nothing.
   """
   archiveOrganization(organizationId: ID!): ArchiveOrganizationResult!
-  """
-  Add a new admin. Direct-add (userId) creates the admin row immediately;
-  email path delegates to the shared `sendInvitations` pipeline and returns
-  `SendInvitationsResponse` instead of `AddOrganizationAdminResponse`.
-  Returns `OrganizationArchivedError` when the Organization is archived.
-  """
-  addOrganizationAdmin(input: AddOrganizationAdminInput!): AddOrganizationAdminResult!
-  removeOrganizationAdmin(input: RemoveOrganizationAdminInput!): RemoveOrganizationAdminResult!
 }
 
 extend type Mutation {
@@ -5957,11 +5432,27 @@ type Mutation {
   Refused when the Game is gone, cancelled, forfeited, a singles game or has no room for another team, the caller may
   not add one of the accounts, one of them took itself off a game whose result was entered after it was played, or the
   Game's League or Group is archived.
+  Before the start also refused when there are more new people than free places, or one of the accounts said they can't
+  come and is not the caller. Somebody who is in and on no team yet is put on this one.
   Not accepted when one of the accounts is on another team of the Game, or there are more of them than the team size.
   """
   addSide(input: AddSideInput!): AddSideResult!
   """
-  Add one athlete to a game, an account or a guest. In a singles game the athlete gets a side of their own.
+  Say whether you come to a game that has not started. Who says IN while no place is free, or while others wait for one,
+  is put on the waiting list, which is a success. When a place comes free, the first in line is in, except on the last
+  day before the start: then it goes to whoever says IN first. Before the start this is also how to join a team or to
+  change it (GameSideAction.ANSWER).
+  An open invitation of yours to the game is answered with it.
+  OUT is kept only for who has a place in the game, for a member of its Group and in a League's game. From anybody else
+  it is a success that leaves no place, and gives no right to read the game.
+  Refused when the Game is gone or has started, the caller may not answer it (GameAction.ANSWER), the team is gone or
+  full, or the Game's League or Group is archived.
+  The same answer again changes nothing.
+  """
+  answerGame(input: AnswerGameInput!): AnswerGameResult!
+  """
+  Add one athlete to a game, an account or a guest. They are in without being asked. In a singles game the athlete gets
+  a side of their own, unless Game.places is another number than 2.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the
   Game lets them join (GameAction.JOIN, or GameSideAction.JOIN on a team; for everybody else, guests included,
   GameAction.ADD_PARTICIPANTS).
@@ -5969,31 +5460,39 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game or the team is gone, the team or the singles game is full, the Game is cancelled or forfeited, a
-  team is named in a singles game or none in a team game, the caller may not add the account, a caller who may add only
+  team is named in a singles game or none where one is needed, before the start when no place is free or the account
+  said they can't come and is not the caller, the caller may not add the account, a caller who may add only
   themselves joins while on another team of the Game, the account took itself off a game whose result was entered after
   it was played, or the Game's League or Group is archived.
   Not accepted when a caller who may add others adds an account that is on another team of the Game, their own
   included, or the guest's name cannot be used.
-  An account that is on the team, or in the singles game, already counts as added.
+  An account that is on the team, or in the singles game, already counts as added. If it is on no side of a singles game
+  that has started, it gets one from a caller who may add others, while there is room for a side and unless Game.places
+  is another number than 2.
   """
   addAthlete(input: AddAthleteInput!): AddAthleteResult!
   """
-  Put an athlete of a team game on another team of that game. They keep their place, so GameAthlete.id and their stats
-  stay, and nobody counts as having left or been added.
+  Put an athlete of a team game, who is on another team of that game or on none yet, on a team. They keep their place,
+  so GameAthlete.id and their stats stay, and nobody counts as having left or been added.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may move only themselves, where the
   team lets them join (GameSideAction.JOIN; for everybody else, guests included, GameAction.ADD_PARTICIPANTS).
   Only a caller who may move just themselves needs room on the team: with the other right a full team takes one more, so
   that two partners can be exchanged.
-  Refused when the athlete or the team is gone, they are not of one Game, the Game is a singles game, cancelled or
-  forfeited, the team is full, the caller may not move the athlete, or the Game's League or Group is archived.
+  Refused when the athlete or the team is gone, they are not of one Game, the athlete waits for a place or can't come,
+  the Game is a singles game, cancelled or forfeited, the team is full, the caller may not move the athlete, or the
+  Game's League or Group is archived.
   An athlete who is on the team already counts as moved.
   """
   moveAthlete(input: MoveAthleteInput!): MoveAthleteResult!
   """
   Take athletes off a game, all of them or none. In a singles game the side and its score go with the athlete.
+  Before the start the first in line on the waiting list gets the free place (see answerGame), and who keeps a place has
+  the answer OUT: whoever takes themselves off, a member of the Game's Group, and everybody with an account in a
+  League's game. Only that person can say IN again. Everybody else has no place any more, also one who had said OUT, and
+  can be added again.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may take off only themselves
   (GameAction.LEAVE; for everybody else GameAction.ADD_PARTICIPANTS).
-  Their stats go with them: an athlete who is added again starts without any.
+  The stats of a place go with it: an athlete who is added again starts without any. Who keeps their place keeps them.
   On a game whose result was entered after it was played, an account that takes itself off cannot be added back by
   others, and in singles its side and score stay.
   Refused when the Game is gone, the caller may not take off one of the athletes, a League's Game has begun and the
@@ -6004,6 +5503,8 @@ type Mutation {
   """
   Remove a side of any game with its athletes, their stats and its score: a team, a singles side, or one that nobody is
   on.
+  Before the start of a game that is not a League's, the athletes of a team stay in and are on no team, and the athlete
+  of a singles side is taken off the game as with removeAthletes.
   Only the Game's owner, an editor, or an admin of its League or Group may (GameAction.ADD_PARTICIPANTS).
   Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
   """
@@ -6243,7 +5744,8 @@ type Mutation {
     input: SaveSoccerStatsInput!
   ): SaveSoccerStatsResult!
   """
-  Invite people to a game. The answer says who has an open invitation now and who was not invited.
+  Invite people to a game. The answer says who has an open invitation now and who was not invited. Somebody who has a
+  place in the game, also who waits or said they can't come, is not invited and hears nothing.
   Refused, and nothing is sent, when the game is over, cancelled or forfeited, the caller does not manage it, or its
   League or Group is archived.
   """
@@ -6345,8 +5847,9 @@ type Subscription {
   changes. An event says what is true now, not what happened. Replace what you hold, and never combine old and new
   parts.
   Do not replace a game with one of a lower Game.revision. Of two versions of the same statistics row, keep the higher.
-  An athlete who is taken off the game takes their statistics along, and no GameStatsChangedEvent says so: when a
-  GameChangedEvent no longer lists an athlete, drop their rows. No event after the first is left out.
+  The statistics of an athlete go when they are taken off the game or say that they can't come, and no
+  GameStatsChangedEvent says so: show only the rows of athletes whom the last GameChangedEvent lists on a side. No event
+  after the first is left out.
   A subscriber that falls too far behind is ended with an error; subscribe again. Someone who may no longer see the game
   is ended with FORBIDDEN. Someone who loses a role in a league, a group or an organization is sent the game again, alone
   and with the same revision, if they may still see it.
@@ -6378,12 +5881,15 @@ type GameStats {
 }
 
 extend type Game {
-  """Every statistics row of the game, the same for everybody who may see it. Null: they could not be read."""
+  """
+  The statistics rows of everybody who plays, the same for everybody who may see the game. What was saved for somebody
+  who then said they can't come is kept, but shown to nobody until they are in again. Null: they could not be read.
+  """
   stats: GameStats
 }
 
 """One athlete's numbers in one game, whatever the category."""
-interface PlayerStats implements Node {
+interface AthleteStats implements Node {
     id: ID!
     """
     Whose place in the game these numbers belong to. The person may be without a name and an account: show "Athlete".
@@ -6412,7 +5918,7 @@ input StatsFilterInput {
 """
 Stats for basketball
 """
-type BasketballStats implements PlayerStats & Node {
+type BasketballStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -6474,7 +5980,7 @@ input SaveBasketballStatsInput {
 }
 
 input BasketballStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BasketballStatsValues
@@ -6533,7 +6039,7 @@ union SaveBasketballStatsResult = SaveBasketballStatsResponse | RefusedError
 Football offensive statistics of a single athlete in a game.
 Covers passing, rushing, and receiving.
 """
-type FootballOffensiveStats implements PlayerStats & Node {
+type FootballOffensiveStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -6592,7 +6098,7 @@ input SaveFootballOffensiveStatsInput {
 }
 
 input FootballOffensiveStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: FootballOffensiveStatsValues
@@ -6656,7 +6162,7 @@ union SaveFootballOffensiveStatsResult = SaveFootballOffensiveStatsResponse | Re
 """
 Football defensive statistics of a single athlete in a game.
 """
-type FootballDefensiveStats implements PlayerStats & Node {
+type FootballDefensiveStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -6711,7 +6217,7 @@ input SaveFootballDefensiveStatsInput {
 }
 
 input FootballDefensiveStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: FootballDefensiveStatsValues
@@ -6767,7 +6273,7 @@ union SaveFootballDefensiveStatsResult = SaveFootballDefensiveStatsResponse | Re
 Football special teams statistics of a single athlete in a game.
 Covers kicking, punting, and return stats.
 """
-type FootballSpecialTeamsStats implements PlayerStats & Node {
+type FootballSpecialTeamsStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -6823,7 +6329,7 @@ input SaveFootballSpecialTeamsStatsInput {
 }
 
 input FootballSpecialTeamsStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: FootballSpecialTeamsStatsValues
@@ -6882,7 +6388,7 @@ union SaveFootballSpecialTeamsStatsResult = SaveFootballSpecialTeamsStatsRespons
 """
 Pickleball stats of a single athlete in a game.
 """
-type PickleballStats implements PlayerStats & Node {
+type PickleballStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -6936,7 +6442,7 @@ input SavePickleballStatsInput {
 }
 
 input PickleballStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: PickleballStatsValues
@@ -6992,7 +6498,7 @@ union SavePickleballStatsResult = SavePickleballStatsResponse | RefusedError
 Tennis match stats of a single athlete in a game.
 Covers serving, returning, and general point play.
 """
-type TennisStats implements PlayerStats & Node {
+type TennisStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -7067,7 +6573,7 @@ input SaveTennisStatsInput {
 }
 
 input TennisStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: TennisStatsValues
@@ -7138,7 +6644,7 @@ union SaveTennisStatsResult = SaveTennisStatsResponse | RefusedError
 """
 Baseball batting statistics of a single athlete in a game.
 """
-type BaseballBattingStats implements PlayerStats & Node {
+type BaseballBattingStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -7193,7 +6699,7 @@ input SaveBaseballBattingStatsInput {
 }
 
 input BaseballBattingStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BaseballBattingStatsValues
@@ -7253,7 +6759,7 @@ union SaveBaseballBattingStatsResult = SaveBaseballBattingStatsResponse | Refuse
 Baseball pitching statistics of a single athlete in a game.
 inningsPitched uses standard baseball notation: 6.1 = 6⅓ innings, 6.2 = 6⅔ innings.
 """
-type BaseballPitchingStats implements PlayerStats & Node {
+type BaseballPitchingStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -7307,7 +6813,7 @@ input SaveBaseballPitchingStatsInput {
 }
 
 input BaseballPitchingStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BaseballPitchingStatsValues
@@ -7365,7 +6871,7 @@ union SaveBaseballPitchingStatsResult = SaveBaseballPitchingStatsResponse | Refu
 """
 Baseball fielding statistics of a single athlete in a game.
 """
-type BaseballFieldingStats implements PlayerStats & Node {
+type BaseballFieldingStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -7409,7 +6915,7 @@ input SaveBaseballFieldingStatsInput {
 }
 
 input BaseballFieldingStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: BaseballFieldingStatsValues
@@ -7444,7 +6950,7 @@ union SaveBaseballFieldingStatsResult = SaveBaseballFieldingStatsResponse | Refu
 """
 Volleyball stats of a single athlete in a game.
 """
-type VolleyballStats implements PlayerStats & Node {
+type VolleyballStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -7498,7 +7004,7 @@ input SaveVolleyballStatsInput {
 }
 
 input VolleyballStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: VolleyballStatsValues
@@ -7549,7 +7055,7 @@ union SaveVolleyballStatsResult = SaveVolleyballStatsResponse | RefusedError
 """
 Soccer stats of a single athlete in a game.
 """
-type SoccerStats implements PlayerStats & Node {
+type SoccerStats implements AthleteStats & Node {
     id: ID!
     """Whose place in the game these numbers belong to."""
     athlete: GameAthlete!
@@ -7598,7 +7104,7 @@ input SaveSoccerStatsInput {
 }
 
 input SoccerStatsChange {
-    """GameAthlete.id, of somebody who plays in this game."""
+    """GameAthlete.id, of somebody who plays on a side of this game."""
     athleteId: ID!
     """Values to set. Omitted fields are unchanged; null clears. The last save wins."""
     set: SoccerStatsValues
