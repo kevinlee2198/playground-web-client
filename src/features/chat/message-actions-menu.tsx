@@ -42,7 +42,7 @@ export function MessageActionsMenu({
             size="icon"
             aria-label={tCommon("actions.moreOptions")}
             className={cn(
-              "size-11 opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity md:size-6",
+              "size-11 opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity md:[@media(hover:hover)]:size-6",
               className,
             )}
           />

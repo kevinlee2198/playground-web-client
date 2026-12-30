@@ -33,12 +33,12 @@ function MediaButtons({ media, canDelete, onDelete, onReport }: MediaButtonsProp
   const t = useTranslations();
 
   return (
-    <div className="absolute right-2 top-2 flex gap-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+    <div className="absolute right-2 top-2 flex gap-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
       {onReport ? (
         <Button
           variant="secondary"
           size="icon"
-          className="h-7 w-7"
+          className="relative h-7 w-7 after:absolute after:-inset-2"
           onClick={onReport}
           aria-label={t(`report.title.${thingOf(media)}`)}
         >
@@ -49,7 +49,7 @@ function MediaButtons({ media, canDelete, onDelete, onReport }: MediaButtonsProp
         <Button
           variant="destructive"
           size="icon"
-          className="h-7 w-7"
+          className="relative h-7 w-7 after:absolute after:-inset-2"
           onClick={(e) => onDelete(media.id, e.currentTarget)}
           aria-label={t("media.delete.title")}
         >
