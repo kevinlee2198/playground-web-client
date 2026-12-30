@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ChangeQuestion } from "@/components/playground/change-question";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -240,34 +241,16 @@ export function TeamCard({
         </div>
       </div>
 
-      <AlertDialog open={showLeaveDialog} onOpenChange={isPending ? undefined : setShowLeaveDialog}>
-        <AlertDialogContent
-          finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("game.participants.leaveTeam")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("game.participants.leaveStatsWarning")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>
-              {t("common.actions.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleLeaveTeam}
-              disabled={isPending}
-              focusableWhenDisabled
-            >
-              {isPending
-                ? t("common.pending.leaving")
-                : t("game.participants.leaveTeam")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ChangeQuestion
+        open={showLeaveDialog}
+        onOpenChange={setShowLeaveDialog}
+        title={t("game.participants.leaveTeam")}
+        description={t("game.participants.leaveStatsWarning")}
+        confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveTeam")}
+        onConfirm={handleLeaveTeam}
+        isSending={isPending}
+        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+      />
 
       <AlertDialog
         open={showRemoveTeamDialog}
