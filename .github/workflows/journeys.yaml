@@ -7,6 +7,7 @@ on:
   schedule:
     - cron: "17 10 * * *"
   workflow_dispatch:
+  # The backend's repository calls this file for its own pull requests and pushes
   workflow_call:
     inputs:
       branch:
