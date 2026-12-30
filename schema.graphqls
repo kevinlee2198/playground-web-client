@@ -1,4 +1,4 @@
-# From the backend at 21b0b73061e5921525f08125f9bd397830f49dd9
+# From the backend at 83799273ad44f4063acc22eb122fc3bdee265d67
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -4707,10 +4707,11 @@ extend type Mutation {
 
 """Why something is reported."""
 enum ReportReason {
-  """Somebody is in danger."""
+  """Somebody is in danger or being threatened, or a person under 18 is at risk."""
   DANGER
-  """An intimate picture shown without consent."""
+  """An intimate picture."""
   INTIMATE_IMAGE
+  """Something else that breaks the rules, such as abuse, spam or a fake account."""
   OTHER
 }
 
