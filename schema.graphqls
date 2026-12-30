@@ -1,4 +1,4 @@
-# From the backend at 34db0ef1096d8116263bf555be1d7dfb1d707603
+# From the backend at 34e5ec5129b8205d0fb15f9245a581db9ba60f77
 interface ChatMessage implements Node {
     id: ID!
     """
