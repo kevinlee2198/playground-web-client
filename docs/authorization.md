@@ -409,7 +409,7 @@ Profile visibility masking is applied in all of the following paths:
 | `user(input)` query                                   | Direct profile lookup — returns partial User for PRIVATE non-followers                               |
 | `searchUsers`                                         | Search results — PRIVATE profiles appear but with restricted fields nulled                           |
 | `HasUser` batch mapping                               | `GameMember.user`, `ChatRoomMember.user`, `UserChatMessage.user` — partial User for PRIVATE profiles |
-| `Player.user` batch mapping                           | Players in game rosters — partial User for PRIVATE profiles                                          |
+| `GameAthlete.person.user`                             | The people on a game's sides — partial User for PRIVATE profiles                                     |
 | `Follow.follower` / `Follow.following` batch mappings | Users in follower/following lists — partial User for PRIVATE profiles                                |
 
 #### Consent-Based Paths (intentionally unmasked)
