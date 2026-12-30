@@ -76,6 +76,7 @@ export function GameParticipants({
             <TeamCard
               key={side.id}
               team={side}
+              otherTeams={sides.filter(({ id }) => id !== side.id)}
               gameId={game.id}
               gameStatus={game.gameStatus}
               currentUserId={currentUserId}

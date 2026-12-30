@@ -1,7 +1,11 @@
 "use client";
 
-import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
-import { removeMemberLabels } from "@/features/game-page/remove-member-labels";
+import { distinctNames } from "@/features/game-page/distinct-names";
+import {
+  moveAthlete,
+  removeAthletes,
+  removeSide,
+} from "@/features/game-page/participant-actions";
 import { useJoin } from "@/features/game-page/use-join";
 import {
   AlertDialog,
@@ -29,7 +33,7 @@ import { sideName } from "@/features/game/score/side-name";
 import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
-import { ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
@@ -42,6 +46,7 @@ const BORDER_COLORS = [
 
 interface TeamCardProps {
   team: GameSideFragment;
+  otherTeams: GameSideFragment[];
   gameId: string;
   gameStatus: GameStatus;
   currentUserId: string;
@@ -52,6 +57,7 @@ interface TeamCardProps {
 
 export function TeamCard({
   team,
+  otherTeams,
   gameId,
   gameStatus,
   currentUserId,
@@ -62,7 +68,7 @@ export function TeamCard({
   const { athletes, canJoin } = team;
   const t = useTranslations();
   const [isPending, send] = useChange();
-  const handleJoinTeam = useJoin(send, {
+  const join = useJoin(send, {
     gameId,
     sideId: team.id,
     athlete: { userId: currentUserId },
@@ -73,7 +79,10 @@ export function TeamCard({
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
-  const viewer = athletes.find(({ person }) => person.user?.id === currentUserId);
+  const isViewer = ({ person }: GameSideFragment["athletes"][number]) =>
+    person.user?.id === currentUserId;
+  const viewer = athletes.find(isViewer);
+  const viewerOnOtherTeam = otherTeams.flatMap(({ athletes }) => athletes).find(isViewer);
   const athleteToRemove = athletes.find(({ id }) => id === idToRemove);
   const gameHasStarted =
     gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
@@ -82,7 +91,7 @@ export function TeamCard({
 
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
-  const removeLabels = removeMemberLabels(
+  const names = distinctNames(
     athletes.map(({ person }) => personName(person, t)),
     t,
   );
@@ -90,6 +99,18 @@ export function TeamCard({
   if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
   if (idToRemove && !(canManageParticipants && athleteToRemove)) setIdToRemove(null);
+
+  function handleMoveAthlete(athleteId: string, sideId: string): void {
+    send((owner) => moveAthlete(owner, { athleteId, sideId }), {
+      worked: () =>
+        document.getElementById("participants-title")?.focus({ preventScroll: true }),
+    });
+  }
+
+  function handleJoinTeam(): void {
+    if (viewerOnOtherTeam) handleMoveAthlete(viewerOnOtherTeam.id, team.id);
+    else join();
+  }
 
   function handleRemoveAthlete(id: string): void {
     send((owner) => removeAthletes(owner, { gameId, athleteIds: [id] }), {
@@ -192,9 +213,11 @@ export function TeamCard({
                   key={id}
                   person={person}
                   isCurrentUser={id === viewer?.id}
-                  canRemove={canManageParticipants}
-                  removeLabel={removeLabels[index]}
+                  canManage={canManageParticipants}
+                  distinctName={names[index]}
+                  otherTeams={otherTeams}
                   isPending={isPending}
+                  onMove={(sideId) => handleMoveAthlete(id, sideId)}
                   onRemove={() => setIdToRemove(id)}
                 />
               ))}
@@ -326,18 +349,22 @@ export function TeamCard({
 interface AthleteRowProps {
   person: PersonFragment;
   isCurrentUser: boolean;
-  canRemove: boolean;
-  removeLabel: string;
+  canManage: boolean;
+  distinctName: string;
+  otherTeams: GameSideFragment[];
   isPending: boolean;
+  onMove: (sideId: string) => void;
   onRemove: () => void;
 }
 
 function AthleteRow({
   person,
   isCurrentUser,
-  canRemove,
-  removeLabel,
+  canManage,
+  distinctName,
+  otherTeams,
   isPending,
+  onMove,
   onRemove,
 }: AthleteRowProps) {
   const t = useTranslations();
@@ -369,18 +396,52 @@ function AthleteRow({
           />
         )}
 
-        {canRemove && (
-          <div className="opacity-0 transition-opacity group-hover/roster-row:opacity-100 group-focus-within/roster-row:opacity-100 [@media(hover:hover)]:-my-1.5 [@media(hover:none)]:opacity-100">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onRemove}
-              disabled={isPending}
-              aria-label={removeLabel}
-              className="min-h-11 min-w-11"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+        {canManage && (
+          <div className="opacity-0 transition-opacity group-hover/roster-row:opacity-100 group-focus-within/roster-row:opacity-100 has-data-popup-open:opacity-100 [@media(hover:hover)]:-my-1.5 [@media(hover:none)]:opacity-100">
+            {otherTeams.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled={isPending}
+                      aria-label={t("game.participants.memberOptions", { name: distinctName })}
+                      className="min-h-11 min-w-11"
+                    />
+                  }
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-auto max-w-72 wrap-anywhere">
+                  {otherTeams.map((team) => (
+                    <DropdownMenuItem key={team.id} onClick={() => onMove(team.id)}>
+                      <ArrowRightLeft className="h-4 w-4" />
+                      {otherTeams.length === 1
+                        ? t("game.participants.moveToOtherTeam")
+                        : t("game.participants.moveToTeam", {
+                            teamName: sideName(team, ParticipationType.TEAM, t),
+                          })}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuItem variant="destructive" onClick={onRemove}>
+                    <X className="h-4 w-4" />
+                    {t("common.actions.remove")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onRemove}
+                disabled={isPending}
+                aria-label={t("game.participants.removeMemberNamed", { name: distinctName })}
+                className="min-h-11 min-w-11"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         )}
       </div>

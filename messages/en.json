@@ -215,7 +215,10 @@
       "noMembersYet": "This team is waiting for members",
       "removeMember": "Remove member",
       "removeMemberNamed": "Remove member {name}",
-      "removeMemberAt": "Remove member {name} ({position, number} of {count, number})",
+      "memberOptions": "Options for {name}",
+      "moveToOtherTeam": "Move to the other team",
+      "moveToTeam": "Move to {teamName}",
+      "nameAt": "{name} ({position, number} of {count, number})",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",
       "removeMemberConfirm": "Are you sure you want to remove {userName} from this team? This action cannot be undone."
