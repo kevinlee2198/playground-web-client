@@ -8,6 +8,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockSoccerStatsRow } from "../fixtures/mock-data/game-stats";
 import {
+  athleteIdOf,
   mockAthletes,
   mockGame,
   mockTeam,
@@ -25,7 +26,7 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
 }) => {
   const maya = mockUserRef("user-maya", "Maya Lee");
   let row = mockSoccerStatsRow({
-    user: maya,
+    athlete: { id: athleteIdOf(maya) },
     goals: 1,
     assists: 2,
     saves: 3,
@@ -114,12 +115,9 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
 
   await cell("Maya Lee, Shots on target, 4").click();
   await add("Shots on target").click();
-  await expect(main.getByText("Shots on target can't be more than Shots.")).toBeVisible();
-  await expect(cell("Maya Lee, Shots on target, 5, Not saved")).toBeVisible();
-  expect(saves).toHaveLength(1);
-  await cell("Maya Lee, Shots, 4").click();
-  await add("Shots").click();
   await expect(cell("Maya Lee, Shots on target, 5")).toBeVisible();
+  await expect(cell("Maya Lee, Shots, 5")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 
   await cell("Maya Lee, Red cards, 6").click();
   await expect(cell("Maya Lee, Red cards, 6")).toBeInViewport({ ratio: 0.95 });
@@ -128,10 +126,10 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
   await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 
   expect(saves).toEqual([
-    [{ userId: maya.id, set: {}, increments: [{ field: "GOALS", by: 1 }] }],
+    [{ athleteId: athleteIdOf(maya), set: {}, increments: [{ field: "GOALS", by: 1 }] }],
     [
       {
-        userId: maya.id,
+        athleteId: athleteIdOf(maya),
         set: {},
         increments: expect.arrayContaining([
           { field: "SHOTS_ON_TARGET", by: 1 },
@@ -139,6 +137,6 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
         ]),
       },
     ],
-    [{ userId: maya.id, set: {}, increments: [{ field: "RED_CARDS", by: 1 }] }],
+    [{ athleteId: athleteIdOf(maya), set: {}, increments: [{ field: "RED_CARDS", by: 1 }] }],
   ]);
 });

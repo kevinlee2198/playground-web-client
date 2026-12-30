@@ -18,13 +18,11 @@ describe.each(CATEGORY_KEYS)("what the game page reads of %s", (category) => {
     expect(statFieldsOf(category)).toEqual(expect.arrayContaining(used));
   });
 
-  it("selects the id, the version and the user of a row", () => {
+  it("selects the id, the version and the athlete of a row", () => {
     for (const end of [
       `/${typeName}.id`,
       `/${typeName}.version`,
-      `/${typeName}.user/User.__typename`,
-      `/${typeName}.user/User.id`,
-      `/${typeName}.user/HiddenUser.__typename`,
+      `/${typeName}.athlete/GameAthlete.id`,
     ]) {
       expect(GAME_PAGE_PATHS).toContainEqual(expect.stringMatching(new RegExp(`${RegExp.escape(end)}$`)));
     }

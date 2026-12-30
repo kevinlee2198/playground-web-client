@@ -1,11 +1,8 @@
 fragment TennisStatsRow on TennisStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   aces
   doubleFaults

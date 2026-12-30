@@ -11,7 +11,6 @@ import {
 } from "@/features/stats/categories";
 import type { NumberStatKey } from "@/features/stats/definition";
 import type { StatSort } from "@/features/stats/sort";
-import type { UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import {
   type FocusEvent,
@@ -37,7 +36,7 @@ import {
   resolveKey,
 } from "./grid-navigation";
 import { GridTooltip, useGridTooltip } from "./grid-tooltip";
-import { canEditRow, isOwnRow, type StatsViewer } from "./rows";
+import { canEditRow, type GridPlayer, isOwnRow, type StatsViewer } from "./rows";
 import { StatsEntryBar } from "./stats-entry-bar";
 import { StatsGridHeader } from "./stats-grid-header";
 import { StatsGridRow } from "./stats-grid-row";
@@ -48,8 +47,7 @@ import { useLongPress } from "./use-long-press";
 interface StatsGridProps<K extends StatCategoryKey> {
   category: K;
   labelledBy: string;
-  players: readonly UserRef[];
-  onlyGuests: boolean;
+  players: readonly GridPlayer[];
   viewer: StatsViewer;
   sort: StatSort<StatsFragment<K>> | null;
   onSort: (key: NumberStatKey<StatsFragment<K>>) => void;
@@ -59,11 +57,11 @@ export function StatsGrid<K extends StatCategoryKey>({
   category,
   labelledBy,
   players,
-  onlyGuests,
   viewer,
   sort,
   onSort,
 }: StatsGridProps<K>) {
+  const t = useTranslations("stats");
   const liveRowIds = useCategoryRowIds(category, sort, { players, viewer });
   const canEnter = players.some(({ id }) => canEditRow(viewer, id));
   const rowIds = useSteadyOrder(liveRowIds, sort, canEnter);
@@ -72,9 +70,7 @@ export function StatsGrid<K extends StatCategoryKey>({
       {rowIds.length === 0 ? (
         <Empty className="border-none">
           <EmptyHeader>
-            <EmptyDescription>
-              <NoStats needsAccounts={viewer.enterStats && onlyGuests} />
-            </EmptyDescription>
+            <EmptyDescription>{t("noStats")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -92,12 +88,7 @@ export function StatsGrid<K extends StatCategoryKey>({
   );
 }
 
-export function NoStats({ needsAccounts }: { needsAccounts: boolean }) {
-  const t = useTranslations("stats");
-  return needsAccounts ? t("grid.empty.noAccounts") : t("noStats");
-}
-
-interface GridTableProps<K extends StatCategoryKey> extends Omit<StatsGridProps<K>, "onlyGuests"> {
+interface GridTableProps<K extends StatCategoryKey> extends StatsGridProps<K> {
   rowIds: readonly string[];
 }
 

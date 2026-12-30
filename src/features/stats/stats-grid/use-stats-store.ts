@@ -1,14 +1,14 @@
 "use client";
 
 import {
+  categoriesOf,
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsFragment,
-  type StatsRows,
 } from "@/features/stats/categories";
 import type { NumberStatKey } from "@/features/stats/definition";
 import type { StatSort } from "@/features/stats/sort";
-import type { UserRef } from "@/lib/types/game";
+import type { SportType } from "@/graphql/enums.generated";
 import {
   createContext,
   useCallback,
@@ -17,7 +17,15 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { bestStats, type GridRow, gridRows, orderRows, type StatsViewer } from "./rows";
+import {
+  bestStats,
+  type GridPlayer,
+  type GridRow,
+  gridRows,
+  hasRecordedValue,
+  orderRows,
+  type StatsViewer,
+} from "./rows";
 import type { RowView, StatsStore } from "./stats-store";
 
 const StatsStoreContext = createContext<StatsStore | null>(null);
@@ -32,14 +40,14 @@ export function useStatsStore(): StatsStore {
 
 export function useStatsRow<K extends StatCategoryKey>(
   category: K,
-  userId: string,
+  athleteId: string,
 ): RowView<K> | undefined {
   const store = useStatsStore();
   const subscribe = useCallback(
-    (listener: () => void) => store.subscribeRow(category, userId, listener),
-    [store, category, userId],
+    (listener: () => void) => store.subscribeRow(category, athleteId, listener),
+    [store, category, athleteId],
   );
-  const read = () => store.getRow(category, userId);
+  const read = () => store.getRow(category, athleteId);
   return useSyncExternalStore(subscribe, read, read);
 }
 
@@ -71,17 +79,37 @@ export function useFailedCategories(categories: readonly StatCategoryKey[]): Sta
   return useDerived(categories, (store) => categories.filter(store.isReadFailed));
 }
 
+function athletesWithNumbers<K extends StatCategoryKey>(store: StatsStore, category: K): string[] {
+  const { definition } = STAT_CATEGORIES[category];
+  return store
+    .getServerRows(category)
+    .flatMap((row) => (hasRecordedValue(definition, row) ? row.athlete.id : []));
+}
+
 export function useRecordedCategories(
   categories: readonly StatCategoryKey[],
-  isRecorded: <K extends StatCategoryKey>(category: K, rows: StatsRows<K>) => boolean,
+  athleteIds: ReadonlySet<string>,
 ): StatCategoryKey[] {
   return useDerived(categories, (store) =>
-    categories.filter((category) => isRecorded(category, store.getServerRows(category))),
+    categories.filter((category) =>
+      athletesWithNumbers(store, category).some((id) => athleteIds.has(id)),
+    ),
   );
 }
 
+export type HasNumbers = (athletes: readonly { id: string }[]) => boolean;
+
+export function useHasNumbers(sportType: SportType): HasNumbers {
+  const categories = categoriesOf(sportType);
+  const isUnknown = useFailedCategories(categories).length > 0;
+  const withNumbers = useDerived(categories, (store) =>
+    categories.flatMap((category) => athletesWithNumbers(store, category)),
+  );
+  return (athletes) => athletes.some(({ id }) => isUnknown || withNumbers.includes(id));
+}
+
 interface GridRowsOptions {
-  players: readonly UserRef[];
+  players: readonly GridPlayer[];
   viewer: StatsViewer;
 }
 

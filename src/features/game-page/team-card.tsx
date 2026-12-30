@@ -1,6 +1,6 @@
 "use client";
 
-import { distinctNames } from "@/features/game-page/distinct-names";
+import { distinctNames } from "@/features/game/distinct-names";
 import {
   moveAthlete,
   removeAthletes,
@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ChangeQuestion } from "@/components/playground/change-question";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +30,10 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { Person, personName } from "@/components/playground/person";
 import type { PersonFragment } from "@/components/playground/person.generated";
 import type { GameSideFragment } from "@/features/game/game-detail.generated";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
-import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
+import { ParticipationType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { ArrowRightLeft, ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
@@ -48,10 +51,10 @@ interface TeamCardProps {
   team: GameSideFragment;
   otherTeams: GameSideFragment[];
   gameId: string;
-  gameStatus: GameStatus;
   currentUserId: string;
   canLeave: boolean;
   canManageParticipants: boolean;
+  hasNumbers: HasNumbers;
   sideIndex: number;
 }
 
@@ -59,10 +62,10 @@ export function TeamCard({
   team,
   otherTeams,
   gameId,
-  gameStatus,
   currentUserId,
   canLeave,
   canManageParticipants,
+  hasNumbers,
   sideIndex,
 }: TeamCardProps) {
   const { athletes, canJoin } = team;
@@ -79,13 +82,9 @@ export function TeamCard({
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
-  const isViewer = ({ person }: GameSideFragment["athletes"][number]) =>
-    person.user?.id === currentUserId;
-  const viewer = athletes.find(isViewer);
-  const viewerOnOtherTeam = otherTeams.flatMap(({ athletes }) => athletes).find(isViewer);
+  const viewer = ownAthlete([team], currentUserId);
+  const viewerOnOtherTeam = ownAthlete(otherTeams, currentUserId);
   const athleteToRemove = athletes.find(({ id }) => id === idToRemove);
-  const gameHasStarted =
-    gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
   const showLeaveButton = viewer !== undefined && canLeave;
 
@@ -156,7 +155,7 @@ export function TeamCard({
                 variant="outline"
                 size="sm"
                 onClick={
-                  gameHasStarted
+                  viewer && hasNumbers([viewer])
                     ? () => setShowLeaveDialog(true)
                     : handleLeaveTeam
                 }
@@ -242,34 +241,16 @@ export function TeamCard({
         </div>
       </div>
 
-      <AlertDialog open={showLeaveDialog} onOpenChange={isPending ? undefined : setShowLeaveDialog}>
-        <AlertDialogContent
-          finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("game.participants.leaveTeam")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("game.participants.leaveTeamStatsWarning")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>
-              {t("common.actions.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleLeaveTeam}
-              disabled={isPending}
-              focusableWhenDisabled
-            >
-              {isPending
-                ? t("common.pending.leaving")
-                : t("game.participants.leaveTeam")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ChangeQuestion
+        open={showLeaveDialog}
+        onOpenChange={setShowLeaveDialog}
+        title={t("game.participants.leaveTeam")}
+        description={t("game.participants.leaveStatsWarning")}
+        confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveTeam")}
+        onConfirm={handleLeaveTeam}
+        isSending={isPending}
+        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+      />
 
       <AlertDialog
         open={showRemoveTeamDialog}
@@ -283,9 +264,8 @@ export function TeamCard({
               {t("game.participants.removeTeam")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("game.participants.removeTeamConfirm", {
-                teamName,
-              })}
+              {t("game.participants.removeTeamConfirm", { teamName })}
+              {hasNumbers(athletes) ? ` ${t("game.participants.removeTeamStatsWarning")}` : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -321,6 +301,11 @@ export function TeamCard({
                     userName: personName(athleteToRemove.person, t),
                   })
                 : ""}
+              {athleteToRemove && hasNumbers([athleteToRemove])
+                ? ` ${t("game.participants.removeStatsWarning", {
+                    name: personName(athleteToRemove.person, t),
+                  })}`
+                : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -6,27 +6,38 @@ import {
   type StatsDefinition,
 } from "@/features/stats/definition";
 import { sortByNumber, type StatSort } from "@/features/stats/sort";
-import type { UserRef } from "@/lib/types/game";
-import type { StatsNode, UserStatsRow } from "@/features/stats/base";
+import type { PersonFragment } from "@/components/playground/person.generated";
+
+export interface StatsNode {
+  id: string;
+  athlete: { id: string };
+}
+
+export interface GridPlayer {
+  id: string;
+  person: PersonFragment;
+  name: string;
+  distinctName: string;
+}
 
 export interface StatsViewer {
-  userId: string | null;
+  athleteId: string | null;
   enterStats: boolean;
   enterOwnStats: boolean;
 }
 
 export interface GridRow<T> {
-  player: UserRef;
+  player: GridPlayer;
   stats: T | null;
   hasValues: boolean;
   isYou: boolean;
 }
 
 export function canEditRow(
-  { userId, enterStats, enterOwnStats }: StatsViewer,
+  { athleteId, enterStats, enterOwnStats }: StatsViewer,
   playerId: string,
 ): boolean {
-  return enterStats || (enterOwnStats && playerId === userId);
+  return enterStats || (enterOwnStats && playerId === athleteId);
 }
 
 export function isOwnRow(viewer: StatsViewer, playerId: string): boolean {
@@ -55,8 +66,8 @@ export function hasRecordedValue<T>(
 
 interface GridRowsInput<T extends StatsNode> {
   definition: StatsDefinition<T>;
-  players: readonly UserRef[];
-  stats: readonly UserStatsRow<T>[];
+  players: readonly GridPlayer[];
+  stats: readonly T[];
   viewer: StatsViewer;
 }
 
@@ -66,7 +77,7 @@ export function gridRows<T extends StatsNode>({
   stats,
   viewer,
 }: GridRowsInput<T>): GridRow<T>[] {
-  const statsByPlayer = new Map(stats.map((row) => [row.user.id, row]));
+  const statsByPlayer = new Map(stats.map((row) => [row.athlete.id, row]));
   return players.flatMap((player) => {
     const row = statsByPlayer.get(player.id) ?? null;
     const hasValues = row !== null && hasRecordedValue<T>(definition, row);

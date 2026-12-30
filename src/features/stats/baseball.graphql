@@ -1,11 +1,8 @@
 fragment BaseballBattingStatsRow on BaseballBattingStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   atBats
   runs
@@ -26,11 +23,8 @@ fragment BaseballBattingStatsRow on BaseballBattingStats {
 fragment BaseballPitchingStatsRow on BaseballPitchingStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   inningsPitched
   hitsAllowed
@@ -51,11 +45,8 @@ fragment BaseballPitchingStatsRow on BaseballPitchingStats {
 fragment BaseballFieldingStatsRow on BaseballFieldingStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   putouts
   assists

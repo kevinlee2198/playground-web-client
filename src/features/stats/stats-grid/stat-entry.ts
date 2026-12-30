@@ -1,9 +1,10 @@
 import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/features/stats/categories";
+import { attemptedOf } from "@/features/stats/definition";
 import { createListeners } from "./listeners";
 import type { StatsStore } from "./stats-store";
 import {
-  type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type RowRules, type SaveRequest, type StatValues,
-  nextRequest, NOTHING_ENTERED, onlyOf, possibleOf, problemsOf, shownOf, tapped, unsent, withEntry,
+  type CellProblem, type CellValue, type Entering, type Entries, type RowEntries, type RowRules, type SaveRequest, type StatValues,
+  nextRequest, NOTHING_ENTERED, onlyOf, possibleOf, problemsOf, shownOf, tapped, unsent, withRow,
 } from "./entering";
 
 export type SaveAnswer<K extends StatCategoryKey> =
@@ -20,12 +21,12 @@ export type SendStats = <K extends StatCategoryKey>(
 export interface StatEntry {
   get: (category: StatCategoryKey) => Entering;
   subscribe: (category: StatCategoryKey, listener: () => void) => () => void;
-  problems: (category: StatCategoryKey, userId: string) => Readonly<Record<string, CellProblem>>;
-  shown: (category: StatCategoryKey, userId: string, field: string) => CellValue;
-  enter: (category: StatCategoryKey, userId: string, field: string, value: CellValue) => void;
-  tap: (category: StatCategoryKey, userId: string, field: string, by: 1 | -1) => void;
+  problems: (category: StatCategoryKey, athleteId: string) => Readonly<Record<string, CellProblem>>;
+  shown: (category: StatCategoryKey, athleteId: string, field: string) => CellValue;
+  enter: (category: StatCategoryKey, athleteId: string, field: string, value: CellValue) => void;
+  tap: (category: StatCategoryKey, athleteId: string, field: string, by: 1 | -1) => void;
   goOn: (category: StatCategoryKey) => void;
-  keepOnly: (userIds: ReadonlySet<string>) => ReadonlySet<string>;
+  keepOnly: (athleteIds: ReadonlySet<string>) => ReadonlySet<string>;
 }
 
 const isEmpty = (entries: Entries) => Object.keys(entries).length === 0;
@@ -45,30 +46,30 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     tell(category);
   }
 
-  function serverRow(category: StatCategoryKey, userId: string): StatValues | null {
-    return (stats.getRow(category, userId)?.server ?? null) as StatValues | null;
+  function serverRow(category: StatCategoryKey, athleteId: string): StatValues | null {
+    return (stats.getRow(category, athleteId)?.server ?? null) as StatValues | null;
   }
 
-  function rowUnder(category: StatCategoryKey, userId: string, request: SaveRequest | null) {
-    return { ...serverRow(category, userId), ...shownOf(request?.entries[userId] ?? {}) };
+  function rowUnder(category: StatCategoryKey, athleteId: string, request: SaveRequest | null) {
+    return { ...serverRow(category, athleteId), ...shownOf(request?.entries[athleteId] ?? {}) };
   }
 
-  function problemsIn(category: StatCategoryKey, userId: string, unsaved: RowEntries) {
+  function problemsIn(category: StatCategoryKey, athleteId: string, unsaved: RowEntries) {
     const { definition } = STAT_CATEGORIES[category];
-    return problemsOf(definition, rowUnder(category, userId, get(category).request), unsaved);
+    return problemsOf(definition, rowUnder(category, athleteId, get(category).request), unsaved);
   }
 
   function possible(category: StatCategoryKey, { unsaved, request }: Entering): Entering {
-    const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
+    const { definition } = STAT_CATEGORIES[category];
     const settled =
       request?.state === "refused"
         ? {
             ...request,
-            entries: possibleOf(request.entries, (userId) => serverRow(category, userId), inputs),
+            entries: possibleOf(request.entries, (athleteId) => serverRow(category, athleteId), definition),
           }
         : request;
     return {
-      unsaved: possibleOf(unsaved, (userId) => rowUnder(category, userId, settled), inputs),
+      unsaved: possibleOf(unsaved, (athleteId) => rowUnder(category, athleteId, settled), definition),
       request: settled,
     };
   }
@@ -90,8 +91,8 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
       put(category, possible(category, request ? unsent(entering) : entering));
       put(
         category,
-        nextRequest(get(category), crypto.randomUUID(), (userId, unsaved) =>
-          problemsIn(category, userId, unsaved),
+        nextRequest(get(category), crypto.randomUUID(), (athleteId, unsaved) =>
+          problemsIn(category, athleteId, unsaved),
         ),
       );
     }
@@ -105,7 +106,7 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     if (answer.kind === "saved") {
       stats.saved(
         category,
-        answer.rows.filter(({ user }) => user.__typename === "User" && mayEnter.has(user.id)),
+        answer.rows.filter(({ athlete }) => mayEnter.has(athlete.id)),
       );
       put(category, { ...get(category), request: null });
       return goOn(category);
@@ -118,16 +119,32 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     });
   }
 
-  function shown(category: StatCategoryKey, userId: string, field: string): CellValue {
+  function shown(category: StatCategoryKey, athleteId: string, field: string): CellValue {
     const { unsaved, request } = get(category);
-    const entry = unsaved[userId]?.[field] ?? request?.entries[userId]?.[field];
-    return entry ? entry.shown : (serverRow(category, userId)?.[field] ?? null);
+    const entry = unsaved[athleteId]?.[field] ?? request?.entries[athleteId]?.[field];
+    return entry ? entry.shown : (serverRow(category, athleteId)?.[field] ?? null);
   }
 
-  function add(category: StatCategoryKey, userId: string, field: string, entry: Entry) {
+  function add(category: StatCategoryKey, athleteId: string, row: RowEntries) {
     const entering = get(category);
-    put(category, { ...entering, unsaved: withEntry(entering.unsaved, userId, field, entry) });
+    put(category, { ...entering, unsaved: withRow(entering.unsaved, athleteId, row) });
     goOn(category);
+  }
+
+  function tappedCell(category: StatCategoryKey, athleteId: string, field: string, by: 1 | -1) {
+    const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
+    const kind = inputs[field];
+    return kind ? tapped(shown(category, athleteId, field), by, kind) : null;
+  }
+
+  function tappedAttempt(category: StatCategoryKey, athleteId: string, made: string, by: 1 | -1): RowEntries {
+    const attempted = attemptedOf(STAT_CATEGORIES[category].definition, made);
+    if (!attempted) return {};
+    const isMissingAttempts =
+      Number(shown(category, athleteId, made)) > Number(shown(category, athleteId, attempted));
+    if (isMissingAttempts) return {};
+    const entry = tappedCell(category, athleteId, attempted, by);
+    return entry ? { [attempted]: entry } : {};
   }
 
   for (const category of CATEGORIES) {
@@ -141,30 +158,32 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
   return {
     get,
     subscribe,
-    problems: (category, userId) =>
-      problemsIn(category, userId, get(category).unsaved[userId] ?? {}),
+    problems: (category, athleteId) =>
+      problemsIn(category, athleteId, get(category).unsaved[athleteId] ?? {}),
     shown,
-    enter: (category, userId, field, value) =>
-      add(category, userId, field, { shown: value, send: { set: value } }),
-    tap(category, userId, field, by) {
-      const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
-      const kind = inputs[field];
-      const entry = kind && tapped(shown(category, userId, field), by, kind);
-      if (entry) add(category, userId, field, entry);
+    enter: (category, athleteId, field, value) =>
+      add(category, athleteId, { [field]: { shown: value, send: { set: value } } }),
+    tap(category, athleteId, field, by) {
+      const entry = tappedCell(category, athleteId, field, by);
+      if (!entry) return;
+      add(category, athleteId, {
+        [field]: entry,
+        ...tappedAttempt(category, athleteId, field, by),
+      });
     },
     goOn,
-    keepOnly(userIds) {
-      mayEnter = userIds;
+    keepOnly(athleteIds) {
+      mayEnter = athleteIds;
       const lost = CATEGORIES.flatMap((category) => {
         const { unsaved, request } = get(category);
         const waiting = request?.state === "noAnswer" ? Object.keys(request.entries) : [];
         putPossible(category, {
-          unsaved: onlyOf(unsaved, userIds),
-          request: request && { ...request, entries: onlyOf(request.entries, userIds) },
+          unsaved: onlyOf(unsaved, athleteIds),
+          request: request && { ...request, entries: onlyOf(request.entries, athleteIds) },
         });
         return request?.state === "refused" ? [] : [...Object.keys(unsaved), ...waiting];
       });
-      return new Set(lost.filter((userId) => !userIds.has(userId)));
+      return new Set(lost.filter((athleteId) => !athleteIds.has(athleteId)));
     },
   };
 }

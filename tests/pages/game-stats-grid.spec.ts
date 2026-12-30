@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { answerGamePage } from "../fixtures/game-answers";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
-import { mockAthletes, mockTeam, mockUserRef, nothingAllowed } from "../fixtures/mock-data/games";
+import { athleteIdOf, mockAthletes, mockTeam, mockUserRef, nothingAllowed } from "../fixtures/mock-data/games";
 import { test, expect } from "../fixtures/test-fixtures";
 
 const maya = mockUserRef("user-maya", "Maya Lee");
@@ -24,7 +24,7 @@ async function openBasketball(page: Page, next: NextFixture, third = longName) {
       BASKETBALL: [
         mockBasketballStatsRow({
           id: "1",
-          user: maya,
+          athlete: { id: athleteIdOf(maya) },
           points: 10,
           fieldGoalsMade: 4,
           fieldGoalsAttempted: 11,
@@ -33,7 +33,7 @@ async function openBasketball(page: Page, next: NextFixture, third = longName) {
         }),
         mockBasketballStatsRow({
           id: "2",
-          user: noor,
+          athlete: { id: athleteIdOf(noor) },
           points: 30,
           fieldGoalsMade: 12,
           fieldGoalsAttempted: 20,

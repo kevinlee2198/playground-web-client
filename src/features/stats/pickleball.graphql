@@ -1,11 +1,8 @@
 fragment PickleballStatsRow on PickleballStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   aces
   faults

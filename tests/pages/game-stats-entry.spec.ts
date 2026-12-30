@@ -11,6 +11,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   type MockGame,
+  athleteIdOf,
   mockAthletes,
   mockGame,
   mockTeam,
@@ -35,7 +36,7 @@ async function openGame(
   rights: Partial<MockGame> = { canEnterStats: true },
 ) {
   const rows = new Map<string, BasketballStatsRowFragment>([
-    [maya.id, mockBasketballStatsRow({ id: "row-maya", user: maya, assists: 7 })],
+    [athleteIdOf(maya), mockBasketballStatsRow({ id: "row-maya", athlete: { id: athleteIdOf(maya) }, assists: 7 })],
   ]);
   const game = mockGame({
     id: "game-entry",
@@ -70,19 +71,19 @@ async function openGame(
             left -= 1;
             return new Response(null, { status: 500 });
           }
-          const stats = [input.stats].flat().map(({ userId, set, increments }) => {
-            const old = rows.get(userId);
+          const stats = [input.stats].flat().map(({ athleteId, set, increments }) => {
+            const old = rows.get(athleteId);
             const taps = [increments ?? []].flat().filter(({ field }) => field === "ASSISTS");
             const assists = taps.reduce((sum, { by }) => sum + by, old?.assists ?? 0);
             const row = mockBasketballStatsRow({
               ...old,
               assists,
               ...set,
-              id: `row-${userId}`,
+              id: `row-${athleteId}`,
               version: (old?.version ?? 0) + 1,
-              user: { __typename: "User", id: userId },
+              athlete: { id: athleteId },
             });
-            rows.set(userId, row);
+            rows.set(athleteId, row);
             return row;
           });
           return {
@@ -111,7 +112,7 @@ function saved(page: Page) {
 function valuesOf(saves: Save[]) {
   return Object.assign(
     {},
-    ...saves.flatMap(({ stats }) => [stats].flat().map(({ userId, set }) => ({ [userId]: set }))),
+    ...saves.flatMap(({ stats }) => [stats].flat().map(({ athleteId, set }) => ({ [athleteId]: set }))),
   );
 }
 
@@ -135,11 +136,11 @@ test("someone types down a column with the keyboard only, and each number is sav
   await expect(cell(grid, "Maya Lee, Assists, 11")).toBeVisible();
   await expect(saved(page)).toBeVisible();
   expect(valuesOf(saves)).toEqual({
-    [maya.id]: { assists: 11 },
-    [noor.id]: { assists: 12 },
-    [omar.id]: { assists: 13 },
-    [nina.id]: { assists: 14 },
-    [me.id]: { assists: 15 },
+    [athleteIdOf(maya)]: { assists: 11 },
+    [athleteIdOf(noor)]: { assists: 12 },
+    [athleteIdOf(omar)]: { assists: 13 },
+    [athleteIdOf(nina)]: { assists: 14 },
+    [athleteIdOf(me)]: { assists: 15 },
   });
 });
 
@@ -177,7 +178,7 @@ test("a refused − gives way to the true number, also without live updates", as
     }),
   );
   await cell(grid, "Maya Lee, Assists, 7").click();
-  rows.set(maya.id, { ...rows.get(maya.id)!, version: 1, assists: 0 });
+  rows.set(athleteIdOf(maya), { ...rows.get(athleteIdOf(maya))!, version: 1, assists: 0 });
 
   await page.keyboard.press("-");
 
@@ -214,8 +215,8 @@ for (const leave of ["a press on Retry", "Tab"] as const) {
     expect(saves).toHaveLength(3);
     expect(saves[1]).toEqual(saves[0]);
     expect(valuesOf(saves)).toEqual({
-      [maya.id]: { assists: 8 },
-      [me.id]: { freeThrowsAttempted: 4 },
+      [athleteIdOf(maya)]: { assists: 8 },
+      [athleteIdOf(me)]: { freeThrowsAttempted: 4 },
     });
   });
 }
@@ -253,7 +254,7 @@ test("someone who enters their own stats can type only in their own row", async 
 
   await expect(saved(page)).toBeVisible();
   await expect(cell(grid, "Sam Reed, Assists, 3")).toBeFocused();
-  expect(valuesOf(saves)).toEqual({ [me.id]: { assists: 3 } });
+  expect(valuesOf(saves)).toEqual({ [athleteIdOf(me)]: { assists: 3 } });
 });
 
 test.describe("on a touch screen", () => {
@@ -277,7 +278,7 @@ test.describe("on a touch screen", () => {
 
     await expect(field(grid, "Omar Diaz, Assists, no value")).toBeFocused();
     await expect(saved(page)).toBeVisible();
-    expect(valuesOf(saves)).toEqual({ [maya.id]: { assists: 71 }, [noor.id]: { assists: 2 } });
+    expect(valuesOf(saves)).toEqual({ [athleteIdOf(maya)]: { assists: 71 }, [athleteIdOf(noor)]: { assists: 2 } });
   });
 
   test("a tap on another cell goes on typing there", async ({ authenticatedPage: page, next }) => {
@@ -294,7 +295,7 @@ test.describe("on a touch screen", () => {
 
     await expect(field(grid, "Omar Diaz, Assists, no value")).toBeFocused();
     await expect(saved(page)).toBeVisible();
-    expect(valuesOf(saves)).toEqual({ [maya.id]: { assists: 71 } });
+    expect(valuesOf(saves)).toEqual({ [athleteIdOf(maya)]: { assists: 71 } });
   });
 
   test("two taps add one: the cell, then +1", async ({ authenticatedPage: page, next }) => {
@@ -314,7 +315,7 @@ test.describe("on a touch screen", () => {
     await expect(grid.getByRole("textbox")).toHaveCount(0);
     await expect(saved(page)).toBeVisible();
     expect(saves.map(({ stats }) => stats)).toEqual([
-      [{ userId: maya.id, set: {}, increments: [{ field: "ASSISTS", by: 1 }] }],
+      [{ athleteId: athleteIdOf(maya), set: {}, increments: [{ field: "ASSISTS", by: 1 }] }],
     ]);
   });
 
@@ -334,8 +335,8 @@ test.describe("on a touch screen", () => {
     await expect(cell(grid, "Maya Lee, Assists, 72")).toBeFocused();
     await expect(saved(page)).toBeVisible();
     expect(saves.map(({ stats }) => stats)).toEqual([
-      [{ userId: maya.id, set: { assists: 71 }, increments: [] }],
-      [{ userId: maya.id, set: {}, increments: [{ field: "ASSISTS", by: 1 }] }],
+      [{ athleteId: athleteIdOf(maya), set: { assists: 71 }, increments: [] }],
+      [{ athleteId: athleteIdOf(maya), set: {}, increments: [{ field: "ASSISTS", by: 1 }] }],
     ]);
   });
 

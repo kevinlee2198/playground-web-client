@@ -1,11 +1,8 @@
 fragment SoccerStatsRow on SoccerStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   goals
   assists

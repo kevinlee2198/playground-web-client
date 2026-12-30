@@ -14,9 +14,18 @@ import {
 } from "@/features/stats/categories";
 import type { StatsDefinition } from "@/features/stats/definition";
 import { initialSort, toggleSort } from "@/features/stats/sort";
-import type { StatsNode, UserStatsRow } from "@/features/stats/base";
-import type { UserRef } from "@/lib/types/game";
+import type { GridPlayer, StatsNode } from "@/features/stats/stats-grid/rows";
+import { mockUserRef } from "../../tests/fixtures/mock-data/games";
 import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
+
+export function gridPlayer(id: string, name: string): GridPlayer {
+  return {
+    id,
+    person: { name, user: mockUserRef(`user-${id}`, name) },
+    name,
+    distinctName: name,
+  };
+}
 
 const NO_ROWS = Object.fromEntries(Object.keys(STAT_CATEGORIES).map((category) => [category, []]));
 
@@ -28,7 +37,7 @@ const neverAnswered: SendStats = () => new Promise(() => {});
 
 export function statEntryOf(
   store: StatsStore,
-  players: readonly UserRef[],
+  players: readonly GridPlayer[],
   send: SendStats = neverAnswered,
 ): StatEntry {
   const statEntry = createStatEntry(store, send);
@@ -70,7 +79,7 @@ export function SortableGrid<K extends StatCategoryKey>(props: StatsGridProps<K>
 export type SortableStatsGridProps<T extends StatsNode> = Omit<
   StatsGridProps<StatCategoryKey>,
   "category"
-> & { definition: StatsDefinition<T>; stats: readonly UserStatsRow<T>[] };
+> & { definition: StatsDefinition<T>; stats: readonly T[] };
 
 export function SortableStatsGrid<T extends StatsNode>({
   definition: { category },

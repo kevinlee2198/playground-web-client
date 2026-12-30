@@ -210,7 +210,11 @@
       "teamNamePlaceholder": "Enter team name",
       "teamDescription": "Team Description",
       "teamDescriptionPlaceholder": "Enter team description (optional)",
-      "leaveTeamStatsWarning": "If you have recorded stats in this game, they will move with you to your new team. Are you sure you want to leave?",
+      "leaveStatsWarning": "The stats recorded for you in this game will be deleted.",
+      "leaveScoredSideWarning": "The stats and the score recorded for you in this game will be deleted.",
+      "removeStatsWarning": "The stats of {name} in this game will be deleted.",
+      "removeScoredSideWarning": "The stats and the score of {name} in this game will be deleted.",
+      "removeTeamStatsWarning": "The stats of its members in this game will be deleted.",
       "teamOptions": "Team options",
       "noMembersYet": "This team is waiting for members",
       "removeMember": "Remove member",
@@ -399,9 +403,6 @@
         "innings": "Write outs as .1 or .2.",
         "notMore": "{count, plural, one {{stats} can't be more than {limit}.} other {{stats} together can't be more than {limit}.}}",
         "atMostOne": "Only one of {stats} can be marked."
-      },
-      "empty": {
-        "noAccounts": "Stats can be kept only for players with an account. Guests need an account first."
       }
     },
     "names": {

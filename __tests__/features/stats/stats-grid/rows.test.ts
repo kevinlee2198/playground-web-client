@@ -9,22 +9,17 @@ import { baseballPitchingStatsDefinition } from "@/features/stats/baseball";
 import type { BaseballPitchingStatsRowFragment } from "@/features/stats/baseball.generated";
 import { STAT_CATEGORIES } from "@/features/stats/categories";
 import type { StatSort } from "@/features/stats/sort";
-import type { UserStatsRow } from "@/features/stats/base";
 import { describe, expect, it } from "vitest";
 import { mockBaseballPitchingStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
-import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
+import { gridPlayer } from "../../../helpers/sortable-stats-grid";
 
 type Pitching = BaseballPitchingStatsRowFragment;
 
-function player(id: string): MockUserRef {
-  return { __typename: "User", id, displayName: id, username: id, profilePicture: null };
+function pitching(id: string, values: Partial<Pitching> = {}): Pitching {
+  return { ...mockBaseballPitchingStatsRow(values), id: `row-${id}`, athlete: { id } };
 }
 
-function pitching(id: string, values: Partial<Pitching> = {}): UserStatsRow<Pitching> {
-  return { ...mockBaseballPitchingStatsRow(values), id: `row-${id}`, user: player(id) };
-}
-
-const ROSTER = ["ann", "ben", "cat", "dan", "eve"].map(player);
+const ROSTER = ["ann", "ben", "cat", "dan", "eve"].map((id) => gridPlayer(id, id));
 const STATS = [
   pitching("gone", { strikeouts: 99 }),
   pitching("eve", { strikeouts: 7 }),
@@ -33,10 +28,10 @@ const STATS = [
   pitching("ben", { walks: 2 }),
 ];
 
-const STAFF: StatsViewer = { userId: "dan", enterStats: true, enterOwnStats: true };
-const SELF_REPORTER: StatsViewer = { userId: "ann", enterStats: false, enterOwnStats: true };
-const WATCHER: StatsViewer = { userId: "ann", enterStats: false, enterOwnStats: false };
-const VISITOR: StatsViewer = { userId: null, enterStats: false, enterOwnStats: false };
+const STAFF: StatsViewer = { athleteId: "dan", enterStats: true, enterOwnStats: true };
+const SELF_REPORTER: StatsViewer = { athleteId: "ann", enterStats: false, enterOwnStats: true };
+const WATCHER: StatsViewer = { athleteId: "ann", enterStats: false, enterOwnStats: false };
+const VISITOR: StatsViewer = { athleteId: null, enterStats: false, enterOwnStats: false };
 
 const BY_STRIKEOUTS: StatSort<Pitching> = { key: "strikeouts", direction: "descending" };
 
@@ -56,7 +51,7 @@ function shown(viewer: StatsViewer, sort: StatSort<Pitching> | null = BY_STRIKEO
 }
 
 describe("who has a row", () => {
-  it("is every account player for someone who may enter for anyone, those without values last", () => {
+  it("is every player for someone who may enter for anyone, those without values last", () => {
     expect(shown(STAFF)).toEqual(["eve", "cat", "ben", "ann", "dan"]);
   });
 
@@ -73,7 +68,7 @@ describe("who has a row", () => {
 
   it("starts with their own row for someone who enters only their own, then players with a value", () => {
     expect(shown(SELF_REPORTER)).toEqual(["ann (you)", "eve", "cat", "ben"]);
-    expect(shown({ ...SELF_REPORTER, userId: "cat" })).toEqual(["cat (you)", "eve", "ben"]);
+    expect(shown({ ...SELF_REPORTER, athleteId: "cat" })).toEqual(["cat (you)", "eve", "ben"]);
   });
 
   it.each([
@@ -92,7 +87,7 @@ describe("who has a row", () => {
   });
 
   it.each(["BASEBALL_BATTING", "BASEBALL_PITCHING", "BASEBALL_FIELDING"] as const)(
-    "is every account player in %s when nothing was recorded there",
+    "is every player in %s when nothing was recorded there",
     (category) => {
       const { definition } = STAT_CATEGORIES[category];
       const players = gridRows<never>({
@@ -105,6 +100,13 @@ describe("who has a row", () => {
       expect(players).toEqual(["ann", "ben", "cat", "dan", "eve"]);
     },
   );
+});
+
+it("leaves rows with the same number in the order of the players", () => {
+  const same = ["eve", "cat", "ann", "ben"].map((id) => pitching(id, { strikeouts: 5 }));
+  const rows = orderRows(rowsFor(WATCHER, same), BY_STRIKEOUTS);
+
+  expect(rows.map(({ player }) => player.id)).toEqual(["ann", "ben", "cat", "eve"]);
 });
 
 describe("canEditRow", () => {

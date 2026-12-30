@@ -1,9 +1,12 @@
 "use client";
 
-import { distinctNames } from "@/features/game-page/distinct-names";
+import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
 import { useJoin } from "@/features/game-page/use-join";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
+import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
+import { ChangeQuestion } from "@/components/playground/change-question";
 import { Person } from "@/components/playground/person";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
@@ -13,6 +16,7 @@ import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useRef, useState } from "react";
 
 const NOBODY = { name: null, user: null };
 
@@ -23,6 +27,8 @@ interface SinglesListProps {
   canJoin: boolean;
   canLeave: boolean;
   canManageParticipants: boolean;
+  isLogged: boolean;
+  hasNumbers: HasNumbers;
 }
 
 export function SinglesList({
@@ -32,36 +38,56 @@ export function SinglesList({
   canJoin,
   canLeave,
   canManageParticipants,
+  isLogged,
+  hasNumbers,
 }: SinglesListProps) {
   const t = useTranslations();
   const [isPending, send] = useChange();
   const handleJoinGame = useJoin(send, { gameId, athlete: { userId: currentUserId } });
 
-  const viewer = sides
-    .flatMap(({ athletes }) => athletes)
-    .find(({ person }) => person.user?.id === currentUserId);
+  const [isAskingToLeave, setIsAskingToLeave] = useState(false);
+  const [idToRemove, setIdToRemove] = useState<string | null>(null);
+  const leaveButtonRef = useRef<HTMLButtonElement>(null);
+
+  const viewer = ownAthlete(sides, currentUserId);
+  const viewerSide = sides.find(({ athletes }) => athletes.some(({ id }) => id === viewer?.id));
+  const sideToRemove = sides.find(({ id }) => id === idToRemove);
+  const showLeaveButton = viewer !== undefined && canLeave;
 
   const names = distinctNames(
     sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t)),
     t,
   );
 
-  function handleLeaveGame(athleteId: string): void {
-    send((owner) => removeAthletes(owner, { gameId, athleteIds: [athleteId] }));
+  if (isAskingToLeave && !showLeaveButton) setIsAskingToLeave(false);
+  if (idToRemove && !(canManageParticipants && sideToRemove)) setIdToRemove(null);
+
+  const losesScoreOnLeaving = !isLogged && viewerSide?.score != null;
+
+  function handleLeaveGame(): void {
+    if (!viewer) return;
+    send((owner) => removeAthletes(owner, { gameId, athleteIds: [viewer.id] }), {
+      worked: () => setIsAskingToLeave(false),
+    });
   }
 
   function handleRemoveSide(id: string): void {
-    send((owner) => removeSide(owner, { id }));
+    send((owner) => removeSide(owner, { id }), { worked: () => setIdToRemove(null) });
   }
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        {viewer && canLeave && (
+        {showLeaveButton && (
           <Button
+            ref={leaveButtonRef}
             variant="outline"
             size="sm"
-            onClick={() => handleLeaveGame(viewer.id)}
+            onClick={
+              viewer && hasNumbers([viewer])
+                ? () => setIsAskingToLeave(true)
+                : handleLeaveGame
+            }
             disabled={isPending}
           >
             {t("game.participants.leaveGame")}
@@ -124,7 +150,11 @@ export function SinglesList({
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleRemoveSide(side.id)}
+                    onClick={() =>
+                      hasNumbers(side.athletes)
+                        ? setIdToRemove(side.id)
+                        : handleRemoveSide(side.id)
+                    }
                     disabled={isPending}
                     aria-label={t("game.participants.removeMemberNamed", { name: names[index] })}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"
@@ -137,6 +167,43 @@ export function SinglesList({
           })}
         </div>
       )}
+
+      <ChangeQuestion
+        open={isAskingToLeave}
+        onOpenChange={setIsAskingToLeave}
+        title={t("game.participants.leaveGame")}
+        description={t(
+          losesScoreOnLeaving
+            ? "game.participants.leaveScoredSideWarning"
+            : "game.participants.leaveStatsWarning",
+        )}
+        confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveGame")}
+        onConfirm={handleLeaveGame}
+        isSending={isPending}
+        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+      />
+      <ChangeQuestion
+        open={sideToRemove !== undefined}
+        onOpenChange={() => setIdToRemove(null)}
+        title={t("game.participants.removeMember")}
+        description={
+          sideToRemove
+            ? t(
+                sideToRemove.score
+                  ? "game.participants.removeScoredSideWarning"
+                  : "game.participants.removeStatsWarning",
+                { name: sideName(sideToRemove, ParticipationType.INDIVIDUAL, t) },
+              )
+            : ""
+        }
+        confirmLabel={t(isPending ? "common.pending.removing" : "common.actions.remove")}
+        confirmVariant="destructive"
+        onConfirm={() => {
+          if (sideToRemove) handleRemoveSide(sideToRemove.id);
+        }}
+        isSending={isPending}
+        finalFocus={() => document.getElementById("participants-title")}
+      />
     </div>
   );
 }

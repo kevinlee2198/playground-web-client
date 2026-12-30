@@ -11,6 +11,8 @@ import {
 } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
+import { storeOf } from "../../helpers/sortable-stats-grid";
 import { unknownSport } from "../../helpers/unknown-sport";
 
 vi.mock("@/features/game-page/participant-actions", () => ({}));
@@ -37,7 +39,11 @@ function renderParticipants(
     canAddParticipants: true,
     ...answers,
   });
-  return renderWithMessages(<GameParticipants game={game} currentUserId="99" />);
+  return renderWithMessages(
+    <StatsStoreProvider value={storeOf({})}>
+      <GameParticipants game={game} currentUserId="99" />
+    </StatsStoreProvider>,
+  );
 }
 
 function offered() {

@@ -1,4 +1,9 @@
-import type { AnyStatRule, InputKind } from "@/features/stats/definition";
+import {
+  type AnyStatRule,
+  attemptedOf,
+  type InputKind,
+  type PairColumn,
+} from "@/features/stats/definition";
 
 export type CellValue = number | boolean | null;
 
@@ -75,20 +80,26 @@ function together(older: Entry | undefined, newer: Entry): Entry | null {
   return add === 0 ? null : { shown: newer.shown, send: { add } };
 }
 
-export function withEntry(entries: Entries, userId: string, field: string, entry: Entry): Entries {
-  const { [field]: older, ...others } = entries[userId] ?? {};
-  const { [userId]: _row, ...otherRows } = entries;
+export function withEntry(entries: Entries, athleteId: string, field: string, entry: Entry): Entries {
+  const { [field]: older, ...others } = entries[athleteId] ?? {};
+  const { [athleteId]: _row, ...otherRows } = entries;
   const merged = together(older, entry);
   const row = merged ? { ...others, [field]: merged } : others;
-  return Object.keys(row).length > 0 ? { ...otherRows, [userId]: row } : otherRows;
+  return Object.keys(row).length > 0 ? { ...otherRows, [athleteId]: row } : otherRows;
+}
+
+export function withRow(entries: Entries, athleteId: string, row: RowEntries): Entries {
+  let entered = entries;
+  for (const [field, entry] of Object.entries(row)) {
+    entered = withEntry(entered, athleteId, field, entry);
+  }
+  return entered;
 }
 
 export function unsent({ unsaved, request }: Entering): Entering {
   let entries = request?.entries ?? {};
-  for (const [userId, row] of Object.entries(unsaved)) {
-    for (const [field, entry] of Object.entries(row)) {
-      entries = withEntry(entries, userId, field, entry);
-    }
+  for (const [athleteId, row] of Object.entries(unsaved)) {
+    entries = withRow(entries, athleteId, row);
   }
   return { unsaved: entries, request: null };
 }
@@ -106,18 +117,40 @@ export function applied(
   return { ...row, ...Object.fromEntries(values) };
 }
 
+interface PossibleRules extends Pick<RowRules, "inputs"> {
+  columns: readonly PairColumn[];
+}
+
+function withoutImpossible(
+  row: RowEntries,
+  values: StatValues,
+  { inputs, columns }: PossibleRules,
+): RowEntries {
+  const isPossible = (field: string, { send }: Entry) =>
+    "set" in send || isInRange(Number(values[field]), inputs[field] as NumberKind);
+  const possible = Object.fromEntries(
+    Object.entries(row).filter(([field, entry]) => isPossible(field, entry)),
+  );
+  for (const [made, { send }] of Object.entries(without(row, possible))) {
+    const attempted = attemptedOf({ columns }, made);
+    const attempt = attempted === null ? undefined : possible[attempted];
+    if (attempted === null || !attempt || "set" in send || "set" in attempt.send) continue;
+    const back = -send.add;
+    const others = together(attempt, { shown: Number(attempt.shown) + back, send: { add: back } });
+    if (others) possible[attempted] = others;
+    else delete possible[attempted];
+  }
+  return possible;
+}
+
 export function possibleOf(
   entries: Entries,
-  rowOf: (userId: string) => StatValues | null,
-  inputs: RowRules["inputs"],
+  rowOf: (athleteId: string) => StatValues | null,
+  rules: PossibleRules,
 ): Entries {
-  const rows = Object.entries(entries).map(([userId, row]) => {
-    const values = applied(rowOf(userId), row, inputs);
-    const possible = Object.entries(row).filter(
-      ([field, { send }]) =>
-        "set" in send || isInRange(Number(values[field]), inputs[field] as NumberKind),
-    );
-    return [userId, Object.fromEntries(possible)] as const;
+  const rows = Object.entries(entries).map(([athleteId, row]) => {
+    const values = applied(rowOf(athleteId), row, rules.inputs);
+    return [athleteId, withoutImpossible(row, values, rules)] as const;
   });
   return Object.fromEntries(rows.filter(([, row]) => Object.keys(row).length > 0));
 }
@@ -170,33 +203,33 @@ function without(entries: RowEntries, fields: Readonly<Record<string, unknown>>)
 export function nextRequest(
   entering: Entering,
   id: string,
-  problemsIn: (userId: string, entries: RowEntries) => Readonly<Record<string, CellProblem>>,
+  problemsIn: (athleteId: string, entries: RowEntries) => Readonly<Record<string, CellProblem>>,
 ): Entering {
   const held: Record<string, RowEntries> = {};
   const ready: Record<string, RowEntries> = {};
-  for (const [userId, row] of Object.entries(entering.unsaved)) {
-    const good = without(row, problemsIn(userId, row));
+  for (const [athleteId, row] of Object.entries(entering.unsaved)) {
+    const good = without(row, problemsIn(athleteId, row));
     const bad = without(row, good);
-    if (Object.keys(bad).length > 0) held[userId] = bad;
-    if (Object.keys(good).length > 0) ready[userId] = good;
+    if (Object.keys(bad).length > 0) held[athleteId] = bad;
+    if (Object.keys(good).length > 0) ready[athleteId] = good;
   }
   return Object.keys(ready).length === 0
     ? entering
     : { unsaved: held, request: { id, entries: ready, state: "sending" } };
 }
 
-export function onlyOf(entries: Entries, userIds: ReadonlySet<string>): Entries {
-  return Object.fromEntries(Object.entries(entries).filter(([userId]) => userIds.has(userId)));
+export function onlyOf(entries: Entries, athleteIds: ReadonlySet<string>): Entries {
+  return Object.fromEntries(Object.entries(entries).filter(([athleteId]) => athleteIds.has(athleteId)));
 }
 
 export function cellState(
   { unsaved, request }: Entering,
-  userId: string,
+  athleteId: string,
   field: string,
   problem: CellProblem | undefined,
 ): CellState {
   const isWaiting = request !== null && request.state !== "sending";
-  if (unsaved[userId]?.[field]) return isWaiting || problem ? "notSaved" : "saving";
-  if (request?.entries[userId]?.[field]) return isWaiting ? "notSaved" : "saving";
+  if (unsaved[athleteId]?.[field]) return isWaiting || problem ? "notSaved" : "saving";
+  if (request?.entries[athleteId]?.[field]) return isWaiting ? "notSaved" : "saving";
   return "saved";
 }

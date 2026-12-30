@@ -1,13 +1,12 @@
 "use client";
 
 import { usePageSubject } from "@/components/auth/page-person";
-import { accountIds } from "@/features/game/account-ids";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
 import type { StatCategoryKey } from "@/features/stats/categories";
-import type { UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
@@ -19,7 +18,7 @@ import {
   NOTHING_ENTERED,
   onlyOf,
 } from "./entering";
-import { canEditRow } from "./rows";
+import { canEditRow, type GridPlayer } from "./rows";
 import { saveStats } from "./save-stats";
 import { createStatEntry, type SaveAnswer, type StatEntry } from "./stat-entry";
 import type { StatsStore } from "./stats-store";
@@ -94,12 +93,13 @@ export function useNewStatEntry(
   const { sides, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
   const isFinalized = game.gameStatus === GameStatus.FINALIZED;
   useEffect(() => {
-    const roster = accountIds(sides);
-    const viewer = { userId: currentUserId, enterStats, enterOwnStats };
+    const roster = new Set(sides.flatMap(({ athletes }) => athletes.map(({ id }) => id)));
+    const athleteId = ownAthlete(sides, currentUserId)?.id ?? null;
+    const viewer = { athleteId, enterStats, enterOwnStats };
     const lost = statEntry.keepOnly(
-      new Set([...roster].filter((userId) => canEditRow(viewer, userId))),
+      new Set([...roster].filter((id) => canEditRow(viewer, id))),
     );
-    if (![...lost].some((userId) => roster.has(userId))) return;
+    if (![...lost].some((id) => roster.has(id))) return;
     toast.add({
       title: t(isFinalized ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused"),
       type: "error",
@@ -115,46 +115,46 @@ export function useStatEntry(): StatEntry {
   return statEntry;
 }
 
-function enteringOf({ unsaved, request }: Entering, userId: string): Entering {
-  if (!unsaved[userId] && !request?.entries[userId]) return NOTHING_ENTERED;
-  const own = new Set([userId]);
+function enteringOf({ unsaved, request }: Entering, athleteId: string): Entering {
+  if (!unsaved[athleteId] && !request?.entries[athleteId]) return NOTHING_ENTERED;
+  const own = new Set([athleteId]);
   return {
     unsaved: onlyOf(unsaved, own),
     request: request && { ...request, entries: onlyOf(request.entries, own) },
   };
 }
 
-export function useRowEntering(category: StatCategoryKey, userId: string): Entering {
+export function useRowEntering(category: StatCategoryKey, athleteId: string): Entering {
   const statEntry = useStatEntry();
   const subscribe = useCallback(
     (listener: () => void) => statEntry.subscribe(category, listener),
     [statEntry, category],
   );
-  return useDerivedFrom(subscribe, () => enteringOf(statEntry.get(category), userId));
+  return useDerivedFrom(subscribe, () => enteringOf(statEntry.get(category), athleteId));
 }
 
 interface GridEntering {
   state: CellState;
   canRetry: boolean;
-  problems: { userId: string; field: string; problem: CellProblem }[];
+  problems: { athleteId: string; field: string; problem: CellProblem }[];
 }
 
 function gridEnteringOf(
   statEntry: StatEntry,
   category: StatCategoryKey,
-  players: readonly UserRef[],
+  players: readonly GridPlayer[],
 ): GridEntering {
   const entering = statEntry.get(category);
   const { unsaved, request } = entering;
-  const cells = players.flatMap(({ id: userId }) => {
-    const problems = statEntry.problems(category, userId);
-    const requested = request?.entries[userId] ?? {};
-    return Object.keys({ ...requested, ...unsaved[userId] }).map((field) => ({
-      userId,
+  const cells = players.flatMap(({ id: athleteId }) => {
+    const problems = statEntry.problems(category, athleteId);
+    const requested = request?.entries[athleteId] ?? {};
+    return Object.keys({ ...requested, ...unsaved[athleteId] }).map((field) => ({
+      athleteId,
       field,
       problem: problems[field],
       isRequested: field in requested,
-      state: cellState(entering, userId, field, problems[field]),
+      state: cellState(entering, athleteId, field, problems[field]),
     }));
   });
   const states = new Set(cells.map(({ state }) => state));
@@ -162,15 +162,15 @@ function gridEnteringOf(
   return {
     state: (["notSaved", "saving"] as const).find((state) => states.has(state)) ?? "saved",
     canRetry: isWaiting && cells.some(({ isRequested, problem }) => isRequested || !problem),
-    problems: cells.flatMap(({ userId, field, problem }) =>
-      problem ? [{ userId, field, problem }] : [],
+    problems: cells.flatMap(({ athleteId, field, problem }) =>
+      problem ? [{ athleteId, field, problem }] : [],
     ),
   };
 }
 
 export function useGridEntering(
   category: StatCategoryKey,
-  players: readonly UserRef[],
+  players: readonly GridPlayer[],
 ): GridEntering {
   const statEntry = useStatEntry();
   const stats = useStatsStore();

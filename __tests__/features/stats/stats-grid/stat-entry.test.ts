@@ -15,11 +15,11 @@ const saved = (...rows: Row[]): Answer => ({ kind: "saved", rows });
 const typed = (value: number | null) => ({ shown: value, send: { set: value } });
 const counted = (shown: number, add: number) => ({ shown, send: { add } });
 
-function row(userId: string, version: number, values: Partial<Row> = {}): Row {
+function row(athleteId: string, version: number, values: Partial<Row> = {}): Row {
   return mockBasketballStatsRow({
-    id: `row of ${userId}`,
+    id: `row of ${athleteId}`,
     version,
-    user: { __typename: "User", id: userId },
+    athlete: { id: athleteId },
     ...values,
   });
 }
@@ -45,13 +45,13 @@ function setUp(...rows: Row[]) {
       await new Promise((resolve) => setTimeout(resolve));
     },
     event: (...next: Row[]) => stats.swap({ BASKETBALL: next }),
-    enter: (userId: string, field: string, value: number | null) =>
-      entry.enter("BASKETBALL", userId, field, value),
+    enter: (athleteId: string, field: string, value: number | null) =>
+      entry.enter("BASKETBALL", athleteId, field, value),
     tap: (field: string, by: 1 | -1 = 1) => entry.tap("BASKETBALL", "ann", field, by),
     retry: () => entry.goOn("BASKETBALL"),
-    keepOnly: (...userIds: string[]) => [...entry.keepOnly(new Set(userIds))],
+    keepOnly: (...athleteIds: string[]) => [...entry.keepOnly(new Set(athleteIds))],
     shown: (field = "assists") => entry.shown("BASKETBALL", "ann", field),
-    problems: (userId = "ann") => entry.problems("BASKETBALL", userId),
+    problems: (athleteId = "ann") => entry.problems("BASKETBALL", athleteId),
     entering: () => entry.get("BASKETBALL"),
     state: () => entry.get("BASKETBALL").request?.state,
     onChange: (listener: () => void) => entry.subscribe("BASKETBALL", listener),
@@ -242,19 +242,6 @@ describe("what waits", () => {
     expect(grid.entering().unsaved).toEqual({ ann: { twoPointersMade: typed(6) } });
   });
 
-  it("holds a + back that would pass the limit of its pair, and sends both halves once the limit is raised", () => {
-    const grid = setUp(row("ann", 1, { twoPointersMade: 5, twoPointersAttempted: 5 }));
-
-    grid.tap("twoPointersMade");
-    expect(grid.requests).toHaveLength(0);
-    expect(Object.keys(grid.problems())).toEqual(["twoPointersMade"]);
-
-    grid.tap("twoPointersAttempted");
-    expect(grid.sent()).toEqual([
-      { ann: { twoPointersMade: counted(6, 1), twoPointersAttempted: counted(6, 1) } },
-    ]);
-  });
-
   it("sends a number that was held back once someone else's change makes it right", () => {
     const grid = setUp(row("ann", 1, { twoPointersAttempted: 5 }));
     grid.enter("ann", "twoPointersMade", 6);
@@ -269,7 +256,7 @@ describe("what waits", () => {
     async (isAnswered) => {
       const grid = setUp(row("ann", 1, { twoPointersMade: 4, twoPointersAttempted: 5 }));
       grid.tap("twoPointersMade");
-      const stored = row("ann", 2, { twoPointersMade: 5, twoPointersAttempted: 5 });
+      const stored = row("ann", 2, { twoPointersMade: 5, twoPointersAttempted: 6 });
       grid.event(stored);
 
       grid.enter("ann", "twoPointersAttempted", 5);
@@ -284,6 +271,130 @@ describe("what waits", () => {
       expect(grid.sent().at(-1)).toEqual({ ann: { twoPointersAttempted: typed(5) } });
     },
   );
+});
+
+describe("+ and − on a made shot", () => {
+  const made = "twoPointersMade";
+  const attempted = "twoPointersAttempted";
+  const shots = (values: Partial<Row>) => setUp(row("ann", 1, values));
+
+  it.each([
+    ["the first shot", {}, 1, [1, 1]],
+    ["one more", { [made]: 5, [attempted]: 5 }, 1, [6, 6]],
+    ["one after only misses", { [attempted]: 3 }, 1, [1, 4]],
+    ["one taken back", { [made]: 5, [attempted]: 9 }, -1, [4, 8]],
+  ] as const)("counts the attempt too, both in one save: %s", (_what, values, by, [make, attempt]) => {
+    const grid = shots(values);
+
+    grid.tap(made, by);
+
+    expect(grid.sent()).toEqual([
+      { ann: { [made]: counted(make, by), [attempted]: counted(attempt, by) } },
+    ]);
+  });
+
+  it.each([1, -1] as const)("leaves attempts alone that nobody keeps: %d", (by) => {
+    const grid = shots({ [made]: 5 });
+
+    grid.tap(made, by);
+
+    expect(grid.sent()).toEqual([{ ann: { [made]: counted(5 + by, by) } }]);
+  });
+
+  it("does nothing on − when there is no made shot", () => {
+    const grid = shots({ [made]: 0, [attempted]: 3 });
+
+    grid.tap(made, -1);
+
+    expect(grid.requests).toHaveLength(0);
+  });
+
+  it("does not count a made shot with an attempt", () => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+
+    grid.tap(attempted);
+
+    expect(grid.sent()).toEqual([{ ann: { [attempted]: counted(4, 1) } }]);
+  });
+
+  it("goes back to where it was after a + that was a mistake", () => {
+    const grid = shots({ [made]: 5, [attempted]: 9 });
+    grid.enter("ben", "assists", 1);
+
+    grid.tap(made);
+    grid.tap(made, -1);
+
+    expect(grid.entering().unsaved).toEqual({});
+  });
+
+  it("leaves the attempts alone while more shots are typed than attempts, so that − can put it right", () => {
+    const grid = shots({ [attempted]: 3 });
+    grid.enter("ann", made, 5);
+
+    grid.tap(made, -1);
+    grid.tap(made, -1);
+
+    expect(grid.sent()).toEqual([{ ann: { [made]: typed(3) } }]);
+  });
+
+  it.each([
+    ["alone", 0, 3],
+    ["but not another attempt that was taken back", 1, 2],
+  ])("keeps the attempt when a refused − cannot take the shot: %s", async (_what, taps, attempts) => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+    grid.enter("ben", "assists", 1);
+    grid.tap(made, -1);
+    for (let tap = 0; tap < taps; tap += 1) grid.tap(attempted, -1);
+    await grid.answer(saved(row("ben", 1, { assists: 1 })));
+    await grid.answer(REFUSED);
+
+    grid.event(row("ann", 2, { [made]: 0, [attempted]: 3 }), row("ben", 1, { assists: 1 }));
+
+    expect(grid.shown(made)).toBe(0);
+    expect(grid.shown(attempted)).toBe(attempts);
+    expect(grid.state()).toBe(taps === 0 ? undefined : "refused");
+  });
+
+  it("sends no attempt for a waiting − that cannot take the shot any more", async () => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+    grid.enter("ben", "assists", 1);
+    grid.tap(made, -1);
+
+    grid.event(row("ann", 2, { [made]: 0, [attempted]: 3 }));
+    await grid.answer(saved(row("ben", 1, { assists: 1 })));
+
+    expect(grid.shown(attempted)).toBe(3);
+    expect(grid.requests).toHaveLength(1);
+  });
+
+  it("keeps attempts that were typed after a − that cannot take the shot", async () => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+    grid.enter("ben", "assists", 1);
+    grid.tap(made, -1);
+    grid.enter("ann", attempted, 8);
+
+    grid.event(row("ann", 2, { [made]: 0, [attempted]: 3 }));
+    await grid.answer(saved(row("ben", 1, { assists: 1 })));
+
+    expect(grid.sent()[1]).toEqual({ ann: { [attempted]: typed(8) } });
+  });
+});
+
+it.each([
+  ["SOCCER", "shotsOnTarget", "shots"],
+  ["FOOTBALL_OFFENSIVE", "completions", "passAttempts"],
+  ["FOOTBALL_SPECIAL_TEAMS", "fieldGoalsMade", "fieldGoalsAttempted"],
+  ["TENNIS", "firstServesIn", "firstServeAttempts"],
+] as const)("a + counts for both halves of a pair in %s", (category, made, attempted) => {
+  const sent: Entries[] = [];
+  const entry = createStatEntry(createStatsStore(null), (_category, _id, entries) => {
+    sent.push(entries);
+    return new Promise(() => {});
+  });
+
+  entry.tap(category, "ann", made, 1);
+
+  expect(sent).toEqual([{ ann: { [made]: counted(1, 1), [attempted]: counted(1, 1) } }]);
 });
 
 describe("a − that someone else's change has made impossible", () => {

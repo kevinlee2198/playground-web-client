@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ChatQuestion } from "./chat-question";
+import { ChangeQuestion } from "@/components/playground/change-question";
 
 interface DeleteMessageDialogProps {
   open: boolean;
@@ -22,7 +22,7 @@ export function DeleteMessageDialog({
   const tCommon = useTranslations("common");
 
   return (
-    <ChatQuestion
+    <ChangeQuestion
       open={open}
       onOpenChange={onOpenChange}
       title={t("title")}

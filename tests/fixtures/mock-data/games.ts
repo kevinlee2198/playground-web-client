@@ -213,13 +213,17 @@ export function mockGuest(name: string): PersonFragment {
   return { name, user: null };
 }
 
+export function athleteIdOf({ id }: Pick<UserRef, "id">): string {
+  return `athlete-${id}`;
+}
+
 export const nameless: PersonFragment = { name: null, user: null };
 
 export function mockAthletes(...people: MockPerson[]): MockSide["athletes"] {
   return people
     .map((each) => ("user" in each ? each : { name: each.displayName, user: each }))
     .map((person, index) => ({
-      id: person.user ? `athlete-${person.user.id}` : `athlete-at-${index}`,
+      id: person.user ? athleteIdOf(person.user) : `athlete-at-${index}`,
       person,
     }));
 }
@@ -235,6 +239,17 @@ export function mockTeam(overrides?: Partial<MockSide>): MockSide {
   };
 }
 
-export function mockSingles(person: MockPerson | null, overrides?: Partial<MockSide>): MockSide {
-  return mockTeam({ name: null, athletes: person ? mockAthletes(person) : [], ...overrides });
+export function mockSingles(
+  person: MockPerson | null,
+  overrides?: Partial<Omit<MockSide, "athletes">>,
+): MockSide {
+  const side = mockTeam({ name: null, ...overrides });
+  const athletes = person ? mockAthletes(person) : [];
+  return {
+    ...side,
+    athletes: athletes.map(({ id, person }) => ({
+      id: person.user ? id : `athlete-on-${side.id}`,
+      person,
+    })),
+  };
 }

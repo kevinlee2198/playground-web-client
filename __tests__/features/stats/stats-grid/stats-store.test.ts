@@ -5,8 +5,8 @@ import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/gam
 
 type Row = StatsFragment<"BASKETBALL">;
 
-function row(userId: string, values: Partial<Row> = {}): Row {
-  return { ...mockBasketballStatsRow(values), user: { __typename: "User", id: userId } };
+function row(athleteId: string, values: Partial<Row> = {}): Row {
+  return { ...mockBasketballStatsRow(values), athlete: { id: athleteId } };
 }
 
 function storeWith(rows: Row[] | null) {
@@ -19,8 +19,8 @@ function storeWith(rows: Row[] | null) {
   return {
     ...store,
     stopAlice,
-    pointsOf: (userId: string) => store.getRow("BASKETBALL", userId)?.server?.points,
-    userIds: () => store.getServerRows("BASKETBALL").map(({ user }) => user.id),
+    pointsOf: (athleteId: string) => store.getRow("BASKETBALL", athleteId)?.server?.points,
+    athleteIds: () => store.getServerRows("BASKETBALL").map(({ athlete }) => athlete.id),
     calls: () => Object.values(heard).map((listener) => listener.mock.calls.length),
   };
 }
@@ -30,10 +30,10 @@ describe("swap", () => {
     const store = storeWith([row("alice", { points: 10 }), row("bob")]);
 
     store.swap({ BASKETBALL: null, TENNIS: [] });
-    expect(store.userIds()).toEqual(["alice", "bob"]);
+    expect(store.athleteIds()).toEqual(["alice", "bob"]);
 
     store.swap({ BASKETBALL: [row("alice", { version: 1, points: 20 }), row("carol")] });
-    expect(store.userIds()).toEqual(["alice", "carol"]);
+    expect(store.athleteIds()).toEqual(["alice", "carol"]);
     expect(store.pointsOf("alice")).toBe(20);
   });
 
@@ -96,15 +96,6 @@ describe("swap", () => {
 
     expect(store.pointsOf("alice")).toBe(expected);
   });
-
-  it("leaves out a hidden person's row", () => {
-    const hidden: Row = { ...mockBasketballStatsRow(), user: { __typename: "HiddenUser" } };
-    const store = storeWith([hidden, row("alice")]);
-    expect(store.userIds()).toEqual(["alice"]);
-
-    store.swap({ BASKETBALL: [row("bob"), hidden] });
-    expect(store.userIds()).toEqual(["bob"]);
-  });
 });
 
 describe("saved", () => {
@@ -113,7 +104,7 @@ describe("saved", () => {
 
     store.saved("BASKETBALL", [row("alice", { version: 1, points: 20 }), row("carol")]);
 
-    expect(store.userIds()).toEqual(["alice", "bob", "carol"]);
+    expect(store.athleteIds()).toEqual(["alice", "bob", "carol"]);
     expect(store.pointsOf("alice")).toBe(20);
     expect(store.pointsOf("bob")).toBe(4);
   });

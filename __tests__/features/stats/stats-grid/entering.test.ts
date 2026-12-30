@@ -193,8 +193,8 @@ describe("the problems of a row", () => {
 
 describe("the next request", () => {
   const rows: Readonly<Record<string, StatValues>> = { ann: { atBats: 3 }, ben: { atBats: 4 } };
-  const problemsIn = (userId: string, entries: RowEntries) =>
-    problemsOf(batting, rows[userId], entries);
+  const problemsIn = (athleteId: string, entries: RowEntries) =>
+    problemsOf(batting, rows[athleteId], entries);
 
   it("holds back both sides of a broken rule and lets the others go", () => {
     const entering: Entering = {

@@ -13,6 +13,7 @@ import {
   AddSideDocument,
   MoveAthleteDocument,
   RemoveAthletesDocument,
+  RemoveSideDocument,
 } from "@/features/game-page/game-participants.generated";
 import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
 import type {
@@ -41,8 +42,9 @@ import { answer } from "../fixtures/graphql-mock";
 import { answerViewer } from "../fixtures/viewer-answers";
 import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
-import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
+import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
+  athleteIdOf,
   mockAthletes,
   mockGame,
   mockGuest,
@@ -419,7 +421,7 @@ test.describe("Game Detail Page", () => {
           ],
           ...nothingAllowed,
         },
-        { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 12 })] },
+        { BASKETBALL: [mockBasketballStatsRow({ athlete: { id: athleteIdOf(alice) }, points: 12 })] },
       );
       await authenticatedPage.goto("/en/game/game-1");
 
@@ -1101,7 +1103,7 @@ test.describe("Game Detail Page", () => {
         ...nothingAllowed,
         sides: [mockTeam({ athletes: mockAthletes(alice) })],
       },
-      { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 23 })] },
+      { BASKETBALL: [mockBasketballStatsRow({ athlete: { id: athleteIdOf(alice) }, points: 23 })] },
     );
     await unauthenticatedPage.goto("/en/game/game-1");
 
@@ -1199,6 +1201,92 @@ test.describe("Game Detail Page", () => {
       page.getByRole("main").getByRole("link", { name: "Bob Example" }),
     ).toBeVisible();
     await expect(joinButton).toHaveCount(0);
+  });
+
+  test("authenticated: somebody with stats is asked before leaving, and a refusal says so", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const [me] = mockAthletes(mockUserRef(TEST_BACKEND_USER_ID, "Test Player"));
+    const game: Partial<MockGame> = {
+      gameStatus: "COMPLETE",
+      ...nothingAllowed,
+      canLeave: true,
+      sides: [mockTeam({ athletes: [me] })],
+    };
+    const stats = {
+      BASKETBALL: [mockBasketballStatsRow({ athlete: { id: me.id }, points: 4 })],
+    };
+    answerGamePage(next, { ...game, revision: 1 }, stats);
+    next.onFetch(
+      answer(RemoveAthletesDocument, () => {
+        answerGamePage(next, { ...game, revision: 2, canLeave: false }, stats);
+        return {
+          data: {
+            removeAthletes: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    const leave = page.getByRole("button", { name: "Leave Team" });
+    await waitUntilLive(leave);
+
+    await leave.click();
+    const question = page.getByRole("alertdialog", { name: "Leave Team" });
+    await expect(question).toHaveAccessibleDescription(
+      "The stats recorded for you in this game will be deleted.",
+    );
+    await question.getByRole("button", { name: "Leave Team" }).click();
+
+    await expect(
+      page.getByText("That's no longer possible. This page now shows the latest."),
+    ).toBeVisible();
+    await expect(question).toHaveCount(0);
+    await expect(leave).toHaveCount(0);
+    await page.getByRole("button", { name: "Team A 1 member" }).click();
+    await expect(page.getByRole("gridcell", { name: "Test Player, Points, 4" })).toBeVisible();
+  });
+
+  test("authenticated: an organizer is asked before a singles side with stats and a score goes", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const alice = mockSingles(mockUserRef("user-alice", "Alice Example"), {
+      id: "p1",
+      score: tennisScore(1, [6]),
+    });
+    const bob = mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "p2" });
+    const game: Partial<MockGame> = {
+      ...tennisDoubles,
+      metadata: { ...tennisDoubles.metadata, tennisFormat: "SINGLES" },
+      participationType: "INDIVIDUAL",
+      gameStatus: "IN_PROGRESS",
+    };
+    answerGamePage(next, { ...game, revision: 1, sides: [alice, bob] }, {
+      TENNIS: [mockTennisStatsRow({ athlete: { id: alice.athletes[0].id }, aces: 4 })],
+    });
+    next.onFetch(
+      answer(RemoveSideDocument, ({ input }) => {
+        expect(input).toEqual({ id: "p1" });
+        answerGamePage(next, { ...game, revision: 2, sides: [bob] }, { TENNIS: [] });
+        return { data: { removeSide: { __typename: "RemoveSideResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    const remove = page.getByRole("button", { name: "Remove member Alice Example" });
+    await waitUntilLive(remove);
+
+    await remove.click();
+    const question = page.getByRole("alertdialog", { name: "Remove member" });
+    await expect(question).toHaveAccessibleDescription(
+      "The stats and the score of Alice Example in this game will be deleted.",
+    );
+    await question.getByRole("button", { name: "Remove", exact: true }).click();
+
+    await expect(question).toHaveCount(0);
+    await expect(remove).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove member Bob Example" })).toBeVisible();
   });
 
   test("authenticated: an organizer takes a guest off a team with the keyboard alone", async ({

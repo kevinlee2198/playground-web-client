@@ -1,4 +1,4 @@
-import type { StatsViewer } from "@/features/stats/stats-grid/rows";
+import type { GridPlayer, StatsViewer } from "@/features/stats/stats-grid/rows";
 import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
 import { StatsGridRow } from "@/features/stats/stats-grid/stats-grid-row";
 import type { SendStats } from "@/features/stats/stats-grid/stat-entry";
@@ -7,9 +7,7 @@ import { gridLayout } from "@/features/stats/stats-grid/grid-layout";
 import { baseballPitchingStatsDefinition } from "@/features/stats/baseball";
 import { basketballStatsDefinition } from "@/features/stats/basketball";
 import type { BasketballStatsRowFragment } from "@/features/stats/basketball.generated";
-import type { StatCategoryKey, StatsRows } from "@/features/stats/categories";
-import type { UserRef } from "@/lib/types/game";
-import type { UserStatsRow } from "@/features/stats/base";
+import type { StatCategoryKey, StatsFragment } from "@/features/stats/categories";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,9 +16,9 @@ import {
   mockBasketballStatsRow,
   mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
-import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
+  gridPlayer,
   SortableGrid,
   SortableStatsGrid,
   type SortableStatsGridProps,
@@ -29,22 +27,20 @@ import {
   storeOf,
 } from "../../../helpers/sortable-stats-grid";
 
-type BasketballRow = UserStatsRow<BasketballStatsRowFragment>;
 type GridProps = SortableStatsGridProps<BasketballStatsRowFragment>;
 
-const WATCHER: StatsViewer = { userId: null, enterStats: false, enterOwnStats: false };
+const WATCHER: StatsViewer = { athleteId: null, enterStats: false, enterOwnStats: false };
 const STAFF: StatsViewer = { ...WATCHER, enterStats: true };
 
-function player(id: string, displayName: string): MockUserRef {
-  return { __typename: "User", id, displayName, username: id, profilePicture: null };
-}
+const maya = gridPlayer("1", "Maya Lee");
+const noor = gridPlayer("2", "Noor Aziz");
+const omar = gridPlayer("3", "Omar Diaz");
 
-const maya = player("1", "Maya Lee");
-const noor = player("2", "Noor Aziz");
-const omar = player("3", "Omar Diaz");
-
-function statsOf(user: MockUserRef, values: Partial<BasketballRow> = {}): BasketballRow {
-  return { ...mockBasketballStatsRow(values), id: `row-${user.id}`, user };
+function statsOf(
+  { id }: GridPlayer,
+  values: Partial<BasketballStatsRowFragment> = {},
+): BasketballStatsRowFragment {
+  return { ...mockBasketballStatsRow(values), id: `row-${id}`, athlete: { id } };
 }
 
 const STATS = [
@@ -61,7 +57,6 @@ function gridElement(props: Partial<GridProps> = {}) {
         definition={basketballStatsDefinition}
         labelledBy="team"
         players={[maya, noor, omar]}
-        onlyGuests={false}
         stats={STATS}
         viewer={WATCHER}
         {...props}
@@ -75,7 +70,7 @@ function renderGrid(props: Partial<GridProps> = {}) {
   return { update: (next: Partial<GridProps>) => rerender(gridElement(next)) };
 }
 
-function renderEditableRow(row?: BasketballRow, send?: SendStats) {
+function renderEditableRow(row?: BasketballStatsRowFragment, send?: SendStats) {
   const store = storeOf({ BASKETBALL: row ? [row] : [] });
   const statEntry = statEntryOf(store, [maya], send);
   const activeCell = createActiveCellStore({ rowKey: "1", targetId: "player" });
@@ -128,7 +123,7 @@ function sortButton(stat: string) {
 function order(): string[] {
   return screen
     .getAllByRole("rowheader")
-    .map((row) => row.querySelector("[translate=no]")?.textContent ?? "");
+    .map((row) => row.querySelector("[data-truncate]")?.textContent ?? "");
 }
 
 function tabStops(): Element[] {
@@ -155,20 +150,19 @@ function type(text: string) {
 
 function renderEntry<K extends StatCategoryKey>(
   category: K,
-  stats: StatsRows<K>,
-  { send, players: firstPlayers = [maya, noor, omar] }: { send?: SendStats; players?: UserRef[] } = {},
+  stats: StatsFragment<K>[],
+  { send, players: firstPlayers = [maya, noor, omar] }: { send?: SendStats; players?: GridPlayer[] } = {},
 ) {
   const store = storeOf({ [category]: stats });
   const statEntry = statEntryOf(store, firstPlayers, send);
   const enter = vi.spyOn(statEntry, "enter");
-  const element = (viewer: StatsViewer, players: readonly UserRef[]) => (
+  const element = (viewer: StatsViewer, players: readonly GridPlayer[]) => (
     <StatsProviders store={store} statEntry={statEntry}>
       <p id="team">Home</p>
       <SortableGrid
         category={category}
         labelledBy="team"
         players={players}
-        onlyGuests={false}
         viewer={viewer}
       />
     </StatsProviders>
@@ -177,7 +171,7 @@ function renderEntry<K extends StatCategoryKey>(
   return {
     enter,
     statEntry,
-    event: (rows: StatsRows<K>) => act(() => store.swap({ [category]: rows })),
+    event: (rows: StatsFragment<K>[]) => act(() => store.swap({ [category]: rows })),
     update: ({ viewer = STAFF, players = firstPlayers }) => rerender(element(viewer, players)),
   };
 }
@@ -229,13 +223,12 @@ describe("what a screen reader hears", () => {
   });
 
   it("is yes for a tick", () => {
-    const pitching = { ...mockBaseballPitchingStatsRow({ win: true, loss: false }), user: maya };
+    const pitching = { ...mockBaseballPitchingStatsRow({ win: true, loss: false }), athlete: { id: maya.id } };
     renderWithMessages(
       <SortableStatsGrid
         definition={baseballPitchingStatsDefinition}
         labelledBy="team"
         players={[maya]}
-        onlyGuests={false}
         stats={[pitching]}
         viewer={WATCHER}
       />,
@@ -364,7 +357,7 @@ describe("moving through the grid", () => {
 });
 
 describe("the tooltip of a name", () => {
-  const long = player("4", "Bartholomew Featherstonehaugh-Cholmondeley");
+  const long = gridPlayer("4", "Bartholomew Featherstonehaugh-Cholmondeley");
 
   beforeEach(() => {
     vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(100);
@@ -380,12 +373,12 @@ describe("the tooltip of a name", () => {
   it("closes when the focus moves on to a name that fits", async () => {
     renderGrid({ viewer: STAFF, players: [long, maya], stats: [] });
 
-    focus(screen.getByRole("rowheader", { name: long.displayName }));
-    expect(await screen.findAllByText(long.displayName)).toHaveLength(2);
+    focus(screen.getByRole("rowheader", { name: long.name }));
+    expect(await screen.findAllByText(long.name)).toHaveLength(2);
     press("ArrowDown");
 
     expect(screen.getByRole("rowheader", { name: "Maya Lee" })).toHaveFocus();
-    await waitFor(() => expect(screen.getAllByText(long.displayName)).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByText(long.name)).toHaveLength(1));
     expect(screen.getAllByText("Maya Lee")).toHaveLength(1);
   });
 });
@@ -646,7 +639,7 @@ describe("the order of the rows for someone who may enter", () => {
   });
 
   it("stays when a player leaves, and has a new player at the end", () => {
-    const nina = player("4", "Nina Novak");
+    const nina = gridPlayer("4", "Nina Novak");
     const { update } = renderEntry("BASKETBALL", [...STATS, statsOf(nina, { points: 99 })]);
 
     update({ players: [nina, maya, noor] });
@@ -660,7 +653,7 @@ describe("the order of the rows for someone who may enter", () => {
 
     update({
       stats: STATS.slice(1),
-      viewer: { userId: "1", enterStats: false, enterOwnStats: true },
+      viewer: { athleteId: "1", enterStats: false, enterOwnStats: true },
     });
 
     expect(order()).toEqual(["Maya Lee", "Noor Aziz", "Omar Diaz"]);
@@ -741,7 +734,7 @@ describe("sorting", () => {
 describe("rows", () => {
   it("start with the viewer's own, labelled, when they enter only their own stats", () => {
     renderGrid({
-      viewer: { userId: "1", enterStats: false, enterOwnStats: true },
+      viewer: { athleteId: "1", enterStats: false, enterOwnStats: true },
       stats: STATS.slice(1),
     });
 
@@ -751,7 +744,7 @@ describe("rows", () => {
   });
 
   it("do not label someone who may enter for anyone", () => {
-    renderGrid({ viewer: { userId: "1", enterStats: true, enterOwnStats: true } });
+    renderGrid({ viewer: { athleteId: "1", enterStats: true, enterOwnStats: true } });
 
     expect(screen.queryByText("You")).toBeNull();
   });
@@ -769,22 +762,23 @@ describe("rows", () => {
     const row = screen.getByRole("rowheader", { name: "Maya Lee" });
     expect(within(row).getByText("Maya Lee")).toHaveAttribute("translate", "no");
   });
+
+  it("let a browser translate the app's word for somebody without a name, whose picture is plain", () => {
+    const person = { name: null, user: null };
+    const athlete = { id: "4", person, name: "Athlete", distinctName: "Athlete" };
+    renderGrid({ viewer: STAFF, players: [athlete] });
+
+    const row = screen.getByRole("rowheader", { name: "Athlete" });
+    expect(within(row).getByText("Athlete")).not.toHaveAttribute("translate");
+    expect(row.querySelector("[data-slot=avatar] svg")).not.toBeNull();
+  });
 });
 
 describe("a grid without rows", () => {
-  it.each([
-    ["to someone watching", WATCHER, false, "No stats yet"],
-    ["to someone watching a team of guests", WATCHER, true, "No stats yet"],
-    [
-      "to someone who may enter stats for a team of guests",
-      STAFF,
-      true,
-      "Stats can be kept only for players with an account. Guests need an account first.",
-    ],
-  ])("says why %s", (_who, viewer, onlyGuests, text) => {
-    renderGrid({ viewer, onlyGuests, players: [], stats: [] });
+  it.each([WATCHER, STAFF])("says that there are no stats yet: %o", (viewer) => {
+    renderGrid({ viewer, players: [], stats: [] });
 
-    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText("No stats yet")).toBeInTheDocument();
     expect(screen.queryByRole("grid")).toBeNull();
   });
 });
@@ -860,7 +854,7 @@ describe("how cells look", () => {
 describe("a row that is entered in", () => {
   it("shows an entered number over the server's, and worked-out stats from the server only", () => {
     const row = mockTennisStatsRow({ firstServesIn: 1, firstServeAttempts: 4 });
-    const store = storeOf({ TENNIS: [{ ...row, user: maya }] });
+    const store = storeOf({ TENNIS: [{ ...row, athlete: { id: maya.id } }] });
     const statEntry = statEntryOf(store, [maya]);
     renderWithMessages(
       <StatsProviders store={store} statEntry={statEntry}>
@@ -868,7 +862,6 @@ describe("a row that is entered in", () => {
           category="TENNIS"
           labelledBy="team"
           players={[maya]}
-          onlyGuests={false}
           viewer={STAFF}
           sort={null}
           onSort={vi.fn()}

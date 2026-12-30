@@ -1,4 +1,5 @@
 import type { SportType } from "@/graphql/enums.generated";
+import { isKnownSport } from "@/lib/constants";
 import {
   baseballBattingStatsDefinition,
   baseballFieldingStatsDefinition,
@@ -30,7 +31,6 @@ import type { TennisStatsRowFragment } from "./tennis.generated";
 import { volleyballStatsDefinition } from "./volleyball";
 import type { VolleyballStatsRowFragment } from "./volleyball.generated";
 import type { StatsDefinition } from "./definition";
-import type { UserStatsRow } from "@/features/stats/base";
 
 interface StatsRowFragments {
   BASKETBALL: BasketballStatsRowFragment;
@@ -49,8 +49,6 @@ interface StatsRowFragments {
 export type StatCategoryKey = keyof StatsRowFragments;
 
 export type StatsFragment<K extends StatCategoryKey> = StatsRowFragments[K];
-
-export type StatsRows<K extends StatCategoryKey> = UserStatsRow<StatsFragment<K>>[];
 
 export type GameStatsSnapshot = {
   [K in StatCategoryKey]?: readonly StatsFragment<K>[] | null;
@@ -139,3 +137,9 @@ export const SPORT_CATEGORIES = {
   FOOTBALL: ["FOOTBALL_OFFENSIVE", "FOOTBALL_DEFENSIVE", "FOOTBALL_SPECIAL_TEAMS"],
   SOCCER: ["SOCCER"],
 } as const satisfies Record<SportType, readonly StatCategoryKey[]>;
+
+const NO_CATEGORIES: readonly StatCategoryKey[] = [];
+
+export function categoriesOf(sportType: SportType): readonly StatCategoryKey[] {
+  return isKnownSport(sportType) ? SPORT_CATEGORIES[sportType] : NO_CATEGORIES;
+}

@@ -10,6 +10,7 @@ import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-dat
 import {
   type MockGame,
   type MockSide,
+  athleteIdOf,
   mockAthletes,
   mockGame,
   mockTeam,
@@ -62,7 +63,7 @@ function scoredGame(
 }
 
 function statsOf(points: number, version: number) {
-  return { BASKETBALL: [mockBasketballStatsRow({ id: "7", version, user: maya, points })] };
+  return { BASKETBALL: [mockBasketballStatsRow({ id: "7", version, athlete: { id: athleteIdOf(maya) }, points })] };
 }
 
 function scoreboard(page: Page) {
@@ -114,7 +115,7 @@ test("an event changes the stats of a tennis game", async ({ authenticatedPage: 
   const tennisGame = { ...game(5, 0), ...tennisDoubles };
   const acesOf = (aces: number, version: number) => ({
     TENNIS: [
-      mockTennisStatsRow({ id: "7", version, user: { __typename: "User", id: maya.id }, aces }),
+      mockTennisStatsRow({ id: "7", version, athlete: { id: athleteIdOf(maya) }, aces }),
     ],
   });
   const aces = (value: number) => page.getByRole("gridcell", { name: `Maya Lee, Aces, ${value}` });
@@ -295,7 +296,7 @@ test("a live update changes the buttons", async ({ authenticatedPage: page, next
   await expect(joinButtonOf(page, "Away Team")).toBeVisible();
 });
 
-test("an athlete who is removed and added again gets the kept stats back", async ({
+test("the stats of an athlete who is taken off go, and do not come back with the person", async ({
   authenticatedPage: page,
   next,
 }) => {
@@ -305,10 +306,12 @@ test("an athlete who is removed and added again gets the kept stats back", async
   await expect(homeScore(page, 11)).toBeVisible();
   await expect(points(page, 9)).toHaveCount(0);
 
-  subscription.change(game(7, 13));
+  const [home, away] = game(7, 13).sides;
+  const athletes = [{ ...home.athletes[0], id: "athlete-new" }];
+  subscription.change({ ...game(7, 13), sides: [{ ...home, athletes }, away] });
 
   await expect(homeScore(page, 13)).toBeVisible();
-  await expect(points(page, 9)).toBeVisible();
+  await expect(points(page, "no value")).toBeVisible();
 });
 
 test("stats deleted on the server go away", async ({ authenticatedPage: page, next }) => {

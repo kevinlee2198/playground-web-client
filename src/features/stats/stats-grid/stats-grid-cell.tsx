@@ -2,10 +2,9 @@
 
 import { TooltipTrigger } from "@/components/ui/tooltip";
 import { TypographyMuted } from "@/components/ui/typography";
-import { UserAvatar } from "@/components/ui/user-avatar";
+import { PlainAvatar, UserAvatar } from "@/components/ui/user-avatar";
 import type { StatCategoryKey } from "@/features/stats/categories";
 import type { InputKind } from "@/features/stats/definition";
-import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { type ActiveCellStore, useEditing, useTabIndex } from "./active-cell";
@@ -13,6 +12,7 @@ import { CellEditor } from "./cell-editor";
 import { type CellState, isNumberKind } from "./entering";
 import { type GridTarget, PLAYER_COLUMN } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
+import type { GridPlayer } from "./rows";
 
 export const CELL =
   "h-(--grid-row-height) border-b px-2 text-sm max-lg:scroll-mb-[calc(4rem+env(safe-area-inset-bottom))] focus-within:bg-card focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring group-last/row:border-b-0 pointer-coarse:text-base";
@@ -114,7 +114,7 @@ export function StatsGridCell({
 interface StatsGridPlayerCellProps {
   activeCell: ActiveCellStore;
   tooltip: GridTooltipHandle;
-  player: UserRef;
+  player: GridPlayer;
   isYou: boolean;
 }
 
@@ -125,10 +125,13 @@ export function StatsGridPlayerCell({
   isYou,
 }: StatsGridPlayerCellProps) {
   const t = useTranslations("common");
+  const { person, name, distinctName } = player;
+  const isDistinct = name === distinctName;
+  const translate = person.name === null ? undefined : "no";
   return (
     <TooltipTrigger
       handle={tooltip}
-      payload={{ text: player.displayName, translate: "no" }}
+      payload={{ text: name, translate }}
       render={
         <th
           scope="row"
@@ -140,11 +143,21 @@ export function StatsGridPlayerCell({
     >
       <span className={cn("flex items-center gap-2", PINNED_CONTENT)}>
         <span aria-hidden="true" className="pointer-events-none shrink-0">
-          <UserAvatar user={player} size="sm" loading="lazy" />
+          {person.user ? (
+            <UserAvatar user={person.user} size="sm" loading="lazy" />
+          ) : (
+            <PlainAvatar size="sm" />
+          )}
         </span>
-        <span data-truncate translate="no" className="min-w-0 truncate">
-          {player.displayName}
+        <span
+          data-truncate
+          aria-hidden={!isDistinct || undefined}
+          translate={translate}
+          className="min-w-0 truncate"
+        >
+          {name}
         </span>
+        {isDistinct ? null : <span className="sr-only">{distinctName}</span>}
         {isYou ? (
           <>
             {" "}

@@ -7,7 +7,6 @@ import { SignInState } from "@/components/playground/sign-in-state";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
-import { userStatsOf } from "@/features/stats/user-stats";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -72,7 +71,7 @@ async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
         game={game}
         initialMedia={media.edges}
         initialMediaPageInfo={media.pageInfo}
-        initialStats={stats && userStatsOf(stats)}
+        initialStats={stats}
         currentUserId={viewerId && viewerId.data}
       />
     </div>
