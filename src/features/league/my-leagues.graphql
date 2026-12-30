@@ -1,0 +1,8 @@
+fragment LeagueRow on League {
+  id
+  name
+  sportType
+  currentSeason {
+    name
+  }
+}

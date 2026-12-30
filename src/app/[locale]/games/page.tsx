@@ -6,6 +6,9 @@ import { GameInfiniteList } from "@/features/find-games/game-infinite-list";
 import { GameListControls } from "@/features/find-games/game-list-controls";
 import { gameListSearchOf } from "@/features/find-games/game-list-search";
 import { GamePageTabs } from "@/features/find-games/game-page-tabs";
+import { MyLeagues } from "@/features/league/my-leagues";
+import { loadMyLeagues } from "@/features/league/reads/load-my-leagues";
+import { ChosenContent } from "@/components/playground/choice-loading";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -21,7 +24,7 @@ import { TypographyH1 } from "@/components/ui/typography";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { Link } from "@/i18n/navigation";
-import { Gamepad2 } from "lucide-react";
+import { Gamepad2, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 
@@ -61,11 +64,39 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
       <LatestParamsProvider>
         <GamePageTabs />
 
-        {queryParams.tab === "discover"
-          ? await renderDiscover(queryParams)
-          : await renderMyGames(queryParams)}
+        {await renderTab(queryParams)}
       </LatestParamsProvider>
     </div>
+  );
+}
+
+function renderTab(queryParams: QueryParams) {
+  if (queryParams.tab === "discover") return renderDiscover(queryParams);
+  if (queryParams.tab === "groups") return renderMyLeagues();
+  return renderMyGames(queryParams);
+}
+
+async function renderMyLeagues() {
+  const t = await getTranslations();
+  const leagues = await loadMyLeagues({});
+  if (leagues.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+
+  return (
+    <ChosenContent className="mt-6">
+      {leagues.data.edges.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Trophy />
+            </EmptyMedia>
+            <EmptyTitle className="font-display font-semibold">{t("leagues.mine.none")}</EmptyTitle>
+            <EmptyDescription>{t("leagues.mine.noneDescription")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <MyLeagues firstPage={leagues.data} />
+      )}
+    </ChosenContent>
   );
 }
 

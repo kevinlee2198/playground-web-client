@@ -7,7 +7,7 @@ import { ChatRoomRole, GameInvitationStatus, GameRole, GameSortField, GameStatus
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
-import { mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
+import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
 let keycloak: KeycloakStub;
 let signedIn: CookieJar;
@@ -67,6 +67,7 @@ it.each([
   ["game-members", () => import("@/app/api/read/game-members/route")],
   ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
+  ["my-leagues", () => import("@/app/api/read/my-leagues/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
 ])(
   "%s asks for a sign-in and sends nothing when there is no session",
@@ -104,6 +105,7 @@ const invitations = {
 const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { id: "11", displayName: "Ada" } } }],
 };
+const myLeagues = mockMyLeagues();
 const mutualFollows = {
   edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -179,6 +181,14 @@ it.each([
     list: mutualFollows,
     asksFor: "($after:String){mutualFollows(first:50 after:$after){edges{node{...UserRef}}",
   },
+  {
+    path: "my-leagues",
+    load: () => import("@/app/api/read/my-leagues/route"),
+    variables: { after: "cursor-20" },
+    data: { myLeagues },
+    list: myLeagues,
+    asksFor: "($after:String){myLeagues(first:20 after:$after){edges{node{",
+  },
 ])("$path gives a person what they asked for, with their token", async ({ data, list, asksFor, ...call }) => {
   const { result, sent } = await readAs(signedIn, call, data);
 
@@ -245,12 +255,19 @@ it.each([
   {
     path: "season-games",
     load: () => import("@/app/api/read/season-games/route"),
-    variables: { leagueId: "7", seasonId: "71", after: "cursor-20" },
+    variables: {
+      leagueId: "7",
+      seasonId: "71",
+      filter: { startBefore: "2027-01-06T04:59:59.999Z", leagueTeamId: "9" },
+      sort: "SCHEDULED_AT_DESC",
+      first: 20,
+      after: "cursor-20",
+    },
     data: { league: { season: { games: moreSeasonGames } } },
     page: moreSeasonGames,
     asksFor:
       "league(idOrSlug:$leagueId){season(id:$seasonId){" +
-      "games(sort:SCHEDULED_AT_ASC first:20 after:$after){",
+      "games(filter:$filter sort:$sort first:$first after:$after){",
   },
 ])("$path gives a visitor the next page, without a token", async ({ data, page, asksFor, ...call }) => {
   const { result, sent } = await readAs(createCookieJar(), call, data);

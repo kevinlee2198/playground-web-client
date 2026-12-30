@@ -1,7 +1,14 @@
-query SeasonGames($leagueId: ID!, $seasonId: ID!, $after: String) {
+query SeasonGames(
+  $leagueId: ID!
+  $seasonId: ID!
+  $filter: GamesOfInput!
+  $sort: GameSort!
+  $first: Int!
+  $after: String
+) {
   league(idOrSlug: $leagueId) {
     season(id: $seasonId) {
-      games(sort: SCHEDULED_AT_ASC, first: 20, after: $after) {
+      games(filter: $filter, sort: $sort, first: $first, after: $after) {
         edges {
           node {
             ...SeasonGame

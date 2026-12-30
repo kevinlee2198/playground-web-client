@@ -4,9 +4,13 @@ import {
   SeasonStandingsDocument,
   SeasonTeamsDocument,
 } from "@/features/league/league-page.generated";
-import { SeasonGamesDocument } from "@/features/league/reads/season-games.generated";
+import {
+  SeasonGamesDocument,
+  type SeasonGamesQueryVariables,
+} from "@/features/league/reads/season-games.generated";
 import { answer } from "../fixtures/graphql-mock";
-import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import { scrollsSideways } from "../fixtures/scrolls-sideways";
+import { answerLeague, answerSeason, askedList } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import {
   mockLeague,
@@ -21,22 +25,11 @@ import { expect, test } from "../fixtures/test-fixtures";
 const LEAGUE = "/en/league/7";
 
 async function openTab(page: Page, name: string) {
-  const tab = page.getByRole("tab", { name });
+  const tab = page.getByRole("tab", { name, exact: true });
   await waitUntilLive(tab);
   await tab.click();
-  await expect(page.getByRole("tabpanel", { name })).toBeVisible();
-  return page.getByRole("tabpanel", { name });
-}
-
-function scrollsSideways(page: Page) {
-  return page.evaluate(() => {
-    const boxes = [document.documentElement, ...document.querySelectorAll("main *")];
-    return boxes.some((box) => {
-      const { overflowX } = getComputedStyle(box);
-      const canScroll = box === document.documentElement || overflowX === "auto";
-      return canScroll && box.scrollWidth > box.clientWidth;
-    });
-  });
+  await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
+  return page.getByRole("tabpanel", { name, exact: true });
 }
 
 test.describe("League Page", () => {
@@ -136,14 +129,18 @@ test.describe("League Page", () => {
       answerLeague(next);
       answerSeason(next, {}, part);
       let isBroken = true;
-      const season = {
-        games: mockSeasonGames(),
+      const seasonFor = (variables: SeasonGamesQueryVariables) => ({
+        games: mockSeasonGames(
+          variables.filter && askedList(variables) !== "coming" ? [] : undefined,
+        ),
         standings: [mockStandingsRow("Reds")],
         teams: { edges: [{ node: { id: "1", name: "Reds", color: null } }] },
-      };
+      });
       next.onFetch(
-        answer(document as typeof SeasonGamesDocument, () =>
-          isBroken ? new Response(null, { status: 500 }) : { data: { league: { season } } },
+        answer(document as typeof SeasonGamesDocument, (variables) =>
+          isBroken
+            ? new Response(null, { status: 500 })
+            : { data: { league: { season: seasonFor(variables) } } },
         ),
       );
       await page.goto(LEAGUE);
@@ -226,7 +223,7 @@ test.describe("League Page", () => {
     await page.goto(LEAGUE);
     const season = page.getByRole("combobox", { name: "Season" });
     await waitUntilLive(season);
-    await expect(page.getByRole("tabpanel", { name: "Games" }).getByText("Reds")).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Games", exact: true }).getByText("Reds")).toBeVisible();
 
     mayAnswer = Promise.withResolvers<void>();
     await season.click();
@@ -240,7 +237,7 @@ test.describe("League Page", () => {
     await expect(page).toHaveURL(/\/en\/league\/7\?season=71&tab=table$/);
 
     await page.goBack();
-    await expect(page.getByRole("tabpanel", { name: "Games" })).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "Games", exact: true })).toBeVisible();
     await expect(season).toContainText("Spring 2027");
     await expect(page).toHaveURL(/\/en\/league\/7$/);
   });
@@ -317,6 +314,64 @@ test.describe("League Page", () => {
     expect(await firstAlert?.evaluate((element) => element.isConnected)).toBe(false);
   });
 
+  test("[CRITICAL] unauthenticated: the earlier games are asked from the server, the latest first, page after page", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    const over = (id: string, startDate: string) =>
+      mockSeasonGame({
+        id,
+        startDate,
+        gameStatus: "FINALIZED",
+        sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
+      });
+    const asked: SeasonGamesQueryVariables[] = [];
+    answerLeague(next);
+    answerSeason(next, {}, "games");
+    next.onFetch(
+      answer(SeasonGamesDocument, (variables) => {
+        const list = askedList(variables);
+        if (list === "earlier") asked.push(variables);
+        const games = {
+          coming: mockSeasonGames([mockSeasonGame({ id: "game-coming" })]),
+          underWay: mockSeasonGames([
+            mockSeasonGame({
+              id: "game-live",
+              startDate: "2026-12-29T04:30:00Z",
+              gameStatus: "IN_PROGRESS",
+            }),
+          ]),
+          earlier: variables.after
+            ? mockSeasonGames([over("game-first", "2026-12-16T00:00:00Z")])
+            : mockSeasonGames([over("game-latest", "2026-12-29T00:00:00Z")], "cursor-20"),
+        };
+        return { data: { league: { season: { games: games[list] } } } };
+      }),
+    );
+    await page.goto(LEAGUE);
+    const coming = page.getByRole("tabpanel", { name: "Coming" });
+    await expect(coming.getByRole("heading", { level: 2 })).toHaveText([
+      "Monday, Dec 28, 2026",
+      "Tuesday, Jan 5, 2027",
+    ]);
+    await expect(coming.getByRole("link", { name: /Live/ })).toHaveAttribute(
+      "href",
+      "/en/game/game-live",
+    );
+
+    const earlier = await openTab(page, "Earlier games");
+    await expect(earlier.getByRole("heading", { level: 2 })).toHaveText([
+      "Monday, Dec 28, 2026",
+      "Tuesday, Dec 15, 2026",
+    ]);
+    await expect(page).toHaveURL(/\?when=earlier$/);
+    expect(asked.map(({ after }) => after)).toEqual([undefined, "cursor-20"]);
+    expect(asked[1]).toEqual({ ...asked[0], after: "cursor-20" });
+
+    await page.reload();
+    await expect(earlier.getByRole("link", { name: /Final Reds 3 Blues 1/ })).toHaveCount(2);
+  });
+
   test("a season without games and teams says so", async ({ unauthenticatedPage: page, next }) => {
     answerLeague(next);
     answerSeason(next, { games: [], standings: [], teams: [] });
@@ -349,7 +404,10 @@ test.describe("League Page", () => {
     answerLeague(next);
     answerSeason(next, {}, "games");
     next.onFetch(
-      answer(SeasonGamesDocument, ({ after }) => {
+      answer(SeasonGamesDocument, ({ after, ...list }) => {
+        if (askedList(list) !== "coming") {
+          return { data: { league: { season: { games: mockSeasonGames([]) } } } };
+        }
         asked.push(after);
         const games = after
           ? mockSeasonGames([mockSeasonGame({ id: "game-last" })])
@@ -435,7 +493,11 @@ test.describe("League Page", () => {
     await expect(table.getByRole("columnheader", { name: "Lost" })).toBeInViewport({ ratio: 1 });
     expect(await scrollsSideways(page)).toBe(false);
 
-    await openTab(page, "Teams");
+    const teams = await openTab(page, "Teams");
+    await expect(teams.getByRole("link", { name: unbroken })).toHaveAttribute(
+      "href",
+      "/en/league/7/team/1",
+    );
     expect(await scrollsSideways(page)).toBe(false);
   });
 });

@@ -5,12 +5,22 @@ import {
   SeasonTeamsDocument,
   type LeaguePageQuery,
 } from "@/features/league/league-page.generated";
-import { SeasonGamesDocument } from "@/features/league/reads/season-games.generated";
+import {
+  SeasonGamesDocument,
+  type SeasonGamesQueryVariables,
+} from "@/features/league/reads/season-games.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
+import { TeamPageDocument, TeamRecordsDocument } from "@/features/league/team-page.generated";
 import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
 import { answer } from "./graphql-mock";
-import { mockLeague, mockSeasonGame, mockSeasonGames, mockStandingsRow } from "./mock-data/league";
+import {
+  mockLeague,
+  mockSeasonGame,
+  mockSeasonGames,
+  mockStandingsRow,
+  mockTeam,
+} from "./mock-data/league";
 
 export function answerLeague(
   next: NextFixture,
@@ -19,13 +29,40 @@ export function answerLeague(
   next.onFetch(answer(LeaguePageDocument, () => ({ data: { league: mockLeague(overrides) } })));
 }
 
+export function answerTeam(next: NextFixture, overrides?: Parameters<typeof mockTeam>[0]) {
+  next.onFetch(answer(TeamPageDocument, () => ({ data: { league: mockTeam(overrides) } })));
+}
+
+export function answerRecord(next: NextFixture) {
+  const standings = [
+    { team: { id: "8" }, rank: 1, wins: 4, ties: 0, losses: 0, gamesPlayed: 4 },
+    { team: { id: "9" }, rank: 2, wins: 3, ties: 0, losses: 1, gamesPlayed: 4 },
+  ];
+  next.onFetch(
+    answer(TeamRecordsDocument, () => ({ data: { league: { season: { standings } } } })),
+  );
+}
+
+type GameListName = "coming" | "underWay" | "earlier";
+
+export function askedList({ filter }: SeasonGamesQueryVariables): GameListName {
+  if (filter.startAfter) return "coming";
+  return filter.statuses?.length === 1 ? "underWay" : "earlier";
+}
+
+export function answerSeasonGames(
+  next: NextFixture,
+  lists: Partial<Record<GameListName, SeasonGameFragment[]>> = { coming: [mockSeasonGame()] },
+) {
+  next.onFetch(
+    answer(SeasonGamesDocument, (variables) => ({
+      data: { league: { season: { games: mockSeasonGames(lists[askedList(variables)] ?? []) } } },
+    })),
+  );
+}
+
 const ANSWERS = {
-  games: (next: NextFixture, games: SeasonGameFragment[]) =>
-    next.onFetch(
-      answer(SeasonGamesDocument, () => ({
-        data: { league: { season: { games: mockSeasonGames(games) } } },
-      })),
-    ),
+  games: answerSeasonGames,
   standings: (next: NextFixture, standings: StandingsRowFragment[]) =>
     next.onFetch(
       answer(SeasonStandingsDocument, () => ({ data: { league: { season: { standings } } } })),
@@ -54,9 +91,9 @@ export function answerSeason(
       { id: "2", name: "Blues", color: null },
     ],
   }: Season = {},
-  except?: keyof Season,
+  except?: keyof typeof ANSWERS,
 ) {
-  if (except !== "games") ANSWERS.games(next, games);
+  if (except !== "games") ANSWERS.games(next, { coming: games });
   if (except !== "standings") ANSWERS.standings(next, standings);
   if (except !== "teams") ANSWERS.teams(next, teams);
 }

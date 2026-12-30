@@ -3,6 +3,7 @@ query LeaguePage($id: ID!) {
     id
     name
     sportType
+    timezone
     currentSeason {
       id
     }

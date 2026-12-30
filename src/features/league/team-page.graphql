@@ -1,0 +1,27 @@
+query TeamPage($leagueId: ID!, $teamId: ID!) {
+  league(idOrSlug: $leagueId) {
+    id
+    name
+    timezone
+    team(id: $teamId) {
+      ...SeasonTeam
+      season {
+        id
+        name
+      }
+    }
+  }
+}
+
+query TeamRecords($leagueId: ID!, $seasonId: ID!) {
+  league(idOrSlug: $leagueId) {
+    season(id: $seasonId) {
+      standings {
+        team {
+          id
+        }
+        ...TeamRecord
+      }
+    }
+  }
+}

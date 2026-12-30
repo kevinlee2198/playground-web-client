@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { readSeasonGames as ReadSeasonGames } from "@/features/league/reads/read-season-games";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameSort, GameStatus } from "@/graphql/enums.generated";
 import {
   mockSeasonGame,
   mockSeasonGames,
@@ -19,8 +19,16 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { SeasonGames } from "@/features/league/season-games";
 
+const COMING = {
+  leagueId: "7",
+  seasonId: "71",
+  sort: GameSort.SCHEDULED_AT_ASC,
+  first: 20,
+  filter: { startAfter: "2027-01-05T05:00:00Z" },
+};
+
 function renderGames(firstPage: Parameters<typeof SeasonGames>[0]["firstPage"]) {
-  renderWithMessages(<SeasonGames leagueId="7" seasonId="71" firstPage={firstPage} />);
+  renderWithMessages(<SeasonGames list={COMING} firstPage={firstPage} />);
 }
 
 afterEach(() => {
@@ -115,8 +123,7 @@ it("continues a day on the next page under the same heading, and asks for that p
   ]);
   expect(days.map((day) => within(day).getAllByRole("link").length)).toEqual([2, 1]);
   expect(readSeasonGames).toHaveBeenCalledExactlyOnceWith({
-    leagueId: "7",
-    seasonId: "71",
+    ...COMING,
     after: "cursor-1",
   });
 });
