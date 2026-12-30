@@ -2,7 +2,7 @@
 
 import { StatEntryMode } from "@/graphql/enums.generated";
 import { useTranslations } from "next-intl";
-import { ChoiceCardRadioGroup } from "./choice-card-radio-group";
+import { ChoiceCardRadioGroup } from "@/components/playground/choice-card-radio-group";
 
 interface StatEntryModeRadioGroupProps {
   value: StatEntryMode;

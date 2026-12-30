@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const router = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }));
 
 vi.mock("@/features/people/actions", () => ({ followUser: vi.fn(), blockUser: vi.fn() }));
+vi.mock("@/features/report/actions", () => ({ report: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "me" }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
@@ -13,6 +14,7 @@ vi.mock("@/features/chat/message-button", () => ({
 
 import { blockUser, followUser } from "@/features/people/actions";
 import { FollowActions } from "@/features/profile/follow-actions";
+import { report } from "@/features/report/actions";
 import { toast } from "@/components/ui/toast";
 import { mockProfile } from "../../../tests/fixtures/mock-data/user";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -57,6 +59,29 @@ it("reads the page again after a follow", async () => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Follow Ben" })));
 
   expect(router.refresh).toHaveBeenCalledOnce();
+});
+
+it("reports the person, and blocking them afterwards leads to the privacy settings", async () => {
+  vi.mocked(report).mockResolvedValue({ kind: "worked", data: { __typename: "ReportResponse" } });
+  vi.mocked(blockUser).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "BlockUserResponse" },
+  });
+  renderWithMessages(<FollowActions user={ben} />);
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Report" }));
+  await screen.findByRole("dialog", { name: "Report this person" });
+
+  fireEvent.click(screen.getByRole("radio", { name: "An intimate picture" }));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Block Ben" })));
+
+  expect(report).toHaveBeenCalledExactlyOnceWith(
+    "me",
+    expect.objectContaining({ subject: { userId: "ben" } }),
+  );
+  expect(blockUser).toHaveBeenCalledExactlyOnceWith("me", "ben");
+  expect(router.replace).toHaveBeenCalledExactlyOnceWith("/settings/privacy");
 });
 
 describe("blocking", () => {

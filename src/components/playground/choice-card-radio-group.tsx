@@ -4,6 +4,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldLabel,
   FieldLegend,
   FieldSet,
@@ -15,10 +16,11 @@ import { useId } from "react";
 
 interface ChoiceCardRadioGroupProps<T extends string> {
   legend: string;
-  options: ReadonlyArray<{ value: T; title: string; description: string }>;
-  value: T;
+  options: ReadonlyArray<{ value: T; title: string; description?: string }>;
+  value: T | null;
   onChange: (value: T) => void;
   disabled?: boolean;
+  error?: string;
 }
 
 export function ChoiceCardRadioGroup<T extends string>({
@@ -27,6 +29,7 @@ export function ChoiceCardRadioGroup<T extends string>({
   value,
   onChange,
   disabled,
+  error,
 }: ChoiceCardRadioGroupProps<T>) {
   const id = useId();
 
@@ -40,6 +43,8 @@ export function ChoiceCardRadioGroup<T extends string>({
         value={value}
         onValueChange={(v) => onChange(v as T)}
         disabled={disabled}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
       >
         {options.map((option) => (
           <FieldLabel
@@ -50,20 +55,25 @@ export function ChoiceCardRadioGroup<T extends string>({
               <RadioGroupItem
                 value={option.value}
                 aria-labelledby={`${id}-${option.value}-title`}
-                aria-describedby={`${id}-${option.value}-description`}
+                aria-describedby={
+                  option.description ? `${id}-${option.value}-description` : undefined
+                }
               />
               <FieldContent>
                 <FieldTitle id={`${id}-${option.value}-title`}>
                   {option.title}
                 </FieldTitle>
-                <FieldDescription id={`${id}-${option.value}-description`}>
-                  {option.description}
-                </FieldDescription>
+                {option.description ? (
+                  <FieldDescription id={`${id}-${option.value}-description`}>
+                    {option.description}
+                  </FieldDescription>
+                ) : null}
               </FieldContent>
             </Field>
           </FieldLabel>
         ))}
       </RadioGroup>
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </FieldSet>
   );
 }

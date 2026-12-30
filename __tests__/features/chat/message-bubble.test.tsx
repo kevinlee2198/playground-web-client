@@ -39,6 +39,7 @@ function show(
       onSaveEdit={vi.fn()}
       onCancelEdit={vi.fn()}
       onDelete={vi.fn()}
+      onReport={vi.fn()}
       onScrollToReply={vi.fn()}
       {...props}
     />,
@@ -92,8 +93,8 @@ it("takes the words for a browser that cannot play a video from the messages", (
 });
 
 it.each([
-  { isOwn: false, canModerateMessages: false, offered: ["Reply"] },
-  { isOwn: false, canModerateMessages: true, offered: ["Reply", "Delete"] },
+  { isOwn: false, canModerateMessages: false, offered: ["Reply", "Report"] },
+  { isOwn: false, canModerateMessages: true, offered: ["Reply", "Report", "Delete"] },
   { isOwn: true, canModerateMessages: false, offered: ["Reply", "Delete"] },
 ])("offers $offered when isOwn is $isOwn and canModerateMessages is $canModerateMessages", ({ offered, ...who }) => {
   show(photoWithoutFile, who);
@@ -111,16 +112,22 @@ it("offers only what is left where nothing can be sent", () => {
   expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
 });
 
-it("has no menu when there is nothing to offer", () => {
-  show(photoWithoutFile, { canSendMessage: false });
+it("still offers to report somebody else's message where nothing can be sent", () => {
+  const onReport = vi.fn();
+  show(photoWithoutFile, { canSendMessage: false, onReport });
 
-  expect(screen.queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
+  expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Report"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+
+  expect(onReport).toHaveBeenCalledOnce();
 });
 
 it("says only that a photo was deleted when it was", () => {
   show({ ...photoWithoutFile, deletedDate: "2026-07-05T02:00:00Z" });
 
   expect(screen.getByText("This message was deleted")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
   expect(screen.queryByText("This file is no longer available.")).not.toBeInTheDocument();
 });
 

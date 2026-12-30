@@ -83,6 +83,7 @@ interface RenderProps {
   canDelete?: boolean;
   gameVisibility?: GameVisibility;
   onDelete?: (mediaId: string, opener: HTMLButtonElement) => void;
+  onReport?: () => void;
 }
 
 function renderItem({
@@ -90,6 +91,7 @@ function renderItem({
   canDelete = false,
   gameVisibility = GameVisibility.PUBLIC,
   onDelete = vi.fn(),
+  onReport,
 }: RenderProps) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -98,6 +100,7 @@ function renderItem({
         canDelete={canDelete}
         gameVisibility={gameVisibility}
         onDelete={onDelete}
+        onReport={onReport}
       />
     </NextIntlClientProvider>,
   );
@@ -352,6 +355,23 @@ describe("GameMediaItem", () => {
 
       expect(onDelete).toHaveBeenCalledWith("link-99", screen.getByRole("button"));
     });
+  });
+
+  it.each([
+    ["Report this picture", createImageMedia()],
+    ["Report this video", createUploadVideoMedia()],
+    ["Report this video", createNonEmbeddableVideoMedia()],
+    ["Report this link", createLinkMedia()],
+  ])("has a button %s where it may be reported", (name, media) => {
+    const onReport = vi.fn();
+    const { rerender } = renderItem({ media, onReport });
+
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(onReport).toHaveBeenCalledOnce();
+
+    rerender(<></>);
+    renderItem({ media });
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
   describe("media source", () => {

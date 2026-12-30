@@ -134,7 +134,7 @@ export function MessageInput({ roomId, unsent, onSend, readOnly, fieldRef }: Mes
             focusableWhenDisabled
             size="icon"
             className="h-[60px] w-[60px] shrink-0"
-            aria-label={t("send")}
+            aria-label={tCommon("actions.send")}
           >
             {isSending ? <Spinner /> : <SendHorizontal />}
           </Button>

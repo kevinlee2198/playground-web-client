@@ -20,13 +20,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useChange } from "@/hooks/use-change";
 import { useRouter } from "@/i18n/navigation";
-import { Ban, MoreVertical } from "lucide-react";
+import { Ban, Flag, MoreVertical } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { blockUser } from "@/features/people/actions";
 import type { FollowActionsFragment } from "./follow-actions.generated";
 import { FollowButton } from "@/features/people/follow-button";
 import { FollowsYouBadge } from "@/features/people/follows-you-badge";
+import { ReportDialog } from "@/features/report/report-dialog";
 
 interface FollowActionsProps {
   user: FollowActionsFragment;
@@ -35,17 +36,21 @@ interface FollowActionsProps {
 export function FollowActions({ user }: FollowActionsProps) {
   const tProfile = useTranslations("profile");
   const tBlock = useTranslations("block");
+  const tReport = useTranslations("report");
   const tCommon = useTranslations("common");
   const [isBlocking, send] = useChange();
   const [blockDialogOpen, setBlockDialogOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const router = useRouter();
+
+  function showBlockedUsers() {
+    router.replace("/settings/privacy");
+    router.refresh();
+  }
 
   function handleBlock() {
     send((owner) => blockUser(owner, user.id), {
-      worked: () => {
-        router.replace("/settings/privacy");
-        router.refresh();
-      },
+      worked: showBlockedUsers,
       readAgain: () => setBlockDialogOpen(false),
     });
   }
@@ -57,7 +62,7 @@ export function FollowActions({ user }: FollowActionsProps) {
       : tProfile("messageDisabled.followEachOther");
   }
 
-  const blockMenu = (
+  const moreMenu = (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -75,6 +80,10 @@ export function FollowActions({ user }: FollowActionsProps) {
           <DropdownMenuItem onClick={() => setBlockDialogOpen(true)}>
             <Ban className="mr-2 h-4 w-4" />
             {tBlock("blockUser")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setReportDialogOpen(true)}>
+            <Flag className="mr-2 h-4 w-4" />
+            {tReport("report")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -106,6 +115,13 @@ export function FollowActions({ user }: FollowActionsProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ReportDialog
+        open={reportDialogOpen}
+        onOpenChange={setReportDialogOpen}
+        reported={{ thing: "person", subject: { userId: user.id } }}
+        personToBlock={{ ...user, onBlocked: showBlockedUsers }}
+      />
     </>
   );
 
@@ -114,7 +130,7 @@ export function FollowActions({ user }: FollowActionsProps) {
       <FollowButton user={user} onFollowChange={() => router.refresh()} />
       {user.userFollowsViewer && !user.viewerFollowsUser ? <FollowsYouBadge /> : null}
       <MessageButton userId={user.id} whyNot={whyNoMessage()} />
-      {blockMenu}
+      {moreMenu}
     </>
   );
 }

@@ -14,6 +14,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "the chat section of the app; the messages of one conversation",
   },
   {
+    keys: ["block.blockPerson", "block.confirmTitle"],
+    reason: "a button; the question asked before blocking",
+  },
+  {
     keys: [
       "follow.following",
       "follow.followingLabel",

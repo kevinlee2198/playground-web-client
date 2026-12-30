@@ -974,9 +974,8 @@ test.describe("Game Detail Page", () => {
     await expect(
       authenticatedPage.getByRole("button", { name: "Start Game" }),
     ).toBeVisible();
-    await expect(
-      authenticatedPage.getByRole("button", { name: /more options/i }),
-    ).toHaveCount(0);
+    await openGameMenu(authenticatedPage);
+    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Report"]);
   });
 
   test("authenticated: a cancelled game can be deleted", async ({
