@@ -1,4 +1,5 @@
 import { PageLoadError } from "@/components/playground/page-load-error";
+import type { ComponentProps } from "react";
 import { ComingAndEarlier } from "./coming-and-earlier";
 import { NothingYet } from "./nothing-yet";
 import { loadSeasonGames } from "./reads/load-season-games";
@@ -36,26 +37,23 @@ export async function GamesPart({ headingId, ...season }: GamesPartProps) {
   ]);
   if (hasNone(coming) && hasNone(earlier)) return <NothingYet missing="games.none" />;
 
-  function gamesOf(read: SeasonGamesRead, list: SeasonGameList) {
+  function gamesOf(
+    read: SeasonGamesRead,
+    list: SeasonGameList,
+    missing: ComponentProps<typeof NothingYet>["missing"],
+  ) {
     if (read.kind !== "loaded") {
       return <PageLoadError headingId={headingId} changesWith={season.seasonId} />;
     }
+    if (hasNone(read)) return <NothingYet missing={missing} />;
     return <SeasonGames list={list} firstPage={read.data} />;
   }
 
   return (
     <ComingAndEarlier
       first={hasNone(coming) ? "earlier" : "coming"}
-      coming={
-        hasNone(coming) ? <NothingYet missing="games.noneComing" /> : gamesOf(coming, lists.coming)
-      }
-      earlier={
-        hasNone(earlier) ? (
-          <NothingYet missing="games.noneEarlier" />
-        ) : (
-          gamesOf(earlier, lists.earlier)
-        )
-      }
+      coming={gamesOf(coming, lists.coming, "games.noneComing")}
+      earlier={gamesOf(earlier, lists.earlier, "games.noneEarlier")}
     />
   );
 }

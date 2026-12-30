@@ -5,8 +5,8 @@ import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { SportIcon } from "@/features/game/sport-icon";
 import { readMyLeagues } from "@/features/league/reads/read-my-leagues";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
-import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
+import { CardLink } from "./card-link";
 import type { LeagueRowFragment } from "./my-leagues.generated";
 
 function leagueRowId(leagueId: string) {
@@ -22,10 +22,7 @@ export function MyLeagues({ firstPage }: { firstPage: Page<{ node: LeagueRowFrag
       <ul className="grid gap-2 sm:grid-cols-2">
         {edges.map(({ node: { id, name, sportType, currentSeason } }) => (
           <li key={id} id={leagueRowId(id)}>
-            <Link
-              href={`/league/${id}`}
-              className="flex h-full touch-manipulation items-center gap-3 rounded-xl border bg-card p-3 text-card-foreground transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
+            <CardLink href={`/league/${id}`}>
               <SportIcon sportType={sportType} className="shrink-0" />
               <div className="min-w-0">
                 <TypographyP className="font-medium wrap-anywhere">{name}</TypographyP>
@@ -33,7 +30,7 @@ export function MyLeagues({ firstPage }: { firstPage: Page<{ node: LeagueRowFrag
                   {[t(sportType), currentSeason?.name].filter(Boolean).join(" · ")}
                 </TypographyMuted>
               </div>
-            </Link>
+            </CardLink>
           </li>
         ))}
       </ul>

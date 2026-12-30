@@ -18,10 +18,7 @@ export function seasonGameLists({
   timezone,
   leagueTeamId,
 }: SeasonGamesOf): Record<"coming" | "underWay" | "earlier", SeasonGameList> {
-  const startOfToday = Temporal.Instant.fromEpochMilliseconds(Date.now())
-    .toZonedDateTimeISO(timezone)
-    .startOfDay()
-    .toInstant();
+  const startOfToday = Temporal.Now.zonedDateTimeISO(timezone).startOfDay().toInstant();
   const beforeToday = {
     startBefore: startOfToday.subtract({ milliseconds: 1 }).toString(),
     leagueTeamId,
