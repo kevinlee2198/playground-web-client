@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 export function useFirstPage<TPage>(
   read: (signal: AbortSignal) => Promise<ReadResult<TPage>>,
-  readAgainWhen: string | number,
+  readAgainWhen?: number,
 ) {
   const [firstPage, setFirstPage] = useState<TPage | null>(null);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);

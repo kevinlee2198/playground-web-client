@@ -15,7 +15,7 @@ import { useFirstPage } from "@/hooks/use-first-page";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
-import { type AthleteOptions, AthleteRows } from "./athlete-rows";
+import { type AthleteOptions, AthleteRows, type AthleteRowsContext } from "./athlete-rows";
 
 type NotAnsweredPage = NonNullable<
   NonNullable<NotAnsweredQuery["game"]>["answers"]["notAnswered"]
@@ -61,7 +61,7 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
     {
       title: t("cannot"),
       athletes: (isComing && answers.cannot) || [],
-      optionsOf: (): AthleteOptions => ({ canTakeOff: false }),
+      optionsOf: (): AthleteOptions => ({}),
     },
   ].filter(({ athletes }) => athletes.length > 0);
 
@@ -106,14 +106,9 @@ function AnswerList({ title, titleId, children }: AnswerListProps) {
   );
 }
 
-interface NotAnsweredProps {
-  gameId: string;
+interface NotAnsweredProps extends AthleteRowsContext {
   revision: number;
   canPutIn: boolean;
-  isComing: boolean;
-  currentUserId: string;
-  hasNumbers: HasNumbers;
-  change: ReturnType<typeof useChange>;
 }
 
 function NotAnswered({ revision, ...props }: NotAnsweredProps) {
@@ -162,7 +157,7 @@ function NotAnsweredPages({
     <>
       <AthleteRows
         athletes={edges.map(({ node }) => node)}
-        optionsOf={() => ({ canPutIn, canTakeOff: false })}
+        optionsOf={() => ({ canPutIn })}
         {...rowProps}
       />
       {hasNextPage ? (

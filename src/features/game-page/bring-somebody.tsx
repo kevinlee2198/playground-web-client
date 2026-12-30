@@ -171,9 +171,8 @@ interface GuestsBeforeProps {
 function GuestsBefore(props: GuestsBeforeProps) {
   const t = useTranslations();
   const titleId = useId();
-  const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(
-    (signal) => readGuests({}, signal),
-    "guests",
+  const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage((signal) =>
+    readGuests({}, signal),
   );
 
   if (firstPage?.edges.length === 0) return null;
