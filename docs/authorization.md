@@ -69,7 +69,6 @@ Derived roles are computed per-request based on the relationship between the aut
 | `game_pending_invitee`  | The user has a PENDING invitation to the game (`principal.id in game_pending_invitee_ids`)             |
 | `game_accepted_invitee` | The user has an ACCEPTED invitation to the game (`principal.id in game_accepted_invitee_ids`)          |
 | `invitation_invitee`\*  | The user is the invitee on a specific game invitation (`principal.id == invitee_id`)                   |
-| `team_member`           | The user is an athlete on the specific side                                                            |
 | `chat_room_owner`       | The user has the OWNER role in the chat room                                                           |
 | `chat_room_admin`       | The user has the ADMIN role in the chat room                                                           |
 | `chat_room_member`      | The user has any role (OWNER, ADMIN, or MEMBER) in the chat room                                       |
@@ -156,6 +155,8 @@ An admin of the game's league or group may also update, start and end it, and sa
 | **PROTECTED** | Anyone (incl. anonymous)                  | Managers and accepted invitees only | Appears in all feeds and searches |
 | **PRIVATE**   | Managers, participants, and invitees only | Managers and accepted invitees only | Invisible to uninvolved users     |
 
+Self-Join shows only what the visibility decides. The other conditions are under [Athletes](#athletes).
+
 "Involved" means the user is a manager (owner/editor), participant, or invitee (PENDING or ACCEPTED).
 
 **PRIVATE game filtering:** PRIVATE games are excluded from all game queries (`game(id)`, `games(...)`, `followingActivityFeed`) when the viewer is not involved. `game(id)` returns `null` for uninvolved users. The `gameEvents` subscription rejects uninvolved users with `AccessDeniedException`.
@@ -187,11 +188,11 @@ games(filter: { organizedByMe: true }) { ... }
 
 ### Game Properties Relevant to Authorization
 
-| Field           | Type                                                   | Description                                                                                                                                                                                                                                                      |
-| --------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `visibility`    | `PUBLIC` / `PROTECTED` / `PRIVATE`                     | Controls who can discover, view, and join the game. `PUBLIC`: anyone can view and self-join. `PROTECTED`: anyone can view, only managers or invited users can join. `PRIVATE`: only managers, participants, and invitees can view or join. Defaults to `PUBLIC`. |
-| `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `FINALIZED` | The game's lifecycle state. `FINALIZED` locks the entire game record — scores, statistics, sides, and athletes cannot be modified except by managers (owner/editors). Managers can unfinalize (`FINALIZED` → `COMPLETE`) to allow corrections.                  |
-| `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                | Controls who can enter statistics while the game is not finalized. Defaults to `OPEN`.                                                                                                                                                                           |
+| Field           | Type                                                                               | Description                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `visibility`    | `PUBLIC` / `PROTECTED` / `PRIVATE`                                                 | Controls who can discover, view, and join the game. `PUBLIC`: anyone can view and self-join. `PROTECTED`: anyone can view, only managers or invited users can join. `PRIVATE`: only managers, participants, and invitees can view or join. Defaults to `PUBLIC`. |
+| `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `FINALIZED` / `CANCELLED` / `FORFEITED` | The game's lifecycle state. In a `FINALIZED` game only the owner, an editor, or an admin of the game's league or group can change scores, statistics, sides, and athletes. They can unfinalize it (`FINALIZED` → `COMPLETE`) to allow corrections.               |
+| `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                                            | Controls who can enter statistics while the game is not finalized. Defaults to `OPEN`.                                                                                                                                                                           |
 
 **Stat entry modes:**
 
@@ -213,26 +214,38 @@ An admin of the game's league or group may do here what the owner and editors ma
 
 ### Sides
 
-| Operation   | Who Can Do It                | Condition  | GraphQL          |
-| ----------- | ---------------------------- | ---------- | ---------------- |
-| Read        | Anyone who can read the game |            | via `Game.sides` |
-| Add a team  | Game owner or editor         | Team games | `addSide`        |
-| Remove side | Game owner or editor         | Always     | `removeSide`     |
+| Operation   | Who Can Do It                | Condition                                                        | GraphQL          |
+| ----------- | ---------------------------- | ---------------------------------------------------------------- | ---------------- |
+| Read        | Anyone who can read the game |                                                                  | via `Game.sides` |
+| Add a team  | Game owner or editor         | Team game, not cancelled or forfeited, with fewer than two teams | `addSide`        |
+| Remove side | Game owner or editor         | Game is not forfeited                                            | `removeSide`     |
 
 A singles side is not added on its own: an athlete added to a singles game gets a side of their own.
+
+Nobody can add or remove a side or an athlete while the game's league or group is archived.
 
 ### Athletes
 
 `addAthlete` adds one athlete, to the team named by `sideId` or, in a singles game, to a side of their own. `removeAthletes` takes athletes off; in a singles game the side and its score go with the athlete, except where someone takes themselves off a game whose result was entered after it was played.
 
-| Operation     | Who Can Do It                | Condition                                   | GraphQL                 |
-| ------------- | ---------------------------- | ------------------------------------------- | ----------------------- |
-| Read          | Anyone who can read the game |                                             | via `GameSide.athletes` |
-| Add anyone    | Game owner or editor         | Always                                      | `addAthlete`            |
-| Add (self)    | Any authenticated user       | Game visibility is `PUBLIC`                 | `addAthlete`            |
-| Add (self)    | Accepted invitee             | Game visibility is `PROTECTED` or `PRIVATE` | `addAthlete`            |
-| Remove anyone | Game owner or editor         | Always                                      | `removeAthletes`        |
-| Remove (self) | The athlete themselves       | Always                                      | `removeAthletes`        |
+| Operation     | Who Can Do It                | Condition                                                                  | GraphQL                 |
+| ------------- | ---------------------------- | -------------------------------------------------------------------------- | ----------------------- |
+| Read          | Anyone who can read the game |                                                                            | via `GameSide.athletes` |
+| Add anyone    | Game owner or editor         | Game is not cancelled or forfeited, and there is room                      | `addAthlete`            |
+| Add (self)    | Any authenticated user       | Game visibility is `PUBLIC`, and the conditions below hold                 | `addAthlete`            |
+| Add (self)    | Accepted invitee             | Game visibility is `PROTECTED` or `PRIVATE`, and the conditions below hold | `addAthlete`            |
+| Remove anyone | Game owner or editor         | Any status                                                                 | `removeAthletes`        |
+| Remove (self) | The athlete themselves       | Game is not finalized                                                      | `removeAthletes`        |
+
+Someone who is not the owner, an editor or an admin can add themselves only while all of these hold. `can(action: JOIN)` checks them too:
+
+- The game is not finalized, cancelled or forfeited, and its result was not entered after it was played
+- It is not a league game
+- The team, or the singles game, has room, and they are not in the game yet
+- No block stands between them and the owner, an editor or an admin
+- The game is not over, and its planned end or its real start, whichever is later, is at most a day ago. After that only people already involved in the game can still join
+
+Nobody can add an account they are in a block with. An account that took itself off a game whose result was entered after it was played cannot be added back by others.
 
 ---
 
@@ -687,7 +700,7 @@ When a blocked user is on a game's side, their athlete is returned with the pers
 }
 ```
 
-The `GameAthlete.id` is preserved, so the frontend can still reference the place (e.g., in `removeAthletes`). In a game's statistics, a row of such a person has a `HiddenUser` in place of the user; such rows are normally left out.
+The `GameAthlete.id` is preserved, so the frontend can still reference the place (e.g., in `removeAthletes`). A game's statistics leave out the rows of such a person.
 
 ### Blocking Summary Table
 
@@ -918,6 +931,8 @@ Common error scenarios:
 | Accept invitation                       |           |               |       |        |             |                  | Yes (self only) |
 | Decline invitation                      |           |               |       |        |             |                  | Yes (self only) |
 | View game invitations                   |           |               | Yes   | Yes    |             |                  |                 |
+
+Adding, joining and leaving also depend on the state of the game, see [Sides and Athletes](#sides-and-athletes). In a league game the self-join rows hold only for the owner, editors and admins.
 
 ### Game Media Operations
 
