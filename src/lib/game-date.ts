@@ -21,6 +21,8 @@ const DAY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
   clock: { month: "short", day: "numeric" },
 };
 
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
 const CLOCK_OPTIONS: DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 
 export function isDateOnly(
@@ -58,6 +60,10 @@ function zoneName(moment: string, timeZone: string): string {
   }
 }
 
+export function lastDayStart(startDate: string): Date {
+  return new Date(Date.parse(startDate) - ONE_DAY_MS);
+}
+
 export function formatGameDate(
   format: GameDateFormatter,
   game: GameDateSource,
@@ -82,6 +88,20 @@ export function formatGameDate(
     case "clock":
       return print(CLOCK_OPTIONS);
   }
+}
+
+export function formatLastDayStart(
+  format: GameDateFormatter,
+  { startDate, localStart, timeZone }: Omit<GamePlan, "startDay">,
+): string {
+  let local: string;
+  try {
+    local = localDateTimeIn(lastDayStart(startDate), timeZone);
+  } catch {
+    local = lastDayStart(`${localStart}Z`).toISOString().slice(0, 16);
+  }
+  const print = (options: DateTimeFormatOptions) => formatAsWritten(format, local, options);
+  return `${print({ weekday: "long", month: "short", day: "numeric" })}, ${print(CLOCK_OPTIONS)}`;
 }
 
 export function formatViewerTime(

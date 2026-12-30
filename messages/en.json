@@ -146,6 +146,8 @@
       "court": "Court or field",
       "courtExample": "Court 3, or the courts by the pool",
       "innings": "Number of Innings",
+      "places": "Places",
+      "noLimit": "No limit",
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
     },
@@ -197,6 +199,58 @@
     },
     "deleteConfirmation": {
       "description": "Are you sure you want to delete this game? This action cannot be undone."
+    },
+    "answers": {
+      "question": "Are you in?",
+      "teamQuestion": "Your team counts on you. Are you in?",
+      "in": "I'm in",
+      "cannot": "Can't make it",
+      "joinWaitingList": "Join the waiting list",
+      "onWaitingList": "On the waiting list",
+      "signIn": "Sign in to answer",
+      "joinThisTeam": "Join this team",
+      "count": {
+        "in": "{count, number} in",
+        "inOfPlaces": "{count, number} of {places, number} in",
+        "full": "Full: {count, number} of {places, number}",
+        "moreThanPlaces": "Full: {count, number} in, {places, plural, one {# place} other {# places}}",
+        "waiting": "{count, number} waiting",
+        "cannot": "{count, number} can't",
+        "notAnswered": "{count, number} not answered",
+        "play": "{count, number} play"
+      },
+      "line": {
+        "position": "You're {position, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} in line.",
+        "beforeTheLastDay": "If a place comes free before {time}, you're in. After that, the first to press gets it.",
+        "onTheLastDay": "When a place comes free, the first to press gets it.",
+        "placeFree": "A place came free. The first to press gets it."
+      },
+      "giveUp": {
+        "title": "Give up your place?",
+        "description": "{count, plural, one {# person is waiting.} other {# people are waiting.}}"
+      },
+      "lists": {
+        "in": "In",
+        "withoutTeam": "No team yet",
+        "waiting": "Waiting",
+        "notAnswered": "Not answered",
+        "nobody": "Nobody yet",
+        "beTheFirst": "Nobody yet. Be the first."
+      },
+      "bring": {
+        "title": "Bring somebody",
+        "name": "Name",
+        "team": "Team",
+        "before": "People you brought before",
+        "person": "Bring {name}",
+        "submit": "Bring",
+        "checkName": "Check the name."
+      },
+      "putIn": "Put in",
+      "putInNamed": "Put {name} in",
+      "takeOff": "Take off",
+      "takeOffNamed": "Take {name} off",
+      "takeOffQuestion": "Take {name} off this game?"
     },
     "participants": {
       "title": "Participants",
@@ -342,7 +396,8 @@
       "showLess": "Show less"
     },
     "errors": {
-      "checkGame": "Check the date and time."
+      "checkGame": "Check the date and time.",
+      "checkPlaces": "Enter a whole number, 1 or more."
     },
     "endOfList": "You've reached the end",
     "visibility": {

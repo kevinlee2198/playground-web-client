@@ -20,7 +20,7 @@ const alice = mockUserRef("user-alice", "Alice Example");
 const carol = mockUserRef("user-carol", "Carol Hidden");
 
 const [aliceAthlete, carolAthlete] = mockAthletes(alice, carol);
-const hiddenAthlete = { id: carolAthlete.id, person: nameless };
+const hiddenAthlete = { ...carolAthlete, person: nameless };
 
 const HIDDEN_VALUES = ["Carol", carol.username, carol.id];
 

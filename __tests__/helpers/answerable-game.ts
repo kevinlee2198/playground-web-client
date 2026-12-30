@@ -1,0 +1,38 @@
+import type { AnswerableGameFragment } from "@/features/game/answers/answerable-game.generated";
+import { GameAnswer, GameStatus } from "@/graphql/enums.generated";
+import { startInNewYork } from "../../tests/fixtures/mock-data/games";
+
+type Answered = Partial<Omit<AnswerableGameFragment, "answers">> & {
+  inCount?: number;
+  waitingCount?: number;
+};
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export const hoursFromNow = (hours: number) => new Date(Date.now() + hours * HOUR_MS).toISOString();
+
+export function answerableGame({
+  inCount = 0,
+  waitingCount = 0,
+  startDate = hoursFromNow(48),
+  ...overrides
+}: Answered = {}): AnswerableGameFragment {
+  return {
+    id: "1",
+    revision: 1,
+    gameStatus: GameStatus.SCHEDULED,
+    ...startInNewYork(startDate),
+    kind: null,
+    places: null,
+    group: null,
+    viewerInvitation: null,
+    viewerAthlete: null,
+    answers: { count: { in: inCount }, waitingCount },
+    ...overrides,
+  };
+}
+
+export const viewer = (answer: GameAnswer | null, waitingPosition: number | null = null) => ({
+  answer,
+  waitingPosition,
+});

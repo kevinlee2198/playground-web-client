@@ -9,7 +9,6 @@ import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { ChangeQuestion } from "@/components/playground/change-question";
 import { Person } from "@/components/playground/person";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { ParticipationType } from "@/graphql/enums.generated";
 import type { GameSideFragment } from "@/features/game/game-detail.generated";
 import { useChange } from "@/hooks/use-change";
@@ -106,15 +105,7 @@ export function SinglesList({
         )}
       </div>
 
-      {sides.length === 0 ? (
-        <Empty className="border-none">
-          <EmptyHeader>
-            <EmptyDescription>
-              {t("game.participants.noParticipants")}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
+      {sides.length > 0 ? (
         <div
           className={cn(
             sides.length === 2
@@ -166,7 +157,7 @@ export function SinglesList({
             );
           })}
         </div>
-      )}
+      ) : null}
 
       <ChangeQuestion
         open={isAskingToLeave}

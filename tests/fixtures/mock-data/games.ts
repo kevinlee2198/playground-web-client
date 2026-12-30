@@ -38,6 +38,8 @@ export const nothingAllowed = {
   canModerateMedia: false,
   canJoin: false,
   canLeave: false,
+  canAnswer: false,
+  canBringGuest: false,
 } satisfies MockAnswers;
 
 function ownerCan({
@@ -88,6 +90,17 @@ export const tennisDoubles = {
   },
 } satisfies Partial<MockGame>;
 
+export function mockAnswers(overrides: Partial<MockGame["answers"]> = {}): MockGame["answers"] {
+  return {
+    count: { in: 0, notAnswered: null, cannot: null },
+    waitingCount: 0,
+    withoutSide: [],
+    waiting: null,
+    cannot: null,
+    ...overrides,
+  };
+}
+
 export function startInNewYork(startDate: string) {
   const timeZone = "America/New_York";
   return { startDate, localStart: localDateTimeIn(new Date(startDate), timeZone), timeZone };
@@ -119,6 +132,9 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     visibility: "PUBLIC",
     statEntryMode: "OPEN",
     viewerInvitation: null,
+    viewerAthlete: null,
+    places: null,
+    answers: mockAnswers(),
     place: {
       name: "Test Court",
       address: {
@@ -227,16 +243,22 @@ export function mockAthletes(...people: MockPerson[]): MockSide["athletes"] {
     .map((person, index) => ({
       id: person.user ? athleteIdOf(person.user) : `athlete-at-${index}`,
       person,
+      answer: "IN",
+      broughtByViewer: false,
     }));
 }
 
 export function mockTeam(overrides?: Partial<MockSide>): MockSide {
   return {
+    answers: { in: overrides?.athletes?.length ?? 0, notAnswered: null, cannot: null },
+    cannot: null,
     id: "side-1",
     name: "Team A",
     score: null,
     athletes: [],
     canJoin: false,
+    canAnswer: false,
+    canAddParticipants: false,
     ...overrides,
   };
 }
@@ -249,9 +271,9 @@ export function mockSingles(
   const athletes = person ? mockAthletes(person) : [];
   return {
     ...side,
-    athletes: athletes.map(({ id, person }) => ({
-      id: person.user ? id : `athlete-on-${side.id}`,
-      person,
+    athletes: athletes.map((athlete) => ({
+      ...athlete,
+      id: athlete.person.user ? athlete.id : `athlete-on-${side.id}`,
     })),
   };
 }

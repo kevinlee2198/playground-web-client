@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
+  useNow: () => new Date(),
 }));
 
 const { useGameEvents } = vi.hoisted(() => ({ useGameEvents: vi.fn() }));
@@ -60,6 +61,7 @@ vi.mock("@/features/game-page/media/game-media-section", () => ({
     canModerateMedia: boolean;
   }) => <p>{`add media: ${canContribute}, moderate media: ${canModerateMedia}`}</p>,
 }));
+vi.mock("@/features/game-page/answer-panel", () => ({ AnswerPanel: () => null }));
 vi.mock("@/features/game-page/game-participants", () => ({
   GameParticipants: () => null,
 }));
@@ -111,6 +113,7 @@ function singlesGame(second: MockPerson | null): GameDetailFragment {
     gameStatus: "COMPLETE",
     visibility: "PUBLIC",
     viewerInvitation: null,
+    viewerAthlete: null,
     ...nothingAllowed,
     participationType: "INDIVIDUAL",
     sides: [

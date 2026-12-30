@@ -1,0 +1,20 @@
+query NotAnswered($gameId: ID!, $after: String) {
+  game(id: $gameId) {
+    answers {
+      notAnswered(first: 20, after: $after) {
+        edges {
+          node {
+            id
+            person {
+              ...Person
+            }
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+}

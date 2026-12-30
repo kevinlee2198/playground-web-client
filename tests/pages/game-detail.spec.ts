@@ -1567,9 +1567,12 @@ test.describe("Game Detail Page", () => {
     await expect(participants).toMatchAriaSnapshot(`
       - /children: deep-equal
       - heading "Participants" [level=2]
-      - text: Team A 1 member AE
-      - link "Alice Example":
-        - /url: /en/user/alice
+      - text: Team A 1 member
+      - list:
+        - listitem:
+          - text: AE
+          - link "Alice Example":
+            - /url: /en/user/alice
       - text: Team B 0 members
       - paragraph: This team is waiting for members
     `);

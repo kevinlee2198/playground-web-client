@@ -1,4 +1,5 @@
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { mockAnswers } from "../../tests/fixtures/mock-data/games";
 
 export const plannedGameFields = {
   revision: 0,
@@ -9,4 +10,7 @@ export const plannedGameFields = {
   recording: null,
   kind: null,
   group: null,
+  places: null,
+  viewerAthlete: null,
+  answers: mockAnswers(),
 } satisfies Partial<GameDetailFragment>;

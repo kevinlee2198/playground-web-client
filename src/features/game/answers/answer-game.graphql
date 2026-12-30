@@ -1,0 +1,13 @@
+mutation AnswerGame($input: AnswerGameInput!) {
+  answerGame(input: $input) {
+    __typename
+    ... on AnswerGameResponse {
+      game {
+        ...AnswerableGame
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}

@@ -1,0 +1,26 @@
+fragment AnswerableGame on Game {
+  id
+  revision
+  gameStatus
+  startDate
+  localStart
+  timeZone
+  kind
+  places
+  group {
+    id
+  }
+  viewerInvitation {
+    status
+  }
+  viewerAthlete {
+    answer
+    waitingPosition
+  }
+  answers {
+    count {
+      in
+    }
+    waitingCount
+  }
+}

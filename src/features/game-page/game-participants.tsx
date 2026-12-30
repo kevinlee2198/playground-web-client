@@ -16,6 +16,7 @@ import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { AnswerLists } from "./answer-lists";
 import { AddTeamForm } from "./add-team-form";
 import { SinglesList } from "./singles-list";
 import { TeamCard } from "./team-card";
@@ -23,11 +24,13 @@ import { TeamCard } from "./team-card";
 interface GameParticipantsProps {
   game: GameDetailFragment;
   currentUserId: string;
+  isComing: boolean;
 }
 
 export function GameParticipants({
   game,
   currentUserId,
+  isComing,
 }: GameParticipantsProps) {
   const t = useTranslations();
   const addTeamChange = useChange();
@@ -39,6 +42,7 @@ export function GameParticipants({
 
   const { sides } = game;
   const isTeamBased = game.participationType === ParticipationType.TEAM;
+  const hasNobody = !isComing && sides.length === 0 && game.answers.withoutSide.length === 0;
 
   return (
     <div>
@@ -58,7 +62,7 @@ export function GameParticipants({
         )}
       </div>
 
-      {isTeamBased && sides.length === 0 && (
+      {hasNobody && (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -80,10 +84,9 @@ export function GameParticipants({
               key={side.id}
               team={side}
               otherTeams={sides.filter(({ id }) => id !== side.id)}
-              gameId={game.id}
+              game={game}
+              isComing={isComing}
               currentUserId={currentUserId}
-              canLeave={game.canLeave}
-              canManageParticipants={game.canAddParticipants}
               hasNumbers={hasNumbers}
               sideIndex={index}
             />
@@ -103,6 +106,13 @@ export function GameParticipants({
           hasNumbers={hasNumbers}
         />
       )}
+
+      <AnswerLists
+        game={game}
+        isComing={isComing}
+        currentUserId={currentUserId}
+        hasNumbers={hasNumbers}
+      />
 
       <Dialog
         open={showAddTeamDialog}
