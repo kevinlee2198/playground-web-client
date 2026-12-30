@@ -2,17 +2,16 @@ import type {
   GameStatsSnapshot,
   StatCategoryKey,
   StatsFragment,
-  StatsRows,
 } from "@/features/stats/categories";
 import { createListeners } from "./listeners";
 
 export interface RowView<K extends StatCategoryKey> {
-  server: StatsRows<K>[number] | null;
+  server: StatsFragment<K> | null;
 }
 
 export interface StatsStore {
   getRow: <K extends StatCategoryKey>(category: K, athleteId: string) => RowView<K> | undefined;
-  getServerRows: <K extends StatCategoryKey>(category: K) => StatsRows<K>;
+  getServerRows: <K extends StatCategoryKey>(category: K) => StatsFragment<K>[];
   isReadFailed: (category: StatCategoryKey) => boolean;
   subscribeRow: (category: StatCategoryKey, athleteId: string, listener: () => void) => () => void;
   subscribeCategory: (category: StatCategoryKey, listener: () => void) => () => void;

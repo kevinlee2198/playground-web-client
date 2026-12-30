@@ -1,4 +1,4 @@
-import { STAT_CATEGORIES, type StatCategoryKey, type StatsRows } from "@/features/stats/categories";
+import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/features/stats/categories";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -13,7 +13,7 @@ interface Expected<K extends StatCategoryKey> {
   defaultSort: string | null;
   headers: string[];
   sortable: string[];
-  rows: Record<Fixture, [StatsRows<K>[number], string[]]>;
+  rows: Record<Fixture, [StatsFragment<K>, string[]]>;
 }
 
 const EXPECTED: { [K in StatCategoryKey]: Expected<K> } = {
@@ -129,7 +129,7 @@ const EXPECTED: { [K in StatCategoryKey]: Expected<K> } = {
   },
 };
 
-function renderRow<K extends StatCategoryKey>(category: K, row: StatsRows<K>[number]) {
+function renderRow<K extends StatCategoryKey>(category: K, row: StatsFragment<K>) {
   renderWithMessages(
     <SortableStatsGrid
       definition={STAT_CATEGORIES[category].definition}

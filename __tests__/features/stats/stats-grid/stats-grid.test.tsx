@@ -7,7 +7,7 @@ import { gridLayout } from "@/features/stats/stats-grid/grid-layout";
 import { baseballPitchingStatsDefinition } from "@/features/stats/baseball";
 import { basketballStatsDefinition } from "@/features/stats/basketball";
 import type { BasketballStatsRowFragment } from "@/features/stats/basketball.generated";
-import type { StatCategoryKey, StatsRows } from "@/features/stats/categories";
+import type { StatCategoryKey, StatsFragment } from "@/features/stats/categories";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -149,7 +149,7 @@ function type(text: string) {
 
 function renderEntry<K extends StatCategoryKey>(
   category: K,
-  stats: StatsRows<K>,
+  stats: StatsFragment<K>[],
   { send, players: firstPlayers = [maya, noor, omar] }: { send?: SendStats; players?: GridPlayer[] } = {},
 ) {
   const store = storeOf({ [category]: stats });
@@ -170,7 +170,7 @@ function renderEntry<K extends StatCategoryKey>(
   return {
     enter,
     statEntry,
-    event: (rows: StatsRows<K>) => act(() => store.swap({ [category]: rows })),
+    event: (rows: StatsFragment<K>[]) => act(() => store.swap({ [category]: rows })),
     update: ({ viewer = STAFF, players = firstPlayers }) => rerender(element(viewer, players)),
   };
 }

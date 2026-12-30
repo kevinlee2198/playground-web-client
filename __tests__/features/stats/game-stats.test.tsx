@@ -5,7 +5,7 @@ import {
   type GameStatsSnapshot,
   SPORT_CATEGORIES,
   type StatCategoryKey,
-  type StatsRows,
+  type StatsFragment,
 } from "@/features/stats/categories";
 import messages from "../../../messages/en.json";
 import {
@@ -43,7 +43,7 @@ const SELF_REPORTER = { canEnterOwnStats: true };
 const WATCHER = nothingAllowed;
 
 type RowOfEveryCategory = {
-  [K in StatCategoryKey]: (row: StatsRows<K>[number]) => void;
+  [K in StatCategoryKey]: (row: StatsFragment<K>) => void;
 }[StatCategoryKey] extends (row: infer Row) => void
   ? Row
   : never;
