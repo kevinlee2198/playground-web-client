@@ -1,4 +1,4 @@
-# From the backend at 8bdab722ae80be6d51dbb19f7a0464e4390c79be
+# From the backend at 364c433da4054f004c46ed8537638961104c72a4
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -635,6 +635,119 @@ union SendChatMessageResult = SendChatMessageResponse | RefusedError | InputErro
 union UpdateChatMessageResult = UpdateChatMessageResponse | RefusedError
 union DeleteChatMessageResult = DeleteChatMessageResponse | RefusedError
 union ReadChatRoomResult = ReadChatRoomResponse | RefusedError
+"""A League, a Group or an Organization: something people are members of."""
+interface Community implements Node {
+  id: ID!
+  name: String!
+  """Current logo. Null when no logo is set."""
+  logo: Resource
+  """When it was archived. Null while it is active."""
+  archivedAt: DateTime
+  """
+  Who is in it now: administrators first, then everybody by when they joined. For its members, and in a League also for
+  the administrators of its Organization; empty for everyone else.
+  """
+  members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
+  """The viewer's own membership. Null when the viewer is not a member or not signed in."""
+  viewerMember: Member
+}
+
+"""Somebody who is in a League, a Group or an Organization."""
+type Member implements Node {
+  id: ID!
+  """Who it is. In a block, name and user are null."""
+  person: Person!
+  role: MemberRole!
+  joinedAt: DateTime!
+  """
+  The teams of this season that the member plays for, the one joined first at the top. Several when they play for
+  several, none in a Group or an Organization or when the season is not one of this League.
+  """
+  teams(seasonId: ID!): [LeagueTeam!]!
+  """
+  Whether the viewer may do this right now. REMOVE: take this member out. CHANGE_ROLE: give them another role, not in an
+  Organization, where everybody is an administrator. Both are for administrators, and false for the only administrator.
+  Only these can be asked about a Member.
+  """
+  can(action: Action!): Boolean!
+}
+
+"""What a member may do in a League, a Group or an Organization."""
+enum MemberRole {
+  """
+  Runs it: settings, members, seasons, games. Everybody in an Organization is one. The administrators of an
+  Organization may do the same in each of its Leagues, whatever their role there is.
+  """
+  ADMIN
+  """In a League only. May do what a MEMBER may."""
+  SCOREKEEPER
+  MEMBER
+}
+
+type MemberEdge implements Edge {
+  cursor: String!
+  node: Member!
+}
+
+type MemberConnection implements Connection {
+  edges: [MemberEdge!]!
+  pageInfo: PageInfo!
+}
+
+"""A Member is listed when they match every field that is given."""
+input MemberFilterInput {
+  """Part of the name, in capital or small letters. Does not find somebody whose name is not shown to the viewer."""
+  nameContains: String
+  """Only those who play for no team of this season."""
+  withoutTeamInSeasonId: ID
+}
+
+"""Which League, Group or Organization is meant."""
+input CommunityRefInput @oneOf {
+  leagueId: ID
+  groupId: ID
+  organizationId: ID
+}
+
+type ChangeMemberRoleResponse {
+  member: Member!
+}
+
+type RemoveMemberResponse {
+  """The id of the Member who was removed."""
+  memberId: ID!
+}
+
+type LeaveCommunityResponse {
+  """The id of the League, Group or Organization the viewer left."""
+  communityId: ID!
+}
+
+union ChangeMemberRoleResult = ChangeMemberRoleResponse | RefusedError
+
+union RemoveMemberResult = RemoveMemberResponse | RefusedError
+
+union LeaveCommunityResult = LeaveCommunityResponse | RefusedError
+
+extend type Mutation {
+  """
+  Give a member another role. Administrators only. SCOREKEEPER is for a League, and nobody in an Organization can become
+  anything else than ADMIN. The only administrator is refused another role, except in a League of an Organization, which
+  its administrators run too. The role the member already has changes nothing.
+  """
+  changeMemberRole(memberId: ID!, role: MemberRole!): ChangeMemberRoleResult!
+  """
+  Take a member out. Administrators only. They are told, and can be invited again. In a League they are no longer the
+  captain of a team. The only administrator is refused, except in a League of an Organization.
+  """
+  removeMember(memberId: ID!): RemoveMemberResult!
+  """
+  Leave. In a League the viewer is then no longer the captain of a team. The only administrator is refused, except in a
+  League of an Organization. Also possible once it is archived.
+  """
+  leaveCommunity(in: CommunityRefInput!): LeaveCommunityResult!
+}
+
 """
 Common interface for all domain errors returned as part of result unions.
 Clients can use `... on Error { message }` as a catch-all.
@@ -2412,18 +2525,6 @@ extend type Mutation {
 }
 
 """
-Role within a Group membership row.
-
-- `ADMIN`: can manage the Group — invite/remove members, manage game series,
-  archive the group, edit settings.
-- `MEMBER`: standard participant — can view, chat.
-"""
-enum GroupRole {
-  ADMIN
-  MEMBER
-}
-
-"""
 Lifecycle of a Group.
 
 - `ACTIVE`: normal read/write state.
@@ -2435,20 +2536,14 @@ enum GroupStatus {
   ARCHIVED
 }
 
-"""Filter on `Group.members` by active vs historical state."""
-enum GroupMembershipStatus {
-  ACTIVE
-  DEPARTED
-}
-
 """
 A casual pickup group. Tracks its own membership, player pool, recurring
 game series, and a dedicated chat room. Member-only: the group read check
 passes only for active members, and every field that returns a Group (or
-an `Owner` that is one) either runs that check, returning null when it
+a `Community` that is one) either runs that check, returning null when it
 fails, or hangs off a parent that already passed it.
 """
-type Group implements Owner & Node {
+type Group implements Community & Node {
   id: ID!
   name: String!
   """Sport played. Optional — casual groups may be multi-sport."""
@@ -2457,6 +2552,8 @@ type Group implements Owner & Node {
   sportSubtype: String
   description: String
   status: GroupStatus!
+  """When it was archived. Null while it is active."""
+  archivedAt: DateTime
   """IANA timezone id (e.g., `America/New_York`). A series whose place has no coordinates is played in it."""
   timezone: String!
   """
@@ -2472,18 +2569,8 @@ type Group implements Owner & Node {
   non-member org admins included).
   """
   chatRoom: ChatRoom
-  """
-  Group memberships. Filter by `role` and `status` (departed vs active).
-  Cursor pagination.
-  """
-  members(
-    role: GroupRole
-    status: GroupMembershipStatus
-    first: Int
-    after: String
-    last: Int
-    before: String
-  ): GroupMembershipConnection!
+  """Who is in this Group now: administrators first, then everybody by when they joined. Empty for who is not in it."""
+  members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
   """GroupPlayer roster (placeholder + real-user). Filter by `status`."""
   players(
     status: PlayerStatus
@@ -2493,32 +2580,12 @@ type Group implements Owner & Node {
     before: String
   ): GroupPlayerConnection!
   """
-  Whether the viewer may do this right now. UPDATE: edit and archive this Group. False once it is archived. Only
-  UPDATE can be asked about a Group.
+  Whether the viewer may do this right now. UPDATE: edit and archive this Group. False once it is archived. LEAVE: false
+  for the only administrator. Only these can be asked about a Group.
   """
   can(action: Action!): Boolean!
-  """The viewer's active membership on this Group, or null if none."""
-  viewerMembership: GroupMembership
-}
-
-"""
-Membership row on a `Group`. Role sync to the Group's chat room is
-event-driven (see requirements §3.11).
-"""
-type GroupMembership implements Node {
-  id: ID!
-  """Null when the viewer can no longer read the group (e.g. after leaving it)."""
-  group: Group
-  user: User!
-  role: GroupRole!
-  """User who invited this member. Null for Group-creator memberships (self-seeded)."""
-  invitedBy: User
-  """When the member accepted. Null until accept fires."""
-  acceptedAt: DateTime
-  """When the member left/was removed. Null for active memberships."""
-  departedAt: DateTime
-  """Why the member departed. Null for active memberships."""
-  departureReason: DepartureReason
+  """The viewer's own membership. Null when the viewer is not a member."""
+  viewerMember: Member
 }
 
 """
@@ -2543,16 +2610,6 @@ type GroupEdge implements Edge {
 
 type GroupConnection implements Connection {
   edges: [GroupEdge!]!
-  pageInfo: PageInfo!
-}
-
-type GroupMembershipEdge implements Edge {
-  cursor: String!
-  node: GroupMembership!
-}
-
-type GroupMembershipConnection implements Connection {
-  edges: [GroupMembershipEdge!]!
   pageInfo: PageInfo!
 }
 
@@ -2584,18 +2641,6 @@ input UpdateGroupInput {
   timezone: String
 }
 
-"""Target user for a group membership mutation."""
-input GroupMemberTargetInput {
-  groupId: ID!
-  userId: ID!
-}
-
-input AddGroupMemberInput {
-  groupId: ID!
-  recipient: InvitationRecipientInput!
-  role: GroupRole = MEMBER
-}
-
 input CreateGroupPlaceholderPlayerInput {
   groupId: ID!
   displayName: String!
@@ -2620,31 +2665,6 @@ type UpdateGroupResponse {
 
 type ArchiveGroupResponse {
   group: Group!
-}
-
-type AddGroupMemberResponse {
-  """
-  Populated for direct-add (userId recipient) flow — the created or existing
-  membership row. Null for email-path adds (those return an `Invitation` via
-  the result union instead).
-  """
-  membership: GroupMembership
-}
-
-type PromoteToGroupAdminResponse {
-  membership: GroupMembership!
-}
-
-type DemoteFromGroupAdminResponse {
-  membership: GroupMembership!
-}
-
-type RemoveGroupMemberResponse {
-  membership: GroupMembership!
-}
-
-type LeaveGroupResponse {
-  membership: GroupMembership!
 }
 
 type CreateGroupPlaceholderPlayerResponse {
@@ -2684,35 +2704,6 @@ union UpdateGroupResult = UpdateGroupResponse | InputError | RefusedError
 
 union ArchiveGroupResult = ArchiveGroupResponse | RefusedError
 
-union AddGroupMemberResult =
-    AddGroupMemberResponse
-  | GroupNotFoundError
-  | GroupArchivedError
-  | InsufficientGroupRoleError
-  | SendInvitationsResponse
-
-union PromoteToGroupAdminResult =
-    PromoteToGroupAdminResponse
-  | GroupNotFoundError
-  | InsufficientGroupRoleError
-
-union DemoteFromGroupAdminResult =
-    DemoteFromGroupAdminResponse
-  | GroupNotFoundError
-  | InsufficientGroupRoleError
-  | LastAdminError
-
-union RemoveGroupMemberResult =
-    RemoveGroupMemberResponse
-  | GroupNotFoundError
-  | InsufficientGroupRoleError
-  | LastAdminError
-
-union LeaveGroupResult =
-    LeaveGroupResponse
-  | GroupNotFoundError
-  | LastAdminError
-
 union CreateGroupPlaceholderPlayerResult =
     CreateGroupPlaceholderPlayerResponse
   | GroupNotFoundError
@@ -2746,11 +2737,11 @@ extend type Query {
   """
   group(id: ID!): Group
   """
-  Groups where the viewer has an active `GroupMembership`. Optional `role`
-  filter restricts to ADMIN or MEMBER rows. Requires authentication.
+  Groups the viewer is a member of, archived ones too, newest first; with `role`, only those where they have it.
+  Requires authentication.
   """
   myGroups(
-    role: GroupRole
+    role: MemberRole
     first: Int
     after: String
     last: Int
@@ -2761,7 +2752,7 @@ extend type Query {
 extend type Mutation {
   """
   Create a Group. Atomic: Group row + its chat room + creator's
-  `GroupMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
+  `Member(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
   together, or rolled back together. Emits `MembershipChanged`.
   An empty name and an unknown timezone must be fixed.
   """
@@ -2790,19 +2781,6 @@ extend type Mutation {
   Archiving an archived Group changes nothing.
   """
   archiveGroup(groupId: ID!): ArchiveGroupResult!
-  """
-  Add a member (group admin only). Direct-add creates the membership row
-  immediately; email path delegates to `sendInvitations` and returns
-  `SendInvitationsResponse`. Returns `GroupArchivedError` when the Group is
-  archived.
-  """
-  addGroupMember(input: AddGroupMemberInput!): AddGroupMemberResult!
-  promoteToGroupAdmin(input: GroupMemberTargetInput!): PromoteToGroupAdminResult!
-  """Auth-first: a non-admin caller is denied before the sole-admin check."""
-  demoteFromGroupAdmin(input: GroupMemberTargetInput!): DemoteFromGroupAdminResult!
-  removeGroupMember(input: GroupMemberTargetInput!): RemoveGroupMemberResult!
-  """Self-initiated leave. `LastAdminError` when the caller is the sole remaining admin."""
-  leaveGroup(groupId: ID!): LeaveGroupResult!
   """
   Creates a placeholder `GroupPlayer` in a Group. Group admins only.
   Returns GroupArchivedError once the Group is archived.
@@ -2874,7 +2852,7 @@ type Invitation implements Node {
   """Which aggregate kind this invitation targets (`LEAGUE` or `GROUP`)."""
   ownerType: OwnerType!
   """The League or Group this belongs to. Null when the viewer cannot read the owner."""
-  owner: Owner
+  owner: Community
   """
   Invited email address. Null when the invitation is direct-add against a
   known user (in which case `invitee` is populated).
@@ -2888,7 +2866,7 @@ type Invitation implements Node {
   """User who sent the invitation."""
   invitedBy: User!
   """Role the invitee will receive on accept."""
-  role: MembershipRole!
+  role: InvitationRole!
   """Current lifecycle status."""
   status: InvitationStatus!
   """
@@ -3010,7 +2988,7 @@ type InviteLink implements Node {
   """Which aggregate kind this link targets."""
   ownerType: OwnerType!
   """The League or Group this belongs to. Null when the viewer cannot read the owner."""
-  owner: Owner
+  owner: Community
   """User who created the link."""
   createdBy: User!
   """
@@ -3020,7 +2998,7 @@ type InviteLink implements Node {
   """
   tokenPreview: String!
   """Role granted on redeem. Always `MEMBER` in v1 — links cannot mint Admins."""
-  role: MembershipRole!
+  role: InvitationRole!
   """
   Total redemption cap at creation time. Null for unlimited links.
   Immutable post-create.
@@ -3108,7 +3086,7 @@ input SendInvitationsInput {
   """Recipients to invite. Max 200 per call."""
   recipients: [InvitationRecipientInput!]!
   """Role the invitees will receive on accept. Defaults to `MEMBER`."""
-  role: MembershipRole = MEMBER
+  role: InvitationRole = MEMBER
 }
 
 """
@@ -3459,7 +3437,7 @@ extend type Mutation {
   the recipient of a `SENT` or `REVOKED` invitation that is not past
   `expiresAt` gets `InvitationOwnerArchivedError`. On success, atomically:
   - sets `status = ACCEPTED` + `acceptedBy`
-  - creates `LeagueMembership` / `GroupMembership` with the invited role
+  - creates the `Member` with the invited role
   - for LEAGUE owners, creates or re-activates the `LeaguePlayer`
   - emits `MembershipChanged`, which drives the chat-room sync
   - fires notification #2 `INVITATION_ACCEPTED` to the inviter
@@ -3548,41 +3526,19 @@ extend type Group {
   inviteLinks(includeInactive: Boolean = false, first: Int, after: String, last: Int, before: String): InviteLinkConnection!
 }
 
-"""
-Membership role within a League or Group.
-
-- `ADMIN`: can manage the aggregate — invite/remove members, schedule games,
-  archive the aggregate, edit settings.
-- `MEMBER`: standard participant — can view, chat, be rostered.
-
-Org-level admin rights are expressed separately (Org Admins implicitly hold
-League Admin on every League under the Org; enforced via Cerbos derived
-roles, not via this enum).
-"""
-enum MembershipRole {
+"""The role somebody gets who accepts an invitation. A scorekeeper is made with changeMemberRole."""
+enum InvitationRole {
   ADMIN
   MEMBER
-}
-
-"""
-Why a member's `departedAt` was set. Present only on departed membership
-rows; null on active memberships.
-
-- `LEFT`: the member voluntarily left the aggregate.
-- `REMOVED`: an Admin removed the member from the aggregate.
-"""
-enum DepartureReason {
-  LEFT
-  REMOVED
 }
 
 """
 Discriminator for the owning aggregate of an `Invitation` or `InviteLink`.
 
 - `LEAGUE`: the invite grants membership in a `League`. On accept, a
-  `LeaguePlayer` row is auto-created in addition to the `LeagueMembership`.
-- `GROUP`: the invite grants membership in a `Group`. On accept, only
-  `GroupMembership` is created — Groups do not auto-create `GroupPlayer`
+  `LeaguePlayer` row is auto-created in addition to the `Member`.
+- `GROUP`: the invite grants membership in a `Group`. On accept, only the
+  `Member` is created — Groups do not auto-create `GroupPlayer`
   rows (placeholders are opt-in).
 
 Each `Invitation` / `InviteLink` carries this discriminator; the owner
@@ -3591,14 +3547,6 @@ itself is its read-gated `owner` field.
 enum OwnerType {
   LEAGUE
   GROUP
-}
-
-"""A League or Group that owns invitations, invite links and (later) managed chat rooms."""
-interface Owner implements Node {
-  id: ID!
-  name: String!
-  """Current logo. Null when no logo is set."""
-  logo: Resource
 }
 
 """
@@ -4227,7 +4175,7 @@ type LeagueTeam implements Node {
   Null when unset.
   """
   captain: User
-  """Active roster entries. League admins (league_membership:list_departed) also see removed entries, identified by removedAt."""
+  """Active roster entries. League admins (membership:list_departed) also see removed entries, identified by removedAt."""
   roster(first: Int, after: String, last: Int, before: String): LeagueTeamRosterConnection!
   """
   Set when the team was soft-archived (had Game references at delete time).
@@ -4427,22 +4375,6 @@ extend type Mutation {
 }
 
 """
-Role within a League membership row.
-
-- `ADMIN`: can manage the League — invite/remove members, schedule games,
-  archive the league, edit settings, create and manage Seasons.
-- `MEMBER`: standard participant — can view, chat, be rostered.
-
-Org Admins implicitly hold League Admin rights on every League under the
-Organization. That implicit grant is enforced by Cerbos derived roles
-and is not stored on the `LeagueMembership` row.
-"""
-enum LeagueRole {
-  ADMIN
-  MEMBER
-}
-
-"""
 Discovery visibility for a League.
 
 - `PUBLIC`: discoverable via the `leagues` query and resolvable by id to
@@ -4463,8 +4395,7 @@ Lifecycle of a League.
 - `ACTIVE`: normal read/write state.
 - `ARCHIVED`: terminal write-freeze. The chat room remains readable but
   accepts no new messages; schedule mutations are blocked; the league is
-  filtered from `myLeagues`/discovery unless the caller explicitly requests
-  archived rows.
+  filtered from discovery.
 """
 enum LeagueStatus {
   ACTIVE
@@ -4475,7 +4406,7 @@ enum LeagueStatus {
 A competition aggregate, on its own or owned by an `Organization`. Tracks its own membership, player pool, seasons,
 teams, scheduled games, and a dedicated chat room.
 """
-type League implements Owner & Node {
+type League implements Community & Node {
   id: ID!
   """Null when the League belongs to no Organization. The admins of its Organization are admins of the League too."""
   organization: Organization
@@ -4487,6 +4418,8 @@ type League implements Owner & Node {
   description: String
   visibility: LeagueVisibility!
   status: LeagueStatus!
+  """When it was archived. Null while it is active."""
+  archivedAt: DateTime
   """IANA timezone id (e.g., `America/New_York`). Used for season end-of-day auto-transitions."""
   timezone: String!
   """
@@ -4497,7 +4430,7 @@ type League implements Owner & Node {
   createdBy: User!
   """
   Dedicated chat room for league-wide discussion. Created atomically with
-  the League; role sync: League ADMIN → ChatRoom ADMIN, MEMBER → MEMBER.
+  the League; role sync: League ADMIN → ChatRoom ADMIN, everyone else → MEMBER.
   Null when the viewer is not a member of the room (anonymous viewers and
   non-member org admins included).
   """
@@ -4519,23 +4452,14 @@ type League implements Owner & Node {
   """
   currentSeason: Season
   """
-  League memberships. Filter by `role` and `status` (departed vs active,
-  default active). Cursor pagination. Visible to league members and admins
-  (including admins of the owning Organization); empty for everyone else,
-  anonymous viewers included. `status: DEPARTED` is league-admin only and
-  is empty for other viewers.
+  Who is in this League now: administrators first, then everybody by when they joined. For its members and the
+  administrators of its Organization; empty for everyone else.
   """
-  members(
-    role: LeagueRole
-    status: LeagueMembershipStatus
-    first: Int
-    after: String
-    last: Int
-    before: String
-  ): LeagueMembershipConnection!
+  members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
   """
   Whether the viewer may do this right now. UPDATE: edit and archive this League, for its admins and the admins of
-  its Organization. False once it is archived. Only UPDATE can be asked about a League.
+  its Organization. False once it is archived. LEAVE: false for who is not a member, and for the only administrator of a
+  League that belongs to no Organization. Only these can be asked about a League.
   """
   can(action: Action!): Boolean!
   """
@@ -4546,10 +4470,10 @@ type League implements Owner & Node {
   """
   archivePreview: LeagueArchivePreview
   """
-  The viewer's active membership on this League, or null if none. Returns
-  null for anonymous callers.
+  The viewer's own membership. Null when the viewer is not a member or not signed in. An administrator of the
+  Organization is not a member because of that.
   """
-  viewerMembership: LeagueMembership
+  viewerMember: Member
 }
 
 """
@@ -4573,42 +4497,6 @@ type LeagueArchivePreview {
   activeSeasonCount: Int!
 }
 
-"""
-Membership row on a `League`. Role sync to the League's chat room is
-event-driven (see requirements §3.3).
-"""
-type LeagueMembership implements Node {
-  id: ID!
-  """Null when the viewer can no longer read the league (e.g. after leaving an UNLISTED league)."""
-  league: League
-  user: User!
-  role: LeagueRole!
-  """
-  User who invited this member (the creator themself on the self-seeded
-  League-creator membership). Null unless the viewer is a league admin.
-  """
-  invitedBy: User
-  """When the member accepted. Null until accept fires."""
-  acceptedAt: DateTime
-  """
-  When the member left/was removed. Null for active memberships, and null
-  unless the viewer is a league admin.
-  """
-  departedAt: DateTime
-  """
-  Why the member departed. Null for active memberships, and null unless the
-  viewer is a league admin.
-  """
-  departureReason: DepartureReason
-}
-
-"""Filter on `League.members` by active vs historical state."""
-enum LeagueMembershipStatus {
-  ACTIVE
-  """Departed (left or removed) memberships. League-admin only; empty for other viewers."""
-  DEPARTED
-}
-
 type LeagueEdge implements Edge {
   cursor: String!
   node: League!
@@ -4616,16 +4504,6 @@ type LeagueEdge implements Edge {
 
 type LeagueConnection implements Connection {
   edges: [LeagueEdge!]!
-  pageInfo: PageInfo!
-}
-
-type LeagueMembershipEdge implements Edge {
-  cursor: String!
-  node: LeagueMembership!
-}
-
-type LeagueMembershipConnection implements Connection {
-  edges: [LeagueMembershipEdge!]!
   pageInfo: PageInfo!
 }
 
@@ -4665,18 +4543,6 @@ input UpdateLeagueInput {
   timezone: String
 }
 
-"""Target user for a league membership mutation."""
-input LeagueMemberTargetInput {
-  leagueId: ID!
-  userId: ID!
-}
-
-input AddLeagueMemberInput {
-  leagueId: ID!
-  recipient: InvitationRecipientInput!
-  role: LeagueRole = MEMBER
-}
-
 type CreateLeagueResponse {
   league: League!
 }
@@ -4692,31 +4558,6 @@ type ArchiveLeagueResponse {
   archived.
   """
   cancelledGameCount: Int!
-}
-
-type AddLeagueMemberResponse {
-  """
-  Populated for direct-add (userId recipient) flow — the created or
-  reactivated membership row. Null for email-path adds (those return an
-  `Invitation` via the result union instead).
-  """
-  membership: LeagueMembership
-}
-
-type PromoteToLeagueAdminResponse {
-  membership: LeagueMembership!
-}
-
-type DemoteFromLeagueAdminResponse {
-  membership: LeagueMembership!
-}
-
-type RemoveLeagueMemberResponse {
-  membership: LeagueMembership!
-}
-
-type LeaveLeagueResponse {
-  membership: LeagueMembership!
 }
 
 type LeagueNotFoundError implements Error {
@@ -4741,38 +4582,6 @@ union UpdateLeagueResult = UpdateLeagueResponse | InputError | RefusedError
 
 union ArchiveLeagueResult = ArchiveLeagueResponse | RefusedError
 
-union AddLeagueMemberResult =
-    AddLeagueMemberResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | SendInvitationsResponse
-
-union PromoteToLeagueAdminResult =
-    PromoteToLeagueAdminResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-
-union DemoteFromLeagueAdminResult =
-    DemoteFromLeagueAdminResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | LastAdminError
-
-union RemoveLeagueMemberResult =
-    RemoveLeagueMemberResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | LastAdminError
-
-union LeaveLeagueResult =
-    LeaveLeagueResponse
-  | LeagueNotFoundError
-  | LastAdminError
-
 extend type Query {
   """
   Resolve a single League by its id. The argument takes nothing else, whatever its name says. Returns null for
@@ -4792,11 +4601,11 @@ extend type Query {
     before: String
   ): LeagueConnection!
   """
-  Leagues where the viewer has an active `LeagueMembership`. Optional
-  `role` filter restricts to ADMIN or MEMBER rows. Requires authentication.
+  Leagues the viewer is a member of, archived ones too, newest first; with `role`, only those where they have it.
+  Requires authentication.
   """
   myLeagues(
-    role: LeagueRole
+    role: MemberRole
     first: Int
     after: String
     last: Int
@@ -4807,7 +4616,7 @@ extend type Query {
 extend type Mutation {
   """
   Create a League. Atomic: League row + its chat room + creator's
-  `LeagueMembership(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
+  `Member(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
   committed together, or rolled back together. Emits `MembershipChanged`.
   In an Organization its admins only, and refused once it is archived. Without one anyone signed in.
   An empty name and an unknown timezone must be fixed.
@@ -4847,21 +4656,10 @@ extend type Mutation {
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media, answering a game invitation and managing a game's
   editors stay open.
-  promoteToLeagueAdmin and demoteFromLeagueAdmin are not yet refused.
-  reportGameIssue, leaveLeague and removeLeagueMember stay open; leaving or
-  being removed still clears that person's team captaincies.
+  reportGameIssue, changeMemberRole, removeMember and leaveCommunity stay open;
+  leaving or being removed still clears that person's team captaincies.
   """
   archiveLeague(leagueId: ID!): ArchiveLeagueResult!
-  """
-  Add a member. Direct-add creates the membership row immediately; email
-  path delegates to `sendInvitations` and returns `SendInvitationsResponse`.
-  Returns `LeagueArchivedError` when the League is archived.
-  """
-  addLeagueMember(input: AddLeagueMemberInput!): AddLeagueMemberResult!
-  promoteToLeagueAdmin(input: LeagueMemberTargetInput!): PromoteToLeagueAdminResult!
-  demoteFromLeagueAdmin(input: LeagueMemberTargetInput!): DemoteFromLeagueAdminResult!
-  removeLeagueMember(input: LeagueMemberTargetInput!): RemoveLeagueMemberResult!
-  leaveLeague(leagueId: ID!): LeaveLeagueResult!
 }
 
 """#1 — You were invited to a league or group."""
@@ -4905,38 +4703,14 @@ type InviteLinkRedeemedNotification implements Notification & Node {
   redeemedBy: User!
 }
 
-"""#5 — You were added to a league."""
-type LeagueMemberAddedNotification implements Notification & Node {
+"""#6 — You were removed from a league or a group."""
+type MemberRemovedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
-  """The league. Null once you can no longer read it (e.g. you were removed)."""
-  league: League
-  leagueName: String!
-  """Who added you — the inviter or admin. Null for a system-driven change."""
-  addedBy: User
-}
-
-"""#5 — You were added to a group."""
-type GroupMemberAddedNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The group. Null once you can no longer read it (e.g. you were removed)."""
-  group: Group
-  groupName: String!
-  """Who added you — the inviter or admin. Null for a system-driven change."""
-  addedBy: User
-}
-
-"""#6 — You were removed from a league."""
-type LeagueMemberRemovedNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The league. Null unless you can still read it (a PUBLIC league, or you admin its org)."""
-  league: League
-  leagueName: String!
+  """Null unless you can still read it: a PUBLIC league, one of an Organization you administer, or you are in it again."""
+  community: Community
+  communityName: String!
   """The admin who removed you. Null for a system-driven change."""
   removedBy: User
 }
@@ -4953,18 +4727,6 @@ type LeagueArchivedNotification implements Notification & Node {
   archivedBy: User
   """How many upcoming games the archive cancelled, league-wide. 0 when there were none."""
   cancelledGameCount: Int!
-}
-
-"""#6 — You were removed from a group."""
-type GroupMemberRemovedNotification implements Notification & Node {
-  id: ID!
-  isRead: Boolean!
-  createdDate: DateTime!
-  """The group. Null unless you rejoined — groups are member-only."""
-  group: Group
-  groupName: String!
-  """The admin who removed you. Null for a system-driven change."""
-  removedBy: User
 }
 
 """#7 — A season in one of your leagues changed status."""
@@ -5082,13 +4844,14 @@ type GameResultVoidedNotification implements Notification & Node {
 
 """
 A container that owns one or more `League` aggregates. Created by any
-authenticated user; the creator auto-becomes the sole `OrganizationAdmin`.
+authenticated user, who becomes its only administrator. Everybody in it is one;
+who only plays in its Leagues is a member of those.
 
 Visibility: Organizations are globally readable. Discovery queries filter
 out archived organizations. Archived orgs remain resolvable by id for
 historical deep-links.
 """
-type Organization implements Node {
+type Organization implements Community & Node {
   id: ID!
   name: String!
   description: String
@@ -5107,34 +4870,15 @@ type Organization implements Node {
   createdBy: User!
   """Leagues owned by this Organization."""
   leagues(first: Int, after: String, last: Int, before: String): LeagueConnection!
-  """Active admin roster."""
-  admins(first: Int, after: String, last: Int, before: String): OrganizationAdminConnection!
+  """Its administrators, by when they joined. Empty for everyone else."""
+  members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
   """
   Whether the viewer may do this right now. UPDATE: edit and archive this Organization. False once it is archived.
-  Only UPDATE can be asked about an Organization.
+  LEAVE: false for who is not in it and for the only administrator. Only these can be asked about an Organization.
   """
   can(action: Action!): Boolean!
-}
-
-"""
-An admin membership on an `Organization`. Only admins are tracked — there is
-no `OrganizationMember` type (non-admin participation flows through
-`LeagueMembership`).
-"""
-type OrganizationAdmin implements Node {
-  id: ID!
-  organizationId: ID!
-  user: User!
-  """
-  User who added this admin. Null for the first admin (the Organization
-  creator self-seeded).
-  """
-  invitedBy: User
-  """
-  When the admin accepted the role. Equal to the direct-add creation
-  timestamp, or the `Invitation.acceptedAt` for email-path adds.
-  """
-  acceptedAt: DateTime
+  """The viewer's own membership. Null when the viewer is not in it or not signed in."""
+  viewerMember: Member
 }
 
 type OrganizationEdge implements Edge {
@@ -5144,16 +4888,6 @@ type OrganizationEdge implements Edge {
 
 type OrganizationConnection implements Connection {
   edges: [OrganizationEdge!]!
-  pageInfo: PageInfo!
-}
-
-type OrganizationAdminEdge implements Edge {
-  cursor: String!
-  node: OrganizationAdmin!
-}
-
-type OrganizationAdminConnection implements Connection {
-  edges: [OrganizationAdminEdge!]!
   pageInfo: PageInfo!
 }
 
@@ -5209,15 +4943,12 @@ type ArchiveOrganizationResponse {
 }
 
 type AddOrganizationAdminResponse {
-  admin: OrganizationAdmin!
+  member: Member!
 }
 
 type RemoveOrganizationAdminResponse {
-  admin: OrganizationAdmin!
-}
-
-type LeaveOrganizationResponse {
-  admin: OrganizationAdmin!
+  """The id of the Member who was removed."""
+  memberId: ID!
 }
 
 type OrganizationNotFoundError implements Error {
@@ -5233,15 +4964,10 @@ type OrganizationArchivedError implements Error {
   organizationId: ID!
 }
 
-"""
-The sole remaining admin cannot leave, be removed or be demoted. In a League that belongs to an Organization they
-can, because the Organization's admins run it too.
-"""
+"""The only administrator of an Organization cannot be removed."""
 type LastAdminError implements Error {
   message: String!
-  organizationId: ID
-  leagueId: ID
-  groupId: ID
+  organizationId: ID!
 }
 
 """
@@ -5271,11 +4997,6 @@ union RemoveOrganizationAdminResult =
   | InsufficientOrganizationRoleError
   | LastAdminError
 
-union LeaveOrganizationResult =
-    LeaveOrganizationResponse
-  | OrganizationNotFoundError
-  | LastAdminError
-
 extend type Query {
   """
   Resolve a single Organization by its id. Returns null for an unknown id.
@@ -5294,10 +5015,7 @@ extend type Query {
     last: Int
     before: String
   ): OrganizationConnection!
-  """
-  Organizations where the current user holds an active `OrganizationAdmin`
-  row. Requires authentication.
-  """
+  """Organizations the viewer administers, without the archived ones, newest first. Requires authentication."""
   myOrganizations(
     first: Int
     after: String
@@ -5334,8 +5052,6 @@ extend type Mutation {
   """
   addOrganizationAdmin(input: AddOrganizationAdminInput!): AddOrganizationAdminResult!
   removeOrganizationAdmin(input: RemoveOrganizationAdminInput!): RemoveOrganizationAdminResult!
-  """Self-initiated leave. `LastAdminError` when the caller is the sole remaining admin."""
-  leaveOrganization(organizationId: ID!): LeaveOrganizationResult!
 }
 
 extend type Mutation {
