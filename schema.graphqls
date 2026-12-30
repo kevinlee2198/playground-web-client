@@ -1,4 +1,4 @@
-# From the backend at 08ec6214cf4a0a0b753b0cd2a7a9cbcbd6f436a1
+# From the backend at f4a08c20cde8ee90f2031766b72839d54b8f187e
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2049,8 +2049,9 @@ input UpdateGameInput {
   """
   places: PositiveInt
   """
-  Omit to leave unchanged. Also accepted once the game was played: the Season's table then follows. Null, and any kind
-  for a game that is in no Season, return an InputError.
+  Omit to leave unchanged. Also accepted once the game was played: the Season's table then follows. A cancelled or
+  forfeited game keeps its kind, like all its details. Null, and any kind for a game that is in no Season, return an
+  InputError.
   """
   kind: GameKind
 }
