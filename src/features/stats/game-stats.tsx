@@ -5,7 +5,7 @@ import { personName } from "@/components/playground/person";
 import { distinctNames } from "@/features/game/distinct-names";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { enteredNameOf, sideName } from "@/features/game/score/side-name";
-import { type GridPlayer, hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
+import type { GridPlayer, StatsViewer } from "@/features/stats/stats-grid/rows";
 import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
 import {
   useFailedCategories,
@@ -18,7 +18,6 @@ import {
   categoriesOf,
   STAT_CATEGORIES,
   type StatCategoryKey,
-  type StatsRows,
 } from "@/features/stats/categories";
 import { initialSort, toggleSort } from "@/features/stats/sort";
 import type { Translator } from "@/i18n/translator";
@@ -127,15 +126,6 @@ function TeamGrid<K extends StatCategoryKey>({
   );
 }
 
-function hasStatsOf<K extends StatCategoryKey>(
-  category: K,
-  rows: StatsRows<K>,
-  playerIds: ReadonlySet<string>,
-): boolean {
-  const { definition } = STAT_CATEGORIES[category];
-  return rows.some((row) => playerIds.has(row.athlete.id) && hasRecordedValue(definition, row));
-}
-
 interface GameStatsProps {
   game: GameDetailFragment;
   currentUserId: string | null;
@@ -161,9 +151,7 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   const categories = categoriesOf(game.sportType);
   const playerIds = new Set(groups.flatMap(({ players }) => players.map(({ id }) => id)));
   const failed = useFailedCategories(categories);
-  const recorded = useRecordedCategories(categories, (category, rows) =>
-    hasStatsOf(category, rows, playerIds),
-  );
+  const recorded = useRecordedCategories(categories, playerIds);
   if (!hasReadFailed && failed.length > 0) setHasReadFailed(true);
 
   const shown = categories.filter(

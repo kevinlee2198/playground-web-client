@@ -5,7 +5,6 @@ import {
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsFragment,
-  type StatsRows,
 } from "@/features/stats/categories";
 import type { NumberStatKey } from "@/features/stats/definition";
 import type { StatSort } from "@/features/stats/sort";
@@ -80,20 +79,22 @@ export function useFailedCategories(categories: readonly StatCategoryKey[]): Sta
   return useDerived(categories, (store) => categories.filter(store.isReadFailed));
 }
 
-export function useRecordedCategories(
-  categories: readonly StatCategoryKey[],
-  isRecorded: <K extends StatCategoryKey>(category: K, rows: StatsRows<K>) => boolean,
-): StatCategoryKey[] {
-  return useDerived(categories, (store) =>
-    categories.filter((category) => isRecorded(category, store.getServerRows(category))),
-  );
-}
-
 function athletesWithNumbers<K extends StatCategoryKey>(store: StatsStore, category: K): string[] {
   const { definition } = STAT_CATEGORIES[category];
   return store
     .getServerRows(category)
     .flatMap((row) => (hasRecordedValue(definition, row) ? row.athlete.id : []));
+}
+
+export function useRecordedCategories(
+  categories: readonly StatCategoryKey[],
+  athleteIds: ReadonlySet<string>,
+): StatCategoryKey[] {
+  return useDerived(categories, (store) =>
+    categories.filter((category) =>
+      athletesWithNumbers(store, category).some((id) => athleteIds.has(id)),
+    ),
+  );
 }
 
 export type HasNumbers = (athletes: readonly { id: string }[]) => boolean;
