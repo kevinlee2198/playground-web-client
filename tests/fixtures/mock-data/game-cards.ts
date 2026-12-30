@@ -2,6 +2,14 @@ import type { GameCardFragment } from "@/features/game/game-card.generated";
 import type { GameListFragment } from "@/features/game/game-list.generated";
 import { mockLoggedGame, participationTypeOf, startInNewYork } from "./games";
 
+export const nobodyAnswered = {
+  kind: null,
+  group: null,
+  places: null,
+  viewerAthlete: null,
+  answers: { count: { in: 0 }, waitingCount: 0 },
+} satisfies Partial<GameCardFragment>;
+
 export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
   const {
     startDate = new Date().toISOString(),
@@ -13,6 +21,7 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
   } = overrides;
   return {
     id: "game-1",
+    revision: 0,
     ...startInNewYork(startDate),
     startDay: null,
     startedAt: null,
@@ -22,6 +31,7 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
     gameStatus: "SCHEDULED",
     visibility: "PUBLIC",
     viewerInvitation: null,
+    ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Test City", state: "TS" } },
     sides: [],

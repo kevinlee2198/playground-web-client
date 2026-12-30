@@ -1,6 +1,7 @@
 fragment GameCard on Game {
   id
   ...GameTime
+  ...AnswerableGame
   sportType
   gameStatus
   visibility
