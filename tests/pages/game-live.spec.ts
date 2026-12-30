@@ -24,7 +24,7 @@ import { expect, test } from "../fixtures/test-fixtures";
 const maya = mockUserRef("user-maya", "Maya Lee");
 const NOT_LIVE = "Not live. Reconnecting…";
 
-function game(revision: number, homeScore: number, homePlayers = [maya]): MockGame {
+function game(revision: number, homeScore: number, homeAthletes = [maya]): MockGame {
   return mockGame({
     id: "game-live",
     revision,
@@ -35,7 +35,7 @@ function game(revision: number, homeScore: number, homePlayers = [maya]): MockGa
       mockTeam({
         id: "home",
         name: "Home Team",
-        athletes: mockAthletes(...homePlayers),
+        athletes: mockAthletes(...homeAthletes),
         score: pointsScore(homeScore),
       }),
       mockTeam({
@@ -295,7 +295,7 @@ test("a live update changes the buttons", async ({ authenticatedPage: page, next
   await expect(joinButtonOf(page, "Away Team")).toBeVisible();
 });
 
-test("a player who is removed and added again gets the kept stats back", async ({
+test("an athlete who is removed and added again gets the kept stats back", async ({
   authenticatedPage: page,
   next,
 }) => {

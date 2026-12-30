@@ -449,7 +449,7 @@ test.describe("Game Detail Page", () => {
       }),
     },
   ]) {
-    test(`authenticated: a very long player name in ${what} does not widen a narrow page`, async ({
+    test(`authenticated: a very long athlete name in ${what} does not widen a narrow page`, async ({
       authenticatedPage: page,
       next,
     }) => {
@@ -457,13 +457,13 @@ test.describe("Game Detail Page", () => {
       answerGamePage(next, game);
       await page.goto("/en/game/game-1");
 
-      const player = page.getByRole("main").getByRole("link", { name: longNamed.displayName });
-      await expect(player).toBeVisible();
+      const athlete = page.getByRole("main").getByRole("link", { name: longNamed.displayName });
+      await expect(athlete).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(overflow).toBeLessThan(1);
-      const isShortened = await player.evaluate((link) => {
+      const isShortened = await athlete.evaluate((link) => {
         const clipped = link.closest(".truncate")!;
         return clipped.scrollWidth > clipped.clientWidth;
       });
@@ -1559,7 +1559,7 @@ test("authenticated: a click at the edge of a score does not change it", async (
 test.describe("a long tennis score on a 320px-wide phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  function players(longNamedScore: SideScoreFragment, bobScore: SideScoreFragment) {
+  function singlesSides(longNamedScore: SideScoreFragment, bobScore: SideScoreFragment) {
     return [
       mockSingles(longNamed, { id: "p1", score: longNamedScore }),
       mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "p2", score: bobScore }),
@@ -1574,7 +1574,7 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
       tennisBestOf: 5,
       tiebreakFinalSet: true,
     },
-    sides: players(
+    sides: singlesSides(
       tennisScore(2, [7, [6, 4], 7, [6, 10]]),
       tennisScore(2, [[6, 5], 7, [6, 3], 7]),
     ),
@@ -1689,7 +1689,7 @@ test.describe("a long tennis score on a 320px-wide phone", () => {
     answerGamePage(next, {
       ...longTennisGame,
       gameStatus: "IN_PROGRESS",
-      sides: players(
+      sides: singlesSides(
         tennisScore(3, [7, [6, 4], 7, [6, 10], 7]),
         tennisScore(2, [[6, 5], 7, [6, 3], 7, [6, 8]]),
       ),
