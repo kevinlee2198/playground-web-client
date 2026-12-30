@@ -1,4 +1,4 @@
-# From the backend at 38609fb4d07bc147e5b04000c01dd57e47c38883
+# From the backend at 9bd41ce87bc863b0b6f270929a89b9ffd9b2c688
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -3714,9 +3714,8 @@ extend type Game {
   """
   league: League
   """
-  The Season this Game is scheduled under. Always null when `league` is
-  null; may be null for Games scheduled in a League without a Season, and
-  is null after its Season is deleted.
+  The Season this Game is scheduled under. Null exactly when `league` is
+  null.
   """
   season: Season
   """
@@ -4545,6 +4544,8 @@ input CreateLeagueInput {
   visibility: LeagueVisibility = PUBLIC
   """IANA timezone id. Required — drives season end-of-day transitions."""
   timezone: String!
+  """The name of the Season the League starts with. The Season is ACTIVE and has no dates; `updateSeason` sets them."""
+  firstSeasonName: String!
 }
 
 input UpdateLeagueInput {
@@ -4631,11 +4632,11 @@ extend type Query {
 
 extend type Mutation {
   """
-  Create a League. Atomic: League row + its chat room + creator's
+  Create a League. Atomic: League row + its first Season + its chat room + creator's
   `Member(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
   committed together, or rolled back together. Emits `MembershipChanged`.
   In an Organization its admins only, and refused once it is archived. Without one anyone signed in.
-  An empty name and an unknown timezone must be fixed.
+  An empty name, of the League or of the Season, and an unknown timezone must be fixed.
   """
   createLeague(input: CreateLeagueInput!): CreateLeagueResult!
   """
@@ -5073,8 +5074,8 @@ extend type Mutation {
 extend type Mutation {
   """
   Schedules a new Game between two LeagueTeams; the home team is the first of
-  `Game.sides`, the away team the second. The teams must belong to the
-  same League and (when `seasonId` is supplied) the same Season. Roster is
+  `Game.sides`, the away team the second. The Game is in the League of the
+  Season, and both teams must belong to that Season. Roster is
   snapshotted from each team's currently-active LeagueTeamRoster (real users
   only — placeholders are excluded). The caller must be a league admin.
   Returns LeagueArchivedError once the League is archived.
@@ -5086,8 +5087,8 @@ extend type Mutation {
   transaction (`REQUIRES_NEW`) so a per-row failure surfaces in that row's
   `result` (as one of the same error variants the single-row mutation
   returns) without aborting siblings. Empty input or > 50 rows returns
-  `BatchCapExceededError`. Caller must be a league admin for every league
-  referenced.
+  `BatchCapExceededError`. Caller must be an admin of the league of every
+  Season referenced.
   A row whose League is archived returns LeagueArchivedError in its `result`.
   """
   createScheduledGames(input: CreateScheduledGamesBatchInput!): CreateScheduledGamesBatchResult!
@@ -5114,8 +5115,7 @@ extend type Mutation {
 }
 
 input CreateScheduledGameInput {
-  leagueId: ID!
-  seasonId: ID
+  seasonId: ID!
   homeTeamId: ID!
   awayTeamId: ID!
   """
@@ -5192,8 +5192,8 @@ type BatchCapExceededError implements Error {
 
 """
 Input to a league schedule mutation is structurally well-formed but
-semantically inconsistent (e.g. home and away team are the same, season does
-not belong to the supplied league, or a team is not part of the season).
+semantically inconsistent (e.g. home and away team are the same, or a team is
+not part of the season).
 Carries a human-readable
 `message` only; clients should surface it directly rather than parse it.
 """
@@ -5203,7 +5203,6 @@ type InvalidScheduleInputError implements Error {
 
 union CreateScheduledGameResult =
     CreateScheduledGameResponse
-  | LeagueNotFoundError
   | LeagueArchivedError
   | SeasonNotFoundError
   | LeagueTeamNotFoundError
@@ -5288,6 +5287,12 @@ type Season implements Node {
   Bounded by the number of LeagueTeams in the season, so not paginated.
   """
   standings: [StandingRow!]!
+  """
+  Whether the viewer may do this right now. DELETE: delete this Season with its Games, for the admins of its League and
+  of that League's Organization. False once one of its Games was started, forfeited or got a score or a result, and once
+  the League is archived. Only this can be asked about a Season.
+  """
+  can(action: Action!): Boolean!
 }
 
 type StandingRow {
@@ -5390,9 +5395,8 @@ extend type Mutation {
   """
   setSeasonStatus(input: SetSeasonStatusInput!): SetSeasonStatusResult!
   """
-  Deletes a Season and its LeagueTeams for good. League admins only.
-  Its Games are kept: they stay in the League, and their `season` becomes null.
-  Refused once the League is archived.
+  Deletes a Season with its LeagueTeams and its Games for good. League admins only.
+  Refused once one of its Games was started, forfeited or got a score or a result, and once the League is archived.
   """
   deleteSeason(seasonId: ID!): DeleteSeasonResult!
 }
