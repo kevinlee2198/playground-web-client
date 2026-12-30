@@ -39,15 +39,21 @@ function formatAsWritten(
   return format.dateTime(new Date(`${local}Z`), { ...options, timeZone: "UTC" });
 }
 
-function startOf({ startedAt, startDate, localStart, timeZone }: GameDateSource) {
-  if (!startedAt) return { moment: startDate, local: localStart };
+type PlannedStart = Omit<GamePlan, "startDay">;
+
+function localTimeAt(moment: Date, { startDate, localStart, timeZone }: PlannedStart): string {
   try {
-    return { moment: startedAt, local: localDateTimeIn(new Date(startedAt), timeZone) };
+    return localDateTimeIn(moment, timeZone);
   } catch {
-    const sincePlan = Date.parse(startedAt) - Date.parse(startDate);
-    const local = new Date(Date.parse(`${localStart}Z`) + sincePlan).toISOString().slice(0, 16);
-    return { moment: startedAt, local };
+    const sincePlan = moment.getTime() - Date.parse(startDate);
+    return new Date(Date.parse(`${localStart}Z`) + sincePlan).toISOString().slice(0, 16);
   }
+}
+
+function startOf(game: GameDateSource) {
+  const { startedAt, startDate, localStart } = game;
+  if (!startedAt) return { moment: startDate, local: localStart };
+  return { moment: startedAt, local: localTimeAt(new Date(startedAt), game) };
 }
 
 function zoneName(moment: string, timeZone: string): string {
@@ -90,16 +96,8 @@ export function formatGameDate(
   }
 }
 
-export function formatLastDayStart(
-  format: GameDateFormatter,
-  { startDate, localStart, timeZone }: Omit<GamePlan, "startDay">,
-): string {
-  let local: string;
-  try {
-    local = localDateTimeIn(lastDayStart(startDate), timeZone);
-  } catch {
-    local = lastDayStart(`${localStart}Z`).toISOString().slice(0, 16);
-  }
+export function formatLastDayStart(format: GameDateFormatter, game: PlannedStart): string {
+  const local = localTimeAt(lastDayStart(game.startDate), game);
   const print = (options: DateTimeFormatOptions) => formatAsWritten(format, local, options);
   return `${print({ weekday: "long", month: "short", day: "numeric" })}, ${print(CLOCK_OPTIONS)}`;
 }
