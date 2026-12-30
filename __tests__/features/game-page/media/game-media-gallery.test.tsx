@@ -231,6 +231,22 @@ describe("GameMediaSection when the page is read again", () => {
     expect(screen.getByRole("button", { name: "Load More" })).toBeInTheDocument();
   });
 
+  it("drops what was loaded later when a report is refused, and closes the dialog", async () => {
+    vi.mocked(report).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    await loadMore();
+
+    fireEvent.click(screen.getByText("report-other"));
+    fireEvent.click(screen.getByRole("radio", { name: "An intimate picture" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => expect(shownItems()).toEqual(["item-own", "item-other"]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("closes the add-link dialog for good when media can no longer be added", async () => {
     const { rerender } = renderWithMessages(section());
     fireEvent.click(screen.getByRole("button", { name: "Add Link" }));
