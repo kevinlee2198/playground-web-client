@@ -20,11 +20,12 @@ fragment GameCard on Game {
       state
     }
   }
-  participants(first: 10) {
-    edges {
-      node {
-        ...GameParticipant
-      }
+  participationType
+  sides {
+    id
+    ...SideName
+    score {
+      ...SideScore
     }
   }
 }

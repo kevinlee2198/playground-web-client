@@ -9,14 +9,14 @@ import { baseballPitchingStatsDefinition } from "@/features/stats/baseball";
 import type { BaseballPitchingStatsRowFragment } from "@/features/stats/baseball.generated";
 import { STAT_CATEGORIES } from "@/features/stats/categories";
 import type { StatSort } from "@/features/stats/sort";
-import type { UserRef } from "@/lib/types/game";
 import type { UserStatsRow } from "@/features/stats/base";
 import { describe, expect, it } from "vitest";
 import { mockBaseballPitchingStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
 
 type Pitching = BaseballPitchingStatsRowFragment;
 
-function player(id: string): UserRef {
+function player(id: string): MockUserRef {
   return { __typename: "User", id, displayName: id, username: id, profilePicture: null };
 }
 

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 
 vi.mock("@/features/game-page/participant-actions", () => ({
-  addTeamParticipant: vi.fn(),
+  addSide: vi.fn(),
 }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -13,7 +13,7 @@ vi.mock("@/components/ui/toast", () => ({
   toast: { add: vi.fn() },
 }));
 
-import { addTeamParticipant } from "@/features/game-page/participant-actions";
+import { addSide } from "@/features/game-page/participant-actions";
 import { AddTeamForm } from "@/features/game-page/add-team-form";
 import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
@@ -42,9 +42,9 @@ function renderForm(texts = messages) {
 
 describe("AddTeamForm", () => {
   beforeEach(() => {
-    vi.mocked(addTeamParticipant).mockReset().mockResolvedValue({
+    vi.mocked(addSide).mockReset().mockResolvedValue({
       kind: "worked",
-      data: { __typename: "AddGameParticipantResponse" },
+      data: { __typename: "AddSideResponse" },
     });
   });
 
@@ -55,7 +55,7 @@ describe("AddTeamForm", () => {
     fireEvent.click(submit);
 
     expect(await screen.findByText("Required")).toBeInTheDocument();
-    expect(addTeamParticipant).not.toHaveBeenCalled();
+    expect(addSide).not.toHaveBeenCalled();
   });
 
   it("takes its placeholders and complaints from the messages", async () => {
@@ -90,7 +90,7 @@ describe("AddTeamForm", () => {
     fireEvent.click(submit);
 
     await waitFor(() =>
-      expect(addTeamParticipant).toHaveBeenCalledExactlyOnceWith("alice", {
+      expect(addSide).toHaveBeenCalledExactlyOnceWith("alice", {
         requestId: expect.any(String),
         gameId: "7",
         name: "Reds",
@@ -105,7 +105,7 @@ describe("AddTeamForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onCancel).toHaveBeenCalledOnce();
-    expect(addTeamParticipant).not.toHaveBeenCalled();
+    expect(addSide).not.toHaveBeenCalled();
   });
 
   it("clears the entries and hands over once the team was added, without a message", async () => {
@@ -128,7 +128,7 @@ describe("AddTeamForm", () => {
       { kind: "refused", error: { __typename: "InputError", reference: "reference-1" } },
     ],
   ] as const)("%s keeps the entries and says so once", async (_name, outcome) => {
-    vi.mocked(addTeamParticipant).mockResolvedValue(outcome);
+    vi.mocked(addSide).mockResolvedValue(outcome);
     const { name, description, submit } = renderForm();
 
     fireEvent.change(name, { target: { value: "Reds" } });
@@ -147,7 +147,7 @@ describe("AddTeamForm", () => {
   });
 
   it("keeps the request id for a retry and makes a new one for the next team", async () => {
-    vi.mocked(addTeamParticipant).mockResolvedValueOnce({ kind: "failed" });
+    vi.mocked(addSide).mockResolvedValueOnce({ kind: "failed" });
     const { name, submit } = renderForm();
 
     fireEvent.change(name, { target: { value: "Reds" } });
@@ -159,10 +159,10 @@ describe("AddTeamForm", () => {
     await waitFor(() => expect(submit).not.toHaveAttribute("aria-disabled", "true"));
     fireEvent.change(name, { target: { value: "Blues" } });
     fireEvent.click(submit);
-    await waitFor(() => expect(addTeamParticipant).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(addSide).toHaveBeenCalledTimes(3));
 
     const [first, retry, next] = vi
-      .mocked(addTeamParticipant)
+      .mocked(addSide)
       .mock.calls.map(([, input]) => input.requestId);
     expect(first).toEqual(expect.any(String));
     expect(retry).toBe(first);

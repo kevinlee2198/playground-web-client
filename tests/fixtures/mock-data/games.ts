@@ -1,24 +1,25 @@
+import type { PersonFragment } from "@/components/playground/person.generated";
 import type { GamePageQuery } from "@/features/game-page/game-page.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type {
-  GameParticipant_IndividualParticipant_Fragment,
-  GameUser_User_Fragment,
   SideScore_PointsScore_Fragment,
   SideScore_SetsScore_Fragment,
   SideScore_TennisScore_Fragment,
 } from "@/graphql/game.generated";
 import { localDateTimeIn } from "@/lib/game-date";
+import type { UserRef } from "@/lib/types/game";
 import { TEST_BACKEND_USER_ID } from "../test-ids";
-import { buildConnection, emptyConnection } from "./connection";
+import { emptyConnection } from "./connection";
 
 export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
 
 type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${string}`>>;
 
-export type MockTeam = Extract<
-  MockGame["participants"]["edges"][number]["node"],
-  { __typename: "TeamInstance" }
->;
+export type MockSide = MockGame["sides"][number];
+
+export function participationTypeOf(metadata: MockGame["metadata"]): MockGame["participationType"] {
+  return (Object.values(metadata) as unknown[]).includes("SINGLES") ? "INDIVIDUAL" : "TEAM";
+}
 
 export const nothingAllowed = {
   canUpdate: false,
@@ -42,9 +43,9 @@ export const nothingAllowed = {
 function ownerCan({
   gameStatus,
   recording,
-  metadata,
-  participants,
-}: Pick<MockGame, "gameStatus" | "recording" | "metadata" | "participants">): MockAnswers {
+  participationType,
+  sides,
+}: Pick<MockGame, "gameStatus" | "recording" | "participationType" | "sides">): MockAnswers {
   const isPlanned = recording === null;
   const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
   const isScheduled = gameStatus === "SCHEDULED";
@@ -52,11 +53,11 @@ function ownerCan({
   const isComplete = gameStatus === "COMPLETE";
   const isFinalized = gameStatus === "FINALIZED";
   const hasStarted = isInProgress || isComplete || isFinalized;
-  const isSingles = (Object.values(metadata) as unknown[]).includes("SINGLES");
-  const isFull = participants.edges.length >= 2;
-  const viewerPlays = participants.edges
-    .flatMap(({ node }) => (node.__typename === "TeamInstance" ? node.roster : [node.participant]))
-    .some((player) => player?.__typename === "User" && player.id === TEST_BACKEND_USER_ID);
+  const isSingles = participationType === "INDIVIDUAL";
+  const isFull = sides.length >= 2;
+  const viewerPlays = sides
+    .flatMap(({ athletes }) => athletes)
+    .some(({ person }) => person.user?.id === TEST_BACKEND_USER_ID);
   return {
     ...nothingAllowed,
     canUpdate: !isOff,
@@ -93,7 +94,14 @@ export function startInNewYork(startDate: string) {
 }
 
 export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
-  const { startDate = new Date().toISOString() } = overrides;
+  const {
+    startDate = new Date().toISOString(),
+    metadata = {
+      __typename: "BasketballGameMetadata",
+      basketballFormat: "FIVE_ON_FIVE",
+      periods: null,
+    },
+  } = overrides;
   const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",
     revision: 0,
@@ -102,11 +110,8 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     startedAt: null,
     recording: null,
     sportType: "BASKETBALL",
-    metadata: {
-      __typename: "BasketballGameMetadata",
-      basketballFormat: "FIVE_ON_FIVE",
-      periods: null,
-    },
+    metadata,
+    participationType: participationTypeOf(metadata),
     gameStatus: "SCHEDULED",
     description: "A test game",
     visibility: "PUBLIC",
@@ -125,7 +130,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
       venue: null,
     },
     court: null,
-    participants: emptyConnection(),
+    sides: [],
     media: emptyConnection(),
     ...overrides,
   };
@@ -160,21 +165,17 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
     },
     visibility: "PUBLIC",
     description: null,
-    participants: buildConnection([
-      mockIndividual({
-        id: "participant-alice",
-        participant: mockUserRef("user-alice", "Alice Example"),
-      }),
-      mockIndividual({
-        id: "participant-bob",
-        participant: mockUserRef("user-bob", "Bob Example"),
-      }),
-    ]),
+    sides: [
+      mockSingles(mockUserRef("user-alice", "Alice Example"), { id: "side-alice" }),
+      mockSingles(mockUserRef("user-bob", "Bob Example"), { id: "side-bob" }),
+    ],
     ...overrides,
   });
 }
 
-export function mockUserRef(id: string, displayName: string): GameUser_User_Fragment {
+export type MockUserRef = UserRef & { __typename: "User" };
+
+export function mockUserRef(id: string, displayName: string): MockUserRef {
   return {
     __typename: "User",
     id,
@@ -206,27 +207,34 @@ export function tennisScore(
   };
 }
 
-export function mockTeam(overrides?: Partial<MockTeam>): MockTeam {
+export type MockPerson = UserRef | PersonFragment;
+
+export function mockGuest(name: string): PersonFragment {
+  return { name, user: null };
+}
+
+export const nameless: PersonFragment = { name: null, user: null };
+
+export function mockAthletes(...people: MockPerson[]): MockSide["athletes"] {
+  return people
+    .map((each) => ("user" in each ? each : { name: each.displayName, user: each }))
+    .map((person, index) => ({
+      id: person.user ? `athlete-${person.user.id}` : `athlete-at-${index}`,
+      person,
+    }));
+}
+
+export function mockTeam(overrides?: Partial<MockSide>): MockSide {
   return {
-    __typename: "TeamInstance",
-    id: "participant-1",
+    id: "side-1",
     name: "Team A",
     score: null,
-    roster: [],
-    guests: [],
+    athletes: [],
     canJoin: false,
     ...overrides,
   };
 }
 
-export function mockIndividual(
-  overrides?: Partial<GameParticipant_IndividualParticipant_Fragment>,
-): GameParticipant_IndividualParticipant_Fragment {
-  return {
-    __typename: "IndividualParticipant",
-    id: "participant-1",
-    participant: null,
-    score: null,
-    ...overrides,
-  };
+export function mockSingles(person: MockPerson | null, overrides?: Partial<MockSide>): MockSide {
+  return mockTeam({ name: null, athletes: person ? mockAthletes(person) : [], ...overrides });
 }

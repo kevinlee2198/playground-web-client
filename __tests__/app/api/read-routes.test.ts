@@ -97,12 +97,12 @@ const chatRooms = {
 };
 const invitations = {
   pending: {
-    edges: [{ node: { id: "1", invitee: { __typename: "HiddenUser" }, status: GameInvitationStatus.PENDING } }],
+    edges: [{ node: { id: "1", invitee: { id: "11", displayName: "Ada" }, status: GameInvitationStatus.PENDING } }],
   },
   accepted: { edges: [] },
 };
 const members = {
-  edges: [{ node: { id: "1", role: GameRole.OWNER, user: { __typename: "HiddenUser" } } }],
+  edges: [{ node: { id: "1", role: GameRole.OWNER, user: { id: "11", displayName: "Ada" } } }],
 };
 const mutualFollows = {
   edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],

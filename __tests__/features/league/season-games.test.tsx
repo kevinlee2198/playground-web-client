@@ -51,6 +51,14 @@ describe("a game of the season", () => {
       "Final Reds 0 Blues 0",
     ],
     ["of a team without a name", { sides: [mockSide(null), mockSide("Blues")] }, "Unnamed Team Blues"],
+    [
+      "of three teams",
+      {
+        gameStatus: GameStatus.FINALIZED,
+        sides: [mockSide("Reds", 3), mockSide("Blues", 1), mockSide("Golds", 0)],
+      },
+      "Final Reds 3 Blues 1 Golds 0",
+    ],
   ])("%s says so", (_what, game, text) => {
     stubIntersectionObserver();
     renderGames(mockSeasonGames([mockSeasonGame({ startDate: "2027-01-06T00:20:00Z", ...game })]));

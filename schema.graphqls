@@ -1,4 +1,4 @@
-# From the backend at 5ea6e0f307bccf6a7fa49b3de29f4a9657d5ec15
+# From the backend at 8bdab722ae80be6d51dbb19f7a0464e4390c79be
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -23,7 +23,7 @@ enum Action {
   ADD_MEDIA
   """Delete media that someone else added."""
   MODERATE_MEDIA
-  """Game: a singles game. TeamInstance: this team. False when it is full."""
+  """Game: a singles game. GameSide: this team. False when it is full."""
   JOIN
   LEAVE
   SEND_MESSAGE
@@ -698,11 +698,6 @@ type InvalidGameStatusTransitionError implements Error {
   currentStatus: GameStatus!
 }
 
-type TeamInstanceNotFoundError implements Error {
-  message: String!
-  teamInstanceId: ID!
-}
-
 type FollowRequest implements Node {
     id: ID!
     """The user who sent the follow request."""
@@ -1186,23 +1181,15 @@ type TennisSet {
   tiebreakPoints: Int
 }
 
-"""
-A guest: a person without an account, named on a game. Only the account that added it can reuse it in logGame
-(CurrentUser.guests); +1s from group sign-ups cannot be reused.
-"""
-type GuestParticipant implements Node {
+"""One of your guests: a person without an account whom you named on a game."""
+type Guest implements Node {
   id: ID!
   displayName: String!
-  """
-  The account that added the guest. Null if you and that account are in a block (either of you blocked the other).
-  Never null on your own guests (CurrentUser.guests).
-  """
-  addedBy: User
 }
 
 type OwnedGuestEdge implements Edge {
   cursor: String!
-  node: GuestParticipant!
+  node: Guest!
   """The number of games this guest is on, each game counted once. Always at least 1."""
   gameCount: Int!
 }
@@ -1214,63 +1201,46 @@ type OwnedGuestConnection implements Connection {
 
 extend type CurrentUser {
   """
-  Your guests, to reuse in logGame with GamePlayerInput.guestId, sorted by name ignoring case. Only guests on at least
+  Your guests, to reuse in logGame with LogGameAthleteInput.guestId, sorted by name ignoring case. Only guests on at least
   one game; +1s brought to group games are not included. search matches the start of the name, ignoring case and spaces
   around the search; at most 100 characters. first: 1 to 50, default 10.
   """
   guests(search: String, first: Int, after: String): OwnedGuestConnection!
 }
 
-"""
-A grouping of users in a game. Is game-specific.
-"""
-type TeamInstance implements Node & GameParticipant {
+"""What the sides of a game are."""
+enum ParticipationType {
+  """Teams, each of any number of athletes."""
+  TEAM
+  """Single athletes: at most one on each side."""
+  INDIVIDUAL
+}
+
+"""One side of one game: a team, or a single athlete."""
+type GameSide {
   id: ID!
+  """A team's name. Null on a team without one, and in a singles game."""
   name: String
   description: String
   """
-  The accounts on this team. Someone you are in a block with (either of you blocked the other) is a HiddenUser, listed
-  after everyone you can see. Guests are in guests.
+  Who is on this side, in the order they were added; those without a name come last. Empty for a team nobody is on yet,
+  and where someone removed themselves from a recorded singles game: their side and its score stay (show "Athlete").
   """
-  roster: [GameUser!]!
-  guests: [GuestParticipant!]!
+  athletes: [GameAthlete!]!
   """Null until a score is entered."""
   score: SideScore
+  """
+  Whether the viewer may do this to the side right now. False for a visitor. Only JOIN can be asked about a side, and it
+  is always false in a singles game: ask the game.
+  """
+  can(action: Action!): Boolean!
 }
 
-type IndividualParticipant implements Node & GameParticipant {
+"""One person's place in one game."""
+type GameAthlete {
+  """The place's id, not the person's. It means nothing outside this game."""
   id: ID!
-  """
-  The participant: a registered user, a named guest, or a HiddenUser in place of someone you are in a block with
-  (either of you blocked the other). Null for a former player: someone who removed themselves from this recorded
-  singles game; their side and its score stay (show "Former player").
-  Use __typename to distinguish; IDs are not globally unique across User and GuestParticipant.
-  """
-  participant: IndividualParticipantWho
-  """Null until a score is entered."""
-  score: SideScore
-}
-
-"""
-The participant: a registered user, a named guest, or a HiddenUser.
-Use __typename to distinguish; IDs are not globally unique across User and GuestParticipant.
-"""
-union IndividualParticipantWho = User | GuestParticipant | HiddenUser
-
-interface GameParticipant implements Node {
-  id: ID!
-  """Null until a score is entered."""
-  score: SideScore
-}
-
-type GameParticipantEdge implements Edge {
-  cursor: String!
-  node: GameParticipant!
-}
-
-type GameParticipantConnection implements Connection {
-  edges: [GameParticipantEdge!]!
-  pageInfo: PageInfo!
+  person: Person!
 }
 
 """
@@ -1358,17 +1328,12 @@ type Game implements Node {
   Making the game PRIVATE replaces it: links shared before stop working, also after the game is PUBLIC again.
   """
   shareToken: String
+  participationType: ParticipationType!
   """
-  The sides of the game: either teams or individuals. Relay / Connection pagination.
-  The order is fixed when a side is made: the home team before the away team in a scheduled league game, the order of
+  The sides, by their number: the home team before the away team in a scheduled league game, the order of
   LogGameInput.sides in a logged game, and otherwise the order in which they were added.
   """
-  participants(
-    first: Int
-    after: String
-    last: Int
-    before: String
-  ): GameParticipantConnection!
+  sides: [GameSide!]!
   """
   Media (images, videos, links) attached to this game.
   """
@@ -1419,11 +1384,6 @@ type ViewerFollowingUsers {
 
 extend type Game {
   """Whether the viewer may do this to the game right now. False for a visitor."""
-  can(action: Action!): Boolean!
-}
-
-extend type TeamInstance {
-  """Whether the viewer may do this to the team right now. False for a visitor. Only JOIN can be asked about a team."""
   can(action: Action!): Boolean!
 }
 
@@ -1538,138 +1498,61 @@ input GameSortInput {
   direction: SortDirection = ASC
 }
 
-"""
-Add a team instance to a game.
-Use for team sports (5v5 basketball, doubles tennis, football).
-It takes nobody who is already on another team of the game, and no more people than the team size.
-Refused when the game has no room for another team.
-"""
-input AddTeamInstanceInput {
-  """Made by the app when the form opens. Sending it again returns the team that was created the first time."""
+"""A new team, of accounts only. Guests are added with addAthlete."""
+input AddSideInput {
+  """Made by the app when the form opens. Sending it again returns the team that was added the first time."""
   requestId: ID!
   gameId: ID!
   name: String!
   description: String
-  """At most 100 ids; more is rejected with a BAD_REQUEST error."""
+  """At most 100 ids; more is rejected with a BAD_REQUEST error. An id given twice counts once."""
   userIds: [ID!]
 }
 
-"""
-Add an individual participant to a game.
-Use for individual sports (singles tennis, 3v3 basketball).
-Adding someone who is already in the game returns their participant. Refused when the game has no room for another person.
-"""
-input AddIndividualParticipantInput {
+type AddSideResponse {
+  side: GameSide!
+}
+
+input AddAthleteInput {
+  """
+  Made by the app when the form opens, or for one tap. Sending it again returns the athlete's side and adds nobody, for
+  as long as the athlete is in the game.
+  """
+  requestId: ID!
   gameId: ID!
-  userId: ID!
+  """The team. Needed in a team game, refused in a singles game, where the athlete gets a side of their own."""
+  sideId: ID
+  athlete: NewAthleteInput!
 }
 
-"""
-Add a participant to a game.
-The participant type must match the game's format:
-- Team sports (basketball, football, doubles tennis/pball, baseball): use teamInstance
-- Individual sports (singles tennis, singles pball): use individual
-"""
-input AddGameParticipantInput @oneOf {
-  teamInstance: AddTeamInstanceInput
-  individual: AddIndividualParticipantInput
+"""Who is added to a game."""
+input NewAthleteInput @oneOf {
+  userId: ID
+  """A guest, someone without an account, by name: 1 to 50 characters, stored trimmed and not only spaces."""
+  guestName: String
 }
 
-type AddGameParticipantResponse {
-  participant: GameParticipant!
+type AddAthleteResponse {
+  """The side the athlete is on."""
+  side: GameSide!
 }
 
-"""
-Remove a team instance from a game.
-"""
-input RemoveTeamInstanceInput {
+input RemoveAthletesInput {
+  gameId: ID!
+  """GameAthlete.id. At most 100 ids; more is rejected with a BAD_REQUEST error. An id given twice counts once."""
+  athleteIds: [ID!]!
+}
+
+type RemoveAthletesResponse {
+  gameId: ID!
+}
+
+input RemoveSideInput {
   id: ID!
 }
 
-"""
-Remove an individual participant from a game.
-"""
-input RemoveIndividualParticipantInput {
-  id: ID!
-}
-
-"""
-Remove a participant from a game.
-Must specify which type of participant is being removed.
-"""
-input RemoveGameParticipantInput @oneOf {
-  teamInstance: RemoveTeamInstanceInput
-  individual: RemoveIndividualParticipantInput
-}
-
-type RemoveGameParticipantResponse {
-  id: ID!
-}
-
-"""
-Add a user to an existing team instance.
-Refused when the team is full. Nobody who is on another team of the game can be added.
-"""
-input AddUserToTeamInstanceInput {
-  teamInstanceId: ID!
-  userId: ID!
-}
-
-type AddUserToTeamInstanceResponse {
-  teamInstance: TeamInstance!
-}
-
-"""
-Add a named guest (someone without an account) to an existing team instance.
-On a game whose result was entered after it was played, guests count toward the team size and a full team takes no
-guest. On any other game guests do not count, and a full team still takes one.
-"""
-input AddGuestToTeamInstanceInput {
-  teamInstanceId: ID!
-  """1 to 50 characters, not only spaces."""
-  displayName: String!
-}
-
-type AddGuestToTeamInstanceResponse {
-  teamInstance: TeamInstance!
-}
-
-"""
-Remove a user from a team instance.
-"""
-input RemoveUserFromTeamInstanceInput {
-  teamInstanceId: ID!
-  userId: ID!
-}
-
-type RemoveUserFromTeamInstanceResponse {
-  teamInstance: TeamInstance!
-}
-
-"""
-Remove a team member shown to you as a HiddenUser.
-"""
-input RemoveHiddenUserFromTeamInstanceInput {
-  teamInstanceId: ID!
-  """HiddenUser.id as this team's game showed it to you."""
-  hiddenUserId: ID!
-}
-
-type RemoveHiddenUserFromTeamInstanceResponse {
-  teamInstance: TeamInstance!
-}
-
-"""
-Remove multiple users from a team instance.
-"""
-input RemoveUsersFromTeamInstanceInput {
-  teamInstanceId: ID!
-  """At most 100 ids; more is rejected with a BAD_REQUEST error."""
-  userIds: [ID!]!
-}
-
-type RemoveUsersFromTeamInstanceResponse {
-  teamInstance: TeamInstance!
+type RemoveSideResponse {
+  gameId: ID!
 }
 
 input CreateBaseballGameMetadataInput {
@@ -1793,11 +1676,11 @@ input GameStartInput {
   timeZone: String!
 }
 
-"""One person on a side. Exactly one field."""
-input GamePlayerInput @oneOf {
+"""One athlete on a side. Exactly one field."""
+input LogGameAthleteInput @oneOf {
   """An account: you or someone else. Each account at most once in the whole game. Refused for an unknown id and for an account you cannot add. Accounts other than you are told they were added."""
   userId: ID
-  """An existing guest, by id. Each guest at most once in the whole game. In logGame it must be one of your guests (CurrentUser.guests); any other id is refused."""
+  """One of your guests (CurrentUser.guests), by id; any other id is refused. Each guest at most once in the whole game."""
   guestId: ID
   """A new guest, by name: at most 50 characters, stored trimmed and not only spaces. Anyone who can see the game sees it."""
   newGuestName: String
@@ -1806,12 +1689,12 @@ input GamePlayerInput @oneOf {
 """One side of a logged game."""
 input LogGameSideInput {
   """
-  Team formats only: at most 50 characters, stored trimmed and not only spaces. A team side needs a name or at least one player.
+  Team formats only: at most 50 characters, stored trimmed and not only spaces. A team side needs a name or at least one athlete.
   Refused on a singles side.
   """
   name: String
   """Singles: exactly 1. Doubles: 1 or 2, guests included. Other team sports: 0 to 50."""
-  players: [GamePlayerInput!]!
+  athletes: [LogGameAthleteInput!]!
   """This side's final score. Give it for both sides or for neither ("Skip, no score")."""
   score: SideScoreInput
 }
@@ -1821,7 +1704,7 @@ input LogGameInput {
   requestId: ID!
   sport: GameSportInput!
   start: GameStartInput!
-  """Exactly 2, in the order in which Game.participants returns them."""
+  """Exactly 2, in the order in which Game.sides returns them."""
   sides: [LogGameSideInput!]!
   """Caption, at most 1,000 characters."""
   description: String
@@ -1891,7 +1774,7 @@ input SaveGameScoreInput {
 }
 
 input GameSideScoreInput {
-  participantId: ID!
+  sideId: ID!
   score: SideScoreInput!
 }
 
@@ -2000,13 +1883,10 @@ union EndGameResult = EndGameResponse | RefusedError
 union FinalizeGameResultsResult = FinalizeGameResultsResponse | RefusedError
 union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | RefusedError
 union CancelGameResult = CancelGameResponse | RefusedError
-union AddGameParticipantResult = AddGameParticipantResponse | RefusedError | InputError
-union RemoveGameParticipantResult = RemoveGameParticipantResponse | RefusedError
-union AddUserToTeamInstanceResult = AddUserToTeamInstanceResponse | RefusedError | InputError
-union AddGuestToTeamInstanceResult = AddGuestToTeamInstanceResponse | RefusedError | InputError
-union RemoveUserFromTeamInstanceResult = RemoveUserFromTeamInstanceResponse | RefusedError
-union RemoveUsersFromTeamInstanceResult = RemoveUsersFromTeamInstanceResponse | RefusedError
-union RemoveHiddenUserFromTeamInstanceResult = RemoveHiddenUserFromTeamInstanceResponse | RefusedError
+union AddSideResult = AddSideResponse | RefusedError | InputError
+union AddAthleteResult = AddAthleteResponse | RefusedError | InputError
+union RemoveAthletesResult = RemoveAthletesResponse | RefusedError
+union RemoveSideResult = RemoveSideResponse | RefusedError
 
 """
 Add a user as an editor to a game.
@@ -3825,11 +3705,9 @@ type LeaguePlayerNotFoundError implements Error {
 
 """
 The target `LeagueTeam` is archived (`archivedAt` is set) and cannot accept
-roster writes. Archived teams exist to preserve historical
-`TeamInstance.sourceTeamId` references on already-played games; they are
-read-only from the roster perspective. Hard-delete the team if it truly has
-no game references (the service decides archive-vs-hard-delete transparently
-in `deleteLeagueTeam`).
+roster writes. An archived team is kept because a side of a game was made from
+it; it is read-only from the roster perspective. `deleteLeagueTeam` decides
+between archiving and deleting.
 """
 type ArchivedLeagueTeamError implements Error {
   message: String!
@@ -3940,9 +3818,9 @@ type GameResult implements Node {
   reportedAt: DateTime!
   confirmedBy: User
   confirmedAt: DateTime
-  """The winning team: the forfeit winner for forfeits, otherwise read from the current scores.
-  Null for a tie, and while a team's score is missing. A game with a missing score is left out of the standings."""
-  winnerTeamInstance: TeamInstance
+  """The side that won: the forfeit winner for forfeits, otherwise read from the current scores.
+  Null for a tie, and while a side's score is missing. A game with a missing score is left out of the standings."""
+  winnerSide: GameSide
 }
 
 extend type Game {
@@ -3974,7 +3852,7 @@ enum GameOutcome {
   Unfinalizing returns the outcome to REPORTED_AWAITING_CONFIRM.
   """
   CONFIRMED
-  """Game.gameStatus = FORFEITED — the winner is GameResult.winnerTeamInstance."""
+  """Game.gameStatus = FORFEITED — the winner is GameResult.winnerSide."""
   FORFEITED
   """Game.gameStatus = CANCELLED — terminal; the game cannot be reported, confirmed, or won."""
   CANCELLED
@@ -4017,11 +3895,11 @@ extend type Mutation {
 input ReportGameResultInput {
   gameId: ID!
   """The final totals of both teams. Omit to report the score already entered."""
-  totals: [TeamTotalInput!]
+  totals: [SideTotalInput!]
 }
 
-input TeamTotalInput {
-  teamInstanceId: ID!
+input SideTotalInput {
+  sideId: ID!
   """Points, 0 to 999, or sets won, 0 to 25, by the kind of score of the sport."""
   total: Int!
 }
@@ -4335,9 +4213,8 @@ extend type Mutation {
 }
 
 """
-A team within a single Season. Teams are archived (soft-deleted) when they
-are referenced by a Game via `TeamInstance.sourceTeamId`; otherwise they
-can be hard-deleted.
+A team within a single Season. A team is archived (soft-deleted) when a side of
+a Game was made from it; otherwise it can be hard-deleted.
 """
 type LeagueTeam implements Node {
   id: ID!
@@ -4452,7 +4329,7 @@ type SetLeagueTeamCaptainResponse {
   team: LeagueTeam!
 }
 
-"""Team was hard-deleted (had no `TeamInstance.sourceTeamId` references)."""
+"""Team was hard-deleted (no side of a Game was made from it)."""
 type HardDeletedLeagueTeamResponse implements DeleteResponse {
   id: ID!
 }
@@ -4534,8 +4411,8 @@ extend type Mutation {
   """
   setLeagueTeamCaptain(input: SetLeagueTeamCaptainInput!): SetLeagueTeamCaptainResult!
   """
-  Hard-deletes the team when no Game references it via
-  `TeamInstance.sourceTeamId`; otherwise sets `archivedAt` (soft archive).
+  Hard-deletes the team when no side of a Game was made from it; otherwise
+  sets `archivedAt` (soft archive).
   The returned union branch signals which path was taken.
   Returns LeagueArchivedError once the League is archived.
   """
@@ -4964,7 +4841,7 @@ extend type Mutation {
   can be used.
   Afterwards league competition writes are refused: result
   reports, confirmations, disputes and voids, scheduling, forfeits,
-  team-instance refreshes, and every season, team and player write.
+  side refreshes, and every season, team and player write.
   Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
@@ -5464,7 +5341,7 @@ extend type Mutation {
 extend type Mutation {
   """
   Schedules a new Game between two LeagueTeams; the home team is the first of
-  `Game.participants`, the away team the second. The teams must belong to the
+  `Game.sides`, the away team the second. The teams must belong to the
   same League and (when `seasonId` is supplied) the same Season. Roster is
   snapshotted from each team's currently-active LeagueTeamRoster (real users
   only — placeholders are excluded). The caller must be a league admin.
@@ -5486,8 +5363,8 @@ extend type Mutation {
   """
   Admin-forced forfeit. Sets `gameStatus = FORFEITED` and atomically writes a
   GameResult with the admin as both reporter and confirmer (bypassing the
-  participant report → confirm flow). The `winnerTeamInstanceId` must belong
-  to the game; the losing side is the other TeamInstance. Already-forfeited
+  participant report → confirm flow). Refused when `winnerSideId` is not a
+  side of the game; the losing side is the other one. Already-forfeited
   or cancelled games cannot be forfeited again. League admins only.
   Returns LeagueArchivedError once the League is archived.
   """
@@ -5495,12 +5372,13 @@ extend type Mutation {
 
   """
   Re-copies the current LeagueTeam name + color + active roster onto a Game's
-  TeamInstance. A player who already plays for the other side of that Game
+  side. An athlete who already plays for the other side of that Game
   stays there. Use when a team renames mid-season so freshly-rendered Games
   reflect the change without rewriting historical Games. League admins only.
+  Refused when the side is gone or was not made from a LeagueTeam.
   Returns LeagueArchivedError once the League is archived.
   """
-  refreshTeamInstanceFromTeam(input: RefreshTeamInstanceInput!): RefreshTeamInstanceResult!
+  refreshSideFromTeam(input: RefreshSideInput!): RefreshSideResult!
 }
 
 input CreateScheduledGameInput {
@@ -5530,11 +5408,11 @@ input CreateScheduledGamesBatchInput {
 
 input ForfeitGameInput {
   gameId: ID!
-  winnerTeamInstanceId: ID!
+  winnerSideId: ID!
 }
 
-input RefreshTeamInstanceInput {
-  teamInstanceId: ID!
+input RefreshSideInput {
+  sideId: ID!
 }
 
 type CreateScheduledGameResponse {
@@ -5545,8 +5423,8 @@ type ForfeitGameResponse {
   game: Game!
 }
 
-type RefreshTeamInstanceResponse {
-  teamInstance: TeamInstance!
+type RefreshSideResponse {
+  side: GameSide!
 }
 
 """
@@ -5583,8 +5461,8 @@ type BatchCapExceededError implements Error {
 """
 Input to a league schedule mutation is structurally well-formed but
 semantically inconsistent (e.g. home and away team are the same, season does
-not belong to the supplied league, a team is not part of the season, or a
-TeamInstance does not belong to the supplied game). Carries a human-readable
+not belong to the supplied league, or a team is not part of the season).
+Carries a human-readable
 `message` only; clients should surface it directly rather than parse it.
 """
 type InvalidScheduleInputError implements Error {
@@ -5610,18 +5488,15 @@ union ForfeitGameResult =
     ForfeitGameResponse
   | GameNotFoundError
   | LeagueArchivedError
-  | TeamInstanceNotFoundError
   | InvalidGameStatusTransitionError
-  | InvalidScheduleInputError
   | InsufficientLeagueRoleError
+  | RefusedError
 
-union RefreshTeamInstanceResult =
-    RefreshTeamInstanceResponse
-  | TeamInstanceNotFoundError
-  | LeagueTeamNotFoundError
+union RefreshSideResult =
+    RefreshSideResponse
   | LeagueArchivedError
-  | InvalidScheduleInputError
   | InsufficientLeagueRoleError
+  | RefusedError
 
 """
 Lifecycle status for a `Season`.
@@ -6510,68 +6385,49 @@ type Mutation {
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
-  Add a participant to a game.
-  Use teamInstance for team sports, individual for individual competition formats.
-  individual: a caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
+  Add a team to a team game. Only the Game's owner, an editor, or an admin of its League or Group may (Action.ADD_TEAM).
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
-  Refused when the game is gone, cancelled, forfeited or takes the other kind of participant, the caller may not add one
-  of the accounts, one of them took itself off a game whose result was entered after it was played, the game
-  has no room for another team or person, or the Game's League or Group is archived.
-  Someone who is in the singles game already counts as added.
+  Refused when the Game is gone, cancelled, forfeited, a singles game or has no room for another team, the caller may
+  not add one of the accounts, one of them took itself off a game whose result was entered after it was played, or the
+  Game's League or Group is archived.
+  Not accepted when one of the accounts is on another team of the Game, or there are more of them than the team size.
   """
-  addGameParticipant(input: AddGameParticipantInput!): AddGameParticipantResult!
+  addSide(input: AddSideInput!): AddSideResult!
   """
-  Remove a participant from a game.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
-  player, and the id returned is that side's.
-  Refused when the participant is gone, the caller may not remove it, it is a team of a forfeited game, or the Game's
-  League or Group is archived.
-  """
-  removeGameParticipant(input: RemoveGameParticipantInput!): RemoveGameParticipantResult!
-  """
-  Add a user to an existing team instance.
-  A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the Game lets them join.
+  Add one athlete to a game, an account or a guest. In a singles game the athlete gets a side of their own.
+  A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the
+  Game lets them join (Action.JOIN; for everybody else, guests included, Action.ADD_PARTICIPANTS).
+  Everybody on a team counts toward its size, guests included.
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
-  Refused when the team is full or gone, the Game is cancelled or forfeited, the caller may not add the account, the
-  caller joins while on another team of the Game, the account took itself off a game whose result was entered after it
-  was played, or the Game's League or Group is archived.
-  Someone who is on the team already counts as added.
+  Refused when the Game or the team is gone, the team or the singles game is full, the Game is cancelled or forfeited, a
+  team is named in a singles game or none in a team game, the caller may not add the account, a caller who may add only
+  themselves joins while on another team of the Game, the account took itself off a game whose result was entered after
+  it was played, or the Game's League or Group is archived.
+  Not accepted when a caller who may add others adds an account that is on another team of the Game, their own
+  included, or the guest's name cannot be used.
+  An account that is on the team, or in the singles game, already counts as added.
   """
-  addUserToTeamInstance(input: AddUserToTeamInstanceInput!): AddUserToTeamInstanceResult!
+  addAthlete(input: AddAthleteInput!): AddAthleteResult!
   """
-  Add a named guest (no account) to an existing team instance.
-  Refused when the team is gone, the caller does not manage the Game, its League or Group is archived, or the team is
-  full on a game whose result was entered after it was played.
-  """
-  addGuestToTeamInstance(input: AddGuestToTeamInstanceInput!): AddGuestToTeamInstanceResult!
-  """
-  Remove a user from a team instance.
+  Take athletes off a game, all of them or none. In a singles game the side and its score go with the athlete.
+  A caller who is not the Game's owner, an editor, or an admin of its League or Group may take off only themselves
+  (Action.LEAVE; for everybody else Action.ADD_PARTICIPANTS).
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
-  player, and the id returned is that side's.
-  A caller who is not the Game's owner, an editor, or an admin of its League or Group may remove only themselves.
-  Refused when the team is gone, the caller may not remove the user, or the Game's League or Group is archived.
+  takes itself off cannot be added back by others, and in singles its side and score stay.
+  Refused when the Game is gone, the caller may not take off one of the athletes, or the Game's League or Group is
+  archived.
+  An athlete who is not in the Game already counts as taken off for a caller who may take off others.
   """
-  removeUserFromTeamInstance(input: RemoveUserFromTeamInstanceInput!): RemoveUserFromTeamInstanceResult!
+  removeAthletes(input: RemoveAthletesInput!): RemoveAthletesResult!
   """
-  Remove a team member shown to you as a HiddenUser.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game.
-  Refused when the caller is not the Game's owner, an editor, or an admin of its League or Group, that person is no
-  longer on the team, or the League or Group is archived.
+  Remove a side of any game with its athletes and its score: a team, a singles side, or one that nobody is on.
+  Only the Game's owner, an editor, or an admin of its League or Group may (Action.ADD_PARTICIPANTS).
+  On a game whose result was entered after it was played, the accounts on the side lose their stats for that game.
+  Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
   """
-  removeHiddenUserFromTeamInstance(input: RemoveHiddenUserFromTeamInstanceInput!): RemoveHiddenUserFromTeamInstanceResult!
-  """
-  Remove multiple users from a team instance.
-  On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
-  takes itself off cannot be added back by others. In singles, removing yourself keeps your side and score as a former
-  player, and the id returned is that side's.
-  A caller who is not the Game's owner, an editor, or an admin of its League or Group may remove only themselves.
-  Refused when the team is gone, the caller may not remove one of the users, or the Game's League or Group is archived.
-  """
-  removeUsersFromTeamInstance(input: RemoveUsersFromTeamInstanceInput!): RemoveUsersFromTeamInstanceResult!
+  removeSide(input: RemoveSideInput!): RemoveSideResult!
   """
   Update your athletic profile (birth date, height, weight, visibility). Refused when the visibility is null.
   """
@@ -8461,22 +8317,28 @@ type User implements Node {
 }
 
 """
-Someone you are in a block with (you blocked them, or they blocked you), shown in their place on a game: on a team's
-roster or as a singles side. Says nothing about who they are and carries no account id. Show "Hidden player"; it links
-nowhere.
+Someone you are in a block with (you blocked them, or they blocked you), shown in their place on a row of a game's
+statistics. Says nothing about who they are and carries no account id. Show "Athlete"; it links nowhere.
 """
 type HiddenUser {
     """
-    A handle for this person on this game, for you only. Not an account id: it differs on every other game and for
-    every other viewer, and cannot be turned into an account id. The same on every field of this game. A team
-    member's is passed to removeHiddenUserFromTeamInstance; a hidden singles side is removed by its
-    IndividualParticipant.id with removeGameParticipant.
+    A handle for this person in this game's statistics, for you only. Not an account id: it differs on every other game
+    and for every other viewer, and cannot be turned into an account id. The same on every row of this game. It is not a
+    GameAthlete.id, and no mutation takes it.
     """
     id: ID!
 }
 
-"""A person on a game: an account, or a HiddenUser in its place. Use __typename to tell them apart."""
+"""Whose statistics a row holds: an account, or a HiddenUser in its place. Use __typename to tell them apart."""
 union GameUser = User | HiddenUser
+
+"""Somebody who takes part: with an account, or a guest known only by a name."""
+type Person {
+    """The account's displayName, or the name typed in for a guest. Null when it is not shown to you: show "Athlete"."""
+    name: String
+    """Null when there is no account, or when it is not shown to you."""
+    user: User
+}
 
 """
 The current authenticated user with private fields

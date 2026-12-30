@@ -8,10 +8,10 @@ import {
 import type { BasketballStatsRowFragment } from "@/features/stats/basketball.generated";
 import { withStats } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   type MockGame,
+  mockAthletes,
   mockGame,
   mockTeam,
   mockUserRef,
@@ -34,7 +34,6 @@ async function openGame(
   next: NextFixture,
   rights: Partial<MockGame> = { canEnterStats: true },
 ) {
-  const roster = [maya, noor, omar, nina, me];
   const rows = new Map<string, BasketballStatsRowFragment>([
     [maya.id, mockBasketballStatsRow({ id: "row-maya", user: maya, assists: 7 })],
   ]);
@@ -43,7 +42,7 @@ async function openGame(
     gameStatus: "COMPLETE",
     ...nothingAllowed,
     ...rights,
-    participants: buildConnection([mockTeam({ name: "Home", roster })]),
+    sides: [mockTeam({ name: "Home", athletes: mockAthletes(maya, noor, omar, nina, me) })],
   });
   const saves: Save[] = [];
   let pageReads = 0;

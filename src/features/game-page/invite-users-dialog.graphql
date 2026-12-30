@@ -1,7 +1,6 @@
 fragment GameInvitation on GameInvitation {
   id
   invitee {
-    __typename
     id
     displayName
     username

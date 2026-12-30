@@ -25,7 +25,7 @@ stubBackend();
 const invitation: GameInvitationFragment = {
   id: "i1",
   status: GameInvitationStatus.PENDING,
-  invitee: { __typename: "User", id: "10", displayName: "Bob J", username: "bob" },
+  invitee: { id: "10", displayName: "Bob J", username: "bob" },
 };
 
 describeChange("sendGameInvitations", {

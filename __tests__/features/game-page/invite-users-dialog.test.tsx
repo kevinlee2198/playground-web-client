@@ -50,7 +50,6 @@ function invitation(id: string, invitee: UserSearchResultFragment, status: GameI
   return {
     id,
     invitee: {
-      __typename: "User",
       id: invitee.id,
       username: invitee.username,
       displayName: invitee.displayName,
@@ -58,12 +57,6 @@ function invitation(id: string, invitee: UserSearchResultFragment, status: GameI
     status,
   };
 }
-
-const hiddenInvitation = {
-  id: "inv-h",
-  invitee: { __typename: "HiddenUser" },
-  status: GameInvitationStatus.PENDING,
-} as unknown as GameInvitationFragment;
 
 function loaded(...invitations: GameInvitationFragment[]) {
   const only = (status: GameInvitationStatus) => ({
@@ -605,34 +598,10 @@ describe("InviteUsersDialog", () => {
     });
   });
 
-  describe("with a hidden invitee", () => {
-    beforeEach(() => {
-      mockReadInvitations.mockResolvedValue(
-        loaded(invitation("inv-1", carol, "PENDING"), hiddenInvitation),
-      );
-      mockCancelInvitation.mockResolvedValue({ kind: "worked", data: {} });
-    });
+  it("shows an invitee's name and username", async () => {
+    render(dialog(true));
 
-    it("shows a hidden invitee as Hidden player, without a username, and keeps its Cancel control", async () => {
-      render(dialog(true));
-
-      await screen.findByText("Hidden player");
-      expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
-        "@carolking",
-      ]);
-      const cancelButtons = screen.getAllByRole("button", { name: "Cancel invitation" });
-      expect(cancelButtons).toHaveLength(2);
-
-      fireEvent.click(cancelButtons[1]);
-
-      await waitFor(() => expect(mockCancelInvitation).toHaveBeenCalledWith("alice", "inv-h"));
-    });
-
-    it("shows a visible invitee's name and username", async () => {
-      render(dialog(true));
-
-      expect(await screen.findByText("Carol King")).toBeInTheDocument();
-      expect(screen.getByText("@carolking")).toBeInTheDocument();
-    });
+    expect(await screen.findByText("Carol King")).toBeInTheDocument();
+    expect(screen.getByText("@carolking")).toBeInTheDocument();
   });
 });

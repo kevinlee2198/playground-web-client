@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage } from "../fixtures/game-answers";
 import { serveGameEvents } from "../fixtures/game-events";
-import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockGame, mockTeam, pointsScore } from "../fixtures/mock-data/games";
 
 const WHOLE_PIXEL_ROUNDING = 1;
@@ -11,7 +10,7 @@ const WHOLE_PIXEL_ROUNDING = 1;
 function gameWith(homeScore: number) {
   return mockGame({
     gameStatus: "IN_PROGRESS",
-    participants: buildConnection([
+    sides: [
       mockTeam({
         id: "home",
         name: "Home Team",
@@ -22,7 +21,7 @@ function gameWith(homeScore: number) {
         name: "Away Team",
         score: pointsScore(4),
       }),
-    ]),
+    ],
   });
 }
 

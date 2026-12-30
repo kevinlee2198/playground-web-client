@@ -1,10 +1,8 @@
 import { AnimatedScore } from "@/features/game/score/animated-score";
-import { ParticipantName } from "@/features/game/score/participant-name";
-import { getParticipantName } from "@/features/game/score/participant-utils";
 import { RollingScore } from "@/features/game/score/rolling-score";
 import type { SidesScore } from "@/features/game/score/side-scores";
+import { WinnerMark } from "@/features/game/score/winner-mark";
 import { TypographySmall } from "@/components/ui/typography";
-import type { GameParticipantFragment } from "@/graphql/game.generated";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
@@ -30,15 +28,20 @@ interface SideTotalProps {
 
 function SideTotal({ name, total, otherTotal, size, showWinner }: SideTotalProps) {
   const isWinner = showWinner && total > otherTotal;
+  const isLoser = showWinner && total < otherTotal;
 
   return (
     <div className="flex-1 text-center min-w-0">
-      <ParticipantName
-        name={name}
-        size={size}
-        isWinner={isWinner}
-        isLoser={showWinner && total < otherTotal}
-      />
+      <p
+        className={cn(
+          "truncate font-semibold font-heading",
+          size === "lg" ? "text-base sm:text-lg" : "text-sm",
+          isLoser ? "text-muted-foreground" : null,
+        )}
+      >
+        {isWinner ? <WinnerMark className="mr-1" /> : null}
+        {name}
+      </p>
       <AnimatedScore
         value={total}
         winning={isWinner}
@@ -50,8 +53,8 @@ function SideTotal({ name, total, otherTotal, size, showWinner }: SideTotalProps
 
 interface GameScoreProps {
   score: SidesScore;
-  participantA: GameParticipantFragment;
-  participantB: GameParticipantFragment;
+  nameA: string;
+  nameB: string;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
   showResult: boolean;
@@ -59,8 +62,8 @@ interface GameScoreProps {
 
 export function GameScore({
   score: { totalA, totalB, sets },
-  participantA,
-  participantB,
+  nameA,
+  nameB,
   statusPill,
   size = "sm",
   showResult,
@@ -71,7 +74,7 @@ export function GameScore({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <SideTotal
-          name={getParticipantName(participantA, t)}
+          name={nameA}
           total={totalA}
           otherTotal={totalB}
           size={size}
@@ -79,7 +82,7 @@ export function GameScore({
         />
         {statusPill ? <div className="shrink-0">{statusPill}</div> : null}
         <SideTotal
-          name={getParticipantName(participantB, t)}
+          name={nameB}
           total={totalB}
           otherTotal={totalA}
           size={size}

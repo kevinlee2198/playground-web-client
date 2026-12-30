@@ -4,15 +4,15 @@ import { gridLayout } from "@/features/stats/stats-grid/grid-layout";
 import { StatsGridRow } from "@/features/stats/stats-grid/stats-grid-row";
 import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/features/stats/categories";
 import type { StatsDefinition } from "@/features/stats/definition";
-import type { UserRef } from "@/lib/types/game";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
+import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { statEntryOf, StatsProviders, storeOf } from "../../../helpers/sortable-stats-grid";
 
-function player(id: string, displayName: string): UserRef {
+function player(id: string, displayName: string): MockUserRef {
   return { __typename: "User", id, displayName, username: id, profilePicture: null };
 }
 
@@ -57,7 +57,7 @@ function setUp(category: StatCategoryKey = "BASKETBALL", canEdit = true) {
   return {
     activeCell,
     enter,
-    edit: (user: UserRef, targetId = "assists", text: string | null = null) =>
+    edit: (user: MockUserRef, targetId = "assists", text: string | null = null) =>
       act(() => activeCell.edit({ rowKey: user.id, targetId }, text)),
     event: (assists: number) => act(() => store.swap({ BASKETBALL: [assistsOf(assists, 2)] })),
     enterElsewhere: (field: string, value: number) =>

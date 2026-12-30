@@ -1,8 +1,8 @@
 "use client";
 
 import { saveGameScore } from "@/features/game-page/score-actions";
-import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { getParticipantName } from "@/features/game/score/participant-utils";
+import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
+import { sideName } from "@/features/game/score/side-name";
 import { PointsFields } from "@/features/game-page/scoreboard/points-fields";
 import {
   draftOf,
@@ -16,7 +16,7 @@ import { TennisFields } from "@/features/game-page/scoreboard/tennis-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { GameStatus } from "@/graphql/enums.generated";
-import type { GameMetadataFragment, GameParticipantFragment } from "@/graphql/game.generated";
+import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
 import { getSetUnit, SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
 import { rulesOf } from "@/features/game/game-rules";
@@ -33,16 +33,16 @@ function setLimit(metadata: GameMetadataFragment, saved: ScoreDraft): number {
 
 interface ScoreFormProps {
   game: GameDetailFragment;
-  participantA: GameParticipantFragment;
-  participantB: GameParticipantFragment;
+  sideA: GameSideFragment;
+  sideB: GameSideFragment;
   change: ReturnType<typeof useChange>;
   onClose: () => void;
 }
 
 export function ScoreForm({
   game,
-  participantA,
-  participantB,
+  sideA,
+  sideB,
   change: [isSaving, send],
   onClose,
 }: ScoreFormProps) {
@@ -50,7 +50,7 @@ export function ScoreForm({
   const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
   const unit = getSetUnit(game.sportType);
   const start = game.gameStatus === GameStatus.IN_PROGRESS ? 0 : null;
-  const saved = draftOf(settings, participantA.score, participantB.score, start);
+  const saved = draftOf(settings, sideA.score, sideB.score, start);
   const limit = setLimit(game.metadata, saved);
   const schema = draftSchema(settings, t);
 
@@ -62,8 +62,8 @@ export function ScoreForm({
       const input = {
         gameId: game.id,
         sides: [
-          { participantId: participantA.id, score: scoreA },
-          { participantId: participantB.id, score: scoreB },
+          { sideId: sideA.id, score: scoreA },
+          { sideId: sideB.id, score: scoreB },
         ],
       };
 
@@ -91,8 +91,8 @@ export function ScoreForm({
   ) {
     const shared = {
       onChange,
-      nameA: getParticipantName(participantA, t),
-      nameB: getParticipantName(participantB, t),
+      nameA: sideName(sideA, game.participationType, t),
+      nameB: sideName(sideB, game.participationType, t),
       isSaving,
       issues,
     };

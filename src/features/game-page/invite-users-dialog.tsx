@@ -95,7 +95,6 @@ function InviteUsersPanel({
   cancelChange: ReturnType<typeof useChange>;
 }) {
   const t = useTranslations("invitations");
-  const tParticipants = useTranslations("game.participants");
   const tCommon = useTranslations("common");
   const format = useFormatter();
 
@@ -142,9 +141,7 @@ function InviteUsersPanel({
   }
 
   const invitationStatuses = new Map(
-    invitations?.flatMap(({ invitee, status }) =>
-      invitee.__typename === "User" ? [[invitee.id, status] as const] : [],
-    ),
+    invitations?.map(({ invitee, status }) => [invitee.id, status]),
   );
 
   function handleStageUser(user: UserSearchResultFragment): void {
@@ -291,22 +288,14 @@ function InviteUsersPanel({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          {invitee.__typename === "User" ? (
-                            <span className="text-sm font-medium">
-                              {invitee.displayName}
-                            </span>
-                          ) : (
-                            <TypographyMuted as="span">
-                              {tParticipants("hiddenPlayer")}
-                            </TypographyMuted>
-                          )}
+                          <span className="text-sm font-medium">
+                            {invitee.displayName}
+                          </span>
                           {renderStatus(invitation.status)}
                         </div>
-                        {invitee.__typename === "User" ? (
-                          <span className="text-xs text-muted-foreground">
-                            @{invitee.username}
-                          </span>
-                        ) : null}
+                        <span className="text-xs text-muted-foreground">
+                          @{invitee.username}
+                        </span>
                       </div>
                       {invitation.status !== GameInvitationStatus.ACCEPTED && (
                         <Button

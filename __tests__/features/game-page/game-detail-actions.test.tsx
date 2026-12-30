@@ -82,6 +82,7 @@ import {
   GameStatus,
   GameVisibility,
   SportType,
+  ParticipationType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
@@ -107,7 +108,8 @@ function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     viewerInvitation: null,
     place: null,
     court: null,
-    participants: { edges: [] },
+    participationType: ParticipationType.TEAM,
+    sides: [],
     ...plannedGameFields,
     ...overrides,
   };

@@ -18,6 +18,7 @@ import {
   mockBasketballStatsRow,
   mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
+import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
   SortableGrid,
@@ -34,7 +35,7 @@ type GridProps = SortableStatsGridProps<BasketballStatsRowFragment>;
 const WATCHER: StatsViewer = { userId: null, enterStats: false, enterOwnStats: false };
 const STAFF: StatsViewer = { ...WATCHER, enterStats: true };
 
-function player(id: string, displayName: string): UserRef {
+function player(id: string, displayName: string): MockUserRef {
   return { __typename: "User", id, displayName, username: id, profilePicture: null };
 }
 
@@ -42,7 +43,7 @@ const maya = player("1", "Maya Lee");
 const noor = player("2", "Noor Aziz");
 const omar = player("3", "Omar Diaz");
 
-function statsOf(user: UserRef, values: Partial<BasketballRow> = {}): BasketballRow {
+function statsOf(user: MockUserRef, values: Partial<BasketballRow> = {}): BasketballRow {
   return { ...mockBasketballStatsRow(values), id: `row-${user.id}`, user };
 }
 

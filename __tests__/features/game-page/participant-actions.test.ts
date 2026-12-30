@@ -5,18 +5,16 @@ vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
-  AddGameParticipantDocument,
-  AddUserToTeamInstanceDocument,
-  RemoveGameParticipantDocument,
-  RemoveUserFromTeamInstanceDocument,
+  AddAthleteDocument,
+  AddSideDocument,
+  RemoveAthletesDocument,
+  RemoveSideDocument,
 } from "@/features/game-page/game-participants.generated";
 import {
-  addIndividualParticipant,
-  addTeamParticipant,
-  joinTeam,
-  leaveTeam,
-  removeIndividualParticipant,
-  removeTeamParticipant,
+  addAthlete,
+  addSide,
+  removeAthletes,
+  removeSide,
 } from "@/features/game-page/participant-actions";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
@@ -29,47 +27,41 @@ const newTeam = {
   description: "A great team",
 };
 
-describeChange("addTeamParticipant", {
-  call: (owner) => addTeamParticipant(owner, newTeam),
-  document: AddGameParticipantDocument,
-  answer: { addGameParticipant: { __typename: "AddGameParticipantResponse" } },
-  input: { teamInstance: newTeam },
+const newAthlete = {
+  requestId: "request-2",
+  gameId: "1",
+  sideId: "42",
+  athlete: { userId: "10" },
+};
+
+const leavingAthletes = { gameId: "1", athleteIds: ["55"] };
+
+describeChange("addSide", {
+  call: (owner) => addSide(owner, newTeam),
+  document: AddSideDocument,
+  answer: { addSide: { __typename: "AddSideResponse" } },
+  input: newTeam,
   checksInput: true,
 });
 
-describeChange("addIndividualParticipant", {
-  call: (owner) => addIndividualParticipant(owner, { gameId: "1", userId: "10" }),
-  document: AddGameParticipantDocument,
-  answer: { addGameParticipant: { __typename: "AddGameParticipantResponse" } },
-  input: { individual: { gameId: "1", userId: "10" } },
+describeChange("addAthlete", {
+  call: (owner) => addAthlete(owner, newAthlete),
+  document: AddAthleteDocument,
+  answer: { addAthlete: { __typename: "AddAthleteResponse" } },
+  input: newAthlete,
   checksInput: true,
 });
 
-describeChange("joinTeam", {
-  call: (owner) => joinTeam(owner, { teamInstanceId: "42", userId: "10" }),
-  document: AddUserToTeamInstanceDocument,
-  answer: { addUserToTeamInstance: { __typename: "AddUserToTeamInstanceResponse" } },
-  input: { teamInstanceId: "42", userId: "10" },
-  checksInput: true,
+describeChange("removeAthletes", {
+  call: (owner) => removeAthletes(owner, leavingAthletes),
+  document: RemoveAthletesDocument,
+  answer: { removeAthletes: { __typename: "RemoveAthletesResponse" } },
+  input: leavingAthletes,
 });
 
-describeChange("leaveTeam", {
-  call: (owner) => leaveTeam(owner, { teamInstanceId: "42", userId: "10" }),
-  document: RemoveUserFromTeamInstanceDocument,
-  answer: { removeUserFromTeamInstance: { __typename: "RemoveUserFromTeamInstanceResponse" } },
-  input: { teamInstanceId: "42", userId: "10" },
-});
-
-describeChange("removeTeamParticipant", {
-  call: (owner) => removeTeamParticipant(owner, { id: "42" }),
-  document: RemoveGameParticipantDocument,
-  answer: { removeGameParticipant: { __typename: "RemoveGameParticipantResponse" } },
-  input: { teamInstance: { id: "42" } },
-});
-
-describeChange("removeIndividualParticipant", {
-  call: (owner) => removeIndividualParticipant(owner, { id: "55" }),
-  document: RemoveGameParticipantDocument,
-  answer: { removeGameParticipant: { __typename: "RemoveGameParticipantResponse" } },
-  input: { individual: { id: "55" } },
+describeChange("removeSide", {
+  call: (owner) => removeSide(owner, { id: "42" }),
+  document: RemoveSideDocument,
+  answer: { removeSide: { __typename: "RemoveSideResponse" } },
+  input: { id: "42" },
 });

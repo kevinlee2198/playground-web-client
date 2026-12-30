@@ -11,7 +11,7 @@ The compiler and the tests name nearly every place a sport needs, so this page d
 
 Everything starts from the backend's schema, so the backend comes first. Ask about anything the schema does not answer.
 
-- **Formats:** the text of each. A format with the same name as another sport's shares its text and its settings. A sport may have no formats.
+- **Formats:** the text of each. A format with the same name as another sport's shares its text. A sport may have no formats.
 - **The kind of score:** points, sets or tennis, the same as the backend's. The display and the form follow from it.
 - **Rules a person may choose:** the label in the form, the values allowed, and how the rule reads in the line on the game page ("2 halves"). Use another sport's rule if it means the same.
 - **Statistics:** the columns in order, a short and a full name for each, which can be sorted, which one sorts the table when it opens, which the server calculates, and which may not exceed another.

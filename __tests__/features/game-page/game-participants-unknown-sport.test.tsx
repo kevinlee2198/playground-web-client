@@ -1,7 +1,14 @@
 import { screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { mockIndividual, mockTeam, mockUserRef } from "../../../tests/fixtures/mock-data/games";
+import { ParticipationType } from "@/graphql/enums.generated";
+import {
+  mockAthletes,
+  mockSingles,
+  mockTeam,
+  mockUserRef,
+  type MockSide,
+} from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { unknownSport } from "../../helpers/unknown-sport";
@@ -18,21 +25,15 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { GameParticipants } from "@/features/game-page/game-participants";
 
-type Participants = GameDetailFragment["participants"];
-
-const teams = basketballGameDetail().participants;
-
 function renderParticipants(
-  nodes: Participants["edges"][number]["node"][],
+  participationType: ParticipationType,
+  sides: MockSide[],
   answers: Pick<Partial<GameDetailFragment>, "canAddTeam" | "canJoin"> = {},
 ) {
-  const participants: Participants = {
-    ...teams,
-    edges: nodes.map((node) => ({ cursor: node.id, node })),
-  };
   const game = basketballGameDetail({
     ...unknownSport,
-    participants,
+    participationType,
+    sides,
     canAddParticipants: true,
     ...answers,
   });
@@ -51,7 +52,7 @@ it.each([
 ])(
   "lists the individuals of an unknown sport as individuals, and offers $buttons when canJoin is $canJoin",
   ({ canJoin, buttons }) => {
-    renderParticipants([mockIndividual({ participant: mockUserRef("1", "Alice") })], { canJoin });
+    renderParticipants("INDIVIDUAL", [mockSingles(mockUserRef("1", "Alice"))], { canJoin });
 
     expect(screen.getByRole("link", { name: "Alice" })).toBeInTheDocument();
     expect(offered()).toEqual(buttons);
@@ -60,9 +61,15 @@ it.each([
 
 it("lists the teams of an unknown sport as teams, with Add Team, and Join Team where it is open", () => {
   renderParticipants(
+    "TEAM",
     [
-      mockTeam({ id: "a", name: "Team Alpha", roster: [mockUserRef("1", "Alice")], canJoin: true }),
-      mockTeam({ id: "b", name: "Team Beta", roster: [mockUserRef("2", "Bob")], canJoin: false }),
+      mockTeam({
+        id: "a",
+        name: "Team Alpha",
+        athletes: mockAthletes(mockUserRef("1", "Alice")),
+        canJoin: true,
+      }),
+      mockTeam({ id: "b", name: "Team Beta", athletes: mockAthletes(mockUserRef("2", "Bob")) }),
     ],
     { canAddTeam: true },
   );
@@ -73,13 +80,21 @@ it("lists the teams of an unknown sport as teams, with Add Team, and Join Team w
 });
 
 it.each([
-  { answers: {}, buttons: [] },
-  { answers: { canAddTeam: true }, buttons: ["Add Team"] },
-  { answers: { canJoin: true }, buttons: ["Join Game"] },
+  { participationType: ParticipationType.TEAM, answers: {}, buttons: [] },
+  {
+    participationType: ParticipationType.TEAM,
+    answers: { canAddTeam: true },
+    buttons: ["Add Team"],
+  },
+  {
+    participationType: ParticipationType.INDIVIDUAL,
+    answers: { canJoin: true },
+    buttons: ["Join Game"],
+  },
 ])(
-  "says once that an unknown sport has no participants, and offers $buttons when the server allows $answers",
-  ({ answers, buttons }) => {
-    renderParticipants([], answers);
+  "says once that an unknown $participationType game has no participants, and offers $buttons when the server allows $answers",
+  ({ participationType, answers, buttons }) => {
+    renderParticipants(participationType, [], answers);
 
     expect(screen.getAllByText(/no participants/i)).toHaveLength(1);
     expect(offered()).toEqual(buttons);

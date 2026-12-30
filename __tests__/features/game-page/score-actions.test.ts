@@ -13,8 +13,8 @@ stubBackend();
 const input = {
   gameId: "1",
   sides: [
-    { participantId: "10", score: { points: 45 } },
-    { participantId: "11", score: { points: 38 } },
+    { sideId: "10", score: { points: 45 } },
+    { sideId: "11", score: { points: 38 } },
   ],
 };
 

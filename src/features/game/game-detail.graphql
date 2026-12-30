@@ -22,15 +22,9 @@ fragment GameDetail on Game {
   metadata {
     ...GameMetadata
   }
-  participants(first: 50) {
-    edges {
-      node {
-        ...GameParticipant
-        ... on TeamInstance {
-          canJoin: can(action: JOIN)
-        }
-      }
-    }
+  participationType
+  sides {
+    ...GameSide
   }
   description
   ...GameTime
@@ -45,6 +39,21 @@ fragment GameDetail on Game {
     ...InvitationActionCard
   }
   ...GamePlace
+}
+
+fragment GameSide on GameSide {
+  id
+  ...SideName
+  athletes {
+    id
+    person {
+      ...Person
+    }
+  }
+  score {
+    ...SideScore
+  }
+  canJoin: can(action: JOIN)
 }
 
 fragment GameWithStats on Game {

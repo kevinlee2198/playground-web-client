@@ -4,7 +4,8 @@ import { BreathingDot } from "@/features/game/breathing-dot";
 import { FollowingAvatars } from "@/features/game/following-avatars";
 import { GameTime } from "@/features/game/game-time";
 import { GameScore } from "@/features/game/score/game-score";
-import { getParticipantName } from "@/features/game/score/participant-utils";
+import { Matchup } from "@/features/game/score/matchup";
+import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +67,6 @@ export function GameCard({
       <GameTime game={game} style="card" />
     );
 
-  const participants = game.participants.edges.map((e) => e.node);
   const placeName = game.place?.name;
   const { city, state } = game.place?.address ?? {};
   const distanceText =
@@ -81,15 +81,11 @@ export function GameCard({
   const formatLabel = sportFormat != null ? t(`sportFormats.${sportFormat}`) : null;
   const sportFormatLabel = formatLabel ? `${sportLabel} · ${formatLabel}` : sportLabel;
 
+  const { sides, participationType } = game;
+  const hasSides = sides.length > 0;
   const score =
-    isUpcoming || participants.length < 2
-      ? null
-      : sidesScore(participants[0].score, participants[1].score);
-  const participantsDisplay = participants.length >= 2
-    ? `${getParticipantName(participants[0], t)} ${t("profile.games.vs")} ${getParticipantName(participants[1], t)}`
-    : null;
-  const headline = participantsDisplay ?? (sportFormatLabel || t("game.detailTitle"));
-  const chipText = headline === sportFormatLabel ? null : sportFormatLabel;
+    isUpcoming || sides.length !== 2 ? null : sidesScore(sides[0].score, sides[1].score);
+  const chipText = hasSides ? sportFormatLabel : null;
 
   const statusAriaLabel =
     t(`game.statusAriaLabel.${game.gameStatus}`) || undefined;
@@ -196,21 +192,25 @@ export function GameCard({
             <div className="ml-auto max-w-36 text-right">{statusIndicator}</div>
           </div>
 
-          {score ? (
+          {hasSides ? (
             <div
               aria-live={isLive ? "polite" : undefined}
               aria-atomic={isLive ? true : undefined}
             >
-              <GameScore
-                score={score}
-                participantA={participants[0]}
-                participantB={participants[1]}
-                showResult={hasResult(game.gameStatus)}
-              />
+              {score ? (
+                <GameScore
+                  score={score}
+                  nameA={sideName(sides[0], participationType, t)}
+                  nameB={sideName(sides[1], participationType, t)}
+                  showResult={hasResult(game.gameStatus)}
+                />
+              ) : (
+                <Matchup game={game} showTotals={!isUpcoming} />
+              )}
             </div>
           ) : (
             <p className="font-heading text-lg font-bold text-pretty wrap-anywhere">
-              {headline}
+              {sportFormatLabel || t("game.detailTitle")}
             </p>
           )}
 

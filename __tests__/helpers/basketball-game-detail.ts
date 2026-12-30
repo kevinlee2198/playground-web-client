@@ -1,6 +1,7 @@
 import {
   GameStatus,
   GameVisibility,
+  ParticipationType,
   SportType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
@@ -28,7 +29,8 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
     statEntryMode: StatEntryMode.OPEN,
     place: null,
     court: null,
-    participants: teamSides(pointsScore(45), pointsScore(38)),
+    participationType: ParticipationType.TEAM,
+    sides: teamSides(pointsScore(45), pointsScore(38)),
     ...plannedGameFields,
     ...overrides,
   };

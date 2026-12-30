@@ -1,8 +1,8 @@
 "use client";
 
 import { usePageSubject } from "@/components/auth/page-person";
+import { accountIds } from "@/features/game/account-ids";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { rosterUserIds } from "@/features/game/score/participant-utils";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
@@ -91,10 +91,10 @@ export function useNewStatEntry(
     return () => setOnPage(false);
   }, [setOnPage]);
 
-  const { participants, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
+  const { sides, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
   const isFinalized = game.gameStatus === GameStatus.FINALIZED;
   useEffect(() => {
-    const roster = rosterUserIds(participants);
+    const roster = accountIds(sides);
     const viewer = { userId: currentUserId, enterStats, enterOwnStats };
     const lost = statEntry.keepOnly(
       new Set([...roster].filter((userId) => canEditRow(viewer, userId))),
@@ -104,7 +104,7 @@ export function useNewStatEntry(
       title: t(isFinalized ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused"),
       type: "error",
     });
-  }, [statEntry, participants, currentUserId, enterStats, enterOwnStats, isFinalized, t]);
+  }, [statEntry, sides, currentUserId, enterStats, enterOwnStats, isFinalized, t]);
 
   return statEntry;
 }

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -48,13 +48,29 @@ import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameStatus, type GameVisibility, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
+import { teamSides } from "../../helpers/team-sides";
 
 function renderHero(gameOverrides: Partial<GameDetailFragment> = {}) {
   return render(<GameDetailHero game={basketballGameDetail(gameOverrides)} />);
 }
 
 describe("GameDetailHero", () => {
+  const [alpha, beta] = teamSides(null, null);
+  const gamma = mockTeam({ id: "12", name: "Team Gamma" });
+
+  it.each([
+    ["one side", [alpha], ["Team Alpha"]],
+    ["three sides", [alpha, beta, gamma], ["Team Alpha", "Team Beta", "Team Gamma"]],
+  ])("lists %s of a planned game, not as opponents", (_what, sides, listed) => {
+    renderHero({ gameStatus: GameStatus.SCHEDULED, sides });
+
+    const list = within(screen.getByText("Team Alpha").closest("ul")!);
+    expect(list.getAllByRole("listitem").map((side) => side.textContent)).toEqual(listed);
+    expect(screen.queryByText(/ vs /)).toBeNull();
+  });
+
   it("renders sport badge and format badge centered", () => {
     renderHero();
 

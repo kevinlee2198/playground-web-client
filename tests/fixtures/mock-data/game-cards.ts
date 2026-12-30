@@ -1,27 +1,30 @@
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import type { GameListFragment } from "@/features/game/game-list.generated";
-import { buildConnection } from "./connection";
-import { mockIndividual, mockUserRef, startInNewYork } from "./games";
+import { mockLoggedGame, participationTypeOf, startInNewYork } from "./games";
 
 export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
-  const { startDate = new Date().toISOString() } = overrides;
+  const {
+    startDate = new Date().toISOString(),
+    metadata = {
+      __typename: "BasketballGameMetadata",
+      basketballFormat: "FIVE_ON_FIVE",
+      periods: null,
+    },
+  } = overrides;
   return {
     id: "game-1",
     ...startInNewYork(startDate),
     startDay: null,
     startedAt: null,
     sportType: "BASKETBALL",
-    metadata: {
-      __typename: "BasketballGameMetadata",
-      basketballFormat: "FIVE_ON_FIVE",
-      periods: null,
-    },
+    metadata,
+    participationType: participationTypeOf(metadata),
     gameStatus: "SCHEDULED",
     visibility: "PUBLIC",
     viewerInvitation: null,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Test City", state: "TS" } },
-    participants: { edges: [] },
+    sides: [],
     ...overrides,
   };
 }
@@ -41,28 +44,15 @@ export function mockRecentDateOnlyGame() {
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00Z`));
+  const { id, sportType, metadata, gameStatus, sides } = mockLoggedGame();
   const game = mockGameCard({
-    id: "game-logged-1",
+    id,
     startDay: day,
     startDate: `${day}T06:00:00Z`,
-    sportType: "TENNIS",
-    metadata: {
-      __typename: "TennisGameMetadata",
-      tennisFormat: "SINGLES",
-      tennisBestOf: 3,
-      tiebreakFinalSet: true,
-    },
-    gameStatus: "COMPLETE",
-    participants: buildConnection([
-      mockIndividual({
-        id: "participant-alice",
-        participant: mockUserRef("user-alice", "Alice Example"),
-      }),
-      mockIndividual({
-        id: "participant-bob",
-        participant: mockUserRef("user-bob", "Bob Example"),
-      }),
-    ]),
+    sportType,
+    metadata,
+    gameStatus,
+    sides,
   });
   return { day, cardDate, game };
 }

@@ -12,14 +12,10 @@ import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import { useChange } from "@/hooks/use-change";
-import {
-  mockTeam,
-  pointsScore,
-  setsScore,
-  tennisScore,
-} from "../../../../tests/fixtures/mock-data/games";
+import { pointsScore, setsScore, tennisScore } from "../../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
+import { teamSides } from "../../../helpers/team-sides";
 
 type Outcome = Awaited<ReturnType<typeof saveGameScore>>;
 
@@ -40,17 +36,18 @@ beforeEach(() => {
 });
 
 function Form({
-  scores: [scoreA, scoreB],
+  scores,
   game,
 }: {
-  scores: [SideScoreFragment | null, SideScoreFragment | null];
+  scores: Parameters<typeof teamSides>;
   game?: Partial<GameDetailFragment>;
 }) {
+  const [sideA, sideB] = teamSides(...scores);
   return (
     <ScoreForm
       game={basketballGameDetail(game)}
-      participantA={mockTeam({ id: "10", name: "Team Alpha", score: scoreA })}
-      participantB={mockTeam({ id: "11", name: "Team Beta", score: scoreB })}
+      sideA={sideA}
+      sideB={sideB}
       change={useChange()}
       onClose={onClose}
     />
@@ -125,8 +122,8 @@ describe("ScoreForm", () => {
     expect(saveScore).toHaveBeenCalledExactlyOnceWith("alice", {
       gameId: "1",
       sides: [
-        { participantId: "10", score: { points: 51 } },
-        { participantId: "11", score: { points: 38 } },
+        { sideId: "10", score: { points: 51 } },
+        { sideId: "11", score: { points: 38 } },
       ],
     });
     expect(toast.add).not.toHaveBeenCalled();

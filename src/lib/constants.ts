@@ -45,11 +45,6 @@ export function isKnownSport(value: unknown): value is SportType {
   return isValueOf(SportType, value);
 }
 
-export enum ParticipationType {
-  TEAM = "TEAM",
-  INDIVIDUAL = "INDIVIDUAL",
-}
-
 export const SportFormat = {
   ...BasketballFormat,
   ...FootballFormat,
@@ -60,44 +55,6 @@ export const SportFormat = {
 } as const;
 export type SportFormat = (typeof SportFormat)[keyof typeof SportFormat];
 
-interface SportFormatSettings {
-  participation: ParticipationType;
-}
-
-/**
- * Configuration for each sport format including participation type.
- */
-export const SportFormatConfig = {
-  FIVE_ON_FIVE: {
-    participation: ParticipationType.TEAM,
-  },
-  THREE_ON_THREE: {
-    participation: ParticipationType.TEAM,
-  },
-  FLAG_FOOTBALL: {
-    participation: ParticipationType.TEAM,
-  },
-  AMERICAN_FOOTBALL: {
-    participation: ParticipationType.TEAM,
-  },
-  SINGLES: { participation: ParticipationType.INDIVIDUAL },
-  DOUBLES: {
-    participation: ParticipationType.TEAM,
-  },
-  INDOOR: {
-    participation: ParticipationType.TEAM,
-  },
-  BEACH: {
-    participation: ParticipationType.TEAM,
-  },
-  SEVEN_ON_SEVEN: {
-    participation: ParticipationType.TEAM,
-  },
-  ELEVEN_ON_ELEVEN: {
-    participation: ParticipationType.TEAM,
-  },
-} as const satisfies Record<SportFormat, SportFormatSettings>;
-
 export type SportScoreSettings =
   | { kind: "points" }
   | { kind: "sets"; unit: "set" | "game" }
@@ -105,7 +62,6 @@ export type SportScoreSettings =
 
 interface SportTypeSettings {
   formats: readonly SportFormat[];
-  participation?: ParticipationType;
   bgClass: string;
   fgClass: string;
   washClass: string;
@@ -115,7 +71,6 @@ interface SportTypeSettings {
 export const SportTypeConfig = {
   BASEBALL: {
     formats: [],
-    participation: ParticipationType.TEAM,
     bgClass: "bg-sport-baseball",
     fgClass: "text-sport-baseball-foreground",
     washClass: "bg-linear-150 from-sport-baseball from-0% to-card to-58%",
@@ -259,12 +214,4 @@ export function getFormatFromMetadata(metadata: GameMetadataFragment): SportForm
       metadata satisfies never;
       return null;
   }
-}
-
-export function getSportParticipationType(
-  sportType: SportType,
-  format: SportFormat | null,
-): ParticipationType {
-  if (format != null) return SportFormatConfig[format].participation;
-  return knownSportSettings(sportType)?.participation ?? ParticipationType.TEAM;
 }

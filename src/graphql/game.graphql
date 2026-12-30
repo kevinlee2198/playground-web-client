@@ -1,16 +1,3 @@
-fragment GameUser on GameUser {
-  __typename
-  ... on User {
-    ...UserRef
-  }
-}
-
-fragment GuestParticipant on GuestParticipant {
-  __typename
-  id
-  displayName
-}
-
 fragment GameMetadata on GameMetadata {
   __typename
   ... on BaseballGameMetadata {
@@ -66,34 +53,6 @@ fragment SideScore on SideScore {
     sets {
       games
       tiebreakPoints
-    }
-  }
-}
-
-fragment GameParticipant on GameParticipant {
-  __typename
-  id
-  score {
-    ...SideScore
-  }
-  ... on TeamInstance {
-    name
-    roster {
-      ...GameUser
-    }
-    guests {
-      ...GuestParticipant
-    }
-  }
-  ... on IndividualParticipant {
-    participant {
-      __typename
-      ... on User {
-        ...UserRef
-      }
-      ... on GuestParticipant {
-        ...GuestParticipant
-      }
     }
   }
 }
