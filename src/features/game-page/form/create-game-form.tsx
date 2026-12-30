@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import {
   FormComboboxField,
   FormDateTimeField,
-  FormTextField,
 } from "@/components/ui/form-field";
 import {
   BasketballFormat,
@@ -31,7 +30,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { createGameFormSchema, showFirstComplaint } from "./game-form-fields";
+import { createGameFormSchema, PlacesField, showFirstComplaint } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
@@ -119,7 +118,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
 
   function suggestPlaces(format: SportFormat | undefined) {
     if (form.getFieldMeta("places")?.isDirty) return;
-    form.setFieldValue("places", getPlacesAtFirst(format ?? null), { dontUpdateMeta: true });
+    form.setFieldValue("places", getPlacesAtFirst(format), { dontUpdateMeta: true });
   }
 
   return (
@@ -193,15 +192,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       </form.Field>
 
       <form.Field name="places">
-        {(field) => (
-          <FormTextField
-            field={field}
-            type="number"
-            label={t("game.form.places")}
-            placeholder={t("game.form.noLimit")}
-            readOnly={isPending}
-          />
-        )}
+        {(field) => <PlacesField field={field} readOnly={isPending} />}
       </form.Field>
 
       <form.Subscribe selector={({ values }) => values}>

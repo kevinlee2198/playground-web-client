@@ -26,6 +26,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ReportDialog } from "@/features/report/report-dialog";
 import { useChange } from "@/hooks/use-change";
@@ -58,6 +59,8 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
+
+  const isStartFixed = game.recording !== null || game.startedAt !== null;
 
   if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
 
@@ -240,10 +243,8 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             gameId={game.id}
             isRecorded={game.recording !== null}
             isOfLeagueOrGroup={game.kind !== null || game.group !== null}
-            canLimitPlaces={
-              game.kind === null && game.recording === null && game.startedAt === null
-            }
-            isStartFixed={game.recording !== null || game.startedAt !== null}
+            canLimitPlaces={!isLeagueGame(game) && !isStartFixed}
+            isStartFixed={isStartFixed}
             currentLocalStart={game.localStart}
             metadata={game.metadata}
             sportType={game.sportType}

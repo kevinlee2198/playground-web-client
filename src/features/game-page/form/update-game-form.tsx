@@ -2,7 +2,7 @@
 
 import { updateGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
-import { FormDateTimeField, FormTextField } from "@/components/ui/form-field";
+import { FormDateTimeField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { type GameRules, getRules, rulesOf } from "@/features/game/game-rules";
@@ -17,7 +17,12 @@ import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { scrollToComplaint, showFirstComplaint, updateGameFormSchema } from "./game-form-fields";
+import {
+  PlacesField,
+  scrollToComplaint,
+  showFirstComplaint,
+  updateGameFormSchema,
+} from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
@@ -216,15 +221,7 @@ export function UpdateGameForm({
 
       {canLimitPlaces && (
         <form.Field name="places">
-          {(field) => (
-            <FormTextField
-              field={field}
-              type="number"
-              label={t("game.form.places")}
-              placeholder={t("game.form.noLimit")}
-              readOnly={isPending}
-            />
-          )}
+          {(field) => <PlacesField field={field} readOnly={isPending} />}
         </form.Field>
       )}
 

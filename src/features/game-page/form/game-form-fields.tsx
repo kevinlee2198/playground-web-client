@@ -1,7 +1,10 @@
+import { FormTextField } from "@/components/ui/form-field";
 import { SportType } from "@/graphql/enums.generated";
 import { getFormats, SportFormat } from "@/lib/constants";
 import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { Translator } from "@/i18n/translator";
+import type { AnyFieldApi } from "@tanstack/react-form";
+import { useTranslations } from "next-intl";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 
@@ -56,6 +59,25 @@ export function updateGameFormSchema(
     z
       .object({ places: placesSchema(t), rules: z.custom<Partial<GameRules>>() })
       .superRefine(({ rules }, context) => checkRules(t, sportType, rules, opened, context)),
+  );
+}
+
+interface PlacesFieldProps {
+  field: AnyFieldApi;
+  readOnly: boolean;
+}
+
+export function PlacesField({ field, readOnly }: PlacesFieldProps) {
+  const t = useTranslations("game.form");
+
+  return (
+    <FormTextField
+      field={field}
+      type="number"
+      label={t("places")}
+      placeholder={t("noLimit")}
+      readOnly={readOnly}
+    />
   );
 }
 

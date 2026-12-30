@@ -69,8 +69,8 @@ export function getAthletesPerSide(format: SportFormat | null): number | null {
 
 const PlacesAtFirst: Partial<Record<SportFormat, number>> = { SINGLES: 2, DOUBLES: 4 };
 
-export function getPlacesAtFirst(format: SportFormat | null): number | undefined {
-  return format ? PlacesAtFirst[format] : undefined;
+export function getPlacesAtFirst(format: SportFormat | undefined): number | undefined {
+  return format && PlacesAtFirst[format];
 }
 
 export type SportScoreSettings =
