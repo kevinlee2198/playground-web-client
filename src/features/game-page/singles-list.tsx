@@ -3,7 +3,7 @@
 import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
 import { useJoin } from "@/features/game-page/use-join";
-import { ownAthleteId } from "@/features/game/own-athlete";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { ChangeQuestion } from "@/components/playground/change-question";
@@ -49,10 +49,10 @@ export function SinglesList({
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
   const leaveButtonRef = useRef<HTMLButtonElement>(null);
 
-  const viewerSide = sides.find((side) => ownAthleteId([side], currentUserId) !== null);
-  const viewerId = ownAthleteId(sides, currentUserId);
+  const viewer = ownAthlete(sides, currentUserId);
+  const viewerSide = sides.find(({ athletes }) => athletes.some(({ id }) => id === viewer?.id));
   const sideToRemove = sides.find(({ id }) => id === idToRemove);
-  const showLeaveButton = viewerId !== null && canLeave;
+  const showLeaveButton = viewer !== undefined && canLeave;
 
   const names = distinctNames(
     sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t)),
@@ -65,8 +65,8 @@ export function SinglesList({
   const losesScoreOnLeaving = !isLogged && viewerSide?.score != null;
 
   function handleLeaveGame(): void {
-    if (!viewerId) return;
-    send((owner) => removeAthletes(owner, { gameId, athleteIds: [viewerId] }), {
+    if (!viewer) return;
+    send((owner) => removeAthletes(owner, { gameId, athleteIds: [viewer.id] }), {
       worked: () => setIsAskingToLeave(false),
     });
   }
@@ -84,7 +84,7 @@ export function SinglesList({
             variant="outline"
             size="sm"
             onClick={
-              viewerId && hasNumbers([{ id: viewerId }])
+              viewer && hasNumbers([viewer])
                 ? () => setIsAskingToLeave(true)
                 : handleLeaveGame
             }

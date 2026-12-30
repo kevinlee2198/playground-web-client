@@ -3,7 +3,7 @@
 import { CollapsibleStats } from "@/features/stats/collapsible-stats";
 import { personName } from "@/components/playground/person";
 import { distinctNames } from "@/features/game/distinct-names";
-import { ownAthleteId } from "@/features/game/own-athlete";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { enteredNameOf, sideName } from "@/features/game/score/side-name";
 import { type GridPlayer, hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
 import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
@@ -148,9 +148,8 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   const openGroups = useOpenGroups(game);
   const [hasReadFailed, setHasReadFailed] = useState(false);
 
-  const { canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
-  const { sides, participationType } = game;
-  const athleteId = ownAthleteId(sides, currentUserId);
+  const { sides, participationType, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
+  const athleteId = ownAthlete(sides, currentUserId)?.id ?? null;
   const viewer = useMemo(
     () => ({ athleteId, enterStats, enterOwnStats }),
     [athleteId, enterStats, enterOwnStats],

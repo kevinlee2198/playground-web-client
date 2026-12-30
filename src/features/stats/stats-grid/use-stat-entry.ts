@@ -2,7 +2,7 @@
 
 import { usePageSubject } from "@/components/auth/page-person";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { ownAthleteId } from "@/features/game/own-athlete";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { toast } from "@/components/ui/toast";
 import { GameStatus } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
@@ -94,11 +94,12 @@ export function useNewStatEntry(
   const isFinalized = game.gameStatus === GameStatus.FINALIZED;
   useEffect(() => {
     const roster = new Set(sides.flatMap(({ athletes }) => athletes.map(({ id }) => id)));
-    const viewer = { athleteId: ownAthleteId(sides, currentUserId), enterStats, enterOwnStats };
+    const athleteId = ownAthlete(sides, currentUserId)?.id ?? null;
+    const viewer = { athleteId, enterStats, enterOwnStats };
     const lost = statEntry.keepOnly(
-      new Set([...roster].filter((athleteId) => canEditRow(viewer, athleteId))),
+      new Set([...roster].filter((id) => canEditRow(viewer, id))),
     );
-    if (![...lost].some((athleteId) => roster.has(athleteId))) return;
+    if (![...lost].some((id) => roster.has(id))) return;
     toast.add({
       title: t(isFinalized ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused"),
       type: "error",

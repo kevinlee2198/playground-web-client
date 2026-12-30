@@ -6,7 +6,7 @@ import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
 import { GameParticipants } from "@/features/game-page/game-participants";
 import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
-import { ownAthleteId } from "@/features/game/own-athlete";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import { ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
@@ -107,7 +107,7 @@ export function GameDetailClient({
     }
   }, [game, t]);
 
-  const isAthlete = ownAthleteId(game.sides, currentUserId) !== null;
+  const isAthlete = ownAthlete(game.sides, currentUserId) !== undefined;
 
   const canContribute = game.canAddMedia;
 

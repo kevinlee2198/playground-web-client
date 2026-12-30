@@ -29,7 +29,7 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { Person, personName } from "@/components/playground/person";
 import type { PersonFragment } from "@/components/playground/person.generated";
 import type { GameSideFragment } from "@/features/game/game-detail.generated";
-import { ownAthleteId } from "@/features/game/own-athlete";
+import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { ParticipationType } from "@/graphql/enums.generated";
@@ -81,11 +81,11 @@ export function TeamCard({
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
-  const viewerId = ownAthleteId([team], currentUserId);
-  const viewerIdOnOtherTeam = ownAthleteId(otherTeams, currentUserId);
+  const viewer = ownAthlete([team], currentUserId);
+  const viewerOnOtherTeam = ownAthlete(otherTeams, currentUserId);
   const athleteToRemove = athletes.find(({ id }) => id === idToRemove);
 
-  const showLeaveButton = viewerId !== null && canLeave;
+  const showLeaveButton = viewer !== undefined && canLeave;
 
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
@@ -106,7 +106,7 @@ export function TeamCard({
   }
 
   function handleJoinTeam(): void {
-    if (viewerIdOnOtherTeam) handleMoveAthlete(viewerIdOnOtherTeam, team.id);
+    if (viewerOnOtherTeam) handleMoveAthlete(viewerOnOtherTeam.id, team.id);
     else join();
   }
 
@@ -120,7 +120,7 @@ export function TeamCard({
   }
 
   function handleLeaveTeam(): void {
-    if (viewerId) handleRemoveAthlete(viewerId);
+    if (viewer) handleRemoveAthlete(viewer.id);
   }
 
   function handleRemoveTeam(): void {
@@ -154,7 +154,7 @@ export function TeamCard({
                 variant="outline"
                 size="sm"
                 onClick={
-                  viewerId && hasNumbers([{ id: viewerId }])
+                  viewer && hasNumbers([viewer])
                     ? () => setShowLeaveDialog(true)
                     : handleLeaveTeam
                 }
@@ -210,7 +210,7 @@ export function TeamCard({
                 <AthleteRow
                   key={id}
                   person={person}
-                  isCurrentUser={id === viewerId}
+                  isCurrentUser={id === viewer?.id}
                   canManage={canManageParticipants}
                   distinctName={names[index]}
                   otherTeams={otherTeams}
