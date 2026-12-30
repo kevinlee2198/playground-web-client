@@ -87,7 +87,6 @@ export async function forgeAccountDataCookie(tokenExpiresIn: number = 3600): Pro
 
 /**
  * Sign a cookie value using HMAC-SHA256, matching better-call's signCookieValue format.
- * Format: encodeURIComponent("{value}.{base64(HMAC-SHA256(value, secret))}")
  */
 async function signCookieValue(value: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
