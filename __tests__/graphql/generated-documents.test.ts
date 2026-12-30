@@ -134,7 +134,12 @@ describe("generated documents", () => {
   });
 
   it("ask for every action of each enum they ask an action of, but those whose screen is not built yet", () => {
-    const withoutAScreenYet = ["GameAction.ANSWER", "GameSideAction.ANSWER"];
+    const withoutAScreenYet = [
+      "GameAction.ANSWER",
+      "GameAction.BRING_GUEST",
+      "GameSideAction.ADD_PARTICIPANTS",
+      "GameSideAction.ANSWER",
+    ];
     const asked = new Set(
       questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),
     );
